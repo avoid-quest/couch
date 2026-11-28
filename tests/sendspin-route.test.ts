@@ -225,9 +225,12 @@ test("clock-only watch reuses the player and declares nothing before it has meas
   expect(players.at(-1)!.options.codecs).toEqual(["opus", "pcm"]);
 });
 
-// Each tick of the player's one-second sampling interval, without waiting for real seconds.
+// Each tick of the player's one-second sampling interval, without waiting for real seconds. The real interval never
+// starts: a test that runs past a second would otherwise take samples of its own between the ticks.
 async function sampling(run: () => Promise<void>) {
-  const interval = spyOn(globalThis, "setInterval");
+  const interval = spyOn(globalThis, "setInterval").mockImplementation(
+    (() => 0) as unknown as typeof setInterval,
+  );
   let tick: () => void;
   try {
     await run();
