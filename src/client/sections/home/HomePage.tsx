@@ -11,6 +11,7 @@ import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/comp
 import { MediaTile } from "@/components/MediaTile";
 import { historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
 import { mediaCaption, metaLine, savedCaption } from "@/media-caption";
+import { mediaSubtitle } from "@/components/MediaContext";
 import { Shelf, StaleNote } from "@/components/Shelf";
 import { PageHeader } from "@/components/PageHeader";
 import { useDurationClock } from "@/components/DurationBar";
@@ -28,7 +29,7 @@ import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueAct
 import { useShell } from "@/sections/shell/AppShell";
 import { mediaIdentity } from "@/sections/find/provider-progress";
 import { useSessionGate } from "@/session/session-context";
-import { formatDuration, formatEndTime } from "@/time-format";
+import { formatDuration, formatEndTime, formatRuntime } from "@/time-format";
 import {
   avoidRadioPlaylistId,
   stationSources,
@@ -79,6 +80,16 @@ const knownLength = (entry: QueueEntry) =>
   entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);
+// A kept item's programme (or channel) and length: what a tile has room to say beside its title.
+const laterMeta = (item: ForLaterItem) =>
+  metaLine(
+    mediaCaption(item).lead,
+    item.collection?.parent?.title ??
+      item.collection?.title ??
+      item.creator?.title ??
+      mediaSubtitle({ subtitle: item.subtitle }),
+    !item.endless && !!item.duration && formatRuntime(item.duration),
+  );
 const recentCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return {
@@ -317,7 +328,7 @@ export function HomePage() {
               shape={laterShape}
               own={savedShape(item)}
               title={savedCaption(item).title}
-              meta={metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)}
+              meta={laterMeta(item)}
               source={item.url}
               thumbnail={item.thumbnail}
               aria-label={`Details ${item.title}`}

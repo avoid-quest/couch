@@ -131,21 +131,22 @@ export function Shelf({
 }
 
 /**
- * A heading whose section has its own "…" (Home's) opens it on a right-click, the menu key or a held OK on a TV, as an
- * item's primary target opens its menu (RowMenu.tsx): spread `headingMenu` on the heading's line and `headingTarget` on
- * the heading. The menu opens from its "…", as the keyboard opens it.
+ * A heading whose section has its own "…" (Home's SectionOptions) opens it on a right-click, the menu key or a held OK
+ * on a TV, as an item's primary target opens its menu (RowMenu.tsx): spread `headingMenu` on the heading's line and
+ * `headingTarget` on the heading. The "…" hears it as `sectionMenu`, with the heading to give the focus back to.
  */
 export const headingTarget = { "data-item-menu": "" };
+export const sectionMenu = "couch.section-menu";
 export const headingMenu = {
   onContextMenu: (event: MouseEvent<HTMLElement>) => {
-    const options = event.currentTarget.querySelector<HTMLElement>("[data-row-options]");
-    if (!options || !(event.target instanceof Element) || !event.target.closest("[data-item-menu]"))
-      return;
+    const options = event.currentTarget.querySelector("[data-section-options]");
+    const heading =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>("[data-item-menu]")
+        : null;
+    if (!options || !heading) return;
     event.preventDefault();
-    options.focus();
-    options.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
-    );
+    options.dispatchEvent(new CustomEvent(sectionMenu, { detail: heading }));
   },
 };
 

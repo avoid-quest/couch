@@ -178,10 +178,11 @@ function Lead({
   const makesWay = destination.playing;
   const label = on(`Resume ${item.title}`);
   // Beside: one grid whose first column is the picture, down every row, and whose second holds the title and meta (the
-  // press's own words), the verbs, what makes way, then `aside`; the press and its tile take the grid's tracks.
+  // press's own words), the verbs, what makes way, then `aside`; the press and its tile take the grid's tracks, and only
+  // their picture and words take a pointer.
   const sub =
     beside &&
-    "@3xl:col-span-2 @3xl:row-span-4 @3xl:grid @3xl:grid-cols-subgrid @3xl:grid-rows-subgrid";
+    "@3xl:col-span-2 @3xl:col-start-1 @3xl:row-span-4 @3xl:row-start-1 @3xl:grid @3xl:grid-cols-subgrid @3xl:grid-rows-subgrid @3xl:gap-x-8 tv:gap-x-6 @3xl:pointer-events-none";
   return (
     <div
       className={cn(
@@ -209,6 +210,7 @@ function Lead({
           className={cn(
             "h-auto w-full min-w-0 flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent",
             sub,
+            beside && "@3xl:*:pointer-events-auto",
           )}
         >
           <span

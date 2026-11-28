@@ -305,7 +305,15 @@ export function RoomTile({
       disabled={play?.disabled}
       href={play ? undefined : collectionLocation(item)}
       onClick={() => (play ? play.run?.() : openProvider(item))}
-      menu={hit.actions.filter((action) => action !== play)}
+      // The press plays, so the menu holds its page instead.
+      menu={
+        play
+          ? [
+              { label: "Details", group: "go", run: () => openProvider(item) },
+              ...hit.actions.filter((action) => action !== play),
+            ]
+          : hit.actions
+      }
     />
   );
 }

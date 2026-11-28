@@ -104,6 +104,8 @@ export function MediaContext({ className, ...related }: Related & { className?: 
 
 // Providers space and case one name differently ("DISCOS REDONDOS  ( FULL ALBUMS )" as the link, with one space as the byline).
 const sameName = (value?: string) => value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+// RaiPlay named an episode's programme after its season ("St 2026/27 - Blob"), as items kept from it still do.
+const raiPlaySeason = /^St\s+\d{4}\/\d{2}\s+-\s+/;
 /** A linked creator or collection already supplies this byline. Keep other subtitle information. */
 export function mediaSubtitle({
   subtitle,
@@ -118,5 +120,6 @@ export function mediaSubtitle({
     creator && providerForUrl(creator.url) ? creator.title : undefined,
     ...collectionLinks(collection).map((item) => item.title),
   ].map(sameName);
-  return subtitle && linked.includes(sameName(subtitle)) ? undefined : subtitle;
+  const byline = subtitle?.replace(raiPlaySeason, "");
+  return byline && linked.includes(sameName(byline)) ? undefined : byline;
 }
