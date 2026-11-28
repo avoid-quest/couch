@@ -129,6 +129,21 @@ test(
       );
       await until(() => f.receiver.state.outputs?.length === 2);
       assert.equal(other.state.playback, playback);
+      // The device that shares sees every listener, though each listens privately; a third device sees nothing of it.
+      await until(
+        () => host.state.playbacks?.find((item) => item.id === playback)?.outputs.length === 2,
+      );
+      const seen = host.state.playbacks!.find((item) => item.id === playback)!;
+      assert.equal(seen.private, true);
+      assert.equal(seen.liveSourceId, "concert");
+      assert.deepEqual(
+        seen.outputs.map((output) => output.deviceId).sort(),
+        [f.receiver.id, other.id].sort(),
+      );
+      const outside = f.publisher.state.playbacks?.find((item) => item.id === playback);
+      assert.equal(outside?.private, true);
+      assert.equal(outside?.liveSourceId, undefined);
+      assert.equal(outside?.title, undefined);
       assert.equal(
         (await f.receiver.command({ type: "volume", deviceId: f.receiver.id, volume: 0 })).ok,
         true,
