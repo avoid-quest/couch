@@ -108,7 +108,7 @@ export function ScopeChips({
     query,
     chips.map((chip) => chip.label),
   );
-  const look = "shrink-0 gap-1.5 rounded-full px-3.5 whitespace-nowrap";
+  const look = "shrink-0 gap-1.5 rounded-lg px-3.5 whitespace-nowrap";
   return (
     <div
       ref={row}

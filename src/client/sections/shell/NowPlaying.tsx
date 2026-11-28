@@ -157,7 +157,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       aria-label={`${action}: ${title}`}
       title={title}
       onClick={onClick}
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
+      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
     >
       <Picture {...parts} small className="h-9 shrink-0 rounded-sm touch:h-10" />
       <span className="grid min-w-0">
@@ -478,7 +478,7 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/open:opacity-100"
+          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/open:opacity-100"
         >
           Open player
         </span>

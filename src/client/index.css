@@ -113,10 +113,10 @@
 /* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule (rounded-full); a picture or a row
    inside a surface has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl). */
 @theme {
-  --radius-sm: 0.375rem;
-  --radius-md: 0.7rem;
-  --radius-lg: 1.2rem;
-  --radius-xl: 1.75rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
   /* Control heights: a small control, a control (chips too), a verb, the header's search field. Touch raises each to 44px. */
   --spacing-control-sm: 1.75rem;
   --spacing-control: 2rem;

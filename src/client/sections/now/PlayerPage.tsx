@@ -73,7 +73,7 @@ import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 
 const feedback =
-  "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
+  "pointer-events-none absolute z-10 rounded-lg bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
 
 type Panel = "settings";
 // From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.
@@ -574,7 +574,7 @@ export function PlayerPage({
   const back = (
     <Button
       variant="ghost"
-      className="-ml-1 h-(--player-target) shrink-0 gap-1.5 rounded-full bg-black/35 pr-4 pl-3 hover:bg-black/50"
+      className="-ml-1 h-(--player-target) shrink-0 gap-1.5 rounded-lg bg-black/35 pr-4 pl-3 hover:bg-black/50"
       aria-label={`Back to ${backTo}`}
       title={`Back to ${backTo}. It keeps playing.`}
       onClick={shell.leavePlayer}
@@ -1217,7 +1217,7 @@ export function PlayerPage({
                       className={
                         narrow
                           ? undefined
-                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-full bg-white/10 px-3.5 font-medium hover:bg-white/20"
+                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-lg bg-white/10 px-3.5 font-medium hover:bg-white/20"
                       }
                     >
                       {narrow ? undefined : (

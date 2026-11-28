@@ -115,7 +115,7 @@ export function GroupEditor({
           maxLength={60}
           autoFocus
           onChange={(event) => setName(event.target.value)}
-          className="h-11 flex-1 rounded-full px-4 font-heading text-title font-semibold"
+          className="h-11 flex-1 rounded-lg px-4 font-heading text-title font-semibold"
         />
       </div>
       <div className="min-h-0 flex-1 pb-3">

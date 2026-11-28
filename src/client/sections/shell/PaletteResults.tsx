@@ -316,7 +316,7 @@ export function TopHero({
 }) {
   const { on } = usePlayOn();
   const queue = hit.actions.find((action) => action.label.startsWith("Queue") && action.run);
-  const verb = "min-h-12! rounded-full px-6 text-lg";
+  const verb = "min-h-12! rounded-lg px-6 text-lg";
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">

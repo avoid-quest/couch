@@ -30,7 +30,7 @@ function TapToHear({ pageFirst, children }: { pageFirst?: boolean; children: Rea
   return (
     <Button
       data-page-first={pageFirst}
-      className="h-(--player-target) rounded-full px-4"
+      className="h-(--player-target) rounded-lg px-4"
       onClick={hear}
     >
       Tap to hear
@@ -495,7 +495,7 @@ export function LiveParticipation({
       {waiting && (
         <Button
           data-page-first={pageFirst || undefined}
-          className="h-(--player-target) rounded-full px-5"
+          className="h-(--player-target) rounded-lg px-5"
           onClick={hear}
         >
           Tap to hear
@@ -509,7 +509,7 @@ export function LiveParticipation({
         aria-disabled={pending || undefined}
         className={cn(
           "aria-disabled:opacity-50",
-          !waiting && "h-(--player-target) rounded-full px-5",
+          !waiting && "h-(--player-target) rounded-lg px-5",
         )}
         disabled={!connected || (receiving && !state.player.playbackId)}
         onClick={async () => {

@@ -87,7 +87,7 @@ Tailwind names, never hex values in components. Couch's scales are in the
 
 | Scale | Steps |
 | --- | --- |
-| Radius | what you press or type into is a capsule (`rounded-full`); tiles and menu rows `rounded-md`; surfaces opening over the page `rounded-lg` |
+| Radius | soft, never oval: what you press or type into with words in it `rounded-lg`, a button with only an icon a circle (`rounded-full`); tiles, pictures and menu rows `rounded-md`, small pictures and badges `rounded-sm`; the desk and surfaces opening over the page `rounded-xl`. Only tracks (sliders, progress, switches) are capsules |
 | Control height | `control-sm`, `control`, `control-lg`, `field`; `touch:` raises each to 44px |
 | Type | `caption`, `meta`, `body`, `title`, `heading`, `page` |
 | Spacing | `caption`, `stack`, `item`, `section`; the page gutter is `px-(--gutter)` |

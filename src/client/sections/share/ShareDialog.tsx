@@ -36,7 +36,7 @@ import { LiveMetadataFields } from "./LiveMetadata";
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same). A kind
 // this device can't share keeps its place at half ink.
 const chip =
-  "h-control flex-none gap-1.5 rounded-full bg-secondary px-3.5 font-normal hover:bg-fill-hover data-[state=on]:bg-foreground data-[state=on]:text-background data-[unavailable]:opacity-50 touch:h-11";
+  "h-control flex-none gap-1.5 rounded-lg bg-secondary px-3.5 font-normal hover:bg-fill-hover data-[state=on]:bg-foreground data-[state=on]:text-background data-[unavailable]:opacity-50 touch:h-11";
 
 /** One label, with what it means under it, beside its control. */
 function Row({

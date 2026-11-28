@@ -240,7 +240,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
       data-player-last={size === "dock" ? "" : undefined}
       aria-label={`${size === "mini" ? "Show player" : "Open player"}: ${parts.title}`}
       onClick={() => (size === "mini" ? onSize("side") : openShareFull(true))}
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pr-2.5 pl-1 text-left outline-none hover:bg-(--fill)"
+      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill)"
     >
       <What sharing={sharing} live={parts.live} small className="h-9 shrink-0" />
       <span className="grid min-w-0">
@@ -398,7 +398,7 @@ function What({
           className="block size-full object-contain"
         />
         {!small && (
-          <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-medium text-white">
+          <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-black/65 px-3 py-1.5 text-xs font-medium text-white">
             What goes out, silent here
           </span>
         )}

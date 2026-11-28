@@ -132,7 +132,7 @@ export function MediaTile({
           </span>
         )}
         {badge && (
-          <span className="absolute top-2 left-2 rounded-full bg-foreground px-2.5 py-0.5 text-caption font-semibold text-background">
+          <span className="absolute top-2 left-2 rounded-lg bg-foreground px-2.5 py-0.5 text-caption font-semibold text-background">
             {badge}
           </span>
         )}

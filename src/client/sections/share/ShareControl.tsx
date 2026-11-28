@@ -68,7 +68,7 @@ export function SharingPill({
       data-tv-local-only
       data-receivers={viewers.length}
       className={cn(
-        "flex h-10 max-w-full min-w-0 shrink items-center rounded-full p-0.5 text-sm font-medium",
+        "flex h-10 max-w-full min-w-0 shrink items-center rounded-lg p-0.5 text-sm font-medium",
         none
           ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]"
           : "bg-foreground text-background",
@@ -83,7 +83,7 @@ export function SharingPill({
           onShow?.();
           pressShare();
         }}
-        className="flex h-9 min-w-0 items-center gap-2 rounded-full pr-2.5 pl-3 outline-none hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
+        className="flex h-9 min-w-0 items-center gap-2 rounded-lg pr-2.5 pl-3 outline-none hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         {/* Where the word doesn't fit, the icon and the count say it. */}
@@ -106,7 +106,7 @@ export function SharingPill({
         variant="ghost"
         size="sm"
         className={cn(
-          "h-9 rounded-full px-3 text-inherit hover:bg-current/10 hover:text-inherit",
+          "h-9 rounded-lg px-3 text-inherit hover:bg-current/10 hover:text-inherit",
           !none && "bg-background/15",
         )}
         aria-label={stop.pending ? "Stopping…" : "Stop sharing"}

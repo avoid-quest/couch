@@ -280,7 +280,7 @@ function SharedSourceRow({
         variant={
           hit.primary.label === "Open" || hit.primary.label === "Leave" ? "secondary" : "default"
         }
-        className="shrink-0 rounded-full px-4"
+        className="shrink-0 rounded-lg px-4"
         aria-label={
           hit.primary.label === "Play"
             ? on(`Play ${hit.title}`)
