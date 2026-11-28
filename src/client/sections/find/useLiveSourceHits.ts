@@ -92,8 +92,28 @@ export function useLiveSourceHits(query: string): SearchHit[] {
                 disabled: !connected,
                 sharingDeviceId: heldOutOf(source),
                 liveAudio: live,
-                playOn: ({ deviceId }) => {
-                  void run({ type: "playLive", sourceId: source.id, deviceId });
+                audioOnly: !source.video,
+                pictureOnly: !source.audio,
+                // A place's devices one at a time, its lead first: the first starts or joins the share's playback,
+                // and the rest join it.
+                playOn: async ({ deviceId, outputs }) => {
+                  const places = outputs?.length
+                    ? [...outputs].sort(
+                        (a, b) => Number(b.deviceId === deviceId) - Number(a.deviceId === deviceId),
+                      )
+                    : [{ deviceId: deviceId!, picture: source.video, sound: source.audio }];
+                  for (const place of places)
+                    if (
+                      !(await run({
+                        type: "playLive",
+                        sourceId: source.id,
+                        deviceId: place.deviceId,
+                        picture: place.picture,
+                        sound: place.sound,
+                      }))
+                    )
+                      return false;
+                  return true;
                 },
               },
               ...(live

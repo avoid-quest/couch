@@ -116,8 +116,19 @@ function SheetDescription({
   );
 }
 
+// Couch: the grab handle at the top of the desk's sheet on a phone, as drawn; Close and a tap outside put it away.
+function SheetHandle() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mx-auto mb-2 block h-1 w-9 shrink-0 rounded-full bg-foreground/25"
+    />
+  );
+}
+
 export {
   Sheet,
+  SheetHandle,
   SheetTrigger,
   SheetClose,
   SheetContent,

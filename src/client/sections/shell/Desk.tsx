@@ -15,6 +15,8 @@ import {
   chooserRequest,
   counts,
   crowded,
+  lackingLabel,
+  lacksIt,
   offlineNames,
   orderOf,
   picker,
@@ -61,18 +63,24 @@ export function useWhereOpen(state: ClientSessionState) {
   return [open, set] as const;
 }
 
-/** A device out of the list: offline, or lending nothing that could play this now (private to someone else). */
+/**
+ * A device out of the list: offline, lending only what this media lacks (a speaker for a picture without sound), or
+ * lending nothing that could play this now (private to someone else).
+ */
 const folded = (row: Row) =>
   row.output
     ? null
     : !row.device.online
       ? "offline"
-      : !row.mine &&
-          !row.picture.enabled &&
-          !row.sound.enabled &&
-          (row.picture.reason === "Private" || row.sound.reason === "Private")
-        ? "private"
-        : null;
+      : row.mine
+        ? null
+        : lacksIt(row)
+          ? "lacking"
+          : !row.picture.enabled &&
+              !row.sound.enabled &&
+              (row.picture.reason === "Private" || row.sound.reason === "Private")
+            ? "private"
+            : null;
 
 /**
  * Where it plays, the desk's upper part. Folded, this device first, then every device that plays what is in view (every
@@ -139,6 +147,7 @@ export function WhereList({
   const others = shown.filter((row) => !row.output && !row.mine && !folded(row));
   const small = rows.filter((row) => !folded(row)).length <= 4;
   const privately = shown.filter((row) => folded(row) === "private");
+  const lacking = shown.filter((row) => folded(row) === "lacking");
   const sole = soleSound(rows);
   const sounds = sounding(state, connected);
   const audioOnly = !!playback?.audioOnly;
@@ -273,7 +282,8 @@ export function WhereList({
               </ToggleGroup>
             </div>
           )}
-          {!extra && (
+          {/* While Find narrows the devices, the groups step aside for what it found. */}
+          {!extra && !offered && !query && (
             <GroupChips state={state} connected={connected} rows={rows} title={playback?.title} />
           )}
           <ul aria-label="Playing" className="grid">
@@ -294,6 +304,7 @@ export function WhereList({
           )}
           <Folds
             folds={[
+              { label: lackingLabel(!audioOnly), names: offlineNames(lacking) },
               { label: "Private now", names: offlineNames(privately) },
               { label: "Offline", names: offlineNames(offline) },
             ]}
@@ -302,6 +313,7 @@ export function WhereList({
             !top.length &&
             !others.length &&
             !privately.length &&
+            !lacking.length &&
             !offline.length &&
             (offered || query) && (
               <p role="status" className="pt-2 text-meta text-subtle-foreground">

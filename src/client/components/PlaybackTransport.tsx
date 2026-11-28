@@ -503,7 +503,8 @@ export function LiveParticipation({
       )}
       <Button
         data-page-first={(!waiting && pageFirst) || undefined}
-        variant={waiting ? "ghost" : "default"}
+        // Join leads; Leave in Now playing's bar is a quiet fill beside the player's own controls.
+        variant={waiting ? "ghost" : quiet && receiving ? "secondary" : "default"}
         aria-busy={pending || undefined}
         aria-disabled={pending || undefined}
         className={cn(

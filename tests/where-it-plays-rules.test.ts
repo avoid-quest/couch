@@ -9,6 +9,7 @@ import {
   playOnTargets,
   reopens,
   soundActions,
+  twinNote,
 } from "../src/client/session/where-it-plays";
 import { applySteps, groupStatus, planGroup, undoSteps } from "../src/client/session/groups";
 import type { MixerGroup } from "../src/shared/mixer-groups";
@@ -354,7 +355,7 @@ describe("consent", () => {
     });
   });
 
-  test("Move here is unavailable everywhere while another device's private output plays in it", () => {
+  test("Move here is unavailable everywhere while another device's private output plays in it, and says whose", () => {
     const state = session({
       devices: [
         device(here),
@@ -364,11 +365,18 @@ describe("consent", () => {
       outputs: [both("tv"), both("phone", { local: true })],
     });
     expect(
-      rows(state).map((item) => [item.device.id, item.move?.enabled, item.move?.reason]),
+      rows(state).map((item) => [
+        item.device.id,
+        item.move?.enabled,
+        item.move?.reason,
+        item.move?.by,
+        item.status,
+      ]),
     ).toEqual([
-      ["tv", false, "Private"],
-      ["phone", false, "Private"],
-      [here, false, "Private"],
+      ["tv", false, "Private", "Phone", ""],
+      // It plays it, so its row isn't "Private"; it lends nothing, so it can't take it alone.
+      ["phone", false, "Not lent", undefined, ""],
+      [here, false, "Private", "Phone", "This device"],
     ]);
   });
 
@@ -406,6 +414,36 @@ describe("consent", () => {
     });
     expect(playOnTargets(state, here).map((item) => item.id)).toEqual([here, "tv"]);
     expect(playOnTargets(session({ devices: [device(here)] }), here)).toEqual([]);
+  });
+
+  test("two online devices of one name are told apart by what they lend, else by when they were paired", () => {
+    const day = (date: string) => new Date(`${date}T12:00`).getTime();
+    const iphones = [
+      device("a", { name: "iPhone", sharing: { audio: true, video: false } }),
+      device("b", { name: "iPhone", sharing: { audio: false, video: false } }),
+    ];
+    expect(iphones.map((item) => twinNote(item, iphones))).toEqual([
+      "Speakers only",
+      "Lends nothing",
+    ]);
+    const speakers = [
+      device("a", { name: "Kitchen", paired: day("2025-03-02") }),
+      device("b", { name: "Kitchen", paired: day("2025-11-28") }),
+      device("c", { name: "Kitchen", online: false }),
+    ];
+    expect(speakers.slice(0, 2).map((item) => twinNote(item, speakers))).toEqual([
+      "Paired 2 Mar 2025",
+      "Paired 28 Nov 2025",
+    ]);
+    const sameDay = [speakers[0]!, { ...speakers[1]!, paired: day("2025-03-02") + 60_000 }];
+    expect(twinNote(sameDay[0]!, sameDay)).toMatch(/^Paired 2 Mar 2025, \d\d:\d\d$/);
+    expect(twinNote(device("tv"), [device("tv"), device("kitchen")])).toBe("");
+    // Its status says it after what matters about it.
+    const state = session({
+      devices: [device(here), ...iphones],
+      outputs: [sound("a", { state: "joining" })],
+    });
+    expect(row(state, "a").status).toBe("Joining, speakers only");
   });
 });
 
@@ -465,6 +503,14 @@ describe("groups", () => {
     expect(groupStatus(plan(session({ outputs: [picture("tv"), sound("kitchen")] })))).toEqual({
       on: true,
     });
+    // Part of it plays while other devices do too: counted, though applying would take this device out.
+    expect(groupStatus(plan(session({ outputs: [picture("tv"), both(here)] })))).toEqual({
+      on: false,
+      part: "1 of 2",
+    });
+    expect(
+      groupStatus(plan(session({ outputs: [picture("tv"), sound("kitchen"), both(here)] }))),
+    ).toEqual({ on: false });
   });
 
   test("a device's consent, an offline device and another device's private playback stay as they are", () => {

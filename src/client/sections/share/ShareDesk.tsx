@@ -8,7 +8,7 @@ import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
-import { choiceRows, offlineNames } from "@/session/where-it-plays";
+import { choiceRows, lackingLabel, lacksIt, offlineNames } from "@/session/where-it-plays";
 import { Folds, GuestRow } from "@/sections/shell/DeskRows";
 import { said } from "@/sections/shell/GroupEditor";
 import { ChoiceGroups } from "@/sections/shell/MixerGroups";
@@ -31,12 +31,17 @@ export function ShareTargets({
 }) {
   const { run, command, takeWithUndo, setError, connected } = useSessionGate();
   const source = sharing.source;
-  const rows = choiceRows(state, { here: deviceId(), audioOnly: !source.video }).filter(
-    (row) => row.device.id !== source.deviceId,
-  );
+  // Only what the share has: a picture without sound plays on no speaker, and its sharer never plays it.
+  const rows = choiceRows(state, {
+    here: deviceId(),
+    audioOnly: !source.video,
+    pictureOnly: !source.audio,
+    sharer: source.deviceId,
+  });
   const usable = rows.filter(
     (row) => row.device.online && (row.picture.enabled || row.sound.enabled),
   );
+  const online = rows.filter((row) => row.device.online && !usable.includes(row));
   const play = (id: string, picture: boolean, sound: boolean) =>
     run({ type: "playLive", sourceId: source.id, deviceId: id, picture, sound });
   return (
@@ -48,17 +53,13 @@ export function ShareTargets({
       <div className="-mx-2 min-h-0 shrink overflow-y-auto overscroll-contain px-2 [scrollbar-width:none]">
         <p className="pt-1 pb-3 text-meta text-subtle-foreground">
           On no {source.video ? "screens" : "speakers"} yet. Turn on a{" "}
-          {source.video ? "screen or speakers" : "speaker"} below, or leave it in Shared sources for
-          people to play.
+          {source.video ? (source.audio ? "screen or speakers" : "screen") : "speaker"} below, or
+          leave it in Shared sources for people to play.
         </p>
         <ChoiceGroups
           state={state}
           connected={connected}
-          rows={
-            source.audio
-              ? rows
-              : rows.map((row) => ({ ...row, sound: { enabled: false, reason: "No sound" } }))
-          }
+          rows={rows}
           choice={{}}
           onChoose={async (choice, left, group) => {
             setError(null);
@@ -108,14 +109,16 @@ export function ShareTargets({
                   }
                 />
               </span>
-              <MixerKey
-                device={row.device}
-                channel="sound"
-                on={false}
-                control={source.audio ? row.sound : { enabled: false }}
-                disabled={!connected}
-                onPress={() => void play(row.device.id, false, true)}
-              />
+              {source.audio && (
+                <MixerKey
+                  device={row.device}
+                  channel="sound"
+                  on={false}
+                  control={row.sound}
+                  disabled={!connected}
+                  onPress={() => void play(row.device.id, false, true)}
+                />
+              )}
               {source.video && (
                 <MixerKey
                   device={row.device}
@@ -132,12 +135,12 @@ export function ShareTargets({
         <Folds
           folds={[
             {
+              label: lackingLabel(!source.audio),
+              names: offlineNames(online.filter(lacksIt)),
+            },
+            {
               label: "Private now",
-              names: offlineNames(
-                rows.filter(
-                  (row) => row.device.online && !row.picture.enabled && !row.sound.enabled,
-                ),
-              ),
+              names: offlineNames(online.filter((row) => !lacksIt(row))),
             },
             { label: "Offline", names: offlineNames(rows.filter((row) => !row.device.online)) },
           ]}

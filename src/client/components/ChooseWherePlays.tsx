@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHandle, SheetTitle } from "@/components/ui/sheet";
 import { DeviceCell, MixerKey, ProgrammeArt, busyWith, type Channel } from "@/components/MixerKeys";
 import { closeChoose, useChooseRequest, type ChooseRequest } from "@/components/choose-view";
-import { usePlayChoice } from "@/components/PlayOnPlaces";
+import { itemRows, usePlayChoice } from "@/components/PlayOnPlaces";
 import { cn } from "@/lib/utils";
 import { ChoiceGroups } from "@/sections/shell/MixerGroups";
 import { Folds } from "@/sections/shell/DeskRows";
 import type { PlayerSide } from "@/sections/shell/player-side";
-import { deviceId } from "@/session/device-id";
 import { useOptionalSessionGate } from "@/session/session-context";
 import {
-  choiceRows,
   choiceSummary,
   firstChoice,
+  lackingLabel,
+  lacksIt,
   offlineNames,
   type Choice,
   type ChoiceRow,
@@ -36,8 +36,9 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-[1.75rem] px-4 pt-4 pb-3"
+          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
+          <SheetHandle />
           <SheetTitle className="sr-only">Choose where it plays</SheetTitle>
           <Choose key={request.title} request={request} phone />
         </SheetContent>
@@ -67,7 +68,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
 function Choose({ request, phone = false }: { request: ChooseRequest; phone?: boolean }) {
   const session = useOptionalSessionGate();
   const state = session?.state;
-  const rows = state ? choiceRows(state, { here: deviceId(), audioOnly: request.audioOnly }) : [];
+  const rows = state ? itemRows(state, request) : [];
   // What this device can play, as Play would; those rows lead, and keep their places while you choose.
   const [choice, setChoice] = useState<Choice>(() => firstChoice(rows));
   // What the last group asked that can't play now, said beside Play until the choice changes by hand.
@@ -86,9 +87,11 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
   const usable = rows.filter(
     (row) => row.device.online && (row.picture.enabled || row.sound.enabled),
   );
-  const privately = rows.filter(
+  const unusable = rows.filter(
     (row) => row.device.online && !row.picture.enabled && !row.sound.enabled,
   );
+  const lacking = unusable.filter(lacksIt),
+    privately = unusable.filter((row) => !lacksIt(row));
   const offline = rows.filter((row) => !row.device.online);
   const turn = (id: string, channel: Channel) => {
     setLeft([]);
@@ -133,7 +136,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
             active={!!chosen}
           />
         </span>
-        {key("sound")}
+        {!request.pictureOnly && key("sound")}
         {!request.audioOnly && key("picture")}
       </li>
     );
@@ -193,6 +196,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
           </ul>
           <Folds
             folds={[
+              { label: lackingLabel(!!request.pictureOnly), names: offlineNames(lacking) },
               { label: "Private now", names: offlineNames(privately) },
               { label: "Offline", names: offlineNames(offline) },
             ]}

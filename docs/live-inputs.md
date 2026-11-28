@@ -30,7 +30,9 @@
   which the Couch computer's own outputs can play like any other device's.
   Otherwise it stays a controller, listed as **Sharing this source** in **Where it plays**.
 - **Stop** ends the source on every receiver. Closing the publishing
-  window, disconnecting it or stopping capture through the OS does too.
+  window, disconnecting it or stopping capture through the OS does too. The
+  publisher's window, which followed the devices it shared to, then controls
+  itself again, so its next Play plays there, not on a speaker that listened.
 - **Names** say what and whose: "Studio Mac screen", "Chess on Studio Mac" (a
   window), "Studio Mac sound", "Pixel 8 audio input", "AirPlay from Ana's iPhone".
 - macOS system audio needs 14.2+. Including system audio sends the whole mix,

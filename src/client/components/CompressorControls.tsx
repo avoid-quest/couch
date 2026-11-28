@@ -58,15 +58,21 @@ export function CompressorControls({
   };
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="mb-2">
-      <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
-        <Label htmlFor={id} className="flex-1 text-base font-normal">
-          Compressor
+      <div data-nav-row className="flex min-h-13 items-center gap-3" title={unavailable}>
+        <Label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5">
+          <span className="text-sm font-normal">Compressor</span>
+          <span className="text-caption font-normal text-subtle-foreground">
+            Evens out loud and quiet parts.
+          </span>
         </Label>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label="Advanced compressor settings">
-            Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
-          </Button>
-        </CollapsibleTrigger>
+        {(settings.enabled || open) && (
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="sm" aria-label="Compressor settings">
+              Settings{" "}
+              <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
+            </Button>
+          </CollapsibleTrigger>
+        )}
         <Switch
           id={id}
           disabled={disabled}

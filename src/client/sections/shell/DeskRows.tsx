@@ -122,7 +122,7 @@ export function DeskRow({
           aria-controls={open ? details : undefined}
           title={device.name}
           onClick={onOpen}
-          className="-ml-2 mr-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-[0.7rem] px-2 py-1 text-left outline-none hover:bg-(--fill)"
+          className="-ml-2 mr-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left outline-none hover:bg-(--fill)"
         >
           <DeviceCell
             device={device}
@@ -132,19 +132,16 @@ export function DeskRow({
             active={!!output}
             statusId={`where-it-plays-${device.id}`}
             after={
-              moving &&
-              !row.failed && <Level moving={moving === "moving"} className="shrink-0 text-xs" />
+              <>
+                {moving && !row.failed && (
+                  <Level moving={moving === "moving"} className="text-xs" />
+                )}
+                <Chevron open={open} />
+              </>
             }
           />
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "desk-row-chevron size-3.5 shrink-0 text-subtle-foreground",
-              open && "rotate-180",
-            )}
-          />
         </button>
-        {!output && move?.enabled && (
+        {!output && move?.enabled && !open && (
           <Button
             variant="secondary"
             size="xs"
@@ -157,7 +154,8 @@ export function DeskRow({
           </Button>
         )}
         {output && level.sound && !sole && (
-          <div className="mr-1 w-[5.25rem] shrink-0 touch:w-[4.75rem]">
+          // A remote stops on the fader, and OK hands it Left and Right (navigation.ts, data-volume).
+          <div data-volume className="mr-1 w-[5.25rem] shrink-0 touch:w-[4.75rem]">
             <RangeControl
               label={`${device.name} volume`}
               value={level.value}
@@ -178,6 +176,33 @@ export function DeskRow({
   );
 }
 
+/** What Move here does, or why it can't. */
+function moveWords({ device, move }: Row, name: string) {
+  if (move?.enabled) return `Only ${name} keeps playing it.`;
+  switch (move?.reason) {
+    case "Offline":
+      return "It is offline.";
+    case "Not lent":
+      return device.sharing?.audio || device.sharing?.video
+        ? `${device.name} doesn't lend what this needs, so it can't take it alone.`
+        : `${device.name} doesn't lend anything, so it can't take it alone.`;
+    case "Sharing this source":
+    case "Can't play this channel":
+      return "It can't play it alone.";
+  }
+  return move?.by
+    ? `${move.by} plays it privately, so it can't move.`
+    : "Something private plays, here or there, so it can't move.";
+}
+
+/** The row's chevron, at the end of its name: shown while the name is pointed at or focused, and while it is open. */
+const Chevron = ({ open }: { open: boolean }) => (
+  <ChevronDown
+    aria-hidden="true"
+    className={cn("desk-row-chevron size-3.5 text-subtle-foreground", open && "rotate-180")}
+  />
+);
+
 /** A row's details: its whole name, what it lends and who can change that, why it can't play, Sync, and Move here. */
 function Details({
   id,
@@ -197,7 +222,7 @@ function Details({
   return (
     <div
       id={id}
-      className="mt-0.5 mb-2 grid gap-2.5 rounded-[0.7rem] bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
+      className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
     >
       {device.name.length > 24 && (
         <p className="font-semibold text-foreground [overflow-wrap:anywhere]">{device.name}</p>
@@ -225,13 +250,7 @@ function Details({
           >
             Move here
           </Button>
-          <span className="min-w-0 text-subtle-foreground">
-            {move.enabled
-              ? `Only ${name} keeps playing it.`
-              : move.reason === "Offline"
-                ? "It is offline."
-                : "Something private plays, here or there, so it can't move."}
-          </span>
+          <span className="min-w-0 text-subtle-foreground">{moveWords(row, name)}</span>
         </div>
       )}
     </div>
@@ -301,21 +320,19 @@ export function GuestRow({
           aria-controls={open ? details : undefined}
           title={row.device.name}
           onClick={onOpen}
-          className="-ml-2 mr-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-[0.7rem] px-2 py-1 text-left outline-none hover:bg-(--fill)"
+          className="-ml-2 mr-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left outline-none hover:bg-(--fill)"
         >
           <DeviceCell
             device={row.device}
             status={row.status}
             failed={row.failed}
             active
-            after={!row.status && <Level moving={row.sounding} className="shrink-0 text-xs" />}
-          />
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "desk-row-chevron size-3.5 shrink-0 text-subtle-foreground",
-              open && "rotate-180",
-            )}
+            after={
+              <>
+                {!row.status && <Level moving={row.sounding} className="text-xs" />}
+                <Chevron open={open} />
+              </>
+            }
           />
         </button>
         <span className="shrink-0 pr-1.5 text-caption text-subtle-foreground/60">
@@ -325,7 +342,7 @@ export function GuestRow({
       {open && (
         <div
           id={details}
-          className="mt-0.5 mb-2 grid gap-2.5 rounded-[0.7rem] bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
+          className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
         >
           {row.device.name.length > 24 && (
             <p className="font-semibold text-foreground [overflow-wrap:anywhere]">

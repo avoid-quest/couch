@@ -10,6 +10,7 @@ import {
   choiceSummary,
   firstChoice,
   playOnOf,
+  twinNote,
   type Choice,
   type ChoiceRow,
 } from "@/session/where-it-plays";
@@ -20,6 +21,12 @@ import {
 /** What a place list plays: the item, its Play's word, and the request that plays it. */
 export type PlaceItem = Omit<ChooseRequest, "from">;
 
+/** The Mixer's rows for what an item has (no picture, no sound), without a shared source's sharer. */
+export const itemRows = (
+  state: ClientSessionState,
+  { audioOnly, pictureOnly, sharer }: Pick<PlaceItem, "audioOnly" | "pictureOnly" | "sharer">,
+) => choiceRows(state, { here: deviceId(), audioOnly, pictureOnly, sharer });
+
 /**
  * Plays a choice and says where, with what made way, and an Undo that puts it back (made-way.ts): "Resumed on Living
  * room. Blob keeps playing on 3 other devices."
@@ -29,7 +36,7 @@ export function usePlayChoice(item: PlaceItem) {
   return (choice: Choice, place?: string) => {
     const state = gate?.state;
     if (!gate || !state) return;
-    const rows = choiceRows(state, { here: deviceId(), audioOnly: item.audioOnly });
+    const rows = itemRows(state, item);
     const on = playOnOf(rows, choice);
     if (!on) return;
     const summary = choiceSummary(state, rows, choice);
@@ -57,9 +64,8 @@ type Place = {
 };
 
 /** The places an item can play: this device, the groups that can play it, then every online device that lends something. */
-function placesOf(state: ClientSessionState, audioOnly = false): Place[] {
-  const here = deviceId();
-  const rows = choiceRows(state, { here, audioOnly });
+function placesOf(state: ClientSessionState, item: PlaceItem): Place[] {
+  const rows = itemRows(state, item);
   const usable = (row: ChoiceRow) =>
     row.device.online && (row.picture.enabled || row.sound.enabled);
   const only = (row: ChoiceRow): Choice => ({
@@ -74,13 +80,24 @@ function placesOf(state: ClientSessionState, audioOnly = false): Place[] {
             <ProgrammeArt
               thumbnail={playback.thumbnail}
               title={playback.title ?? ""}
-              className="size-[1.125rem] shrink-0 rounded-[0.1875rem] object-cover"
+              className="size-[1.125rem] shrink-0 rounded-sm object-cover"
             />
           )}
           <span className="truncate">{playback.private ? "Private" : playback.title}</span>
         </>
       )
     );
+  };
+  // Two devices of one name are told apart by what they play, else by their twin's note, which the message says too:
+  // "Playing on Kitchen speaker (paired 18 Oct)."
+  const device = (row: ChoiceRow) => {
+    const twin = twinNote(row.device, state.devices);
+    return {
+      note: busy(row) || (twin && <span className="truncate">{twin}</span>),
+      place: twin
+        ? `${row.device.name} (${twin[0]!.toLowerCase()}${twin.slice(1)})`
+        : row.device.name,
+    };
   };
   const mine = rows.filter((row) => row.mine && usable(row));
   const groups = (state.groups ?? []).flatMap((group) => {
@@ -120,9 +137,8 @@ function placesOf(state: ClientSessionState, audioOnly = false): Place[] {
       .map((row) => ({
         key: row.device.id,
         label: row.device.name,
-        note: busy(row),
         choice: only(row),
-        place: row.device.name,
+        ...device(row),
       })),
   ];
 }
@@ -151,7 +167,7 @@ export function PlaceRows({
   const state = useOptionalSessionGate()?.state;
   const play = usePlayChoice(item);
   if (!state) return null;
-  const places = placesOf(state, item.audioOnly);
+  const places = placesOf(state, item);
   const content = (place: Place) => (
     <span className="flex w-full min-w-0 items-center justify-between gap-4">
       <span className="min-w-0 truncate">{place.label}</span>
