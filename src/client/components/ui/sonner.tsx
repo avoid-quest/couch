@@ -56,7 +56,7 @@ const Toaster = ({
             // A pill in ink on the dark room, hugging its words (index.css), its one action a dark capsule inside; an
             // Undo drains a thin bar over its time. A problem keeps the floating bar's dark surface and leads with its icon.
             toast:
-              "flex items-center gap-1.5 rounded-[1.625rem] bg-primary py-1.5 pr-1.5 pl-4.5 text-sm font-medium text-primary-foreground shadow-[0_1.125rem_3rem_-0.75rem_rgb(0_0_0/80%)] data-[type=error]:gap-3 data-[type=error]:rounded-xl data-[type=error]:bg-bar data-[type=error]:py-1.5 data-[type=error]:pl-3 data-[type=error]:text-foreground data-[type=error]:shadow-(--float-shadow)",
+              "flex items-center gap-1.5 rounded-xl bg-primary py-1.5 pr-1.5 pl-4.5 text-sm font-medium text-primary-foreground shadow-[0_1.125rem_3rem_-0.75rem_rgb(0_0_0/80%)] data-[type=error]:gap-3 data-[type=error]:bg-bar data-[type=error]:py-1.5 data-[type=error]:pl-3 data-[type=error]:text-foreground data-[type=error]:shadow-(--float-shadow)",
             icon: "flex shrink-0",
             content: "min-w-0 py-1.5",
             title: "leading-snug wrap-anywhere",

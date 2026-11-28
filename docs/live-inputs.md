@@ -12,7 +12,8 @@
   and **System audio** is Live when **Playback** is **Live**. The source waits
   in Home's **Shared sources**, where others **Play** or **Join** it. A browser
   without screen capture offers audio inputs only; a chosen input shows its
-  level before and while it goes out (a native Live input's level isn't read).
+  level before and while it goes out (a native Live input's from the same device
+  as the browser names it).
 - **While sharing**, the header's Share is the share's pill on every screen
   ("Sharing, 2", "Live, 10", hollow with 0 while nobody receives it; only the
   icon and the count where the word doesn't fit) with the share's one **Stop**.
@@ -20,8 +21,14 @@
   Playbacks): what goes out, who receives it and how, Mute audio input, the gear
   for Picture or Live audio's Codec, Capture buffer and Input channels. Once a
   Playback plays it, the player controls that Playback, so **Where it plays** is
-  the share's. Choosing another Playback shows that one; the pill shows the share
-  again. The capture ending by itself is a message with **Share again**.
+  the share's; that Playback ending keeps the share in the player. Choosing
+  another Playback shows that one; the pill shows the share again, raising a
+  minimised player, and pressed where the share shows opens it full. The capture
+  ending by itself is a message with **Share again**.
+- **Who receives it**: the sharer sees every device that plays its share or
+  listens to its Live audio, by name and receiver state, also one that plays it
+  privately (Core keeps the source on that Playback's summary for the sharer
+  alone); nothing else of that Playback shows, to the sharer or anyone else.
 - **Picture**: 1080p and 60 FPS by default, with 720p or original resolution and
   30/60/120 FPS targets, changeable while sharing. Targets are ceilings, not
   guarantees. Captured audio turns off echo cancellation, noise suppression and

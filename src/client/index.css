@@ -1625,6 +1625,14 @@ html[data-cursor-hidden] * {
   line-height: 1.04;
 }
 
+/* The full share (SharePlayer.tsx) sets its title in display type a step under the full player's, so the desk under it
+   keeps its rows in view beside the picture. */
+.share-full {
+  --title-short: 3.5rem;
+  --title-medium: 3rem;
+  --title-long: 2.5rem;
+  --title-xlong: 2.125rem;
+}
 /* First run and pairing (Onboarding.tsx) ask their question in display type, a step under a Details page's title. */
 .onboarding {
   --title-short: 4rem;

@@ -144,5 +144,15 @@ export function MuteInput({
  */
 export function ShareLevel({ sharing }: { sharing: LiveSharing }) {
   const read = useInputStream(sharing.input ? null : sharing.meterId);
-  return <InputLevel stream={sharing.input ?? read} muted={sharing.muted} className="my-1" />;
+  const stream = sharing.input ?? read;
+  // Nothing to read, nothing to label.
+  if (!stream?.getAudioTracks().length) return null;
+  return (
+    <div className="flex h-11 items-center gap-3 text-meta text-subtle-foreground">
+      <span className="shrink-0">Input</span>
+      <span className="min-w-0 flex-1">
+        <InputLevel stream={stream} muted={sharing.muted} className="my-1" />
+      </span>
+    </div>
+  );
 }

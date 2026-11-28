@@ -528,20 +528,35 @@ function Middle({ identify, ...parts }: Parts & { identify: HTMLElement | null }
         identify={identify}
       />
     );
-  if (entry.liveSourceId && !livePlayback(state)) {
-    const from = sharedFrom(state, entry) ?? "the device sharing it";
-    return (
-      <section className="mt-4 grid content-start gap-1.5 px-3.5 text-meta">
-        <h3 className="font-semibold text-muted-foreground">Shared as it happens</h3>
-        <p className="text-muted-foreground">
-          It follows {from}: no timeline, nothing to skip. Pause and Stop work on these devices
-          only; only {from} can stop sharing.
-        </p>
-      </section>
-    );
-  }
-  if (entry.liveSourceId) return null;
+  if (entry.liveSourceId)
+    return <ShareNote state={state} entry={entry} className="mt-4 px-3.5 text-meta" />;
   return <UpNext state={state} connected={connected} run={run} />;
+}
+
+/** How a share or Live audio goes, where Up next would be: it follows its device, and only that device stops it. */
+export function ShareNote({
+  state,
+  entry,
+  className,
+}: {
+  state: ClientSessionState;
+  entry: QueueEntry;
+  className?: string;
+}) {
+  const from = sharedFrom(state, entry) ?? "the device sharing it";
+  const live = livePlayback(state);
+  return (
+    <section className={cn("grid content-start gap-1.5", className)}>
+      <h3 className="font-semibold text-muted-foreground">
+        {live ? "Live audio" : "Shared as it happens"}
+      </h3>
+      <p className="text-muted-foreground">
+        {live
+          ? `Close to live, in step on every device that joins. There's no Pause and no Up next: you join or leave, and your volume is your own. Only ${from} can stop sharing.`
+          : `It follows ${from}: no timeline, nothing to skip. Pause and Stop work on these devices only; only ${from} can stop sharing.`}
+      </p>
+    </section>
+  );
 }
 
 /** A Live listener's desk says how Live audio goes: everyone joins from their own device, at their own volume. */
@@ -652,7 +667,9 @@ export function SharedPlate({ state, entry }: { state: ClientSessionState; entry
               ? "Live audio"
               : source?.kind === "system-audio"
                 ? "System audio"
-                : "Shared sound"}
+                : source?.video
+                  ? "Screen"
+                  : "Shared sound"}
             {from ? `, from ${from}` : ""}
           </span>
         </span>

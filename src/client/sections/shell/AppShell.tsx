@@ -715,18 +715,35 @@ function ShellChrome({ children }: PropsWithChildren) {
   // Playback shows that one instead, and the header's pill shows the share again (share-view.ts).
   const shareView = useShareView();
   useEffect(() => showShare(!!localLiveSourceId), [localLiveSourceId]);
+  // The share's own Playback ending leaves the share in the player, with nobody receiving it: the selection Core moves
+  // on to afterwards doesn't take its place.
+  const sharePlayback = useRef<string | null>(null);
   useEffect(() => {
     const playback = state?.playbacks?.find((item) => item.id === state.playback);
-    if (playback && playback.liveSourceId !== localLiveSourceId) showShare(false);
+    if (!playback || playback.liveSourceId === localLiveSourceId) return;
+    const previous = sharePlayback.current;
+    sharePlayback.current = null;
+    if (!previous || state?.playbacks?.some((item) => item.id === previous && item.running))
+      showShare(false);
   }, [state?.playback, state?.currentEntryId]);
+  useEffect(() => {
+    const running = state?.playbacks?.find(
+      (item) =>
+        item.running &&
+        !item.private &&
+        !!item.liveSourceId &&
+        item.liveSourceId === localLiveSourceId,
+    );
+    if (running) sharePlayback.current = running.id;
+    else if (!localLiveSourceId) sharePlayback.current = null;
+  }, [state?.playbacks, localLiveSourceId]);
   const sharing = paired && !!localLiveSourceId && shareView.shown && !remoteVisible;
   // The full share is modal: what it covers is out of reach of focus and screen readers; messages stay reachable.
   const shareFull = !!state && sharing && shareView.full;
   const phone =
     useSyncExternalStore(subscribePhoneLayout, isPhoneLayout, () => false) && !tvPresentation;
-  // Live audio shows in the player while this device listens: leaving closes it, and Home offers Join again. A phone's
-  // dock shows the selected Live source before it joins too, with Join where Play would be.
-  const outside = livePlayback(state) && !playbackControls(state).leave && !phone;
+  // Live audio shows in the player while this device listens: leaving closes it, and its message and Home offer Join.
+  const outside = livePlayback(state) && !playbackControls(state).leave;
   const nowPlaying =
     (sharing ||
       (!!current &&
@@ -737,6 +754,10 @@ function ShellChrome({ children }: PropsWithChildren) {
   // Now playing stands at the side on desktops and the TV, folds to a capsule there when this window minimises it, and
   // is the dock above a phone's tabs.
   const [minimised, setMinimised] = useState(false);
+  // The sharing pill raises a minimised player on the share.
+  useEffect(() => {
+    if (shareView.raised) setMinimised(false);
+  }, [shareView.raised]);
   const { side: playerSide } = usePlayerSide();
   const playerSize: PlayerSize = phone ? "dock" : minimised ? "mini" : "side";
   const sidePlayer = paired && nowPlaying && !!state && playerSize === "side";

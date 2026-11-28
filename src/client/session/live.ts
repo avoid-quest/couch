@@ -126,6 +126,12 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
   return reason;
 };
 
+/** The browser's name for the input a native Live audio capture reads, to show its level; "default" for the default input. */
+const meterOf = (selection: LiveSelection) =>
+  selection.audioDeviceId?.startsWith("native:")
+    ? selection.meterId
+    : (selection.audioDeviceId ?? "default");
+
 // Capture belongs to the authenticated session. Every receiver gets it directly over WebRTC;
 // Core asks for an encoded upload only while it plays the source buffered (docs/adr/0001).
 export function createLiveSession(options: {
@@ -135,6 +141,8 @@ export function createLiveSession(options: {
   upload: (sourceId: string, key: string) => WebSocket;
   uploadUrl?: (sourceId: string, key: string, uploadId: string) => string;
   failed: (error: Error) => void;
+  /** This device's name as Couch knows it, so the share's name matches what Core says of its sharer. */
+  deviceName?: () => string | undefined;
   published: (source: LiveSource | null) => void;
   /** The system ended the capture (or closed its window): the share ends here, and says so. */
   ended?: (source: LiveSource, surface?: LiveSelection["surface"]) => void;
@@ -817,7 +825,7 @@ export function createLiveSession(options: {
         if (selection.intent === "live" && !audioFrames && !nativeAudioId)
           throw new Error("Live audio needs timestamped stereo capture on the Couch computer.");
         // Named as people say it: "Studio Mac screen", "Chess on Studio Mac", "Studio Mac sound".
-        const name = localDeviceName();
+        const name = options.deviceName?.() ?? localDeviceName();
         const label =
           selection.kind === "microphone"
             ? "audio input"
@@ -860,7 +868,8 @@ export function createLiveSession(options: {
           ...(selection.kind === "microphone" && audioTracks.length
             ? { input: new MediaStream(audioTracks) }
             : {}),
-          ...(nativeAudioId && selection.meterId ? { meterId: selection.meterId } : {}),
+          // The desktop app sends a native input's sound itself: its level is read from the device as the browser names it.
+          ...(nativeAudioId ? { meterId: meterOf(selection) } : {}),
           surface: selection.surface,
           since: Date.now(),
         };

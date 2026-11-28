@@ -71,6 +71,18 @@ function Clock({ state }: Pick<Props, "state">) {
   );
 }
 
+/** A share's words in the full player's band: the deck's, or how long a Live listener has listened. */
+export function ShareClock({ state }: Pick<Props, "state">) {
+  if (!livePlayback(state) || !playbackControls(state).leave) return <Clock state={state} />;
+  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const source = state.liveSources?.find((item) => item.id === current?.liveSourceId);
+  return (
+    <DeckClock moving={state.player.status === "playing" && !state.player.buffering}>
+      <LiveClock prefix="Listening, live" startedAt={source?.startedAt} />
+    </DeckClock>
+  );
+}
+
 /**
  * The deck, the desk's foot: Volume on its own row, the timeline as a bare line, then the transport, icons of one size
  * from the corner, with the time or "On air now" at its end. A Live listener's Volume is its own ("Your volume") once it

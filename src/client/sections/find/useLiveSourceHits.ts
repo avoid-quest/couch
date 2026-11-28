@@ -42,12 +42,14 @@ export function useLiveSourceHits(query: string): SearchHit[] {
           const here = deviceId();
           const live = source.intent === "live";
           const mine = source.deviceId === here;
-          // Where it plays on this device: a Playback of it with this device among its outputs. The one this device
-          // controls says it through its controls: a listener there can Leave.
+          // Where it plays on this device, or for a share on the device Play would send it to: a Playback of it with
+          // that device among its outputs. The one this device controls says it through its controls: a listener there
+          // can Leave.
+          const at = live ? here : (state?.controlling ?? here);
           const playback = state?.playbacks?.find(
             (item) =>
               item.liveSourceId === source.id &&
-              item.outputs.some((output) => output.deviceId === here) &&
+              item.outputs.some((output) => output.deviceId === here || output.deviceId === at) &&
               (item.id !== state.playback || !live || playbackControls(state).leave),
           );
           const play = () => {
@@ -124,6 +126,15 @@ export function useLiveSourceHits(query: string): SearchHit[] {
             ],
           };
         }),
-    [state?.liveSources, state?.playbacks, connected, run, query, selectPlayback, openPlayer],
+    [
+      state?.liveSources,
+      state?.playbacks,
+      state?.controlling,
+      connected,
+      run,
+      query,
+      selectPlayback,
+      openPlayer,
+    ],
   );
 }

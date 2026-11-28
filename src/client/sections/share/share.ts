@@ -207,6 +207,18 @@ export function viewersOf(
   return [...viewers.values()];
 }
 
+/** A receiver that can't play, or plays behind or stalled: what "3 with trouble" counts. */
+const troubled = (viewer: Viewer) =>
+  !!viewer.error ||
+  viewer.state === "cant-play" ||
+  viewer.state === "behind" ||
+  viewer.state === "stalled";
+/** Live audio's count in words: "10 listening", "10 listening, 3 with trouble". */
+export function listeningWords(viewers: Viewer[]) {
+  const trouble = viewers.filter(troubled).length;
+  return `${viewers.length} listening${trouble ? `, ${trouble} with trouble` : ""}`;
+}
+
 const receiverWords: Partial<Record<ReceiverState, string>> = {
   joining: "joining",
   behind: "behind",
