@@ -3232,10 +3232,15 @@ export async function createHub(options: HubOptions) {
       }
       const actor = deviceOf(socket);
       const privateIds = new Set<string>();
-      for (const playback of playbacks.values())
-        if (!controls(playback, actor)) privateIds.add(playback.id);
+      // The device that shares sees who receives its own share, by name and state, even privately: its source stays.
+      const ownShares = new Set<string>();
+      for (const playback of playbacks.values()) {
+        if (controls(playback, actor)) continue;
+        privateIds.add(playback.id);
+        if (live.source(sourceOf(playback) ?? "")?.deviceId === actor) ownShares.add(playback.id);
+      }
       // Windows with the same private Playbacks share one serialized Couch view for this flush.
-      const couchView = [...privateIds].join(",");
+      const couchView = [...privateIds].map((id) => (ownShares.has(id) ? `${id}+` : id)).join(",");
       if (!couchViews.has(couchView)) {
         const summaries = shared.playbacks.map((summary): PlaybackSummary =>
           privateIds.has(summary.id)
@@ -3243,7 +3248,7 @@ export async function createHub(options: HubOptions) {
                 ...summary,
                 title: undefined,
                 thumbnail: undefined,
-                liveSourceId: undefined,
+                liveSourceId: ownShares.has(summary.id) ? summary.liveSourceId : undefined,
                 private: true,
               }
             : summary,
