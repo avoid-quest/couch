@@ -473,7 +473,22 @@ test(
         sharedPlaybacks(f.publisher).some((item) => item.id === f.publisher.state.playback),
       );
       assert.notEqual(f.publisher.state.playback, f.receiver.state.playback);
-      assertPrivateScreen(f.publisher, f.receiver);
+      // The publisher sees who receives its share, by name and state, and nothing else of that playback.
+      const seen = f.publisher.state.playbacks?.find(
+        (item) => item.id === f.receiver.state.playback,
+      );
+      assert.ok(seen?.private);
+      assert.equal(seen.liveSourceId, "screen");
+      assert.equal(seen.title, undefined);
+      assert.equal(seen.thumbnail, undefined);
+      assert.equal(
+        seen.outputs.find((output) => output.deviceId === f.receiver.id)?.state,
+        "playing",
+      );
+      // A third device still sees nothing private of it.
+      const other = await f.connect(2);
+      await until(() => !!other.state.playbacks?.length);
+      assertPrivateScreen(other, f.receiver);
       assert.equal(
         (await f.publisher.command({ type: "stop", playbackId: playbackId! })).ok,
         false,
