@@ -388,6 +388,8 @@ export function useSession(
           failed: (error) => {
             if (isCurrent()) failed(error.message);
           },
+          deviceName: () =>
+            observation.current?.devices?.find((device) => device.id === deviceId())?.name,
           // Share again opens the panel on the kind that ended (sections/share/share-view.ts).
           ended: (source, surface) => {
             if (isCurrent())

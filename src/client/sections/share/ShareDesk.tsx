@@ -13,7 +13,8 @@ import { Folds, GuestRow } from "@/sections/shell/DeskRows";
 import { said } from "@/sections/shell/GroupEditor";
 import { ChoiceGroups } from "@/sections/shell/MixerGroups";
 import { listed } from "@/session/groups";
-import { viewerLine, type Viewer } from "./share";
+import { confirmed } from "@/toasts";
+import { listeningWords, viewerLine, type Viewer } from "./share";
 
 // The share's desk, on the device that shares (SharePlayer.tsx): its rows are who watches or listens and how, with the
 // house's other screens and speakers one press away. The share's own Where it plays takes over once anyone plays it.
@@ -25,19 +26,24 @@ import { viewerLine, type Viewer } from "./share";
 export function ShareTargets({
   state,
   sharing,
+  elsewhere,
 }: {
   state: ClientSessionState;
   sharing: LiveSharing;
+  /** Receivers that play it privately, listed first: their devices leave the other rows. */
+  elsewhere: ReturnType<typeof elsewhereRows>;
 }) {
   const { run, command, takeWithUndo, setError, connected } = useSessionGate();
   const source = sharing.source;
-  // Only what the share has: a picture without sound plays on no speaker, and its sharer never plays it.
+  // Only what the share has: a picture without sound plays on no speaker, and its sharer never plays it. The devices
+  // already receiving it are listed apart (elsewhere).
   const rows = choiceRows(state, {
     here: deviceId(),
     audioOnly: !source.video,
     pictureOnly: !source.audio,
     sharer: source.deviceId,
-  });
+  }).filter((row) => !elsewhere.ids.includes(row.device.id));
+  const receiving = elsewhere.ids.length;
   const usable = rows.filter(
     (row) => row.device.online && (row.picture.enabled || row.sound.enabled),
   );
@@ -48,14 +54,22 @@ export function ShareTargets({
     <>
       <div className="flex h-10 shrink-0 items-center justify-between text-meta">
         <span className="font-semibold text-muted-foreground">Where it plays</span>
-        <span className="text-subtle-foreground">0 of {rows.length + 1} devices</span>
+        <span className="text-subtle-foreground">
+          {receiving} of {rows.length + receiving + 1} devices
+        </span>
       </div>
       <div className="-mx-2 min-h-0 shrink overflow-y-auto overscroll-contain px-2 [scrollbar-width:none]">
-        <p className="pt-1 pb-3 text-meta text-subtle-foreground">
-          On no {source.video ? "screens" : "speakers"} yet. Turn on a{" "}
-          {source.video ? (source.audio ? "screen or speakers" : "screen") : "speaker"} below, or
-          leave it in Shared sources for people to play.
-        </p>
+        {receiving ? (
+          <ul aria-label="Playing" className="grid pb-1">
+            {elsewhere.rows}
+          </ul>
+        ) : (
+          <p className="pt-1 pb-3 text-meta text-subtle-foreground">
+            On no {source.video ? "screens" : "speakers"} yet. Turn on a{" "}
+            {source.video ? (source.audio ? "screen or speakers" : "screen") : "speaker"} below, or
+            leave it in Shared sources for people to play.
+          </p>
+        )}
         <ChoiceGroups
           state={state}
           connected={connected}
@@ -190,7 +204,7 @@ export function LiveListeners({
   sharing,
   viewers,
   routes,
-  open,
+  open: opened,
   onOpen: setOpen,
 }: {
   state: ClientSessionState;
@@ -202,6 +216,23 @@ export function LiveListeners({
 }) {
   const { run, connected } = useSessionGate();
   const [details, setDetails] = useState<string | null>(null);
+  // A listener's details open under its row, scrolled into the list's view.
+  useEffect(() => {
+    if (details)
+      document
+        .getElementById(`where-it-plays-${details}-details`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [details]);
+  // Nobody listens yet: the list opens whole, on the speakers to add.
+  const open = opened || !viewers.length;
+  const remove = (viewer: Viewer) =>
+    void run({
+      type: "removeLiveListener",
+      playbackId: viewer.playbackId,
+      deviceId: viewer.device.id,
+    }).then((done) => {
+      if (done) confirmed(`Removed ${viewer.device.name}.`);
+    });
   const here = deviceId();
   const lends = (id: string) =>
     id === here || !!state.devices?.find((device) => device.id === id)?.sharing?.audio;
@@ -247,7 +278,7 @@ export function LiveListeners({
           onClick={() => setOpen(!open)}
           className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
         >
-          {viewers.length} listening
+          {listeningWords(viewers)}
           <Chevron aria-hidden="true" className="size-4" />
         </button>
       </div>
@@ -289,13 +320,7 @@ export function LiveListeners({
                 on
                 control={{ enabled: true }}
                 disabled={!connected}
-                onPress={() =>
-                  void run({
-                    type: "removeLiveListener",
-                    playbackId: viewer.playbackId,
-                    deviceId: viewer.device.id,
-                  })
-                }
+                onPress={() => remove(viewer)}
               />
             </li>
           ))}
@@ -310,13 +335,7 @@ export function LiveListeners({
               }}
               open={details === viewer.device.id}
               onOpen={() => setDetails((id) => (id === viewer.device.id ? null : viewer.device.id))}
-              onRemove={() =>
-                void run({
-                  type: "removeLiveListener",
-                  playbackId: viewer.playbackId,
-                  deviceId: viewer.device.id,
-                })
-              }
+              onRemove={() => remove(viewer)}
             />
           ))}
         </ul>

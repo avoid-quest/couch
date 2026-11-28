@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { ShareButton } from "./ShareDialog";
-import { viewersOf } from "./share";
-import { showShare, useShareView } from "./share-view";
+import { listeningWords, viewersOf } from "./share";
+import { pressShare, useShareView } from "./share-view";
 import { useShowShare } from "./show-share";
 import { liveTitle } from "../../../shared/live-input";
 
@@ -60,7 +60,7 @@ export function SharingPill({
   if (!source) return null;
   const Icon = live ? Radio : source.video ? ScreenShare : Volume2;
   const Count = live || !source.video ? Headphones : Users;
-  const counted = `${viewers.length} ${live || !source.video ? "listening" : "watching"}`;
+  const counted = live || !source.video ? listeningWords(viewers) : `${viewers.length} watching`;
   return (
     <div
       ref={pill}
@@ -81,7 +81,7 @@ export function SharingPill({
         title={`${liveTitle(source)}: show it in the player`}
         onClick={() => {
           onShow?.();
-          showShare(true);
+          pressShare();
         }}
         className="flex h-9 min-w-0 items-center gap-2 rounded-full pr-2.5 pl-3 outline-none hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
       >

@@ -1,4 +1,5 @@
-import { SharedPlate } from "@/sections/shell/NowPlaying";
+import { SharedPlate, ShareNote } from "@/sections/shell/NowPlaying";
+import { ShareClock } from "@/sections/shell/Deck";
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
 import { usePictureMapping } from "@/session/picture-mapping";
@@ -469,7 +470,8 @@ export function PlayerPage({
   // Through Core, so a phone refused the host's picture (RaiPlay's) still shows it.
   const artSrc = currentProgramme?.artworkUrl || current?.thumbnail;
   const shownArt = useArtworkPicture(artSrc, true);
-  const [artFrame, artRatio] = useArtRatio(shownArt, 1);
+  // A share without artwork stands as a 16:9 plate, as it does in the side player.
+  const [artFrame, artRatio] = useArtRatio(shownArt, current?.liveSourceId ? 16 / 9 : 1);
   const radio = isRadio(current);
   const osd = !!current && !artworkStage;
   // iPhone Safari fills the window with the Player but has no document fullscreen.
@@ -1038,6 +1040,9 @@ export function PlayerPage({
                   </p>
                 )}
                 {statusView}
+                {current.liveSourceId && state && (
+                  <ShareNote state={state} entry={current} className="max-w-prose text-sm" />
+                )}
                 {stacked && (
                   <UpNext
                     state={state}
@@ -1177,6 +1182,10 @@ export function PlayerPage({
                     className="player-transport"
                   />
                 )}
+                {/* A share says how it goes where the time would be: "As it happens on Studio Mac", "Listening, live for 4:10". */}
+                {state && current?.liveSourceId && (
+                  <ShareClock state={state} connected={connected} />
+                )}
                 {/* Volume's level and the time follow the transport, as YouTube's do. A phone has its own volume keys,
                   as YouTube's and Netflix's phone players assume, and Where it plays leads with the same Volume, so
                   the narrowest row leaves it out and keeps one line. */}
@@ -1189,7 +1198,9 @@ export function PlayerPage({
                       showValue={false}
                       className="w-32 min-w-0 flex-none gap-0"
                     />
-                    <PlaybackTime state={state} className="text-muted-foreground" />
+                    {!current?.liveSourceId && (
+                      <PlaybackTime state={state} className="text-muted-foreground" />
+                    )}
                   </div>
                 )}
                 <div data-player-tools className="-mr-2.5 flex shrink-0 items-center gap-0.5">
@@ -1247,7 +1258,8 @@ export function PlayerPage({
                     aria-expanded={queueOpen}
                     onClick={() => setQueueOpen(!queueOpen)}
                   />
-                  {!tvPresentation ? (
+                  {/* Live audio is sound alone: nothing to fill the screen with. */}
+                  {listeningLive(state) ? null : !tvPresentation ? (
                     <Button
                       data-player-last
                       variant="ghost"

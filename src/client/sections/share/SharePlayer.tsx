@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AudioLines, ChevronDown, Headphones, SlidersVertical, Volume2 } from "lucide-react";
 import { LiveClock } from "@/components/LiveClock";
+import { titleFit, titleLength } from "@/components/Stage";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,8 +19,8 @@ import { LiveMetadataEditor } from "./LiveMetadata";
 import { SharingPill } from "./ShareControl";
 import { elsewhereRows, LiveListeners, ShareTargets, useRoutes } from "./ShareDesk";
 import { MuteInput, ShareGear, ShareLevel } from "./ShareSettings";
-import { openShareFull, useShareView } from "./share-view";
-import { shareKindOf, viewersOf, type Viewer } from "./share";
+import { openShareFull, placeShare, useShareView } from "./share-view";
+import { listeningWords, shareKindOf, viewersOf, type Viewer } from "./share";
 
 type Props = {
   state: ClientSessionState;
@@ -44,13 +45,21 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
   const [editing, setEditing] = useState(false);
   const sharing = liveSharing.current();
   const source = state.liveSources?.find((item) => item.id === localLiveSourceId);
-  const playback = state.playbacks?.find((item) => item.liveSourceId === source?.id);
-  // The share's Playback, once anyone plays it, is the one this window controls while the player shows the share: its
-  // Where it plays is the share's.
+  // The share's Playback, once anyone plays it where this device may control it, is the one this window controls while
+  // the player shows the share: its Where it plays is the share's. A receiver's private one is only listed.
+  const playback = state.playbacks?.find(
+    (item) => item.liveSourceId === source?.id && !item.private,
+  );
   useEffect(() => {
     if (playback && state.playback !== playback.id)
       void run({ type: "selectPlayback", playbackId: playback.id });
   }, [playback?.id]);
+  // The header's pill raises the capsule, or opens the full view where the share already shows.
+  useEffect(() => {
+    if (size === "full") return;
+    placeShare(size);
+    return () => placeShare(null);
+  }, [size]);
   const routes = useRoutes(sharing);
   // One input level at a time: the full share's while it stands over the side player.
   const { full } = useShareView();
@@ -70,12 +79,12 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
   const column = useRef<HTMLDivElement>(null);
   const crowded = useCrowded(column, `${state.playback}:${open}:${editing}`);
   if (!sharing || !source) return null;
-  const parts = shareParts(state, sharing, changed, size === "full" || !full);
+  const parts = shareParts(state, sharing, changed, size === "full" || !full, size === "full");
   const selected = playback?.id === state.playback;
   const shell = { "data-now-playing": "", "data-share-player": "", "data-tv-local-only": "" };
   // Nobody receives it yet: the desk opens whole, on the devices that could.
   const desk = (
-    <DeskPanel className={size === "full" ? "max-h-[70dvh]" : undefined}>
+    <DeskPanel className={size === "full" ? "max-h-[60dvh]" : undefined}>
       {parts.live ? (
         <LiveListeners
           state={state}
@@ -95,7 +104,11 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
           elsewhere={elsewhereRows(parts.viewers, routes, playback.id)}
         />
       ) : (
-        <ShareTargets state={state} sharing={sharing} />
+        <ShareTargets
+          state={state}
+          sharing={sharing}
+          elsewhere={elsewhereRows(parts.viewers, routes, null)}
+        />
       )}
       <div className="shrink-0 border-t pt-1">
         {parts.meter}
@@ -172,7 +185,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
         </div>
         <div className="grid flex-1 content-center items-center gap-8 py-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] lg:gap-12">
           <What sharing={sharing} live={parts.live} large className="w-full" />
-          <div className="grid min-w-0 content-start gap-4">
+          <div className="@container grid min-w-0 content-start gap-4">
             {heading}
             {desk}
           </div>
@@ -200,11 +213,16 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
               aria-label={`Open player: ${parts.title}`}
               onClick={() => openShareFull(true)}
               className={cn(
-                "group/open block shrink-0 rounded-[0.875rem] text-left outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foreground",
-                crowded && "w-26 rounded-lg",
+                "group/open block shrink-0 rounded-lg text-left outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foreground",
+                crowded ? "w-26" : "w-full",
               )}
             >
-              <What sharing={sharing} live={parts.live} small={crowded} />
+              <What
+                sharing={sharing}
+                live={parts.live}
+                small={crowded}
+                className={crowded ? undefined : "w-full"}
+              />
             </button>
             <div className={cn("min-w-0", crowded ? "flex-1" : "px-3.5 pt-4")}>{heading}</div>
           </div>
@@ -248,10 +266,10 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
       data-size={size}
       aria-label="Sharing"
       className={cn(
-        "now-playing desk lit-panel relative flex h-14 items-center gap-0.5 rounded-[1.75rem] px-2",
+        "now-playing desk lit-panel relative flex h-14 items-center gap-0.5 rounded-xl px-2",
         size === "mini"
           ? cn("mb-3 w-[min(30rem,calc(100vw-1.5rem))]", side === "left" ? "ml-3" : "mr-3 ml-auto")
-          : "mx-2 mb-2 h-15 rounded-[1.25rem]",
+          : "mx-2 mb-2 h-15",
       )}
     >
       {parts.mute}
@@ -267,6 +285,7 @@ function shareParts(
   sharing: LiveSharing,
   changed: () => void,
   meter: boolean,
+  full: boolean,
 ) {
   const source = sharing.source;
   const live = source.intent === "live";
@@ -302,27 +321,36 @@ function shareParts(
     viewers,
     title,
     heading: (
-      <div className="grid min-w-0 gap-1">
-        <h2 className="line-clamp-2 font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">
-          {title}
-        </h2>
-        <p className="flex flex-wrap gap-x-2.5 text-meta text-muted-foreground">
+      <div className={cn("grid min-w-0", full ? "gap-3" : "gap-1")}>
+        {/* The full view sets it in the display face, as the full player does; the side player's column keeps it small. */}
+        {full ? (
+          <h2
+            data-length={titleLength(title)}
+            style={titleFit(title)}
+            className="display-title min-w-0 text-balance"
+          >
+            {title}
+          </h2>
+        ) : (
+          <h2 className="line-clamp-2 font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">
+            {title}
+          </h2>
+        )}
+        <p
+          className={cn(
+            "flex flex-wrap gap-x-2.5 text-muted-foreground",
+            full ? "text-body" : "text-meta",
+          )}
+        >
           <span>{what}</span>
           {live && capture && <span className="text-subtle-foreground">{capture}</span>}
         </p>
       </div>
     ),
-    summary: <Summary viewers={viewers} live={live} state={state} />,
+    summary: <Summary viewers={viewers} live={live} video={source.video} state={state} />,
     gear: <ShareGear sharing={sharing} picture={picture} live={live} onChange={changed} />,
     mute: input && <MuteInput sharing={sharing} muted={muted} onChange={changed} />,
-    meter: input && meter && (
-      <div className="flex h-11 items-center gap-3 text-meta text-subtle-foreground">
-        <span className="shrink-0">Input</span>
-        <span className="min-w-0 flex-1">
-          <ShareLevel sharing={sharing} />
-        </span>
-      </div>
-    ),
+    meter: input && meter && <ShareLevel sharing={sharing} />,
     since: (
       <DeckClock moving={muted ? undefined : sounding}>
         {muted ? (
@@ -357,11 +385,7 @@ function What({
   if (picture)
     return (
       <span
-        className={cn(
-          "relative block aspect-video overflow-hidden rounded-[0.875rem] bg-black",
-          small && "rounded-lg",
-          className,
-        )}
+        className={cn("relative block aspect-video overflow-hidden rounded-lg bg-black", className)}
       >
         <video
           muted
@@ -398,7 +422,7 @@ function What({
   return (
     <span
       className={cn(
-        "flex aspect-video flex-col justify-between rounded-[0.875rem] bg-black/35 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
+        "flex aspect-video flex-col justify-between rounded-lg bg-black/35 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
         large && "p-8",
         className,
       )}
@@ -428,20 +452,22 @@ function What({
 function Summary({
   viewers,
   live,
+  video,
   state,
 }: {
   viewers: Viewer[];
   live: boolean;
+  video: boolean;
   state: ClientSessionState;
 }): ReactNode {
   if (live)
     return (
       <span className="inline-flex items-center gap-1.5">
         {viewers.length > 0 && <Headphones aria-hidden="true" className="size-3" />}
-        {viewers.length ? `${viewers.length} listening` : "No listeners yet"}
+        {viewers.length ? listeningWords(viewers) : "No listeners yet"}
       </span>
     );
-  if (!viewers.length) return "On no screens yet";
+  if (!viewers.length) return video ? "On no screens yet" : "On no speakers yet";
   const playback = state.playbacks?.find((item) => item.id === viewers[0]!.playbackId);
   return whereWords(state, playback);
 }
