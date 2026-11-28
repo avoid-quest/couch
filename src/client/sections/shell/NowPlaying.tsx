@@ -1,6 +1,5 @@
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { LiveClock } from "@/components/LiveClock";
-import { playbackStatus } from "@/playback-status";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { sourceLabel } from "@/source-label";
 import type { ClientSessionState } from "@/session/session";
@@ -421,12 +420,10 @@ function Tools({
 
 /**
  * What plays, its context (its source, creator and collection, or its station) and what the source adds, under the
- * title; why it can't play, when it can't.
+ * title. Why it can't play is its device's row's to say, and "Can't play" stands at the transport's end.
  */
 function Context({ state, entry }: Parts) {
   const programme = useStationShow();
-  const { detail } = playbackStatus(state, true);
-  const failed = ["error", "unavailable"].includes(state.player.status);
   const subtitle = !isRadio(entry) && mediaSubtitle(entry);
   return (
     <>
@@ -449,11 +446,6 @@ function Context({ state, entry }: Parts) {
       </p>
       {subtitle && (
         <p className="mt-1.5 line-clamp-2 text-meta text-subtle-foreground">{subtitle}</p>
-      )}
-      {failed && detail && (
-        <p role="status" className="mt-1.5 line-clamp-2 text-meta text-muted-foreground">
-          {detail}
-        </p>
       )}
     </>
   );
