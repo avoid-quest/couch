@@ -81,14 +81,17 @@ function reveal(element: HTMLElement) {
   else if (to.bottom > within.bottom) list.scrollTop += to.bottom - within.bottom;
 }
 
-/** A page control scrolled sideways under the side player (a Browse door past the line's end): out of reach there. */
+/**
+ * A page control scrolled sideways under the side player or past it (a Browse door or a tile beyond its line's end):
+ * out of reach there.
+ */
 const underSidePlayer = (element: HTMLElement) => {
   const column = document.querySelector(sidePlayer);
   if (!column || element.closest(sidePlayer)) return false;
   const at = column.getBoundingClientRect(),
     to = box(element),
     middle = to.x + to.width / 2;
-  return middle > at.left && middle < at.right;
+  return at.left > window.innerWidth / 2 ? middle > at.left : middle < at.right;
 };
 
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */

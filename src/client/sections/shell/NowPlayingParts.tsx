@@ -77,17 +77,30 @@ export function PlaybackStrip({
   useLayoutEffect(() => {
     const element = strip.current;
     if (!element) return;
+    // The one in view stays in sight where the line is too short for them all (a phone's top line).
+    const reveal = () => {
+      const selected = element.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!selected) return;
+      const line = element.getBoundingClientRect(),
+        at = selected.getBoundingClientRect();
+      if (at.left < line.left) element.scrollLeft -= line.left - at.left;
+      else if (at.right > line.right) element.scrollLeft += at.right - line.right;
+    };
     const measure = () =>
       setCut(element.scrollWidth - element.scrollLeft > element.clientWidth + 2);
-    measure();
-    const observer = new ResizeObserver(measure);
+    const resized = () => {
+      reveal();
+      measure();
+    };
+    resized();
+    const observer = new ResizeObserver(resized);
     observer.observe(element);
     element.addEventListener("scroll", measure, { passive: true });
     return () => {
       observer.disconnect();
       element.removeEventListener("scroll", measure);
     };
-  }, [playbacks.length]);
+  }, [playbacks.length, state.playback]);
   if (playbacks.length < 2) return null;
   return (
     <div
