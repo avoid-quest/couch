@@ -34,7 +34,7 @@ function resume(state: SessionState): Resume {
 const names = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
- * Stop says where it stopped, This device included, and that the item waits in Continue when Core kept its place: media
+ * Stop says where it stopped, this device included (in running text, lower case), and that the item waits in Continue when Core kept its place: media
  * it keeps progress for (keepsProgress), started, and seekable, as Core saves no place it couldn't return to
  * (server/progress.ts). Stopping never marks it watched.
  */
@@ -42,7 +42,7 @@ function stopped(before: SessionState, here: string) {
   const ids = [...new Set(before.outputs?.map((output) => output.deviceId) ?? [])];
   const where = ids
     .map((id) =>
-      id === here ? "This device" : before.devices?.find((device) => device.id === id)?.name,
+      id === here ? "this device" : before.devices?.find((device) => device.id === id)?.name,
     )
     .filter((name): name is string => !!name);
   const entry = before.queue.find((item) => item.id === before.currentEntryId);

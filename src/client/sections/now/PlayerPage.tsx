@@ -18,15 +18,7 @@ import {
   type CSSProperties,
 } from "react";
 import { flushSync } from "react-dom";
-import {
-  ChevronDown,
-  Info,
-  Maximize,
-  Minimize,
-  Music2,
-  Settings,
-  SlidersVertical,
-} from "lucide-react";
+import { ChevronDown, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -46,7 +38,7 @@ import {
 } from "@/components/PlaybackTransport";
 import { DigitalClock } from "@/components/DigitalClock";
 import { sourceLabel } from "@/source-label";
-import { PlaybackMenu } from "@/components/PlaybackSettings";
+import { PlaybackMenu, playbackMenuViews } from "@/components/PlaybackSettings";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
@@ -64,8 +56,7 @@ import { isAudioOnly } from "./player-presentation";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/renderer";
-import { playsOn, showsPicture } from "@/session/device-id";
-import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
+import { showsPicture } from "@/session/device-id";
 import { WhereItPlays } from "@/sections/shell/Outputs";
 import { SharingPill } from "@/sections/share/ShareControl";
 import { cn } from "@/lib/utils";
@@ -212,7 +203,6 @@ export function PlayerPage({
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   const audioOnly = isAudioOnly(playback, current, player?.tracks);
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
-  const at = playsOn(state);
   // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
   const separate = !!playback?.hostOnly && showsPicture(state);
   const picture = showsPicture(state) && !separate;
@@ -904,6 +894,7 @@ export function PlayerPage({
             )}
           >
             {back}
+            {state && <PlaybackStrip state={state} />}
             {playerTarget && (
               <p
                 role="status"
@@ -930,6 +921,7 @@ export function PlayerPage({
             className="drag-region window-controls-inset flex min-h-11 items-center gap-3.5 px-(--gutter)"
           >
             {back}
+            {state && <PlaybackStrip state={state} />}
             <h1
               title={title}
               className="min-w-0 shrink-0 basis-auto truncate text-sm font-semibold max-w-[50%]"
@@ -938,10 +930,8 @@ export function PlayerPage({
             </h1>
             {(byline || context) && (
               <div className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden text-sm whitespace-nowrap text-muted-foreground [&_[data-media-context]]:text-sm">
-                <PlaysOnLine at={at} overPicture>
-                  {byline && <p className="min-w-0 truncate">{byline}</p>}
-                  {context}
-                </PlaysOnLine>
+                {byline && <p className="min-w-0 truncate">{byline}</p>}
+                {context}
               </div>
             )}
             <div className="ml-auto flex shrink-0 items-baseline gap-4 text-base text-muted-foreground tabular-nums">
@@ -982,14 +972,12 @@ export function PlayerPage({
                     {linkedTitle}
                   </h1>
                 )}
-                <PlaysOnLine at={stacked ? null : at}>
-                  {livePlayback(state) && current.subtitle && (
-                    <p className="text-base text-pretty text-muted-foreground [overflow-wrap:anywhere]">
-                      {current.subtitle}
-                    </p>
-                  )}
-                  {copyContext}
-                </PlaysOnLine>
+                {livePlayback(state) && current.subtitle && (
+                  <p className="text-base text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+                    {current.subtitle}
+                  </p>
+                )}
+                {copyContext}
                 {separateWindow && (
                   <p className="text-sm text-muted-foreground">In a separate window</p>
                 )}
@@ -1051,31 +1039,13 @@ export function PlayerPage({
                 )}
                 {statusView}
                 {stacked && (
-                  <>
-                    <span className="flex empty:hidden">
-                      <PlaybackStrip state={state} />
-                    </span>
-                    {!livePlayback(state) && (
-                      <WhereItPlays
-                        state={state}
-                        connected={connected}
-                        run={run}
-                        className="h-auto min-h-11 w-full justify-between gap-3 rounded-2xl bg-white/8 px-3.5 py-2 text-left font-normal whitespace-normal hover:bg-white/15"
-                      >
-                        <span className="grid min-w-0">
-                          <span className="text-meta text-subtle-foreground">Where it plays</span>
-                          <span className="truncate text-sm font-medium">{whereWords(state)}</span>
-                        </span>
-                        <SlidersVertical aria-hidden="true" className="size-4" />
-                      </WhereItPlays>
-                    )}
-                    <UpNext
-                      state={state}
-                      connected={connected}
-                      run={run}
-                      onOpen={() => setQueueOpen(true)}
-                    />
-                  </>
+                  <UpNext
+                    state={state}
+                    connected={connected}
+                    run={run}
+                    onOpen={() => setQueueOpen(true)}
+                    className="shrink-0 px-0"
+                  />
                 )}
               </div>
             </div>
@@ -1119,6 +1089,7 @@ export function PlayerPage({
         )}
       </div>
       {osd && state && !queueOpen && !panel && !info && <NextUp state={state} run={run} />}
+      {osd && state && !shown && <Hairline state={state} />}
       {infoOverPicture && state && (
         <div
           ref={infoRegion}
@@ -1225,9 +1196,9 @@ export function PlayerPage({
                   {state && livePlayback(state) && (
                     <VolumeButton state={state} connected={connected} run={run} />
                   )}
-                  {/* Where it plays, said as the devices it plays on, or its icon on a phone: the Mixer opens from it. One
-                    instance, so a request to choose opens one Mixer; stacked, the Where it plays box above is it. */}
-                  {state && !livePlayback(state) && !stacked && (
+                  {/* Where it plays, said as the devices it plays on, or its icon on a phone: the desk's list opens from
+                    it. One instance, so a request to choose opens one list. */}
+                  {state && !livePlayback(state) && (
                     <WhereItPlays
                       state={state}
                       connected={connected}
@@ -1238,36 +1209,36 @@ export function PlayerPage({
                           : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-full bg-white/10 px-3.5 font-medium hover:bg-white/20"
                       }
                     >
-                      {!narrow && (
+                      {narrow ? undefined : (
                         <span className="min-w-0 truncate text-sm">{whereWords(state)}</span>
                       )}
                     </WhereItPlays>
                   )}
                   {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
                     turns subtitles on and off. It opens over the picture above the gear. */}
-                  {!livePlayback(state) && (
-                    <Popover
-                      open={panel === "settings"}
-                      onOpenChange={(open) => setPanel(open ? "settings" : null)}
-                    >
-                      <PopoverTrigger asChild>
-                        <Button
-                          ref={gear}
-                          data-panel="settings"
-                          variant="ghost"
-                          size="icon-lg"
-                          aria-label="Playback"
-                          title="Playback"
-                          disabled={!settings}
-                        >
-                          <Settings aria-hidden="true" />
-                        </Button>
-                      </PopoverTrigger>
-                      {panel === "settings" && settings && (
-                        <PlaybackMenu {...settings} tracks={!audioOnly} trigger={gear.current} />
-                      )}
-                    </Popover>
-                  )}
+                  {settings &&
+                    playbackMenuViews({ ...settings, tracks: !audioOnly }).length > 0 && (
+                      <Popover
+                        open={panel === "settings"}
+                        onOpenChange={(open) => setPanel(open ? "settings" : null)}
+                      >
+                        <PopoverTrigger asChild>
+                          <Button
+                            ref={gear}
+                            data-panel="settings"
+                            variant="ghost"
+                            size="icon-lg"
+                            aria-label="Playback"
+                            title="Playback"
+                          >
+                            <Settings aria-hidden="true" />
+                          </Button>
+                        </PopoverTrigger>
+                        {panel === "settings" && (
+                          <PlaybackMenu {...settings} tracks={!audioOnly} trigger={gear.current} />
+                        )}
+                      </Popover>
+                    )}
                   {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork. The TV is
                     already fullscreen; only its picture keeps an empty slot so the tools stay in place. */}
                   <UpNextButton
@@ -1337,6 +1308,25 @@ function PlayerEndTime({
       {ends}
     </p>
   ) : null;
+}
+
+/** While the controls recede over a picture, how far it has got stays as a hairline at its foot. */
+function Hairline({ state }: { state: ClientSessionState }) {
+  const playbackClock = usePlaybackClock();
+  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const length = playbackClock.duration || current?.duration || 0;
+  if (!current || current.endless || isRadio(current) || !length) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-white/20"
+    >
+      <span
+        className="block h-full bg-foreground/80"
+        style={{ width: `${Math.min(100, (playbackClock.position / length) * 100)}%` }}
+      />
+    </span>
+  );
 }
 
 /**

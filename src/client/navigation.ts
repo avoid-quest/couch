@@ -60,8 +60,36 @@ const box = (element: Element) =>
 function focus(element: HTMLElement | undefined) {
   if (!element) return;
   element.focus({ preventScroll: true });
-  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // The side player stands fixed beside the page: only its own lists scroll to show a control, never the page under it.
+  if (element.closest(sidePlayer)) reveal(element);
+  else element.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
+
+/** Scrolls the side player's list that holds `element` (Up next, the desk's rows) just enough to show it. */
+function reveal(element: HTMLElement) {
+  let list = element.parentElement;
+  while (
+    list &&
+    !list.matches(sidePlayer) &&
+    !["auto", "scroll"].includes(getComputedStyle(list).overflowY)
+  )
+    list = list.parentElement;
+  if (!list || list.matches(sidePlayer)) return;
+  const to = element.getBoundingClientRect(),
+    within = list.getBoundingClientRect();
+  if (to.top < within.top) list.scrollTop -= within.top - to.top;
+  else if (to.bottom > within.bottom) list.scrollTop += to.bottom - within.bottom;
+}
+
+/** A page control scrolled sideways under the side player (a Browse door past the line's end): out of reach there. */
+const underSidePlayer = (element: HTMLElement) => {
+  const column = document.querySelector(sidePlayer);
+  if (!column || element.closest(sidePlayer)) return false;
+  const at = column.getBoundingClientRect(),
+    to = box(element),
+    middle = to.x + to.width / 2;
+  return middle > at.left && middle < at.right;
+};
 
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */
 export function focusPageControl(scope: HTMLElement) {
@@ -151,7 +179,7 @@ function moveFocus(key: string) {
             !!element.closest(sidePlayer) === !!side &&
             !(content?.contains(active) && element.closest("[data-nav-rail]")),
         )
-      : controls;
+      : controls.filter((element) => !underSidePlayer(element));
   let strip = row ? active.parentElement : null;
   while (
     strip &&
@@ -252,7 +280,12 @@ function moveFocus(key: string) {
   const across =
     horizontal && !best
       ? controls
-          .filter((element) => element !== active && !!element.closest(sidePlayer) !== !!side)
+          .filter(
+            (element) =>
+              element !== active &&
+              !!element.closest(sidePlayer) !== !!side &&
+              !underSidePlayer(element),
+          )
           .map((element) => {
             const to = box(element);
             return {

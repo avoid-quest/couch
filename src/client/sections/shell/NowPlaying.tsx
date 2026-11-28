@@ -1,7 +1,8 @@
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { LiveClock } from "@/components/LiveClock";
 import { playbackStatus } from "@/playback-status";
-import { MediaContext } from "@/components/MediaContext";
+import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
+import { sourceLabel } from "@/source-label";
 import type { ClientSessionState } from "@/session/session";
 import {
   useCallback,
@@ -17,7 +18,7 @@ import { useRouter } from "@tanstack/react-router";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { PlaybackMenu } from "@/components/PlaybackSettings";
+import { PlaybackMenu, playbackMenuViews } from "@/components/PlaybackSettings";
 import { PlaybackTransport, playbackCapabilities } from "@/components/PlaybackTransport";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { useArtworkPicture } from "@/components/AmbientLight";
@@ -80,8 +81,6 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   const choosing = !!useChooseRequest();
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const thumbnail = programme?.artworkUrl || current?.thumbnail;
-  // The side player throws its picture, blurred, on the wall behind its column (index.css, .side-player).
-  const wall = useArtworkPicture(size === "side" ? thumbnail : undefined);
   if (!current) return null;
   const title = programme?.title || current.title;
   const live = livePlayback(state);
@@ -132,12 +131,11 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       <aside
         {...shell}
         className={cn(
-          "now-playing side-player fixed top-3 bottom-3 z-30 flex w-(--side-player-width) flex-col overflow-hidden rounded-[1.625rem]",
+          "now-playing side-player fixed top-3 bottom-3 z-30 flex w-(--side-player-width) flex-col",
           side === "left" ? "left-3" : "right-3",
           choosing && "invisible",
         )}
       >
-        {wall && <img src={wall} alt="" aria-hidden="true" className="room-picture" />}
         <SideColumn {...parts} side={side} open={open} onOpen={onOpen} resize={resize}>
           {desk()}
         </SideColumn>
@@ -152,16 +150,15 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       aria-label={`${action}: ${title}`}
       title={title}
       onClick={onClick}
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-[0.875rem]"
+      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
     >
-      <Picture {...parts} small className="h-9 shrink-0 rounded-[0.4375rem] touch:h-10" />
+      <Picture {...parts} small className="h-9 shrink-0 rounded-sm touch:h-10" />
       <span className="grid min-w-0">
         <span className="truncate text-sm font-semibold">{title}</span>
         <span className="truncate text-caption text-subtle-foreground">
-          {whereWords(state)}
-          {size === "mini" && stripPlaybacks(state).length > 1
-            ? `, ${stripPlaybacks(state).length} playing`
-            : ""}
+          {!connected
+            ? "Reconnecting…"
+            : `${whereWords(state)}${size === "mini" && stripPlaybacks(state).length > 1 ? `, ${stripPlaybacks(state).length} playing` : ""}`}
         </span>
       </span>
     </button>
@@ -212,7 +209,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   return (
     <aside
       {...shell}
-      className="now-playing desk lit-panel relative mx-2 mb-2 flex h-15 items-center gap-0.5 rounded-[1.25rem] px-1.5"
+      className="now-playing desk lit-panel relative mx-2 mb-2 flex h-15 items-center gap-0.5 px-1.5"
     >
       {identity("Open player", () => onOpen(), { "data-player-last": "" })}
       {live ? (
@@ -242,7 +239,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             event.preventDefault();
             dock.current?.focus();
           }}
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-[1.75rem] px-4 pt-4 pb-3"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-xl px-4 pt-4 pb-3"
         >
           <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
           <Tools {...parts} close={() => setSheet(false)} />
@@ -298,7 +295,10 @@ function SideColumn({
 }) {
   const { state, entry } = parts;
   const column = useRef<HTMLDivElement>(null);
-  const small = useCrowded(column, `${state.playback}:${open}:${entry.id}`);
+  // The picture's shape, once read: whether it stands whole depends on it, so the whole picture is measured at it.
+  const [ratio, setRatio] = useState(0);
+  const shape = { ratio, onRatio: setRatio };
+  const small = useCrowded(column, `${state.playback}:${open}:${entry.id}:${ratio}`);
   const [identify, setIdentify] = useState<HTMLDivElement | null>(null);
   return (
     <div ref={column} className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -308,47 +308,52 @@ function SideColumn({
         minimise={() => resize("mini")}
         className={side === "left" ? "window-controls-inset" : undefined}
       />
-      {small ? <Beside {...parts} onOpen={onOpen} /> : <Whole {...parts} onOpen={onOpen} />}
+      {small ? (
+        <Beside {...parts} {...shape} onOpen={onOpen} />
+      ) : (
+        <Whole {...parts} {...shape} onOpen={onOpen} />
+      )}
       {/* Up next or the notes keep their least room, so the picture steps beside its title before they are cut. */}
       <div hidden={open} className="contents">
         <Middle {...parts} identify={identify} />
       </div>
-      <span className="min-h-4 flex-1" />
+      <span className="min-h-2 flex-1" />
       {children}
     </div>
   );
 }
 
 /**
- * Whether the column is crowded: its content overflows, or the open list scrolls. Measured again whenever what it
- * shows (`key`) changes or the window resizes, from the whole picture.
+ * Whether the column is crowded: its content overflows, or the playing devices' rows scroll (they take the picture's
+ * room before any of them is cut). Measured from the whole picture again whenever what it shows (`key`) or the
+ * window's size changes.
  */
 export function useCrowded(column: React.RefObject<HTMLDivElement | null>, key: string) {
   const [small, setSmall] = useState(false);
-  const [measured, setMeasured] = useState(key);
-  if (measured !== key) {
-    setMeasured(key);
+  const [size, setSize] = useState(windowSize);
+  const [measured, setMeasured] = useState(`${key}:${size}`);
+  if (measured !== `${key}:${size}`) {
+    setMeasured(`${key}:${size}`);
     setSmall(false);
   }
   useLayoutEffect(() => {
     const element = column.current;
     if (!element || small) return;
-    const crowded = () => {
-      const list = element.querySelector<HTMLElement>('[data-where-list="whole"]');
-      return (
-        element.scrollHeight > element.clientHeight + 1 ||
-        (!!list && list.scrollHeight > list.clientHeight + 2)
-      );
-    };
-    if (crowded()) setSmall(true);
+    const rows = element.querySelector<HTMLElement>('[data-where-list=""]');
+    if (
+      element.scrollHeight > element.clientHeight + 1 ||
+      (!!rows && rows.scrollHeight > rows.clientHeight + 2)
+    )
+      setSmall(true);
   });
   useEffect(() => {
-    const reset = () => setSmall(false);
-    window.addEventListener("resize", reset);
-    return () => window.removeEventListener("resize", reset);
+    const resize = () => setSize(windowSize());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
   }, []);
   return small;
 }
+const windowSize = () => `${window.innerWidth}x${window.innerHeight}`;
 
 /** The top line: every Playback's picture, then Identify song (a station), the item's "…", the gear, Minimise or Close. */
 function Tools({
@@ -406,15 +411,20 @@ function Tools({
   );
 }
 
-/** What plays, its context and what the source says, under the title. */
+/**
+ * What plays, its context (its source, creator and collection, or its station) and what the source adds, under the
+ * title; why it can't play, when it can't.
+ */
 function Context({ state, entry }: Parts) {
   const programme = useStationShow();
-  const { label, quiet } = playbackStatus(state, true);
-  const status = quiet || livePlayback(state) ? "" : label;
+  const { detail } = playbackStatus(state, true);
+  const failed = ["error", "unavailable"].includes(state.player.status);
+  const subtitle = !isRadio(entry) && mediaSubtitle(entry);
   return (
     <>
       <p className="mt-1 flex min-w-0 flex-wrap gap-x-2.5 text-meta text-muted-foreground [&_a]:min-h-0">
         <MediaContext
+          source={isRadio(entry) || entry.liveSourceId ? undefined : sourceLabel(entry.source)}
           creator={entry.creator}
           collection={entry.collection}
           radio={
@@ -429,20 +439,23 @@ function Context({ state, entry }: Parts) {
           </span>
         )}
       </p>
-      {entry.subtitle && !isRadio(entry) && (
-        <p className="mt-1.5 line-clamp-2 text-meta text-subtle-foreground">{entry.subtitle}</p>
+      {subtitle && (
+        <p className="mt-1.5 line-clamp-2 text-meta text-subtle-foreground">{subtitle}</p>
       )}
-      {status && (
-        <p role="status" className="mt-1.5 truncate text-meta text-muted-foreground" title={status}>
-          {status}
+      {failed && detail && (
+        <p role="status" className="mt-1.5 line-clamp-2 text-meta text-muted-foreground">
+          {detail}
         </p>
       )}
     </>
   );
 }
 
+type Shape = { ratio?: number; onRatio?: (ratio: number) => void };
+type Opens = Shape & { onOpen: () => void };
+
 /** The picture whole, the column's width, standing in the room with its title under it; it opens the full player. */
-function Whole({ onOpen, ...parts }: Parts & { onOpen: () => void }) {
+function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
   const { title } = parts;
   return (
     <>
@@ -451,11 +464,13 @@ function Whole({ onOpen, ...parts }: Parts & { onOpen: () => void }) {
         data-player-last
         aria-label={`Open player: ${title}`}
         onClick={onOpen}
-        className="group/open relative block shrink-0 rounded-[0.875rem] outline-none"
+        className="group/open relative block shrink-0 rounded-md outline-none"
       >
         <Picture
           {...parts}
-          className="w-full rounded-[0.875rem] shadow-[0_1.25rem_2.75rem_-1rem_rgb(0_0_0/80%)] group-focus-visible/open:outline-3 group-focus-visible/open:-outline-offset-3 group-focus-visible/open:outline-foreground"
+          ratio={ratio}
+          onRatio={onRatio}
+          className="w-full rounded-md shadow-[0_1.25rem_2.75rem_-1rem_rgb(0_0_0/80%)] group-focus-visible/open:outline-3 group-focus-visible/open:-outline-offset-3 group-focus-visible/open:outline-foreground"
         />
         <span
           aria-hidden="true"
@@ -478,22 +493,24 @@ function Whole({ onOpen, ...parts }: Parts & { onOpen: () => void }) {
 }
 
 /** The picture beside its title, for a station's square art and whenever the devices need the room. */
-function Beside({ onOpen, ...parts }: Parts & { onOpen: () => void }) {
+function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
   const { title, entry } = parts;
   return (
-    <div className="flex shrink-0 items-center gap-3.5 rounded-[0.875rem] py-1 pr-2 pl-1">
+    <div className="flex shrink-0 items-center gap-3.5 py-1 pr-2 pl-1">
       <button
         type="button"
         data-player-last
         aria-label={`Open player: ${title}`}
         onClick={onOpen}
-        className="shrink-0 rounded-lg outline-none focus-visible:outline-3 focus-visible:outline-foreground"
+        className="shrink-0 rounded-sm outline-none focus-visible:outline-3 focus-visible:outline-foreground"
       >
         <Picture
           {...parts}
           small
+          ratio={ratio}
+          onRatio={onRatio}
           className={cn(
-            "rounded-lg shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
+            "rounded-sm shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
             isRadio(entry) ? "w-22" : "w-26",
           )}
         />
@@ -566,23 +583,36 @@ function Picture({
   title,
   thumbnail,
   small = false,
+  ratio: known,
+  onRatio,
   className,
-}: Parts & { small?: boolean; className: string }) {
+}: Parts & Shape & { small?: boolean; className: string }) {
   const playback = state.playbacks?.find((item) => item.id === state.playback);
+  const { player } = state;
+  // Until it plays, and once it fails, the artwork stands where the video would be black.
+  const started =
+    ["playing", "paused"].includes(player.status) ||
+    (player.status === "loading" && !!player.buffering);
   const video =
+    started &&
     showsPicture(state) &&
     !playback?.hostOnly &&
-    !isAudioOnly(playback, entry, state.player.tracks);
+    !isAudioOnly(playback, entry, player.tracks);
   const into = useCallback(
     (element: HTMLSpanElement | null) => (video ? renderInto(element) : undefined),
     [video],
   );
   // Through Core, so a phone refused the host's picture (RaiPlay's) still shows it.
   const shown = useArtworkPicture(video ? undefined : thumbnail, true);
-  const [measure, artRatio] = useArtRatio(shown, isRadio(entry) ? 1 : 16 / 9);
+  // Until its picture loads, its shape as last read, else a station's square or a video's 16:9.
+  const fallback = known || (isRadio(entry) ? 1 : 16 / 9);
+  const [measure, artRatio] = useArtRatio(shown, fallback);
+  useEffect(() => {
+    if (shown && artRatio !== fallback) onRatio?.(artRatio);
+  }, [shown, artRatio]);
   // A picture no taller than it is wide, so a square station's logo leaves the column room.
   const ratio = video ? 16 / 9 : Math.max(1, artRatio);
-  const paused = state.player.status === "paused";
+  const paused = player.status === "paused";
   const source = state.liveSources?.find((item) => item.id === entry.liveSourceId);
   return (
     <span
@@ -683,6 +713,9 @@ function PlaybackGear({ state, connected, run }: Pick<Parts, "state" | "connecte
           controls: state.controls,
         }
       : null;
+  const tracks = !isAudioOnly(playback, current, state.player.tracks);
+  // A station has nothing to set: no gear, rather than an empty menu.
+  if (!settings || !playbackMenuViews({ ...settings, tracks }).length) return null;
   return (
     <Popover open={menu} onOpenChange={setMenu}>
       <PopoverTrigger asChild>
@@ -693,18 +726,11 @@ function PlaybackGear({ state, connected, run }: Pick<Parts, "state" | "connecte
           size="icon-lg"
           aria-label="Playback"
           title="Playback"
-          disabled={!settings}
         >
           <Settings aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      {menu && settings && (
-        <PlaybackMenu
-          {...settings}
-          trigger={gear.current}
-          tracks={!isAudioOnly(playback, current, state.player.tracks)}
-        />
-      )}
+      {menu && <PlaybackMenu {...settings} trigger={gear.current} tracks={tracks} />}
     </Popover>
   );
 }

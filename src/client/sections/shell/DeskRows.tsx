@@ -131,7 +131,10 @@ export function DeskRow({
             busy={busy && !output && row.status.includes("Playing") ? busy : undefined}
             active={!!output}
             statusId={`where-it-plays-${device.id}`}
-            after={moving && <Level moving={moving === "moving"} className="shrink-0 text-xs" />}
+            after={
+              moving &&
+              !row.failed && <Level moving={moving === "moving"} className="shrink-0 text-xs" />
+            }
           />
           <ChevronDown
             aria-hidden="true"

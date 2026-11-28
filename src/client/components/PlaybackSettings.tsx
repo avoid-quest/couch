@@ -327,6 +327,36 @@ const viewTitles: Record<View, string> = {
 const row = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
 
 /**
+ * The gear menu's rows that apply to what plays: Subtitles and Audio where there is a picture (`tracks`), Speed, Quality,
+ * Chapters and Audio delay where it can change them. None (a station, say) and the player draws no gear.
+ */
+export function playbackMenuViews({
+  controls: given,
+  entry,
+  player,
+  videoQualities,
+  tracks: showTracks = true,
+}: Pick<PlaybackSettingsProps, "controls" | "entry" | "player" | "videoQualities"> & {
+  tracks?: boolean;
+}): View[] {
+  const controls = playbackControls({ controls: given });
+  const audio = player.tracks?.filter((track) => track.kind === "audio") ?? [];
+  const chapters = player.chapters ?? [];
+  // A source that names no sizes (a fixed file) has no quality to choose.
+  const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!videoQualities;
+  // Audio is a choice only with more than one track, as YouTube's Audio track row.
+  const views: [View, boolean][] = [
+    ["subtitles", controls.programme && showTracks],
+    ["audio", controls.programme && showTracks && audio.length > 1],
+    ["speed", controls.speed && player.seekable && !entry?.endless],
+    ["quality", controls.programme && qualityAvailable],
+    ["chapters", controls.seek && chapters.length > 0 && player.seekable],
+    ["audioDelay", controls.audioDelay && player.audioDelay !== undefined],
+  ];
+  return views.filter(([, applies]) => applies).map(([view]) => view);
+}
+
+/**
  * The gear's menu, as YouTube's: a small menu above the gear over the picture, each row its setting and current value,
  * and a submenu that replaces it in place under a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and
  * Audio track rows. It is the Popover's content; the player owns the Popover and its trigger.
@@ -367,37 +397,20 @@ export function PlaybackMenu({
   const chapterIndex = chapters.findLastIndex(
     (chapter) => chapter.position <= playbackClock.position,
   );
-  // A source that names no sizes (a fixed file) has no quality to choose.
-  const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
   const quality = videoQualityOffers(props.videoQualities ?? {}, entry?.quality);
-  // Audio is a choice only with more than one track, as YouTube's Audio track row.
-  const rows: { view: View; value: string }[] = [
-    ...(controls.programme && showTracks
-      ? [{ view: "subtitles" as const, value: captions?.selectedLabel ?? "Off" }]
-      : []),
-    ...(controls.programme && showTracks && audio.length > 1
-      ? [{ view: "audio" as const, value: audioTrack ? trackLabel(audioTrack, "Audio") : "" }]
-      : []),
-    ...(controls.speed && player.seekable && !entry?.endless
-      ? [{ view: "speed" as const, value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1) }]
-      : []),
-    ...(controls.programme && qualityAvailable
-      ? [{ view: "quality" as const, value: quality.label }]
-      : []),
-    ...(controls.seek && chapters.length > 0 && player.seekable
-      ? [
-          {
-            view: "chapters" as const,
-            value:
-              chapters[chapterIndex]?.title ||
-              (chapterIndex >= 0 ? `Chapter ${chapterIndex + 1}` : ""),
-          },
-        ]
-      : []),
-    ...(controls.audioDelay && player.audioDelay !== undefined
-      ? [{ view: "audioDelay" as const, value: seconds(player.audioDelay ?? 0) }]
-      : []),
-  ];
+  const values: Record<View, () => string> = {
+    subtitles: () => captions?.selectedLabel ?? "Off",
+    audio: () => (audioTrack ? trackLabel(audioTrack, "Audio") : ""),
+    speed: () => rate?.selectedLabel ?? speedLabel(player.speed ?? 1),
+    quality: () => quality.label,
+    chapters: () =>
+      chapters[chapterIndex]?.title || (chapterIndex >= 0 ? `Chapter ${chapterIndex + 1}` : ""),
+    audioDelay: () => seconds(player.audioDelay ?? 0),
+  };
+  const rows = playbackMenuViews({ ...props, tracks: showTracks }).map((view) => ({
+    view,
+    value: values[view](),
+  }));
   const permittedView = view && rows.some((row) => row.view === view) ? view : null;
   const body =
     permittedView === "subtitles" ? (
@@ -474,7 +487,7 @@ export function PlaybackMenu({
       <ChoiceGroup
         label="Quality"
         orientation="vertical"
-        disabled={idle || !qualityAvailable}
+        disabled={idle}
         value={quality.value}
         onValueChange={(choice) =>
           command((playbackId) => ({ type: "videoQuality", playbackId, quality: choice }))

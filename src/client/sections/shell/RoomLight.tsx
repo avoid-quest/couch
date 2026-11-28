@@ -4,11 +4,17 @@ import {
   useArtworkPicture,
   useLeadPicture,
 } from "@/components/AmbientLight";
+import { lightFrom } from "@/artwork-light";
 import { useStationShow } from "@/sections/home/on-air";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "./shell-context";
 
 const levels = { playing: 1, paused: 0.3, lead: 0.5 };
+// A share or Live audio without a picture lights the room plainly, in a warm grey.
+const plain = lightFrom("plain", [
+  [200, 190, 178],
+  [200, 190, 178],
+]);
 
 /**
  * The room's light (docs/design.md, Room). What plays lights the whole room from its picture, a video's too: paused dims
@@ -21,10 +27,10 @@ export function useRoomLight() {
   const programme = useStationShow();
   const lead = useLeadPicture();
   const picture = active ? programme?.artworkUrl || current?.thumbnail : lead;
-  const light = useArtworkLight(picture);
+  const light = useArtworkLight(picture) ?? (active && current?.liveSourceId ? plain : null);
   const status = active ? (state?.player.status === "paused" ? "paused" : "playing") : "lead";
   return {
-    picture: light ? picture : undefined,
+    picture: light && light !== plain ? picture : undefined,
     state: light ? status : undefined,
     style: roomStyle(light, levels[status]),
   };

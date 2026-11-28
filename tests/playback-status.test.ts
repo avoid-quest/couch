@@ -60,8 +60,13 @@ test("relaxed captures can pause without seeking, while Live listeners retain th
   }
 });
 
-test("an unseekable external live stream still cannot pause, but can resume when paused", () => {
-  const queue = [{ id: "one", source: "web:https://example.com/live", endless: true }];
-  expect(playbackCapabilities(state("playing", { queue }), true).pausable).toBe(false);
-  expect(playbackCapabilities(state("paused", { queue }), true).pausable).toBe(true);
+test("an unseekable live stream or station pauses and resumes, as anything with programme controls", () => {
+  for (const entry of [
+    { id: "one", source: "web:https://example.com/live", endless: true },
+    { id: "one", source: "radio:station", kind: "radio", endless: true },
+  ]) {
+    const queue = [entry];
+    expect(playbackCapabilities(state("playing", { queue }), true).pausable).toBe(true);
+    expect(playbackCapabilities(state("paused", { queue }), true).pausable).toBe(true);
+  }
 });

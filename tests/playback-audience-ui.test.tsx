@@ -18,7 +18,6 @@ const here = "listener";
 mock.module("../src/client/session/device-id", () => ({
   deviceId: () => here,
   announcePlay() {},
-  playsOn: () => null,
   localDeviceName: () => "Phone",
   subscribeDeviceIdentity: () => () => {},
   useLocalDeviceName: () => "Phone",
