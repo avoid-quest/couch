@@ -13,7 +13,15 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { AudioLines, ChevronDown, Settings, SlidersVertical, Volume2, X } from "lucide-react";
+import {
+  AudioLines,
+  ChevronDown,
+  ScreenShare,
+  Settings,
+  SlidersVertical,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -628,9 +636,11 @@ function Picture({
       {video ? (
         <span ref={into} className="block size-full" />
       ) : entry.liveSourceId && !thumbnail ? (
-        // A shared sound has no artwork: its mark, plainly, and Live audio's clock where it is Live.
+        // A share without a picture here: its mark plainly (a screen, or sound), and Live audio's clock where it is Live.
         <span className="flex size-full flex-col justify-end bg-[linear-gradient(160deg,rgb(246_242_236/10%),rgb(246_242_236/3%))] p-[8%] text-left">
-          {small || source?.intent !== "live" ? (
+          {playback?.plays === "screen" ? (
+            <ScreenShare className={cn("self-center", small ? "size-5" : "m-auto size-8")} />
+          ) : small || source?.intent !== "live" ? (
             <AudioLines className={cn("self-center", small ? "size-5" : "m-auto size-8")} />
           ) : (
             <>
