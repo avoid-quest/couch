@@ -12,6 +12,10 @@ export type ChooseRequest = {
   thumbnail?: string;
   verb?: string;
   audioOnly?: boolean;
+  /** A shared picture without sound. */
+  pictureOnly?: boolean;
+  /** A shared source's sharer, which never plays it. */
+  sharer?: string;
   /** Plays it there; a promise it returns settles once Core took the play (false: it failed). */
   onPlay: (on: PlayOn) => unknown;
   from?: HTMLElement | null;

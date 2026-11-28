@@ -16,7 +16,7 @@ import { AudioLines, ChevronDown, Settings, SlidersVertical, Volume2, X } from "
 import { useRouter } from "@tanstack/react-router";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHandle, SheetTitle } from "@/components/ui/sheet";
 import { PlaybackMenu } from "@/components/PlaybackSettings";
 import { PlaybackTransport, playbackCapabilities } from "@/components/PlaybackTransport";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
@@ -242,8 +242,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             event.preventDefault();
             dock.current?.focus();
           }}
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-[1.75rem] px-4 pt-4 pb-3"
+          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
+          <SheetHandle />
           <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
           <Tools {...parts} close={() => setSheet(false)} />
           <Beside {...parts} onOpen={onOpen} />

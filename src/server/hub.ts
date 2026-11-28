@@ -617,6 +617,13 @@ export async function createHub(options: HubOptions) {
       const sourceId = source.id;
       liveStreams.end(sourceId);
       sendspin.endSource(sourceId);
+      // Its publisher's window followed the devices it shared to; once the share ends, its Play is its own again.
+      const receivers = new Set(
+        all()
+          .filter((playback) => sourceOf(playback) === sourceId)
+          .flatMap((playback) => playback.outputs.map((output) => output.deviceId)),
+      );
+      const followed = receivers.has(targets.get(source.deviceId) ?? "");
       for (const playback of all()) {
         const state = stateOf(playback);
         const affected = state.queue.some((entry) => entry.liveSourceId === sourceId);
@@ -636,6 +643,10 @@ export async function createHub(options: HubOptions) {
         }
         playback.session.endSource(sourceId);
         if (affected) settle(playback);
+      }
+      if (followed && !remoteControllers.has(source.deviceId)) {
+        targets.set(source.deviceId, source.deviceId);
+        broadcast();
       }
     },
     changed: () => broadcast(),
@@ -3201,6 +3212,7 @@ export async function createHub(options: HubOptions) {
         tv: store.deviceTv(device.id),
         sharing: sharingOf(device.id),
         ...soundOf(device.id),
+        ...(device.createdAt ? { paired: device.createdAt } : {}),
       })),
       liveSources: live.sources(),
     };

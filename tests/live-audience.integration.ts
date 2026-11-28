@@ -193,6 +193,28 @@ test(
 );
 
 test(
+  "once Live audio ends, its publisher's Play is its own again, not a speaker it added",
+  { timeout: 15_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const host = await f.connect(-1),
+        speaker = await f.connect(2, "&audio=1");
+      assert.equal((await host.command(publication)).ok, true);
+      assert.equal(
+        (await host.command({ type: "playLive", sourceId: "concert", deviceId: speaker.id })).ok,
+        true,
+      );
+      await until(() => host.state.controlling === speaker.id);
+      assert.equal((await host.command({ type: "endLive", sourceId: "concert" })).ok, true);
+      await until(() => host.state.controlling === host.id);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
   "timestamped uploads require the current publication upload identity",
   { timeout: 15_000 },
   async () => {

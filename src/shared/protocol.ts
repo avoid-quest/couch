@@ -171,6 +171,8 @@ export type DeviceSummary = {
   sharing?: DeviceSharing;
   volume: number;
   muted: boolean;
+  /** When it was paired (ms), which tells it from another device of the same name; none for the host. */
+  paired?: number;
 };
 
 // The Playback this window looks at, with what every window shares: Devices, Playbacks and settings.

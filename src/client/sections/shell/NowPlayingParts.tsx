@@ -14,6 +14,7 @@ import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { formatDuration } from "@/time-format";
 import { cn } from "@/lib/utils";
+import { viewersOf } from "@/sections/share/share";
 import { useShell } from "./shell-context";
 import type { Action, PlaybackSummary } from "../../../shared/protocol";
 import { upcomingQueue } from "../../../shared/queue";
@@ -24,10 +25,16 @@ type Props = {
   run: (action: Action) => Promise<boolean>;
 };
 
-/** Where a Playback plays, in a few words: "This device", "Living room TV and Kitchen", "Living room TV +4". */
+/**
+ * Where a Playback plays, in a few words: "This device", "Living room TV and Kitchen", "Living room TV +4"; for a Live
+ * listener, how many listen.
+ */
 export function whereWords(state: ClientSessionState, playback?: PlaybackSummary) {
-  if (!playback && livePlayback(state))
-    return playbackControls(state).leave ? "Your sound, on this device" : "Not joined";
+  if (!playback && livePlayback(state)) {
+    if (!playbackControls(state).leave) return "Not joined";
+    const source = state.playbacks?.find((item) => item.id === state.playback)?.liveSourceId;
+    return `${source ? viewersOf(state, source).length : 1} listening`;
+  }
   const outputs = playback?.outputs ?? state.outputs ?? [];
   const names = [...new Set(outputs.map((output) => output.deviceId))].map((id) =>
     id === deviceId()

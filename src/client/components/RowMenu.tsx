@@ -28,16 +28,16 @@ import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
 import { isTvPresentation } from "@/session/presentation";
 import { deviceId } from "@/session/device-id";
 import type { PlayOn } from "../../shared/protocol";
-import { ChooseDevice, PlayOnGroup, sheetHeading, sheetList, sheetRow, usePlayOn } from "./PlayOn";
+import { sheetHeading, sheetList, sheetRow, usePlayOn } from "./PlayOn";
 import { PlaceRows } from "./PlayOnPlaces";
 
 /**
  * One verb in a menu. playOn makes it "Play on…", which swaps the menu's rows for Play on's places (audioOnly: it has
- * no picture; thumbnail: the item's picture in Choose where it plays; verb: its Play's word, "Resume" for an item
- * partly played);
- * a shared source's (sharingDeviceId, liveAudio) is instead a group of the online Devices. node is its own item, such as a link.
- * group sets it apart from the verbs of another group (docs/design.md "Menus"); now runs it in the press itself, for
- * what the browser allows only there (the clipboard, the share sheet).
+ * no picture; pictureOnly: a shared picture without sound; thumbnail: the item's picture in Choose where it plays;
+ * verb: its Play's word, "Resume" for an item partly played; a shared source's sharingDeviceId is left out, and
+ * liveAudio offers only speakers). node is its own item, such as a link. group sets it apart from the verbs of another
+ * group (docs/design.md "Menus"); now runs it in the press itself, for what the browser allows only there (the
+ * clipboard, the share sheet).
  */
 export type MenuAction = {
   label: string;
@@ -47,8 +47,9 @@ export type MenuAction = {
   run?: () => void;
   now?: boolean;
   node?: ReactNode;
-  playOn?: (on: PlayOn) => void;
+  playOn?: (on: PlayOn) => unknown;
   audioOnly?: boolean;
+  pictureOnly?: boolean;
   thumbnail?: string;
   verb?: string;
   sharingDeviceId?: string;
@@ -80,25 +81,21 @@ function arranged(actions: MenuAction[]) {
     }));
 }
 
-// A shared source's Play on devices are a labelled group, set apart from the verbs on either side.
 function Items({
   actions,
   on,
   select,
   choose,
   sheet,
-  listed,
 }: {
   actions: MenuAction[];
   on: (label: string) => string;
   select: (action: MenuAction) => void;
   choose: (action: MenuAction) => void;
   sheet: boolean;
-  listed: boolean;
 }) {
   const Separator = sheet ? SheetSeparator : DropdownMenuSeparator;
-  return arranged(actions).map(({ action, separated }, index, all) => {
-    const shared = listed && sharedPlayOn(action);
+  return arranged(actions).map(({ action, separated }) => {
     const label = action.playOn
       ? `${action.label}…`
       : action.label === "Play" || action.label === "Resume"
@@ -106,20 +103,8 @@ function Items({
         : action.label;
     return (
       <Fragment key={action.label}>
-        {separated && !shared && <Separator />}
-        {shared ? (
-          <>
-            <PlayOnGroup
-              separated={index > 0}
-              sheet={sheet}
-              disabled={action.disabled}
-              onPlay={(deviceId) => select({ ...action, run: () => action.playOn?.({ deviceId }) })}
-              sharingDeviceId={action.sharingDeviceId}
-              liveAudio={action.liveAudio}
-            />
-            {index < all.length - 1 && <Separator />}
-          </>
-        ) : sheet ? (
+        {separated && <Separator />}
+        {sheet ? (
           <Button
             variant="ghost"
             asChild={!!action.node}
@@ -138,9 +123,8 @@ function Items({
             disabled={action.disabled}
             onSelect={(event) => {
               if (!action.playOn) return select(action);
-              // Play on… keeps the menu open, its rows swapped for the places; a shared source's opens its devices
-              // once the menu has closed.
-              if (!sharedPlayOn(action)) event.preventDefault();
+              // Play on… keeps the menu open, its rows swapped for the places.
+              event.preventDefault();
               choose(action);
             }}
           >
@@ -154,9 +138,6 @@ function Items({
 }
 
 const SheetSeparator = () => <Separator className="my-1" />;
-
-const sharedPlayOn = (action: MenuAction) =>
-  !!action.playOn && !!(action.sharingDeviceId || action.liveAudio);
 
 // Past nine rows a menu is hard to read and to walk with a remote: these go first, in turn, then the rows past the
 // ninth (docs/design.md "Menus").
@@ -202,9 +183,10 @@ type ItemProps = Pick<
  */
 export function useItemMenu(actions: MenuAction[]) {
   const { devices, on, queueAllowed } = usePlayOn();
+  // A shared source never plays on its sharer, and Live audio only on speakers.
   const fits = (action: MenuAction) => (device: (typeof devices)[number]) =>
-    !action.liveAudio ||
-    (device.id !== action.sharingDeviceId && (device.id === deviceId() || device.sharing?.audio));
+    device.id !== action.sharingDeviceId &&
+    (!action.liveAudio || device.id === deviceId() || !!device.sharing?.audio);
   // Play on waits for a second online Device, so it alone never makes a menu.
   const shown = trimmed(
     actions.filter(
@@ -213,9 +195,6 @@ export function useItemMenu(actions: MenuAction[]) {
         (!action.playOn || devices.some(fits(action))),
     ),
   );
-  // A shared source's devices are the menu's rows while they fit in nine; past that "Play on…" opens them by themselves.
-  const shared = shown.find(sharedPlayOn);
-  const listed = !shared || shown.length - 1 + devices.filter(fits(shared)).length <= menuRows;
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const press = useRef<{ release: () => boolean; x: number; y: number } | null>(null);
@@ -225,7 +204,6 @@ export function useItemMenu(actions: MenuAction[]) {
   if (!shown.length)
     return {
       shown,
-      listed,
       on,
       open: false,
       setOpen,
@@ -301,7 +279,6 @@ export function useItemMenu(actions: MenuAction[]) {
   };
   return {
     shown,
-    listed,
     on,
     open,
     setOpen,
@@ -361,11 +338,8 @@ export function ItemMenu({
   const deferred = useRef<(() => void) | undefined>(undefined);
   // Choose where it plays takes the focus as Play on's places hand off to it.
   const handedOff = useRef(false);
-  // A shared source's Play on… opens its devices once the menu has closed, from what opened the menu; any other's
-  // swaps the menu's rows for Play on's places, with Back.
-  const [choosing, setChoosing] = useState<MenuAction | null>(null);
+  // Play on… swaps the menu's rows for Play on's places, with Back.
   const [places, setPlaces] = useState<MenuAction | null>(null);
-  const from = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
   // The places open on the roomier side when they don't fit where the menu stood.
   const [side, setSide] = useState<"top" | undefined>();
@@ -379,15 +353,7 @@ export function ItemMenu({
     if (places && element.scrollHeight > element.clientHeight + 2 && box.top > innerHeight / 2)
       setSide("top");
   }, [places, sheet]);
-  const choose = (action: MenuAction) => {
-    if (!sharedPlayOn(action)) return setPlaces(action);
-    acted.current = true;
-    deferred.current = () => {
-      from.current = menu.opener.current ?? trigger.current;
-      setChoosing(action);
-    };
-    if (sheet) menu.setOpen(false);
-  };
+  const choose = (action: MenuAction) => setPlaces(action);
   // A verb runs from the item, not the closing menu, so what it records (Details' opener, Up next's removal) is the item.
   // A Sheet's verbs run once it has given the focus back, as a settings row's do.
   const select = (action: MenuAction) => {
@@ -458,6 +424,8 @@ export function ItemMenu({
     thumbnail: places.thumbnail,
     verb: places.verb,
     audioOnly: places.audioOnly,
+    pictureOnly: places.pictureOnly,
+    sharer: places.sharingDeviceId,
     onPlay: places.playOn,
   };
   const back = (event?: Event) => {
@@ -503,25 +471,7 @@ export function ItemMenu({
       }
     />
   ) : (
-    <Items
-      actions={menu.shown}
-      on={menu.on}
-      select={select}
-      choose={choose}
-      sheet={sheet}
-      listed={menu.listed}
-    />
-  );
-  // Not part of the menu: a shared source's devices open from what opened the menu once it has closed.
-  const panel = choosing?.playOn && (
-    <ChooseDevice
-      title={title}
-      sharingDeviceId={choosing.sharingDeviceId}
-      liveAudio={choosing.liveAudio}
-      onPlay={(deviceId) => choosing.playOn?.({ deviceId })}
-      onClose={() => setChoosing(null)}
-      anchor={from}
-    />
+    <Items actions={menu.shown} on={menu.on} select={select} choose={choose} sheet={sheet} />
   );
   const change = (open: boolean) => {
     if (open) menu.opener.current = null;
@@ -544,7 +494,6 @@ export function ItemMenu({
             {items}
           </div>
         </SheetContent>
-        {panel}
       </Sheet>
     );
   return (
@@ -572,7 +521,6 @@ export function ItemMenu({
       >
         {items}
       </DropdownMenuContent>
-      {panel}
     </DropdownMenu>
   );
 }

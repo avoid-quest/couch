@@ -1,6 +1,7 @@
 import type { ClientSessionState } from "./session";
 import type { Action, DeviceSummary, Output, PlayOn, ReceiverState } from "../../shared/protocol";
 import { heldOutOf } from "../../shared/live-input";
+import { formatClock } from "../time-format";
 
 // Where it plays' rules, without React: which devices the picker lists and in what
 // order, what each row says, which controls it offers, and when the chooser opens. Core decides; these rules
@@ -108,6 +109,39 @@ const receiverWords: Partial<Record<ReceiverState, string>> = {
 };
 const control = (reason: Reason | false | undefined): Control =>
   reason ? { enabled: false, reason } : { enabled: true };
+
+const lent = ({ sharing }: DeviceSummary) =>
+  sharing?.video
+    ? sharing.audio
+      ? "Screen and speakers"
+      : "Screen only"
+    : sharing?.audio
+      ? "Speakers only"
+      : "Lends nothing";
+const pairedDay = (at: number) =>
+  new Date(at).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+/**
+ * What tells an online device from another online one of the same name (two "iPhone"): what it lends where theirs
+ * differs, else when it was paired, to the minute where they were paired the same day. Nothing for a name of its own.
+ */
+export function twinNote(device: DeviceSummary, devices: DeviceSummary[] = []) {
+  const twins = devices.filter(
+    (other) => other.id !== device.id && other.online && other.name === device.name,
+  );
+  if (!device.online || !twins.length) return "";
+  if (twins.every((other) => lent(other) !== lent(device))) return lent(device);
+  if (!device.paired) return "";
+  const day = pairedDay(device.paired);
+  const sameDay = twins.some((other) => other.paired && pairedDay(other.paired) === day);
+  return `Paired ${day}${sameDay ? `, ${formatClock(device.paired)}` : ""}`;
+}
+/** A row's status with its twin's note after it: "Joining, paired 28 Nov". */
+const withNote = (status: string, note: string) =>
+  status && note ? `${status}, ${note[0]!.toLowerCase()}${note.slice(1)}` : status || note;
 
 /** Where it plays for the playback `state` looks at, as seen from device `here`. */
 export function picker(state: ClientSessionState, { here }: { here: string }): Picker {
@@ -229,7 +263,11 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       device,
       output: current,
       mine,
-      status: mine ? ["This device", status].filter(Boolean).join(", ") : status,
+      status: mine
+        ? ["This device", status].filter(Boolean).join(", ")
+        : current?.error
+          ? status
+          : withNote(status, twinNote(device, state.devices)),
       failed: !!current?.error,
       picture,
       sound,
@@ -412,23 +450,50 @@ export type ChoiceRow = Pick<Row, "device" | "mine" | "status"> & {
 
 /**
  * The rows Choose where it plays offers, by the Mixer's rules (picker) as though nothing played there yet: a device
- * that plays something else stays choosable only where Core would let it change. Audio has no picture. This device
- * comes first.
+ * that plays something else stays choosable only where Core would let it change. Audio has no picture, a picture shared
+ * without sound has no sound, and a shared source's sharer (`sharer`) never plays it. This device comes first.
  */
 export function choiceRows(
   state: ClientSessionState,
-  { here, audioOnly = false }: { here: string; audioOnly?: boolean },
+  {
+    here,
+    audioOnly = false,
+    pictureOnly = false,
+    sharer,
+  }: { here: string; audioOnly?: boolean; pictureOnly?: boolean; sharer?: string },
 ): ChoiceRow[] {
   return picker({ ...state, playback: null, outputs: [] }, { here })
-    .rows.map(({ device, mine, status, picture, sound }) => ({
+    .rows.filter((row) => row.device.id !== sharer)
+    .map(({ device, mine, status, picture, sound }) => ({
       device,
       mine,
       status,
       picture: audioOnly ? control("No picture") : control(picture.reason),
-      sound: control(sound.reason),
+      sound: pictureOnly ? control("No sound") : control(sound.reason),
     }))
     .sort((a, b) => Number(b.mine) - Number(a.mine));
 }
+
+/**
+ * A device that lends only the channel this media lacks, so nothing of it can play here: a speaker for a picture shared
+ * without sound, a screen for radio. It folds into its own quiet line, not "Private now".
+ */
+export const lacksIt = ({
+  device,
+  picture,
+  sound,
+}: {
+  device: DeviceSummary;
+  picture: Control;
+  sound: Control;
+}) =>
+  !picture.enabled &&
+  !sound.enabled &&
+  ((picture.reason === "No picture" && !!device.sharing?.video) ||
+    (sound.reason === "No sound" && !!device.sharing?.audio));
+/** That line's words: what those devices are, by what the media lacks. */
+export const lackingLabel = (pictureOnly: boolean) =>
+  pictureOnly ? "Speakers only" : "Screens only";
 
 /** What Choose where it plays starts with: everything this device can play, as Play does. */
 export const firstChoice = (rows: ChoiceRow[]): Choice =>
