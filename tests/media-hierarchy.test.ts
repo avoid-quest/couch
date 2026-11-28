@@ -49,6 +49,22 @@ test("a directly opened RaiPlay episode links to its programme", async () => {
   }
 });
 
+test("a RaiPlay episode found by search links to its programme", async () => {
+  const card = {
+    titolo: "Episode",
+    programma: "The show",
+    path_id: "/video/2026/09/episode.json",
+    parent_path_id: "https://www.raiplay.it/programmi/the-show.json",
+  };
+  const fetchPage = (async () =>
+    Response.json({ agg: { titoli: { cards: [] }, video: { cards: [card] } } })) as typeof fetch;
+  const page = await browseRaiPlay({ query: "the show" }, undefined, fetchPage);
+  expect(page.items[0]?.collection).toEqual({
+    title: "The show",
+    url: "https://www.raiplay.it/programmi/the-show",
+  });
+});
+
 test("playback accepts only bounded parent links from the same provider", () => {
   const collection = {
     title: "Season 1",

@@ -99,13 +99,21 @@ function collection(title: string, url: string, image?: string): ProviderItem {
   };
 }
 
+// A video page names its programme as program_*, a search result as programma and parent_path_id.
 function programmeLink(raw: Record<string, unknown>) {
   const info = object(raw.program_info);
-  const title = text(raw.program_name || info.name, 200);
+  const title = text(raw.program_name || info.name || raw.programma, 200);
   if (!title) return;
   try {
     const url = catalogUrl(
-      text(raw.program_url || raw.program_path_id || info.weblink || info.path_id, 2048),
+      text(
+        raw.program_url ||
+          raw.program_path_id ||
+          info.weblink ||
+          info.path_id ||
+          raw.parent_path_id,
+        2048,
+      ),
     );
     if (!/^\/(?:programmi|collezioni)\/[^/]+$/.test(url.pathname)) return;
     url.pathname = url.pathname.replace(/\.json$/, "");

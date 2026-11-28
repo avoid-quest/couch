@@ -14,9 +14,9 @@
   without screen capture offers audio inputs only; a chosen input shows its
   level before and while it goes out (a native Live input's level isn't read).
 - **While sharing**, the header's Share is the share's pill on every screen
-  ("Sharing, 2", "Live, 10", hollow "Still sharing, on no screens" while nobody
-  receives it) with the share's one **Stop**. The player follows the share as it
-  starts, even with no receivers (a client view, `share-view.ts`, beside the
+  ("Sharing, 2", "Live, 10", hollow with 0 while nobody receives it; only the
+  icon and the count where the word doesn't fit) with the share's one **Stop**.
+  The player follows the share as it starts, even with no receivers (a client view, `share-view.ts`, beside the
   Playbacks): what goes out, who receives it and how, Mute audio input, the gear
   for Picture or Live audio's Codec, Capture buffer and Input channels. Once a
   Playback plays it, the player controls that Playback, so **Where it plays** is
