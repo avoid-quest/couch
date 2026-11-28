@@ -1936,6 +1936,14 @@ html[data-cursor-hidden] * {
 .home-radio-tile {
   --tile-art: clamp(8.5rem, 12.5vw, 11.5rem);
 }
+/* A station's show line can be a whole paragraph; under a narrow picture it stops at three lines. */
+.home-radio-tile [data-tile-meta] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
 [data-page="Home"] [data-natural][data-tile-shape="poster"] {
   --tile-art: clamp(11rem, 16vw, 15rem);
 }
