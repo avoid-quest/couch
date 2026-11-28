@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
@@ -27,14 +27,6 @@ export function RadioRecognition({
   const client = useQueryClient();
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
-  const cancelControl = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
-
-  useLayoutEffect(() => {
-    if (pending || !restoreFocus.current) return;
-    restoreFocus.current = false;
-    trigger.current?.focus();
-  }, [pending]);
 
   // The player keys this component to the Couch, station and playback. Leaving it stops the request.
   useEffect(
@@ -76,7 +68,6 @@ export function RadioRecognition({
         );
     } finally {
       if (request.current === controller) {
-        restoreFocus.current = document.activeElement === cancelControl.current;
         request.current = null;
         setPending(false);
       }
@@ -86,7 +77,6 @@ export function RadioRecognition({
   function cancel() {
     request.current?.abort();
     request.current = null;
-    restoreFocus.current = true;
     setPending(false);
   }
 
@@ -100,16 +90,17 @@ export function RadioRecognition({
     <>
       {controls &&
         createPortal(
-          <div data-radio-recognition-controls className="flex items-center gap-0.5">
+          <div data-radio-recognition-controls className="contents">
+            {/* One button: while it identifies, its spinner cancels. */}
             <Button
               ref={trigger}
               variant="ghost"
               size="icon-lg"
               className="size-(--player-target)"
-              aria-label={pending ? "Identifying…" : "Identify song"}
-              title="Identify song"
-              disabled={!connected || pending}
-              onClick={() => void identify()}
+              aria-label={pending ? "Cancel identifying" : "Identify song"}
+              title={pending ? "Cancel identifying" : "Identify song"}
+              disabled={!connected}
+              onClick={() => (pending ? cancel() : void identify())}
             >
               {pending ? (
                 <Spinner
@@ -121,11 +112,6 @@ export function RadioRecognition({
                 <AudioLines aria-hidden="true" />
               )}
             </Button>
-            {pending && (
-              <Button ref={cancelControl} variant="ghost" size="sm" onClick={cancel}>
-                Cancel
-              </Button>
-            )}
           </div>,
           controls,
         )}

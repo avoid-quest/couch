@@ -758,3 +758,27 @@ test("terminal decoder failure stops buffered playback and cannot resume under i
   decoders.at(-1).emit(Hls.Events.ERROR, { fatal: true, type: Hls.ErrorTypes.NETWORK_ERROR, details: "fragLoadError" });
   assert.equal(pictureRead(), null, "shared sound cannot keep seeking a failed picture beneath its overlay");
 `));
+
+test("a paused station or live stream resumes at its live edge, loading again; a film resumes where it paused", () =>
+  check(`
+  const sources = [];
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(video), "src").set;
+  Object.defineProperty(video, "src", { get() { return this.attributes.get("src") ?? ""; }, set(value) { sources.push(value); set.call(this, value); } });
+  video.duration = Infinity;
+  play({ type: "load", playbackId: "playback", source: "https://radio.example/live.mp3", radio: true });
+  video.dispatchEvent(new Event("canplay"));
+  play({ type: "pause", playbackId: "playback", paused: true });
+  assert.equal(video.paused, true);
+  play({ type: "pause", playbackId: "playback", paused: false });
+  assert.deepEqual(sources, ["https://radio.example/live.mp3", "https://radio.example/live.mp3"], "the station loads again");
+  assert.equal(video.paused, false);
+  assert.equal(reports.at(-1).playbackId, "playback", "it stays the same Playback");
+  video.duration = 60;
+  play({ type: "load", playbackId: "film", source: "https://couch.example/film.mp4" });
+  video.dispatchEvent(new Event("durationchange"));
+  video.dispatchEvent(new Event("canplay"));
+  play({ type: "pause", playbackId: "film", paused: true });
+  play({ type: "pause", playbackId: "film", paused: false });
+  assert.equal(sources.length, 3, "a film resumes in place");
+  assert.equal(video.paused, false);
+`));

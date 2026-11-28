@@ -46,7 +46,9 @@ branch. Phones keep a bottom tab bar for thumb reach.
   header's field wears the source as a token. The header and the phone's tabs
   paint the same room (`.room-ground`), so it runs
   on under them. The full player throws the picture itself, blurred, on its
-  wall; the full video player stays black. Artwork colour is the only colour
+  wall, and the side player on the wall behind its column, fading out before
+  the page; the full video player stays black. A share without a picture lights
+  the room plainly. Artwork colour is the only colour
   besides danger's red. Artwork Core can't read (an SVG logo) gives no light.
 - **Now playing** (`NowPlaying.tsx`, `.now-playing`): while something plays it
   stands at one side of every screen on desktops and the TV, a column the

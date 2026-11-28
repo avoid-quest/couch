@@ -145,34 +145,6 @@ export function deviceId() {
   return (id ??= loadSendspinClientIdentity(storage).clientId);
 }
 
-type Outputs =
-  | (Pick<SessionState, "outputs" | "devices" | "controlling"> & {
-      player: Pick<SessionState["player"], "status">;
-    })
-  | null
-  | undefined;
-/**
- * Where the controlled Playback plays: the Device to name (the controlled one while it serves it, else
- * the one showing the picture, else the first), how many more, and whether that is only this Device.
- */
-export function playsOn(state: Outputs) {
-  const outputs = state?.outputs ?? [];
-  const ids = [...new Set(outputs.map((output) => output.deviceId))];
-  if (!ids.length) return null;
-  const controlled = state!.controlling ?? deviceId();
-  const id = ids.includes(controlled)
-    ? controlled
-    : (outputs.find((output) => output.picture) ?? outputs[0]!).deviceId;
-  const name = state!.devices?.find((device) => device.id === id)?.name ?? "another device";
-  const active = ["loading", "playing", "paused", "ended"].includes(state!.player.status);
-  return {
-    deviceId: id,
-    name,
-    more: ids.length - 1,
-    elsewhere: active && !(ids.length === 1 && ids[0] === deviceId()),
-  };
-}
-
 /** Whether this Device shows the looked-at Playback's picture. */
 export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undefined) =>
   !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.picture);

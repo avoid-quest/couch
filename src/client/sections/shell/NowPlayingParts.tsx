@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Lock } from "lucide-react";
+import { AudioLines, Lock, ScreenShare } from "lucide-react";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import { Button } from "@/components/ui/button";
@@ -40,16 +40,26 @@ export function whereWords(state: ClientSessionState, playback?: PlaybackSummary
   return `${names[0]} +${names.length - 1}`;
 }
 
-/** The Playbacks the strip shows: every one running, a private one too, as a plate nobody here can open. */
-export const stripPlaybacks = (state: ClientSessionState) =>
-  state.playbacks?.filter(
-    (playback) => playback.id === state.playback || playback.running || playback.private,
-  ) ?? [];
+/**
+ * The Playbacks the strip shows: every one running, then the private ones, as plates nobody here can open, after
+ * those that can be.
+ */
+export const stripPlaybacks = (state: ClientSessionState) => {
+  const shown =
+    state.playbacks?.filter(
+      (playback) => playback.id === state.playback || playback.running || playback.private,
+    ) ?? [];
+  return [
+    ...shown.filter((playback) => !playback.private),
+    ...shown.filter((playback) => playback.private),
+  ];
+};
 
 /**
  * Every Playback as its picture, at the left of the player's top line while more than one plays: the one in view is
  * ringed, the others half ink; pressing one makes it the one the player shows and changes. A private one is a plate with
- * a lock that can't be pressed. Up to three (two beside Identify song), "N playing" follows them.
+ * a lock that can't be pressed, after the others; a share without a picture is its mark (a screen, or sound). Up to
+ * three (two beside Identify song), "N playing" follows them.
  */
 export function PlaybackStrip({
   state,
@@ -67,23 +77,36 @@ export function PlaybackStrip({
   useLayoutEffect(() => {
     const element = strip.current;
     if (!element) return;
+    // The one in view stays in sight where the line is too short for them all (a phone's top line).
+    const reveal = () => {
+      const selected = element.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!selected) return;
+      const line = element.getBoundingClientRect(),
+        at = selected.getBoundingClientRect();
+      if (at.left < line.left) element.scrollLeft -= line.left - at.left;
+      else if (at.right > line.right) element.scrollLeft += at.right - line.right;
+    };
     const measure = () =>
       setCut(element.scrollWidth - element.scrollLeft > element.clientWidth + 2);
-    measure();
-    const observer = new ResizeObserver(measure);
+    const resized = () => {
+      reveal();
+      measure();
+    };
+    resized();
+    const observer = new ResizeObserver(resized);
     observer.observe(element);
     element.addEventListener("scroll", measure, { passive: true });
     return () => {
       observer.disconnect();
       element.removeEventListener("scroll", measure);
     };
-  }, [playbacks.length]);
+  }, [playbacks.length, state.playback]);
   if (playbacks.length < 2) return null;
   return (
+    // A group of buttons, not a tablist, so a remote's Left and Right walk through it to the tools beside it.
     <div
       ref={strip}
-      data-nav-row
-      role="tablist"
+      role="group"
       aria-label={`${playbacks.length} playing`}
       data-cut={cut ? "right" : undefined}
       className="mr-1 flex min-w-0 shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -97,8 +120,7 @@ export function PlaybackStrip({
           <button
             key={playback.id}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-pressed={selected}
             aria-disabled={playback.private || undefined}
             aria-label={label}
             title={label}
@@ -106,19 +128,25 @@ export function PlaybackStrip({
             onClick={() => {
               if (!playback.private && !selected) void selectPlayback(playback.id);
             }}
-            className={cn(
-              "shrink-0 rounded-lg p-[0.1875rem] opacity-50 outline-none hover:opacity-85 aria-disabled:cursor-default aria-selected:opacity-100 aria-selected:shadow-[inset_0_0_0_0.125rem_var(--foreground)]",
-            )}
+            className="shrink-0 rounded-sm p-[0.1875rem] opacity-50 outline-none hover:opacity-85 aria-disabled:cursor-default aria-pressed:opacity-100 aria-pressed:shadow-[inset_0_0_0_0.125rem_var(--foreground)]"
           >
             {playback.private ? (
-              <span className="grid aspect-square h-[1.625rem] place-items-center rounded-[0.3125rem] bg-(--fill-2) text-muted-foreground">
+              <span className={cn(plate, "aspect-square")}>
                 <Lock aria-hidden="true" className="size-3" />
+              </span>
+            ) : playback.liveSourceId && !playback.thumbnail ? (
+              <span className={cn(plate, "aspect-video")}>
+                {playback.plays === "screen" ? (
+                  <ScreenShare aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <AudioLines aria-hidden="true" className="size-3.5" />
+                )}
               </span>
             ) : (
               <ProgrammeArt
                 thumbnail={playback.thumbnail}
                 title={playback.title ?? ""}
-                className="block aspect-video h-[1.625rem] w-auto rounded-[0.3125rem] object-cover"
+                className={cn(inner, "block aspect-video h-[1.625rem] w-auto object-cover")}
               />
             )}
           </button>
@@ -132,6 +160,10 @@ export function PlaybackStrip({
     </div>
   );
 }
+
+// A strip picture's corner sits inside its ring's, which is the ring's less its inset.
+const inner = "rounded-[calc(var(--radius-sm)-0.1875rem)]";
+const plate = cn(inner, "grid h-[1.625rem] place-items-center bg-(--fill-2) text-muted-foreground");
 
 /**
  * Up next, on the room: at least two of its first items when it has them, cut softly where the desk begins; each plays
@@ -180,7 +212,7 @@ export function UpNext({
       ref={box}
       aria-label="Up next"
       data-cut={cut ? "end" : undefined}
-      style={{ minHeight: entries.length > 1 ? "8.5rem" : entries.length ? "5.25rem" : "2rem" }}
+      style={{ minHeight: entries.length > 1 ? "8rem" : entries.length ? "5.25rem" : "2rem" }}
       className={cn("mt-4 flex shrink-[100] flex-col overflow-hidden px-3.5", className)}
     >
       <div className="-mr-1.5 flex h-8 shrink-0 items-center justify-between">
@@ -205,9 +237,9 @@ export function UpNext({
               type="button"
               disabled={!available}
               onClick={() => void run({ type: "play", entryId: entry.id })}
-              className="flex h-13 w-full min-w-0 items-center gap-3 rounded-lg text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
+              className="flex h-13 w-full min-w-0 items-center gap-3 rounded-sm text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
             >
-              <span className="up-next-art block aspect-video w-18 shrink-0 overflow-hidden rounded-md bg-black">
+              <span className="up-next-art block aspect-video w-18 shrink-0 overflow-hidden rounded-sm bg-black">
                 <MediaArtwork
                   thumbnail={entry.thumbnail}
                   title={entry.title}

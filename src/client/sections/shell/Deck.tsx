@@ -10,6 +10,7 @@ import {
   sharesLive,
 } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
+import { playbackStatus } from "@/playback-status";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import { isRadio } from "../../../shared/radio";
@@ -37,12 +38,20 @@ export function DeckClock({ children, moving }: { children: ReactNode; moving?: 
   );
 }
 
-/** "23:09 / 25:27", or what an endless item, a share or Live audio says in its place. */
-function Clock({ state }: Pick<Props, "state">) {
+/**
+ * "23:09 / 25:27", or what an endless item, a share or Live audio says in its place; before it plays, and when it can't,
+ * how it stands ("Loading…", "Can't play", "Reconnecting…").
+ */
+function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const playing = state.player.status === "playing" && !state.player.buffering;
   if (!current) return null;
+  if (!connected) return <DeckClock>Reconnecting…</DeckClock>;
   const source = state.liveSources?.find((item) => item.id === current.liveSourceId);
+  const { label, quiet } = playbackStatus(state, connected);
+  // A stall mid-play keeps its time, or "On air now" with the level lying flat.
+  if (!quiet && !livePlayback(state) && !state.player.buffering)
+    return <DeckClock>{label}</DeckClock>;
   if (livePlayback(state))
     return playbackControls(state).leave ? (
       <DeckClock moving={playing}>Your sound, on this device</DeckClock>
@@ -108,7 +117,7 @@ export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }
             <PlaybackTransport state={state} connected={connected} run={run} quiet />
           )}
           <span className="flex-1" />
-          <Clock state={state} />
+          <Clock state={state} connected={connected} />
         </div>
       )}
     </div>

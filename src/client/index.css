@@ -906,9 +906,18 @@ html:has(body.tv-presentation),
 /* The desk (Desk.tsx): the one glass object of Now playing, holding where it plays, Volume, the timeline and the
    transport. Everything above it stands on the room. */
 .desk {
-  border-radius: 1.75rem;
   -webkit-backdrop-filter: blur(1.75rem);
   backdrop-filter: blur(1.75rem);
+}
+/* The desk's timeline is a bare line: its unplayed part a quiet track, its thumb only under a pointer, in focus or
+   while dragged. */
+.desk-deck [data-slot="slider-track"] {
+  background: rgb(255 255 255 / 25%);
+}
+.desk-deck
+  [data-playback-seek]:not(:hover, :focus-within, [data-dragging])
+  [data-slot="slider-thumb"] {
+  scale: 0;
 }
 /* A device's row in the desk (DeskRows.tsx): Move here shows under a pointer, the chevron once its name is reached. */
 .now-playing {
@@ -1174,8 +1183,8 @@ html:has([data-slot="popover-content"]) .player-next-up {
     padding-inline: 0;
   }
 }
-/* A phone's player, stacked as the prototype's (PlayerPage.tsx, data-stacked): the artwork and the title at the top,
-   then Where it plays and Up next filling the room down to the band, as the side player's panel does. */
+/* A phone's player, stacked (PlayerPage.tsx, data-stacked): the artwork at the top, then the title, a station's notes
+   and Up next, which scroll above the band, cut softly where it begins, rather than run under it. */
 .player-page[data-stacked] .player-workspace {
   inset: 5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 0.5rem);
 }
@@ -1193,7 +1202,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) [data-player-audio-copy] {
   display: flex;
@@ -1201,7 +1210,12 @@ html:has([data-slot="popover-content"]) .player-next-up {
   flex-direction: column;
   gap: 0.375rem;
   min-height: 0;
-  padding-bottom: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: 1.5rem;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
   --fill: rgb(255 255 255 / 8%);
   --fill-2: rgb(255 255 255 / 15%);
 }
@@ -1535,13 +1549,25 @@ html[data-cursor-hidden] * {
   opacity: calc(var(--light) * 0.78);
   pointer-events: none;
 }
-/* The side player's column holds its picture, blurred, on the wall behind what it shows (NowPlaying.tsx). */
-.side-player > .room-picture {
+/* Beside the side player, its picture, blurred, lies on the wall behind the column (NowPlaying.tsx), strongest by the
+   picture and fading into the room before the page's edge, so nothing marks where the column begins. */
+.app-shell[data-side-player] .room-light > .room-picture {
   display: block;
-  left: -7%;
-  top: 2%;
-  width: 114%;
-  height: 118%;
+  top: 0;
+  right: 0;
+  width: var(--content-inset-right);
+  height: 100%;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 70% 28%, #000 25%, transparent);
+  mask-image: radial-gradient(ellipse 70% 62% at 70% 28%, #000 25%, transparent);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.app-shell[data-side-player][data-player-side="left"] .room-light > .room-picture {
+  right: auto;
+  left: 0;
+  width: var(--content-inset-left);
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 30% 28%, #000 25%, transparent);
+  mask-image: radial-gradient(ellipse 70% 62% at 30% 28%, #000 25%, transparent);
 }
 /* In the full player the picture's light fills the room, its own wall; the header is hidden there, so nothing has to
    repeat it. Dimmed, as the lamps are, so a bright sky keeps the title's ink readable. */

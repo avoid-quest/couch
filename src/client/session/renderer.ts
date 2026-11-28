@@ -66,6 +66,8 @@ export const playsVp9 =
   video.canPlayType('video/webm; codecs="vp9"') === "probably";
 
 const split = () => audio.hasAttribute("src");
+// A station, or a stream with no end (hls.js reports a live window as endless, liveDurationInfinity).
+const live = () => !!loading?.radio || !!mpegts || video.duration === Infinity;
 const waiting = () => (stalled && !video.paused) || heldForAudio;
 const external = () =>
   Array.from(video.textTracks).filter(
@@ -838,6 +840,12 @@ export function play(command: PlaybackCommand) {
       addTrack(command.source, command.title, command.language, true);
       break;
     case "pause":
+      // A live stream resumes where it is now, not where it was paused: it loads again at its live edge. A picture
+      // following synced sound keeps that sound's clock instead.
+      if (!command.paused && loading && !failure && !following && !mediaStream && live()) {
+        play({ ...loading, paused: false, startPosition: undefined, eventStart: undefined });
+        break;
+      }
       if (loading) loading.paused = command.paused;
       heldForAudio = !command.paused && audioStalled;
       if (command.paused || heldForAudio) {

@@ -49,6 +49,7 @@ import {
   providerForUrl,
   spotifyLink,
   type ProviderId,
+  type ProviderItem,
   type ProviderPage,
   type VideoQuality,
 } from "../shared/providers";
@@ -210,6 +211,9 @@ const providerListEntries = (page: ProviderPage, quality?: VideoQuality): QueueE
     ...(quality ? { quality } : {}),
     ...(item.duration === undefined ? {} : { duration: item.duration }),
   }));
+
+const durationOf = (item?: ProviderItem) =>
+  item?.duration && !item.live ? { duration: item.duration } : {};
 
 export async function createHub(options: HubOptions) {
   if (options.hostToken.length < 32)
@@ -3999,6 +4003,8 @@ export async function createHub(options: HubOptions) {
           automaticTitle: !title,
           ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
           ...metadata.cached(item.url),
+          // Up next says how long a queued item is, as the list it came from did.
+          ...durationOf(providers.cachedItem(item.url)),
           ...(item.quality ? { quality: item.quality } : {}),
         },
         fromStart: item.fromStart,
