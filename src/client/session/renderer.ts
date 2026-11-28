@@ -842,7 +842,7 @@ export function play(command: PlaybackCommand) {
     case "pause":
       // A live stream resumes where it is now, not where it was paused: it loads again at its live edge. A picture
       // following synced sound keeps that sound's clock instead.
-      if (!command.paused && loading && !following && !mediaStream && live()) {
+      if (!command.paused && loading && !failure && !following && !mediaStream && live()) {
         play({ ...loading, paused: false, startPosition: undefined, eventStart: undefined });
         break;
       }
