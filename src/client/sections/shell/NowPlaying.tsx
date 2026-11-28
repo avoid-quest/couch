@@ -41,7 +41,7 @@ import { useShell } from "./shell-context";
 import { returnLostFocus } from "./lost-focus";
 import type { PlayerSide } from "./player-side";
 import { PlaybackStrip, stripPlaybacks, UpNext, whereWords } from "./NowPlayingParts";
-import { hasUpNext } from "@/sections/now/QueuePanel";
+import { hasUpcoming } from "@/sections/now/QueuePanel";
 import { Deck, DeskPanel, sharedFrom } from "./Deck";
 import { useWhereOpen, WhereList } from "./Desk";
 import { StationNotes } from "./StationNotes";
@@ -329,8 +329,7 @@ function SideColumn({
       <div hidden={open} className="contents">
         <Middle {...parts} identify={identify} />
       </div>
-      {/* With nothing between the title and the desk, the desk follows the title: no empty band above it. */}
-      <span className={cn("min-h-2", middleShows(state, entry) && "flex-1")} />
+      <span className="min-h-2 flex-1" />
       {children}
     </div>
   );
@@ -538,10 +537,6 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
 }
 
 /** Between the title and the desk: a station's notes, how a share behaves, or Up next. */
-/** Whether anything stands between the title and the desk: notes, a share's note, Up next or what plays says. */
-const middleShows = (state: ClientSessionState, entry: QueueEntry) =>
-  isRadio(entry) || !!entry.liveSourceId || hasUpNext(state) || !!entry.description;
-
 function Middle({ identify, ...parts }: Parts & { identify: HTMLElement | null }) {
   const { state, connected, run, entry } = parts;
   const programme = useStationShow();
@@ -558,7 +553,7 @@ function Middle({ identify, ...parts }: Parts & { identify: HTMLElement | null }
   if (entry.liveSourceId)
     return <ShareNote state={state} entry={entry} className="mt-4 px-3.5 text-meta" />;
   // With nothing up next, what plays says what it is, so the column holds something worth reading, not an empty band.
-  if (!hasUpNext(state) && entry.description)
+  if (!hasUpcoming(state) && entry.description)
     return (
       <p className="mt-3 line-clamp-6 min-h-0 shrink px-3.5 text-meta whitespace-pre-line text-muted-foreground">
         {entry.description}

@@ -27,7 +27,7 @@ export function ShareControl() {
       ) : (
         (shown || ask) &&
         !!navigator.mediaDevices?.getUserMedia && (
-          <ShareButton header className="size-11 px-0" tv={tvPresentation}>
+          <ShareButton header className="size-11 rounded-full px-0" tv={tvPresentation}>
             <ScreenShare aria-hidden="true" />
           </ShareButton>
         )

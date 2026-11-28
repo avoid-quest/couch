@@ -110,8 +110,8 @@
   --color-fill-hover: var(--fill-hover);
   --color-bar: var(--bar);
 }
-/* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule (rounded-full); a picture or a row
-   inside a surface has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl). */
+/* Couch's scales (Design → Tokens). Radius: soft, never oval. Small things and short controls sm/md, controls with words
+   and surfaces over the page lg, the desk xl; only an icon-only button is a circle and only a track a capsule. */
 @theme {
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;

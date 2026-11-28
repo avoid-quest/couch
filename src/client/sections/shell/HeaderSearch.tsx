@@ -341,7 +341,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
         <InputGroup
           className={cn(
-            "h-field rounded-full border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            "h-field rounded-lg border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             open
               ? "border-foreground"
               : "has-[input:focus]:border-foreground has-[input:focus]:bg-foreground has-[input:focus]:text-background has-[input:focus]:duration-0",
@@ -388,7 +388,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                     input.current?.focus();
                   }}
                   className={cn(
-                    "min-w-8 max-w-32 truncate rounded-lg bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
+                    "min-w-8 max-w-32 truncate rounded-md bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
                     !open &&
                       "group-has-[input:focus]/input-group:bg-background/15 group-has-[input:focus]/input-group:text-background",
                   )}

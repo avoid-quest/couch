@@ -1,3 +1,4 @@
+import { upcomingQueue } from "../../../shared/queue";
 import { playbackControls } from "@/session/playback-controls";
 import { metaLine } from "@/media-caption";
 import { useRelatedMenu } from "@/components/MediaContext";
@@ -73,6 +74,20 @@ export function hasUpNext(state: ClientSessionState | null | undefined) {
     !!state &&
     playbackControls(state).queue &&
     (state.queue.some((entry) => entry.id !== state.currentEntryId) ||
+      !!state.autoplay?.upcoming.length ||
+      (!!state.autoplay?.enabled && !!state.autoplay.pending) ||
+      !!state.queueError)
+  );
+}
+
+/**
+ * Whether anything is still ahead: a queued row after what plays, Autoplay's picks or its search, or a queue error.
+ * Played rows don't count, so the side player shows Up next only while it has something coming.
+ */
+export function hasUpcoming(state: ClientSessionState) {
+  return (
+    playbackControls(state).queue &&
+    (upcomingQueue(state).length > 0 ||
       !!state.autoplay?.upcoming.length ||
       (!!state.autoplay?.enabled && !!state.autoplay.pending) ||
       !!state.queueError)

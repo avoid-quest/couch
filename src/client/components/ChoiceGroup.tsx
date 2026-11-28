@@ -50,7 +50,7 @@ export function ChoiceGroup<T extends string>({
       className={cn(
         "flex-wrap",
         orientation === "vertical" && "w-full flex-col items-stretch",
-        variant === "segmented" && "gap-0 rounded-[1.25rem] bg-secondary p-0.5",
+        variant === "segmented" && "gap-0 rounded-lg bg-secondary p-0.5",
         className,
       )}
     >
@@ -61,7 +61,7 @@ export function ChoiceGroup<T extends string>({
           disabled={option.disabled}
           className={
             variant === "segmented"
-              ? "h-8 gap-1.5 font-medium group-data-[spacing=0]/toggle-group:px-3 text-muted-foreground touch:h-10 data-[state=on]:bg-foreground data-[state=on]:text-background"
+              ? "h-8 gap-1.5 rounded-md font-medium group-data-[spacing=0]/toggle-group:px-3 text-muted-foreground touch:h-10 data-[state=on]:bg-foreground data-[state=on]:text-background"
               : "justify-start gap-2 font-normal data-[state=on]:bg-transparent"
           }
         >

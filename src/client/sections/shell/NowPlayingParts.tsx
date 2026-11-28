@@ -8,7 +8,7 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { ProgrammeArt } from "@/components/MixerKeys";
 import { playbackCapabilities, toolPanel } from "@/components/PlaybackTransport";
-import { hasUpNext, QueuePanel } from "@/sections/now/QueuePanel";
+import { hasUpcoming, QueuePanel } from "@/sections/now/QueuePanel";
 import { useUpNextMenu } from "@/sections/now/UpNextMenu";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -212,8 +212,8 @@ export function UpNext({
     observer.observe(element);
     return () => observer.disconnect();
   }, [entries.length]);
-  // Offered as the full player's Up next button is: while there is anything to show, played rows included.
-  if (!hasUpNext(state)) return null;
+  // Only while something is still ahead: played rows alone leave no heading over an empty band.
+  if (!hasUpcoming(state)) return null;
   return (
     <section
       ref={box}
