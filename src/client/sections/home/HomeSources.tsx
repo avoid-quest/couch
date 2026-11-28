@@ -419,7 +419,7 @@ export function BrowseLine({
           return (
             <li
               key={door.label}
-              className="flex min-w-0 shrink-0 basis-[min(38vw,10.5rem)] border-l first:border-l-0 sm:basis-auto sm:nth-[4n+1]:border-l-0 sm:nth-[n+5]:border-t"
+              className="flex min-w-0 shrink-0 basis-[min(34vw,10.5rem)] border-l first:border-l-0 sm:basis-auto sm:nth-[4n+1]:border-l-0 sm:nth-[n+5]:border-t"
             >
               {href ? (
                 <Button
