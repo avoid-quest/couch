@@ -13,18 +13,20 @@ import { PlayPill, usePlayOn } from "@/components/PlayOn";
 import { SaveToggle } from "@/components/DetailHeader";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { Shelf, ShelfHeading } from "@/components/Shelf";
-import { TRY_AGAIN } from "@/copy";
+import { saveLabel, TRY_AGAIN } from "@/copy";
 import { StageTitle } from "@/components/Stage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
+import { formatRuntime } from "@/time-format";
 import type { SearchScope } from "@/search-palette";
 import { useHomeAction, type AddTarget } from "@/sections/home/AddToHome";
 import { browserActions } from "@/original-page";
 import { DoorBody, doorClass } from "@/sections/home/HomeSources";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+import { isTvPresentation } from "@/session/presentation";
 import { cn } from "@/lib/utils";
 import type { MediaCollection } from "../../../shared/media";
 import {
@@ -148,7 +150,8 @@ export type Door = { label: string; meta?: string; href?: string; onPress?: () =
 
 /**
  * A room's own doors, as Home's Browse line draws its own: each names a place and what is behind it. The line scrolls
- * sideways where it doesn't fit; on the TV the room starts on its first door.
+ * sideways where it doesn't fit, with a thin scrollbar for a pointer as a shelf has; on the TV the room starts on its
+ * first door.
  */
 export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
   const details = useDetailNavigation();
@@ -160,7 +163,7 @@ export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
     <nav
       ref={line}
       aria-label={label}
-      className="-mx-(--gutter) flex overflow-x-auto border-y px-(--gutter) [scrollbar-width:none]"
+      className="-mx-(--gutter) flex overflow-x-auto border-y px-(--gutter) [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
     >
       <ul data-nav-row className="flex">
         {doors.map((door, index) => (
@@ -256,6 +259,13 @@ export function useListHits(provider: ProviderId, url: string) {
   return { reader, summary, entries: entries(summary) };
 }
 
+/** A source's item's meta line: what its links don't already say, then its length. */
+export const itemMeta = (item: ProviderItem) =>
+  metaLine(
+    mediaSubtitle(item),
+    item.kind === "media" && !item.live && !!item.duration && formatRuntime(item.duration),
+  );
+
 /** A tile whose press does its main verb: Play what plays (an episode, a channel on now), Open what holds things. */
 export function RoomTile({
   hit,
@@ -288,14 +298,14 @@ export function RoomTile({
       own={providerItemShape(providerNames[item.provider], item)}
       dim={item.kind === "channel" && item.live === false}
       title={item.title}
-      meta={metaLine(mediaSubtitle(item))}
+      meta={itemMeta(item)}
       thumbnail={item.thumbnail}
       source={item.url}
       aria-label={play ? on(`Play ${item.title}`) : `Open ${item.title}`}
       disabled={play?.disabled}
       href={play ? undefined : collectionLocation(item)}
       onClick={() => (play ? play.run?.() : openProvider(item))}
-      menu={hit.actions}
+      menu={hit.actions.filter((action) => action !== play)}
     />
   );
 }
@@ -339,7 +349,9 @@ export function ListShelf({
     "video",
   );
   const options = useRoomOptions(followable && url ? { provider, url, title } : undefined);
-  const menu = useItemMenu(options);
+  // A catalogue's own first list has no address to follow; its "…" still leads to the site it comes from.
+  const site = !url && shown[0] ? new URL(shown[0].item.url).origin : undefined;
+  const menu = useItemMenu(options.length ? options : browserActions(site, title));
   return (
     <>
       {reader}
@@ -426,8 +438,23 @@ export function RoomLead({
   const keep =
     save ?? (own && { saved: !!own.pressed, run: () => own.run?.(), disabled: own.disabled });
   // The pill holds Play and where it plays, the icon Save; the "…" holds the rest, Play on… and where it belongs too.
+  // The TV has neither Save nor "…" beside the verb, so Down from the doors lands on it: its held OK opens the menu,
+  // Save in it, as Continue's lead does.
+  const tv = isTvPresentation();
   const rest = useItemMenu([
-    ...hit.actions.filter((action) => action !== play && action !== own && action.label !== "Open"),
+    ...hit.actions.filter(
+      (action) => action !== play && ((tv && !save) || action !== own) && action.label !== "Open",
+    ),
+    ...(tv && save
+      ? [
+          {
+            label: saveLabel(save.saved, "Saved"),
+            group: "keep",
+            disabled: save.disabled,
+            run: save.run,
+          },
+        ]
+      : []),
     ...useRelatedMenu({ collection: item.collection, creator: item.creator }),
   ]);
   const href = collectionLocation(item);
@@ -446,9 +473,17 @@ export function RoomLead({
             {item.description}
           </p>
         )}
-        <div data-nav-row className="mt-1 flex flex-wrap items-center gap-2">
+        <div
+          data-nav-row
+          {...(tv ? rest.item : {})}
+          className={cn(
+            "relative mt-1 flex flex-wrap items-center gap-2",
+            tv && rest.item.className,
+          )}
+        >
           {play ? (
             <PlayPill
+              {...(tv ? rest.target : {})}
               data-room-lead-verb
               size="lg"
               label="Play"
@@ -463,6 +498,7 @@ export function RoomLead({
           ) : (
             <Button data-room-lead-verb size="lg" variant="secondary" asChild>
               <a
+                {...(tv ? rest.target : {})}
                 href={detailHref(href)}
                 onClick={(event) => {
                   if (
@@ -481,7 +517,7 @@ export function RoomLead({
               </a>
             </Button>
           )}
-          {keep && (
+          {keep && !tv && (
             <SaveToggle
               aria-label={`Save ${item.title}`}
               saved={keep.saved}
@@ -489,7 +525,13 @@ export function RoomLead({
               onClick={keep.run}
             />
           )}
-          <ItemMenu menu={rest} size="icon-lg" title={item.title} className="opacity-100" />
+          <ItemMenu
+            hidden={tv}
+            menu={rest}
+            size="icon-lg"
+            title={item.title}
+            className="opacity-100"
+          />
         </div>
       </div>
       {item.thumbnail && (

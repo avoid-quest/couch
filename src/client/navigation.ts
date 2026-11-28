@@ -60,7 +60,9 @@ const box = (element: Element) =>
 function focus(element: HTMLElement | undefined) {
   if (!element) return;
   element.focus({ preventScroll: true });
-  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // A section's heading comes into view with what it heads (a shelf's tiles), not alone at the screen's edge.
+  const section = element.closest("h2")?.closest("section");
+  (section ?? element).scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */

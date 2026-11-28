@@ -115,6 +115,7 @@ export function DetailHeader({
   queue,
   save,
   playOn,
+  next,
   more = [],
   trail,
   children,
@@ -139,6 +140,8 @@ export function DetailHeader({
   queue?: Verb;
   save?: { saved: boolean; run: () => void; disabled?: boolean };
   playOn?: { run: (on: PlayOn) => unknown; disabled?: boolean; audioOnly?: boolean };
+  /** What a series' Play starts, said under it when its label doesn't name it. */
+  next?: string;
   /** Every other verb (Play next, Remove, ordering), in the "…" menu after From start and Queue. */
   more?: MenuAction[];
   /** The page's ancestors (ContentBreadcrumb), above the title. */
@@ -224,6 +227,7 @@ export function DetailHeader({
           <ItemMenu menu={rest} size="icon-lg" title={title} className="opacity-100" />
         </div>
       )}
+      {play && next && <p className="-mt-1 text-meta text-muted-foreground">{next}</p>}
       <Description text={description} />
       {children}
     </Stage>

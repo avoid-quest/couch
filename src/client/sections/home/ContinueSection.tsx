@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useItemLight, useRoomLead } from "@/components/AmbientLight";
 import { SaveToggle } from "@/components/DetailHeader";
@@ -9,7 +10,7 @@ import { PlayPill, usePlayDestination, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { ArtLevel, useLevel } from "@/components/Level";
-import { ShelfHeading } from "@/components/Shelf";
+import { headingMenu, headingTarget, ShelfHeading } from "@/components/Shelf";
 import { historyShape, majorityShape } from "@/art-shape";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { formatRuntime } from "@/time-format";
@@ -28,8 +29,6 @@ type Props = {
   resume: Resume;
   resumable: (item: HistoryItem) => boolean;
   menu: (item: HistoryItem) => MenuAction[];
-  /** Whether it plays now: what plays doesn't make way for itself. */
-  playing: (item: HistoryItem) => boolean;
   /** A quiet line after the heading (a refresh that failed). */
   note?: ReactNode;
 };
@@ -50,62 +49,77 @@ const rowCaption = (item: HistoryItem) => {
  * beside a short list of the next. It keeps the order Home opened with, so nothing takes the lead's place while you
  * look at it; with nothing to continue there is no section.
  */
-export function ContinueSection({ items, loading, resume, resumable, menu, playing, note }: Props) {
+export function ContinueSection({ items, loading, resume, resumable, menu, note }: Props) {
   const [lead, ...next] = items;
   if (!loading && !lead) return null;
   const rows = next.slice(0, 3);
   const shape = majorityShape(rows.map(historyShape));
+  const list = rows.length > 0 && (
+    <MediaList
+      aria-label="Next to continue"
+      className="border-t-0 [&>li:first-child]:pt-0 [&>li:last-child]:border-b-0"
+    >
+      {rows.map((item) => (
+        <MediaRow
+          key={item.mediaId}
+          compact
+          data-history-details={item.mediaId}
+          className="[--row-art:6rem] @sm:[--row-art:8rem] @lg:[--row-art:9.5rem] tv:[--row-art:6.5rem]"
+          related={{ collection: item.collection, creator: item.creator }}
+          shape={shape}
+          own={historyShape(item)}
+          {...rowCaption(item)}
+          source={item.url}
+          art={
+            <BoardArt
+              thumbnail={item.thumbnail}
+              title={item.title}
+              progress={item.duration ? item.position / item.duration : undefined}
+            />
+          }
+          primary={{
+            label: "Resume",
+            disabled: !resumable(item),
+            onClick: () => resume(item, { fromStart: false }),
+          }}
+          menu={menu(item)}
+        />
+      ))}
+    </MediaList>
+  );
   return (
-    <section aria-label="Continue" aria-busy={loading || undefined} className="grid min-w-0 gap-3">
-      <div className="flex items-center gap-4">
-        <ShelfHeading title="Continue" href="/saved?tab=played" loading={loading} />
+    <section
+      aria-label="Continue"
+      aria-busy={loading || undefined}
+      className="@container grid min-w-0 gap-3"
+    >
+      <div {...headingMenu} className="flex items-center gap-4">
+        <ShelfHeading
+          title="Continue"
+          href="/saved?tab=played"
+          loading={loading}
+          target={headingTarget}
+        />
         {note}
         <SectionOptions id="continue" name="Continue" />
       </div>
       {!lead ? (
         <LeadSkeleton />
+      ) : rows.length < 2 ? (
+        // One item to continue next, or none: the lead's words and verbs stand beside its picture, with that item under
+        // them, so no half of the section stands empty.
+        <Lead
+          item={lead}
+          resume={resume}
+          resumable={resumable(lead)}
+          menu={menu(lead)}
+          beside
+          aside={list}
+        />
       ) : (
-        <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-[minmax(0,min(56%,30rem))_minmax(0,1fr)] tv:grid-cols-[minmax(0,min(56%,20rem))_minmax(0,1fr)] tv:gap-x-6">
-          <Lead
-            item={lead}
-            resume={resume}
-            resumable={resumable(lead)}
-            menu={menu(lead)}
-            playing={playing(lead)}
-          />
-          {rows.length > 0 && (
-            <MediaList
-              aria-label="Next to continue"
-              className="border-t-0 [&>li:first-child]:pt-0 [&>li:last-child]:border-b-0"
-            >
-              {rows.map((item) => (
-                <MediaRow
-                  key={item.mediaId}
-                  compact
-                  data-history-details={item.mediaId}
-                  className="[--row-art:8rem] lg:[--row-art:9.5rem] tv:[--row-art:6.5rem]"
-                  related={{ collection: item.collection, creator: item.creator }}
-                  shape={shape}
-                  own={historyShape(item)}
-                  {...rowCaption(item)}
-                  source={item.url}
-                  art={
-                    <BoardArt
-                      thumbnail={item.thumbnail}
-                      title={item.title}
-                      progress={item.duration ? item.position / item.duration : undefined}
-                    />
-                  }
-                  primary={{
-                    label: "Resume",
-                    disabled: !resumable(item),
-                    onClick: () => resume(item, { fromStart: false }),
-                  }}
-                  menu={menu(item)}
-                />
-              ))}
-            </MediaList>
-          )}
+        <div className="grid items-start gap-x-8 gap-y-4 @3xl:grid-cols-[minmax(0,min(56%,30rem))_minmax(0,1fr)] tv:grid-cols-[minmax(0,min(56%,20rem))_minmax(0,1fr)] tv:gap-x-6">
+          <Lead item={lead} resume={resume} resumable={resumable(lead)} menu={menu(lead)} />
+          {list}
         </div>
       )}
     </section>
@@ -116,7 +130,7 @@ export function ContinueSection({ items, loading, resume, resumable, menu, playi
 export function LeadSkeleton() {
   return (
     <div aria-hidden="true" className="grid max-w-[30rem] gap-3 tv:max-w-[20rem]">
-      <Skeleton className="aspect-video w-full rounded-xl" />
+      <Skeleton className="aspect-video w-full rounded-md" />
       <Skeleton className="h-6 w-4/5" />
       <Skeleton className="h-control w-48" />
     </div>
@@ -132,13 +146,16 @@ function Lead({
   resume,
   resumable,
   menu,
-  playing,
+  beside = false,
+  aside,
 }: {
   item: HistoryItem;
   resume: Resume;
   resumable: boolean;
   menu: MenuAction[];
-  playing: boolean;
+  /** Its words, its verbs and `aside` (what to continue next) stand beside its picture, where the section is wide. */
+  beside?: boolean;
+  aside?: ReactNode;
 }) {
   const { on } = usePlayOn();
   const destination = usePlayDestination();
@@ -157,16 +174,28 @@ function Lead({
   const level = useLevel(item.url);
   const caption = mediaCaption(item);
   const meta = metaLine(caption.lead ?? programme(item), left(item));
-  const makesWay = !playing && destination.playing;
+  // What plays now is never Continue's (HomePage.tsx), so Resume makes it give way.
+  const makesWay = destination.playing;
   const label = on(`Resume ${item.title}`);
+  // Beside: one grid whose first column is the picture, down every row, and whose second holds the title and meta (the
+  // press's own words), the verbs, what makes way, then `aside`; the press and its tile take the grid's tracks.
+  const sub =
+    beside &&
+    "@3xl:col-span-2 @3xl:row-span-4 @3xl:grid @3xl:grid-cols-subgrid @3xl:grid-rows-subgrid";
   return (
-    <div className="grid min-w-0 content-start gap-3">
+    <div
+      className={cn(
+        "grid min-w-0 content-start gap-3",
+        beside &&
+          "@3xl:grid-cols-[minmax(0,min(56%,30rem))_minmax(0,1fr)] @3xl:grid-rows-[auto_auto_auto_1fr] @3xl:gap-x-8 tv:grid-cols-[minmax(0,min(56%,20rem))_minmax(0,1fr)] tv:gap-x-6",
+      )}
+    >
       <div
         data-tile
         {...options.item}
         onPointerEnter={light.onPointerEnter}
         onFocus={light.onFocus}
-        className="relative flex min-w-0"
+        className={cn("relative flex min-w-0", sub)}
       >
         <Button
           variant="ghost"
@@ -177,15 +206,22 @@ function Lead({
           aria-label={label}
           disabled={!resumable}
           onClick={() => resume(item, { fromStart: false })}
-          className="h-auto w-full min-w-0 flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent"
+          className={cn(
+            "h-auto w-full min-w-0 flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent",
+            sub,
+          )}
         >
           <span
             data-tile-art
             data-own={historyShape(item)}
-            className="relative block aspect-video w-full overflow-hidden rounded-xl bg-black"
+            className={cn(
+              "relative block aspect-video w-full overflow-hidden rounded-md bg-black",
+              beside && "@3xl:row-span-4 @3xl:self-start",
+            )}
           >
             <MediaArtwork
               priority
+              named
               thumbnail={item.thumbnail}
               title={item.title}
               className="size-full object-contain"
@@ -200,7 +236,7 @@ function Lead({
             ) : null}
             <ArtLevel level={level} className="size-10 text-lg" />
           </span>
-          <span className="grid gap-1">
+          <span className={cn("grid content-start gap-1", beside && "@3xl:col-start-2")}>
             <span className="font-heading text-title font-semibold text-balance wrap-anywhere">
               {caption.title}
             </span>
@@ -217,7 +253,13 @@ function Lead({
           </span>
         )}
       </div>
-      <div data-nav-row className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div
+        data-nav-row
+        className={cn(
+          "flex min-w-0 flex-wrap items-center gap-1.5",
+          beside && "@3xl:col-start-2 @3xl:row-start-2",
+        )}
+      >
         <PlayPill
           label="Resume"
           aria-label={label}
@@ -235,9 +277,20 @@ function Lead({
         {!tv && <ItemMenu menu={options} title={item.title} />}
       </div>
       {makesWay && (
-        <p className="-mt-1 text-meta text-muted-foreground">
-          {programme(makesWay) ?? makesWay.title} makes way for it there.
+        <p
+          className={cn(
+            "-mt-1 text-meta text-muted-foreground",
+            beside && "@3xl:col-start-2 @3xl:row-start-3",
+          )}
+        >
+          {makesWay.collection?.parent?.title ?? makesWay.collection?.title ?? makesWay.title} makes
+          way for it there.
         </p>
+      )}
+      {aside && (
+        <div className={cn("min-w-0 pt-3", beside && "@3xl:col-start-2 @3xl:row-start-4")}>
+          {aside}
+        </div>
       )}
     </div>
   );

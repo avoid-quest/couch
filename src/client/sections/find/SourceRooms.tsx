@@ -375,7 +375,9 @@ function SavedChannels({ items }: { items: ProviderItem[] }) {
             href={item.live ? undefined : collectionLocation(item)}
             onClick={() => (item.live ? start(item) : openProvider(item))}
             menu={[
-              ...(item.live ? [{ label: "Open", group: "go", run: () => openProvider(item) }] : []),
+              ...(item.live
+                ? [{ label: "Details", group: "go", run: () => openProvider(item) }]
+                : []),
               ...browserActions(item.url, item.title),
             ]}
           />
@@ -402,7 +404,8 @@ export function CatalogueRoomHead({ provider, doors }: { provider: ProviderId; d
 
 type Kind = {
   title: string;
-  scope: SearchScope;
+  /** What the header's field searches while the room is open; Anime's two sources are no one scope, so it has none. */
+  scope: SearchScope | null;
   /** RaiPlay's sections of this kind, each a door and its first list a shelf. */
   sections: { label: string; url: string }[];
   catalogues: { provider: ProviderId; meta: string }[];
@@ -422,7 +425,7 @@ const kindRooms = {
   },
   anime: {
     title: "Anime",
-    scope: { kind: "films", source: "All" },
+    scope: null,
     sections: [],
     catalogues: [
       { provider: "animesaturn", meta: "Its anime series and films" },

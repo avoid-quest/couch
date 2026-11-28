@@ -111,6 +111,7 @@ export function MediaTile({
         )}
       >
         <MediaArtwork
+          named
           thumbnail={thumbnail}
           title={title}
           className={cn(
@@ -188,8 +189,8 @@ export function MediaTile({
         {href && !disabled ? <a href={detailHref(href)}>{body}</a> : body}
       </Button>
       {/* A "…" can't sit inside the tile's button, so it lies over the artwork's upper corner. A pointer sees it while it is over the tile or focus is in it (index.css); touch always does. On the TV it
-        shows on the focused tile and is no focus stop, so Up and Down still go shelf to shelf and a held OK opens the menu, unless
-        the press is disabled (nothing can play): then it is the tile's one stop, so its other verbs stay in reach. */}
+        is hidden and no focus stop, so Up and Down still go shelf to shelf and a held OK opens the menu, unless the press
+        is disabled (nothing can play): then it is the tile's one stop, so its other verbs stay in reach. */}
       <ItemMenu
         data-tile-menu
         menu={options}

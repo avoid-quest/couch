@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search } from "lucide-react";
 import { forLaterQuery } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
-import { providerPageQuery } from "@/api/providers";
+import { providerFavoritesQuery, providerPageQuery } from "@/api/providers";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import type { MenuAction } from "@/components/RowMenu";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -42,6 +42,7 @@ import {
   type ProviderId,
   type ProviderPage,
 } from "../../../shared/providers";
+import { FollowChoice, FollowTarget } from "./FollowChoice";
 import { followId, useHomeFollows, type HomeFollow } from "./home-follows";
 import { addHomeFollow, setHomeSectionShown } from "./home-rows";
 
@@ -196,8 +197,8 @@ export function AddToHomePanel() {
 }
 
 /**
- * Home's and Edit Home's Add a section: the series, programmes and channels of what you've played and saved, each
- * once, latest first. Choosing one is Add to Home for it, in the same panel; Search finds anything else.
+ * Home's and Edit Home's Add a section: the series, programmes and channels of what you've played and saved (For
+ * later, Saved's channels and programmes), each once, latest first. Choosing one is Add to Home for it, in the same panel; Search finds anything else.
  */
 export function AddSectionPanel({
   anchor,
@@ -261,6 +262,31 @@ export function itemTarget(
   if (provider) return { provider, url: item.creator!.url, title: item.creator!.title };
 }
 
+/**
+ * What Add a section offers for something played or saved: its series, programme or channel; a saved programme or
+ * channel itself; a Twitch channel played live.
+ */
+function pickTarget(
+  item: Pick<QueueEntry, "collection" | "creator" | "title"> & {
+    url?: string;
+    kind?: string;
+    provider?: ProviderId;
+  },
+): AddTarget | undefined {
+  const target = itemTarget(item);
+  if (target || !item.url) return target;
+  const provider = item.provider ?? providerForUrl(item.url);
+  if (!provider) return;
+  // A saved programme or channel (Saved's), not a saved station or item.
+  if (
+    (item.kind === "collection" || item.kind === "channel") &&
+    !pageSection({ provider, url: item.url })
+  )
+    return { provider, url: item.url, title: item.title };
+  if (provider === "twitch" && /^https:\/\/www\.twitch\.tv\/[a-z0-9_]+$/i.test(item.url))
+    return { provider, url: item.url, title: item.title };
+}
+
 function SectionPicks({
   choose,
   search,
@@ -275,10 +301,15 @@ function SectionPicks({
   const follows = useHomeFollows();
   const history = useQuery({ ...historyQuery(credentials), enabled: connected });
   const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
+  const saved = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
   // Each once, with the lists of it you've played from, so one already on Home says so.
   const picks = new Map<string, { target: AddTarget; thumbnail?: string; lists: Set<string> }>();
-  for (const item of [...(history.data?.items ?? []), ...(later.data?.items ?? [])]) {
-    const target = itemTarget(item);
+  for (const item of [
+    ...(history.data?.items ?? []),
+    ...(later.data?.items ?? []),
+    ...(saved.data?.favorites ?? []),
+  ]) {
+    const target = pickTarget(item);
     if (!target) continue;
     const pick = picks.get(target.url) ?? { target, thumbnail: item.thumbnail, lists: new Set() };
     picks.set(target.url, pick);
@@ -291,7 +322,7 @@ function SectionPicks({
         <PopoverTitle className="font-heading text-base font-semibold">Add a section</PopoverTitle>
         <PopoverDescription>From what you've played and saved</PopoverDescription>
       </PopoverHeader>
-      {connected && (history.isPending || later.isPending) ? (
+      {connected && (history.isPending || later.isPending || saved.isPending) ? (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner /> Looking at what you've played…
         </p>
@@ -301,7 +332,7 @@ function SectionPicks({
             <li key={target.url}>
               <Button
                 variant="ghost"
-                className="h-auto w-full justify-start gap-3 rounded-lg p-2 text-left font-normal whitespace-normal"
+                className="h-auto w-full justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
                 onClick={() => choose(target)}
               >
                 <span className="relative h-10 shrink-0 overflow-hidden rounded-md bg-muted">
@@ -384,12 +415,12 @@ function AddToHomeForm({ target, done }: { target: AddTarget; done: () => void }
   return (
     <form className="grid gap-4" onSubmit={submit}>
       <PopoverHeader>
-        <PopoverTitle className="font-heading text-base font-semibold">
-          Add {target.title} to Home
+        <PopoverTitle>
+          <FollowTarget title={target.title} source={source} thumbnail={page.data?.thumbnail} />
         </PopoverTitle>
         <PopoverDescription>
-          A section of its own with what {source} lists here, fresh each time Home opens. It stays
-          on this device.
+          A section of its own with what {source} lists here, newest first, fresh each time Home
+          opens.
         </PopoverDescription>
       </PopoverHeader>
       {page.isPending && connected ? (
@@ -415,9 +446,10 @@ function AddToHomeForm({ target, done }: { target: AddTarget; done: () => void }
               orientation="vertical"
               value={choice?.url ?? ""}
               onValueChange={setChosen}
+              className="gap-1 [&>button]:h-auto [&>button]:items-start [&>button]:rounded-md [&>button]:py-2 [&>button>svg]:mt-1"
               options={lists.map((list) => ({
                 value: list.url,
-                label: list.list,
+                label: <FollowChoice provider={target.provider} url={list.url} name={list.list} />,
                 count: follows.some((follow) => follow.url === list.url) ? "On Home" : undefined,
               }))}
             />
@@ -437,6 +469,10 @@ function AddToHomeForm({ target, done }: { target: AddTarget; done: () => void }
           />
         </Field>
       )}
+      <p className="text-meta text-muted-foreground">
+        It stays on this device. It saves nothing and follows nobody on {source}; Save is still for
+        single items.
+      </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="ghost" onClick={done}>
           Cancel

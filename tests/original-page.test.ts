@@ -84,6 +84,7 @@ test("Copy link hands out only a public page: never a private link's secret or a
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     "https://www.youtube.com/playlist?list=PL6B3937A5D230E335",
     "https://www.raiplay.it/programmi/ilcommissariomontalbano",
+    "https://www.raiplay.it/tipologia/film",
     "https://www.mixcloud.com/NTSRadio/playlists/",
     "https://www.nts.live/",
   ])

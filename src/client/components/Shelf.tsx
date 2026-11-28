@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -66,9 +66,17 @@ export function Shelf({
   };
   return (
     <section aria-label={title} aria-busy={loading || undefined} className="grid min-w-0 gap-2">
-      <div {...menu?.item} className={cn("flex items-center gap-4", menu?.item.className)}>
+      <div
+        {...(menu ? menu.item : options ? headingMenu : {})}
+        className={cn("flex items-center gap-4", menu?.item.className)}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-          <ShelfHeading title={title} href={href} loading={loading} target={menu?.target} />
+          <ShelfHeading
+            title={title}
+            href={href}
+            loading={loading}
+            target={menu?.target ?? (options ? headingTarget : undefined)}
+          />
           {typeof note === "string" ? (
             <span className="text-meta text-muted-foreground">{note}</span>
           ) : (
@@ -105,21 +113,41 @@ export function Shelf({
         </div>
       </div>
       {/* It scrolls by wheel, trackpad, scrollbar or focus, out to the window's edges, so a long shelf runs off the right
-        of the screen rather than stopping at the gutter; its padding holds a lit tile's glow, its ring and, on the TV, the
-        lifted tile, clear of the clip. The TV, which moves by focus, hides the scrollbar. */}
+        of the screen rather than stopping at the gutter; every scroll comes to rest with a tile's edge at the gutter. Its
+        padding holds a lit tile's glow, its ring and, on the TV, the lifted tile, clear of the clip. The TV, which moves
+        by focus, hides the scrollbar. */}
       <ol
         ref={row}
         id={id}
         data-nav-row
         data-shelf-row
         aria-label={label}
-        className="-mx-(--gutter) -my-6 flex scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none]"
+        className="-mx-(--gutter) -my-6 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
       >
         {children}
       </ol>
     </section>
   );
 }
+
+/**
+ * A heading whose section has its own "…" (Home's) opens it on a right-click, the menu key or a held OK on a TV, as an
+ * item's primary target opens its menu (RowMenu.tsx): spread `headingMenu` on the heading's line and `headingTarget` on
+ * the heading. The menu opens from its "…", as the keyboard opens it.
+ */
+export const headingTarget = { "data-item-menu": "" };
+export const headingMenu = {
+  onContextMenu: (event: MouseEvent<HTMLElement>) => {
+    const options = event.currentTarget.querySelector<HTMLElement>("[data-row-options]");
+    if (!options || !(event.target instanceof Element) || !event.target.closest("[data-item-menu]"))
+      return;
+    event.preventDefault();
+    options.focus();
+    options.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+  },
+};
 
 /** A shelf still showing its last list after a refresh failed says so quietly, beside its heading. */
 export function StaleNote() {
@@ -133,7 +161,8 @@ export function StaleNote() {
 /**
  * A shelf that can't load says so in its own place, under its heading, with Try again (docs/design.md "Problems"):
  * what couldn't happen, then Core's own sentence when it sent one. While it asks again (`asking`, "Asking RaiPlay…") the
- * line says so and Try again stays where it is, so focus stays on it.
+ * line says so and Try again stays where it is, so focus stays on it. `away` is the list's own page beyond Couch
+ * ("Open on RaiPlay"), for what can still be seen there.
  */
 export function ShelfProblem({
   title,
@@ -143,6 +172,7 @@ export function ShelfProblem({
   detail,
   asking,
   retry,
+  away,
 }: {
   title: string;
   href?: string;
@@ -151,12 +181,17 @@ export function ShelfProblem({
   detail?: string;
   asking?: string;
   retry?: () => void;
+  away?: { label: string; href: string };
 }) {
   return (
     <section aria-label={title} className="grid min-w-0 gap-2">
       {/* A row of its own, so a remote's Down from the heading reaches the problem's row, not the next heading. */}
-      <div data-nav-row className="flex min-w-0 items-center gap-1">
-        <ShelfHeading title={title} href={href} />
+      <div
+        data-nav-row
+        {...(options ? headingMenu : {})}
+        className="flex min-w-0 items-center gap-1"
+      >
+        <ShelfHeading title={title} href={href} target={options ? headingTarget : undefined} />
         {options}
       </div>
       <Alert variant="destructive" className="border-y py-4">
@@ -170,13 +205,22 @@ export function ShelfProblem({
         ) : (
           <AlertDescription>{problem}</AlertDescription>
         )}
-        {retry && (
+        {(retry || away) && (
           <AlertAction>
-            <TryAgain
-              data-page-first
-              aria-disabled={!!asking || undefined}
-              onClick={asking ? undefined : retry}
-            />
+            {retry && (
+              <TryAgain
+                data-page-first
+                aria-disabled={!!asking || undefined}
+                onClick={asking ? undefined : retry}
+              />
+            )}
+            {away && (
+              <Button variant="ghost" size="sm" asChild>
+                <a href={away.href} target="_blank" rel="noopener noreferrer" data-tv-local-only>
+                  {away.label}
+                </a>
+              </Button>
+            )}
           </AlertAction>
         )}
       </Alert>

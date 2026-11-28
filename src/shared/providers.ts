@@ -306,7 +306,7 @@ export function publicPageUrl(value: string): string | undefined {
         : undefined;
     case "raiplay":
       return ["raiplay.it", "www.raiplay.it"].includes(url.hostname) &&
-        /^\/programmi\/[a-z0-9-]{1,200}$/i.test(path)
+        /^\/(?:programmi|tipologia)\/[a-z0-9-]{1,200}$/i.test(path)
         ? `https://www.raiplay.it${path}`
         : undefined;
     case "animeunity":

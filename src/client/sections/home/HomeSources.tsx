@@ -19,6 +19,7 @@ import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-na
 import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
 import { providerNames, type SearchHit } from "@/sections/find/SearchOnlineResults";
+import { names } from "@/sections/find/search-hits";
 import { useShell } from "@/sections/shell/shell-context";
 import type { SearchScope } from "@/search-palette";
 import { useSessionGate } from "@/session/session-context";
@@ -172,11 +173,7 @@ export function SharedSources({ hits, options }: { hits: SearchHit[]; options?: 
         <ShelfHeading title="Shared sources" />
         {options}
       </div>
-      <ul
-        data-nav-row
-        aria-label="Shared sources"
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] gap-x-6"
-      >
+      <ul data-nav-row aria-label="Shared sources" className="grid">
         {hits.map((hit, index) => {
           const source = state?.liveSources?.find((item) => `live:${item.id}` === hit.id);
           return (
@@ -373,11 +370,21 @@ const doors: Door[] = [
 ];
 
 /**
- * One quiet line of doors to the sources, each saying what is behind it, all as wide as each other, then the section's
- * "…". The doors scroll sideways where they don't fit; the "…" stays at the line's end. Its doors are its name: "Browse"
- * is for screen readers. With `first` (nothing to continue leads Home), its first door takes a remote's first press.
+ * The doors to the sources, each saying what is behind it, then the section's "…". On a desktop and the TV they stand in
+ * two lines of four as wide as each other, so each says what it holds in full and a pointer reaches every one; a phone's
+ * line scrolls sideways, the next door showing at its edge. Its doors are its name: "Browse" is for screen readers.
+ * With `first` (nothing to continue leads Home), its first door takes a remote's first press. `stations` names the
+ * Radio door's first stations on air.
  */
-export function BrowseLine({ options, first = false }: { options: ReactNode; first?: boolean }) {
+export function BrowseLine({
+  options,
+  first = false,
+  stations = [],
+}: {
+  options: ReactNode;
+  first?: boolean;
+  stations?: string[];
+}) {
   const { scopeSearch } = useShell();
   const details = useDetailNavigation();
   const failing = useFailingSources();
@@ -393,7 +400,7 @@ export function BrowseLine({ options, first = false }: { options: ReactNode; fir
       </h2>
       <ul
         aria-labelledby="home-browse"
-        className="flex min-w-0 flex-1 overflow-x-auto pl-(--gutter) [scrollbar-width:none]"
+        className="flex min-w-0 flex-1 overflow-x-auto pl-(--gutter) [scrollbar-width:none] sm:grid sm:grid-cols-4 sm:overflow-visible"
       >
         {doors.map((door, index) => {
           const href =
@@ -404,11 +411,15 @@ export function BrowseLine({ options, first = false }: { options: ReactNode; fir
                 : undefined;
           // A source's door says it didn't load last time.
           const down = "provider" in door && failing(door.provider);
-          const body = <DoorBody label={door.label} meta={down ? "Couldn't load" : door.meta} />;
+          const meta =
+            door.label === "Radio" && stations.length
+              ? `${names(stations)} ${stations.length > 1 ? "are" : "is"} on air`
+              : door.meta;
+          const body = <DoorBody label={door.label} meta={down ? "Couldn't load" : meta} />;
           return (
             <li
               key={door.label}
-              className="flex min-w-0 flex-[1_0_8.75rem] border-l first:border-l-0 sm:flex-[1_0_10.5rem]"
+              className="flex min-w-0 shrink-0 basis-[min(42vw,10.5rem)] border-l first:border-l-0 sm:basis-auto sm:nth-[4n+1]:border-l-0 sm:nth-[n+5]:border-t"
             >
               {href ? (
                 <Button
@@ -463,7 +474,9 @@ export function DoorBody({ label, meta }: { label: string; meta: string }) {
   return (
     <>
       <span className="truncate font-display text-body font-semibold">{label}</span>
-      <span className="line-clamp-2 text-meta font-normal text-subtle-foreground">{meta}</span>
+      <span className="line-clamp-2 text-meta font-normal break-words text-subtle-foreground">
+        {meta}
+      </span>
     </>
   );
 }

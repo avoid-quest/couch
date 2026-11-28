@@ -33,12 +33,14 @@ export type SettingsGroup = {
 
 /**
  * Settings' pages under their owners, named after the real things: this device by its name, then the Couch by its name.
- * The host has both too: what it keeps for itself, and what it keeps for everyone. Hardware pages need that hardware; a
- * role locks pages, except Updates, which each viewer has once.
+ * The host has both too: what it keeps for itself, and what it keeps for everyone; its own name is the Couch's, so its
+ * first group is "This computer" (or "This TV"), only here. Hardware pages need that hardware; a role locks pages,
+ * except Updates, which each viewer has once.
  */
 export function useSettingsGroups(): SettingsGroup[] {
   const { details, state, identity, tvPresentation } = useSessionGate();
-  const { device, couch, administrator } = useSettingsScope();
+  const { device, couch, host, administrator } = useSettingsScope();
+  const here = tvPresentation ? "This TV" : "This device";
   const otherApps = state?.devices?.some(
     (device) => device.updates && device.id !== identity?.device?.id,
   );
@@ -60,8 +62,8 @@ export function useSettingsGroups(): SettingsGroup[] {
   return [
     {
       owner: "device",
-      title: device,
-      subtitle: tvPresentation ? "This TV" : "This device",
+      title: host ? (tvPresentation ? "This TV" : "This computer") : device,
+      subtitle: host ? "Only here" : here,
       pages: pages("device"),
     },
     { owner: "couch", title: couch, subtitle: "For everyone", pages: pages("couch") },

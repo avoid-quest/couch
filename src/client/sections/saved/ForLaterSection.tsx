@@ -210,18 +210,23 @@ export function ForLaterSection({
                     },
                     ...homeAction(itemTarget(item)),
                     ...browserActions(item.url, item.title),
-                    {
-                      label: "Move up",
-                      group: "list",
-                      disabled: blocked || index === 0,
-                      run: () => move(-1),
-                    },
-                    {
-                      label: "Move down",
-                      group: "list",
-                      disabled: blocked || index === items.length - 1,
-                      run: () => move(1),
-                    },
+                    // One item has nothing to move past.
+                    ...(items.length > 1
+                      ? [
+                          {
+                            label: "Move up",
+                            group: "list",
+                            disabled: blocked || index === 0,
+                            run: () => move(-1),
+                          },
+                          {
+                            label: "Move down",
+                            group: "list",
+                            disabled: blocked || index === items.length - 1,
+                            run: () => move(1),
+                          },
+                        ]
+                      : []),
                     {
                       label: "Remove from For later",
                       group: "list",

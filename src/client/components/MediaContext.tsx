@@ -52,6 +52,10 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
   return { links, sourceHref };
 }
 
+// A RaiPlay programme files its episodes in sets ("Puntate"), whose name says nothing beside the programme's.
+const episodeSet = (link: { href: string }, all: { href: string }[]) =>
+  all.length > 1 && /ContentSet-[a-f0-9-]+/i.test(link.href);
+
 /**
  * A tile's or a row's relationships, the Go verbs in its menu ("Go to Phony"): at most two, nearest first (its season
  * or series, then its channel or station), never its source, which its page and the Browse line already lead to.
@@ -59,7 +63,8 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
 export function useRelatedMenu(related: Related | undefined): MenuAction[] {
   const navigation = useDetailNavigation();
   if (!related) return [];
-  const { links } = relatedLinks({ ...related, source: undefined });
+  const all = relatedLinks({ ...related, source: undefined }).links;
+  const links = all.filter((link) => !episodeSet(link, all));
   const [creator] = related.creator && providerForUrl(related.creator.url) ? links : [];
   return [...links.filter((link) => link !== creator).reverse(), ...(creator ? [creator] : [])]
     .slice(0, 2)

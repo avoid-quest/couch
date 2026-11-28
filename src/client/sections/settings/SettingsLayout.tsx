@@ -58,7 +58,7 @@ export function SettingsLayout({
     >
       <SettingsNav active={section} />
       <div
-        className="min-w-0 max-w-[37.5rem]"
+        className="min-w-0 max-w-[52rem]"
         data-nav-content
         data-settings-content
         data-tv-local-only={source ? "" : undefined}

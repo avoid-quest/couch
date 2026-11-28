@@ -65,6 +65,44 @@ test("a RaiPlay episode found by search links to its programme", async () => {
   });
 });
 
+test("a RaiPlay programme names a set once, and its episodes by their programme without the season label", async () => {
+  const programme = (async () =>
+    Response.json({
+      name: "Blob",
+      blocks: [
+        {
+          name: "Puntate",
+          sets: [{ name: "Puntate ", path_id: "/programmi/blob/ContentSet-1a.json" }],
+        },
+      ],
+    })) as typeof fetch;
+  const page = await browseRaiPlay(
+    { url: "https://www.raiplay.it/programmi/blob" },
+    undefined,
+    programme,
+  );
+  expect(page.items.map((item) => item.title)).toEqual(["Puntate"]);
+  const set = (async () =>
+    Response.json({
+      name: "Puntate",
+      items: [
+        {
+          name: "Blob - Puntata del 27/11/2026",
+          subtitle: "St 2026/27 - Blob",
+          program_name: "Blob",
+          duration: "00:11:35",
+          path_id: "/video/2026/11/blob.json",
+        },
+      ],
+    })) as typeof fetch;
+  const episodes = await browseRaiPlay(
+    { url: "https://www.raiplay.it/programmi/blob/ContentSet-1a.json" },
+    undefined,
+    set,
+  );
+  expect(episodes.items[0]).toMatchObject({ subtitle: "Blob", duration: 695 });
+});
+
 test("playback accepts only bounded parent links from the same provider", () => {
   const collection = {
     title: "Season 1",

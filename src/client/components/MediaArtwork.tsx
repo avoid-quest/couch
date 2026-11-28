@@ -31,6 +31,7 @@ export function MediaArtwork({
   title,
   collection = false,
   bare = false,
+  named = false,
   priority = false,
   className = "",
 }: {
@@ -38,6 +39,8 @@ export function MediaArtwork({
   title: string;
   collection?: boolean;
   bare?: boolean;
+  /** Its title is set under it already (a tile's caption): the cover holds the first letter, not the title again. */
+  named?: boolean;
   /** The page's largest picture (a Stage's): fetched first, never lazily. */
   priority?: boolean;
   className?: string;
@@ -120,10 +123,17 @@ export function MediaArtwork({
           <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
         ) : (
           <>
-            <span className="mt-auto m-[7cqi] line-clamp-4 h-fit text-[max(.75rem,12cqi)] leading-[.98] font-semibold tracking-[-.03em] text-balance break-words @max-[5rem]:hidden in-[.rounded-full]:hidden">
-              {title.replace(/([/?&])/g, "$1\u200b")}
-            </span>
-            <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[5rem]:block in-[.rounded-full]:block">
+            {!named && (
+              <span className="mt-auto m-[7cqi] line-clamp-4 h-fit text-[max(.75rem,12cqi)] leading-[.98] font-semibold tracking-[-.03em] text-balance break-words @max-[5rem]:hidden in-[.rounded-full]:hidden">
+                {title.replace(/([/?&])/g, "$1\u200b")}
+              </span>
+            )}
+            <span
+              className={cn(
+                "m-auto hidden leading-none font-semibold @max-[5rem]:block in-[.rounded-full]:block",
+                named ? "block text-[min(45cqi,6rem)] text-white/70" : "text-[45cqi]",
+              )}
+            >
               {title.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()}
             </span>
           </>
