@@ -79,7 +79,7 @@ export function PlaybackStrip({
     if (!element) return;
     // The one in view stays in sight where the line is too short for them all (a phone's top line).
     const reveal = () => {
-      const selected = element.querySelector<HTMLElement>('[aria-selected="true"]');
+      const selected = element.querySelector<HTMLElement>('[aria-pressed="true"]');
       if (!selected) return;
       const line = element.getBoundingClientRect(),
         at = selected.getBoundingClientRect();
@@ -103,9 +103,10 @@ export function PlaybackStrip({
   }, [playbacks.length, state.playback]);
   if (playbacks.length < 2) return null;
   return (
+    // A group of buttons, not a tablist, so a remote's Left and Right walk through it to the tools beside it.
     <div
       ref={strip}
-      role="tablist"
+      role="group"
       aria-label={`${playbacks.length} playing`}
       data-cut={cut ? "right" : undefined}
       className="mr-1 flex min-w-0 shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -119,8 +120,7 @@ export function PlaybackStrip({
           <button
             key={playback.id}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-pressed={selected}
             aria-disabled={playback.private || undefined}
             aria-label={label}
             title={label}
@@ -128,7 +128,7 @@ export function PlaybackStrip({
             onClick={() => {
               if (!playback.private && !selected) void selectPlayback(playback.id);
             }}
-            className="shrink-0 rounded-sm p-[0.1875rem] opacity-50 outline-none hover:opacity-85 aria-disabled:cursor-default aria-selected:opacity-100 aria-selected:shadow-[inset_0_0_0_0.125rem_var(--foreground)]"
+            className="shrink-0 rounded-sm p-[0.1875rem] opacity-50 outline-none hover:opacity-85 aria-disabled:cursor-default aria-pressed:opacity-100 aria-pressed:shadow-[inset_0_0_0_0.125rem_var(--foreground)]"
           >
             {playback.private ? (
               <span className={cn(plate, "aspect-square")}>
