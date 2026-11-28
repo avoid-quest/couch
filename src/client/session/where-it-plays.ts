@@ -263,9 +263,10 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       device,
       output: current,
       mine,
+      // What another programme it plays tells it apart already; else its twin's note does.
       status: mine
         ? ["This device", status].filter(Boolean).join(", ")
-        : current?.error
+        : current?.error || busy
           ? status
           : withNote(status, twinNote(device, state.devices)),
       failed: !!current?.error,

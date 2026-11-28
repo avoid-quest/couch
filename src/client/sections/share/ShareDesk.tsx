@@ -53,8 +53,8 @@ export function ShareTargets({
       <div className="-mx-2 min-h-0 shrink overflow-y-auto overscroll-contain px-2 [scrollbar-width:none]">
         <p className="pt-1 pb-3 text-meta text-subtle-foreground">
           On no {source.video ? "screens" : "speakers"} yet. Turn on a{" "}
-          {source.video ? "screen or speakers" : "speaker"} below, or leave it in Shared sources for
-          people to play.
+          {source.video ? (source.audio ? "screen or speakers" : "screen") : "speaker"} below, or
+          leave it in Shared sources for people to play.
         </p>
         <ChoiceGroups
           state={state}

@@ -248,9 +248,11 @@ function moveFocus(key: string) {
     ? candidates.find((candidate) => next.contains(candidate.element))
     : candidates[nearest];
   // Left and Right between the page and the side player (at either side) cross over though nothing there lines up,
-  // from a row's last control too: to the other column's control nearest in height.
+  // from a row's last control too: to the other column's control nearest in height. From the side player only toward
+  // the page: at its outer edge a key stays put, never reaching a tile scrolled out past it.
+  const toPage = !side || sign < 0 === box(side).left > innerWidth / 2;
   const across =
-    horizontal && !best
+    horizontal && !best && toPage
       ? controls
           .filter((element) => element !== active && !!element.closest(sidePlayer) !== !!side)
           .map((element) => {

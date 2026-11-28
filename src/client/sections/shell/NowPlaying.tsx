@@ -242,13 +242,14 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             event.preventDefault();
             dock.current?.focus();
           }}
-          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          // One scroll for the whole desk, so a short phone shows every device; Volume and the transport stay at its foot.
+          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-0 [scrollbar-width:none]"
         >
           <SheetHandle />
           <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
           <Tools {...parts} close={() => setSheet(false)} />
           <Beside {...parts} onOpen={onOpen} />
-          <div className="mt-2 flex min-h-0 flex-col">
+          <div className="mt-2 flex shrink-0 flex-col">
             {live ? (
               <ListenersLine state={state} />
             ) : (
@@ -261,7 +262,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
                 onOpen={() => {}}
               />
             )}
-            <Deck state={state} connected={connected} run={run} />
+            <div className="sticky bottom-0 -mx-4 bg-popover/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+              <Deck state={state} connected={connected} run={run} />
+            </div>
           </div>
         </SheetContent>
       </Sheet>

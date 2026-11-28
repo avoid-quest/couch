@@ -88,9 +88,16 @@ function placesOf(state: ClientSessionState, item: PlaceItem): Place[] {
       )
     );
   };
-  const twin = (row: ChoiceRow) => {
-    const note = twinNote(row.device, state.devices);
-    return note && <span className="truncate">{note}</span>;
+  // Two devices of one name are told apart by what they play, else by their twin's note, which the message says too:
+  // "Playing on Kitchen speaker (paired 18 Oct)."
+  const device = (row: ChoiceRow) => {
+    const twin = twinNote(row.device, state.devices);
+    return {
+      note: busy(row) || (twin && <span className="truncate">{twin}</span>),
+      place: twin
+        ? `${row.device.name} (${twin[0]!.toLowerCase()}${twin.slice(1)})`
+        : row.device.name,
+    };
   };
   const mine = rows.filter((row) => row.mine && usable(row));
   const groups = (state.groups ?? []).flatMap((group) => {
@@ -130,10 +137,8 @@ function placesOf(state: ClientSessionState, item: PlaceItem): Place[] {
       .map((row) => ({
         key: row.device.id,
         label: row.device.name,
-        // Two devices of one name are told apart by what they play, else by their twin's note.
-        note: busy(row) || twin(row),
         choice: only(row),
-        place: row.device.name,
+        ...device(row),
       })),
   ];
 }
