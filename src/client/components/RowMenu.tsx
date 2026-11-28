@@ -30,6 +30,7 @@ import { deviceId } from "@/session/device-id";
 import type { PlayOn } from "../../shared/protocol";
 import { sheetHeading, sheetList, sheetRow, usePlayOn } from "./PlayOn";
 import { PlaceRows } from "./PlayOnPlaces";
+import { arranged, trimmed } from "./menu-rows";
 
 /**
  * One verb in a menu. playOn makes it "Play on…", which swaps the menu's rows for Play on's places (audioOnly: it has
@@ -56,51 +57,20 @@ export type MenuAction = {
   liveAudio?: boolean;
 };
 
-/**
- * An item's groups, in the order its menu shows them, and the play verbs' order; a menu's own groups (a list's, a
- * setting's) follow in the order it gives them, as do the groups of other menus.
- */
-const itemGroups = ["play", "keep", "go", "share", "list"];
-const playVerbs = ["Play", "Resume", "Play all", "From start", "Play next", "Queue", "Queue all"];
-
-/** The menu's rows by group, Play on… last among the play verbs, with a separator wherever the group changes. */
-function arranged(actions: MenuAction[]) {
-  const rank = (action: MenuAction) => {
-    const group = itemGroups.indexOf(action.group ?? "");
-    const verb = action.playOn
-      ? playVerbs.length
-      : playVerbs.indexOf(action.label.replace(/ \(.*\)$/, ""));
-    return (group < 0 ? itemGroups.length : group) * 100 + (action.group === "play" ? verb + 1 : 0);
-  };
-  return actions
-    .map((action, index) => ({ action, index }))
-    .sort((a, b) => rank(a.action) - rank(b.action) || a.index - b.index)
-    .map(({ action }, index, all) => ({
-      action,
-      separated: index > 0 && all[index - 1]!.action.group !== action.group,
-    }));
-}
-
 function Items({
   actions,
-  on,
   select,
   choose,
   sheet,
 }: {
   actions: MenuAction[];
-  on: (label: string) => string;
   select: (action: MenuAction) => void;
   choose: (action: MenuAction) => void;
   sheet: boolean;
 }) {
   const Separator = sheet ? SheetSeparator : DropdownMenuSeparator;
   return arranged(actions).map(({ action, separated }) => {
-    const label = action.playOn
-      ? `${action.label}…`
-      : action.label === "Play" || action.label === "Resume"
-        ? on(action.label)
-        : action.label;
+    const label = action.playOn ? `${action.label}…` : action.label;
     return (
       <Fragment key={action.label}>
         {separated && <Separator />}
@@ -139,28 +109,6 @@ function Items({
 
 const SheetSeparator = () => <Separator className="my-1" />;
 
-// Past nine rows a menu is hard to read and to walk with a remote: these go first, in turn, then the rows past the
-// ninth (docs/design.md "Menus").
-const menuRows = 9;
-const trims: ((action: MenuAction, rows: MenuAction[]) => boolean)[] = [
-  (action) => action.label === "Open in browser",
-  (action, rows) =>
-    rows.filter((row) => row.group === "go" && row.label.startsWith("Go to "))[1] === action,
-  (action, rows) => action.label === "Queue" && rows.some((row) => row.label === "Play next"),
-];
-function trimmed(actions: MenuAction[]) {
-  let rows = actions;
-  for (const trim of trims)
-    if (rows.length > menuRows) rows = rows.filter((action) => !trim(action, rows));
-  if (rows.length <= menuRows) return rows;
-  const kept = new Set(
-    arranged(rows)
-      .slice(0, menuRows)
-      .map(({ action }) => action),
-  );
-  return rows.filter((action) => kept.has(action));
-}
-
 const own = (event: { currentTarget: Element; target: EventTarget }) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 type ItemProps = Pick<
@@ -182,7 +130,7 @@ type ItemProps = Pick<
  * which navigation.ts turns into `contextmenu` on a target marked `data-item-menu`.
  */
 export function useItemMenu(actions: MenuAction[]) {
-  const { devices, on, queueAllowed } = usePlayOn();
+  const { devices, queueAllowed } = usePlayOn();
   // A shared source never plays on its sharer, and Live audio only on speakers.
   const fits = (action: MenuAction) => (device: (typeof devices)[number]) =>
     device.id !== action.sharingDeviceId &&
@@ -204,7 +152,6 @@ export function useItemMenu(actions: MenuAction[]) {
   if (!shown.length)
     return {
       shown,
-      on,
       open: false,
       setOpen,
       opener,
@@ -279,7 +226,6 @@ export function useItemMenu(actions: MenuAction[]) {
   };
   return {
     shown,
-    on,
     open,
     setOpen,
     opener,
@@ -471,7 +417,7 @@ export function ItemMenu({
       }
     />
   ) : (
-    <Items actions={menu.shown} on={menu.on} select={select} choose={choose} sheet={sheet} />
+    <Items actions={menu.shown} select={select} choose={choose} sheet={sheet} />
   );
   const change = (open: boolean) => {
     if (open) menu.opener.current = null;

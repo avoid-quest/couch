@@ -1,6 +1,7 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { RowOptions, type MenuAction } from "@/components/RowMenu";
+import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { sectionMenu } from "@/components/Shelf";
 import { undoable } from "@/toasts";
 import { settingsPagePath } from "../../../shared/settings-pages";
 import { moveHomeSection, setHomeSectionShown, type HomeSectionId } from "./home-rows";
@@ -120,6 +121,7 @@ export function SectionOptions({
   list?: MenuAction[];
 }) {
   const router = useRouter();
+  const holder = useRef<HTMLSpanElement>(null);
   const actions = [
     ...list,
     ...(rename ? [{ ...rename, group: "arrange" }] : []),
@@ -131,9 +133,20 @@ export function SectionOptions({
       run: () => void router.navigate({ to: settingsPagePath("home") }),
     },
   ];
+  const menu = useItemMenu(actions);
+  // Its heading opens it too (Shelf.tsx), and gets the focus back.
+  useEffect(() => {
+    const element = holder.current;
+    const open = (event: Event) => {
+      menu.opener.current = (event as CustomEvent<HTMLElement>).detail;
+      menu.setOpen(true);
+    };
+    element?.addEventListener(sectionMenu, open);
+    return () => element?.removeEventListener(sectionMenu, open);
+  });
   return (
-    <span data-section-options={id} className="ml-auto flex shrink-0">
-      <RowOptions title={name} actions={actions} />
+    <span ref={holder} data-section-options={id} className="ml-auto flex shrink-0">
+      <ItemMenu menu={menu} title={name} runAfterClose />
     </span>
   );
 }

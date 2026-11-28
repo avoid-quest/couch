@@ -168,9 +168,11 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               description={
                 <>
                   <span className="block">
-                    {state
-                      ? `${state.version}${state.available ? ` to ${state.available}` : ""}`
-                      : "Waiting for update information…"}
+                    {!state
+                      ? "Waiting for update information…"
+                      : state.version
+                        ? `${state.version}${state.available ? ` to ${state.available}` : ""}`
+                        : "Version unknown"}
                   </span>
                   {state && (
                     <>

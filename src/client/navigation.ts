@@ -62,7 +62,12 @@ function focus(element: HTMLElement | undefined) {
   element.focus({ preventScroll: true });
   // The side player stands fixed beside the page: only its own lists scroll to show a control, never the page under it.
   if (element.closest(sidePlayer)) reveal(element);
-  else element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  else
+    // A section's heading comes into view with what it heads (a shelf's tiles), not alone at the screen's edge.
+    (element.closest("h2")?.closest("section") ?? element).scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
 }
 
 /** Scrolls the side player's list that holds `element` (Up next, the desk's rows) just enough to show it. */

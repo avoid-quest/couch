@@ -156,8 +156,12 @@ function card(raw: Record<string, unknown>): ProviderItem | undefined {
       raw["transparent-icon"],
   );
   const description = text(raw.description || raw.sommario, 2000);
-  // A hero's label says what it is ("La serie completa").
-  const subtitle = text(raw.subtitle || raw.programma || raw.timePublished || raw.label);
+  // A hero's label says what it is ("La serie completa"); an episode's names its programme after its season
+  // ("St 2026/27 - Blob"), which says nothing a viewer needs.
+  const subtitle = text(raw.subtitle || raw.programma || raw.timePublished || raw.label).replace(
+    /^St\s+\d{4}\/\d{2}\s+-\s+/,
+    "",
+  );
   const seconds = duration(raw.duration || raw.durata);
   return {
     id: providerItemId("raiplay", url.href),
@@ -409,6 +413,10 @@ async function readRaiPlay(
         ? { thumbnail: metadata?.thumbnail ?? items[0]?.thumbnail }
         : {}),
       ...(metadata?.description ? { description: metadata.description } : {}),
+      // A programme says its channel and year, as its own page does.
+      ...(programme && !block && (info.channel || info.year)
+        ? { subtitle: [text(info.channel), text(info.year, 4)].filter(Boolean).join(" · ") }
+        : {}),
     };
   };
   if (Array.isArray(data.items)) return catalogPage(cards(array(data.items)), title);
@@ -446,7 +454,10 @@ async function readRaiPlay(
       array(block.sets).map((set) => ({
         ...set,
         images: info.images,
-        name: set.name === block.name ? set.name : `${text(block.name)} - ${text(set.name)}`,
+        name:
+          text(set.name) === text(block.name)
+            ? text(set.name)
+            : `${text(block.name)} - ${text(set.name)}`,
       })),
     );
     return catalogPage([...first, ...cards(sets)], title);

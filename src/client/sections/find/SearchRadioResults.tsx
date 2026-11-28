@@ -22,6 +22,7 @@ import {
 } from "./SearchOnlineResults";
 import { failed } from "@/toasts";
 import type { PlayOn } from "../../../shared/protocol";
+import { archiveStationSite } from "../../../shared/archives";
 
 type Props = SearchPlaybackProps & {
   query: string;
@@ -218,7 +219,7 @@ function RadioResults(props: Props) {
             disabled: busy || !props.onCommand,
             run: () => play(station, false),
           },
-          ...browserActions(station.homepage, station.name),
+          ...browserActions(station.homepage ?? archiveStationSite(station.name), station.name),
           {
             label: saveLabel(saved, "Saved"),
             group: "keep",

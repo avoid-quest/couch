@@ -90,6 +90,8 @@ export type SearchCollection = {
   subtitle?: string;
   single?: boolean;
   playLabel?: string;
+  /** The episode a series' Play starts, when its label doesn't name it. */
+  next?: string;
   position?: number;
   duration?: number | null;
   fromStart?: () => void;
@@ -127,6 +129,13 @@ export type SearchPlaybackProps = {
 };
 export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
+// A Twitch channel on now is listed as its stream, but Save keeps the channel, with the house's saved channels (Saved,
+// Home's Twitch shelf, the Twitch room), which say whether it is on.
+const keptAs = (item: ProviderItem): ProviderItem =>
+  item.provider === "twitch" && item.live && item.kind === "media"
+    ? { ...item, kind: "channel" }
+    : item;
+
 /** Core's own sentence for a failed read, else "Didn't respond.": never a request's address or a script's error. */
 export const searchError = (reason: unknown) => coreSentence(reason) ?? "Didn't respond.";
 export function collectionLabel(item: ProviderItem): SearchHit["collection"] {
@@ -271,15 +280,19 @@ function OnlineResults(props: Props) {
     enabled: props.connected && !!props.url && !!props.onPlayHistory,
   });
   // A series of seasons starts from the season its latest played episode is in, else the first: its next episode plays.
+  // A RaiPlay programme's sets ("Puntate", "Speciali") are its seasons so.
+  const lists = page?.items.filter((item) => item.kind === "collection") ?? [];
   const seasons =
     props.url &&
     props.paged &&
-    page?.items.length &&
-    page.items.every(
-      (item) =>
-        item.kind === "collection" && /\b(?:season|stagione)\b/i.test(`${item.title} ${item.url}`),
-    )
-      ? page.items
+    lists.length &&
+    ((provider === "raiplay" && /\/programmi\/[^/?#]+$/.test(props.url)) ||
+      page!.items.every(
+        (item) =>
+          item.kind === "collection" &&
+          /\b(?:season|stagione)\b/i.test(`${item.title} ${item.url}`),
+      ))
+      ? lists
       : undefined;
   const latest =
     seasons &&
@@ -348,6 +361,9 @@ function OnlineResults(props: Props) {
         shape: providerShape(item),
         title: item.title,
         thumbnail: item.thumbnail,
+        ...(item.kind === "media" && !item.live && item.duration
+          ? { duration: item.duration }
+          : {}),
         ...(item.collection ? { collection: item.collection } : {}),
         ...(!music ? { quality: props.quality } : {}),
         playNow,
@@ -449,17 +465,18 @@ function OnlineResults(props: Props) {
   }
   useLayoutEffect(() => {
     const hits: SearchHit[] = shown.slice(0, props.paged ? undefined : visible).map((item) => {
+      const keep = keptAs(item);
       const saved =
-        item.kind === "media"
-          ? !!savedWeb(item)
-          : !!favorites?.some((entry) => entry.id === item.id);
-      const saveUnavailable = item.kind === "media" ? !later.data : favorites === null;
+        keep.kind === "media"
+          ? !!savedWeb(keep)
+          : !!favorites?.some((entry) => entry.id === keep.id);
+      const saveUnavailable = keep.kind === "media" ? !later.data : favorites === null;
       const saveAction = {
-        label: saveLabel(saved, item.kind === "media" ? "For later" : "Saved"),
+        label: saveLabel(saved, keep.kind === "media" ? "For later" : "Saved"),
         group: "keep",
         pressed: saved,
         disabled: !props.connected || busy || saveUnavailable,
-        run: () => save(item, saved),
+        run: () => save(keep, saved),
       };
       return {
         id: `${provider}:${item.id}${item.collection?.index == null ? "" : `:${item.collection.index}`}`,
@@ -622,11 +639,12 @@ function OnlineResults(props: Props) {
         );
       else if (start) play(start, true, undefined, on, fromStart);
     };
+    const keep = selected && keptAs(selected);
     const selectedSaved =
-      !!selected &&
-      (selected.kind === "media"
-        ? !!savedWeb(selected)
-        : !!favorites?.some((entry) => entry.id === selected.id));
+      !!keep &&
+      (keep.kind === "media"
+        ? !!savedWeb(keep)
+        : !!favorites?.some((entry) => entry.id === keep.id));
     // Without the season's episodes yet, Play plays the season from its first.
     const playSeason =
       season && props.onCommand && !start
@@ -728,6 +746,7 @@ function OnlineResults(props: Props) {
                 [resume ? "Resume" : start || playSeason ? "Play" : undefined, episode]
                   .filter(Boolean)
                   .join(" ") || undefined,
+              next: selected?.kind !== "media" && !episode ? (resume ?? start)?.title : undefined,
               position: resume?.position,
               duration:
                 resume?.duration ??
@@ -735,11 +754,11 @@ function OnlineResults(props: Props) {
               fromStart: resume ? () => startItem(true) : undefined,
               // A page's section opens from that page; it isn't something to keep (one saved before can still go).
               save:
-                selected && (!pageSection(selected) || selectedSaved)
-                  ? () => save(selected, selectedSaved)
+                keep && (!pageSection(keep) || selectedSaved)
+                  ? () => save(keep, selectedSaved)
                   : undefined,
               saved: selectedSaved,
-              saveDisabled: selected?.kind === "media" ? !later.data : favorites === null,
+              saveDisabled: keep?.kind === "media" ? !later.data : favorites === null,
             },
           }
         : {}),

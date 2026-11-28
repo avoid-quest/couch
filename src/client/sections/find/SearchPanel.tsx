@@ -906,7 +906,14 @@ function MoreResults({ summaries }: { summaries: Entry[] }) {
 }
 
 /** A page whose one source failed: one Alert with its reason and Try again; then source notes. */
-export function SourceProblems({ summaries }: { summaries: Entry[] }) {
+export function SourceProblems({
+  summaries,
+  whole = false,
+}: {
+  summaries: Entry[];
+  /** The page has nothing else to show (a source's own page): its one way on stays, with no ×. */
+  whole?: boolean;
+}) {
   const failed = summaries.filter(([, summary]) => summary.error);
   const notes = summaries.filter(
     ([, summary]) => summary.warning && summary.warning !== summary.errorMessage,
@@ -917,7 +924,7 @@ export function SourceProblems({ summaries }: { summaries: Entry[] }) {
   return (
     <>
       {failed.length > 0 && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" dismissible={!whole}>
           <AlertTitle>Couldn't load {names(failed.map(([source]) => source))}.</AlertTitle>
           <AlertDescription>
             {messages.length === 1 ? (

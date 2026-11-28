@@ -1,5 +1,6 @@
 import { mediaSubtitle } from "@/components/MediaContext";
 import { browserActions } from "@/original-page";
+import { archiveStationSite } from "../../../shared/archives";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -267,21 +268,28 @@ export function SavedFavorites({
             run: () => void enqueue(favorite, false),
           },
           ...browserActions(
-            favorite.kind === "provider" ? favorite.item.url : favorite.item.homepage,
+            favorite.kind === "provider"
+              ? favorite.item.url
+              : (favorite.item.homepage ?? archiveStationSite(favorite.item.name)),
             itemTitle,
           ),
-          {
-            label: "Move up",
-            group: "list",
-            disabled: blocked || favorites[index - 1]?.kind !== favorite.kind,
-            run: () => move(-1),
-          },
-          {
-            label: "Move down",
-            group: "list",
-            disabled: blocked || favorites[index + 1]?.kind !== favorite.kind,
-            run: () => move(1),
-          },
+          // A favorite alone of its kind has nothing to move past.
+          ...(favorites.filter((other) => other.kind === favorite.kind).length > 1
+            ? [
+                {
+                  label: "Move up",
+                  group: "list",
+                  disabled: blocked || favorites[index - 1]?.kind !== favorite.kind,
+                  run: () => move(-1),
+                },
+                {
+                  label: "Move down",
+                  group: "list",
+                  disabled: blocked || favorites[index + 1]?.kind !== favorite.kind,
+                  run: () => move(1),
+                },
+              ]
+            : []),
           {
             label: "Remove from Saved",
             group: "list",

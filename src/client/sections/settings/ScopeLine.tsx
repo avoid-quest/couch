@@ -14,7 +14,7 @@ export function ScopeLine({ owner, couch }: { owner: "device" | "couch"; couch: 
   return (
     <p
       className={cn(
-        "inline-flex min-h-7 max-w-full items-center gap-2 justify-self-start rounded-full py-1 pr-3 pl-2.5 text-meta",
+        "inline-flex min-h-7 max-w-full items-center gap-2 justify-self-start rounded-md py-1 pr-3 pl-2.5 text-meta",
         owner === "couch"
           ? "bg-foreground font-medium text-background"
           : "text-muted-foreground ring-1 ring-border ring-inset",

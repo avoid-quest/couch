@@ -214,7 +214,13 @@ function validAction(value: unknown): value is Action {
           (typeof value.title === "string" &&
             value.title.length <= 200 &&
             !/[\u0000-\u001f\u007f]/.test(value.title))) &&
-        (value.thumbnail === undefined || httpUrl(value.thumbnail))
+        (value.thumbnail === undefined || httpUrl(value.thumbnail)) &&
+        // A listed length, a week at most as the providers read them.
+        (value.duration === undefined ||
+          (typeof value.duration === "number" &&
+            Number.isFinite(value.duration) &&
+            value.duration >= 0 &&
+            value.duration <= 604_800))
       );
     case "enqueueWeb":
       return (
@@ -628,6 +634,7 @@ export function parseCommand(message: string): ClientMessage {
       shape,
       title,
       thumbnail,
+      duration,
       playNow,
       fromStart,
       quality,
@@ -647,6 +654,7 @@ export function parseCommand(message: string): ClientMessage {
         shape,
         ...(title === undefined ? {} : { title }),
         ...(thumbnail === undefined ? {} : { thumbnail }),
+        ...(duration === undefined ? {} : { duration }),
         ...(collection === undefined
           ? {}
           : {

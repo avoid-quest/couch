@@ -310,6 +310,8 @@ export type Action =
       shape: MediaShape;
       title?: string;
       thumbnail?: string;
+      /** Its length in seconds as its source listed it, so Up next can say it before it loads. */
+      duration?: number;
       playNow?: boolean;
       fromStart?: boolean;
       quality?: VideoQuality;

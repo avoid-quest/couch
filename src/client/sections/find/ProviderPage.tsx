@@ -245,7 +245,7 @@ function CollectionPage({
         retry={summary.retry}
       />
     ) : (
-      <SourceProblems summaries={summary ? [[providerNames[provider], summary]] : []} />
+      <SourceProblems summaries={summary ? [[providerNames[provider], summary]] : []} whole />
     );
   // A source's own front page and its sections are rooms (docs/design.md, Room), as is a list it files by letter; one
   // of a section's lists (its #block=) is a list.
@@ -588,6 +588,7 @@ function CollectionHeader({
           disabled,
         }
       }
+      next={c.next}
       fromStart={c.fromStart && { label: "From start", run: c.fromStart, disabled }}
       queue={
         c.queueAll && {

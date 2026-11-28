@@ -40,12 +40,12 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 key={id}
                 variant="ghost"
                 asChild
-                // The rail's items are pills (index.css squares other rails' rows).
+                // A row of a rail or the index, not a control: a soft corner, as a menu's rows.
                 className={cn(
                   "w-full justify-start gap-2 text-body font-normal",
                   index
-                    ? "h-auto min-h-12 rounded-lg px-3 py-3"
-                    : "h-9 min-h-9! rounded-full! touch:min-h-11! px-3 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground",
+                    ? "h-auto min-h-12 rounded-md px-3 py-3"
+                    : "h-9 min-h-9! rounded-md! touch:min-h-11! px-3 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground",
                 )}
               >
                 <Link

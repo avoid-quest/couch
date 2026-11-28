@@ -26,7 +26,7 @@ import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { upcomingQueue } from "../../../shared/queue";
 
-export const savedTabs = ["later", "channels", "lists", "played", "identified"] as const;
+export const savedTabs = ["later", "played", "channels", "lists", "identified"] as const;
 export type SavedTab = (typeof savedTabs)[number];
 
 /** Saved's sections the way Settings shows its pages: a rail on wide screens, a Select on narrow ones. */
@@ -58,6 +58,7 @@ export function SavedSections({
   const identified = useQuery({ ...radioRecognitionsQuery(credentials), enabled: connected });
   const tabs = [
     ["later", "For later", later.data?.items.length, later.isPending],
+    ["played", "Played", played.data?.items.length, played.isPending],
     [
       "channels",
       "Channels & stations",
@@ -65,7 +66,6 @@ export function SavedSections({
       online.isPending || radio.isPending,
     ],
     ["lists", "Lists", lists.data?.playlists.length, lists.isPending],
-    ["played", "Played", played.data?.items.length, played.isPending],
     ["identified", "Identified songs", identified.data?.items.length, identified.isPending],
   ] as const;
   // Saved opens on the first tab that holds something, as soon as the tabs before it are known to be empty.
@@ -121,7 +121,7 @@ export function SavedSections({
             key={value}
             variant="ghost"
             asChild
-            className="h-control w-full justify-start gap-2 px-3.5 text-body font-normal text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+            className="h-control w-full justify-start gap-2 rounded-md px-3.5 text-body font-normal text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
           >
             <Link
               to="/saved"

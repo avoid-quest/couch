@@ -109,10 +109,9 @@ export const hitSources = (hit: SearchHit) => [
   ...(hit.radio ? stationSources(hit.radio) : []),
 ];
 
-/** A hit whose press plays keeps its own page in its menu: Details for an item, Open for a list or a station. */
+/** A hit whose press plays keeps its own page in its menu, as Details. */
 export const pageAction = (hit: SearchHit): MenuAction => ({
-  label:
-    hit.primary.label === "Open" && !hit.collection && !hit.radio ? "Details" : hit.primary.label,
+  label: hit.primary.label === "Open" ? "Details" : hit.primary.label,
   group: "go",
   disabled: hit.primary.disabled,
   run: hit.primary.run,

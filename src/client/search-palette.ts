@@ -9,7 +9,7 @@ export type Scope = { label: string; words: string[] } & (
 );
 
 export const kindLabels: Record<SearchKind, string> = {
-  films: "Films & series",
+  films: "Films and series",
   live: "Streams",
   radio: "Radio",
   music: "Music",
@@ -70,7 +70,7 @@ const chipLead = [
   "Bandcamp",
   "Mixcloud",
   "YouTube",
-  "Films & series",
+  "Films and series",
 ];
 const chipRank = (scope: Scope) => {
   const at = chipLead.indexOf(scope.label);

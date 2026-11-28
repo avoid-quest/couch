@@ -1,3 +1,4 @@
+import { archiveStationSite } from "../../../shared/archives";
 import { playbackStatus } from "@/playback-status";
 import { browserActions } from "@/original-page";
 import { saveLabel } from "@/copy";
@@ -147,7 +148,7 @@ export function useStationMenu() {
         group: "go",
         run: () => details.open(itemLocation("radio", station.id)),
       },
-      ...browserActions(station.homepage, station.name),
+      ...browserActions(station.homepage ?? archiveStationSite(station.name), station.name),
     ];
   };
 }

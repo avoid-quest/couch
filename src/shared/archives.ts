@@ -106,6 +106,14 @@ const stationSites = [
 /** Whether a host is one of the stations' own sites, whose pages besides episodes and shows play the station live. */
 export const isStationSite = (host: string) => stationSites.some((hosts) => hosts.includes(host));
 
+/** The site of a station Couch keeps the archive of, by its name ("NTS Radio | Channel 1" is NTS's), for its menu's links. */
+export function archiveStationSite(name: string) {
+  const id = (Object.keys(stations) as ArchiveStation[]).find((id) =>
+    name.startsWith(archiveStationNames[id]),
+  );
+  return id && `${stations[id].origin}/`;
+}
+
 /** Whether `address` is on the same station's site as the page `link`: its hosts, or under them (icecast.lyl.live). */
 export function onStationSite(link: string, address: string) {
   try {

@@ -4131,6 +4131,8 @@ export async function createHub(options: HubOptions) {
         if (action.type === "enqueueProvider" && action.collection)
           entry.collection =
             providers.cachedItem(action.url, action.collection)?.collection ?? action.collection;
+        if (action.type === "enqueueProvider" && action.duration && entry.duration === undefined)
+          entry.duration = action.duration;
         if (intent !== undefined)
           session.playNewEntries([entry], {
             intent,

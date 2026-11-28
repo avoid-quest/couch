@@ -52,6 +52,10 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
   return { links, sourceHref };
 }
 
+// A RaiPlay programme files its episodes in sets ("Puntate"), whose name says nothing beside the programme's.
+const episodeSet = (link: { href: string }, all: { href: string }[]) =>
+  all.length > 1 && /ContentSet-[a-f0-9-]+/i.test(link.href);
+
 /**
  * A tile's or a row's relationships, the Go verbs in its menu ("Go to Phony"): at most two, nearest first (its season
  * or series, then its channel or station), never its source, which its page and the Browse line already lead to.
@@ -59,7 +63,8 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
 export function useRelatedMenu(related: Related | undefined): MenuAction[] {
   const navigation = useDetailNavigation();
   if (!related) return [];
-  const { links } = relatedLinks({ ...related, source: undefined });
+  const all = relatedLinks({ ...related, source: undefined }).links;
+  const links = all.filter((link) => !episodeSet(link, all));
   const [creator] = related.creator && providerForUrl(related.creator.url) ? links : [];
   return [...links.filter((link) => link !== creator).reverse(), ...(creator ? [creator] : [])]
     .slice(0, 2)
@@ -99,6 +104,8 @@ export function MediaContext({ className, ...related }: Related & { className?: 
 
 // Providers space and case one name differently ("DISCOS REDONDOS  ( FULL ALBUMS )" as the link, with one space as the byline).
 const sameName = (value?: string) => value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+// RaiPlay named an episode's programme after its season ("St 2026/27 - Blob"), as items kept from it still do.
+const raiPlaySeason = /^St\s+\d{4}\/\d{2}\s+-\s+/;
 /** A linked creator or collection already supplies this byline. Keep other subtitle information. */
 export function mediaSubtitle({
   subtitle,
@@ -113,5 +120,6 @@ export function mediaSubtitle({
     creator && providerForUrl(creator.url) ? creator.title : undefined,
     ...collectionLinks(collection).map((item) => item.title),
   ].map(sameName);
-  return subtitle && linked.includes(sameName(subtitle)) ? undefined : subtitle;
+  const byline = subtitle?.replace(raiPlaySeason, "");
+  return byline && linked.includes(sameName(byline)) ? undefined : byline;
 }
