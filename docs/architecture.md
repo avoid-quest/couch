@@ -56,15 +56,23 @@ Playback is a queue, current item, position, pause, speed and tracks, plus its
 outputs: each Device's `Output { picture, sound }`. A Device's outputs serve one
 Playback at a time.
 
-- Each controller looks at the Playback its selected Device serves. When that
-  Playback stops or ends, Core moves the controller to the Playback running on
-  its own Device, else the newest running Playback it may control, else the
-  usual idle selection. A controller with nothing selected looks at a Playback
-  waiting for a Device, else the newest running one it may control; TVs keep to
-  their own. Remote and its Up next select the TV only while open:
-  leaving them or disconnecting restores the previous Playback when it still
-  runs and may be controlled, else the same fallback. A restart restores queues
-  without outputs.
+- A controller's Play and Resume go to its own Device (its selected Device,
+  `controlling`) until it picks a place in Play on, Choose where it plays or
+  Move here, which stays its choice until it picks again. It looks at the
+  Playback its selected Device serves, or at one it picked in the strip:
+  looking never changes where Play goes. When what it looks at stops or ends,
+  Core moves it to the Playback running on its own Device, else the newest
+  running Playback it may control. A controller with nothing to look at looks
+  at a Playback waiting for a Device, else the newest running one it may
+  control; TVs keep to their own. Remote and its Up next select the TV only
+  while open: leaving them or disconnecting restores the previous Playback when
+  it still runs and may be controlled, else the same fallback. A restart
+  restores queues without outputs.
+- A sharer turning on its receivers only looks at its share, and its Play while
+  it is held out of its own share's Playback starts on it alone, so it never
+  goes to its receivers. Beside a device that plays its share privately, the
+  devices it turns on get a Playback of their own. A receiver's Stop takes only
+  itself off someone else's share; the sharer's stops it everywhere.
 - **Play on** a Device isolates that Device; ordinary Play keeps the current mix.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.

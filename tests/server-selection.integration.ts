@@ -121,7 +121,7 @@ async function fixture() {
   };
 }
 
-test("a controller picks a running Playback and keeps its selection when a private pick is refused", async () => {
+test("a controller looks at a running Playback it picks, its Play stays its own, and a private pick is refused", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", phoneId);
@@ -135,7 +135,8 @@ test("a controller picks a running Playback and keeps its selection when a priva
     await f.phone.command({ type: "selectPlayback", playbackId: radio }, hostId);
     await f.phone.command({ type: "control", deviceId: null });
     await until(() => f.phone.state.playback === radio);
-    assert.equal(f.phone.state.controlling, speakerId);
+    // Looking at another Playback never changes where Play goes.
+    assert.equal(f.phone.state.controlling, phoneId);
 
     await assert.rejects(
       f.speaker.command({ type: "selectPlayback", playbackId: film }),
@@ -171,7 +172,8 @@ test("Stop returns to this Device's film and Undo returns to the stopped Playbac
     await f.play(f.host, "newer", hostId);
     await f.phone.command({ type: "stop" });
     await until(() => f.phone.state.playback === film);
-    assert.equal(f.phone.state.controlling, phoneId);
+    // Play still goes where Play on picked.
+    assert.equal(f.phone.state.controlling, speakerId);
     assert.equal(f.phone.state.currentEntryId, "film");
     const undo = undoPlan({ type: "stop", playbackId: stoppedId }, radio, f.phone.state, phoneId);
     assert.ok(undo);
@@ -239,15 +241,15 @@ test("leaving Remote never hands a window a Playback it did not control before",
     await f.phone.command({ type: "control", deviceId: hostId });
     await f.phone.command({ type: "control", deviceId: null });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    // Still nothing chosen: the Couch's own Device, and what an idle window looks at.
-    assert.equal(f.phone.state.controlling, hostId);
+    // Still nothing chosen: its own Device, and what an idle window looks at.
+    assert.equal(f.phone.state.controlling, phoneId);
     assert.equal(f.phone.state.playback, idle);
   } finally {
     await f.close();
   }
 });
 
-test("an idle window reaches what plays elsewhere, and its Play still starts on the Couch", async () => {
+test("an idle window reaches what plays elsewhere, and its Play still starts on its own Device", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "elsewhere", speakerId);
@@ -259,7 +261,7 @@ test("an idle window reaches what plays elsewhere, and its Play still starts on 
     await until(() => f.phone.state.currentEntryId === "film");
     assert.deepEqual(
       f.phone.state.outputs?.map((output) => output.deviceId),
-      [hostId],
+      [phoneId],
     );
   } finally {
     await f.close();
@@ -272,19 +274,19 @@ test("unpairing a Playback's last receiver releases it even when nothing else pl
     await f.play(f.phone, "film", speakerId);
     await f.rest(`/api/devices/${speakerId}`, undefined, hostToken);
     await until(() => f.phone.state.devices?.some((device) => device.id === speakerId) === false);
-    assert.equal(f.phone.state.controlling, hostId);
+    assert.equal(f.phone.state.controlling, phoneId);
   } finally {
     await f.close();
   }
 });
 
 test(
-  "controllers start on server outputs and return to their selected live mix",
+  "controllers start on their own Device and return to their selected live mix",
   { timeout: 15_000 },
   async () => {
     const f = await fixture();
     try {
-      assert.equal(f.phone.state.controlling, hostId);
+      assert.equal(f.phone.state.controlling, phoneId);
       await f.phone.command({
         type: "enqueue",
         entry: f.entry("mix"),
@@ -310,7 +312,7 @@ test(
 );
 
 test(
-  "reconnecting to a selection that went idle falls back to the server's default outputs",
+  "reconnecting to a selection that went idle falls back to its own Device",
   { timeout: 15_000 },
   async () => {
     const f = await fixture();
@@ -324,7 +326,7 @@ test(
       await f.phone.command({ type: "remove", entryId: "ended" });
       await until(() => !f.phone.state.playbacks?.length);
       assert.equal(f.phone.state.controlling, speakerId);
-      assert.equal((await f.reconnect()).state.controlling, hostId);
+      assert.equal((await f.reconnect()).state.controlling, phoneId);
     } finally {
       await f.close();
     }
@@ -346,20 +348,20 @@ test(
       assert.equal(f.phone.state.playback, mix);
       assert.deepEqual(
         f.phone.state.outputs?.map((output) => output.deviceId),
-        [hostId, speakerId],
+        [phoneId, speakerId],
       );
       await f.phone.command({
         type: "enqueue",
         entry: f.entry("explicit"),
         playNow: true,
-        deviceId: hostId,
+        deviceId: phoneId,
       });
       await until(() => f.phone.state.currentEntryId === "explicit");
-      assert.equal(f.phone.state.controlling, hostId);
+      assert.equal(f.phone.state.controlling, phoneId);
       assert.notEqual(f.phone.state.playback, mix);
       assert.deepEqual(
         f.phone.state.outputs?.map((output) => output.deviceId),
-        [hostId],
+        [phoneId],
       );
       assert.deepEqual(
         f.phone.state.playbacks
@@ -367,9 +369,6 @@ test(
           ?.outputs.map((output) => output.deviceId),
         [speakerId],
       );
-      // The host's own window follows its Device into the new Playback.
-      assert.equal(f.host.state.controlling, hostId);
-      await until(() => f.host.state.playback === f.phone.state.playback);
     } finally {
       await f.close();
     }
@@ -412,13 +411,13 @@ test(
       ];
       for (const failure of failures) {
         await assert.rejects(failure());
-        assert.equal(f.phone.state.controlling, hostId);
+        assert.equal(f.phone.state.controlling, phoneId);
         assert.equal(f.phone.state.playback, mix);
         assert.deepEqual(
           f.phone.state.playbacks?.map((playback) =>
             playback.outputs.map((output) => output.deviceId),
           ),
-          [[hostId, speakerId]],
+          [[phoneId, speakerId]],
         );
       }
     } finally {
@@ -513,7 +512,8 @@ test(
     const f = await fixture();
     try {
       await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
-      await f.phone.command({ type: "enqueue", entry: f.entry("waiting") });
+      // The Couch's own window plays, so the speaker and the phone reach its Playback.
+      await f.host.command({ type: "enqueue", entry: f.entry("waiting"), playNow: true });
       await f.speaker.command({ type: "output", deviceId: speakerId, picture: true, level: 30 });
       await until(
         () =>

@@ -313,10 +313,13 @@ test(
       await f.publisher.command({ type: "output", deviceId: other.id, level: 50 });
       await f.publisher.command({ type: "allSpeakers", level: 35 });
       const playback = f.publisher.state.playback,
-        outputs = f.publisher.state.outputs;
+        channels = (outputs: typeof f.publisher.state.outputs) =>
+          outputs?.map(({ deviceId, picture, sound }) => ({ deviceId, picture, sound })),
+        outputs = channels(f.publisher.state.outputs);
+      // The receiver's own Play: the sharer's stays on the sharer's device.
       assert.equal(
         (
-          await f.publisher.command({
+          await f.receiver.command({
             type: "enqueue",
             entry: { id: "normal", title: "Normal", source: `${f.hub.origin}/api/health` },
             playNow: true,
@@ -324,8 +327,9 @@ test(
         ).ok,
         true,
       );
+      await until(() => f.publisher.state.currentEntryId === "normal");
       assert.equal(f.publisher.state.playback, playback);
-      assert.deepEqual(f.publisher.state.outputs, outputs);
+      assert.deepEqual(channels(f.publisher.state.outputs), outputs);
       assert.equal(f.publisher.state.mixTrim, 35);
       await f.publisher.command({ type: "endLive", sourceId: "system" });
       assert.equal(

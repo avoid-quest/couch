@@ -208,7 +208,7 @@ test(
 );
 
 test(
-  "once Live audio ends, its publisher's Play is its own again, not a speaker it added",
+  "Live audio's publisher looks at the speakers it adds, and its Play stays its own then and once Live ends",
   { timeout: 15_000 },
   async () => {
     const f = await liveFixture();
@@ -220,9 +220,11 @@ test(
         (await host.command({ type: "playLive", sourceId: "concert", deviceId: speaker.id })).ok,
         true,
       );
-      await until(() => host.state.controlling === speaker.id);
+      await until(() => !!host.state.outputs?.some((output) => output.deviceId === speaker.id));
+      assert.equal(host.state.controlling, host.id);
       assert.equal((await host.command({ type: "endLive", sourceId: "concert" })).ok, true);
-      await until(() => host.state.controlling === host.id);
+      await until(() => !host.state.liveSources?.length);
+      assert.equal(host.state.controlling, host.id);
     } finally {
       await f.close();
     }

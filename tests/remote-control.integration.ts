@@ -165,7 +165,7 @@ test(
       f.phone.socket.terminate();
       await until(() => f.phone.socket.readyState === WebSocket.CLOSED);
       const returned = await f.connect(f.phoneToken, phoneId);
-      assert.equal(returned.state.controlling, hostId);
+      assert.equal(returned.state.controlling, phoneId);
       assert.equal((await returned.command({ type: "control", deviceId: tvId })).ok, true);
       await until(() => returned.state.controlling === tvId);
       f.tv.socket.terminate();
