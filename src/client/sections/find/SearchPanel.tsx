@@ -557,7 +557,12 @@ export function TopResult({ hit }: { hit: SearchHit }) {
   const main = hit.primary;
   const label = main.label === "Play" || main.label === "Resume" ? on(main.label) : main.label;
   // What plays leads with the pill, Play and where it plays; its page stays the title's link and the menu's Details.
-  const play = hit.actions.find((action) => action.label === "Play" && action.run);
+  // A hit whose press plays (pressPlays) holds its Play as its main verb.
+  const play =
+    hit.actions.find((action) => action.label === "Play" && action.run) ??
+    (["Play", "Play all"].includes(main.label) && !main.href
+      ? { label: main.label, disabled: main.disabled, run: main.run }
+      : undefined);
   const playOn =
     play &&
     hit.actions.find((action) => action.playOn && !action.sharingDeviceId && !action.liveAudio);
@@ -617,8 +622,8 @@ export function TopResult({ hit }: { hit: SearchHit }) {
             data-page-first
             data-play
             size="lg"
-            label="Play"
-            aria-label={on(`Play ${hit.title}`)}
+            label={play.label}
+            aria-label={on(`${play.label} ${hit.title}`)}
             title={hit.title}
             thumbnail={hit.thumbnail}
             audioOnly={playOn?.audioOnly}

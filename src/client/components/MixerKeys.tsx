@@ -75,13 +75,18 @@ export function DeviceCell({
       <span
         data-output-name
         className={cn(
-          "flex min-w-0 items-center gap-2 text-body",
+          "line-clamp-2 min-w-0 text-body [overflow-wrap:anywhere]",
           active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
           !device.online && "text-subtle-foreground",
         )}
       >
-        <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{device.name}</span>
-        {after}
+        {device.name}
+        {/* What follows the name stands at the end of its last line, so the name keeps the row's width. */}
+        {after && (
+          <span className="ml-2 inline-flex items-center gap-2 align-[-0.0625em] whitespace-nowrap">
+            {after}
+          </span>
+        )}
       </span>
       {status && (
         <span
@@ -100,7 +105,7 @@ export function DeviceCell({
             <ProgrammeArt
               thumbnail={busy.thumbnail}
               title={busy.title ?? ""}
-              className="size-[1.125rem] shrink-0 rounded-[0.1875rem] object-cover"
+              className="size-[1.125rem] shrink-0 rounded-sm object-cover"
             />
           )}
           {/* A failure takes two lines at most, the rest one; each is whole on hover and to a screen reader. */}

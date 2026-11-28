@@ -526,6 +526,12 @@ function OnlineResults(props: Props) {
                         disabled: busy || !props.onCommand,
                         run: () => play(item, false),
                       },
+                      {
+                        label: "Play on",
+                        group: "play",
+                        disabled: !props.canPlay || busy || !props.onCommand,
+                        playOn: (on: PlayOn) => play(item, true, undefined, on),
+                      },
                     ]
                   : []),
                 ...(pageSection(item) && !saved ? [] : [saveAction]),

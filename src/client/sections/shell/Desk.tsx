@@ -273,7 +273,8 @@ export function WhereList({
               </ToggleGroup>
             </div>
           )}
-          {!extra && (
+          {/* While Find narrows the devices, the groups step aside for what it found. */}
+          {!extra && !offered && !query && (
             <GroupChips state={state} connected={connected} rows={rows} title={playback?.title} />
           )}
           <ul aria-label="Playing" className="grid">

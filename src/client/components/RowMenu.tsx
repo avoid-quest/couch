@@ -28,7 +28,7 @@ import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
 import { isTvPresentation } from "@/session/presentation";
 import { deviceId } from "@/session/device-id";
 import type { PlayOn } from "../../shared/protocol";
-import { ChooseDevice, PlayOnGroup, usePlayOn } from "./PlayOn";
+import { ChooseDevice, PlayOnGroup, sheetHeading, sheetList, sheetRow, usePlayOn } from "./PlayOn";
 import { PlaceRows } from "./PlayOnPlaces";
 
 /**
@@ -79,9 +79,6 @@ function arranged(actions: MenuAction[]) {
       separated: index > 0 && all[index - 1]!.action.group !== action.group,
     }));
 }
-
-const sheetRow =
-  "h-auto min-h-11 w-full justify-start rounded-md px-2 py-2.5 text-left font-normal whitespace-normal";
 
 // A shared source's Play on devices are a labelled group, set apart from the verbs on either side.
 function Items({
@@ -137,6 +134,7 @@ function Items({
           <DropdownMenuItem asChild>{action.node}</DropdownMenuItem>
         ) : (
           <DropdownMenuItem
+            data-play-on={action.playOn ? "" : undefined}
             disabled={action.disabled}
             onSelect={(event) => {
               if (!action.playOn) return select(action);
@@ -368,6 +366,19 @@ export function ItemMenu({
   const [choosing, setChoosing] = useState<MenuAction | null>(null);
   const [places, setPlaces] = useState<MenuAction | null>(null);
   const from = useRef<HTMLElement | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  // The places open on the roomier side when they don't fit where the menu stood.
+  const [side, setSide] = useState<"top" | undefined>();
+  // The rows swapped under the focus: a keyboard or a remote lands on the first place, and Back returns to Play on….
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (sheet || !element) return;
+    const items = element.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    (places ? items[1] : element.querySelector<HTMLElement>("[data-play-on]"))?.focus();
+    const box = element.getBoundingClientRect();
+    if (places && element.scrollHeight > element.clientHeight + 2 && box.top > innerHeight / 2)
+      setSide("top");
+  }, [places, sheet]);
   const choose = (action: MenuAction) => {
     if (!sharedPlayOn(action)) return setPlaces(action);
     acted.current = true;
@@ -452,6 +463,7 @@ export function ItemMenu({
   const back = (event?: Event) => {
     event?.preventDefault();
     setPlaces(null);
+    setSide(undefined);
   };
   const items = placeItem ? (
     <PlaceRows
@@ -514,6 +526,7 @@ export function ItemMenu({
   const change = (open: boolean) => {
     if (open) menu.opener.current = null;
     setPlaces(null);
+    setSide(undefined);
     menu.setOpen(open);
   };
   if (sheet)
@@ -523,11 +536,11 @@ export function ItemMenu({
         <SheetContent
           side="bottom"
           aria-describedby={undefined}
-          className="max-h-[85dvh] overflow-y-auto px-(--gutter) py-4"
+          className={sheetList}
           onCloseAutoFocus={closed}
         >
           <div className="mx-auto grid w-full max-w-3xl">
-            <SheetTitle className="mb-2 pr-11 break-words">{title}</SheetTitle>
+            <SheetTitle className={sheetHeading}>{title}</SheetTitle>
             {items}
           </div>
         </SheetContent>
@@ -539,7 +552,9 @@ export function ItemMenu({
       <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       {/* Radix lands a keyboard or a remote (whose keys it hears) on the first verb, and leaves a pointer on the menu itself. */}
       <DropdownMenuContent
+        ref={content}
         align="end"
+        side={side}
         className={placeItem ? "w-[19rem]" : undefined}
         data-tv-local-only={
           trigger.current?.closest("[data-tv-local-only], .tv-local-only") ? "" : undefined

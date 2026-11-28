@@ -60,6 +60,7 @@ export const choosesHere = (
 type Reason =
   | "Offline"
   | "Private"
+  | "Not lent"
   | "Sharing this source"
   | "Can't play this channel"
   | "No picture"
@@ -81,8 +82,11 @@ export type Row = {
   sound: Channel;
   /** The fader, shown while its sound is in: its volume while its sound is in, else 0. */
   level: Control & { value: number; sound: boolean };
-  /** Move here (Core's solo): it alone keeps the playback. Absent where it would change nothing. */
-  move?: Control;
+  /**
+   * Move here (Core's solo): it alone keeps the playback. Absent where it would change nothing. `by` names the device
+   * whose private output in this playback keeps it from moving.
+   */
+  move?: Control & { by?: string };
   /** Sync … ms earlier, only while its sound plays in sync with other devices. */
   sync?: { delay: number };
 };
@@ -115,6 +119,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
   const audioOnly = !!playback?.audioOnly,
     silent = source?.audio === false;
   const sharingOf = (id: string) => state.devices?.find((device) => device.id === id)?.sharing;
+  const nameOf = (id: string) => state.devices?.find((device) => device.id === id)?.name;
   // Move here is exclusive, so another device's private output in this playback, or a held publisher's
   // that returns after its source, makes it unavailable.
   const privately = [...outputs, ...(playback?.held ? [playback.held] : [])].filter(
@@ -197,8 +202,12 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       occupied.status !== "idle"
         ? occupied
         : undefined;
-    // Private only where consent leaves you nothing to change on it.
+    // Another device's private output here (or a held publisher's), which Move here would have to take out.
+    const blocker = privately.find((item) => item.deviceId !== device.id),
+      blocking = blocker && blocker !== playback?.held ? nameOf(blocker.deviceId) : undefined;
+    // Private only where consent leaves you nothing to change on it, and only out of this playback: one in it plays it.
     const locked =
+      !current &&
       !picture.enabled &&
       !sound.enabled &&
       (picture.reason === "Private" || sound.reason === "Private") &&
@@ -227,14 +236,15 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       level: { value: soundOn ? device.volume : 0, sound: soundOn, ...control(soundReason) },
       move: alone
         ? undefined
-        : control(
-            lock ||
-              sharing ||
-              (((!audio && !video) ||
-                (privateOutput && !mine) ||
-                privately.some((item) => item.deviceId !== device.id)) &&
-                "Private"),
-          ),
+        : {
+            ...control(
+              lock ||
+                sharing ||
+                (!audio && !video && "Not lent") ||
+                (((privateOutput && !mine) || !!blocker) && "Private"),
+            ),
+            ...(blocking ? { by: blocking } : {}),
+          },
       sync:
         audio && current?.sound && current.delayActive ? { delay: current.delay ?? 0 } : undefined,
     };

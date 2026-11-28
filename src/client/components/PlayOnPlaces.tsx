@@ -74,7 +74,7 @@ function placesOf(state: ClientSessionState, audioOnly = false): Place[] {
             <ProgrammeArt
               thumbnail={playback.thumbnail}
               title={playback.title ?? ""}
-              className="size-[1.125rem] shrink-0 rounded-[0.1875rem] object-cover"
+              className="size-[1.125rem] shrink-0 rounded-sm object-cover"
             />
           )}
           <span className="truncate">{playback.private ? "Private" : playback.title}</span>

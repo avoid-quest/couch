@@ -36,7 +36,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-[1.75rem] px-4 pt-4 pb-3"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-4 pb-3"
         >
           <SheetTitle className="sr-only">Choose where it plays</SheetTitle>
           <Choose key={request.title} request={request} phone />

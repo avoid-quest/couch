@@ -336,7 +336,7 @@ function GroupPreview({
   return (
     <section
       aria-label={group.name}
-      className="mb-3 -mt-1 grid gap-2.5 rounded-[0.7rem] bg-(--fill) px-3.5 py-3 text-meta"
+      className="mb-3 -mt-1 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta"
     >
       <ul className="grid gap-1">{lines}</ul>
       {outcome && (

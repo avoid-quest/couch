@@ -1,17 +1,19 @@
 import { useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from "react";
 import { ChevronDown, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MenuPanel } from "./MenuPanel";
-import { PlaceRows, type PlaceItem } from "./PlayOnPlaces";
+import { PlaceRows } from "./PlayOnPlaces";
 import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
 import { announcePlay, deviceId } from "@/session/device-id";
 import { useOptionalSessionGate } from "@/session/session-context";
@@ -280,59 +282,74 @@ export function PlayPill({
       <ChevronDown aria-hidden="true" className="text-muted-foreground" />
     </Button>
   );
-  const list = playOn && (
-    <PlaceMenu
-      item={{ title, detail, thumbnail, verb, audioOnly, onPlay: playOn }}
-      from={() => trigger.current}
-      onDone={(handOff) => {
-        handedOff.current = !!handOff;
-        setOpen(false);
-      }}
-    />
-  );
+  const item = playOn && { title, detail, thumbnail, verb, audioOnly, onPlay: playOn };
+  const done = (handOff?: boolean) => {
+    handedOff.current = !!handOff;
+    setOpen(false);
+  };
+  const returned = (event: Event) => {
+    if (handedOff.current) event.preventDefault();
+    handedOff.current = false;
+  };
+  const heading = verb === "Resume" ? "Resume on" : "Play on";
   return (
     <span className="inline-flex max-w-full min-w-0 rounded-full bg-secondary">
       <Button size={size} disabled={disabled} onClick={onClick} {...props}>
         <Play aria-hidden="true" className="fill-current" />
         {label}
       </Button>
-      {playOn &&
+      {item &&
         devices.length > 0 &&
         (desktop || isTvPresentation() ? (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>{button}</PopoverTrigger>
+          // A menu, so a keyboard or a remote walks its places as it walks an item's menu.
+          <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+            <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
             {open && (
-              <PopoverContent
+              <DropdownMenuContent
                 align="start"
                 side="bottom"
                 collisionPadding={12}
-                aria-label={verb === "Resume" ? "Resume on" : "Play on"}
-                onCloseAutoFocus={(event) => {
-                  if (handedOff.current) event.preventDefault();
-                  handedOff.current = false;
-                }}
-                className="max-h-[min(34rem,var(--radix-popover-content-available-height))] w-[19rem] gap-0 overflow-y-auto p-1.5"
+                aria-label={heading}
+                onCloseAutoFocus={returned}
+                className="w-[19rem] p-1.5"
               >
-                {list}
-              </PopoverContent>
+                <PlaceRows
+                  item={item}
+                  from={() => trigger.current}
+                  onDone={done}
+                  heading={(text) => <DropdownMenuLabel key="heading">{text}</DropdownMenuLabel>}
+                  separator={(key) => <DropdownMenuSeparator key={`separator:${key}`} />}
+                  row={(key, onSelect, children) => (
+                    <DropdownMenuItem key={key} onSelect={onSelect}>
+                      {children}
+                    </DropdownMenuItem>
+                  )}
+                />
+              </DropdownMenuContent>
             )}
-          </Popover>
+          </DropdownMenu>
         ) : (
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>{button}</SheetTrigger>
             <SheetContent
               side="bottom"
               aria-describedby={undefined}
-              onCloseAutoFocus={(event) => {
-                if (handedOff.current) event.preventDefault();
-                handedOff.current = false;
-              }}
-              className="max-h-[calc(100dvh-4rem)] gap-0 overflow-y-auto rounded-t-[1.75rem] px-2.5 pt-4.5 pb-4"
+              onCloseAutoFocus={returned}
+              className={sheetList}
             >
-              <SheetTitle className="sr-only">
-                {verb === "Resume" ? "Resume on" : "Play on"}
-              </SheetTitle>
-              {list}
+              <SheetTitle className={sheetHeading}>{heading}</SheetTitle>
+              <PlaceRows
+                item={item}
+                from={() => trigger.current}
+                onDone={done}
+                heading={() => null}
+                separator={(key) => <Separator key={`separator:${key}`} className="my-1" />}
+                row={(key, onSelect, children) => (
+                  <Button key={key} variant="ghost" onClick={onSelect} className={sheetRow}>
+                    {children}
+                  </Button>
+                )}
+              />
             </SheetContent>
           </Sheet>
         ))}
@@ -340,40 +357,12 @@ export function PlayPill({
   );
 }
 
-/** Play on's list as buttons, in a Popover or a Sheet. */
-function PlaceMenu({
-  item,
-  from,
-  onDone,
-}: {
-  item: PlaceItem;
-  from: () => HTMLElement | null;
-  onDone: (handOff?: boolean) => void;
-}) {
-  return (
-    <div role="menu" className="grid">
-      <PlaceRows
-        item={item}
-        from={from}
-        onDone={onDone}
-        heading={(text) => (
-          <p key="heading" className="flex h-9 items-center px-3 text-meta text-subtle-foreground">
-            {text}
-          </p>
-        )}
-        separator={(key) => <Separator key={`separator:${key}`} className="my-1.5" />}
-        row={(key, onSelect, children) => (
-          <Button
-            key={key}
-            role="menuitem"
-            variant="ghost"
-            onClick={onSelect}
-            className="h-auto min-h-9 w-full min-w-0 justify-start overflow-hidden rounded-[0.7rem] px-3 py-1 text-left font-normal text-foreground hover:bg-accent touch:min-h-12"
-          >
-            {children}
-          </Button>
-        )}
-      />
-    </div>
-  );
-}
+/**
+ * A phone's menu Sheet (here and RowMenu.tsx): its heading, rows and their notes keep to the page's gutter, each row's
+ * fill reaching a little past it.
+ */
+export const sheetList =
+  "max-h-[85dvh] gap-0 overflow-y-auto px-[calc(var(--gutter)-0.5rem)] pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]";
+export const sheetHeading = "mb-2 px-2 pr-11 break-words";
+export const sheetRow =
+  "h-auto min-h-11 w-full min-w-0 justify-start rounded-md px-2 py-2.5 text-left font-normal whitespace-normal";

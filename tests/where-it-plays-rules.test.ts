@@ -354,7 +354,7 @@ describe("consent", () => {
     });
   });
 
-  test("Move here is unavailable everywhere while another device's private output plays in it", () => {
+  test("Move here is unavailable everywhere while another device's private output plays in it, and says whose", () => {
     const state = session({
       devices: [
         device(here),
@@ -364,11 +364,18 @@ describe("consent", () => {
       outputs: [both("tv"), both("phone", { local: true })],
     });
     expect(
-      rows(state).map((item) => [item.device.id, item.move?.enabled, item.move?.reason]),
+      rows(state).map((item) => [
+        item.device.id,
+        item.move?.enabled,
+        item.move?.reason,
+        item.move?.by,
+        item.status,
+      ]),
     ).toEqual([
-      ["tv", false, "Private"],
-      ["phone", false, "Private"],
-      [here, false, "Private"],
+      ["tv", false, "Private", "Phone", ""],
+      // It plays it, so its row isn't "Private"; it lends nothing, so it can't take it alone.
+      ["phone", false, "Not lent", undefined, ""],
+      [here, false, "Private", "Phone", "This device"],
     ]);
   });
 
@@ -465,6 +472,14 @@ describe("groups", () => {
     expect(groupStatus(plan(session({ outputs: [picture("tv"), sound("kitchen")] })))).toEqual({
       on: true,
     });
+    // Part of it plays while other devices do too: counted, though applying would take this device out.
+    expect(groupStatus(plan(session({ outputs: [picture("tv"), both(here)] })))).toEqual({
+      on: false,
+      part: "1 of 2",
+    });
+    expect(
+      groupStatus(plan(session({ outputs: [picture("tv"), sound("kitchen"), both(here)] }))),
+    ).toEqual({ on: false });
   });
 
   test("a device's consent, an offline device and another device's private playback stay as they are", () => {

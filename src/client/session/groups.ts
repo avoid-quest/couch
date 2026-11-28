@@ -106,14 +106,14 @@ export function planChoice(
 }
 
 /**
- * The chip: on (✓) only while it plays exactly as saved; "5 of 6" once nothing is left to change but some of it can't
- * be put on; otherwise nothing.
+ * The chip: "3 of 4" while some of it plays as saved, whatever else plays too; on (✓) while all of it does and applying
+ * would change nothing; otherwise nothing.
  */
 export function groupStatus(plan: Plan) {
-  if (plan.changes.length || !plan.wanted) return { on: false };
-  if (plan.same.length < plan.wanted)
-    return { on: false, part: `${plan.same.length} of ${plan.wanted}` };
-  return { on: !plan.left.length };
+  const on = plan.same.length;
+  if (!on || !plan.wanted) return { on: false };
+  if (on < plan.wanted) return { on: false, part: `${on} of ${plan.wanted}` };
+  return { on: !plan.changes.length };
 }
 
 /**

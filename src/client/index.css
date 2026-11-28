@@ -906,7 +906,7 @@ html:has(body.tv-presentation),
 /* The desk (Desk.tsx): the one glass object of Now playing, holding where it plays, Volume, the timeline and the
    transport. Everything above it stands on the room. */
 .desk {
-  border-radius: 1.75rem;
+  border-radius: var(--radius-xl);
   -webkit-backdrop-filter: blur(1.75rem);
   backdrop-filter: blur(1.75rem);
 }
@@ -923,18 +923,18 @@ html:has(body.tv-presentation),
   display: none;
 }
 .desk-row-chevron {
-  visibility: hidden;
+  display: none;
 }
 @media (hover: hover) {
   .desk-row:is(:hover, :focus-within) .desk-row-move {
     display: inline-flex;
   }
   .desk-row > button:hover .desk-row-chevron {
-    visibility: visible;
+    display: block;
   }
 }
 .desk-row > button:is(:focus-visible, [aria-expanded="true"]) .desk-row-chevron {
-  visibility: visible;
+  display: block;
 }
 /* A device's Sound and Picture keys (MixerKeys.tsx): a flat disc in a target, two fixed columns at the row's edge. */
 .mixer-key {
