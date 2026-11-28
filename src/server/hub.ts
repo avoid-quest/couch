@@ -629,7 +629,7 @@ export async function createHub(options: HubOptions) {
           // scheduled flush would find the playback settled and gone. The publisher, as the actor, hears nothing.
           playback.session.notice(
             { deviceId: source.deviceId, name: publisherName },
-            `${publisherName} stopped sharing`,
+            `${publisherName} stopped sharing.`,
             "sharing-stopped",
           );
           flush();
@@ -5456,7 +5456,7 @@ export async function createHub(options: HubOptions) {
             const remover = socket.data.deviceId ?? hostId();
             playback.session.notice(
               { deviceId: remover, name: nameOf(remover) },
-              `${nameOf(remover)} removed this device from ${live.source(sourceId)?.name ?? "the live audio"}`,
+              `${nameOf(remover)} removed this device from ${live.source(sourceId)?.name ?? "the live audio"}.`,
               "listener-removed",
               action.deviceId,
             );
