@@ -73,7 +73,7 @@ import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 
 const feedback =
-  "pointer-events-none absolute z-10 rounded-lg bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
+  "pointer-events-none absolute z-10 rounded-md bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
 
 type Panel = "settings";
 // From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.

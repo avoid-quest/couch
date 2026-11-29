@@ -169,12 +169,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
         }}
       >
         <div className="drag-region window-controls-inset flex min-h-(--player-target) items-center gap-2">
-          <Button
-            autoFocus
-            variant="secondary"
-            className="rounded-full"
-            onClick={() => openShareFull(false)}
-          >
+          <Button autoFocus variant="secondary" onClick={() => openShareFull(false)}>
             <ChevronDown aria-hidden="true" />
             Home
           </Button>
@@ -385,7 +380,7 @@ function What({
   if (picture)
     return (
       <span
-        className={cn("relative block aspect-video overflow-hidden rounded-lg bg-black", className)}
+        className={cn("relative block aspect-video overflow-hidden rounded-md bg-black", className)}
       >
         <video
           muted
@@ -398,7 +393,7 @@ function What({
           className="block size-full object-contain"
         />
         {!small && (
-          <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-black/65 px-3 py-1.5 text-xs font-medium text-white">
+          <span className="absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white">
             What goes out, silent here
           </span>
         )}
@@ -414,7 +409,7 @@ function What({
     return (
       <span
         aria-hidden="true"
-        className={cn("grid aspect-video place-items-center rounded-lg bg-black/40", className)}
+        className={cn("grid aspect-video place-items-center rounded-md bg-black/40", className)}
       >
         <Icon className="size-5" />
       </span>
@@ -422,7 +417,7 @@ function What({
   return (
     <span
       className={cn(
-        "flex aspect-video flex-col justify-between rounded-lg bg-black/35 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
+        "flex aspect-video flex-col justify-between rounded-md bg-black/35 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
         large && "p-8",
         className,
       )}

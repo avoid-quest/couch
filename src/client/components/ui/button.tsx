@@ -19,7 +19,8 @@ const buttonVariants = cva(
           "text-foreground/80 hover:text-foreground active:text-foreground/60 aria-expanded:text-foreground",
         destructive:
           "bg-destructive/15 text-destructive hover:bg-destructive/25 active:bg-destructive/15",
-        link: "text-primary underline-offset-4 hover:underline",
+        // Words in a sentence: a small corner, so focus inverts them as a soft rectangle, not an oval.
+        link: "rounded-sm text-primary underline-offset-4 hover:underline",
       },
       // Heights from the control scale (index.css). A button with words is a soft rectangle; one with only an icon is a
       // circle, so focus inverts in the same shape.
