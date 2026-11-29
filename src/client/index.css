@@ -1014,6 +1014,19 @@ html:has(body.tv-presentation),
   -webkit-mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
   mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
 }
+[data-cut="start"] {
+  -webkit-mask-image: linear-gradient(transparent, #000 1.5rem);
+  mask-image: linear-gradient(transparent, #000 1.5rem);
+}
+[data-cut="both"] {
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 1.5rem,
+    #000 calc(100% - 1.5rem),
+    transparent
+  );
+  mask-image: linear-gradient(transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+}
 [data-cut="right"] {
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
@@ -1341,18 +1354,26 @@ html:has([data-slot="popover-content"]) .player-next-up {
     display: none;
   }
 }
-/* Wrap Live's connection and error status within the screen beside the tools. */
+/* A Live listener's row stays one line within the screen: Join or Leave on the gutter (a worded button, so it doesn't
+   pull back as the icons do), how long they listened in the middle, cut short where the line is, then the tools. The
+   transport wraps its status (Live's connection, an error) within the screen. */
 .player-control-row:has(> [data-live-participation]) {
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .player-control-row > [data-live-participation] {
   grid-column: 1;
   justify-self: start;
   gap: 0.5rem;
+  margin-left: 0;
+}
+.player-control-row:has(> [data-live-participation])
+  > :not([data-live-participation], [data-player-tools]) {
+  grid-column: 2;
+  min-width: 0;
 }
 .player-control-row:has(> [data-live-participation]) > [data-player-tools] {
-  grid-column: 2;
+  grid-column: 3;
 }
 @media (max-height: 500px) {
   [data-artwork-stage] .player-workspace {

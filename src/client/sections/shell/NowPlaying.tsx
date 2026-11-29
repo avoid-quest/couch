@@ -158,10 +158,16 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       aria-label={`${action}: ${title}`}
       title={title}
       onClick={onClick}
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
+      className="@container flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
     >
-      <Picture {...parts} small className="h-9 shrink-0 rounded-sm touch:h-10" />
-      <span className="grid min-w-0">
+      {/* With larger text the picture (only decoration here) narrows before the title gives up its words, and steps
+        aside where even a square would leave the title a few letters. */}
+      <Picture
+        {...parts}
+        small
+        className="h-9 min-w-9 shrink-0 rounded-sm touch:h-10 touch:min-w-10 @max-[12rem]:shrink-[100] @max-[9rem]:hidden"
+      />
+      <span className="grid min-w-[min(7rem,50%)]">
         <span className="truncate text-sm font-semibold">{title}</span>
         <span className="truncate text-caption text-subtle-foreground">
           {!connected
@@ -336,9 +342,10 @@ function SideColumn({
 }
 
 /**
- * Whether the column is crowded: its content overflows, or the playing devices' rows scroll (they take the picture's
- * room before any of them is cut). Measured from the whole picture again whenever what it shows (`key`) or the
- * window's size changes.
+ * Whether the column is crowded: its content overflows, the playing devices' rows scroll (they take the picture's
+ * room before any of them is cut), or the open list shows fewer than four devices whole. Measured from the whole
+ * picture again whenever what it shows (`key`) or the window's size changes, and when the list's content shrinks (Find
+ * narrowing it), so the picture stands whole again where it fits.
  */
 export function useCrowded(column: React.RefObject<HTMLDivElement | null>, key: string) {
   const [small, setSmall] = useState(false);
@@ -348,16 +355,30 @@ export function useCrowded(column: React.RefObject<HTMLDivElement | null>, key: 
     setMeasured(`${key}:${size}`);
     setSmall(false);
   }
-  useLayoutEffect(() => {
+  const crowded = useCallback(() => {
     const element = column.current;
-    if (!element || small) return;
-    const rows = element.querySelector<HTMLElement>('[data-where-list=""]');
-    if (
-      element.scrollHeight > element.clientHeight + 1 ||
-      (!!rows && rows.scrollHeight > rows.clientHeight + 2)
-    )
-      setSmall(true);
+    const rows = element?.querySelector<HTMLElement>("[data-where-list]");
+    return (
+      !!element && (element.scrollHeight > element.clientHeight + 1 || (!!rows && squeezed(rows)))
+    );
+  }, [column]);
+  useLayoutEffect(() => {
+    if (!small && crowded()) setSmall(true);
   });
+  // The list changes on its own (Find, a row's details): crowded as it grows, measured whole again as it shrinks.
+  useLayoutEffect(() => {
+    const rows = column.current?.querySelector<HTMLElement>("[data-where-list]");
+    if (!rows) return;
+    let tall = rows.scrollHeight;
+    const changed = () => {
+      if (small && rows.scrollHeight < tall - 1) setSmall(false);
+      else if (!small && crowded()) setSmall(true);
+      tall = rows.scrollHeight;
+    };
+    const observer = new MutationObserver(changed);
+    observer.observe(rows, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [column, crowded, small, measured]);
   useEffect(() => {
     const resize = () => setSize(windowSize());
     window.addEventListener("resize", resize);
@@ -366,6 +387,16 @@ export function useCrowded(column: React.RefObject<HTMLDivElement | null>, key: 
   return small;
 }
 const windowSize = () => `${window.innerWidth}x${window.innerHeight}`;
+
+/** The rows scroll: folded, at all; open, before four of its devices (or all, where fewer) show whole. */
+function squeezed(rows: HTMLElement) {
+  if (rows.scrollHeight <= rows.clientHeight + 2) return false;
+  if (rows.dataset.whereList !== "whole") return true;
+  const devices = [...rows.querySelectorAll("li[data-device]")];
+  const bottom = rows.getBoundingClientRect().bottom + 1;
+  const whole = devices.filter((device) => device.getBoundingClientRect().bottom <= bottom);
+  return whole.length < Math.min(4, devices.length);
+}
 
 /** The top line: every Playback's picture, then Identify song (a station), the item's "…", the gear, Minimise or Close. */
 function Tools({
@@ -536,19 +567,25 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
   );
 }
 
-/** Between the title and the desk: a station's notes, how a share behaves, or Up next. */
+/**
+ * Between the title and the desk: a station's notes (and under them, compactly, what Next would play where something
+ * waits in Up next), how a share behaves, or Up next.
+ */
 function Middle({ identify, ...parts }: Parts & { identify: HTMLElement | null }) {
   const { state, connected, run, entry } = parts;
   const programme = useStationShow();
   if (isRadio(entry))
     return (
-      <StationNotes
-        state={state}
-        connected={connected}
-        station={entry}
-        show={programme}
-        identify={identify}
-      />
+      <>
+        <StationNotes
+          state={state}
+          connected={connected}
+          station={entry}
+          show={programme}
+          identify={identify}
+        />
+        <UpNext state={state} connected={connected} run={run} compact />
+      </>
     );
   if (entry.liveSourceId)
     return <ShareNote state={state} entry={entry} className="mt-4 px-3.5 text-meta" />;
@@ -744,7 +781,7 @@ function PlaybackGear({ state, connected, run }: Pick<Parts, "state" | "connecte
           controls: state.controls,
         }
       : null;
-  const tracks = !isAudioOnly(playback, current, state.player.tracks);
+  const tracks = !isAudioOnly(playback, current, state.player.tracks) && !current.liveSourceId;
   // A station has nothing to set: no gear, rather than an empty menu.
   if (!settings || !playbackMenuViews({ ...settings, tracks }).length) return null;
   return (

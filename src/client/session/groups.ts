@@ -2,6 +2,7 @@ import type { ClientSessionState } from "./session";
 import {
   leaveAction,
   soundActions,
+  twinName,
   type Choice,
   type ChoiceRow,
   type OutputAction,
@@ -14,6 +15,7 @@ import type { GroupMember, MixerGroup } from "../../shared/mixer-groups";
 // private playback stay as they are. Core checks each change again as it checks the Mixer's.
 
 type Channel = "picture" | "sound";
+/** A device's channel, named as its row tells it from another of the same name (twinName). */
 type Line = { deviceId: string; name: string; channel: Channel };
 /** A channel the group turns on or off, and the programme it takes the device from. */
 export type Change = Line & { on: boolean; from?: string };
@@ -36,7 +38,7 @@ export function planGroup(group: MixerGroup, rows: Row[], state: ClientSessionSt
       if (lacks[channel]) continue;
       const now = row[channel];
       const want = !!member?.[channel],
-        line = { deviceId: row.device.id, name: row.device.name, channel };
+        line = { deviceId: row.device.id, name: twinName(row.device, state.devices), channel };
       if (want) plan.wanted++;
       // An offline device's channel is on but plays nothing, so it doesn't count as playing as saved.
       if (want && now.on && !row.device.online)
@@ -87,7 +89,7 @@ export function planChoice(
       if (now.reason === "No picture" || now.reason === "No sound") continue;
       const on = !!choice[row.device.id]?.[channel] && now.enabled,
         want = !!member?.[channel],
-        line = { deviceId: row.device.id, name: row.device.name, channel };
+        line = { deviceId: row.device.id, name: twinName(row.device, state.devices), channel };
       if (want) plan.wanted++;
       if (want === on) {
         if (want) plan.same.push(line);

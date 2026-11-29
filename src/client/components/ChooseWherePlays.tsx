@@ -3,7 +3,9 @@ import { Play, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHandle, SheetTitle } from "@/components/ui/sheet";
-import { DeviceCell, MixerKey, ProgrammeArt, busyWith, type Channel } from "@/components/MixerKeys";
+import { DeviceCell, MixerKey, busyWith, type Channel } from "@/components/MixerKeys";
+import { MediaArtwork } from "@/components/MediaArtwork";
+import { useArtworkPicture } from "@/components/AmbientLight";
 import { closeChoose, useChooseRequest, type ChooseRequest } from "@/components/choose-view";
 import { itemRows, usePlayChoice } from "@/components/PlayOnPlaces";
 import { cn } from "@/lib/utils";
@@ -144,11 +146,11 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
   return (
     <div ref={box} className="flex min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3.5 py-1 pr-3.5 pl-1">
-        <ProgrammeArt
+        <ItemPicture
           thumbnail={request.thumbnail}
           title={request.title}
           className={cn(
-            "shrink-0 rounded-lg object-cover shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
+            "shrink-0 rounded-sm object-cover shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
             request.audioOnly ? "aspect-square w-22" : "aspect-video w-26",
           )}
         />
@@ -235,5 +237,27 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
         </div>
       </section>
     </div>
+  );
+}
+
+/** The item's picture beside its title: its artwork (a station's logo), else a plate with its letter, never its title. */
+function ItemPicture({
+  thumbnail,
+  title,
+  className,
+}: {
+  thumbnail?: string;
+  title: string;
+  className: string;
+}) {
+  const shown = useArtworkPicture(thumbnail, true);
+  return (
+    <MediaArtwork
+      bare={!!thumbnail && !shown}
+      thumbnail={shown}
+      title={title}
+      named
+      className={className}
+    />
   );
 }

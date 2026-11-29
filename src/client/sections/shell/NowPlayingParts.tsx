@@ -90,8 +90,10 @@ export function PlaybackStrip({
       if (!selected) return;
       const line = element.getBoundingClientRect(),
         at = selected.getBoundingClientRect();
-      if (at.left < line.left) element.scrollLeft -= line.left - at.left;
-      else if (at.right > line.right) element.scrollLeft += at.right - line.right;
+      // Boxes are measured on screen, the scroll in the line's own pixels (Text size zooms them apart).
+      const zoom = line.width / element.offsetWidth || 1;
+      if (at.left < line.left) element.scrollLeft -= (line.left - at.left) / zoom;
+      else if (at.right > line.right) element.scrollLeft += (at.right - line.right) / zoom;
     };
     const measure = () =>
       setCut(element.scrollWidth - element.scrollLeft > element.clientWidth + 2);
@@ -116,7 +118,8 @@ export function PlaybackStrip({
       role="group"
       aria-label={`${playbacks.length} playing`}
       data-cut={cut ? "right" : undefined}
-      className="mr-1 flex min-w-0 shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      // However short its line, the one in view shows whole.
+      className="mr-1 flex min-w-[3.25rem] shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {playbacks.map((playback) => {
         const selected = playback.id === state.playback;
@@ -182,15 +185,22 @@ export function UpNext({
   connected,
   run,
   onOpen,
+  compact = false,
   className,
-}: Props & { onOpen?: () => void; className?: string }) {
+}: Props & {
+  onOpen?: () => void;
+  /** Under a station's notes: its first two from what the notes and the devices leave, at least its heading. */
+  compact?: boolean;
+  className?: string;
+}) {
   const { credentials } = useShell();
   const box = useRef<HTMLElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
   const [cut, setCut] = useState(false);
   const entries = playbackControls(state).queue
     ? [...upcomingQueue(state), ...(state.autoplay?.enabled ? state.autoplay.upcoming : [])].slice(
         0,
-        6,
+        compact ? 2 : 6,
       )
     : [];
   const { available } = playbackCapabilities(state, connected);
@@ -203,8 +213,9 @@ export function UpNext({
     options: () => box.current?.querySelector<HTMLElement>("[data-row-options]"),
   });
   const menu = useItemMenu(list.actions);
+  // The rows fade where the desk cuts them; the heading always stands whole.
   useLayoutEffect(() => {
-    const element = box.current;
+    const element = rows.current;
     if (!element) return;
     const measure = () => setCut(element.scrollHeight > element.clientHeight + 2);
     measure();
@@ -218,9 +229,20 @@ export function UpNext({
     <section
       ref={box}
       aria-label="Up next"
-      data-cut={cut ? "end" : undefined}
-      style={{ minHeight: entries.length > 1 ? "8rem" : entries.length ? "5.25rem" : "2rem" }}
-      className={cn("mt-4 flex shrink-[100] flex-col overflow-hidden px-3.5", className)}
+      style={{
+        minHeight: compact
+          ? "2rem"
+          : entries.length > 1
+            ? "8rem"
+            : entries.length
+              ? "5.25rem"
+              : "2rem",
+      }}
+      className={cn(
+        "flex shrink-[100] flex-col overflow-hidden px-3.5",
+        compact ? "mt-2" : "mt-4",
+        className,
+      )}
     >
       <div className="-mr-1.5 flex h-8 shrink-0 items-center justify-between">
         {onOpen ? (
@@ -237,7 +259,11 @@ export function UpNext({
         <ItemMenu menu={menu} title="Up next" className="size-7" />
         {list.dialog}
       </div>
-      <ul className="m-0 grid list-none p-0">
+      <ul
+        ref={rows}
+        data-cut={cut ? "end" : undefined}
+        className="-mx-2 my-0 grid min-h-0 shrink list-none content-start overflow-hidden px-2 py-0"
+      >
         {entries.map((entry) => (
           <li key={entry.id}>
             <button

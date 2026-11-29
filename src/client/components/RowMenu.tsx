@@ -433,6 +433,9 @@ export function ItemMenu({
           side="bottom"
           aria-describedby={undefined}
           className={sheetList}
+          onEscapeKeyDown={(event) => {
+            if (placeItem) back(event);
+          }}
           onCloseAutoFocus={closed}
         >
           <div className="mx-auto grid w-full max-w-3xl">
@@ -456,6 +459,10 @@ export function ItemMenu({
         }
         onInteractOutside={() => {
           outside.current = true;
+        }}
+        // Back (Escape) in Play on's places goes back to the item's rows, as "‹ Play on" does, landing on Play on….
+        onEscapeKeyDown={(event) => {
+          if (placeItem) back(event);
         }}
         onCloseAutoFocus={closed}
         onPointerUpCapture={(event) => {

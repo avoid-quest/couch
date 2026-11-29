@@ -134,6 +134,7 @@ export function useStationMenu() {
         group: "play",
         disabled: !available,
         audioOnly: true,
+        thumbnail: station.logoUrl,
         playOn: (on) => play((on) => enqueueRadio(station, true, on), on),
       },
       {

@@ -118,6 +118,7 @@ export function WhereList({
   const [order, setOrder] = useState<Order | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  const findField = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
   const [was, setWas] = useState({ open, playback: state.playback });
@@ -188,6 +189,8 @@ export function WhereList({
           setFilter(null);
           setQuery("");
         }
+        // Typing goes to the field it opens, not to the player's shortcuts; closing it leaves the focus here.
+        if (next) requestAnimationFrame(() => findField.current?.querySelector("input")?.focus());
       }}
       className="size-7 aria-pressed:bg-(--fill-2)"
     >
@@ -251,7 +254,7 @@ export function WhereList({
         <GroupsScope state={state} connected={connected}>
           {many && (finding || offered || query) && (
             <div className="grid gap-1.5 pb-2.5">
-              <div data-nav-row className="flex">
+              <div ref={findField} data-nav-row className="flex">
                 <FilterInput
                   label="Find a device"
                   placeholder="Find a device"
@@ -341,7 +344,7 @@ export function WhereList({
 
 /**
  * The rows' own scroll: every row while they fit, else at least four (or, opened, three) and the rest by scrolling,
- * softly cut where they go on. Where even those don't fit, they stick out of the column, which the side player reads
+ * softly cut at either end where they go on. Where even those don't fit, they stick out of the column, which the side player reads
  * as its cue to set the picture beside its title.
  */
 function Scroller({
@@ -358,8 +361,9 @@ function Scroller({
     const element = box.current;
     if (!element) return;
     const cut = () => {
-      const more = element.scrollHeight - element.scrollTop - element.clientHeight > 2;
-      element.dataset.cut = more ? "end" : "";
+      const before = element.scrollTop > 2,
+        more = element.scrollHeight - element.scrollTop - element.clientHeight > 2;
+      element.dataset.cut = before && more ? "both" : before ? "start" : more ? "end" : "";
     };
     const observer = new ResizeObserver(cut);
     observer.observe(element);

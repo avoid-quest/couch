@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -176,6 +176,28 @@ export function DeskRow({
   );
 }
 
+/**
+ * Opened details near the list's end scroll into view with their row, in the list's own scroll (or a phone's sheet), never
+ * the column or the page: just enough to show them, and the row's name first where both don't fit.
+ */
+function revealRow(details: HTMLElement) {
+  const item = details.closest("li") ?? details;
+  let list = item.parentElement;
+  while (
+    list &&
+    !(
+      ["auto", "scroll"].includes(getComputedStyle(list).overflowY) &&
+      list.scrollHeight > list.clientHeight
+    )
+  )
+    list = list.parentElement;
+  if (!list) return;
+  const to = item.getBoundingClientRect(),
+    within = list.getBoundingClientRect();
+  const down = Math.min(to.bottom - within.bottom, to.top - within.top);
+  if (down > 0) list.scrollTop += down;
+}
+
 /** What Move here does, or why it can't. */
 function moveWords({ device, move }: Row, name: string) {
   if (move?.enabled) return `Only ${name} keeps playing it.`;
@@ -219,8 +241,13 @@ function Details({
   const connected = !!gate?.connected;
   const { device, move } = row;
   const why = lends(row);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (box.current) revealRow(box.current);
+  }, []);
   return (
     <div
+      ref={box}
       id={id}
       className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
     >

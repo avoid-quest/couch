@@ -52,13 +52,13 @@ export function StationNotes({
     ? names.length > 0 && <SearchNames names={names} />
     : metaLine(...(tags ?? []));
   const box = useRef<HTMLElement>(null);
-  // Notes the panel would cut wait unseen, so Up next after the station keeps its room.
+  // Notes the column would cut wait unseen, whole, so the playing devices keep their rows; a fade says more waits.
   useUncut(box, "[data-note]", JSON.stringify([show?.title, names, tags, song, next?.id]));
   return (
     <section
       ref={box}
       aria-label={station.title}
-      className="mt-4 grid min-h-[6.5rem] shrink-[100] content-start gap-1.5 overflow-hidden px-3.5 text-meta text-muted-foreground"
+      className="mt-4 grid min-h-[3.25rem] shrink-[100] auto-rows-max content-start gap-1.5 overflow-hidden px-3.5 text-meta text-muted-foreground"
     >
       <div data-note className="empty:hidden">
         <RadioProgress show={show} />
@@ -69,7 +69,7 @@ export function StationNotes({
         </p>
       )}
       {show?.description && (
-        <p data-note className="line-clamp-4 text-pretty">
+        <p data-note data-lines className="line-clamp-4 text-pretty">
           {show.description}
         </p>
       )}

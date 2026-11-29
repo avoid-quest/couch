@@ -203,6 +203,8 @@ export function PlayerPage({
     usePictureMapping(player?.playbackId) || player?.timeline?.mapping === "unavailable";
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   const audioOnly = isAudioOnly(playback, current, player?.tracks);
+  // Subtitles and audio tracks: a share (a screen as it happens) has none.
+  const tracks = !audioOnly && !current?.liveSourceId;
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
   // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
   const separate = !!playback?.hostOnly && showsPicture(state);
@@ -574,13 +576,14 @@ export function PlayerPage({
   const back = (
     <Button
       variant="ghost"
-      className="-ml-1 h-(--player-target) shrink-0 gap-1.5 rounded-lg bg-black/35 pr-4 pl-3 hover:bg-black/50"
+      className="-ml-1 h-(--player-target) shrink-0 gap-1.5 rounded-lg bg-black/35 pr-4 pl-3 hover:bg-black/50 @max-[21rem]:pr-3"
       aria-label={`Back to ${backTo}`}
       title={`Back to ${backTo}. It keeps playing.`}
       onClick={shell.leavePlayer}
     >
       <ChevronDown aria-hidden="true" />
-      {backTo}
+      {/* A short line (a phone with larger text) keeps the room for the title: the chevron alone. */}
+      <span className="@max-[21rem]:sr-only">{backTo}</span>
     </Button>
   );
   const infoButton = (
@@ -882,7 +885,8 @@ export function PlayerPage({
         data-player-top={shown ? "shown" : "hidden"}
         inert={!shown}
         className={cn(
-          "player-top absolute inset-x-0 top-0 z-20 grid pt-4 transition-opacity duration-200 motion-reduce:transition-none",
+          // One track the screen's width, so a long title truncates and the line's "…" stays on screen.
+          "player-top absolute inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)] pt-4 transition-opacity duration-200 motion-reduce:transition-none",
           osd && "player-video-controls",
           !shown && "opacity-0",
         )}
@@ -891,7 +895,7 @@ export function PlayerPage({
           <div
             data-player-header
             className={cn(
-              "player-header drag-region window-controls-inset flex min-h-11 items-center gap-3 px-(--gutter)",
+              "player-header drag-region window-controls-inset @container flex min-h-11 items-center gap-3 px-(--gutter)",
               playerTarget && "max-sm:flex-wrap max-sm:gap-y-0",
             )}
           >
@@ -920,13 +924,13 @@ export function PlayerPage({
         {osd && (
           <div
             data-player-heading
-            className="drag-region window-controls-inset flex min-h-11 items-center gap-3.5 px-(--gutter)"
+            className="drag-region window-controls-inset @container flex min-h-11 items-center gap-3.5 px-(--gutter)"
           >
             {back}
             {state && <PlaybackStrip state={state} />}
             <h1
               title={title}
-              className="min-w-0 shrink-0 basis-auto truncate text-sm font-semibold max-w-[50%]"
+              className="min-w-0 shrink basis-auto truncate text-sm font-semibold max-w-[50%]"
             >
               {linkedTitle}
             </h1>
@@ -1227,29 +1231,28 @@ export function PlayerPage({
                   )}
                   {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
                     turns subtitles on and off. It opens over the picture above the gear. */}
-                  {settings &&
-                    playbackMenuViews({ ...settings, tracks: !audioOnly }).length > 0 && (
-                      <Popover
-                        open={panel === "settings"}
-                        onOpenChange={(open) => setPanel(open ? "settings" : null)}
-                      >
-                        <PopoverTrigger asChild>
-                          <Button
-                            ref={gear}
-                            data-panel="settings"
-                            variant="ghost"
-                            size="icon-lg"
-                            aria-label="Playback"
-                            title="Playback"
-                          >
-                            <Settings aria-hidden="true" />
-                          </Button>
-                        </PopoverTrigger>
-                        {panel === "settings" && (
-                          <PlaybackMenu {...settings} tracks={!audioOnly} trigger={gear.current} />
-                        )}
-                      </Popover>
-                    )}
+                  {settings && playbackMenuViews({ ...settings, tracks }).length > 0 && (
+                    <Popover
+                      open={panel === "settings"}
+                      onOpenChange={(open) => setPanel(open ? "settings" : null)}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          ref={gear}
+                          data-panel="settings"
+                          variant="ghost"
+                          size="icon-lg"
+                          aria-label="Playback"
+                          title="Playback"
+                        >
+                          <Settings aria-hidden="true" />
+                        </Button>
+                      </PopoverTrigger>
+                      {panel === "settings" && (
+                        <PlaybackMenu {...settings} tracks={tracks} trigger={gear.current} />
+                      )}
+                    </Popover>
+                  )}
                   {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork. The TV is
                     already fullscreen; only its picture keeps an empty slot so the tools stay in place. */}
                   <UpNextButton
