@@ -260,8 +260,9 @@ export function RowOptions({
 /**
  * The item's "…" ("Options for {title}") and its one menu. On desktops and the TV a controlled DropdownMenu hangs from
  * the "…", or from the whole item where the "…" is hidden (a row whose page holds its verbs), so it opens in one place
- * whatever opened it; on phones a menu of more than two rows is a Sheet rising from the bottom. The "…" shows on touch
- * screens, and elsewhere while the item is hovered or holds focus.
+ * whatever opened it; on phones a menu of more than two rows, or one with Play on (whose places are a long list), is
+ * a Sheet rising from the bottom. The "…" shows on touch screens, and elsewhere while the item is hovered or holds
+ * focus.
  */
 export function ItemMenu({
   menu,
@@ -277,7 +278,10 @@ export function ItemMenu({
   runAfterClose?: boolean;
 } & ComponentProps<typeof Button>) {
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
-  const sheet = !desktop && !isTvPresentation() && menu.shown.length > 2;
+  const sheet =
+    !desktop &&
+    !isTvPresentation() &&
+    (menu.shown.length > 2 || menu.shown.some((action) => action.playOn));
   const trigger = useRef<HTMLButtonElement>(null);
   const outside = useRef(false);
   const acted = useRef(false);

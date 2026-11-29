@@ -385,7 +385,6 @@ function ShareForm({
           type="button"
           variant="secondary"
           size="sm"
-          className="rounded-full"
           onClick={() =>
             void couchApp
               ?.openCaptureSettings?.(kind.capture)
@@ -628,7 +627,7 @@ function ShareForm({
           sheet && "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <Button type="submit" className="shrink-0 rounded-full" disabled={!ready}>
+        <Button type="submit" className="shrink-0" disabled={!ready}>
           {pending && <Spinner />}
           Start sharing
         </Button>
@@ -733,7 +732,7 @@ function Inputs({
         type="button"
         variant="secondary"
         size="sm"
-        className="justify-self-start rounded-full"
+        className="justify-self-start"
         disabled={disabled || listing}
         onClick={onFind}
       >

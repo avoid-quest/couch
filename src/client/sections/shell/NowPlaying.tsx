@@ -510,7 +510,7 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/open:opacity-100"
+          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/open:opacity-100"
         >
           Open player
         </span>

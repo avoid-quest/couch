@@ -258,7 +258,7 @@ function Lead({
       <div
         data-nav-row
         className={cn(
-          "flex min-w-0 flex-wrap items-center gap-1.5",
+          "flex min-w-0 items-center gap-1.5",
           beside && "@3xl:col-start-2 @3xl:row-start-2",
         )}
       >

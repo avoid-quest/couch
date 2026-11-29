@@ -268,7 +268,7 @@ export function LiveListeners({
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex h-8 min-w-0 flex-1 items-center rounded-lg px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+          className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
         >
           Who listens
         </button>
@@ -276,7 +276,7 @@ export function LiveListeners({
           type="button"
           aria-label={open ? "Show fewer devices" : "Show all devices"}
           onClick={() => setOpen(!open)}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+          className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
         >
           {listeningWords(viewers)}
           <Chevron aria-hidden="true" className="size-4" />

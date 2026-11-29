@@ -27,14 +27,23 @@ export function progressFor(item: ProviderItem, history: HistoryItem[]) {
     : undefined;
 }
 
-export function nextEpisode(items: ProviderItem[], history: HistoryItem[]) {
-  const episodes = items.filter((item) => item.kind === "media");
+/**
+ * The episode a series' Play starts: its latest unfinished, else its first unwatched. The one already playing here
+ * (`playing`, its mediaIdentity) is in the player, so the next one is offered instead.
+ */
+export function nextEpisode(items: ProviderItem[], history: HistoryItem[], playing?: string) {
+  const episodes = items.filter(
+    (item) => item.kind === "media" && (!playing || mediaIdentity(item.url) !== playing),
+  );
   const unfinished = episodes
     .map((item) => ({ item, progress: progressFor(item, history) }))
     .filter(({ progress }) => progress?.playable && !progress.watched && progress.position > 0)
     .sort((a, b) => (b.progress!.lastPlayedAt ?? 0) - (a.progress!.lastPlayedAt ?? 0))[0];
   return (
-    unfinished?.item ?? episodes.find((item) => !progressFor(item, history)?.watched) ?? episodes[0]
+    unfinished?.item ??
+    episodes.find((item) => !progressFor(item, history)?.watched) ??
+    episodes[0] ??
+    items.find((item) => item.kind === "media")
   );
 }
 

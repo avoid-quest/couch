@@ -596,6 +596,7 @@ export function TopResult({ hit }: { hit: SearchHit }) {
         )}
       >
         <MediaArtwork
+          named
           thumbnail={hit.thumbnail}
           title={hit.title}
           collection={!!hit.collection && hit.collection !== "Album"}

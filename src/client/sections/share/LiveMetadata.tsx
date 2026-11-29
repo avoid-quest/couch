@@ -87,7 +87,6 @@ export function LiveMetadataEditor({ source, onDone }: { source: LiveSource; onD
         <Button
           type="submit"
           size="sm"
-          className="rounded-full"
           disabled={!connected}
           aria-disabled={pending || undefined}
           aria-busy={pending || undefined}

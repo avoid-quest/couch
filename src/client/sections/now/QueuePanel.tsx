@@ -96,8 +96,8 @@ export function hasUpcoming(state: ClientSessionState) {
 
 /**
  * Up next's button in the full player's band. While there is nothing to show it keeps its slot, disabled, and
- * says so as its tooltip (a disabled button takes no pointer, so its slot holds the tooltip). A shared screen or sound
- * has no Up next of its own: there it shows only once something is queued after it.
+ * says so as its tooltip (a disabled button takes no pointer, so its slot holds the tooltip). A shared screen or sound,
+ * or a station, has no Up next of its own: there it shows only once something is queued after it.
  */
 export function UpNextButton({
   state,
@@ -106,8 +106,11 @@ export function UpNextButton({
 }: ComponentProps<typeof Button> & { state: ClientSessionState | null }) {
   if (!playbackControls(state).queue) return null;
   const empty = !hasUpNext(state) && props["aria-expanded"] !== true;
-  if (empty && state?.playbacks?.find((item) => item.id === state.playback)?.liveSourceId)
-    return null;
+  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const ownless =
+    !!state?.playbacks?.find((item) => item.id === state.playback)?.liveSourceId ||
+    (!!current && isRadio(current));
+  if (empty && ownless) return null;
   return (
     <span title={empty ? "Nothing queued" : undefined} className={cn("inline-flex", className)}>
       <Button

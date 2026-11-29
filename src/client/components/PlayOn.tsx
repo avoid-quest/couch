@@ -141,7 +141,7 @@ export function PlayPill({
       aria-haspopup="menu"
       aria-label={`${verb === "Resume" ? "Resume on" : "Play on"}. Now: ${destination.label}`}
       title={verb === "Resume" ? "Resume on" : "Play on"}
-      className="min-w-0 pr-3 pl-3"
+      className="min-w-0 shrink pr-3 pl-3"
     >
       <span className="truncate">{destination.label}</span>
       <ChevronDown aria-hidden="true" className="text-muted-foreground" />

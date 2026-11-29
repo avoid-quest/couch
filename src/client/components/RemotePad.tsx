@@ -88,7 +88,7 @@ export function RemotePad({
       aria-label={`TV ${label}`}
       disabled={!connected}
       onClick={() => navigate(key)}
-      className="h-16 touch:min-h-16 rounded-full text-base dark:bg-transparent active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
+      className="h-16 touch:min-h-16 text-base dark:bg-transparent active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
       {label}

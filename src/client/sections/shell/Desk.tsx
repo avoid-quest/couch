@@ -211,7 +211,7 @@ export function WhereList({
         type="button"
         aria-expanded={open}
         onClick={fold}
-        className="flex h-8 min-w-0 flex-1 items-center rounded-lg px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+        className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
       >
         {heading}
       </button>
@@ -222,7 +222,7 @@ export function WhereList({
         aria-label={open ? "Show fewer devices" : "Show all devices"}
         title={open ? "Show fewer devices" : "Show all devices"}
         onClick={fold}
-        className="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+        className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
       >
         {count} of {total} devices
         {open ? (
