@@ -437,6 +437,14 @@ describe("consent", () => {
     ]);
     const sameDay = [speakers[0]!, { ...speakers[1]!, paired: day("2025-03-02") + 60_000 }];
     expect(twinNote(sameDay[0]!, sameDay)).toMatch(/^Paired 2 Mar 2025, \d\d:\d\d$/);
+    // Paired in the same minute, by the second; in the same second, by their order.
+    const sameMinute = [speakers[0]!, { ...speakers[1]!, paired: day("2025-03-02") + 5_000 }];
+    expect(twinNote(sameMinute[1]!, sameMinute)).toMatch(/^Paired 2 Mar 2025, \d\d:\d\d:05$/);
+    const sameSecond = [speakers[0]!, { ...speakers[1]!, paired: day("2025-03-02") + 300 }];
+    expect(sameSecond.map((item) => twinNote(item, sameSecond))).toEqual([
+      expect.stringMatching(/^Paired first, 2 Mar 2025, \d\d:\d\d$/),
+      expect.stringMatching(/^Paired second, 2 Mar 2025, \d\d:\d\d$/),
+    ]);
     expect(twinNote(device("tv"), [device("tv"), device("kitchen")])).toBe("");
     // Its status says it after what matters about it.
     const state = session({
@@ -444,6 +452,13 @@ describe("consent", () => {
       outputs: [sound("a", { state: "joining" })],
     });
     expect(row(state, "a").status).toBe("Joining, speakers only");
+    // What else it plays tells it apart, unless its twin plays that too.
+    const busy = (outputs: Output[]) =>
+      session({ devices: [device(here), ...iphones], others: [radio(outputs)] });
+    expect(row(busy([sound("a")]), "a").status).toBe("Playing avoid radio");
+    expect(row(busy([sound("a"), sound("b")]), "a").status).toBe(
+      "Playing avoid radio, speakers only",
+    );
   });
 });
 

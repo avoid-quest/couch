@@ -124,9 +124,17 @@ const pairedDay = (at: number) =>
     month: "short",
     ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
+const pairedAt = [
+  (at: number) => `Paired ${pairedDay(at)}`,
+  (at: number) => `Paired ${pairedDay(at)}, ${formatClock(at)}`,
+  (at: number) =>
+    `Paired ${pairedDay(at)}, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}`,
+];
+const ordinals = ["first", "second", "third", "fourth", "fifth"];
 /**
  * What tells an online device from another online one of the same name (two "iPhone"): what it lends where theirs
- * differs, else when it was paired, to the minute where they were paired the same day. Nothing for a name of its own.
+ * differs, else when it was paired, to the minute or the second where that alone tells them apart, else the order
+ * they were paired in. Nothing for a name of its own.
  */
 export function twinNote(device: DeviceSummary, devices: DeviceSummary[] = []) {
   const twins = devices.filter(
@@ -134,11 +142,25 @@ export function twinNote(device: DeviceSummary, devices: DeviceSummary[] = []) {
   );
   if (!device.online || !twins.length) return "";
   if (twins.every((other) => lent(other) !== lent(device))) return lent(device);
-  if (!device.paired) return "";
-  const day = pairedDay(device.paired);
-  const sameDay = twins.some((other) => other.paired && pairedDay(other.paired) === day);
-  return `Paired ${day}${sameDay ? `, ${formatClock(device.paired)}` : ""}`;
+  const at = device.paired;
+  if (!at) return "";
+  const said = pairedAt.find((say) =>
+    twins.every((other) => !other.paired || say(other.paired) !== say(at)),
+  );
+  if (said) return said(at);
+  // Paired in the same second (a script): their order, earliest first.
+  const order = [device, ...twins]
+    .filter((item) => item.paired)
+    .sort((a, b) => a.paired! - b.paired! || a.id.localeCompare(b.id))
+    .indexOf(device);
+  return `Paired ${ordinals[order] ?? `number ${order + 1}`}, ${pairedDay(at)}, ${formatClock(at)}`;
 }
+
+/** A device's name with what tells it from another of the same name: "Kitchen speaker (paired 28 Nov, 18:01)". */
+export const twinName = (device: DeviceSummary, devices?: DeviceSummary[]) => {
+  const note = twinNote(device, devices);
+  return note ? `${device.name} (${note[0]!.toLowerCase()}${note.slice(1)})` : device.name;
+};
 /** A row's status with its twin's note after it: "Joining, paired 28 Nov". */
 const withNote = (status: string, note: string) =>
   status && note ? `${status}, ${note[0]!.toLowerCase()}${note.slice(1)}` : status || note;
@@ -263,10 +285,14 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       device,
       output: current,
       mine,
-      // What another programme it plays tells it apart already; else its twin's note does.
+      // What another programme it plays tells it apart already, unless its twin plays that too; else its twin's note does.
       status: mine
         ? ["This device", status].filter(Boolean).join(", ")
-        : current?.error || busy
+        : current?.error ||
+            (busy &&
+              !busy.outputs.some(
+                (item) => item.deviceId !== device.id && nameOf(item.deviceId) === device.name,
+              ))
           ? status
           : withNote(status, twinNote(device, state.devices)),
       failed: !!current?.error,

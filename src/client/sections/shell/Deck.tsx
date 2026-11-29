@@ -122,7 +122,8 @@ export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }
           data-nav-row
           role="group"
           aria-label="Player"
-          className="-mx-2.5 flex h-11 items-center gap-0.5"
+          // Icons pull back so their glyphs line up with the desk's edge; Join or Leave, a worded button, keeps to it.
+          className={cn("flex h-11 items-center gap-0.5", live ? "-mr-2.5" : "-mx-2.5")}
         >
           {live ? (
             <LiveParticipation state={state} connected={connected} run={run} quiet />

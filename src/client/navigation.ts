@@ -307,6 +307,30 @@ function moveFocus(key: string) {
           .filter((candidate) => candidate.forward > 1)
           .sort((a, b) => a.distance - b.distance)[0]?.element
       : undefined;
+  // Left and Right from a row's end reach the capsule (the minimised player, in the footer) that stands that way, in line
+  // with the row or below the page's last row, nearest first.
+  const line = own?.getBoundingClientRect() ?? from;
+  const lastRow =
+    horizontal &&
+    !controls.some(
+      (element) => !element.closest(".app-footer") && box(element).top >= line.bottom - 1,
+    );
+  const footer =
+    horizontal && !best && !across && !active.closest(".app-footer")
+      ? controls
+          .filter((element) => element.closest(".app-footer") && !underSidePlayer(element))
+          .map((element) => {
+            const to = box(element);
+            return {
+              element,
+              forward: (to.x + to.width / 2 - cx) * sign,
+              inLine: to.bottom > line.top && to.top < line.bottom,
+              distance: Math.hypot(to.x + to.width / 2 - cx, to.y + to.height / 2 - cy),
+            };
+          })
+          .filter((candidate) => (candidate.inLine || lastRow) && candidate.forward > 1)
+          .sort((a, b) => a.distance - b.distance)[0]?.element
+      : undefined;
   const rail =
     key === "ArrowLeft" && content?.contains(active) && !content.contains(best?.element ?? null)
       ? controls.find((element) => element.matches('[data-nav-rail] [aria-current="page"]'))
@@ -338,7 +362,7 @@ function moveFocus(key: string) {
               !!element && visible(element) && (!remoteNavigation || !element.closest(localOnly)),
           )
       : undefined;
-  focus(rail ?? tab ?? best?.element ?? across ?? toast);
+  focus(rail ?? tab ?? best?.element ?? across ?? footer ?? toast);
 }
 
 /** Opens the menu of the item whose primary target this is (`data-item-menu`), as right-click does (RowMenu.tsx). */
