@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CircleAlert, Monitor, Volume2 } from "lucide-react";
+import { AudioLines, CircleAlert, Monitor, ScreenShare, Volume2 } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { useArtworkPicture } from "@/components/AmbientLight";
 import type { Control } from "@/session/where-it-plays";
@@ -26,18 +26,29 @@ export const busyWith = (
 
 /**
  * A programme's artwork where it stands for that programme (a busy device's status, the Playback pictures, Play on's
- * places): through Core, so a picture its host refuses a browser (RaiPlay's) still shows.
+ * places): through Core, so a picture its host refuses a browser (RaiPlay's) still shows. A shared screen or sound
+ * without one shows its mark, as the Playback pictures do, not its title's first letter.
  */
 export function ProgrammeArt({
   thumbnail,
   title,
+  plays,
   className,
 }: {
   thumbnail?: string;
   title: string;
+  plays?: PlaybackSummary["plays"];
   className?: string;
 }) {
   const shown = useArtworkPicture(thumbnail, true);
+  if (!thumbnail && (plays === "screen" || plays === "sound")) {
+    const Mark = plays === "screen" ? ScreenShare : AudioLines;
+    return (
+      <span aria-hidden="true" className={cn("grid place-items-center bg-muted", className)}>
+        <Mark className="size-3/4" />
+      </span>
+    );
+  }
   return (
     <MediaArtwork
       bare={!!thumbnail && !shown}
@@ -105,6 +116,7 @@ export function DeviceCell({
             <ProgrammeArt
               thumbnail={busy.thumbnail}
               title={busy.title ?? ""}
+              plays={busy.plays}
               className="size-[1.125rem] shrink-0 rounded-sm object-cover"
             />
           )}

@@ -44,6 +44,7 @@ import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
 import { Button } from "@/components/ui/button";
 import { MediaArtwork } from "@/components/MediaArtwork";
+import { episodeSet } from "@/components/MediaContext";
 import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { forLaterQuery } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
@@ -545,8 +546,9 @@ export function HeaderSearch({ className }: { className?: string }) {
             </InputGroupAddon>
           )}
         </InputGroup>
-        {/* On a desktop, the field's own list: under it, its width and its left edge, on the menus' ground. On a phone and
-          the TV, the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
+        {/* On a desktop, the field's own list: under it, on the menus' ground, its width, or wider to the left where the
+          side player narrows the field (28rem keeps "See all results for …" and its scope whole). On a phone and the TV,
+          the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
           it first and take the list away). */}
         {open && (
           <CommandList
@@ -559,7 +561,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                 event.currentTarget.setAttribute("data-pointer", "");
               }
             }}
-            className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-2 backdrop-blur-[24px] backdrop-saturate-[1.3] **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+            className="absolute top-full right-0 left-[min(0px,calc(100%-28rem))] z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-2 backdrop-blur-[24px] backdrop-saturate-[1.3] **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
           >
             {!link && (
               <ScopeChips
@@ -724,13 +726,13 @@ function TitleRow({
 }
 
 type Placed = {
-  collection?: { title: string; parent?: { title: string } } | null;
+  collection?: { title: string; url: string; parent?: { title: string } } | null;
   creator?: { title: string } | null;
 };
-// What a held title belongs to: its series, collection and creator.
+// What a held title belongs to: its series, collection (not a programme's "Puntate", beside its name) and creator.
 const placeOf = (item: Placed) => [
   item.collection?.parent?.title,
-  item.collection?.title,
+  item.collection?.parent && episodeSet(item.collection.url) ? undefined : item.collection?.title,
   item.creator?.title,
 ];
 
@@ -772,7 +774,7 @@ function useHeld() {
     played: played.map((item) => ({
       title: item.title,
       context: placeOf(item).filter(Boolean).join(" "),
-      detail: metaLine(...placeOf(item)) || item.sourceLabel || sourceOf(item.url),
+      detail: metaLine(...placeOf(item), item.sourceLabel ?? sourceOf(item.url)),
       url: item.url,
       source: item.sourceLabel ?? sourceOf(item.url),
       thumbnail: item.thumbnail,

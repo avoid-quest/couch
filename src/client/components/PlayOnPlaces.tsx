@@ -80,6 +80,7 @@ function placesOf(state: ClientSessionState, item: PlaceItem): Place[] {
             <ProgrammeArt
               thumbnail={playback.thumbnail}
               title={playback.title ?? ""}
+              plays={playback.plays}
               className="size-[1.125rem] shrink-0 rounded-sm object-cover"
             />
           )}

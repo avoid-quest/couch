@@ -151,6 +151,9 @@ test("series starts with its latest unfinished episode, otherwise the first unwa
       history.map((item) => ({ ...item, watched: true })),
     ),
   ).toBe(first);
+  // The episode already playing here is in the player: Play offers the one after it.
+  expect(nextEpisode([first, second], history, mediaIdentity(second.url))).toBe(first);
+  expect(nextEpisode([first, second], [], mediaIdentity(first.url))).toBe(second);
 });
 
 test("multi-season series resumes only its known unfinished episode across healed domains and legacy hierarchy", () => {

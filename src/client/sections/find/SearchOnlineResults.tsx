@@ -11,7 +11,7 @@ import { providerCollectionCursor } from "@/collection-pagination";
 import type { Action, PlayOn } from "../../../shared/protocol";
 import type { CollectionLink, MediaCollection } from "../../../shared/media";
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
-import { pageSection, providerShape } from "../../../shared/providers";
+import { pageSection, providerMediaPage, providerShape } from "../../../shared/providers";
 import {
   providerBrowseQuery,
   providerPageQuery,
@@ -26,7 +26,7 @@ import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
-import { nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
+import { mediaIdentity, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
 import { episodeLabel } from "@/media-caption";
@@ -214,6 +214,11 @@ function OnlineResults(props: Props) {
     state?.controlling,
     state?.devices?.map(({ id, name }) => [id, name]),
   ]);
+  // The episode playing here is in the player, so a series' Play offers the next one.
+  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const playingHere =
+    current?.source.startsWith("web:") &&
+    mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4));
   const request = props.url ? { url: props.url } : { query: props.query };
   // Active controls presentation (Twitch's live refresh), not whether the source is searched.
   const refetchInterval = provider === "twitch" && props.connected && props.active ? 20_000 : false;
@@ -598,9 +603,9 @@ function OnlineResults(props: Props) {
       selected?.kind === "media"
         ? selected
         : episodeList
-          ? nextEpisode(page!.items, historyItems)
+          ? nextEpisode(page!.items, historyItems, playingHere || undefined)
           : seasonEpisodes.length
-            ? nextEpisode(seasonEpisodes, historyItems)
+            ? nextEpisode(seasonEpisodes, historyItems, playingHere || undefined)
             : undefined;
     const animeResume =
       selected && ["animesaturn", "animeunity"].includes(provider)
@@ -778,6 +783,7 @@ function OnlineResults(props: Props) {
     history.data,
     history.isLoading,
     seasonPage.data,
+    playingHere,
     busy,
     loading,
     fetching,

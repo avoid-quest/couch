@@ -111,7 +111,10 @@ export function PastedLink({
     label: target.shape === "page" ? "Open" : "Details",
     run: () => navigation.open(collectionLocation({ provider: target.provider, url })),
   };
-  const title = direct ? address : (station?.name ?? read?.title ?? address);
+  // Until its page names it, a link's results title it after its source ("YouTube"); the address says more.
+  const named =
+    read?.title !== (target && providerNames[target.provider]) ? read?.title : undefined;
+  const title = direct ? address : (station?.name ?? named ?? address);
   const verbs: MenuAction[] = isStation
     ? station !== null
       ? [
