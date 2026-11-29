@@ -116,9 +116,10 @@ test(
       const peerId = rtc(f.receiver.load()!);
       const group = f.publisher.state.playback!;
       const source = `${f.hub.origin}/api/health`;
+      // The receiver's own Play replaces the share where it plays; the sharer's would stay on the sharer's device.
       assert.equal(
         (
-          await f.publisher.command({
+          await f.receiver.command({
             type: "enqueue",
             entry: { id: "next", title: "Next", source },
             playNow: true,

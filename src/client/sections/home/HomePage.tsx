@@ -210,11 +210,17 @@ export function HomePage() {
       (!identityOf(item.url) ||
         past.findIndex((other) => identityOf(other.url) === identityOf(item.url)) === index),
   );
-  const playingMedia = current && past.find((item) => item.queueEntryId === current.id)?.mediaId;
+  // What plays or waits paused in any Playback this window sees, not only the one in view.
+  const playingMedia = new Set([
+    current && past.find((item) => item.queueEntryId === current.id)?.mediaId,
+    ...(state?.playbacks ?? [])
+      .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
+      .map((playback) => playback.mediaId),
+  ]);
   const currentUrl = current?.source.startsWith("web:") ? current.source.slice(4) : undefined;
   const playingIdentity = identityOf(currentUrl);
   const isPlaying = (item: HistoryItem) =>
-    item.mediaId === playingMedia ||
+    playingMedia.has(item.mediaId) ||
     (!!playingIdentity && identityOf(item.url) === playingIdentity);
   // A row still loading holds its place, so nothing moves under the focus when it arrives; before Couch answers, all do.
   const loading = (query: { isPending: boolean }) => (!state || connected) && query.isPending;

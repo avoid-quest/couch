@@ -18,7 +18,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import { playOnTargets } from "@/session/where-it-plays";
 import { playbackControls } from "@/session/playback-controls";
 import { isTvPresentation } from "@/session/presentation";
-import type { PlayOn } from "../../shared/protocol";
+import type { PlayOn, QueueEntry } from "../../shared/protocol";
 
 /** Where an item can play: the online Devices, this window's first, and where Play goes. */
 export function usePlayOn() {
@@ -47,18 +47,19 @@ export function usePlayOn() {
 }
 
 /**
- * Where a plain Play or Resume goes, as the destination beside it says it: the controlled device's Playback, its
- * picture's first ("on Living room TV +1"), else the controlled device alone; and what plays there now, which makes way.
- * A Playback this window only looks at, without the controlled device in it (after leaving Live audio), isn't where
- * Play goes, as Core's Play starts on the controlled device.
+ * Where a plain Play or Resume goes, as the destination beside it says it: this device, or the place this window picked
+ * in Play on or Where it plays (Core's `controlling`), with the rest of the Playback it plays in, its picture's first
+ * ("on Living room TV +1"); and what plays there now, which makes way. The Playback this window looks at doesn't
+ * change it.
  */
 export function usePlayDestination() {
   const state = useOptionalSessionGate()?.state;
   const here = deviceId();
   const controlling = state?.controlling ?? here;
-  const outputs = state?.outputs?.some((output) => output.deviceId === controlling)
-    ? state.outputs
-    : [];
+  const playback = state?.playbacks?.find((item) =>
+    item.outputs.some((output) => output.deviceId === controlling),
+  );
+  const outputs = playback?.outputs ?? [];
   const first = outputs.find((output) => output.picture) ?? outputs[0];
   const id = first?.deviceId ?? controlling;
   const name =
@@ -67,13 +68,17 @@ export function usePlayDestination() {
         ? "this TV"
         : "this device"
       : (state?.devices?.find((device) => device.id === id)?.name ?? "another device");
-  const playback = state?.playbacks?.find((item) => item.id === state.playback);
-  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
-  const busy =
-    outputs.length > 0 && !!playback && ["loading", "playing", "paused"].includes(playback.status);
+  const current =
+    playback && playback.id === state?.playback
+      ? state.queue.find((entry) => entry.id === state.currentEntryId)
+      : undefined;
+  const playing: Pick<QueueEntry, "title" | "collection"> | undefined =
+    playback && ["loading", "playing", "paused"].includes(playback.status)
+      ? (current ?? (playback.title ? { title: playback.title } : undefined))
+      : undefined;
   return {
     label: `on ${name}${outputs.length > 1 ? ` +${outputs.length - 1}` : ""}`,
-    playing: busy ? current : undefined,
+    playing,
   };
 }
 

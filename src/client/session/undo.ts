@@ -11,6 +11,8 @@ type Resume = {
 
 export type UndoPlan =
   | { text: string; stoppedId: string; removed?: never }
+  // A receiver's Stop took only this device off someone else's share: Undo plays it here again.
+  | { text: string; rejoin: Action; removed?: never }
   | {
       text: string;
       expectedCurrent: string | null;
@@ -53,6 +55,29 @@ function stopped(before: SessionState, here: string) {
   return `Stopped${where.length ? ` on ${names.format(where)}` : ""}.${kept ? " It's in Continue." : shared ? " It's still in Shared sources." : ""}`;
 }
 
+/**
+ * Core's Stop on a share someone else's device shares, which this device receives with others, takes only this device
+ * off it (hub.ts): the Play that puts it back here, as it played.
+ */
+function receivedShare(before: SessionState, here: string): Action | null {
+  const entry = before.queue.find((item) => item.id === before.currentEntryId);
+  const source = before.liveSources?.find((item) => item.id === entry?.liveSourceId);
+  const output = before.outputs?.find((item) => item.deviceId === here);
+  return source &&
+    source.intent !== "live" &&
+    source.deviceId !== here &&
+    output &&
+    before.outputs?.some((item) => item.deviceId !== here)
+    ? {
+        type: "playLive",
+        sourceId: source.id,
+        deviceId: here,
+        picture: output.picture,
+        sound: output.sound,
+      }
+    : null;
+}
+
 export function undoPlan(
   action: Action,
   before: SessionState,
@@ -60,6 +85,12 @@ export function undoPlan(
   here: string,
 ): UndoPlan | null {
   if (action.type === "stop") {
+    const received = receivedShare(before, here);
+    if (received)
+      return {
+        text: "Stopped on this device. It's still in Shared sources.",
+        rejoin: received,
+      };
     const stoppedId = resume(before)?.playbackId;
     return stoppedId && (!action.playbackId || action.playbackId === stoppedId)
       ? { text: stopped(before, here), stoppedId }
@@ -167,6 +198,7 @@ export async function applyUndo(
   command: (action: Action) => Promise<void>,
   current: () => SessionState | null,
 ) {
+  if ("rejoin" in plan) return command(plan.rejoin);
   if ("stoppedId" in plan) {
     restoringByUndo();
     return command({ type: "undoStop", stoppedId: plan.stoppedId });
