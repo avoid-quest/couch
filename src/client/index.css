@@ -1031,6 +1031,26 @@ html:has(body.tv-presentation),
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
 }
+[data-cut="left"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
+  mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
+}
+[data-cut="sides"] {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 1.25rem,
+    #000 calc(100% - 1.25rem),
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 1.25rem,
+    #000 calc(100% - 1.25rem),
+    transparent
+  );
+}
 .player-timeline [data-slot="slider-thumb"] {
   @apply motion-safe:transition-[scale];
 }

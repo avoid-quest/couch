@@ -79,7 +79,7 @@ export function PlaybackStrip({
   const { connected } = useSessionGate();
   const { selectPlayback } = useShell();
   const strip = useRef<HTMLDivElement>(null);
-  const [cut, setCut] = useState(false);
+  const [cut, setCut] = useState<"left" | "right" | "sides">();
   const playbacks = stripPlaybacks(state);
   useLayoutEffect(() => {
     const element = strip.current;
@@ -95,8 +95,12 @@ export function PlaybackStrip({
       if (at.left < line.left) element.scrollLeft -= (line.left - at.left) / zoom;
       else if (at.right > line.right) element.scrollLeft += (at.right - line.right) / zoom;
     };
-    const measure = () =>
-      setCut(element.scrollWidth - element.scrollLeft > element.clientWidth + 2);
+    // Either end that runs out of sight fades, so a picture scrolled half away reads as scrolled, not broken.
+    const measure = () => {
+      const left = element.scrollLeft > 2,
+        right = element.scrollWidth - element.scrollLeft > element.clientWidth + 2;
+      setCut(left && right ? "sides" : left ? "left" : right ? "right" : undefined);
+    };
     const resized = () => {
       reveal();
       measure();
@@ -117,7 +121,7 @@ export function PlaybackStrip({
       ref={strip}
       role="group"
       aria-label={`${playbacks.length} playing`}
-      data-cut={cut ? "right" : undefined}
+      data-cut={cut}
       // However short its line, the one in view shows whole.
       className="mr-1 flex min-w-[3.25rem] shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
