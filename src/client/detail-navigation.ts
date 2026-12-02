@@ -6,7 +6,9 @@ import { isTvPresentation } from "./session/presentation";
 import { focusPageControl } from "./navigation";
 import { detailFrom, sectionForPath } from "../shared/page-paths";
 
-type FocusTarget = { selector: string; index: number };
+// `shown`: the opener showed its focus (a key or the remote reached it), so it shows it again on the way back; one pressed
+// with a pointer gets the focus back without the white block.
+type FocusTarget = { selector: string; index: number; shown?: boolean };
 type PageOpener = { href: string; index: number };
 declare module "@tanstack/react-router" {
   // playerInfo: the player opens with Info shown (a remote's Info key, AppShell).
@@ -88,13 +90,17 @@ function opener(selector?: string): FocusTarget | undefined {
       ? "[data-now-playing]"
       : "";
   if (scope) selector = `${scope} ${selector}`;
-  return { selector, index: [...document.querySelectorAll(selector)].indexOf(active) };
+  return {
+    selector,
+    index: [...document.querySelectorAll(selector)].indexOf(active),
+    shown: isTvPresentation() || active.matches(":focus-visible"),
+  };
 }
 
 export function restoreDetailFocus(target?: FocusTarget) {
   const element = target && document.querySelectorAll<HTMLElement>(target.selector)[target.index];
   if (!element || element.matches(":disabled") || element.closest("[inert]")) return false;
-  element.focus({ preventScroll: true });
+  element.focus({ preventScroll: true, focusVisible: target.shown });
   return document.activeElement === element;
 }
 
