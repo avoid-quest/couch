@@ -74,7 +74,7 @@ import { ArtLevel, useLevel } from "@/components/Level";
 import { DurationBar } from "@/components/DurationBar";
 import { formatDuration } from "@/time-format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SaveToggle, verbRow } from "@/components/DetailHeader";
+import { PlayingState, SaveToggle, verbRow } from "@/components/DetailHeader";
 import { StageTitle } from "@/components/Stage";
 import { useRoomLead } from "@/components/AmbientLight";
 import { useLiveSourceHits } from "./useLiveSourceHits";
@@ -169,7 +169,7 @@ export function useFirstVerb(page: RefObject<HTMLElement | null>, ready: boolean
   }, [ready]);
 }
 
-/** The query or the list, set large in the display face; with no query yet, a heading named for screen readers alone. */
+/** A pasted list's title, set large in the display face; with no title yet, a heading named for screen readers alone. */
 function SearchTitle({ title }: { title: string }) {
   return (
     <div className="search-title @container">
@@ -181,7 +181,7 @@ function SearchTitle({ title }: { title: string }) {
 }
 
 /**
- * The results of the header's search (`searchState`, the route's), on the room: the query set large, the kinds it found,
+ * The results of the header's search (`searchState`, the route's), on the room: the kinds it found,
  * the closest match as a hero, then a shelf per source in the order they answered, so a late source never moves what is
  * above it; one source fills the page as a grid. Sources that didn't answer close the page in one quiet line. Or a
  * pasted link.
@@ -341,11 +341,14 @@ export function SearchPanel(props: Props) {
       {!url && (
         <>
           <SearchRoom thumbnail={litHit?.thumbnail} />
-          <SearchTitle title={query} />
+          {/* The header's field already shows the query: the page's heading is for screen readers. */}
+          <h1 tabIndex={-1} className="sr-only outline-none">
+            {query}
+          </h1>
           {/* The row holds its height while sources answer, so nothing below moves as chips arrive. On a phone or touch
               screen it stays under the header while the shelves scroll, as the palette's does. */}
           {(found.length > 0 || asking.length > 0 || hasScope(current)) && (
-            <div className="min-h-control touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-my-2 touch:min-h-15 touch:bg-background touch:px-(--gutter) touch:py-2">
+            <div className="min-h-control touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-mt-2 touch:min-h-15 touch:bg-background touch:px-(--gutter) touch:py-2">
               {(found.length > 0 || hasScope(current)) && (
                 <ScopeChips query={resultsKey} chips={chips} />
               )}
@@ -602,7 +605,8 @@ export function TopResult({ hit }: { hit: SearchHit }) {
           collection={!!hit.collection && hit.collection !== "Album"}
           className="aspect-auto size-full object-cover"
         />
-        <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />
+        {/* Where Play stands, its state says it plays. */}
+        {!play && <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />}
       </div>
       <div className="grid min-w-0 gap-1 md:self-end">
         <h2 className="break-words text-xl leading-tight font-semibold tracking-tight md:text-4xl md:leading-[1.02] md:tracking-[-.03em]">
@@ -618,7 +622,9 @@ export function TopResult({ hit }: { hit: SearchHit }) {
         <MediaContext {...hitRelated(hit)} />
       </div>
       <div data-nav-row className={cn("col-span-2 min-w-0 md:col-span-1 md:col-start-2", verbRow)}>
-        {play ? (
+        {play && level ? (
+          <PlayingState level={level} />
+        ) : play ? (
           <PlayPill
             data-page-first
             data-play
@@ -655,6 +661,7 @@ export function TopResult({ hit }: { hit: SearchHit }) {
         )}
         {own && (
           <SaveToggle
+            data-page-first={play && level ? true : undefined}
             aria-label={`Save ${hit.title}`}
             saved={!!own.pressed}
             disabled={own.disabled}
@@ -834,6 +841,8 @@ export const HitList = memo(function HitList({
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
               shape={shape}
               own={shapeOf(hit)}
+              // A station's picture is its show's, of any shape, or its logo: whole, never cropped to the square.
+              artFit={hit.radio ? "contain" : undefined}
               art={
                 track ? undefined : (
                   <MediaArtwork

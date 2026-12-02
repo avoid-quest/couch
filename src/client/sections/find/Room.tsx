@@ -12,8 +12,8 @@ import { MediaTile } from "@/components/MediaTile";
 import { PlayPill, usePlayOn } from "@/components/PlayOn";
 import { SaveToggle } from "@/components/DetailHeader";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
-import { Shelf, ShelfHeading } from "@/components/Shelf";
-import { saveLabel, TRY_AGAIN } from "@/copy";
+import { Shelf, ShelfProblem } from "@/components/Shelf";
+import { saveLabel } from "@/copy";
 import { StageTitle } from "@/components/Stage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -163,13 +163,13 @@ export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
     <nav
       ref={line}
       aria-label={label}
-      className="-mx-(--gutter) flex overflow-x-auto border-y px-(--gutter) [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
+      className="-mx-(--gutter) flex overflow-x-auto px-[calc(var(--gutter)-1rem)] [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
     >
-      <ul data-nav-row className="flex">
+      <ul data-nav-row className="flex gap-1">
         {doors.map((door, index) => (
           <li
             key={`${door.label}:${door.href ?? index}`}
-            className="flex w-max min-w-36 max-w-64 shrink-0 border-l first:border-l-0 max-sm:min-w-[40vw]"
+            className="flex w-max min-w-36 max-w-64 shrink-0 max-sm:min-w-[40vw]"
           >
             <Button
               asChild={!!door.href}
@@ -364,23 +364,13 @@ export function ListShelf({
     <>
       {reader}
       {summary?.error && !shown.length ? (
-        // A list that can't be read says so in its place, quietly, as a followed one on Home does.
-        <section aria-label={title} className="grid min-w-0 gap-2">
-          <div className="flex min-w-0 items-center gap-1">
-            <ShelfHeading title={title} href={href} />
-          </div>
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"
-          >
-            Couldn't load {title}.
-            {summary.retry && (
-              <Button variant="ghost" size="sm" onClick={summary.retry}>
-                {TRY_AGAIN}
-              </Button>
-            )}
-          </p>
-        </section>
+        // A list that can't be read says so in its place, as every shelf does.
+        <ShelfProblem
+          title={title}
+          href={href}
+          problem={`Couldn't load ${title}.`}
+          retry={summary.retry}
+        />
       ) : !loading && !shown.length ? null : (
         <Shelf title={title} href={href} note={note} loading={loading} menu={menu}>
           {loading ? (

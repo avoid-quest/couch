@@ -419,8 +419,8 @@ function AddToHomeForm({ target, done }: { target: AddTarget; done: () => void }
           <FollowTarget title={target.title} source={source} thumbnail={page.data?.thumbnail} />
         </PopoverTitle>
         <PopoverDescription>
-          A section of its own with what {source} lists here, newest first, fresh each time Home
-          opens.
+          A section on this device's Home with what {source} lists here, newest first. Nothing
+          changes on {source}.
         </PopoverDescription>
       </PopoverHeader>
       {page.isPending && connected ? (
@@ -469,10 +469,6 @@ function AddToHomeForm({ target, done }: { target: AddTarget; done: () => void }
           />
         </Field>
       )}
-      <p className="text-meta text-muted-foreground">
-        It stays on this device. It saves nothing and follows nobody on {source}; Save is still for
-        single items.
-      </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="ghost" onClick={done}>
           Cancel

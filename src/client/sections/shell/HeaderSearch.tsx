@@ -82,6 +82,10 @@ const sourceOf = (url?: string) => {
  * a suggestion opens it, or plays a station or a pasted link. An empty query is Home. It is the TV's Search field
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
+// The field's buttons in the inverted (focused) field: dark ink on its white, as its text is.
+const inverted =
+  "group-has-[input:focus]/input-group:text-background/65 group-has-[input:focus]/input-group:hover:bg-background/10 group-has-[input:focus]/input-group:hover:text-background";
+
 export function HeaderSearch({ className }: { className?: string }) {
   const router = useRouter();
   const { pathname, searchStr } = useLocation();
@@ -357,7 +361,10 @@ export function HeaderSearch({ className }: { className?: string }) {
             <InputGroupButton
               type="submit"
               size="icon-sm"
-              className="shrink-0 max-sm:hidden touch:size-11 [&_svg]:size-5!"
+              className={cn(
+                "shrink-0 max-sm:hidden touch:size-11 [&_svg]:size-5!",
+                !open && inverted,
+              )}
               aria-label="Search"
               title="Search"
             >
@@ -537,7 +544,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             >
               <InputGroupButton
                 size="icon-sm"
-                className="touch:size-11"
+                className={cn("touch:size-11", !open && inverted)}
                 aria-label="Clear search"
                 onClick={clear}
               >

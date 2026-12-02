@@ -1,5 +1,4 @@
 import { archiveStationSite } from "../../../shared/archives";
-import { playbackStatus } from "@/playback-status";
 import { browserActions } from "@/original-page";
 import { saveLabel } from "@/copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,8 +26,8 @@ import { metaLine } from "@/media-caption";
  * with its current show.
  */
 export function useOnAir(enabled = true, first: RadioStation[] = []) {
-  const { credentials, current } = useShell();
-  const { connected, state } = useSessionGate();
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
   const favorites = useQuery({
     ...radioFavoritesListQuery(credentials),
     enabled: connected && enabled,
@@ -54,13 +53,9 @@ export function useOnAir(enabled = true, first: RadioStation[] = []) {
   // useStationShow, would render all of Home every 15 s.
   const now = useRadioBoundaryClock(Object.values(programmes.data ?? {}));
   const show = (id: string) => radioNow(programmes.data?.[id], id, now);
-  const playing = (station: RadioStation) =>
-    current?.kind === "radio" &&
-    (current.source === `radio:${station.id}` || current.source === station.url);
   return {
     stations,
     show,
-    playing,
     favorites,
     builtIn,
     pending:
@@ -68,10 +63,12 @@ export function useOnAir(enabled = true, first: RadioStation[] = []) {
       (favorites.isPending || builtIn.isPending || (programmesShown && programmes.isPending)),
     /** The stations themselves are still loading; their shows may follow (a tile keeps room for one). */
     loading: enabled && (favorites.isPending || builtIn.isPending),
-    /** Playing, then the show and its first two categories, else the station's first two tags: tiles in a row read alike. */
+    /**
+     * The show and its first two categories, else the station's first two tags: tiles in a row read alike. Whether it
+     * plays is its picture's level and the player's, never a word here.
+     */
     meta: (station: RadioStation, on = show(station.id)) =>
       metaLine(
-        playing(station) && playbackStatus(state, connected).label,
         ...(on
           ? [on.title, ...radioShowLabels(on).slice(0, 2)]
           : (station.tags?.slice(0, 2) ?? [])),
