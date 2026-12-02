@@ -285,8 +285,8 @@ function Lead({
             beside && "@3xl:col-start-2 @3xl:row-start-3",
           )}
         >
-          {makesWay.collection?.parent?.title ?? makesWay.collection?.title ?? makesWay.title} makes
-          way for it there.
+          Replaces{" "}
+          {makesWay.collection?.parent?.title ?? makesWay.collection?.title ?? makesWay.title}.
         </p>
       )}
       {aside && (

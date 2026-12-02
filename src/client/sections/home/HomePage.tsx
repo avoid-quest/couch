@@ -4,9 +4,9 @@ import { browserActions } from "@/original-page";
 import { usePlaybackClock } from "@/session/playback-clock";
 import { Fragment, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Plus, SlidersHorizontal, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MediaTile } from "@/components/MediaTile";
 import { historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
@@ -66,7 +66,6 @@ import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import { providerMediaPage, type ProviderId } from "../../../shared/providers";
-import { settingsPagePath } from "../../../shared/settings-pages";
 
 export type HistoryPlayback = (
   item: HistoryItem,
@@ -416,11 +415,14 @@ export function HomePage() {
           const logo = !show?.artworkUrl || show.artworkUrl === station.logoUrl;
           return (
             <li key={station.id} className="flex shrink-0">
-              {/* Every picture stands at the shelf's height in its own shape, a logo on its square ground, so a row reads as one shelf. */}
+              {/* One square per station, so a row reads as one shelf: a logo on its ground, a show's picture whole on a
+                quiet one. */}
               <MediaTile
-                className="home-radio-tile"
+                className={cn(
+                  "home-radio-tile",
+                  !logo && "[&_[data-tile-art]]:bg-muted [&_[data-tile-art]_img]:bg-transparent",
+                )}
                 fit="contain"
-                natural={!logo}
                 logo={logo}
                 data-page-first={index === 0 || undefined}
                 shape="square"
@@ -527,13 +529,8 @@ export function HomePage() {
               <Fragment key={id}>{section(id)}</Fragment>
             ))}
           </HomeOrder.Provider>
-          <div data-nav-row className="-ml-3.5 flex flex-wrap gap-1">
-            <Button asChild variant="ghost" className="text-muted-foreground">
-              <Link to={settingsPagePath("home")}>
-                <SlidersHorizontal aria-hidden="true" />
-                Edit Home
-              </Link>
-            </Button>
+          {/* Edit Home is in every section's "…". */}
+          <div data-nav-row className="-ml-3.5 flex">
             <Button
               variant="ghost"
               className="text-muted-foreground"
