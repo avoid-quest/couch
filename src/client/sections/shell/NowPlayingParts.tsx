@@ -251,10 +251,11 @@ export function UpNext({
               className="flex h-13 w-full min-w-0 items-center gap-3 rounded-sm text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
             >
               <span className="up-next-art block aspect-video w-18 shrink-0 overflow-hidden rounded-sm bg-black">
+                {/* Whole: a station's square logo stands in the 16:9 frame rather than losing its edges. */}
                 <MediaArtwork
                   thumbnail={entry.thumbnail}
                   title={entry.title}
-                  className="size-full"
+                  className="size-full bg-black object-contain"
                 />
               </span>
               <span className="grid min-w-0">
