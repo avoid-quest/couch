@@ -73,7 +73,8 @@ branch. Phones keep a bottom tab bar for thumb reach.
 - **Tone** (`artwork-light.ts`, `useShellLight` in `AmbientLight.tsx`): the
   player's one colour. Core reads a 16×16 copy of what plays' picture (via
   `/api/artwork`); its dominant hue becomes OKLCH lightness 0.255 with at most
-  0.045 chroma (half that for orange to yellow, which turns to mud), so ink
+  0.045 chroma (orange to yellow turns to mud: a pale or dull one, sand or
+  skin, is a warm grey, a vivid one half the chroma at most), so ink
   keeps 7:1 and quiet ink AA on every tone. A grey or unreadable picture gives
   `#1c1c1b`. The shell sets `--tone` while something plays, paused too, and
   the player's surfaces paint it with `bg-tone`: the side player, the capsule,
