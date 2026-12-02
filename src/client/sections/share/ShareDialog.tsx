@@ -33,10 +33,11 @@ import {
 } from "../../../shared/live-input";
 import { LiveMetadataFields } from "./LiveMetadata";
 
-// A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same). A kind
-// this device can't share keeps its place at half ink.
-const chip =
-  "h-control flex-none gap-1.5 rounded-lg bg-secondary px-3.5 font-normal hover:bg-fill-hover data-[state=on]:bg-foreground data-[state=on]:text-background data-[unavailable]:opacity-50 touch:h-11";
+// What to share is one segmented control, as ChoiceGroup's (docs/design.md: one control per kind): the chosen kind is
+// raised a step on the quiet track, its check standing for its icon only while focused. A kind this device can't
+// share keeps its place at half ink.
+const kindItem =
+  "h-7 gap-1.5 rounded-md px-3 font-medium text-muted-foreground data-[state=on]:bg-fill-hover data-[state=on]:text-foreground data-[unavailable]:opacity-50 touch:h-10";
 
 /** One label, with what it means under it, beside its control. */
 function Row({
@@ -226,7 +227,7 @@ function ShareForm({
   // Another window of this device already shares; Core keeps one source per capturing window.
   const elsewhere = state?.liveSources?.find((item) => item.deviceId === here);
   const available = connected && !pending && !listing;
-  // Closing the panel while the capture or the input probe starts cancels it, as Cancel does. Once published, the
+  // Closing the panel (its × or Escape) while the capture or the input probe starts cancels it. Once published, the
   // header's pill takes Share's place and unmounts the panel itself, which ends nothing.
   const starting = useRef(false);
   useEffect(
@@ -466,8 +467,8 @@ function ShareForm({
           <ToggleGroup
             type="single"
             aria-label="What to share"
-            spacing={2}
-            className="w-full flex-wrap"
+            spacing={0}
+            className="w-fit max-w-full flex-wrap gap-0 rounded-lg bg-secondary p-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
             value={picked.id}
             disabled={pending || listing}
             onValueChange={(value) => {
@@ -485,12 +486,18 @@ function ShareForm({
               <ToggleGroupItem
                 key={item.id}
                 value={item.id}
-                className={chip}
+                className={kindItem}
                 data-unavailable={unavailable(item, browser) ? "" : undefined}
                 aria-disabled={unavailable(item, browser) ? true : undefined}
                 title={unavailable(item, browser)}
               >
-                {item === picked ? <Check aria-hidden="true" /> : <item.icon aria-hidden="true" />}
+                {item === picked && (
+                  <Check aria-hidden="true" className="hidden group-focus-visible/toggle:block" />
+                )}
+                <item.icon
+                  aria-hidden="true"
+                  className={cn(item === picked && "group-focus-visible/toggle:hidden")}
+                />
                 {item.label}
               </ToggleGroupItem>
             ))}
@@ -635,9 +642,6 @@ function ShareForm({
           <span className="font-medium">{line[0]}</span>
           {line[1] && <span className="text-muted-foreground">{line[1]}</span>}
         </p>
-        <Button type="button" variant="ghost" className="shrink-0" onClick={onDone}>
-          Cancel
-        </Button>
       </div>
     </form>
   );

@@ -82,8 +82,13 @@ function Items({
             className={sheetRow}
             onClick={() => (action.playOn ? choose(action) : select(action))}
           >
-            {action.node ?? label}
-            {action.playOn && <ChevronRight aria-hidden="true" className="ml-auto" />}
+            {/* A link row slots onto its own link, so it is the only child. */}
+            {action.node ?? (
+              <>
+                {label}
+                {action.playOn && <ChevronRight aria-hidden="true" className="ml-auto" />}
+              </>
+            )}
           </Button>
         ) : action.node ? (
           <DropdownMenuItem asChild>{action.node}</DropdownMenuItem>
@@ -107,7 +112,8 @@ function Items({
   });
 }
 
-const SheetSeparator = () => <Separator className="my-1" />;
+// A Sheet's big rows keep their groups apart by space alone, without a line between each.
+const SheetSeparator = () => <Separator className="my-1.5 bg-transparent" />;
 
 const own = (event: { currentTarget: Element; target: EventTarget }) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);

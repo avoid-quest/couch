@@ -27,6 +27,10 @@ branch. Phones keep a bottom tab bar for thumb reach.
 - **One primary target per item, one menu.** Pressing a row or tile does its main
   verb; its other verbs live in its one menu (`useItemMenu` / `ItemMenu`,
   opened by "…", right-click, long press, the menu key or OK held on a TV).
+- **Enter searches.** In Search, Enter on what was typed opens its results; a
+  suggestion plays or opens only once the keys, the pointer or the TV's focus
+  chose it (the palette's foot says what Enter does). A pasted link does its
+  own first verb (Play, Play all or Open).
 - **Undo, not confirm**, for shared actions; destructive admin actions confirm in
   an AlertDialog.
 - **Disabled keeps its place**: half ink (`disabled:opacity-50`), nothing moves.
@@ -211,8 +215,8 @@ result, a room's lead, Continue's lead) has its main verb with where it plays
 (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
 beside it, and never the press again.
 
-An item's menu draws its groups in one order, a separator between them and no
-group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
+An item's menu draws its groups in one order, a separator between them (space
+alone on a phone's Sheet) and no group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
 on…), **Keep** (Save or Remove from For later, Add {name} to Home… or Show {name}
 on Home), **Go** (Details, at most two Go to {name}, nearest first), **Share**
 (Copy link, or Share… on a phone, and Open in browser) and **This list** (Move up,

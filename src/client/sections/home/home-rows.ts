@@ -175,24 +175,36 @@ export function keptOrder<T>(
     .map(({ item }) => item);
 }
 
+type Kept = { order: string[]; left: string[] };
+// The orders rows `remember` for as long as this window stays open.
+const remembered = new Map<string, Kept>();
+
 /**
  * A row's order, taken once its data is ready, so nothing moves under the focus while Home stays open. What was
  * `playing` then is the player's and stays out until Home opens again; an item that starts playing later keeps its
- * place, and one Home hadn't shown yet waits for the next visit while it plays.
+ * place, and one Home hadn't shown yet waits for the next visit while it plays. A row that names itself in `remember`
+ * keeps its order across visits too, until the window reloads: the Radio shelf, whose recents would otherwise put the
+ * station just played first each time Home comes back.
  */
 export function useKeptOrder<T>(
   items: T[],
   key: (item: T) => string,
   ready = true,
   playing: (item: T) => boolean = () => false,
+  remember?: string,
 ): T[] {
   // State set while rendering, as React suggests for remembering a render: an abandoned render takes its snapshot with it.
-  const [kept, setKept] = useState<{ order: string[]; left: string[] } | null>(null);
+  const [kept, setKept] = useState<Kept | null>(
+    () => (remember && remembered.get(remember)) || null,
+  );
   const left = kept?.left ?? items.filter(playing).map(key);
   const shown = items.filter((item) => !left.includes(key(item)));
   // An empty first answer takes no order, or the items that arrive later would never be kept.
   const taken = kept ?? (ready && shown.length ? { order: shown.map(key), left } : null);
-  if (taken && !kept) setKept(taken);
+  if (taken && !kept) {
+    setKept(taken);
+    if (remember) remembered.set(remember, taken);
+  }
   if (!taken) return shown;
   return keptOrder(
     taken.order,
