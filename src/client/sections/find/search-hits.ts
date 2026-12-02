@@ -95,13 +95,16 @@ export const hitContext = (hit: SearchHit) =>
       .map((part) => (day.test(part) ? formatDay(part) : part)),
   );
 /** One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then where else it is. */
-export const hitMeta = (hit: SearchHit, showCollection = true) =>
+export const hitMeta = (hit: SearchHit, showCollection = true, showLength = true) =>
   metaLine(
     hitContext(hit),
     showCollection && collectionName(hit),
-    !hit.live && !hit.collection && hit.duration != null && formatRuntime(hit.duration),
+    showLength && hitLength(hit),
     !!hit.also?.length && `also on ${names(hit.also)}`,
   );
+/** How long a hit plays, when it is one recording with an end. */
+export const hitLength = (hit: SearchHit) =>
+  !hit.live && !hit.collection && hit.duration != null ? formatRuntime(hit.duration) : undefined;
 
 /** A hit's addresses, for the level while it plays: its page, or its station (by its source or its stream). */
 export const hitSources = (hit: SearchHit) => [

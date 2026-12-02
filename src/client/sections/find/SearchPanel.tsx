@@ -26,6 +26,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import { isTvPresentation } from "@/session/presentation";
@@ -58,7 +59,7 @@ import {
 } from "./SearchOnlineResults";
 import { Shelf } from "@/components/Shelf";
 import { MediaTile } from "@/components/MediaTile";
-import { artAspect, majorityShape, type ArtShape } from "@/art-shape";
+import { majorityShape, type ArtShape } from "@/art-shape";
 import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
@@ -70,12 +71,12 @@ import { useEnqueueVideoQuality } from "../../video-quality";
 import type { SourceKind } from "@/components/sourceTypes";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { RadioSlot } from "@/components/RadioSchedule";
-import { ArtLevel, useLevel } from "@/components/Level";
+import { Level, useLevel } from "@/components/Level";
 import { DurationBar } from "@/components/DurationBar";
 import { formatDuration } from "@/time-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlayingState, SaveToggle, verbRow } from "@/components/DetailHeader";
-import { StageTitle } from "@/components/Stage";
+import { Stage, StageTitle } from "@/components/Stage";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 import {
   hitContext,
@@ -539,9 +540,8 @@ const hitRelated = (
 });
 
 /**
- * The closest match as a hero: its artwork whole, its title, one meta line and its links,
- * then its main verb with where it plays (focused first, on the TV too), Save and its menu. On a phone the artwork sits beside the title, so
- * the first screen holds the shelves too.
+ * The closest match on a Stage, as a Details page opens: its title, one meta line and its links, then its main verb
+ * with where it plays (focused first, on the TV too), Save and its menu, the artwork whole beside it.
  */
 export function TopResult({ hit }: { hit: SearchHit }) {
   const { on } = usePlayOn();
@@ -571,39 +571,28 @@ export function TopResult({ hit }: { hit: SearchHit }) {
   const meta = hitMeta(hit);
   const level = useLevel(hitSources(hit));
   return (
-    <section
+    <Stage
       data-search-top
       data-hit-id={hit.id}
-      aria-label={hit.title}
-      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 md:grid-rows-[1fr_auto] md:gap-x-8 md:gap-y-3"
+      label={hit.title}
+      thumbnail={hit.thumbnail}
+      shape={shapeOf(hit)}
+      title={hit.title}
     >
-      {/* Its shape's frame at a set height, as Details draws it,  */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "relative h-24 max-w-[36vw] overflow-hidden rounded-sm md:row-span-2 md:h-56 md:max-w-[40vw]",
-          artAspect[shapeOf(hit)],
-          shapeOf(hit) === "round" && "rounded-full",
+      <StageTitle as="h2" title={hit.title}>
+        {main.href ? <ContentLink href={main.href}>{hit.title}</ContentLink> : undefined}
+      </StageTitle>
+      <p className="-mt-1.5 detail-meta text-body break-words text-muted-foreground">
+        {/* Where Play stands, its state says it plays; elsewhere the level leads the line. */}
+        {(meta || (!play && level === "moving")) && (
+          <span>
+            {!play && level === "moving" && <Level moving className="mr-1.5" />}
+            {meta}
+          </span>
         )}
-      >
-        <MediaArtwork
-          named
-          thumbnail={hit.thumbnail}
-          title={hit.title}
-          collection={!!hit.collection && hit.collection !== "Album"}
-          className="aspect-auto size-full object-cover"
-        />
-        {/* Where Play stands, its state says it plays. */}
-        {!play && <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />}
-      </div>
-      <div className="grid min-w-0 gap-1 md:self-end">
-        <h2 className="break-words text-xl leading-tight font-normal tracking-tight md:text-4xl md:leading-[1.02] md:tracking-[-.03em]">
-          {main.href ? <ContentLink href={main.href}>{hit.title}</ContentLink> : hit.title}
-        </h2>
-        {meta && <p className="text-sm text-muted-foreground break-words tabular-nums">{meta}</p>}
         <MediaContext {...hitRelated(hit)} />
-      </div>
-      <div data-nav-row className={cn("col-span-2 min-w-0 md:col-span-1 md:col-start-2", verbRow)}>
+      </p>
+      <div data-nav-row className={cn("my-1 w-full min-w-0", verbRow)}>
         {play && level ? (
           <PlayingState level={level} />
         ) : play ? (
@@ -652,26 +641,29 @@ export function TopResult({ hit }: { hit: SearchHit }) {
         )}
         <ItemMenu menu={rest} size="icon-lg" title={hit.title} className="opacity-100" />
       </div>
-    </section>
+    </Stage>
   );
 }
 
-/** The closest match's place while it is chosen. */
+/** The closest match's place while it is chosen: its Stage's copy and a frame for its picture. */
 function HeroSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 md:grid-rows-[1fr_auto] md:gap-x-8 md:gap-y-3"
+      data-search-top
+      className="stage"
+      style={{ "--art-ratio": 16 / 9 } as CSSProperties}
     >
-      <Skeleton className="size-24 rounded-none md:row-span-2 md:size-56" />
-      <div className="grid gap-2 md:self-end">
-        <Skeleton className="h-7 w-3/5 max-w-96 md:h-8" />
-        <Skeleton className="h-4 w-2/5 max-w-64" />
+      <div className="stage-picture">
+        <Skeleton className="stage-object" />
       </div>
-      <div className="col-span-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-2">
-        <Skeleton className="h-11 w-28 max-md:w-full" />
-        <Skeleton className="h-11 w-20" />
-        <Skeleton className="size-10" />
+      <div className="stage-copy">
+        <Skeleton className="h-12 w-4/5" />
+        <Skeleton className="h-4 w-2/5" />
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-control-lg w-28 max-md:w-full" />
+          <Skeleton className="h-control-lg w-20" />
+        </div>
       </div>
     </div>
   );
