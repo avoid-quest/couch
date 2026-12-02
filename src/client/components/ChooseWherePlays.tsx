@@ -4,7 +4,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHandle, SheetTitle } from "@/components/ui/sheet";
 import { DeviceCell, MixerKey, busyWith, type Channel } from "@/components/MixerKeys";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { useArtworkPicture } from "@/components/AmbientLight";
 import { closeChoose, useChooseRequest, type ChooseRequest } from "@/components/choose-view";
 import { itemRows, usePlayChoice } from "@/components/PlayOnPlaces";
@@ -149,10 +149,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
         <ItemPicture
           thumbnail={request.thumbnail}
           title={request.title}
-          className={cn(
-            "shrink-0 rounded-sm object-cover shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
-            request.audioOnly ? "aspect-square w-22" : "aspect-video w-26",
-          )}
+          ratio={request.audioOnly ? 1 : 16 / 9}
         />
         <span className="grid min-w-0 gap-0.5">
           <b className="line-clamp-2 font-heading text-[1.0625rem] leading-[1.375rem] font-semibold">
@@ -236,24 +233,34 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
   );
 }
 
-/** The item's picture beside its title: its artwork (a station's logo), else a plate with its letter, never its title. */
+/**
+ * The item's picture beside its title, whole at its own shape (`ratio`, its kind's, until it loads): its artwork (a
+ * station's logo), else a plate with its letter, never its title.
+ */
 function ItemPicture({
   thumbnail,
   title,
-  className,
+  ratio: fallback,
 }: {
   thumbnail?: string;
   title: string;
-  className: string;
+  ratio: number;
 }) {
   const shown = useArtworkPicture(thumbnail, true);
+  const [measure, ratio] = useArtRatio(shown, fallback);
   return (
-    <MediaArtwork
-      bare={!!thumbnail && !shown}
-      thumbnail={shown}
-      title={title}
-      named
-      className={className}
-    />
+    <span
+      ref={measure}
+      style={{ aspectRatio: Math.min(Math.max(ratio, 2 / 3), 16 / 9) }}
+      className="block h-18 shrink-0 overflow-hidden rounded-sm shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]"
+    >
+      <MediaArtwork
+        bare={!!thumbnail && !shown}
+        thumbnail={shown}
+        title={title}
+        named
+        className="size-full aspect-auto object-contain"
+      />
+    </span>
   );
 }

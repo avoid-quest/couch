@@ -72,7 +72,7 @@ export function DeskRow({ row, busy, sole, audioOnly, others, open, onOpen }: De
   const name = row.mine ? "this device" : device.name;
   const sync = row.sync?.delay ? `Sync ${row.sync.delay} ms earlier` : "";
   // A receiver still joining after a while isn't answering; it keeps its place and plays once it does.
-  const late = useLate(row.output?.state === "joining");
+  const late = useLate(row.joining);
   const status = [late ? row.status.replace("Joining", "Not responding") : row.status, sync]
     .filter(Boolean)
     .join(", ");
@@ -183,16 +183,17 @@ function revealRow(details: HTMLElement) {
   if (down > 0) list.scrollTop += down;
 }
 
-/** Whether `on` has held for `after` ms: a row's "Joining" that never ends says "Not responding". */
-function useLate(on: boolean, after = 15_000) {
-  const [late, setLate] = useState(false);
+/** Whether a receiver joining `since` has joined for `after` ms: a row's "Joining" that never ends says "Not responding". */
+function useLate(since: number | undefined, after = 15_000) {
+  const [, wake] = useState(0);
   useEffect(() => {
-    setLate(false);
-    if (!on) return;
-    const timer = setTimeout(() => setLate(true), after);
+    if (since === undefined) return;
+    const left = since + after - Date.now();
+    if (left <= 0) return;
+    const timer = setTimeout(() => wake((count) => count + 1), left);
     return () => clearTimeout(timer);
-  }, [on, after]);
-  return on && late;
+  }, [since, after]);
+  return since !== undefined && Date.now() - since >= after;
 }
 
 /** What Move here does, or why it can't. */

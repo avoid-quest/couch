@@ -59,10 +59,7 @@ export function DevicesPage({
           remoteControlEnabled={remoteControlEnabled}
           administratorClaimed={state?.administratorClaimed !== false}
           hostName={scope.couch}
-          online={
-            new Set(state?.devices?.filter((device) => device.online).map((device) => device.id))
-          }
-          tvs={new Set(state?.devices?.filter((device) => device.tv).map((device) => device.id))}
+          summaries={state?.devices}
           hostTv={!!(details?.tvAppliance ?? details?.tvPresentation)}
           pairing={pairing}
           onPairingShown={onPairingShown}

@@ -90,6 +90,8 @@ export type Row = {
   move?: Control & { by?: string };
   /** Sync … ms earlier, only while its sound plays in sync with other devices. */
   sync?: { delay: number };
+  /** When it started joining, while it joins (noteJoining). */
+  joining?: number;
 };
 export type Picker = {
   /** A shared source waiting for receivers: "Choose where {title} plays". */
@@ -161,6 +163,28 @@ export const twinName = (device: DeviceSummary, devices?: DeviceSummary[]) => {
   const note = twinNote(device, devices);
   return note ? `${device.name} (${note[0]!.toLowerCase()}${note.slice(1)})` : device.name;
 };
+/**
+ * When each receiver started joining, by playback and device: noted from every state Core sends (session.ts), so a row's
+ * "Not responding" survives the desk folding, a sheet closing or a popover opening.
+ */
+const joiningSince = new Map<string, number>();
+export function noteJoining(
+  state: Pick<ClientSessionState, "playbacks" | "playback" | "outputs">,
+  now = Date.now(),
+) {
+  const joining = new Set<string>();
+  const outputs = [
+    ...(state.playbacks ?? []).flatMap((playback) =>
+      playback.outputs.map((output) => [playback.id, output] as const),
+    ),
+    ...(state.outputs ?? []).map((output) => [state.playback, output] as const),
+  ];
+  for (const [playback, output] of outputs)
+    if (output.state === "joining") joining.add(`${playback}:${output.deviceId}`);
+  for (const key of joiningSince.keys()) if (!joining.has(key)) joiningSince.delete(key);
+  for (const key of joining) if (!joiningSince.has(key)) joiningSince.set(key, now);
+}
+
 /** A row's status with its twin's note after it: "Joining, paired 28 Nov". */
 const withNote = (status: string, note: string) =>
   status && note ? `${status}, ${note[0]!.toLowerCase()}${note.slice(1)}` : status || note;
@@ -237,7 +261,10 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
           ...control(pictureReason),
           action: { type: "output", deviceId: device.id, picture: true },
         };
-    // Sound joins at the device's own level; a level of 0 would leave it out.
+    // Sound joins at the device's own level; a level of 0 would leave it out. While what plays has no picture (a
+    // station), its Picture key can't be pressed, so a device that lends its screen joins with it, as Play on
+    // starts one: a video played next shows there.
+    const withScreen = audioOnly && screen && !capturing && !current?.picture;
     const sound: Channel = soundOn
       ? {
           on: true,
@@ -247,7 +274,12 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       : {
           on: false,
           ...control(soundReason),
-          action: { type: "output", deviceId: device.id, level: device.volume || 50 },
+          action: {
+            type: "output",
+            deviceId: device.id,
+            ...(withScreen ? { picture: true } : {}),
+            level: device.volume || 50,
+          },
         };
     // Move here changes nothing for the only output, unless a held publisher would return after its source.
     const alone =
@@ -312,6 +344,10 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
           },
       sync:
         audio && current?.sound && current.delayActive ? { delay: current.delay ?? 0 } : undefined,
+      joining:
+        current?.state === "joining"
+          ? (joiningSince.get(`${state.playback}:${device.id}`) ?? Date.now())
+          : undefined,
     };
   });
   return {

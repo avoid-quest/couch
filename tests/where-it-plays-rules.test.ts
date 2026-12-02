@@ -5,6 +5,7 @@ import {
   chooserFor,
   chooserRequest,
   counts,
+  noteJoining,
   picker,
   playOnTargets,
   reopens,
@@ -120,7 +121,37 @@ test("Can't play counts and shows an output when its Playback fails", () => {
   expect({ count, visible }).toEqual({ count: 1, visible: ["tv"] });
 });
 
+test("a receiver's joining time holds across states until it stops joining", () => {
+  const joining = session({ outputs: [sound("tv", { state: "joining" })] });
+  noteJoining(joining, 1_000);
+  noteJoining(joining, 9_000);
+  const first = row(joining, "tv").joining;
+  const joined = session({ outputs: [sound("tv", { state: "playing" })] });
+  noteJoining(joined, 10_000);
+  noteJoining(joining, 20_000);
+  expect([first, row(joined, "tv").joining, row(joining, "tv").joining]).toEqual([
+    1_000,
+    undefined,
+    20_000,
+  ]);
+});
+
 describe("Picture and Sound", () => {
+  test("a station's Sound brings a lent screen along, so a video played next shows there", () => {
+    const state = session({
+      film: { audioOnly: true },
+      devices: [
+        device(here),
+        device("tv", { volume: 40 }),
+        device("kitchen", { sharing: { audio: true, video: false } }),
+      ],
+    });
+    expect([row(state, "tv").sound.action, row(state, "kitchen").sound.action]).toEqual([
+      { type: "output", deviceId: "tv", picture: true, level: 40 },
+      { type: "output", deviceId: "kitchen", level: 50 },
+    ]);
+  });
+
   test("each adds its own channel, sound at the device's own level", () => {
     const tv = row(session({ devices: [device("tv", { volume: 40 })] }), "tv");
     expect([tv.picture.action, tv.sound.action]).toEqual([
