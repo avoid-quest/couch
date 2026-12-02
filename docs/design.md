@@ -118,8 +118,15 @@ branch. Phones keep a bottom tab bar for thumb reach.
   video's controls. A toast is ink, the one light surface, its action a small
   black button.
 - **Stage** (`components/Stage.tsx`): opens every Details page
-  (`DetailHeader`). The picture stands whole on the page with its corner and no
-  shadow, or as a **mark** (a logo on nothing) without a corner.
+  (`DetailHeader`) and Search's top result. The trail runs over it; the title,
+  its meta line and its verbs stand at the left (Play, then where it plays in
+  words, Save and "…"), the picture whole at the right, its top level with the
+  title's, with its corner and no shadow, or as a **mark** (a logo on nothing)
+  without a corner. A phone stacks the picture over the copy.
+- **Side lists** (Settings' pages, Saved's sections): words on a hairline rule
+  at their left; the chosen one is ink, at 500, on a 2px ink rule. No fill and
+  no icons. Settings' rows are ruled, each a label at 500 over a quiet `meta`
+  line with its control at the right.
 
 ## Tokens
 
@@ -165,8 +172,11 @@ One of each (`components/ui`):
   while typing; on what floats (a panel, a dialog, a sheet) its ground is Fill,
   so it still reads as a field. The header's field is 22rem at its right.
 - **Tabs and scopes** (the header's sections, a room's views, filters): words,
-  the chosen one ink, the rest quiet; the phone's tabs an icon and an 11px
-  label, the chosen one ink, the rest faint. No mark under the chosen one.
+  the chosen one ink, the rest quiet, no mark under it; the phone's tabs an
+  icon and an 11px label, the chosen one ink, the rest faint. A filter's Select
+  is a text button, its value in ink. Search's scopes can hold a kind and a
+  source at once, so each chosen one also stands on a 2px ink rule, its count
+  in faint.
 - **Links** are never underlined at rest: a source's name keeps its line's
   quiet ink and comes up to ink under a pointer (`ContentLink`). A link inside
   a sentence keeps its underline.
@@ -280,8 +290,8 @@ Sheet from the bottom, by the dock, while short menus stay Popovers.
 ## Menus
 
 A row or tile has one press and one "…"; a Stage (an item's page, Search's top
-result, a room's lead, Continue's lead) has its main verb with where it plays
-(`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
+result, a room's lead, Continue's lead) has its main verb, then where it plays
+as words that open Play on (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
 beside it, and never the press again.
 
 An item's menu draws its groups in one order, a separator between them (space

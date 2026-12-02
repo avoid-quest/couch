@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { RenameCouch } from "./RenameCouch";
 
 // The devices are one list, spaced rather than ruled, as Where it plays lists them, each "…" on its name's line.
-const listed = "flex-nowrap border-b-0 py-2.5 [&>:last-child]:shrink-0";
+const listed = "flex-nowrap py-2.5 [&>:last-child]:shrink-0";
 
 /** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
 function DeviceName({

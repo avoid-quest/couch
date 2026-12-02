@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -49,9 +48,9 @@ function useFit(signature: string, total: number) {
 }
 
 /**
- * The search's chip row (Design → Tokens: a capsule on the quiet fill): All, the kinds, then the sources, the chosen
- * ones checked as a ChoiceGroup's are, so focus inverts unambiguously. A press narrows at once and a chosen one's press
- * removes it. In the palette the chips are its rows, which Left and Right move along (HeaderSearch); on the results
+ * The search's scopes (docs/design.md, Tabs and scopes): All, the kinds, then the sources, as words in a line, the chosen
+ * ones in ink over a 2px rule, the rest quiet, so focus inverts unambiguously. A press narrows at once and a chosen
+ * one's press removes it. In the palette the chips are its rows, which Left and Right move along (HeaderSearch); on the results
  * page they are buttons, each with its count. A wide screen shows what fits and More; a phone and the TV scroll.
  */
 export function ScopeChips({
@@ -108,7 +107,10 @@ export function ScopeChips({
     query,
     chips.map((chip) => chip.label),
   );
-  const look = "shrink-0 gap-1.5 rounded-md px-3.5 whitespace-nowrap";
+  // A word whose chosen state is ink over a 2px rule under its words (inset to the padding), never a fill or a check.
+  const look =
+    "relative shrink-0 gap-1.5 rounded-md px-2 font-medium whitespace-nowrap text-muted-foreground hover:bg-transparent hover:text-foreground after:absolute after:inset-x-2 after:bottom-0.5 after:h-0.5 after:bg-current after:opacity-0";
+  const chosen = "text-foreground after:opacity-100";
   return (
     <div
       ref={row}
@@ -116,7 +118,7 @@ export function ScopeChips({
       aria-label={palette ? undefined : "Search in"}
       data-nav-row={palette ? undefined : true}
       className={cn(
-        "flex min-w-0 gap-2",
+        "-mx-2 flex min-w-0 gap-x-2",
         wraps
           ? "flex-wrap"
           : // The padding keeps a focused chip clear of the clip.
@@ -134,7 +136,7 @@ export function ScopeChips({
             onSelect={chip.onPress}
             className={cn(
               look,
-              "min-h-control! bg-secondary text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:order-first [&>svg]:-ml-1",
+              "min-h-control! text-meta! touch:min-h-11! tv:min-h-12! tv:text-base! data-[checked=true]:text-foreground data-[checked=true]:after:opacity-100 [&>svg]:hidden!",
             )}
           >
             {chip.label}
@@ -143,20 +145,23 @@ export function ScopeChips({
         ) : (
           <Button
             key={chip.label}
-            variant="secondary"
+            variant="ghost"
             aria-pressed={chip.checked}
             data-chip={chip.label}
             onClick={chip.onPress}
             className={cn(
               look,
+              "text-body",
+              chip.checked && chosen,
               arrived(chip.label) &&
                 "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
             )}
           >
-            {chip.checked && <Check aria-hidden="true" className="-ml-1" />}
             {chip.label}
             {chip.count != null && (
-              <span className="font-normal text-muted-foreground tabular-nums">{chip.count}</span>
+              <span className="-ml-0.5 font-normal text-subtle-foreground tabular-nums">
+                {chip.count}
+              </span>
             )}
           </Button>
         ),
@@ -167,7 +172,7 @@ export function ScopeChips({
           <CommandItem
             value="chip:more"
             onSelect={() => setRevealed(hidden[0]!.label)}
-            className={cn(look, "min-h-control! text-sm! text-muted-foreground")}
+            className={cn(look, "min-h-control! text-meta!")}
           >
             More
           </CommandItem>
@@ -175,7 +180,7 @@ export function ScopeChips({
           <Button
             variant="ghost"
             onClick={() => setRevealed(hidden[0]!.label)}
-            className={cn(look, "text-muted-foreground")}
+            className={cn(look, "text-body")}
           >
             More
           </Button>

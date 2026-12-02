@@ -12,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ListMusic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -189,7 +188,7 @@ export function SavedPlaylists({
             <SavedError message={mutation.error.message || "Couldn't change this list."} />
           )}
           {connected && !loading && !loadError && !playlists.length && (
-            <SavedEmpty icon={ListMusic} title="No lists yet" onFind={onFind}>
+            <SavedEmpty title="No lists yet" onFind={onFind}>
               Queue a few items, then choose Save as list to play them together again.
             </SavedEmpty>
           )}

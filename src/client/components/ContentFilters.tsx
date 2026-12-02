@@ -7,13 +7,16 @@ import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
 
-/** A list's filters as one row above it, choices first and the text field last; it wraps on phones. */
+/**
+ * A list's filters as one row above it, choices first and the text field last; it wraps on phones. Its first words
+ * pull back by their padding, so they line up with the title above.
+ */
 export function FilterBar({ label, ...props }: { label: string } & ComponentProps<"div">) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 [&>:first-child:not([data-slot=input-group])]:-ml-2"
       {...props}
     />
   );
@@ -55,7 +58,7 @@ export function FilterChoice<T extends string>({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="shrink-0 px-2 font-normal text-muted-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+          className="shrink-0 px-2 font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
         >
           {option.label}
         </ToggleGroupItem>
@@ -64,7 +67,7 @@ export function FilterChoice<T extends string>({
   );
 }
 
-/** Many choices: a Select whose value names itself, so it needs no label above it. */
+/** Many choices: a Select whose value names itself, so it needs no label above it; a text button, its value in ink. */
 export function FilterSelect<T extends string>({
   label,
   value,
@@ -83,7 +86,7 @@ export function FilterSelect<T extends string>({
       <SelectTrigger
         aria-label={label}
         className={cn(
-          "max-w-full min-w-0 sm:max-w-64 [&_[data-slot=select-value]]:min-w-0",
+          "max-w-full min-w-0 bg-transparent px-2 font-medium enabled:hover:border-transparent enabled:hover:bg-secondary sm:max-w-64 [&_[data-slot=select-value]]:min-w-0",
           className,
         )}
       >

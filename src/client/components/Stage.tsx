@@ -16,13 +16,12 @@ const wideRatio = 1.3;
 const vector = (src: string | undefined) => /\.svg(\?|#|$)/i.test(src ?? "");
 
 /**
- * The top of every Details page (docs/design.md, Stage). The picture stands whole at the right at its own
- * shape: an `object` (a frame, a cover, a poster, an avatar, a logo on its own ground) with its corner, a `mark`
- * (a logo on nothing: a vector, see-through edges) without one. A wide frame is
- * shown whole too, never as a backdrop, so a thumbnail's own lettering never ghosts beside the title. Without a
- * picture the copy stands alone: the title is already set large, so no cover repeats it. The title and its verbs sit
- * at the bottom left. `onPicture` makes the picture a pointer target (Home's playing Stage opens the player), never a
- * focus stop of its own.
+ * The top of every Details page (docs/design.md, Stage). The trail runs above; the title and its verbs stand at the
+ * left and the picture whole at the right, its top level with the title's, at its own shape: an `object` (a frame, a
+ * cover, a poster, an avatar, a logo on its own ground) with its corner, a `mark` (a logo on nothing: a vector,
+ * see-through edges) without one. A wide frame is shown whole too, never as a backdrop, so a thumbnail's own lettering
+ * never ghosts beside the title. Without a picture the copy stands alone: the title is already set large, so no cover
+ * repeats it. `onPicture` makes the picture a pointer target, never a focus stop of its own.
  */
 export function Stage({
   thumbnail,
@@ -30,6 +29,7 @@ export function Stage({
   fit,
   title,
   label,
+  trail,
   className,
   onPicture,
   children,
@@ -42,6 +42,8 @@ export function Stage({
   /** For the missing-artwork cover. */
   title: string;
   label?: string;
+  /** The page's ancestors (ContentBreadcrumb), over the copy and the picture. */
+  trail?: ReactNode;
   className?: string;
   onPicture?: () => void;
   children: ReactNode;
@@ -60,6 +62,7 @@ export function Stage({
       className={cn("stage", className)}
       style={{ "--art-ratio": ratio } as CSSProperties}
     >
+      {trail && <div className="stage-trail">{trail}</div>}
       {thumbnail && (
         <div
           ref={picture}

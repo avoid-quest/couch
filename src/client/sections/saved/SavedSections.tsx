@@ -10,6 +10,7 @@ import { IdentifiedSection } from "./IdentifiedSection";
 import { SavedFavorites, type SavedFavoriteActions } from "./SavedFavorites";
 import { SavedPlaylists } from "@/components/SavedPlaylists";
 import { PageHeader } from "@/components/PageHeader";
+import { railItem } from "@/sections/settings/SettingsNav";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Button } from "@/components/ui/button";
 import {
@@ -101,7 +102,7 @@ export function SavedSections({
     <section
       ref={page}
       aria-label="Saved"
-      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-9"
+      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12"
     >
       <Select value={tab} onValueChange={(value) => onTabChange(value as SavedTab)}>
         <SelectTrigger aria-label="Saved section" data-page-first className="w-full md:hidden">
@@ -121,13 +122,7 @@ export function SavedSections({
         className="hidden min-w-0 flex-col md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
       >
         {tabs.map(([value, label, count]) => (
-          <Button
-            key={value}
-            variant="ghost"
-            asChild
-            // The same rail as Settings'.
-            className="h-9 min-h-9! w-full justify-start gap-2 rounded-md! px-3 text-sm font-normal text-muted-foreground touch:min-h-11! hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground"
-          >
+          <Button key={value} variant="ghost" asChild className={railItem}>
             <Link
               to="/saved"
               search={{ tab: value }}
@@ -137,7 +132,9 @@ export function SavedSections({
               data-page-first={tab === value || undefined}
             >
               <span className="min-w-0 flex-1 truncate">{label}</span>
-              {!!count && <span className="tabular-nums text-muted-foreground">{count}</span>}
+              {!!count && (
+                <span className="text-meta tabular-nums text-subtle-foreground">{count}</span>
+              )}
             </Link>
           </Button>
         ))}

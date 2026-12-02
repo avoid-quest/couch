@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, House } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -164,7 +164,7 @@ export function ContentBreadcrumb({
   const leading = "leading-8 touch:leading-11";
   return (
     <Breadcrumb ref={nav} aria-label="Content path" className={cn("w-full min-w-0", className)}>
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-sm">
+      <BreadcrumbList className="flex-nowrap gap-2 text-meta">
         {shown.map((crumb, index) => (
           <Fragment key={crumb.to}>
             {index > 0 && <BreadcrumbSeparator />}
@@ -205,9 +205,6 @@ export function ContentBreadcrumb({
                     onClick={(event) => open(event, crumb.to)}
                     className={cn("block min-w-0 truncate rounded-sm", cap, leading)}
                   >
-                    {index === 0 && crumb.label === "Home" && (
-                      <House aria-hidden="true" className="mr-1.5 inline size-4 align-[-0.15em]" />
-                    )}
                     {crumb.label}
                   </Link>
                 </BreadcrumbLink>

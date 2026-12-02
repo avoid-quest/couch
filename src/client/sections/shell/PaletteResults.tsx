@@ -19,6 +19,7 @@ import {
   type SearchResultSummary,
 } from "@/sections/find/SearchOnlineResults";
 import {
+  hitLength,
   hitMeta,
   names,
   quickSources,
@@ -152,6 +153,12 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   );
 }
 
+/**
+ * A palette row's picture: whole at its own shape and one height, in a slot a 16:9 frame fills, so every name starts in
+ * one line whatever the picture's shape.
+ */
+export const thumbSlot = "flex h-[2.375rem] w-[4.25rem] shrink-0 items-center justify-center";
+
 /** A touch screen's "…" on a row: it opens the row's menu, as → does on a keyboard. */
 function MoreButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -246,9 +253,9 @@ function useRowHold(onMenu: () => void) {
 }
 
 /**
- * A source's hit as a palette row: its artwork, its title over one meta line. Enter does its main verb (Play, or Open
- * for a film, series or list); its menu (→, "…" on a touch screen, right-click or a long press) opens under it. The top
- * row is a size larger.
+ * A source's hit as a palette row: its artwork, its title over one meta line, how long it plays at the end. Enter does
+ * its main verb (Play, or Open for a film, series or list); its menu (→, "…" on a touch screen, right-click or a long
+ * press) opens under it. The top row, beside no source's heading, names its source too.
  */
 export function HitRow({
   hit,
@@ -267,6 +274,7 @@ export function HitRow({
   const menuable = rowMenu(hit).length > 0;
   // With its main verb unavailable, a row with a menu stays selectable, dimmed, for the menu's Queue.
   const unavailable = hit.primary.disabled;
+  const length = hitLength(hit);
   return (
     <>
       <CommandItem
@@ -278,23 +286,23 @@ export function HitRow({
         {...(menuable ? hold : {})}
         className={cn("gap-3", large && "py-2", menuable && className)}
       >
-        <Art
-          hit={hit}
-          className={cn(large ? "h-14" : "h-10", unavailable && menuable && "opacity-50")}
-        />
+        <span className={thumbSlot}>
+          <Art hit={hit} className={cn("h-full", unavailable && menuable && "opacity-50")} />
+        </span>
         <span className={cn("grid min-w-0 flex-1", unavailable && menuable && "opacity-50")}>
-          <span className={cn("truncate", large ? "text-title font-medium" : "text-body")}>
-            {hit.title}
-          </span>
+          <span className="truncate font-medium">{hit.title}</span>
           <span className="truncate text-meta text-muted-foreground tv:text-sm">
-            {large ? metaLine(hitMeta(hit), hit.source) : hitMeta(hit)}
+            {large ? metaLine(hitMeta(hit, true, false), hit.source) : hitMeta(hit, true, false)}
           </span>
         </span>
+        {length && (
+          <span className="shrink-0 text-meta text-muted-foreground tabular-nums touch:hidden">
+            {length}
+          </span>
+        )}
         {menuable && <MoreButton label={hit.title} onPress={onMenu} />}
       </CommandItem>
-      {menu && (
-        <MenuRows hit={hit} onRun={onRun} indent={large ? "pl-[4.75rem]" : "pl-[3.875rem]"} />
-      )}
+      {menu && <MenuRows hit={hit} onRun={onRun} indent="pl-[5.625rem]" />}
     </>
   );
 }

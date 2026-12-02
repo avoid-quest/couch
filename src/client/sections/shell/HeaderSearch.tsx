@@ -57,7 +57,7 @@ import { linkAction, useListCommand, type LinkVerb } from "@/pasted-link";
 import type { RadioStation } from "../../../shared/radio";
 import { readSearchRecents, rememberSearch } from "./search-recents";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
+import { HitRow, PaletteFoot, TopHero, rowMenu, thumbSlot, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 
@@ -553,9 +553,8 @@ export function HeaderSearch({ className }: { className?: string }) {
             </InputGroupAddon>
           )}
         </InputGroup>
-        {/* On a desktop, the field's own list: under it, on the menus' ground, its width, or wider to the left where the
-          side player narrows the field (28rem keeps "See all results for …" and its scope whole). On a phone and the TV,
-          the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
+        {/* On a desktop, the field's own list: hanging from it on the menus' ground, reaching left to 40rem so a row's
+          name, its source and its length keep one line. On a phone and the TV, the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
           it first and take the list away). */}
         {open && (
           <CommandList
@@ -568,7 +567,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                 event.currentTarget.setAttribute("data-pointer", "");
               }
             }}
-            className="absolute top-full right-0 left-[min(0px,calc(100%-28rem))] z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-2 shadow-float **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+            className="absolute top-full right-0 left-[min(0px,calc(100%-min(40rem,100vw-2*var(--gutter))))] z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-1.5 shadow-float **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
           >
             {!link && (
               <ScopeChips
@@ -591,7 +590,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                   })),
                 ]}
                 onMore={(label) => setSelected(`chip:${label}`)}
-                className="px-0.5 pb-2 touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6"
+                className="mx-0 px-0.5 pb-1.5 touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6"
               />
             )}
             {text ? (
@@ -714,13 +713,15 @@ function TitleRow({
 }) {
   return (
     <CommandItem value={value} onSelect={onSelect}>
-      <MediaArtwork
-        thumbnail={thumbnail}
-        title={title}
-        className="aspect-square size-10 shrink-0 rounded-sm object-cover"
-      />
+      <span className={thumbSlot}>
+        <MediaArtwork
+          thumbnail={thumbnail}
+          title={title}
+          className="h-full w-auto max-w-full min-w-[2.375rem] shrink-0 rounded-sm object-contain"
+        />
+      </span>
       <span className="grid min-w-0 flex-1">
-        <span className="truncate">{title}</span>
+        <span className="truncate font-medium">{title}</span>
         {detail && (
           <span className="truncate text-meta text-muted-foreground tv:text-sm">{detail}</span>
         )}
@@ -1038,8 +1039,10 @@ function Typed({
         </CommandGroup>
       ))}
       <CommandGroup>
-        <CommandItem value="query" onSelect={onSearch}>
-          <Search aria-hidden="true" className="text-muted-foreground" />
+        <CommandItem value="query" onSelect={onSearch} className="gap-3">
+          <span className={thumbSlot}>
+            <Search aria-hidden="true" className="text-muted-foreground" />
+          </span>
           <span className="min-w-0 truncate">See all results for “{text.trim()}”</span>
           {labels.length > 0 && (
             <span className="max-w-1/2 shrink-0 truncate text-muted-foreground">

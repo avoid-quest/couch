@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Lock, Sofa } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,13 @@ import { useSessionGate } from "@/session/session-context";
 import { focusPageControl } from "@/navigation";
 import { useUpdatesReady } from "@/sections/updates/UpdateCue";
 import { useSettingsGroups, type SettingsGroup } from "./settings-scope";
-import { DeviceGlyph } from "./ScopeLine";
+
+/**
+ * A side list's page (Settings', Saved's): words on a hairline rule at its left, the chosen page in ink on a 2px ink rule.
+ * Its right corners are soft, so focus inverts it as a soft rectangle against the rule.
+ */
+export const railItem =
+  "h-[2.125rem] w-full justify-start gap-2 rounded-none rounded-r-md pr-2 pl-3.5 text-body font-normal text-muted-foreground shadow-[inset_1px_0_0] shadow-border touch:min-h-11 hover:bg-transparent hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_2px_0_0] aria-[current=page]:shadow-foreground";
 
 /**
  * Settings' pages under their owners: a rail with the current one marked on wide screens; below md, `/settings` lists the
@@ -28,7 +34,7 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
       className={
         index
           ? "grid gap-7"
-          : "hidden min-w-0 flex-col gap-6 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
+          : "hidden min-w-0 flex-col gap-7 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
       }
     >
       {groups.map((group, position) => (
@@ -41,12 +47,11 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 variant="ghost"
                 asChild
                 // A row of a rail or the index, not a control: a soft corner, as a menu's rows.
-                className={cn(
-                  "w-full justify-start gap-2 text-body font-normal",
+                className={
                   index
-                    ? "h-auto min-h-12 rounded-md px-3 py-3"
-                    : "h-9 min-h-9! rounded-md! touch:min-h-11! px-3 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground",
-                )}
+                    ? "h-auto min-h-12 w-full justify-start gap-2 rounded-md px-3 py-3 text-body font-normal"
+                    : railItem
+                }
               >
                 <Link
                   data-settings-page={id}
@@ -107,16 +112,9 @@ function Group({ group, children }: { group: SettingsGroup; children: ReactNode 
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="grid min-w-0">
-      <div className="flex min-w-0 items-center gap-2.5 px-3 pb-2">
-        {group.owner === "couch" ? (
-          <Sofa aria-hidden="true" className="size-4.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <DeviceGlyph className="size-4.5 shrink-0 text-muted-foreground" />
-        )}
-        <div id={id} className="grid min-w-0">
-          <h2 className="truncate text-body font-medium">{group.title}</h2>
-          <p className="truncate text-meta text-muted-foreground">{group.subtitle}</p>
-        </div>
+      <div id={id} className="grid min-w-0 pb-2 max-md:px-3">
+        <h2 className="truncate text-body font-medium">{group.title}</h2>
+        <p className="truncate text-caption text-subtle-foreground">{group.subtitle}</p>
       </div>
       <div className="grid">{children}</div>
     </div>

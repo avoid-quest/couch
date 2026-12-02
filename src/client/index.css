@@ -1615,39 +1615,33 @@ html[data-cursor-hidden] * {
   font-size: inherit;
 }
 
-/* Unlayered, so a page's spacing utilities (space-y) never undo the stage's reach under the header. */
-/* The Stage (Stage.tsx, docs/design.md): the top of an item's page. It reaches up under the header and out to the
-   window's edges. The picture stands whole at the right, at its own shape and a generous size, crisp, on the page with
-   no shadow (a mark, a logo on nothing, without its corner): a wide frame too, at 16:9, so a thumbnail's own lettering
-   is part of the picture, never a ghost beside the title. The copy sits at the bottom left and never lies over it. */
+/* The Stage (Stage.tsx, docs/design.md): the top of an item's page. The trail runs over it; the copy stands at the
+   left and the picture whole at the right, its top level with the title's, at its own shape and a generous size, on the
+   page with its corner and no shadow (a mark, a logo on nothing, without its corner): a wide frame too, at 16:9, so a
+   thumbnail's own lettering is part of the picture, never a ghost beside the title. */
 .stage {
-  --stage-h: min(34vw, 62svh);
-  --object-h: max(12rem, calc(var(--stage-h) - var(--top-bar, 4rem) - 3.5rem));
-  position: relative;
-  isolation: isolate;
+  --object-h: min(26rem, 58svh);
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: end;
-  align-content: end;
-  gap: clamp(2rem, 5vw, 5rem);
-  min-height: var(--stage-h);
-  margin: calc(-2rem - var(--top-bar, 4rem)) calc(-1 * var(--gutter)) 0;
-  padding: calc(var(--top-bar, 4rem) + 2rem) var(--gutter) 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: start;
+  column-gap: clamp(2rem, 4vw, 3.5rem);
+  row-gap: 1.25rem;
 }
 .stage[data-stage="details"] {
-  --stage-h: min(33vw, 60vh);
   --title-short: 4.5rem;
   --title-medium: 3.5rem;
   --title-long: 2.75rem;
   --title-xlong: 2.25rem;
 }
-/* Picture and copy share a baseline in normal flow, so long titles can grow the Stage without colliding. */
+.stage-trail {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-bottom: -0.25rem;
+}
 .stage-picture {
-  grid-area: 1 / 2;
+  grid-column: 2;
   min-width: 0;
   display: flex;
-  justify-content: center;
-  align-items: end;
 }
 .stage-object {
   width: min(100%, calc(var(--object-h) * var(--art-ratio)));
@@ -1656,15 +1650,9 @@ html[data-cursor-hidden] * {
   object-fit: contain;
   border-radius: var(--radius-sm);
 }
-/* A picture that loads cold settles into its place as it fades in, once; one already shown is there at once. */
 @media (prefers-reduced-motion: no-preference) {
   .stage-object {
-    transition:
-      opacity 0.2s var(--ease-out),
-      translate 0.45s var(--ease-out);
-  }
-  .stage-object:not([data-loaded]) {
-    translate: 0 0.75rem;
+    transition: opacity 0.2s var(--ease-out);
   }
 }
 .stage-picture[data-shape="round"] .stage-object {
@@ -1684,41 +1672,31 @@ html[data-cursor-hidden] * {
   display: none;
 }
 .stage-copy {
-  grid-area: 1 / 1;
+  grid-column: 1;
+  grid-row: 1;
   position: relative;
   display: grid;
-  align-content: end;
   justify-items: start;
-  gap: 1rem;
+  gap: 1.25rem;
   width: 100%;
   min-width: 0;
   container-type: inline-size;
+}
+.stage-picture {
+  grid-row: 1;
+}
+.stage:has(> .stage-trail) > :is(.stage-copy, .stage-picture) {
+  grid-row: 2;
 }
 /* Without artwork the title uses the room, without reserving an empty column. */
 .stage:not(:has(> [data-stage-picture] > *)) .stage-copy {
   grid-column: 1 / -1;
   max-width: 46rem;
 }
-/* A Details page with nothing under its stage (a single video, a track) is its stage: it fills the window above the
-   bar and centres the copy and the picture in it, instead of standing over an empty page. Its skeleton keeps the
-   regular height, since what loads may yet stand over a list. */
-@media (min-width: 48rem) {
-  .stage[data-stage="details"]:not([data-loading]):not(:has(~ :not([hidden], .sr-only))) {
-    --stage-h: calc(100svh - var(--bottom-bar, 0px) - 1rem);
-    --object-h: min(calc(var(--stage-h) - var(--top-bar, 4rem) - 3.5rem), 34rem);
-    align-content: center;
-  }
-}
-/* Phones and narrow windows: the picture leads the column at the top, under the header, centred above the copy; a
-   wide one spans the column. */
+/* Phones and narrow windows: one column, the trail, then the picture centred above the copy; a wide one spans it. */
 @media (max-width: 47.99rem) {
   .stage {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    align-content: start;
     --title-short: 3rem;
     --title-medium: 2.375rem;
     --title-long: 1.875rem;
@@ -1730,13 +1708,12 @@ html[data-cursor-hidden] * {
     --title-long: 1.875rem;
     --title-xlong: 1.625rem;
   }
+  .stage:is(*, :has(> .stage-trail)) > :is(.stage-copy, .stage-picture) {
+    grid-column: 1;
+    grid-row: auto;
+  }
   .stage-picture {
-    grid-area: 1 / 1;
-    position: relative;
-    height: auto;
     justify-content: center;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: calc(var(--top-bar, 4rem) + 1.25rem) var(--gutter) 0;
   }
   .stage-object {
     width: min(72vw, 22rem, calc(46vh * var(--art-ratio)));
@@ -1744,30 +1721,40 @@ html[data-cursor-hidden] * {
   .stage-picture[data-wide] .stage-object {
     width: 100%;
   }
-  /* Without a picture the copy clears the header itself. */
-  .stage:not(:has(> [data-stage-picture] > *)) {
-    padding-top: calc(var(--top-bar, 4rem) + 1.25rem);
-  }
   .stage-copy {
-    grid-area: 2 / 1;
-    max-width: none;
     padding-bottom: 0.5rem;
   }
-  .stage:has(> [data-stage-picture] > *) .stage-copy {
-    margin-top: 1.75rem;
+}
+/* Search's closest match stands on a Stage a step under a Details page's, so the shelves under it start on the first
+   screen. */
+.stage[data-search-top] {
+  --object-h: min(17rem, 40svh);
+  --title-short: 3.5rem;
+  --title-medium: 2.75rem;
+  --title-long: 2.25rem;
+  --title-xlong: 2rem;
+}
+@media (max-width: 47.99rem) {
+  .stage[data-search-top] {
+    --title-short: 2.25rem;
+    --title-medium: 1.875rem;
+    --title-long: 1.625rem;
+    --title-xlong: 1.5rem;
+  }
+  .stage[data-search-top] .stage-object,
+  .stage[data-search-top] .stage-picture[data-wide] .stage-object {
+    width: min(100%, calc(9rem * var(--art-ratio)));
   }
 }
-/* A pasted list's title, a step under a Details page's; a source's room names itself the same. */
-.search-title,
-.room-title {
+/* A pasted list's title, a step under a Details page's. */
+.search-title {
   --title-short: 4rem;
   --title-medium: 3.25rem;
   --title-long: 2.5rem;
   --title-xlong: 2rem;
 }
 @media (max-width: 47.99rem) {
-  .search-title,
-  .room-title {
+  .search-title {
     --title-short: 2.75rem;
     --title-medium: 2.25rem;
     --title-long: 1.875rem;
@@ -1809,14 +1796,6 @@ html[data-cursor-hidden] * {
   width: 100%;
   height: auto;
   aspect-ratio: var(--tile-ratio);
-}
-/* Navigation rows differ from pill actions: a quiet, softly squared selection. */
-[data-nav-rail] a {
-  border-radius: var(--radius-md);
-  min-height: 2.5rem;
-}
-[data-nav-rail] a[aria-current="page"] {
-  font-weight: 500;
 }
 /* A missing poster keeps the same silhouette as its loaded neighbours in a mixed frame. */
 [data-tile-art][data-own="poster"] > span.media-artwork {

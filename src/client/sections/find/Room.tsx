@@ -13,7 +13,6 @@ import { SaveToggle } from "@/components/DetailHeader";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { Shelf, ShelfProblem } from "@/components/Shelf";
 import { saveLabel } from "@/copy";
-import { StageTitle } from "@/components/Stage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-navigation";
@@ -73,7 +72,7 @@ export function scopeRoom(scope: SearchScope) {
   return provider && collectionLocation({ provider, url: "" });
 }
 
-/** A room's top: where it is (Home, the source, the section), its name set large, a count and its verbs. */
+/** A room's top: where it is (Home, the source, the section), its name as a page's title, a count and its verbs. */
 export function RoomHead({
   title,
   provider,
@@ -118,10 +117,19 @@ export function RoomHead({
       </a>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         {/* At least a short title's width, else the line less the "…": what else follows wraps under it. */}
-        <div className="room-title @container min-w-0 grow basis-[min(100%_-_4.5rem,28rem)]">
-          {title ? <StageTitle title={title} /> : <Skeleton className="h-14 w-72 max-w-full" />}
+        <div className="min-w-0 grow basis-[min(100%_-_4.5rem,28rem)]">
+          {title ? (
+            <h1
+              tabIndex={-1}
+              className="text-page font-normal text-balance break-words outline-none"
+            >
+              {title}
+            </h1>
+          ) : (
+            <Skeleton className="h-10 w-72 max-w-full" />
+          )}
         </div>
-        {meta && <p className="pb-1 text-body text-muted-foreground tabular-nums">{meta}</p>}
+        {meta && <p className="pb-1 text-meta text-muted-foreground tabular-nums">{meta}</p>}
         {actions && <div className="ml-auto flex items-center gap-2 pb-0.5">{actions}</div>}
       </div>
     </header>
