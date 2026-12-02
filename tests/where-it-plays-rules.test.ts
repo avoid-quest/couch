@@ -118,6 +118,21 @@ test("Can't play counts and shows an output when its Playback fails", () => {
 });
 
 describe("Picture and Sound", () => {
+  test("a station's Sound brings a lent screen along, so a video played next shows there", () => {
+    const state = session({
+      film: { audioOnly: true },
+      devices: [
+        device(here),
+        device("tv", { volume: 40 }),
+        device("kitchen", { sharing: { audio: true, video: false } }),
+      ],
+    });
+    expect([row(state, "tv").sound.action, row(state, "kitchen").sound.action]).toEqual([
+      { type: "output", deviceId: "tv", picture: true, level: 40 },
+      { type: "output", deviceId: "kitchen", level: 50 },
+    ]);
+  });
+
   test("each adds its own channel, sound at the device's own level", () => {
     const tv = row(session({ devices: [device("tv", { volume: 40 })] }), "tv");
     expect([tv.picture.action, tv.sound.action]).toEqual([

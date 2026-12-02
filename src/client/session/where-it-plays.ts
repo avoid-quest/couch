@@ -182,7 +182,10 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
           ...control(pictureReason),
           action: { type: "output", deviceId: device.id, picture: true },
         };
-    // Sound joins at the device's own level; a level of 0 would leave it out.
+    // Sound joins at the device's own level; a level of 0 would leave it out. While what plays has no picture (a
+    // station), its Picture key can't be pressed, so a device that lends its screen joins with it, as Play on
+    // starts one: a video played next shows there.
+    const withScreen = audioOnly && screen && !capturing && !current?.picture;
     const sound: Channel = soundOn
       ? {
           on: true,
@@ -192,7 +195,12 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       : {
           on: false,
           ...control(soundReason),
-          action: { type: "output", deviceId: device.id, level: device.volume || 50 },
+          action: {
+            type: "output",
+            deviceId: device.id,
+            ...(withScreen ? { picture: true } : {}),
+            level: device.volume || 50,
+          },
         };
     // Move here changes nothing for the only output, unless a held publisher would return after its source.
     const alone =
