@@ -70,16 +70,14 @@ export function MediaTilesSkeleton({
         <li
           key={index}
           aria-hidden="true"
-          className="grid shrink-0 content-start gap-2"
+          className="grid shrink-0 content-start gap-2.5"
           data-loading="tile"
         >
           <Skeleton
             className={cn(
-              "rounded-md",
+              "rounded-sm",
               artAspect[shape],
-              fluid
-                ? "w-full"
-                : { poster: "h-60", square: "h-42", video: "h-36", round: "h-36" }[shape],
+              fluid ? "w-full" : shape === "poster" ? "h-[calc(var(--strip)*1.5)]" : "h-(--strip)",
             )}
           />
           <div className="grid content-start gap-caption">

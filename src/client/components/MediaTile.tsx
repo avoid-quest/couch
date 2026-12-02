@@ -7,7 +7,7 @@ import { isTvPresentation } from "@/session/presentation";
 import { shapeRatio } from "./Stage";
 import { artAspect, artShape, fillsFrame, type ArtShape } from "@/art-shape";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
-import { ArtLevel, useLevel } from "./Level";
+import { Level, useLevel } from "./Level";
 import { useArtwork } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
 
@@ -17,16 +17,15 @@ const roundInFrame =
 /** A media item's shape (art-shape.ts): an episode is a frame, the rest go by their source. */
 export const tileShape = (source: string | undefined, episode: boolean) =>
   artShape(source, episode ? "episode" : "media");
-// A tile's artwork height by its shelf's shape, so posters, frames and squares carry about the same weight and a shelf
-// shows four to seven of them across a desktop; a frame on a 320px phone stays narrower than the column, so the next
-// tile peeks.
+// A shelf is a strip: every picture at one height (--strip, index.css), as wide as its own shape makes it. Posters stand
+// half as tall again, or a 2:3 picture at a frame's height is too narrow to read beside its caption.
 const tileHeight = {
-  poster: "[--tile-art:15rem]",
-  square: "[--tile-art:10.5rem]",
-  video: "[--tile-art:min(9rem,calc((100vw_-_2*var(--gutter))*.5))]",
-  round: "[--tile-art:9rem]",
+  poster: "[--tile-art:calc(var(--strip)*1.5)]",
+  square: "[--tile-art:var(--strip)]",
+  video: "[--tile-art:var(--strip)]",
+  round: "[--tile-art:var(--strip)]",
 } as const satisfies Record<ArtShape, string>;
-// Its width follows from that height, set outright so the caption wraps at the artwork's edge.
+// In a grid's cell (`framed`) the width follows the frame's shape, set outright so the caption wraps at its edge.
 const tileWidth = {
   poster: "w-[calc(var(--tile-art)*2/3)]",
   square: "w-(--tile-art)",
@@ -35,12 +34,12 @@ const tileWidth = {
 } as const satisfies Record<ArtShape, string>;
 
 /**
- * One media item as a picture with a caption: its artwork at its true shape, how far it got as a line along the
- * artwork's foot, then a title and one meta line, and nothing else. It is one focus stop whose press does its main
- * verb; its other verbs, and where it leads (its series, channel or station: `related`), wait in its menu, behind a
- * "…" over the artwork's upper corner. Hovered or focused, the picture lights up in its own colour (index.css); focus
- * also rings it. The shadcn catalog has no media tile and Card breaks Flat, so it is the smallest Button composition.
- * `className` sizes the tile, such as its artwork's height (`--tile-art`).
+ * One media item as a picture with a caption: its whole picture, how far it got as a line along its foot, then its
+ * name on one line (the level before it while it plays) and one quiet meta line, and nothing else. It is one focus
+ * stop whose press does its main verb; its other verbs, and where it leads (its series, channel or station: `related`),
+ * wait in its menu, behind a "…" at the caption's end. Focus rings the picture. The shadcn catalog has no media tile and
+ * Card breaks Flat, so it is the smallest Button composition. `className` sizes the tile, such as its picture's height
+ * (`--tile-art`).
  */
 export function MediaTile({
   title,
@@ -49,9 +48,8 @@ export function MediaTile({
   thumbnail,
   shape,
   own = shape,
-  fit,
+  framed = false,
   logo = false,
-  natural = false,
   progress,
   badge,
   dim = false,
@@ -68,22 +66,20 @@ export function MediaTile({
   /** Where it leads (its source, creator, series, station), as "Go to …" verbs at the end of its menu. */
   related?: Related;
   thumbnail?: string;
-  /** The frame: its shelf's majority shape. */
+  /** Its list's majority shape: a poster shelf stands taller, and a grid's cell (`framed`) takes this shape. */
   shape: ArtShape;
-  /** The item's own shape; another shape than the frame's is contained in it rather than cropped. */
+  /** The item's own shape, its picture's until the picture says otherwise. */
   own?: ArtShape;
-  /** Logos keep their margins: contain them whatever the frame. */
-  fit?: "contain";
-  /** A station mark needs a neutral ground that keeps both dark and light ink visible. */
+  /** In a grid's cell: the frame is `shape`, and a picture of another shape is contained in it rather than cropped. */
+  framed?: boolean;
+  /** A logo (a station's, a channel's) sits on a square plate with its margins, whatever the picture's shape. */
   logo?: boolean;
-  /** Home's shelves and Saved size the frame to the picture itself (a letterboxed frame without its bars), so it fills it. */
-  natural?: boolean;
   progress?: number;
   /** A word over the artwork's corner: "New" on a followed list's latest. */
   badge?: string;
   /** Not available now (an offline channel): the artwork dims. */
   dim?: boolean;
-  /** Its addresses (a page's URL; a station's `radio:{id}` and stream URL): while it is what plays, its artwork shows the level. */
+  /** Its addresses (a page's URL; a station's `radio:{id}` and stream URL): while it is what plays, the level shows before its name. */
   source?: string | readonly (string | undefined)[];
   href?: string;
   onClick?: MouseEventHandler<HTMLElement>;
@@ -93,7 +89,10 @@ export function MediaTile({
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
   const mark = useArtwork(logo ? thumbnail : undefined);
-  const [artRef, ratio] = useArtRatio(natural ? thumbnail : undefined, shapeRatio[own]);
+  // A plate and a circle are square; any other picture is as wide as its own proportions, read once it loads.
+  const square = logo || own === "round";
+  const [artRef, measured] = useArtRatio(square || framed ? undefined : thumbnail, shapeRatio[own]);
+  const contained = logo || (framed && !fillsFrame(own, shape));
   const body = (
     <>
       <span
@@ -101,11 +100,13 @@ export function MediaTile({
         data-own={own}
         className={cn(
           "relative block h-(--tile-art) overflow-hidden rounded-sm bg-background has-[img:not([data-loaded])]:bg-muted",
-          artAspect[shape],
-          tileWidth[shape],
-          !fillsFrame(own, shape) && "rounded-none",
-          own === "round" && shape !== "round" && "flex items-center",
-          logo && mark?.clear !== false && "bg-neutral-500 [&>img]:bg-transparent [&>img]:p-3",
+          framed
+            ? cn(artAspect[shape], tileWidth[shape], !fillsFrame(own, shape) && "rounded-none")
+            : "w-[min(calc(100vw-2*var(--gutter)),calc(var(--tile-art)*var(--tile-ratio)))]",
+          !framed && own === "round" && "rounded-full",
+          framed && own === "round" && shape !== "round" && "flex items-center",
+          logo && mark?.clear !== false && "bg-neutral-500 [&>img]:bg-transparent",
+          logo && "[&>img]:p-[14%]",
           dim && "[&>.media-artwork]:brightness-50 [&>.media-artwork]:grayscale",
         )}
       >
@@ -115,35 +116,37 @@ export function MediaTile({
           title={title}
           className={cn(
             "aspect-auto size-full bg-background",
-            shape === "round" && fillsFrame(own, shape) && "rounded-full",
-            fit === "contain" || (!natural && (logo || !fillsFrame(own, shape)))
-              ? "object-contain"
-              : "object-cover",
-            own === "round" && shape !== "round" && roundInFrame,
+            own === "round" && fillsFrame(own, shape) && "rounded-full",
+            contained ? "object-contain" : "object-cover",
+            framed && own === "round" && shape !== "round" && roundInFrame,
           )}
         />
         {progress != null && (
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-black/50">
             <span
-              className="block h-full bg-white"
+              className="block h-full bg-foreground"
               style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }}
             />
           </span>
         )}
         {badge && (
-          <span className="absolute top-2 left-2 rounded-sm bg-foreground px-2.5 py-0.5 text-caption font-medium text-background">
+          <span className="absolute top-2 left-2 rounded-sm bg-foreground px-2 py-0.5 text-caption font-medium text-background">
             {badge}
           </span>
         )}
-        <ArtLevel level={level} className="size-8 text-base" />
       </span>
-      {/* The title and its meta line, as wide as the artwork and wrapped whole (a shelf's tiles keep their own heights); nothing under them. */}
-      <span data-tile-caption className="relative grid w-0 min-w-full content-start gap-caption">
-        <span className="min-w-0 text-body font-medium text-pretty wrap-anywhere">{title}</span>
+      {/* The name on one line, room left at its end for the "…", then the meta line, as wide as the picture. */}
+      <span data-tile-caption className="grid w-0 min-w-full content-start gap-caption">
+        <span className="flex min-w-0 items-center gap-2 pe-6 tv:pe-0 touch:pe-8">
+          {level === "moving" && <Level moving className="shrink-0 text-caption" />}
+          <span title={title} className="min-w-0 truncate text-body font-medium">
+            {title}
+          </span>
+        </span>
         {meta && (
           <span
             data-tile-meta
-            className="min-w-0 text-meta text-pretty wrap-anywhere text-muted-foreground"
+            className="line-clamp-2 min-w-0 text-meta wrap-anywhere text-muted-foreground"
           >
             {meta}
           </span>
@@ -153,14 +156,13 @@ export function MediaTile({
   );
   return (
     <div
-      ref={natural ? artRef : undefined}
+      ref={square || framed ? undefined : artRef}
       data-tile
-      data-natural={natural || undefined}
-      style={natural ? ({ "--tile-ratio": ratio } as CSSProperties) : undefined}
       data-tile-shape={shape}
+      style={{ "--tile-ratio": square ? 1 : measured } as CSSProperties}
       {...options.item}
       className={cn(
-        "relative flex w-fit flex-col",
+        "relative grid w-fit grid-rows-[auto_auto] gap-y-2.5",
         tileHeight[shape],
         options.item.className,
         className,
@@ -172,7 +174,7 @@ export function MediaTile({
         {...options.target}
         asChild={!!href && !disabled}
         disabled={disabled}
-        className="peer h-auto w-min text-foreground flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:opacity-50"
+        className="peer col-start-1 row-span-2 row-start-1 grid h-auto w-min grid-rows-subgrid items-stretch justify-start gap-2.5 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent disabled:opacity-50"
         {...props}
         onClick={(event) => {
           if (href && onClick) {
@@ -185,15 +187,17 @@ export function MediaTile({
       >
         {href && !disabled ? <a href={detailHref(href)}>{body}</a> : body}
       </Button>
-      {/* A "…" can't sit inside the tile's button, so it lies over the artwork's upper corner. A pointer sees it while it is over the tile or focus is in it (index.css); touch always does. On the TV it
-        is hidden and no focus stop, so Up and Down still go shelf to shelf and a held OK opens the menu, unless the press
-        is disabled (nothing can play): then it is the tile's one stop, so its other verbs stay in reach. */}
+      {/* A "…" can't sit inside the tile's button, so it shares the caption's row (a subgrid) at the end of the name's line,
+        off the picture. A pointer
+        sees it while it is over the tile or focus is in it (index.css); touch always does. On the TV it is hidden and no
+        focus stop, so Up and Down still go shelf to shelf and a held OK opens the menu, unless the press is disabled
+        (nothing can play): then it is the tile's one stop, so its other verbs stay in reach. */}
       <ItemMenu
         data-tile-menu
         menu={options}
         title={title}
         tabIndex={isTvPresentation() && !disabled ? -1 : undefined}
-        className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white hover:bg-black/85 hover:text-white touch:size-11"
+        className="col-start-1 row-start-2 -me-2 -mt-[0.34375rem] size-8 self-start justify-self-end touch:-me-3 touch:-mt-[0.71875rem] touch:size-11"
       />
     </div>
   );

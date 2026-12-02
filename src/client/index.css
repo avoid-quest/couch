@@ -193,7 +193,14 @@
   /* The player's plane (AmbientLight.tsx's usePlayerTone): a deep, flat colour from what plays; this grey without one. */
   --tone: #1c1c1b;
   --gutter: clamp(1rem, 4vw, 3rem);
+  /* A shelf's one height: every picture on it stands this tall, as wide as its own shape (MediaTile.tsx). */
+  --strip: 9.5rem;
   color-scheme: dark;
+}
+@media (max-width: 47.99rem) {
+  :root {
+    --strip: 8.5rem;
+  }
 }
 /* The tone eases from one picture's to the next (docs/design.md, Motion). */
 @property --tone {
@@ -297,7 +304,8 @@
 }
 /* Media on the page (Design → Hover). A tile or a row is a picture, never a box: nothing tints, outlines, dims or lights
    it. Hovered or focused, its meta line comes up to ink; that is the one hover. Focus rings the picture in ink, 3px off,
-   which the TV thickens while it lifts the tile 5% (Design → TV). */
+   which the TV thickens; nothing lifts or moves. A tile's picture keeps a faint inner edge, so dark art holds its shape
+   on black. */
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   background: none;
   color: inherit;
@@ -305,6 +313,14 @@
 :is([data-tile-art], [data-row-art]) {
   outline: 0 solid var(--ring);
   outline-offset: 0.1875rem;
+}
+[data-tile-art]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(244 243 239 / 7%);
+  pointer-events: none;
 }
 /* The ring answers as a control does (150 ms). */
 @media (prefers-reduced-motion: no-preference) {
@@ -329,19 +345,9 @@
 [data-media-tile]:not(:disabled):active [data-tile-art] > .media-artwork {
   opacity: 0.8;
 }
-/* From the sofa a ring alone is too faint: the TV lifts the focused tile, "…" with it, and thickens its ring. */
-.tv-presentation [data-tile] {
-  @apply motion-safe:transition-[scale];
-}
+/* From the sofa a 3px ring is faint: the TV thickens it. */
 .tv-presentation [data-media-tile] {
   scroll-margin-block: 1rem;
-}
-.tv-presentation
-  [data-tile]:has(
-    > [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
-  ) {
-  scale: 1.05;
-  z-index: 1;
 }
 .tv-presentation
   [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
@@ -1763,7 +1769,7 @@ html[data-cursor-hidden] * {
 .saved-media-grid :is([data-tile], [data-media-tile]) {
   width: 100%;
 }
-.saved-media-grid [data-natural] [data-tile-art] {
+.saved-media-grid [data-tile-art] {
   width: 100%;
   height: auto;
   aspect-ratio: var(--tile-ratio);
@@ -1786,44 +1792,4 @@ html[data-cursor-hidden] * {
 /* Home's sections stand in one full-width rhythm. */
 [data-page="Home"] {
   gap: 2.5rem;
-}
-/* Whole pictures share a height; captions and progress share their visible edges. */
-[data-page="Home"] [data-natural],
-.home-radio-tile {
-  --tile-art: clamp(8.5rem, 12.5vw, 11.5rem);
-}
-/* A station's show line can be a whole paragraph; under a narrow picture it stops at three lines. */
-.home-radio-tile [data-tile-meta] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-[data-page="Home"] [data-natural][data-tile-shape="poster"] {
-  --tile-art: clamp(11rem, 16vw, 15rem);
-}
-[data-natural] [data-tile-art] {
-  width: min(calc(100vw - 2 * var(--gutter)), calc(var(--tile-art) * var(--tile-ratio)));
-}
-[data-natural] [data-tile-art][data-own="poster"] > span.media-artwork {
-  width: 100%;
-}
-
-@media (pointer: coarse) {
-  /* Keep a 44px hit target without painting a 44px disc over a small poster. */
-  [data-tile-menu] {
-    background: transparent;
-    backdrop-filter: none;
-  }
-  [data-tile-menu]::before {
-    content: "";
-    position: absolute;
-    inset: 6px;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 65%);
-  }
-  [data-tile-menu] svg {
-    position: relative;
-  }
 }

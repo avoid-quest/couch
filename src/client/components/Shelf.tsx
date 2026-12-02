@@ -8,8 +8,8 @@ import { detailHref, useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 
 /**
- * A shelf of MediaTiles under its heading: native overflow, with paging controls when a mouse needs them. Its padding keeps
- * the focus outline, and on the TV the lifted tile, clear of the clip. A heading with `href` opens all of what the shelf samples (a source's home,
+ * A shelf of MediaTiles under its heading, a strip of whole pictures at one height: native overflow, with paging controls
+ * when a mouse needs them. Its padding keeps the focus ring clear of the clip. A heading with `href` opens all of what the shelf samples (a source's home,
  * every station, Saved), as one focus stop between it and the shelf above.
  */
 export function Shelf({
@@ -89,6 +89,7 @@ export function Shelf({
               <Button
                 variant="ghost"
                 size="icon-lg"
+                className={arrow}
                 aria-label={`Previous ${title}`}
                 aria-controls={id}
                 disabled={!edges.previous}
@@ -99,6 +100,7 @@ export function Shelf({
               <Button
                 variant="ghost"
                 size="icon-lg"
+                className={arrow}
                 aria-label={`Next ${title}`}
                 aria-controls={id}
                 disabled={!edges.next}
@@ -114,7 +116,7 @@ export function Shelf({
       </div>
       {/* It scrolls by wheel, trackpad, scrollbar or focus, out to the window's edges, so a long shelf runs off the right
         of the screen rather than stopping at the gutter; every scroll comes to rest with a tile's edge at the gutter. Its
-        padding holds a lit tile's glow, its ring and, on the TV, the lifted tile, clear of the clip. The TV, which moves
+        padding holds a focused tile's ring clear of the clip. The TV, which moves
         by focus, hides the scrollbar. */}
       <ol
         ref={row}
@@ -122,13 +124,16 @@ export function Shelf({
         data-nav-row
         data-shelf-row
         aria-label={label}
-        className="-mx-(--gutter) -my-6 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
+        className="-mx-(--gutter) -my-3 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-3 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
       >
         {children}
       </ol>
     </section>
   );
 }
+
+// The arrow with nothing further that way stays in its place, faint.
+const arrow = "disabled:text-subtle-foreground disabled:opacity-100";
 
 /**
  * A heading whose section has its own "…" (Home's SectionOptions) opens it on a right-click, the menu key or a held OK
@@ -278,7 +283,7 @@ export function ShelfHeading({
               {title}
               <ChevronRight
                 aria-hidden="true"
-                className="text-muted-foreground group-hover/heading:text-foreground"
+                className="size-4 text-subtle-foreground group-hover/heading:text-foreground"
               />
             </a>
           </Button>

@@ -22,7 +22,7 @@ import { formatRuntime } from "@/time-format";
 import type { SearchScope } from "@/search-palette";
 import { useHomeAction, type AddTarget } from "@/sections/home/AddToHome";
 import { browserActions } from "@/original-page";
-import { DoorBody, doorClass, useSideCut } from "@/sections/home/HomeSources";
+import { DoorName, useSideCut } from "@/sections/home/HomeSources";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { isTvPresentation } from "@/session/presentation";
@@ -139,15 +139,14 @@ export function RoomOptions(target: AddTarget) {
   return <RowOptions title={target.title} actions={useRoomOptions(target)} />;
 }
 
-export type Door = { label: string; meta?: string; href?: string; onPress?: () => void };
+export type Door = { label: string; href?: string; onPress?: () => void };
 
 /**
- * A room's own doors, as Home's Browse line draws its own: each names a place and what is behind it. The line scrolls
- * sideways where it doesn't fit (a source can have twenty), with a thin scrollbar for a pointer as a shelf has, and
- * fades where it is cut; on the TV the room starts on its first door.
+ * A room's own doors, as Home's Browse line draws its own a size down: each names a place. The line scrolls sideways
+ * where it doesn't fit (a source can have twenty), with a thin scrollbar for a pointer as a shelf has, and fades where
+ * it is cut; on the TV the room starts on its first door.
  */
 export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
-  const details = useDetailNavigation();
   const line = useRef<HTMLElement>(null);
   // The doors come with the source's answer, after the page took its first focus.
   useFirstVerb(line, doors.length > 0, label);
@@ -158,43 +157,18 @@ export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
       ref={line}
       aria-label={label}
       data-cut={cut}
-      className="-mx-(--gutter) flex overflow-x-auto px-[calc(var(--gutter)-1rem)] [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
+      className="-mx-(--gutter) flex overflow-x-auto px-(--gutter) py-1 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
     >
-      <ul data-nav-row className="flex gap-1">
+      <ul data-nav-row className="flex gap-x-6">
         {doors.map((door, index) => (
-          <li
-            key={`${door.label}:${door.href ?? index}`}
-            className="flex w-max min-w-36 max-w-64 shrink-0 max-sm:min-w-[40vw]"
-          >
-            <Button
-              asChild={!!door.href}
-              variant="ghost"
-              data-page-first={index === 0 || undefined}
-              className={doorClass}
-              onClick={door.href ? undefined : door.onPress}
-            >
-              {door.href ? (
-                <a
-                  href={detailHref(door.href)}
-                  onClick={(event) => {
-                    if (
-                      event.button ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    details.open(door.href!);
-                  }}
-                >
-                  <DoorBody label={door.label} meta={door.meta ?? ""} />
-                </a>
-              ) : (
-                <DoorBody label={door.label} meta={door.meta ?? ""} />
-              )}
-            </Button>
+          <li key={`${door.label}:${door.href ?? index}`} className="flex shrink-0">
+            <DoorName
+              label={door.label}
+              href={door.href}
+              onPress={door.onPress}
+              first={index === 0}
+              className="text-heading"
+            />
           </li>
         ))}
       </ul>
@@ -291,6 +265,7 @@ export function RoomTile({
       }
       shape={shape}
       own={providerItemShape(providerNames[item.provider], item)}
+      framed={fluid}
       dim={item.kind === "channel" && item.live === false}
       title={item.title}
       meta={itemMeta(item)}

@@ -378,6 +378,7 @@ export function SearchPanel(props: Props) {
                         showSource={false}
                         showCollection={showCollection}
                         pageFirst={!top && position === 0}
+                        framed
                         className={cn(
                           "w-full [&_[data-media-tile]]:w-full [&_[data-tile-art]]:w-full",
                           fluidTile[shape],
@@ -706,10 +707,13 @@ export function HitTile({
   showCollection = true,
   showSource = true,
   pageFirst,
+  framed,
   className,
 }: {
   hit: SearchHit;
   shape: ArtShape;
+  /** In a grid's cell (MediaTile's `framed`). */
+  framed?: boolean;
   showCollection?: boolean;
   /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
@@ -726,6 +730,7 @@ export function HitTile({
     <MediaTile
       related={hitRelated(hit)}
       className={className}
+      framed={framed}
       data-hit-id={hit.id}
       data-page-first={pageFirst || undefined}
       shape={shape}

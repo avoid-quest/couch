@@ -3,7 +3,6 @@ import {
   type ReactNode,
   type RefObject,
   useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -26,7 +25,6 @@ import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-na
 import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
 import { providerNames, type SearchHit } from "@/sections/find/SearchOnlineResults";
-import { names } from "@/sections/find/search-hits";
 import { useShell } from "@/sections/shell/shell-context";
 import type { SearchScope } from "@/search-palette";
 import { useSessionGate } from "@/session/session-context";
@@ -107,7 +105,7 @@ function ChannelTile({
     <MediaTile
       data-page-first={first || undefined}
       shape="video"
-      fit="contain"
+      logo
       title={channel.name}
       meta={channelMeta(channel) || undefined}
       thumbnail={useChannelLogo(channel)}
@@ -345,75 +343,42 @@ function useFailingSources() {
   return (provider: ProviderId) => failing.split(" ").includes(provider);
 }
 
-// Home's Browse line: what is behind each door, in the order Home's sources come in. A door opens its place: a station
-// list, a source's room, or a kind's room with a shelf per source. A door whose sources publish no lists (Music, Radio
-// archives) narrows the header's field to them instead, so search stays the one way to look things up.
-type Door = { label: string; meta: string } & (
+// Home's Browse line: the doors to what is in the house, in the order Home's sources come in. A door opens its place: a
+// station list, a source's room, or a kind's room with a shelf per source. A door whose sources publish no lists (Music,
+// Radio archives) narrows the header's field to them instead, so search stays the one way to look things up.
+type BrowseDoor = { label: string } & (
   | { to: string }
   | { provider: ProviderId }
   | { scope: SearchScope }
 );
-const doors: Door[] = [
-  { label: "Radio", meta: "Stations on air", to: "/radio" },
-  { label: "Live TV", meta: "Channels from your playlists", to: "/live-tv" },
-  { label: "RaiPlay", meta: "Rai's programmes, films and channels", provider: "raiplay" },
-  { label: "Twitch", meta: "Channels on now and their videos", provider: "twitch" },
-  {
-    label: "Films and series",
-    // The longest name last, so the line breaks between names and not inside one.
-    meta: "RaiPlay, 123MoviesFree, StreamingCommunity",
-    to: "/films-and-series",
-  },
-  { label: "Anime", meta: "AnimeSaturn, AnimeUnity", to: "/anime" },
-  {
-    label: "Music",
-    meta: "Spotify, Bandcamp, SoundCloud, Mixcloud",
-    scope: { kind: "music", source: "All" },
-  },
-  {
-    label: "Radio archives",
-    meta: "Past shows from NTS, Lyl and seven more",
-    scope: { source: "Radio archives" },
-  },
+const doors: BrowseDoor[] = [
+  { label: "Radio", to: "/radio" },
+  { label: "Live TV", to: "/live-tv" },
+  { label: "RaiPlay", provider: "raiplay" },
+  { label: "Twitch", provider: "twitch" },
+  { label: "Films and series", to: "/films-and-series" },
+  { label: "Anime", to: "/anime" },
+  { label: "Music", scope: { kind: "music", source: "All" } },
+  { label: "Radio archives", scope: { source: "Radio archives" } },
 ];
 
 /**
- * The doors to the sources, each saying what is behind it, then the section's "…". On a desktop and the TV they stand in
- * two lines of four as wide as each other, with nothing drawn between them, so each says what it holds in full and a
- * pointer reaches every one; a phone's line scrolls sideways beside the "…", the next door fading at its edge. Its doors
- * are its name: "Browse" is for screen readers.
- * With `first` (nothing to continue leads Home), its first door takes a remote's first press. `stations` names the
- * Radio door's first stations on air.
+ * The house's index: the doors' names set large in a line that wraps, then the section's "…" after the last one. Its
+ * doors are its name: "Browse" is for screen readers. With `first` (nothing to continue leads Home), its first door
+ * takes a remote's first press.
  */
-export function BrowseLine({
-  options,
-  first = false,
-  stations = [],
-}: {
-  options: ReactNode;
-  first?: boolean;
-  stations?: string[];
-}) {
+export function BrowseLine({ options, first = false }: { options: ReactNode; first?: boolean }) {
   const { scopeSearch } = useShell();
-  const details = useDetailNavigation();
   const failing = useFailingSources();
-  const line = useRef<HTMLUListElement>(null);
-  const cut = useSideCut(line, doors.length);
   return (
-    // One row for a remote: Right from the last door goes on to the "…", which stays at the line's end on a phone too.
-    <section
-      data-nav-row
-      aria-labelledby="home-browse"
-      className="-ml-(--gutter) flex min-w-0 items-start sm:-ml-4"
-    >
+    // One row for a remote: Right from the last door goes on to the "…".
+    <section data-nav-row aria-labelledby="home-browse" className="min-w-0">
       <h2 id="home-browse" className="sr-only">
         Browse
       </h2>
       <ul
-        ref={line}
         aria-labelledby="home-browse"
-        data-cut={cut}
-        className="flex min-w-0 flex-1 gap-1 overflow-x-auto pl-[calc(var(--gutter)-1rem)] [scrollbar-width:none] sm:grid sm:grid-cols-4 sm:overflow-visible sm:pl-0"
+        className="flex flex-wrap items-center gap-x-7 gap-y-0.5 max-md:gap-x-4.5 max-md:gap-y-0"
       >
         {doors.map((door, index) => {
           const href =
@@ -422,57 +387,23 @@ export function BrowseLine({
               : "provider" in door
                 ? collectionLocation({ provider: door.provider, url: "" })
                 : undefined;
-          // A source's door says it didn't load last time.
-          const down = "provider" in door && failing(door.provider);
-          const meta =
-            door.label === "Radio" && stations.length
-              ? `${names(stations)} ${stations.length > 1 ? "are" : "is"} on air`
-              : door.meta;
-          const body = <DoorBody label={door.label} meta={down ? "Couldn't load" : meta} />;
           return (
-            <li key={door.label} className="flex w-[min(36vw,11rem)] min-w-0 shrink-0 sm:w-auto">
-              {href ? (
-                <Button
-                  asChild
-                  variant="ghost"
-                  className={doorClass}
-                  data-page-first={(first && index === 0) || undefined}
-                >
-                  <a
-                    href={detailHref(href)}
-                    aria-label={down ? `${door.label}, couldn't load` : undefined}
-                    onClick={(event) => {
-                      if (
-                        event.button ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      details.open(href);
-                    }}
-                  >
-                    {body}
-                  </a>
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  className={doorClass}
-                  data-page-first={(first && index === 0) || undefined}
-                  onClick={() => "scope" in door && scopeSearch(door.scope)}
-                >
-                  {body}
-                </Button>
-              )}
+            // The "…" keeps to the last name's line.
+            <li key={door.label} className="flex items-center gap-2">
+              <DoorName
+                label={door.label}
+                href={href}
+                onPress={"scope" in door ? () => scopeSearch(door.scope) : undefined}
+                // A source's door says it didn't load last time.
+                note={"provider" in door && failing(door.provider) ? "Couldn't load" : undefined}
+                first={first && index === 0}
+                className="text-browse max-md:text-[1.625rem] max-md:leading-[2.25rem]"
+              />
+              {index === doors.length - 1 && options}
             </li>
           );
         })}
       </ul>
-      {/* On the doors' first line, as a shelf's "…" is on its heading's. */}
-      <div className="flex shrink-0 pt-1.5">{options}</div>
     </section>
   );
 }
@@ -503,24 +434,61 @@ export function useSideCut(line: RefObject<HTMLElement | null>, ready: unknown) 
   return cut;
 }
 
-// A door's words: its name on one line, then what is behind it, muted and at most two lines.
-export const doorClass =
-  "h-auto min-h-16 w-full min-w-0 flex-col items-stretch justify-start gap-0.5 rounded-md px-4 py-3 text-left whitespace-normal";
-export function DoorBody({ label, meta }: { label: string; meta: string }) {
-  return (
+/**
+ * A door is its name, quiet, coming up to ink under a pointer and inverting on focus; its padding is the inversion's
+ * edge, outside the name, so names line up with the page. It opens `href`, or does `onPress`; `note` is a quiet word
+ * after the name. `className` sizes it: Home's Browse line, a room's doors a size down.
+ */
+export function DoorName({
+  label,
+  href,
+  onPress,
+  note,
+  first = false,
+  className,
+}: {
+  label: string;
+  href?: string;
+  onPress?: () => void;
+  note?: string;
+  first?: boolean;
+  className?: string;
+}) {
+  const details = useDetailNavigation();
+  const props = {
+    "data-page-first": first || undefined,
+    "aria-label": note ? `${label}, ${note.toLowerCase()}` : undefined,
+    className: cn(
+      "-mx-1.5 rounded-md px-1.5 text-left whitespace-nowrap text-muted-foreground hover:text-foreground",
+      className,
+    ),
+  };
+  const words = (
     <>
-      <span className="truncate text-body font-medium">{label}</span>
-      <span
-        title={meta}
-        className="line-clamp-2 text-meta font-normal break-words text-subtle-foreground"
-      >
-        {meta}
-      </span>
+      {label}
+      {note && <span className="ms-2 text-meta text-muted-foreground">{note}</span>}
     </>
+  );
+  return href ? (
+    <a
+      {...props}
+      href={detailHref(href)}
+      onClick={(event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        details.open(href);
+      }}
+    >
+      {words}
+    </a>
+  ) : (
+    <button type="button" {...props} onClick={onPress}>
+      {words}
+    </button>
   );
 }
 
-/** A shared source as a chip with its name and a muted word after it, one target; its other verbs are its menu, as a tile's are. */
 /** A Home shelf that couldn't load, in that shelf's place. */
 export function Failed({
   title,
