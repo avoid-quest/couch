@@ -1889,6 +1889,12 @@ export function createSession(
           label: selected.label,
         };
       const wasUnavailable = state.player.status === "unavailable";
+      // A load that plays on after its error (a direct source refused, then relayed through Core) is the same item.
+      const recovered =
+        state.player.status === "error" &&
+        ["playing", "paused"].includes(player.status) &&
+        player.playbackId !== null &&
+        player.playbackId === state.player.playbackId;
       // A player can report EOF after an interrupted HTTP range response. An early
       // VOD end only starts the same private expiry confirmation, never a blind retry.
       const earlyEnd =
@@ -1964,6 +1970,17 @@ export function createSession(
           : {}),
         ...(subtitleWarning ? { subtitleError: player.subtitleError || subtitleWarning } : {}),
       };
+      // Its error ended the item's progress, so it keeps its place again from here, as a retried reload does.
+      const resumed = state.queue.find((entry) => entry.id === state.currentEntryId);
+      if (recovered && !progress.mediaId && progressContext && resumed && player.playbackId) {
+        progress.begin(
+          resumed,
+          player.playbackId,
+          progressContext.profileId,
+          progressContext.playedBy,
+        );
+        state.playedBy = progressContext.playedBy ? { ...progressContext.playedBy } : undefined;
+      }
       try {
         progress.observe(player);
       } catch {
