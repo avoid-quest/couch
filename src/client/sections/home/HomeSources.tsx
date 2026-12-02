@@ -1,5 +1,12 @@
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
-import { type ReactNode, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Airplay, AudioLines, Monitor, Volume2 } from "lucide-react";
 import { Level } from "@/components/Level";
 import { LiveClock } from "@/components/LiveClock";
@@ -353,7 +360,8 @@ const doors: Door[] = [
   { label: "Twitch", meta: "Channels on now and their videos", provider: "twitch" },
   {
     label: "Films and series",
-    meta: "RaiPlay, StreamingCommunity, 123MoviesFree",
+    // The longest name last, so the line breaks between names and not inside one.
+    meta: "RaiPlay, 123MoviesFree, StreamingCommunity",
     to: "/films-and-series",
   },
   { label: "Anime", meta: "AnimeSaturn, AnimeUnity", to: "/anime" },
@@ -372,7 +380,8 @@ const doors: Door[] = [
 /**
  * The doors to the sources, each saying what is behind it, then the section's "…". On a desktop and the TV they stand in
  * two lines of four as wide as each other, with nothing drawn between them, so each says what it holds in full and a
- * pointer reaches every one; a phone's line scrolls sideways, the next door showing at its edge. Its doors are its name: "Browse" is for screen readers.
+ * pointer reaches every one; a phone's line scrolls sideways beside the "…", the next door fading at its edge. Its doors
+ * are its name: "Browse" is for screen readers.
  * With `first` (nothing to continue leads Home), its first door takes a remote's first press. `stations` names the
  * Radio door's first stations on air.
  */
@@ -388,19 +397,23 @@ export function BrowseLine({
   const { scopeSearch } = useShell();
   const details = useDetailNavigation();
   const failing = useFailingSources();
+  const line = useRef<HTMLUListElement>(null);
+  const cut = useSideCut(line, doors.length);
   return (
-    // One row for a remote: Right from the last door goes on to the "…". A phone scrolls the doors and the "…" together.
+    // One row for a remote: Right from the last door goes on to the "…", which stays at the line's end on a phone too.
     <section
       data-nav-row
       aria-labelledby="home-browse"
-      className="-mx-(--gutter) flex min-w-0 items-start overflow-x-auto px-[calc(var(--gutter)-1rem)] [scrollbar-width:none] sm:mr-0 sm:-ml-4 sm:overflow-visible sm:px-0"
+      className="-ml-(--gutter) flex min-w-0 items-start sm:-ml-4"
     >
       <h2 id="home-browse" className="sr-only">
         Browse
       </h2>
       <ul
+        ref={line}
         aria-labelledby="home-browse"
-        className="flex shrink-0 gap-1 sm:grid sm:min-w-0 sm:flex-1 sm:shrink sm:grid-cols-4"
+        data-cut={cut}
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto pl-[calc(var(--gutter)-1rem)] [scrollbar-width:none] sm:grid sm:grid-cols-4 sm:overflow-visible sm:pl-0"
       >
         {doors.map((door, index) => {
           const href =
@@ -417,7 +430,7 @@ export function BrowseLine({
               : door.meta;
           const body = <DoorBody label={door.label} meta={down ? "Couldn't load" : meta} />;
           return (
-            <li key={door.label} className="flex w-[min(40vw,11rem)] min-w-0 shrink-0 sm:w-auto">
+            <li key={door.label} className="flex w-[min(36vw,11rem)] min-w-0 shrink-0 sm:w-auto">
               {href ? (
                 <Button
                   asChild
@@ -462,6 +475,32 @@ export function BrowseLine({
       <div className="flex shrink-0 pt-1.5">{options}</div>
     </section>
   );
+}
+
+/**
+ * Which ends of a sideways line run out of sight, for its `data-cut` (index.css): they fade, so a door the edge cuts
+ * reads as more beyond it, not as broken text. `ready` changes when its contents do.
+ */
+export function useSideCut(line: RefObject<HTMLElement | null>, ready: unknown) {
+  const [cut, setCut] = useState<"left" | "right" | "sides">();
+  useLayoutEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const measure = () => {
+      const left = element.scrollLeft > 2,
+        right = element.scrollWidth - element.scrollLeft > element.clientWidth + 2;
+      setCut(left && right ? "sides" : left ? "left" : right ? "right" : undefined);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    element.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  }, [ready]);
+  return cut;
 }
 
 // A door's words: its name on one line, then what is behind it, muted and at most two lines.

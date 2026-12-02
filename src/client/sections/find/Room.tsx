@@ -23,7 +23,7 @@ import { formatRuntime } from "@/time-format";
 import type { SearchScope } from "@/search-palette";
 import { useHomeAction, type AddTarget } from "@/sections/home/AddToHome";
 import { browserActions } from "@/original-page";
-import { DoorBody, doorClass } from "@/sections/home/HomeSources";
+import { DoorBody, doorClass, useSideCut } from "@/sections/home/HomeSources";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { isTvPresentation } from "@/session/presentation";
@@ -150,19 +150,21 @@ export type Door = { label: string; meta?: string; href?: string; onPress?: () =
 
 /**
  * A room's own doors, as Home's Browse line draws its own: each names a place and what is behind it. The line scrolls
- * sideways where it doesn't fit, with a thin scrollbar for a pointer as a shelf has; on the TV the room starts on its
- * first door.
+ * sideways where it doesn't fit (a source can have twenty), with a thin scrollbar for a pointer as a shelf has, and
+ * fades where it is cut; on the TV the room starts on its first door.
  */
 export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
   const details = useDetailNavigation();
   const line = useRef<HTMLElement>(null);
   // The doors come with the source's answer, after the page took its first focus.
   useFirstVerb(line, doors.length > 0, label);
+  const cut = useSideCut(line, doors.length);
   if (!doors.length) return null;
   return (
     <nav
       ref={line}
       aria-label={label}
+      data-cut={cut}
       className="-mx-(--gutter) flex overflow-x-auto px-[calc(var(--gutter)-1rem)] [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
     >
       <ul data-nav-row className="flex gap-1">
