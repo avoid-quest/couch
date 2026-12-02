@@ -29,7 +29,9 @@ radio sources keep LAN access.
   of the first segment decides a route's segments, and only segments on that
   segment's origin go direct (`src/server/pass-through.ts`).
   Everything else goes through the relay, and a Device that fails on a direct
-  address reloads once through it. Credentials stay bound to the source's exact
+  address reloads once through it. Core's own decoder and mpv read only the
+  relay; with the compressor on, segments are relayed and a file goes direct
+  only when it allows CORS. Credentials stay bound to the source's exact
   origin; cross-origin children get only provider context (User-Agent, Referer
   reduced to its origin, Origin).
 - YouTube keeps yt-dlp's `--check-formats`: a fresh googlevideo URL can 403
