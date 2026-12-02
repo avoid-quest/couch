@@ -33,7 +33,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { useArtworkPicture } from "@/components/AmbientLight";
-import { Level } from "@/components/Level";
 import { mediaSubtitle } from "@/components/MediaContext";
 import { PlayingMenu } from "./PlayingMenu";
 import {
@@ -1002,11 +1001,9 @@ export function PlayerPage({
                 {separateWindow && (
                   <p className="text-meta text-muted-foreground">In a separate window</p>
                 )}
-                {/* Under a hairline, one line: On air now, the show's progress and its time left and slot. */}
+                {/* Under a hairline, one line: the show's progress and its time left and slot. */}
                 {radio && (
                   <div className="mt-4 flex min-w-0 items-center gap-3 border-t pt-5 text-meta whitespace-nowrap text-muted-foreground [&_[role=progressbar]]:max-w-48 [&>div>div]:max-w-none [&>div>div]:text-meta">
-                    <Level moving={player?.status === "playing"} />
-                    On air now
                     <div className="min-w-0 flex-1">
                       <RadioProgress show={currentProgramme} />
                     </div>
@@ -1015,7 +1012,7 @@ export function PlayerPage({
                 <div
                   ref={infoRegion}
                   id="player-info"
-                  // A station's notes always show, under On air now: the song, the show's synopsis, its names (or the
+                  // A station's notes always show, under the show's progress: the song, the show's synopsis, its names (or the
                   // station's tags), the next show, then Identify song.
                   hidden={!info && !radio}
                   className="grid max-w-[36rem] gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"

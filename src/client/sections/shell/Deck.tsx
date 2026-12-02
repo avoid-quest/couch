@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { playbackStatus } from "@/playback-status";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
-import { isRadio } from "../../../shared/radio";
 import type { Action, QueueEntry } from "../../../shared/protocol";
 
 type Props = {
@@ -49,7 +48,7 @@ function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   if (!connected) return <DeckClock>Reconnecting…</DeckClock>;
   const source = state.liveSources?.find((item) => item.id === current.liveSourceId);
   const { label, quiet } = playbackStatus(state, connected);
-  // A stall mid-play keeps its time, or "On air now" with the level lying flat. Why it can't play is said once, by its
+  // A stall mid-play keeps its time, or says how it stands. Why it can't play is said once, by its
   // device's row in Where it plays.
   if (!quiet && !livePlayback(state) && !state.player.buffering)
     return state.player.status === "error" &&
@@ -75,8 +74,7 @@ function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
       </DeckClock>
     );
   }
-  if (current.endless || isRadio(current))
-    return <DeckClock moving={playing}>{isRadio(current) ? "On air now" : "On now"}</DeckClock>;
+  // A station or an endless stream says nothing while it simply plays: its picture and its moving level say it.
   return null;
 }
 
@@ -95,7 +93,7 @@ export function ShareClock({ state, connected }: Pick<Props, "state" | "connecte
 
 /**
  * The deck, the desk's foot, ruled rows: Volume on its own row, the timeline as a bare line between its two times, then
- * the transport, icons of one size from the corner, with "On air now" or how it stands at its end. A Live listener's Volume is its own ("Your volume") once it
+ * the transport, icons of one size from the corner, with how it stands at its end when that's worth saying. A Live listener's Volume is its own ("Your volume") once it
  * joined, and Join, Leave or Tap to hear stand where Play is. `bar` takes the transport's place (the capsule's own bar).
  */
 export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }) {

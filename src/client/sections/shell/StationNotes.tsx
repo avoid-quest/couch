@@ -15,7 +15,7 @@ import { radioNext, radioShowNames, type RadioProgrammeDetails } from "../../../
 /**
  * A station's notes, where the side player keeps Up next for everything else: the show's time left, labels and host
  * (else the station's tags), the song, the synopsis, then the next show in its guide and Identify song with what it
- * found. Its name is under the title and "On air now" at the transport's end.
+ * found. Its name is under the title.
  */
 export function StationNotes({
   state,
