@@ -20,6 +20,7 @@ import {
 } from "../../search-palette";
 import {
   memo,
+  useContext,
   useMemo,
   useCallback,
   useEffect,
@@ -76,11 +77,14 @@ import { DurationBar } from "@/components/DurationBar";
 import { formatDuration } from "@/time-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlayingState, SaveToggle, verbRow } from "@/components/DetailHeader";
-import { Stage, StageTitle } from "@/components/Stage";
+import { Stage, StageTitle, shapeRatio } from "@/components/Stage";
+import { useArtRatio } from "@/components/MediaArtwork";
+import { SidePlayerShown } from "@/sections/shell/shell-context";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 import {
   hitContext,
   hitMeta,
+  hitNote,
   hitSources,
   names,
   pageAction,
@@ -248,7 +252,9 @@ export function SearchPanel(props: Props) {
   const [focused, setFocused] = useState<{ key: string; id: string } | null>(null);
   const lit = focused?.key === resultsKey ? focused.id : null;
   const waiting = quickSources.some((source) => inScope(source) && pending(source));
-  const top = useTopHit(`${resultsKey}:${kind ?? "all"}`, relevant, query, waiting, !!lit);
+  // The strongest match in hand leads at once, never a blank frame over results already shown; a stronger one that
+  // answers later takes its place until the person moves.
+  const top = useTopHit(`${resultsKey}:${kind ?? "all"}`, relevant, query, false, !!lit);
   // The focus freezes the hero, so it waits for the quick sources a stronger match could still come from.
   useFirstVerb(panel, !!top && !top.primary.disabled && !waiting, resultsKey);
   const [expanded, setExpanded] = useState<{ key: string; sources: string[] }>({
@@ -351,8 +357,6 @@ export function SearchPanel(props: Props) {
               ` ${asking.length === 1 ? `Still asking ${asking[0]}.` : `Still asking ${asking.length} sources.`}`}
           </p>
           {!scoped.length && asking.length > 0 && <SearchSkeleton />}
-          {/* The hero's place is kept while the quick sources answer, so nothing under it moves when it comes. */}
-          {scoped.length > 0 && !top && waiting && <HeroSkeleton />}
           {top && <TopResult key={top.id} hit={top} />}
           {shelves.map((shelf, index) => {
             const shape = majorityShape(shelf.hits.slice(0, 12).map(shapeOf));
@@ -542,7 +546,9 @@ const hitRelated = (
 
 /**
  * The closest match on a Stage, as a Details page opens: its title, one meta line and its links, then its main verb
- * with where it plays (focused first, on the TV too), Save and its menu, the artwork whole beside it.
+ * with where it plays (focused first, on the TV too), Save and its menu, the artwork whole beside it. While it is what
+ * the side player shows, large there already, it is a compact entry instead: a small picture, its name and meta line,
+ * then Details, Save and its menu.
  */
 export function TopResult({ hit }: { hit: SearchHit }) {
   const { on } = usePlayOn();
@@ -559,18 +565,118 @@ export function TopResult({ hit }: { hit: SearchHit }) {
     play &&
     hit.actions.find((action) => action.playOn && !action.sharingDeviceId && !action.liveAudio);
   const own = hit.actions.find((action) => action.group === "keep" && action.pressed !== undefined);
+  const level = useLevel(hitSources(hit));
+  const beside = useContext(SidePlayerShown) && !!level;
+  const detailsAction = hit.actions.find((action) => action.label === "Details" && action.run);
+  const details: { disabled?: boolean; run?: () => void; href?: string } | undefined =
+    main.label === "Open" && main.href ? main : detailsAction;
   // The "…" holds Play on… as well as the pill, then where it belongs, as the hit's row has it.
   const rest = useItemMenu([
-    ...(play && main.label === "Open" && main.href
+    ...(play && main.label === "Open" && main.href && !beside
       ? [{ label: "Details", group: "go", disabled: main.disabled, run: main.run }]
       : []),
     ...hit.actions.filter(
-      (action) => action !== play && action !== own && action.label !== main.label,
+      (action) =>
+        action !== play &&
+        action !== own &&
+        action.label !== main.label &&
+        !(beside && action === detailsAction),
     ),
     ...useRelatedMenu(hitRelated(hit)),
   ]);
-  const meta = hitMeta(hit);
-  const level = useLevel(hitSources(hit));
+  const [picture, ratio] = useArtRatio(
+    beside ? hit.thumbnail : undefined,
+    shapeRatio[shapeOf(hit)],
+  );
+  const note = hitNote(hit);
+  // Its byline, length and where else it is, its source's link, then how it reaches Couch: "Alex Britti, 4 min,
+  // Spotify, plays from YouTube". Where Play stands, its state says it plays; elsewhere the level leads the line.
+  const meta = hitMeta(hit, true, true, undefined, false);
+  const metaParts = (
+    <>
+      {(meta || (!play && level === "moving")) && (
+        <span>
+          {!play && level === "moving" && <Level moving className="mr-1.5" />}
+          {meta}
+        </span>
+      )}
+      <MediaContext {...hitRelated(hit)} />
+      {note && <span data-meta-note>{note}</span>}
+    </>
+  );
+  if (beside)
+    return (
+      <section
+        data-search-top
+        data-hit-id={hit.id}
+        aria-label={hit.title}
+        className="flex items-start gap-4"
+      >
+        <div
+          ref={picture}
+          aria-hidden="true"
+          data-shape={shapeOf(hit)}
+          className={cn(
+            "h-20 shrink-0 overflow-hidden rounded-md",
+            shapeOf(hit) === "round" && "rounded-full",
+          )}
+          style={{ aspectRatio: shapeOf(hit) === "round" ? 1 : ratio }}
+        >
+          <MediaArtwork
+            named
+            thumbnail={hit.thumbnail}
+            title={hit.title}
+            className="aspect-auto size-full object-cover"
+          />
+        </div>
+        <div className="grid min-w-0 gap-1">
+          <h2 className="text-heading font-medium break-words">
+            {main.href ? <ContentLink href={main.href}>{hit.title}</ContentLink> : hit.title}
+          </h2>
+          <p className="detail-meta text-meta break-words text-muted-foreground">{metaParts}</p>
+          <div data-nav-row className={cn("mt-1 w-full min-w-0", verbRow)}>
+            <PlayingState level={level} />
+            {details && (
+              <Button
+                data-page-first
+                variant="ghost"
+                asChild={!!details.href && !details.disabled}
+                disabled={details.disabled}
+                onClick={(event) => {
+                  if (
+                    details.href &&
+                    (event.button ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey)
+                  )
+                    return;
+                  if (details.href) event.preventDefault();
+                  details.run?.();
+                }}
+              >
+                {details.href && !details.disabled ? (
+                  <a href={detailHref(details.href)}>Details</a>
+                ) : (
+                  "Details"
+                )}
+              </Button>
+            )}
+            {own && (
+              <SaveToggle
+                data-page-first={details ? undefined : true}
+                aria-label={`Save ${hit.title}`}
+                saved={!!own.pressed}
+                disabled={own.disabled}
+                onClick={() => own.run?.()}
+              />
+            )}
+            <ItemMenu menu={rest} size="icon-lg" title={hit.title} className="opacity-100" />
+          </div>
+        </div>
+      </section>
+    );
   return (
     <Stage
       data-search-top
@@ -583,16 +689,7 @@ export function TopResult({ hit }: { hit: SearchHit }) {
       <StageTitle as="h2" title={hit.title}>
         {main.href ? <ContentLink href={main.href}>{hit.title}</ContentLink> : undefined}
       </StageTitle>
-      <p className="-mt-1.5 detail-meta text-body break-words text-muted-foreground">
-        {/* Where Play stands, its state says it plays; elsewhere the level leads the line. */}
-        {(meta || (!play && level === "moving")) && (
-          <span>
-            {!play && level === "moving" && <Level moving className="mr-1.5" />}
-            {meta}
-          </span>
-        )}
-        <MediaContext {...hitRelated(hit)} />
-      </p>
+      <p className="-mt-1.5 detail-meta text-body break-words text-muted-foreground">{metaParts}</p>
       <div data-nav-row className={cn("my-1 w-full min-w-0", verbRow)}>
         {play && level ? (
           <PlayingState level={level} />
@@ -728,7 +825,7 @@ export function HitTile({
       shape={shape}
       own={shapeOf(hit)}
       title={hit.title}
-      meta={metaLine(hitMeta(hit, showCollection), showSource && hit.source)}
+      meta={hitMeta(hit, showCollection, true, showSource && hit.source)}
       thumbnail={hit.thumbnail}
       source={hitSources(hit)}
       aria-label={`${primary.label} ${hit.title}`}
@@ -810,11 +907,15 @@ export const HitList = memo(function HitList({
                     ? formatDuration(hit.duration)
                     : undefined
                   : compact
-                    ? metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source)
+                    ? metaLine(
+                        episode.lead,
+                        hitMeta(hit, !sameKind, true, showSource && hit.source),
+                      )
                     : metaLine(
                         hitContext(hit),
                         !sameKind && hit.collection,
                         showSource && hit.source,
+                        hitNote(hit),
                       )
               }
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
@@ -822,6 +923,7 @@ export const HitList = memo(function HitList({
               own={shapeOf(hit)}
               // A station's picture is its show's, of any shape, or its logo: whole, never cropped to the square.
               artFit={hit.radio ? "contain" : undefined}
+              logo={hit.radio?.logo ? hit.thumbnail : undefined}
               art={
                 track ? undefined : (
                   <MediaArtwork
@@ -851,11 +953,11 @@ export const HitList = memo(function HitList({
                   : hit.actions
               }
             >
+              {/* What follows, as the player says it: "Next" and its schedule line. */}
               {hit.radio?.next && (
-                <RadioSlot
-                  show={hit.radio.next}
-                  className="w-full text-meta break-words text-muted-foreground"
-                />
+                <span className="w-full text-meta break-words text-muted-foreground">
+                  Next <RadioSlot show={hit.radio.next} />
+                </span>
               )}
               {hit.id === currentId && (
                 <span className="text-sm font-medium">

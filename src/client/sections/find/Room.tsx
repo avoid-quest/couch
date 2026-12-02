@@ -165,7 +165,7 @@ export function DoorLine({ label, doors }: { label: string; doors: Door[] }) {
       ref={line}
       aria-label={label}
       data-cut={cut}
-      className="-mx-(--gutter) flex overflow-x-auto px-(--gutter) py-1 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
+      className="-mx-(--gutter) flex overflow-x-auto px-(--gutter) py-1 [--cut-fade:calc(var(--gutter)+4rem)] [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none] [@media(pointer:coarse)]:[scrollbar-width:none]"
     >
       <ul data-nav-row className="flex gap-x-6">
         {doors.map((door, index) => (

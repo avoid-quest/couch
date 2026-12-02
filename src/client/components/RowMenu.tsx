@@ -68,7 +68,7 @@ function Items({
   choose: (action: MenuAction) => void;
   sheet: boolean;
 }) {
-  const Separator = sheet ? SheetSeparator : DropdownMenuSeparator;
+  const Separator = sheet ? SheetSeparator : GroupSpace;
   return arranged(actions).map(({ action, separated }) => {
     const label = action.playOn ? `${action.label}…` : action.label;
     return (
@@ -112,8 +112,9 @@ function Items({
   });
 }
 
-// A Sheet's big rows keep their groups apart by space alone, without a line between each.
+// A menu keeps its groups apart by space alone, without a line between each, so it never reads as a table.
 const SheetSeparator = () => <Separator className="my-1.5 bg-transparent" />;
+const GroupSpace = () => <DropdownMenuSeparator className="my-1.5 bg-transparent" />;
 
 const own = (event: { currentTarget: Element; target: EventTarget }) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
@@ -411,9 +412,7 @@ export function ItemMenu({
           </DropdownMenuItem>
         )
       }
-      separator={(key) =>
-        sheet ? <SheetSeparator key={key} /> : <DropdownMenuSeparator key={key} />
-      }
+      separator={(key) => (sheet ? <SheetSeparator key={key} /> : <GroupSpace key={key} />)}
       row={(key, onSelect, children) =>
         sheet ? (
           <Button key={key} variant="ghost" className={sheetRow} onClick={onSelect}>

@@ -81,26 +81,45 @@ const collectionName = (hit: SearchHit) =>
         ? (spotifyLink(hit.url ?? "")?.kind ?? hit.collection)
         : hit.collection;
 const day = /^\d{4}-\d{2}-\d{2}$/;
+// How a source's item reaches Couch ("plays from YouTube", a Spotify track's), which closes its meta line.
+const note = /^plays from /;
+const hitParts = (hit: SearchHit) =>
+  (collectionSubtitle(hit.meta, hit.collection, hit.source) ?? "")
+    .split(" · ")
+    .filter(
+      (part) =>
+        part !== hit.source &&
+        part.toLowerCase() !== collectionName(hit)?.toLowerCase() &&
+        mediaSubtitle({ subtitle: part, creator: hit.creator, collection: hit.context }),
+    )
+    .map((part) => (day.test(part) ? formatDay(part) : part))
+    // A byline can carry it after its artists ("Alex Britti, plays from YouTube"): it stands as a part of its own.
+    .flatMap((part) => part.split(/, (?=plays from )/));
 // The byline, without what the collection's name already says (a Spotify artist's "Artist").
 export const hitContext = (hit: SearchHit) =>
-  metaLine(
-    ...(collectionSubtitle(hit.meta, hit.collection, hit.source) ?? "")
-      .split(" · ")
-      .filter(
-        (part) =>
-          part !== hit.source &&
-          part.toLowerCase() !== collectionName(hit)?.toLowerCase() &&
-          mediaSubtitle({ subtitle: part, creator: hit.creator, collection: hit.context }),
-      )
-      .map((part) => (day.test(part) ? formatDay(part) : part)),
-  );
-/** One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then where else it is. */
-export const hitMeta = (hit: SearchHit, showCollection = true, showLength = true) =>
+  metaLine(...hitParts(hit).filter((part) => !note.test(part)));
+/** How the hit reaches Couch, when its source says ("plays from YouTube"): the last words of its meta line. */
+export const hitNote = (hit: SearchHit) => hitParts(hit).find((part) => note.test(part));
+/**
+ * One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length,
+ * where else it is, then its source when the line names it, and last how it reaches Couch (a Spotify track, "Alex
+ * Britti, 4 min, Spotify, plays from YouTube"). `withNote` false leaves that to the caller, which shows the source
+ * itself (a link).
+ */
+export const hitMeta = (
+  hit: SearchHit,
+  showCollection = true,
+  showLength = true,
+  source?: string | false,
+  withNote = true,
+) =>
   metaLine(
     hitContext(hit),
     showCollection && collectionName(hit),
     showLength && hitLength(hit),
     !!hit.also?.length && `also on ${names(hit.also)}`,
+    source,
+    withNote && hitNote(hit),
   );
 /** How long a hit plays, when it is one recording with an end. */
 export const hitLength = (hit: SearchHit) =>

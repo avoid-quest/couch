@@ -66,7 +66,7 @@ export function leaveHome(text: string, go: () => void, undo: () => void) {
   undoable(text, undo);
 }
 
-/** What every Home section's "…" holds: Move up, Move down and Hide, each with Undo. */
+/** What a Home section's "…" holds: Move up and Move down while there's another section, and Hide, each with Undo. */
 function useSectionActions(id: HomeSectionId, name: string): MenuAction[] {
   const order = useContext(HomeOrder);
   const at = order.indexOf(id);
@@ -80,14 +80,21 @@ function useSectionActions(id: HomeSectionId, name: string): MenuAction[] {
       }),
     );
   };
+  // The only section has nowhere to move: its menu holds Hide alone.
+  const arrange: MenuAction[] =
+    order.length > 1
+      ? [
+          { label: "Move up", group: "arrange", disabled: at <= 0, run: () => move(-1) },
+          {
+            label: "Move down",
+            group: "arrange",
+            disabled: at < 0 || at === order.length - 1,
+            run: () => move(1),
+          },
+        ]
+      : [];
   return [
-    { label: "Move up", group: "arrange", disabled: at <= 0, run: () => move(-1) },
-    {
-      label: "Move down",
-      group: "arrange",
-      disabled: at < 0 || at === order.length - 1,
-      run: () => move(1),
-    },
+    ...arrange,
     {
       label: "Hide",
       group: "take away",

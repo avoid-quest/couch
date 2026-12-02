@@ -24,10 +24,13 @@ import type { PlayOn } from "../../shared/protocol";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
-/** A header's verbs: on a phone the primary takes the line, and the verb that starts the next pulls back by its padding
- * so its word or glyph lines up with the title above; a row that starts on a glyph (a channel's Save) pulls it back too. */
+/**
+ * A header's verbs: on a phone the primary takes the line (Play with where it plays beside it), and the verb that starts
+ * the next pulls back by its padding so its word or glyph lines up with the title above; a row that starts on a glyph (a
+ * channel's Save) pulls it back too.
+ */
 export const verbRow =
-  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:first-child]:-ml-3 max-md:[&>[data-size=lg]:first-child]:w-full max-md:[&>[data-size=lg]:first-child+[data-size=lg]]:-ml-5 max-md:[&>[data-size=lg]:first-child+[data-size=icon-lg]]:-ml-3";
+  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:first-child]:-ml-3 max-md:[&>[data-size=lg]:first-child]:w-full max-md:[&>[data-size=lg]:first-child+[data-size=lg]]:-ml-5 max-md:[&>[data-size=lg]:first-child+[data-size=icon-lg]]:-ml-3 max-md:[&>[data-play-pill]:first-child]:w-full max-md:[&>[data-play-pill]:first-child>:first-child]:flex-1 max-md:[&>[data-play-pill]:first-child+[data-size=icon-lg]]:-ml-3";
 
 /** Save as a bookmark that fills once saved: one fixed-width toggle, so Saved moves nothing beside it. */
 export function SaveToggle({

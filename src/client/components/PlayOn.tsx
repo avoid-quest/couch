@@ -158,7 +158,7 @@ export function PlayPill({
   };
   const heading = verb === "Resume" ? "Resume on" : "Play on";
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+    <span data-play-pill className="inline-flex max-w-full min-w-0 items-center gap-1.5">
       <Button size={size} disabled={disabled} onClick={onClick} {...props}>
         <Play aria-hidden="true" className="fill-current" />
         {label}
@@ -183,7 +183,12 @@ export function PlayPill({
                   from={() => trigger.current}
                   onDone={done}
                   heading={(text) => <DropdownMenuLabel key="heading">{text}</DropdownMenuLabel>}
-                  separator={(key) => <DropdownMenuSeparator key={`separator:${key}`} />}
+                  separator={(key) => (
+                    <DropdownMenuSeparator
+                      key={`separator:${key}`}
+                      className="my-1.5 bg-transparent"
+                    />
+                  )}
                   row={(key, onSelect, children) => (
                     <DropdownMenuItem key={key} onSelect={onSelect}>
                       {children}
@@ -208,7 +213,9 @@ export function PlayPill({
                 from={() => trigger.current}
                 onDone={done}
                 heading={() => null}
-                separator={(key) => <Separator key={`separator:${key}`} className="my-1" />}
+                separator={(key) => (
+                  <Separator key={`separator:${key}`} className="my-1.5 bg-transparent" />
+                )}
                 row={(key, onSelect, children) => (
                   <Button key={key} variant="ghost" onClick={onSelect} className={sheetRow}>
                     {children}

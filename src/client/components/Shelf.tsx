@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -37,10 +45,17 @@ export function Shelf({
   const id = useId();
   const row = useRef<HTMLOListElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
+  // A shelf at its start stays there when a tile comes in before the first (a search's lead going back to its shelf):
+  // the browser would keep the old first tile snapped and scroll the new one out of sight.
+  const atStart = useRef(true);
+  useLayoutEffect(() => {
+    if (atStart.current) row.current!.scrollLeft = 0;
+  }, [children]);
   useEffect(() => {
     const element = row.current!;
     const measure = () => {
       const previous = element.scrollLeft > 1;
+      atStart.current = !previous;
       const next = element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
       setEdges((old) =>
         old.previous === previous && old.next === next ? old : { previous, next },
@@ -118,14 +133,14 @@ export function Shelf({
       {/* It scrolls by wheel, trackpad, scrollbar or focus, out to the window's edges, so a long shelf runs off the right
         of the screen rather than stopping at the gutter; every scroll comes to rest with a tile's edge at the gutter. Its
         padding holds a focused tile's ring clear of the clip. The TV, which moves
-        by focus, hides the scrollbar. */}
+        by focus, hides the scrollbar. It is its tiles' container, so a very wide picture comes down to its window. */}
       <ol
         ref={row}
         id={id}
         data-nav-row
         data-shelf-row
         aria-label={label}
-        className="-mx-(--gutter) -my-3 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-3 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
+        className="@container -mx-(--gutter) -my-3 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-3 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
       >
         {children}
       </ol>

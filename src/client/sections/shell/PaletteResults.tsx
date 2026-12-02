@@ -6,7 +6,6 @@ import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { usePlayOn } from "@/components/PlayOn";
-import { metaLine } from "@/media-caption";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
 import { canReturn, searchRelevance, type SearchKind } from "@/search";
@@ -292,7 +291,7 @@ export function HitRow({
         <span className={cn("grid min-w-0 flex-1", unavailable && menuable && "opacity-50")}>
           <span className="truncate font-medium">{hit.title}</span>
           <span className="truncate text-meta text-muted-foreground tv:text-sm">
-            {large ? metaLine(hitMeta(hit, true, false), hit.source) : hitMeta(hit, true, false)}
+            {hitMeta(hit, true, false, large && hit.source)}
           </span>
         </span>
         {length && (
@@ -331,7 +330,7 @@ export function TopHero({
         <Art hit={hit} className="h-48" />
         <div className="grid min-w-0 gap-3">
           <p className="text-4xl leading-tight font-normal tracking-tight">{hit.title}</p>
-          <p className="text-base text-muted-foreground">{metaLine(hitMeta(hit), hit.source)}</p>
+          <p className="text-base text-muted-foreground">{hitMeta(hit, true, true, hit.source)}</p>
           <div className="flex gap-2">
             <CommandItem
               value="top:main"

@@ -1107,27 +1107,33 @@ html:has(body.tv-presentation),
   );
   mask-image: linear-gradient(transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
 }
+/* A sideways line fades over --cut-fade (a room's doors over the gutter and a name's width, so a cut name reads as
+   one that runs on). */
 [data-cut="right"] {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - var(--cut-fade, 1.25rem)),
+    transparent
+  );
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 1.25rem)), transparent);
 }
 [data-cut="left"] {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
-  mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cut-fade, 1.25rem));
+  mask-image: linear-gradient(90deg, transparent, #000 var(--cut-fade, 1.25rem));
 }
 [data-cut="sides"] {
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent,
-    #000 1.25rem,
-    #000 calc(100% - 1.25rem),
+    #000 var(--cut-fade, 1.25rem),
+    #000 calc(100% - var(--cut-fade, 1.25rem)),
     transparent
   );
   mask-image: linear-gradient(
     90deg,
     transparent,
-    #000 1.25rem,
-    #000 calc(100% - 1.25rem),
+    #000 var(--cut-fade, 1.25rem),
+    #000 calc(100% - var(--cut-fade, 1.25rem)),
     transparent
   );
 }
@@ -1663,6 +1669,11 @@ html[data-cursor-hidden] * {
 .detail-meta > [data-media-context] {
   font-size: inherit;
 }
+/* How it reaches Couch follows its source's link: "Spotify, plays from YouTube". */
+.detail-meta > [data-meta-note]::before {
+  content: ",";
+  margin-inline: -0.3em 0.3em;
+}
 
 /* The Stage (Stage.tsx, docs/design.md): the top of an item's page. The trail runs over it; the copy stands at the
    left and the picture whole at the right, its top level with the title's, at its own shape and a generous size, on the
@@ -1840,6 +1851,10 @@ html[data-cursor-hidden] * {
 }
 .saved-media-grid :is([data-tile], [data-media-tile]) {
   width: 100%;
+  min-width: 0;
+}
+.saved-media-grid [data-tile] {
+  grid-template-rows: auto auto;
 }
 .saved-media-grid [data-tile-art] {
   width: 100%;
