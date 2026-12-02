@@ -239,6 +239,20 @@
   }
 }
 
+/* A field on what floats (a panel, a dialog, a sheet) takes Fill instead of Raise, so it still reads as a field on a
+   Raise ground. Layered, so focus's inversion (unlayered, below) still wins. */
+@layer utilities {
+  :is([data-slot="popover-content"], [data-slot="dialog-content"], [data-slot="sheet-content"])
+    :is(
+      [data-slot="input"],
+      [data-slot="input-group"],
+      [data-slot="select-trigger"],
+      [data-slot="textarea"]
+    ) {
+    background-color: var(--secondary);
+  }
+}
+
 /* Couch focus: the focused control inverts. It is the only focus treatment and reads from the sofa.
    Unlayered on purpose so it wins over component rings and hover backgrounds. */
 :is(button, a, [role="tab"], [role="slider"]):is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),

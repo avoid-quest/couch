@@ -26,7 +26,7 @@ export function LiveMetadataFields({
         ] as const
       ).map(([key, label]) => (
         <div key={key} className="grid min-w-0 gap-1.5">
-          <label htmlFor={`${id}-${key}`} className="text-body">
+          <label htmlFor={`${id}-${key}`} className="text-body font-medium">
             {label}
           </label>
           <Input
