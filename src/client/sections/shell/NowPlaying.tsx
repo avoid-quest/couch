@@ -260,12 +260,15 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             event.preventDefault();
             dock.current?.focus();
           }}
-          // One scroll for the whole desk, so a short phone shows every device; Volume and the transport stay at its foot.
-          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-0 [scrollbar-width:none]"
+          // One scroll for the whole desk, so a short phone shows every device; the handle and Close stay at its top,
+          // Volume and the transport at its foot.
+          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-0 pb-0 [scrollbar-width:none]"
         >
-          <SheetHandle />
-          <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
-          <Tools {...parts} close={() => setSheet(false)} />
+          <div className="sticky top-0 z-10 -mx-4 bg-popover/90 px-4 pt-2 pb-2 backdrop-blur-xl">
+            <SheetHandle />
+            <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
+            <Tools {...parts} close={() => setSheet(false)} className="mb-0" />
+          </div>
           <Beside {...parts} onOpen={onOpen} />
           <div className="mt-2 flex shrink-0 flex-col">
             {live ? (
