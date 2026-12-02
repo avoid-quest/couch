@@ -211,8 +211,8 @@ result, a room's lead, Continue's lead) has its main verb with where it plays
 (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
 beside it, and never the press again.
 
-An item's menu draws its groups in one order, a separator between them and no
-group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
+An item's menu draws its groups in one order, a separator between them (space
+alone on a phone's Sheet) and no group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
 on…), **Keep** (Save or Remove from For later, Add {name} to Home… or Show {name}
 on Home), **Go** (Details, at most two Go to {name}, nearest first), **Share**
 (Copy link, or Share… on a phone, and Open in browser) and **This list** (Move up,
