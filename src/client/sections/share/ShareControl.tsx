@@ -70,7 +70,7 @@ export function SharingPill({
       className={cn(
         "flex h-10 max-w-full min-w-0 shrink items-center rounded-md p-0.5 text-sm font-medium",
         none
-          ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]"
+          ? "text-foreground shadow-[inset_0_0_0_1px_var(--foreground)]"
           : "bg-foreground text-background",
         className,
       )}

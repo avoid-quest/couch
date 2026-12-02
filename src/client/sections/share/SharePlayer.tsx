@@ -84,7 +84,8 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
   const shell = { "data-now-playing": "", "data-share-player": "", "data-tv-local-only": "" };
   // Nobody receives it yet: the desk opens whole, on the devices that could.
   const desk = (
-    <DeskPanel className={size === "full" ? "max-h-[60dvh]" : undefined}>
+    // The full view lines the desk up with its title under one hairline, as the full player's notes are.
+    <DeskPanel className={size === "full" ? "max-h-[60dvh] border-t px-0 pt-3" : undefined}>
       {parts.live ? (
         <LiveListeners
           state={state}
@@ -169,9 +170,17 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
         }}
       >
         <div className="drag-region window-controls-inset flex min-h-(--player-target) items-center gap-2">
-          <Button autoFocus variant="secondary" onClick={() => openShareFull(false)}>
+          {/* As the full player's: a plain control on the tone, the chevron alone on a phone. */}
+          <Button
+            autoFocus
+            variant="ghost"
+            className="-ml-2.5 h-(--player-target) gap-1.5 px-2.5 max-sm:w-(--player-target) max-sm:px-0"
+            aria-label="Back to Home"
+            title="Back to Home. It keeps sharing."
+            onClick={() => openShareFull(false)}
+          >
             <ChevronDown aria-hidden="true" />
-            Home
+            <span className="max-sm:sr-only">Home</span>
           </Button>
           <span className="flex-1" />
           {parts.live && <ItemMenu menu={details} title={parts.title} size="icon-lg" />}
@@ -195,8 +204,8 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
         data-size="side"
         aria-label="Sharing"
         className={cn(
-          "now-playing fixed top-3 bottom-3 z-30 flex w-(--side-player-width) flex-col",
-          side === "left" ? "left-3" : "right-3",
+          "now-playing side-player fixed inset-y-0 z-30 flex w-[calc(var(--side-player-width)+1.5rem)] flex-col bg-tone p-3",
+          side === "left" ? "left-0" : "right-0",
         )}
       >
         <div ref={column} className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -326,9 +335,7 @@ function shareParts(
             {title}
           </h2>
         ) : (
-          <h2 className="line-clamp-2 text-[1.25rem] leading-6 font-medium tracking-[-0.015em] [overflow-wrap:anywhere]">
-            {title}
-          </h2>
+          <h2 className="line-clamp-2 text-heading [overflow-wrap:anywhere]">{title}</h2>
         )}
         <p
           className={cn(
@@ -379,7 +386,7 @@ function What({
   if (picture)
     return (
       <span
-        className={cn("relative block aspect-video overflow-hidden rounded-md bg-black", className)}
+        className={cn("relative block aspect-video overflow-hidden rounded-sm bg-black", className)}
       >
         <video
           muted
@@ -392,7 +399,7 @@ function What({
           className="block size-full object-contain"
         />
         {!small && (
-          <span className="absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white">
+          <span className="absolute bottom-2 left-2 rounded-sm bg-black px-2 py-1 text-caption text-foreground">
             What goes out, silent here
           </span>
         )}
@@ -408,7 +415,7 @@ function What({
     return (
       <span
         aria-hidden="true"
-        className={cn("grid aspect-video place-items-center rounded-md bg-black/40", className)}
+        className={cn("grid aspect-video place-items-center rounded-sm bg-black", className)}
       >
         <Icon className="size-5" />
       </span>
@@ -416,7 +423,7 @@ function What({
   return (
     <span
       className={cn(
-        "flex aspect-video flex-col justify-between rounded-md bg-black/35 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
+        "flex aspect-video flex-col justify-between rounded-sm bg-black p-4",
         large && "p-8",
         className,
       )}
