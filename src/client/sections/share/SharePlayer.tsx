@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AudioLines, ChevronDown, Headphones, SlidersVertical, Volume2 } from "lucide-react";
+import { AudioLines, ChevronDown, Headphones, MonitorSpeaker, Volume2 } from "lucide-react";
 import { LiveClock } from "@/components/LiveClock";
 import { titleFit, titleLength } from "@/components/Stage";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
@@ -252,7 +252,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
       title={parts.live ? "Who listens" : "Where it plays"}
       onClick={() => (size === "mini" ? onSize("side") : openShareFull(true))}
     >
-      <SlidersVertical aria-hidden="true" />
+      <MonitorSpeaker aria-hidden="true" />
     </Button>
   );
   return (

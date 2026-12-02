@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { AudioLines, Lock, ScreenShare } from "lucide-react";
+import { AudioLines, ScreenShare } from "lucide-react";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import { Button } from "@/components/ui/button";
@@ -48,34 +48,20 @@ export function whereWords(state: ClientSessionState, playback?: PlaybackSummary
 }
 
 /**
- * The Playbacks the strip shows: every one running, then the private ones, as plates nobody here can open, after
- * those that can be.
+ * The Playbacks the strip shows: every one this device can look at that runs, and the one in view. A private one can't
+ * be opened from here, so its device's row in Where it plays says it, not a locked plate.
  */
-export const stripPlaybacks = (state: ClientSessionState) => {
-  const shown =
-    state.playbacks?.filter(
-      (playback) => playback.id === state.playback || playback.running || playback.private,
-    ) ?? [];
-  return [
-    ...shown.filter((playback) => !playback.private),
-    ...shown.filter((playback) => playback.private),
-  ];
-};
+export const stripPlaybacks = (state: ClientSessionState) =>
+  state.playbacks?.filter(
+    (playback) => !playback.private && (playback.id === state.playback || playback.running),
+  ) ?? [];
 
 /**
- * Every Playback as its picture, at the left of the player's top line while more than one plays: the one in view is
- * ringed, the others half ink; pressing one makes it the one the player shows and changes. A private one is a plate with
- * a lock that can't be pressed, after the others; a share without a picture is its mark (a screen, or sound). Up to
- * three (two beside Identify song), "N playing" follows them.
+ * Every Playback as its picture, at the left of the player's top line while more than one plays, as tabs: the one in
+ * view in full ink and underlined, as the header's tab is, the others half ink. Pressing one makes it the one the player
+ * shows and changes. A share without a picture is its mark (a screen, or sound).
  */
-export function PlaybackStrip({
-  state,
-  crowded = false,
-}: {
-  state: ClientSessionState;
-  /** Its line holds one more tool (Identify song), so the count gives way a picture sooner. */
-  crowded?: boolean;
-}) {
+export function PlaybackStrip({ state }: { state: ClientSessionState }) {
   const { connected } = useSessionGate();
   const { selectPlayback } = useShell();
   const strip = useRef<HTMLDivElement>(null);
@@ -123,32 +109,25 @@ export function PlaybackStrip({
       aria-label={`${playbacks.length} playing`}
       data-cut={cut}
       // However short its line, the one in view shows whole.
-      className="mr-1 flex min-w-[3.25rem] shrink items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="mr-1 flex h-full min-w-[3.25rem] shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {playbacks.map((playback) => {
         const selected = playback.id === state.playback;
-        const label = playback.private
-          ? `Something private, ${whereWords(state, playback)}`
-          : `${playback.title ?? "Playing"}, ${playback.status === "paused" ? "paused, " : ""}${whereWords(state, playback)}`;
+        const label = `${playback.title ?? "Playing"}, ${playback.status === "paused" ? "paused, " : ""}${whereWords(state, playback)}`;
         return (
           <button
             key={playback.id}
             type="button"
             aria-pressed={selected}
-            aria-disabled={playback.private || undefined}
             aria-label={label}
             title={label}
             disabled={!connected}
             onClick={() => {
-              if (!playback.private && !selected) void selectPlayback(playback.id);
+              if (!selected) void selectPlayback(playback.id);
             }}
-            className="shrink-0 rounded-sm p-[0.1875rem] opacity-50 outline-none hover:opacity-85 aria-disabled:cursor-default aria-pressed:opacity-100 aria-pressed:shadow-[inset_0_0_0_0.125rem_var(--foreground)]"
+            className="relative flex h-full shrink-0 items-center rounded-sm px-1 opacity-50 outline-none after:absolute after:inset-x-1 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-transparent hover:opacity-85 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-foreground aria-pressed:opacity-100 aria-pressed:after:bg-foreground"
           >
-            {playback.private ? (
-              <span className={cn(plate, "aspect-square")}>
-                <Lock aria-hidden="true" className="size-3" />
-              </span>
-            ) : playback.liveSourceId && !playback.thumbnail ? (
+            {playback.liveSourceId && !playback.thumbnail ? (
               <span className={cn(plate, "aspect-video")}>
                 {playback.plays === "screen" ? (
                   <ScreenShare aria-hidden="true" className="size-3.5" />
@@ -157,27 +136,22 @@ export function PlaybackStrip({
                 )}
               </span>
             ) : (
+              // Whole, at its own shape: a station's square logo stays square.
               <ProgrammeArt
                 thumbnail={playback.thumbnail}
                 title={playback.title ?? ""}
-                className={cn(inner, "block aspect-video h-[1.625rem] w-auto object-cover")}
+                className="block h-[1.625rem] w-auto max-w-[3.25rem] min-w-[1.625rem] rounded-[0.1875rem] bg-black object-contain"
               />
             )}
           </button>
         );
       })}
-      {playbacks.length < (crowded ? 3 : 4) && (
-        <span className="ml-1.5 shrink-0 text-meta whitespace-nowrap text-subtle-foreground max-sm:hidden">
-          {playbacks.length} playing
-        </span>
-      )}
     </div>
   );
 }
 
-// A strip picture's corner sits inside its ring's, which is the ring's less its inset.
-const inner = "rounded-[calc(var(--radius-sm)-0.1875rem)]";
-const plate = cn(inner, "grid h-[1.625rem] place-items-center bg-(--fill-2) text-muted-foreground");
+const plate =
+  "grid h-[1.625rem] place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
 
 /**
  * Up next, on the room: at least two of its first items when it has them, cut softly where the desk begins; each plays

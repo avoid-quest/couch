@@ -17,7 +17,7 @@ import {
   ChevronDown,
   ScreenShare,
   Settings,
-  SlidersVertical,
+  MonitorSpeaker,
   Volume2,
   X,
 } from "lucide-react";
@@ -193,7 +193,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             onClick={() => setOpen(!open)}
             className="aria-pressed:bg-(--fill-2)"
           >
-            <SlidersVertical aria-hidden="true" />
+            <MonitorSpeaker aria-hidden="true" />
           </Button>
         )}
       </div>
@@ -218,8 +218,8 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
     );
   }
 
-  // The dock: what plays and where, which opens the full player; Play/Pause and Stop; then Where it plays, or a Live
-  // listener's own volume, which raises the desk as a sheet.
+  // The dock: what plays and where, which opens the full player; Play/Pause; then Where it plays, or a Live listener's
+  // own volume, which raises the desk as a sheet (with Next and Stop at its foot).
   return (
     <aside
       {...shell}
@@ -229,7 +229,14 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       {live ? (
         <PlaybackTransport state={state} connected={connected} run={run} quiet />
       ) : (
-        <PlaybackTransport state={state} connected={connected} run={run} quiet next={false} />
+        <PlaybackTransport
+          state={state}
+          connected={connected}
+          run={run}
+          quiet
+          next={false}
+          stop={false}
+        />
       )}
       {(!live || playbackControls(state).leave) && (
         <Button
@@ -240,7 +247,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
           title={live ? "Your volume" : "Where it plays"}
           onClick={() => setSheet(true)}
         >
-          {live ? <Volume2 aria-hidden="true" /> : <SlidersVertical aria-hidden="true" />}
+          {live ? <Volume2 aria-hidden="true" /> : <MonitorSpeaker aria-hidden="true" />}
         </Button>
       )}
       <Sheet open={sheet} onOpenChange={setSheet}>
@@ -293,8 +300,8 @@ type Parts = {
 };
 
 /**
- * The side player's column, on the room. The picture keeps the top and the desk the foot; between them Up next (or a
- * station's notes) takes what is spare. When the devices or Up next would be squeezed, the picture steps beside its
+ * The side player's column, on the room. The tools keep the top and the desk the foot; between them the picture, its
+ * title and Up next (or a station's notes), with what is spare around them. When the devices or Up next would be squeezed, the picture steps beside its
  * title; opening the list hides Up next.
  */
 function SideColumn({
@@ -317,15 +324,19 @@ function SideColumn({
   const [ratio, setRatio] = useState(0);
   const shape = { ratio, onRatio: setRatio };
   const small = useCrowded(column, `${state.playback}:${open}:${entry.id}:${ratio}`);
-  const [identify, setIdentify] = useState<HTMLDivElement | null>(null);
   return (
-    <div ref={column} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      ref={column}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden [container-type:inline-size]"
+    >
       <Tools
         {...parts}
-        identify={isRadio(entry) ? setIdentify : undefined}
         minimise={() => resize("mini")}
         className={side === "left" ? "window-controls-inset" : undefined}
       />
+      {/* Spare room stands around what plays, a little more under it than over it, rather than as one empty band above
+        the desk. */}
+      <span className="min-h-0 flex-[2]" />
       {small ? (
         <Beside {...parts} {...shape} onOpen={onOpen} />
       ) : (
@@ -333,9 +344,9 @@ function SideColumn({
       )}
       {/* Up next or the notes keep their least room, so the picture steps beside its title before they are cut. */}
       <div hidden={open} className="contents">
-        <Middle {...parts} identify={identify} />
+        <Middle {...parts} />
       </div>
-      <span className="min-h-2 flex-1" />
+      <span className="min-h-2 flex-[3]" />
       {children}
     </div>
   );
@@ -384,6 +395,18 @@ export function useCrowded(column: React.RefObject<HTMLDivElement | null>, key: 
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
+  // The desk settles on its own (a device joins, a row's state goes): measured whole again as it gets shorter.
+  useEffect(() => {
+    const desk = column.current?.querySelector<HTMLElement>(".desk");
+    if (!desk) return;
+    let tall = desk.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (desk.offsetHeight < tall - 1) setSize(`${windowSize()}:${desk.offsetHeight}`);
+      tall = desk.offsetHeight;
+    });
+    observer.observe(desk);
+    return () => observer.disconnect();
+  }, [column]);
   return small;
 }
 const windowSize = () => `${window.innerWidth}x${window.innerHeight}`;
@@ -398,17 +421,15 @@ function squeezed(rows: HTMLElement) {
   return whole.length < Math.min(4, devices.length);
 }
 
-/** The top line: every Playback's picture, then Identify song (a station), the item's "…", the gear, Minimise or Close. */
+/** The top line: every Playback's picture, then the item's "…", the gear, Minimise or Close. */
 function Tools({
   state,
   connected,
   run,
-  identify,
   minimise,
   close,
   className,
 }: Parts & {
-  identify?: (element: HTMLDivElement | null) => void;
   minimise?: () => void;
   close?: () => void;
   className?: string;
@@ -419,9 +440,8 @@ function Tools({
       data-nav-row
       className={cn("drag-region mb-2 flex h-10 shrink-0 items-center gap-0.5", className)}
     >
-      <PlaybackStrip state={state} crowded={!!identify} />
+      <PlaybackStrip state={state} />
       <span className="flex-1" />
-      {identify && <div ref={identify} className="contents" />}
       {!live && (
         <>
           <PlayingMenu
@@ -490,41 +510,58 @@ function Context({ state, entry }: Parts) {
 type Shape = { ratio?: number; onRatio?: (ratio: number) => void };
 type Opens = Shape & { onOpen: () => void };
 
-/** The picture whole, the column's width, standing in the room with its title under it; it opens the full player. */
+/**
+ * The picture whole, the column's width, standing in the room with its title under it. Both open the full player (the
+ * picture is the one stop for keys), so the column has one press; the links under the title go to where it belongs.
+ */
 function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
-  const { title } = parts;
+  const { title, state, entry, thumbnail } = parts;
+  // Its shape as the picture will stand: a video's 16:9, else the artwork's, no taller than it is wide.
+  const shape = showsVideo(state, entry)
+    ? 16 / 9
+    : entry.liveSourceId && !thumbnail
+      ? 16 / 9
+      : Math.max(1, ratio || (isRadio(entry) ? 1 : 16 / 9));
   return (
-    <>
-      <button
-        type="button"
-        data-player-last
-        aria-label={`Open player: ${title}`}
-        onClick={onOpen}
-        className="group/open relative block shrink-0 rounded-md outline-none"
+    <div className="group/open contents">
+      {/* The picture's stage: as tall as the picture at the column's width, giving way (before Up next is cut to its
+        least) down to a small picture, which then steps beside its title. The picture keeps its shape inside it. */}
+      <div
+        style={{ "--shape": shape, flexBasis: `calc(100cqw / ${shape})` } as CSSProperties}
+        className="flex min-h-[8.5rem] shrink grow-0 items-end justify-center [container-type:size]"
       >
-        <Picture
-          {...parts}
-          ratio={ratio}
-          onRatio={onRatio}
-          className="w-full rounded-md shadow-[0_1.25rem_2.75rem_-1rem_rgb(0_0_0/80%)] group-focus-visible/open:outline-3 group-focus-visible/open:-outline-offset-3 group-focus-visible/open:outline-foreground"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/open:opacity-100"
+        <button
+          type="button"
+          data-player-last
+          aria-label={`Open player: ${title}`}
+          onClick={onOpen}
+          className="group/picture relative block shrink-0 rounded-md outline-none"
         >
-          Open player
-        </span>
-      </button>
+          <Picture
+            {...parts}
+            ratio={ratio}
+            onRatio={onRatio}
+            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-md shadow-[0_1.25rem_2.75rem_-1rem_rgb(0_0_0/80%)] group-focus-visible/picture:outline-3 group-focus-visible/picture:-outline-offset-3 group-focus-visible/picture:outline-foreground"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
+          >
+            Open player
+          </span>
+        </button>
+      </div>
       <div className="shrink-0 px-3.5 pt-4">
         <h2
           title={title}
-          className="line-clamp-2 font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em]"
+          onClick={onOpen}
+          className="line-clamp-2 cursor-pointer font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em] text-pretty"
         >
           {title}
         </h2>
         <Context {...parts} />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -532,7 +569,7 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
 function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
   const { title, entry } = parts;
   return (
-    <div className="flex shrink-0 items-center gap-3.5 py-1 pr-2 pl-1">
+    <div className="group/open flex shrink-0 items-center gap-3.5 py-1 pr-2 pl-1">
       <button
         type="button"
         data-player-last
@@ -554,8 +591,9 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
       <div className="grid min-w-0 flex-1">
         <h2
           title={title}
+          onClick={onOpen}
           className={cn(
-            "font-heading text-[1.0625rem] leading-[1.375rem] font-semibold",
+            "cursor-pointer font-heading text-[1.0625rem] leading-[1.375rem] font-semibold",
             isRadio(entry) ? "line-clamp-3" : "line-clamp-2",
           )}
         >
@@ -571,19 +609,13 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
  * Between the title and the desk: a station's notes (and under them, compactly, what Next would play where something
  * waits in Up next), how a share behaves, or Up next.
  */
-function Middle({ identify, ...parts }: Parts & { identify: HTMLElement | null }) {
+function Middle(parts: Parts) {
   const { state, connected, run, entry } = parts;
   const programme = useStationShow();
   if (isRadio(entry))
     return (
       <>
-        <StationNotes
-          state={state}
-          connected={connected}
-          station={entry}
-          show={programme}
-          identify={identify}
-        />
+        <StationNotes state={state} connected={connected} station={entry} show={programme} />
         <UpNext state={state} connected={connected} run={run} compact />
       </>
     );
@@ -637,6 +669,22 @@ function ListenersLine({ state }: { state: ClientSessionState }) {
   );
 }
 
+/** Whether the picture is the video itself: once it plays here, with a picture. Until it plays, and once it fails, the
+ * artwork stands where the video would be black. */
+function showsVideo(state: ClientSessionState, entry: QueueEntry) {
+  const playback = state.playbacks?.find((item) => item.id === state.playback);
+  const { player } = state;
+  const started =
+    ["playing", "paused"].includes(player.status) ||
+    (player.status === "loading" && !!player.buffering);
+  return (
+    started &&
+    showsPicture(state) &&
+    !playback?.hostOnly &&
+    !isAudioOnly(playback, entry, player.tracks)
+  );
+}
+
 /**
  * The picture: the video itself while it shows on this device (renderInto moves the one video element here and back),
  * else the artwork; a shared sound's plate, with Live audio's clock set large, where there is no artwork.
@@ -653,15 +701,7 @@ function Picture({
 }: Parts & Shape & { small?: boolean; className: string }) {
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   const { player } = state;
-  // Until it plays, and once it fails, the artwork stands where the video would be black.
-  const started =
-    ["playing", "paused"].includes(player.status) ||
-    (player.status === "loading" && !!player.buffering);
-  const video =
-    started &&
-    showsPicture(state) &&
-    !playback?.hostOnly &&
-    !isAudioOnly(playback, entry, player.tracks);
+  const video = showsVideo(state, entry);
   const into = useCallback(
     (element: HTMLSpanElement | null) => (video ? renderInto(element) : undefined),
     [video],

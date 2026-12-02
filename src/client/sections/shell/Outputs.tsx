@@ -1,5 +1,5 @@
 import { useContext, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { SlidersVertical } from "lucide-react";
+import { MonitorSpeaker } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -62,7 +62,7 @@ export function WhereItPlays({
     >
       {children ?? (
         <>
-          <SlidersVertical aria-hidden="true" />
+          <MonitorSpeaker aria-hidden="true" />
           {label}
         </>
       )}
