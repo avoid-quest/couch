@@ -41,7 +41,7 @@ async function requestPairing(origin: string, code: string, name: string, hostNa
   return { origin, token: result.token, installationId: result.installationId };
 }
 
-const slot = "h-14 min-w-0 w-auto flex-1 text-2xl font-medium tabular-nums";
+const slot = "h-14 min-w-0 w-auto flex-1 text-2xl font-normal";
 
 // The shell remounts per connection, so a pairing that outlives its form never applies.
 export function PairForm() {

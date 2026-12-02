@@ -95,7 +95,7 @@ export function Onboarding({
   );
 }
 
-/** Where a sequence stands: one short capsule per step, lit up to the current one. */
+/** Where a sequence stands: one short line per step, in ink up to the current one. */
 function Steps({ current, total }: { current: number; total: number }) {
   return (
     <div
@@ -109,10 +109,7 @@ function Steps({ current, total }: { current: number; total: number }) {
       {Array.from({ length: total }, (_, index) => (
         <span
           key={index}
-          className={cn(
-            "h-1 w-8 rounded-full",
-            index < current ? "bg-foreground" : "bg-foreground/20",
-          )}
+          className={cn("h-0.5 w-8", index < current ? "bg-foreground" : "bg-foreground/20")}
         />
       ))}
     </div>

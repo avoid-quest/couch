@@ -20,8 +20,10 @@ const buttonVariants = cva(
         // A text or icon button: quiet at rest, ink on the fill under a pointer.
         ghost:
           "text-muted-foreground hover:bg-secondary hover:text-foreground active:text-foreground/70 aria-expanded:text-foreground",
+        // A confirmation's verb that can't be undone (Forget, Remove): the quiet button, so nothing invites it and Cancel,
+        // focused as the dialog opens, is the one thing inverted. Red is only a problem's icon; its words say what it does.
         destructive:
-          "bg-destructive/15 text-destructive hover:bg-destructive/25 active:bg-destructive/15",
+          "bg-transparent text-foreground shadow-[inset_0_0_0_1px] shadow-input hover:bg-secondary active:bg-transparent",
         // Words in a sentence: a small corner, so focus inverts them as a soft rectangle. Quiet at rest, ink under a
         // pointer, never underlined.
         link: "rounded-sm text-muted-foreground hover:text-foreground",

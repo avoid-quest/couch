@@ -76,7 +76,7 @@ export function PairingDialog({
               </p>
               <a
                 data-text-link
-                className="w-fit break-all underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground"
+                className="w-fit break-all underline-offset-4 hover:underline"
                 href={url}
                 target="_blank"
                 rel="noreferrer"
@@ -105,7 +105,7 @@ export function PairingDialog({
                         <li key={address}>
                           <a
                             data-text-link
-                            className="break-all underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground"
+                            className="break-all underline-offset-4 hover:underline"
                             href={address}
                             target="_blank"
                             rel="noreferrer"
