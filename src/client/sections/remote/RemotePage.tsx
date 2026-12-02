@@ -13,6 +13,7 @@ import { hasUpNext } from "@/sections/now/QueuePanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -110,7 +111,7 @@ export function RemotePage() {
     );
   // Laid out like the remote it stands in for: the TV, the pad, what plays, then text.
   return (
-    <div data-remote-page className="mx-auto grid w-full max-w-sm gap-8">
+    <div data-remote-page className="mx-auto grid w-full max-w-sm grid-cols-[minmax(0,1fr)] gap-5">
       {/* The current tab names the page, as Home's does. */}
       <PageHeader title="Remote" hidden />
       <div className="grid gap-1">
@@ -123,7 +124,7 @@ export function RemotePage() {
             }}
             disabled={!connected}
           >
-            <SelectTrigger aria-label="TV to control" className="min-h-11 w-full">
+            <SelectTrigger aria-label="TV to control" className="w-full">
               <SelectValue placeholder="Choose a TV" />
             </SelectTrigger>
             <SelectContent>
@@ -131,7 +132,6 @@ export function RemotePage() {
                 <SelectItem
                   key={tv.id}
                   value={tv.id}
-                  className="min-h-11"
                   disabled={!tv.online || !(tv.sharing?.audio || tv.sharing?.video)}
                 >
                   {tv.name}
@@ -171,10 +171,10 @@ export function RemotePage() {
             onNavigate={(key) => send({ type: "navigate", deviceId: target.id, key })}
           />
           <section
-            className="grid gap-4 [&_[data-slot=slider]]:min-h-11"
+            className="grid grid-cols-[minmax(0,1fr)] gap-3"
             aria-label={`Playback on ${target.name}`}
           >
-            <div className="flex min-h-11 items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2
                   className={cn(
@@ -199,10 +199,10 @@ export function RemotePage() {
                   <p className="text-sm text-muted-foreground">{status.label}</p>
                 )}
               </div>
-              {ready && hasUpNext(state) && (
+              {current && hasUpNext(state) && (
                 <Button
                   variant="ghost"
-                  className="-mr-2.5 min-h-11"
+                  className="-mr-2.5"
                   onClick={() => shell.openPlayer("queue", targetId)}
                 >
                   Up next
@@ -309,7 +309,7 @@ function RemoteText({
       <label htmlFor="remote-text" className="text-body font-medium">
         {field ? `Type in ${field.label}` : "Type on TV"}
       </label>
-      <InputGroup className="min-h-11">
+      <InputGroup>
         <InputGroupInput
           id="remote-text"
           value={draft}
@@ -328,42 +328,43 @@ function RemoteText({
           }}
           autoComplete="off"
         />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            className="min-h-11 min-w-11"
-            disabled={disabled}
-            onClick={() => void submit(false)}
-          >
+        <InputGroupAddon align="inline-end" className="gap-0.5">
+          {draft && (
+            // Clears the field here and on the TV.
+            <InputGroupButton
+              size="icon-sm"
+              className="touch:size-11"
+              aria-label="Clear"
+              title="Clear"
+              disabled={disabled}
+              onClick={() => void submit(false, "")}
+            >
+              <X aria-hidden="true" />
+            </InputGroupButton>
+          )}
+          <InputGroupButton disabled={disabled} onClick={() => void submit(false)}>
             Send
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      <div className="flex gap-2">
-        <Button
-          variant="ghost"
-          className="min-h-11"
-          disabled={disabled || !draft}
-          onClick={() => void submit(false, "")}
-        >
-          Clear
-        </Button>
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-caption text-muted-foreground" role="status">
+          {!field
+            ? "Select a field on the TV first. Search and Device name accept text."
+            : field.kind === "device-name"
+              ? "Send replaces the name. Choose Save on the TV or Enter on TV to save it."
+              : "Send replaces the field. Enter on TV searches or opens the link."}
+          {field && sent && " Sent."}
+        </p>
         <Button
           variant="secondary"
-          className="min-h-11"
+          className="shrink-0"
           disabled={disabled || !field?.submit}
           onClick={() => void submit(true)}
         >
           Enter on TV
         </Button>
       </div>
-      <p className="text-meta text-muted-foreground" role="status">
-        {!field
-          ? "Select a field on the TV first. Search and Device name accept text."
-          : field.kind === "device-name"
-            ? "Send replaces the name. Choose Save on the TV or Enter on TV to save it."
-            : "Send replaces the field. Enter on TV searches or opens the link."}
-        {field && sent && " Sent."}
-      </p>
     </section>
   );
 }

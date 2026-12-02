@@ -88,7 +88,7 @@ export function RemotePad({
       aria-label={`TV ${label}`}
       disabled={!connected}
       onClick={() => navigate(key)}
-      className="h-11 text-body active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
+      className="text-body active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
       {label}
@@ -97,7 +97,7 @@ export function RemotePad({
   return (
     // A held Enter clicks a button again on each repeat; one physical press is one press on the TV.
     <div
-      className="mx-auto grid w-full max-w-72 gap-6"
+      className="mx-auto grid w-full max-w-72 gap-4"
       onKeyDown={(event) => {
         if (event.repeat && event.key === "Enter") event.preventDefault();
       }}
@@ -107,7 +107,9 @@ export function RemotePad({
         aria-label="TV directions"
         tabIndex={0}
         onKeyDown={keydown}
-        className="relative aspect-square overflow-hidden rounded-full border"
+        title="Arrow keys work on the pad."
+        // Sized by the window's height too, so the whole Remote fits a short window.
+        className="relative mx-auto aspect-square w-full max-w-[min(18rem,28dvh)] overflow-hidden rounded-full border"
       >
         {arrow("up", <ChevronUp aria-hidden="true" />)}
         {arrow("right", <ChevronRight aria-hidden="true" />)}
@@ -138,14 +140,11 @@ export function RemotePad({
           OK
         </Button>
       </section>
-      <div className="-mt-2 grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {button("back", "Back", <ArrowLeft aria-hidden="true" />)}
         {button("home", "Home", <House aria-hidden="true" />)}
         {button("info", "Info", <Info aria-hidden="true" />)}
       </div>
-      <p className="-mt-4 text-center text-caption text-subtle-foreground touch:hidden">
-        Arrow keys work on the pad.
-      </p>
     </div>
   );
 }
