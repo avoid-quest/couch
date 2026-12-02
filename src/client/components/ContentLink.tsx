@@ -2,7 +2,10 @@ import type { ComponentProps } from "react";
 import { detailHref, useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 
-/** Internal content navigation with the same Back/focus behavior as Details. */
+/**
+ * Internal content navigation with the same Back/focus behavior as Details. Never underlined: it keeps its line's ink
+ * (a source's name is quiet) and comes up to ink under a pointer; focus inverts it (index.css).
+ */
 export function ContentLink({
   href,
   className,
@@ -15,10 +18,7 @@ export function ContentLink({
       data-text-link
       {...props}
       href={detailHref(href)}
-      className={cn(
-        "rounded-sm underline decoration-foreground/30 underline-offset-4 hover:text-foreground hover:decoration-foreground",
-        className,
-      )}
+      className={cn("rounded-sm hover:text-foreground", className)}
       onClick={(event) => {
         onClick?.(event);
         if (

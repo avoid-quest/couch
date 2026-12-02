@@ -57,7 +57,7 @@ export function SavedEmpty({
         )}
         {title && (
           <EmptyTitle>
-            <h2 className="font-heading text-title font-semibold">{title}</h2>
+            <h2 className="text-title font-medium">{title}</h2>
           </EmptyTitle>
         )}
         <EmptyDescription className="text-body text-pretty">{children}</EmptyDescription>

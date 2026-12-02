@@ -76,9 +76,7 @@ export function FollowTarget({
         </span>
       )}
       <span className="grid min-w-0">
-        <span className="font-heading text-base font-semibold break-words">
-          Add {title} to Home
-        </span>
+        <span className="text-base font-medium break-words">Add {title} to Home</span>
         <span className="text-meta font-normal text-muted-foreground">On {source}</span>
       </span>
     </span>

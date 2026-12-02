@@ -3,7 +3,6 @@ import { ChevronLeft } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { providerPageQuery } from "@/api/providers";
 import { majorityShape, providerItemShape } from "@/art-shape";
-import { useRoomLead } from "@/components/AmbientLight";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -72,12 +71,6 @@ export const sourceScope = (provider: ProviderId): SearchScope | null =>
 export function scopeRoom(scope: SearchScope) {
   const provider = roomSources.find((provider) => providerNames[provider] === scope.source);
   return provider && collectionLocation({ provider, url: "" });
-}
-
-/** The room is lit by its lead's picture while nothing plays, as search's results are by the top one (RoomLight.tsx). */
-export function RoomLight({ thumbnail }: { thumbnail?: string }) {
-  useRoomLead(thumbnail);
-  return null;
 }
 
 /** A room's top: where it is (Home, the source, the section), its name set large, a count and its verbs. */
@@ -467,7 +460,7 @@ export function RoomLead({
     >
       <div className="grid min-w-0 content-center justify-items-start gap-3 max-md:order-2">
         {kicker && <p className="text-meta text-muted-foreground">{kicker}</p>}
-        <h2 className="text-page font-semibold text-balance break-words">{item.title}</h2>
+        <h2 className="text-page font-normal text-balance break-words">{item.title}</h2>
         {item.description && (
           <p className="line-clamp-2 max-w-prose text-body text-muted-foreground">
             {item.description}
@@ -539,7 +532,7 @@ export function RoomLead({
         <div
           aria-hidden="true"
           onClick={press}
-          className="aspect-video w-full max-w-[20rem] cursor-pointer justify-self-end overflow-hidden rounded-md shadow-(--object-shadow) max-md:order-1 max-md:justify-self-stretch max-md:max-w-none"
+          className="aspect-video w-full max-w-[20rem] cursor-pointer justify-self-end overflow-hidden rounded-sm max-md:order-1 max-md:justify-self-stretch max-md:max-w-none"
         >
           <MediaArtwork
             thumbnail={item.thumbnail}

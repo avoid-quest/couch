@@ -155,7 +155,7 @@ const plate =
   "grid h-[1.625rem] place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
 
 /**
- * Up next, on the room: at least two of its first items when it has them, and only whole rows, so where the desk
+ * Up next, on the player's tone: at least two of its first items when it has them, and only whole rows, so where the desk
  * begins nothing is sliced; each plays at once. Its heading opens the whole list beside the player (or, with `onOpen`, in the full player's own place for
  * it), and its "…" holds the list's own verbs.
  */
@@ -218,7 +218,7 @@ export function UpNext({
         {onOpen ? (
           <Button
             variant="ghost"
-            className="-ml-2 h-7 px-2 text-meta font-semibold text-muted-foreground"
+            className="-ml-2 h-7 px-2 text-meta font-medium text-muted-foreground"
             onClick={onOpen}
           >
             Up next
@@ -278,7 +278,7 @@ function UpNextPanel({ state, connected, run }: Props) {
           ref={trigger}
           data-panel="queue"
           variant="ghost"
-          className="-ml-2 h-7 px-2 text-meta font-semibold text-muted-foreground"
+          className="-ml-2 h-7 px-2 text-meta font-medium text-muted-foreground"
         >
           Up next
         </Button>

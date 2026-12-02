@@ -142,7 +142,7 @@ export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }
   );
 }
 
-/** The desk's glass: where it plays above, the deck at its foot (Desk.tsx, Deck). */
+/** The desk: where it plays above, the deck at its foot (Desk.tsx, Deck), on the player's tone. */
 export function DeskPanel({
   className,
   children,
@@ -155,10 +155,7 @@ export function DeskPanel({
   return (
     <section
       aria-label={label}
-      className={cn(
-        "desk lit-panel relative flex min-h-0 shrink flex-col px-3.5 pt-1.5 pb-2",
-        className,
-      )}
+      className={cn("desk relative flex min-h-0 shrink flex-col px-3.5 pt-1.5 pb-2", className)}
     >
       {children}
     </section>

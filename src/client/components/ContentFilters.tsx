@@ -20,7 +20,8 @@ export function FilterBar({ label, ...props }: { label: string } & ComponentProp
 }
 
 /**
- * A few choices, underlined as the header's sections are, so selection never fills what focus inverts. On a phone
+ * A few choices, words as the header's sections are: the chosen one ink, the rest quiet, so selection never fills
+ * what focus inverts. On a phone
  * they stay one line that scrolls sideways.
  */
 export function FilterChoice<T extends string>({
@@ -54,7 +55,7 @@ export function FilterChoice<T extends string>({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="shrink-0 rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+          className="shrink-0 px-2 font-normal text-muted-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
         >
           {option.label}
         </ToggleGroupItem>

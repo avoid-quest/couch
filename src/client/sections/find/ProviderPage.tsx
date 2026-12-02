@@ -257,7 +257,7 @@ function CollectionPage({
     ) : (
       <SourceProblems summaries={summary ? [[providerNames[provider], summary]] : []} whole />
     );
-  // A source's own front page and its sections are rooms (docs/design.md, Room), as is a list it files by letter; one
+  // A source's own front page and its sections are rooms (docs/design.md, Rooms), as is a list it files by letter; one
   // of a section's lists (its #block=) is a list.
   const raiplayRoom =
     provider === "raiplay" &&
@@ -373,7 +373,7 @@ function CollectionPage({
       {!collection.single && !emptyRoot && (
         <>
           {sets.length > 0 && (
-            <h2 className="text-heading font-semibold">All of {collection.title}'s lists</h2>
+            <h2 className="text-heading font-medium">All of {collection.title}'s lists</h2>
           )}
           {/* Filter waits for more than a glance holds: one season or eight tracks need none. */}
           {/* A room has no second search field: the header's, narrowed to the source, searches it. */}
@@ -442,7 +442,7 @@ function CollectionPage({
           {category ? (
             <section aria-labelledby="on-now" className="grid gap-3">
               <div className="flex items-baseline gap-3">
-                <h2 id="on-now" className="text-heading font-semibold">
+                <h2 id="on-now" className="text-heading font-medium">
                   On now
                 </h2>
                 {!cold && (

@@ -133,7 +133,7 @@ export function DeskRow({ row, busy, sole, audioOnly, others, open, onOpen }: De
             aria-label={`Move here: ${device.name}`}
             disabled={!connected}
             onClick={moveHere}
-            className="desk-row-move mr-1 h-7 px-3 text-meta font-semibold"
+            className="desk-row-move mr-1 h-7 px-3 text-meta font-medium"
           >
             Move here
           </Button>
@@ -250,7 +250,7 @@ function Details({
       className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
     >
       {device.name.length > 24 && (
-        <p className="font-semibold text-foreground [overflow-wrap:anywhere]">{device.name}</p>
+        <p className="font-medium text-foreground [overflow-wrap:anywhere]">{device.name}</p>
       )}
       {row.failed && <p>{row.status}. It keeps its place and tries again.</p>}
       {why && <p>{why}</p>}
@@ -370,7 +370,7 @@ export function GuestRow({
           className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
         >
           {row.device.name.length > 24 && (
-            <p className="font-semibold text-foreground [overflow-wrap:anywhere]">
+            <p className="font-medium text-foreground [overflow-wrap:anywhere]">
               {row.device.name}
             </p>
           )}

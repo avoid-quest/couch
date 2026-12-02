@@ -76,7 +76,6 @@ import { formatDuration } from "@/time-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlayingState, SaveToggle, verbRow } from "@/components/DetailHeader";
 import { StageTitle } from "@/components/Stage";
-import { useRoomLead } from "@/components/AmbientLight";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 import {
   hitContext,
@@ -133,15 +132,6 @@ const fluidTile = {
 } as const satisfies Record<ArtShape, string>;
 
 /**
- * Search's ground (docs/design.md, Room): while nothing plays, the top or focused item's artwork lights the room
- * (RoomLight.tsx), neutral without one.
- */
-export function SearchRoom({ thumbnail }: { thumbnail?: string }) {
-  useRoomLead(thumbnail);
-  return null;
-}
-
-/**
  * On the TV the page's first verb (the hero's Play, a list's Play all) takes the focus once it shows and can be pressed,
  * unless the person already pressed something since what it shows (`shows`: the search, the link) began, or came Back
  * to it (the control they left from takes the focus again: useDetailNavigation).
@@ -181,7 +171,7 @@ function SearchTitle({ title }: { title: string }) {
 }
 
 /**
- * The results of the header's search (`searchState`, the route's), on the room: the kinds it found,
+ * The results of the header's search (`searchState`, the route's),: the kinds it found,
  * the closest match as a hero, then a shelf per source in the order they answered, so a late source never moves what is
  * above it; one source fills the page as a grid. Sources that didn't answer close the page in one quiet line. Or a
  * pasted link.
@@ -253,12 +243,11 @@ export function SearchPanel(props: Props) {
   const relevant = scoped.filter(close);
   const loose = scoped.filter((hit) => !close(hit));
   // The closest match leads and holds still for the query and kind, so nothing moves under the focus while browsing.
-  // The room takes the colour of the focused item, else the top one's; once a hit has the focus, the top one holds.
+  // Once a hit has the focus, the top one holds.
   const [focused, setFocused] = useState<{ key: string; id: string } | null>(null);
   const lit = focused?.key === resultsKey ? focused.id : null;
   const waiting = quickSources.some((source) => inScope(source) && pending(source));
   const top = useTopHit(`${resultsKey}:${kind ?? "all"}`, relevant, query, waiting, !!lit);
-  const litHit = relevant.find((hit) => hit.id === lit) ?? top;
   // The focus freezes the hero, so it waits for the quick sources a stronger match could still come from.
   useFirstVerb(panel, !!top && !top.primary.disabled && !waiting, resultsKey);
   const [expanded, setExpanded] = useState<{ key: string; sources: string[] }>({
@@ -340,7 +329,6 @@ export function SearchPanel(props: Props) {
     >
       {!url && (
         <>
-          <SearchRoom thumbnail={litHit?.thumbnail} />
           {/* The header's field already shows the query: the page's heading is for screen readers. */}
           <h1 tabIndex={-1} className="sr-only outline-none">
             {query}
@@ -551,7 +539,7 @@ const hitRelated = (
 });
 
 /**
- * The closest match as a hero on the room: its artwork standing as an object, its title, one meta line and its links,
+ * The closest match as a hero: its artwork whole, its title, one meta line and its links,
  * then its main verb with where it plays (focused first, on the TV too), Save and its menu. On a phone the artwork sits beside the title, so
  * the first screen holds the shelves too.
  */
@@ -589,11 +577,11 @@ export function TopResult({ hit }: { hit: SearchHit }) {
       aria-label={hit.title}
       className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 md:grid-rows-[1fr_auto] md:gap-x-8 md:gap-y-3"
     >
-      {/* Its shape's frame at a set height, as Details draws it, standing in the room with its shadow. */}
+      {/* Its shape's frame at a set height, as Details draws it,  */}
       <div
         aria-hidden="true"
         className={cn(
-          "relative h-24 max-w-[36vw] overflow-hidden rounded-sm shadow-(--object-shadow) md:row-span-2 md:h-56 md:max-w-[40vw]",
+          "relative h-24 max-w-[36vw] overflow-hidden rounded-sm md:row-span-2 md:h-56 md:max-w-[40vw]",
           artAspect[shapeOf(hit)],
           shapeOf(hit) === "round" && "rounded-full",
         )}
@@ -609,14 +597,8 @@ export function TopResult({ hit }: { hit: SearchHit }) {
         {!play && <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />}
       </div>
       <div className="grid min-w-0 gap-1 md:self-end">
-        <h2 className="break-words text-xl leading-tight font-semibold tracking-tight md:text-4xl md:leading-[1.02] md:tracking-[-.03em]">
-          {main.href ? (
-            <ContentLink href={main.href} className="no-underline hover:underline">
-              {hit.title}
-            </ContentLink>
-          ) : (
-            hit.title
-          )}
+        <h2 className="break-words text-xl leading-tight font-normal tracking-tight md:text-4xl md:leading-[1.02] md:tracking-[-.03em]">
+          {main.href ? <ContentLink href={main.href}>{hit.title}</ContentLink> : hit.title}
         </h2>
         {meta && <p className="text-sm text-muted-foreground break-words tabular-nums">{meta}</p>}
         <MediaContext {...hitRelated(hit)} />
@@ -1006,7 +988,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
 }
 
 /**
- * A pasted list (a set, an album, a show, a station's style page) as its own page on the room: its title set large, what
+ * A pasted list (a set, an album, a show, a station's style page) as its own page: its title set large, what
  * it holds, then Play all with where it plays (focused first), Save and its "…" (Play next, Queue all, Play on…, Open,
  * Copy link); then its items, a shelf per show when a radio list gathers several, else as rows.
  */
@@ -1026,7 +1008,6 @@ function PastedList({
   const { on } = usePlayOn();
   const page = summary?.page;
   const hits = (summary?.hits ?? []).map(pressPlays);
-  const [lit, setLit] = useState<string | null>(null);
   const title = list.title ?? page?.title ?? new URL(url).hostname;
   // A radio list of several shows (a station's style page) shelves each show's episodes.
   const shows =
@@ -1092,21 +1073,7 @@ function PastedList({
   const root = useRef<HTMLElement>(null);
   useFirstVerb(root, !disabled && props.canPlay, url);
   return (
-    <section
-      ref={root}
-      aria-label={title}
-      className="space-y-8"
-      onFocusCapture={(event) => {
-        const id = (event.target as HTMLElement).closest<HTMLElement>("[data-hit-id]")?.dataset
-          .hitId;
-        if (id) setLit(id);
-      }}
-    >
-      <SearchRoom
-        thumbnail={
-          hits.find((hit) => hit.id === lit)?.thumbnail ?? page?.thumbnail ?? hits[0]?.thumbnail
-        }
-      />
+    <section ref={root} aria-label={title} className="space-y-8">
       <div className="grid gap-4">
         <SearchTitle title={title} />
         {meta && <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>}

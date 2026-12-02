@@ -127,7 +127,7 @@ export function TvRest({ playing }: { playing: boolean }) {
     >
       <div className="grid justify-items-center gap-6">
         <CouchMark connected={connected} className="size-14" />
-        <DigitalClock className="font-display text-[6rem] leading-none font-bold tracking-[-0.03em] text-foreground normal-nums" />
+        <DigitalClock className="text-[6rem] leading-none font-normal tracking-[-0.03em] text-foreground normal-nums" />
         <span className="text-title text-muted-foreground">{name}</span>
       </div>
     </section>,

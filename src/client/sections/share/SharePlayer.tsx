@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AudioLines, ChevronDown, Headphones, MonitorSpeaker, Volume2 } from "lucide-react";
 import { LiveClock } from "@/components/LiveClock";
-import { titleFit, titleLength } from "@/components/Stage";
+import { titleLength } from "@/components/Stage";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -160,7 +160,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={`Sharing ${parts.title}`}
-        className="share-full now-playing room-ground fixed inset-0 z-40 flex flex-col overflow-y-auto px-(--gutter) pt-3 pb-3"
+        className="share-full now-playing bg-tone fixed inset-0 z-40 flex flex-col overflow-y-auto px-(--gutter) pt-3 pb-3"
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.defaultPrevented) return;
           event.preventDefault();
@@ -208,7 +208,7 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
               aria-label={`Open player: ${parts.title}`}
               onClick={() => openShareFull(true)}
               className={cn(
-                "group/open block shrink-0 rounded-lg text-left outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foreground",
+                "group/open block shrink-0 rounded-md text-left outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foreground",
                 crowded ? "w-26" : "w-full",
               )}
             >
@@ -235,11 +235,11 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
       data-player-last={size === "dock" ? "" : undefined}
       aria-label={`${size === "mini" ? "Show player" : "Open player"}: ${parts.title}`}
       onClick={() => (size === "mini" ? onSize("side") : openShareFull(true))}
-      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill)"
+      className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md pr-2.5 pl-1 text-left outline-none hover:bg-(--fill)"
     >
       <What sharing={sharing} live={parts.live} small className="h-9 shrink-0" />
       <span className="grid min-w-0">
-        <span className="truncate text-sm font-semibold">{parts.title}</span>
+        <span className="truncate text-sm font-medium">{parts.title}</span>
         <span className="truncate text-caption text-subtle-foreground">{parts.summary}</span>
       </span>
     </button>
@@ -261,10 +261,13 @@ export function SharePlayer({ state, size, side, onSize }: Props) {
       data-size={size}
       aria-label="Sharing"
       className={cn(
-        "now-playing desk lit-panel relative flex h-14 items-center gap-0.5 rounded-xl px-2",
+        "now-playing desk relative flex h-14 items-center gap-0.5 bg-tone px-2",
         size === "mini"
-          ? cn("mb-3 w-[min(30rem,calc(100vw-1.5rem))]", side === "left" ? "ml-3" : "mr-3 ml-auto")
-          : "mx-2 mb-2 h-15",
+          ? cn(
+              "mb-3 w-[min(30rem,calc(100vw-1.5rem))] rounded-lg shadow-float",
+              side === "left" ? "ml-3" : "mr-3 ml-auto",
+            )
+          : "h-15",
       )}
     >
       {parts.mute}
@@ -319,15 +322,11 @@ function shareParts(
       <div className={cn("grid min-w-0", full ? "gap-3" : "gap-1")}>
         {/* The full view sets it in the display face, as the full player does; the side player's column keeps it small. */}
         {full ? (
-          <h2
-            data-length={titleLength(title)}
-            style={titleFit(title)}
-            className="display-title min-w-0 text-balance"
-          >
+          <h2 data-length={titleLength(title)} className="display-title min-w-0 text-balance">
             {title}
           </h2>
         ) : (
-          <h2 className="line-clamp-2 font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">
+          <h2 className="line-clamp-2 text-[1.25rem] leading-6 font-medium tracking-[-0.015em] [overflow-wrap:anywhere]">
             {title}
           </h2>
         )}
@@ -429,7 +428,7 @@ function What({
             time
             startedAt={sharing.source.startedAt}
             className={cn(
-              "font-heading leading-none font-semibold tracking-[-0.03em] tabular-nums",
+              "leading-none font-normal tracking-[-0.03em] tabular-nums",
               large ? "text-[clamp(3rem,8vw,6.5rem)]" : "text-5xl",
             )}
           />

@@ -116,7 +116,7 @@ export function GroupEditor({
           // A new group starts with its name; an existing one keeps the focus where its Edit was.
           autoFocus={!draft.id}
           onChange={(event) => setName(event.target.value)}
-          className="h-11 flex-1 rounded-lg px-4 font-heading text-title font-semibold"
+          className="h-11 flex-1 rounded-md px-4 text-title font-medium"
         />
       </div>
       <div className="min-h-0 flex-1 pb-3">

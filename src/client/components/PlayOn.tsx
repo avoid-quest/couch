@@ -158,7 +158,7 @@ export function PlayPill({
   };
   const heading = verb === "Resume" ? "Resume on" : "Play on";
   return (
-    <span className="inline-flex max-w-full min-w-0 rounded-lg bg-secondary">
+    <span className="inline-flex max-w-full min-w-0 rounded-md bg-secondary">
       <Button size={size} disabled={disabled} onClick={onClick} {...props}>
         <Play aria-hidden="true" className="fill-current" />
         {label}

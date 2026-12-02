@@ -29,7 +29,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/80 duration-150 ease-out motion-safe:data-open:animate-in data-open:fade-in-0",
+        "fixed inset-0 isolate z-50 bg-black/70 duration-150 ease-out motion-safe:data-open:animate-in data-open:fade-in-0",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid overflow-y-auto w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-lg bg-popover p-6 text-sm text-popover-foreground ring-1 ring-border duration-150 ease-out outline-none sm:max-w-lg motion-safe:data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
+          "fixed top-1/2 left-1/2 z-50 grid overflow-y-auto w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-lg bg-popover p-6 text-sm text-popover-foreground shadow-float duration-150 ease-out outline-none sm:max-w-lg motion-safe:data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
           className,
         )}
         {...props}
@@ -108,7 +108,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-lg font-semibold tracking-tight", className)}
+      className={cn("text-heading font-medium", className)}
       {...props}
     />
   );

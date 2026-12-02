@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="input-group"
       role="group"
       className={cn(
-        "group/input-group relative flex w-full items-center rounded-lg border border-transparent bg-secondary has-[:enabled]:hover:bg-fill-hover has-[[aria-invalid=true]]:hover:border-destructive shadow-none transition-[color,box-shadow] motion-reduce:transition-none outline-none",
+        "group/input-group relative flex w-full items-center rounded-md border border-transparent bg-muted has-[[aria-invalid=true]]:hover:border-destructive shadow-none transition-[color,box-shadow] motion-reduce:transition-none outline-none",
         "h-8 touch:h-11 min-w-0 has-[>textarea]:h-auto",
 
         // Variants based on alignment.
@@ -24,7 +24,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
         "has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3",
 
         // Focus state.
-        "has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50",
+        "has-[[data-slot=input-group-control]:focus-visible]:border-input",
 
         // Error state.
         "has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40",
@@ -81,9 +81,9 @@ const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-non
   variants: {
     size: {
       xs: "h-6 gap-1 rounded-md px-2 has-[>svg]:px-2 [&>svg:not([class*='size-'])]:size-3.5",
-      sm: "h-control touch:h-11 gap-1.5 rounded-lg px-2.5 has-[>svg]:px-2.5",
-      "icon-xs": "size-6 rounded-full p-0 has-[>svg]:p-0",
-      "icon-sm": "size-control rounded-full p-0 has-[>svg]:p-0",
+      sm: "h-control touch:h-11 gap-1.5 rounded-md px-2.5 has-[>svg]:px-2.5",
+      "icon-xs": "size-6 rounded-md p-0 has-[>svg]:p-0",
+      "icon-sm": "size-control rounded-md p-0 has-[>svg]:p-0",
     },
   },
   defaultVariants: {

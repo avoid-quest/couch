@@ -5,9 +5,8 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter-tight";
-/* The display face (docs/design.md, Type): Mona Sans, with its width and weight axes. */
-@import "@fontsource-variable/mona-sans/wdth.css";
+/* Couch's one typeface (docs/design.md, Type): Host Grotesk, its weight axis. */
+@import "@fontsource-variable/host-grotesk";
 
 @layer components {
   /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (the capsule or the dock, phone tabs). */
@@ -85,9 +84,10 @@
 }
 
 @theme inline {
-  --font-heading: var(--font-display);
-  --font-sans: "Inter Tight Variable", sans-serif;
-  --font-display: "Mona Sans Variable", "Inter Tight Variable", sans-serif;
+  /* One family: the display and heading names are aliases of it. */
+  --font-sans: "Host Grotesk Variable", sans-serif;
+  --font-display: var(--font-sans);
+  --font-heading: var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -109,26 +109,31 @@
   --color-background: var(--background);
   --color-fill-hover: var(--fill-hover);
   --color-bar: var(--bar);
+  --color-tone: var(--tone);
 }
-/* Couch's scales (Design → Tokens). Radius: soft, never oval. Small things and short controls sm/md, controls with words
-   and surfaces over the page lg, the desk xl; only an icon-only button is a circle and only a track a capsule. */
+/* Couch's scales (docs/design.md, Tokens). Radius by what a thing is: a picture sm, a control md, what floats lg (xl is
+   the same, for shadcn's own uses); a plane (the side player, the dock, the full player) none. Only a slider's thumb, a
+   switch and round channel art are round. */
 @theme {
   --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  /* Control heights: a small control, a control (chips too), a verb, the header's search field. Touch raises each to 44px. */
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.625rem;
+  /* Control heights: a small control (a group key), a control (a quiet button, a key), the primary verb, a field. Touch
+     raises each to 44px. */
   --spacing-control-sm: 1.75rem;
   --spacing-control: 2rem;
-  --spacing-control-lg: 2.75rem;
-  --spacing-field: 3rem;
+  --spacing-control-lg: 2.5rem;
+  --spacing-field: 2.5rem;
   /* Spacing rhythm: inside a caption, heading to its content, between items, between sections. */
-  --spacing-caption: 0.125rem;
-  --spacing-stack: 0.75rem;
+  --spacing-caption: 0.25rem;
+  --spacing-stack: 0.875rem;
   --spacing-item: 1rem;
-  --spacing-section: 2rem;
-  /* Type: caption, meta, body (titles of items, controls), title (what plays, in the bar), heading (a shelf, a section), page; the Stage's display
-       sizes live with it (.display-title). Weights: 400 for everything but headings (600) and display (680 to 760, by length). */
+  --spacing-section: 2.5rem;
+  /* Type: caption, meta, body (reading text; names at 500), title (what plays in a bar), heading (a shelf, a Settings
+     section, what plays in the side player), browse (Home's Browse line), page (a page's or a room's title); the Stage's
+     display sizes live with it (.display-title). Weights: 400 for reading text and every large title, 500 for names,
+     controls and headings, nothing heavier. */
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
   --text-meta: 0.8125rem;
@@ -137,49 +142,64 @@
   --text-body--line-height: 1.3125rem;
   --text-title: 1.125rem;
   --text-title--line-height: 1.5rem;
-  --text-heading: 1.25rem;
-  --text-heading--line-height: 1.75rem;
-  --text-heading--letter-spacing: -0.015em;
+  --text-heading: 1.3125rem;
+  --text-heading--line-height: 1.6rem;
+  --text-heading--letter-spacing: -0.01em;
+  --text-heading--font-weight: 500;
+  --text-browse: 1.875rem;
+  --text-browse--line-height: 2.5rem;
+  --text-browse--letter-spacing: -0.025em;
   --text-page: 2.25rem;
   --text-page--line-height: 2.5rem;
   --text-page--letter-spacing: -0.025em;
+  /* What floats (menus, the palette, dialogs, sheets, the capsule, a toast): a hairline edge and one shadow. */
+  --shadow-float: inset 0 0 0 1px var(--border), 0 1rem 2.5rem rgb(0 0 0 / 60%);
 }
 /* Motion eases out: every transition-* utility, and the rules below, start fast and settle (Design → Motion). */
 @theme {
   --default-transition-timing-function: var(--ease-out);
 }
 
-/* One dark theme: a warm dark room, warm white ink, hairlines; what plays brings the colour (Room). Focus is white. */
+/* One dark theme (docs/design.md, Colour): a black page, one ink, pictures, and the player's tone. Quiet, faint, line and
+   fill are the ink at an alpha, so they read the same on black and on any tone. Focus is the ink. */
 :root {
-  --background: #110f13;
-  --foreground: #f6f2ec;
-  --card: #110f13;
-  --card-foreground: #f6f2ec;
-  /* What opens over the page (Surfaces): a warm dark, a little see-through over the light. */
-  --popover: rgb(29 26 32 / 92%);
-  --popover-foreground: #f6f2ec;
-  --primary: #f6f2ec;
-  --primary-foreground: #0c0a0d;
-  /* A chip's or a filled control's ground, one step up under a pointer (--fill-hover). */
-  --secondary: rgb(246 242 236 / 8%);
-  --secondary-foreground: #f6f2ec;
-  --fill-hover: rgb(246 242 236 / 15%);
-  /* A small floating surface's ground (the sharing capsule). */
-  --bar: #1d1a20;
-  --muted: #1d1a20;
-  /* Quieter ink: 70% for meta, secondary text and an unchosen tab, 48% for what only labels (a placeholder). */
-  --muted-foreground: rgb(246 242 236 / 70%);
-  --subtle-foreground: rgb(246 242 236 / 48%);
-  /* A list's row under the pointer (menus, the palette, a Select): a quiet fill, the ink unchanged. Keys invert it. */
-  --accent: rgb(246 242 236 / 8%);
-  --accent-foreground: #f6f2ec;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: rgb(246 242 236 / 11%);
-  --input: rgb(246 242 236 / 15%);
-  --ring: #fff;
+  --background: #000;
+  --foreground: #f4f3ef;
+  --card: #000;
+  --card-foreground: #f4f3ef;
+  /* Raise: what opens over the page (menus, the palette, dialogs) and a field's ground. Opaque. */
+  --popover: #141413;
+  --popover-foreground: #f4f3ef;
+  --primary: #f4f3ef;
+  --primary-foreground: #000;
+  /* Fill: the ground under a pointer; --fill-hover (fill 2) a key that is on, the chosen segment. */
+  --secondary: rgb(244 243 239 / 8%);
+  --secondary-foreground: #f4f3ef;
+  --fill-hover: rgb(244 243 239 / 15%);
+  --bar: #141413;
+  --muted: #141413;
+  /* Quiet (64%): what you read second, an unchosen tab, a resting icon. Faint (40%): what only labels. */
+  --muted-foreground: rgb(244 243 239 / 64%);
+  --subtle-foreground: rgb(244 243 239 / 40%);
+  /* A list's row under the pointer (menus, the palette, a Select): the fill, the ink unchanged. Keys invert it. */
+  --accent: rgb(244 243 239 / 8%);
+  --accent-foreground: #f4f3ef;
+  --destructive: #ff6257;
+  /* Line: hairlines between rows. Input: an outlined control's edge, a field's edge while typing. */
+  --border: rgb(244 243 239 / 12%);
+  --input: rgb(244 243 239 / 28%);
+  --ring: #f4f3ef;
   --ring-foreground: #000;
+  /* The player's plane (AmbientLight.tsx's usePlayerTone): a deep, flat colour from what plays; this grey without one. */
+  --tone: #1c1c1b;
   --gutter: clamp(1rem, 4vw, 3rem);
   color-scheme: dark;
+}
+/* The tone eases from one picture's to the next (docs/design.md, Motion). */
+@property --tone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1c1c1b;
 }
 
 @layer base {
@@ -190,11 +210,14 @@
   html {
     @apply font-sans;
     font-size: clamp(16px, 1.25vw, 24px);
-    font-variant-numeric: tabular-nums;
   }
-  /* The page has no ground of its own: the shell's room (RoomLight.tsx) lies behind it, over html's. */
   body {
-    @apply text-foreground;
+    @apply bg-background text-foreground;
+  }
+  /* No bold (docs/design.md, Type): a word that stands out is a name, at 500. */
+  b,
+  strong {
+    font-weight: 500;
   }
   button,
   [role="button"] {
@@ -272,51 +295,32 @@
 [cmdk-list]:not([data-pointer]) [cmdk-item][data-selected="true"] .text-muted-foreground {
   color: color-mix(in srgb, var(--ring-foreground) 65%, transparent);
 }
-/* Media lights up (Design → Hover). A tile or a row is a picture, never a box: nothing tints, outlines or dims it.
-   Hovered or focused, its picture glows in its own first colour (--item-light, AmbientLight.tsx's useItemLight; a
-   faint white until the colour is read) and its meta line comes up to white; that is the one hover. Focus adds a white
-   ring around the picture, which the TV thickens while it lifts the tile 5% (Design → TV). The glow is at most the
-   backlight's luminance (0.07), so the white caption over its edge keeps 7:1. */
+/* Media on the page (Design → Hover). A tile or a row is a picture, never a box: nothing tints, outlines, dims or lights
+   it. Hovered or focused, its meta line comes up to ink; that is the one hover. Focus rings the picture in ink, 3px off,
+   which the TV thickens while it lifts the tile 5% (Design → TV). */
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   background: none;
   color: inherit;
 }
 :is([data-tile-art], [data-row-art]) {
-  --glow: transparent;
-  box-shadow: 0 0.75rem 2.75rem -0.5rem var(--glow);
   outline: 0 solid var(--ring);
   outline-offset: 0.1875rem;
 }
-/* The ring answers as a control does (150 ms); the glow is there at once. A transitioned shadow repaints its blur on
-   every frame of the fade, under every tile or row the pointer (or a scroll under it) passes; a fade of a shadow on its
-   own layer cost more again, in layers and raster. */
+/* The ring answers as a control does (150 ms). */
 @media (prefers-reduced-motion: no-preference) {
   :is([data-tile-art], [data-row-art]) {
     transition: outline-width 0.15s var(--ease-out);
   }
 }
-/* A tile by its own wrapper and a row by its own line: a shelf is a nav row too, and would light every tile in it. */
-[data-tile]:is(:has([data-media-tile]:focus-visible), :where(.tv-presentation *):has(:focus))
-  [data-tile-art],
-[data-nav-row]:is(:has([data-play]:focus-visible), :where(.tv-presentation *):has(:focus))
-  [data-row-art] {
-  --glow: var(--item-light, rgb(255 255 255 / 14%));
-}
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
   [data-tile-art] {
-  outline-width: 0.125rem;
+  outline-width: 0.1875rem;
 }
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
   [data-tile-meta] {
   color: var(--foreground);
 }
 @media (hover: hover) {
-  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled):hover)
-    [data-tile-art],
-  [data-nav-row]:where(:not(.tv-presentation *)):has([data-play]:not(:disabled)):hover
-    [data-row-art] {
-    --glow: var(--item-light, rgb(255 255 255 / 14%));
-  }
   [data-media-tile]:where(:not(.tv-presentation *)):not(:disabled):hover [data-tile-meta] {
     color: var(--foreground);
   }
@@ -554,8 +558,11 @@
 .app-header-nav {
   grid-area: 1 / 2;
 }
+/* The field is 22rem at the header's right, not its centrepiece; on a phone it takes its own line. */
 .app-header-search {
   grid-area: 1 / 3;
+  justify-self: end;
+  max-width: 22rem;
 }
 .app-header-share-entry {
   grid-area: 1 / 4;
@@ -606,6 +613,7 @@
   }
   body:not(.tv-presentation) .app-header-search {
     grid-area: 2 / 1 / auto / -1;
+    max-width: none;
   }
 }
 .tv-presentation .app-header-controls {
@@ -668,7 +676,7 @@ html.electron,
 .electron :is(.app-shell > main, .tv-browser, .app-page) {
   min-height: 0;
 }
-/* Let the Stage's room reach behind the header, as it does with document scrolling
+/* Let the Stage reach behind the header, as it does with document scrolling
    on the Mac. Padding keeps page content in place; scroll padding clears the header. */
 .electron .app-page-scroll {
   margin-top: calc(-1 * var(--top-bar, 0px));
@@ -859,22 +867,8 @@ html:has(body.tv-presentation),
 .player-timeline [data-slot="slider-track"] {
   background: rgb(255 255 255 / 25%);
 }
-/* A lit panel (docs/design.md, Surfaces): what plays, standing in the room, as the now-playing bar. Its warm dark ground
-   takes the lamps' colours as the room does, more while it plays, and throws a little of their light around it. */
-.lit-panel {
-  border-radius: var(--radius-xl);
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--lamp) calc(7% + var(--light) * 21%), #18151b),
-    color-mix(in oklab, var(--spill) calc(5% + var(--light) * 15%), #121014)
-  );
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 7.5%),
-    0 1.75rem 4rem -1.75rem rgb(0 0 0 / 90%),
-    0 0 9rem -1.75rem color-mix(in oklab, var(--lamp) calc(var(--light) * 70%), transparent);
-}
-/* Now playing (NowPlaying.tsx): the side player's column stands on the room; its desk, the capsule and the phone's dock
-   are lit panels (.lit-panel). --fill is the quiet ground of its boxes and pills. */
+/* Now playing (NowPlaying.tsx): the side player, the capsule, the dock, the full player and the Where it plays sheet stand
+   on the player's tone (bg-tone, --tone; docs/design.md, Colour). --fill is the quiet ground of its boxes and keys. */
 :root {
   --side-player-width: 23rem;
 }
@@ -900,16 +894,15 @@ html:has(body.tv-presentation),
   padding-left: var(--gutter);
 }
 .now-playing {
-  --fill: rgb(255 255 255 / 8%);
-  --fill-2: rgb(255 255 255 / 15%);
+  --fill: var(--secondary);
+  --fill-2: var(--fill-hover);
   isolation: isolate;
 }
-/* The desk (Desk.tsx): the one glass object of Now playing, holding where it plays, Volume, the timeline and the
-   transport. Everything above it stands on the room. */
-.desk {
-  border-radius: var(--radius-xl);
-  -webkit-backdrop-filter: blur(1.75rem);
-  backdrop-filter: blur(1.75rem);
+/* Whatever stands on the tone takes it in 400 ms, as what plays changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .bg-tone {
+    transition: --tone 0.4s var(--ease-out);
+  }
 }
 /* The desk's timeline is a bare line: its unplayed part a quiet track, its thumb only under a pointer, in focus or
    while dragged. */
@@ -958,14 +951,14 @@ html:has(body.tv-presentation),
   place-items: center;
   width: var(--key);
   height: var(--key);
-  border-radius: 9999px;
+  border-radius: var(--radius-md);
   color: var(--subtle-foreground);
 }
 .mixer-key::before {
   content: "";
   position: absolute;
   inset: calc((var(--key) - var(--key-disc)) / 2);
-  border-radius: 9999px;
+  border-radius: var(--radius-md);
 }
 .mixer-key > svg {
   position: relative;
@@ -991,7 +984,7 @@ html:has(body.tv-presentation),
   opacity: 0.5;
   cursor: default;
 }
-/* Focus inverts: the key's disc turns white with black ink. */
+/* Focus inverts: the key turns ink with black ink. */
 .mixer-key:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   background: none;
   color: var(--ring-foreground);
@@ -1127,9 +1120,9 @@ html:has([data-slot="popover-content"]) .player-next-up {
 [data-artwork-stage] .player-workspace {
   inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1.5rem);
 }
-/* Now playing beside artwork: one composition in the artwork's room. The artwork stands whole
-   at its own shape (--art-ratio) as an object with its shadow, as tall as the room allows; the copy beside it ends
-   level with its foot, its title set whole in the display face. Phones stack them. */
+/* Now playing beside artwork: one composition on the player's tone. The artwork stands whole
+   at its own shape (--art-ratio), as tall as the window allows; the copy beside it ends
+   level with its foot, its title set whole in display type. Phones stack them. */
 [data-artwork-stage] .player-main {
   display: grid;
   place-items: center;
@@ -1162,7 +1155,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   aspect-ratio: var(--art-ratio, 1);
   object-fit: cover;
   border-radius: var(--radius-sm);
-  box-shadow: var(--object-shadow);
 }
 .player-art > svg {
   width: 4rem;
@@ -1239,7 +1231,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) [data-player-audio-copy] {
   display: flex;
@@ -1251,8 +1243,8 @@ html:has([data-slot="popover-content"]) .player-next-up {
   overscroll-behavior: contain;
   scrollbar-width: none;
   padding-bottom: 1.5rem;
-  --fill: rgb(255 255 255 / 8%);
-  --fill-2: rgb(255 255 255 / 15%);
+  --fill: var(--secondary);
+  --fill-2: var(--fill-hover);
 }
 .player-timeline:has([role="slider"]) {
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1330,10 +1322,8 @@ html:has([data-slot="popover-content"]) .player-next-up {
     max-height: 100%;
     padding: 0.25rem 0.75rem 0.75rem;
     border-radius: var(--radius-lg);
-    background: rgb(12 12 12 / 82%);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
-    backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 70%);
+    background: var(--popover);
+    box-shadow: var(--shadow-float);
   }
   /* The copy steps aside under it, so the panel never cuts its title in two. */
   .player-page[data-artwork-stage][data-queue-open] [data-player-audio-copy] {
@@ -1417,9 +1407,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
     max-height: 100cqh;
     overflow-y: auto;
   }
-  .player-page[data-artwork-stage] .display-title {
-    --glyph: 0.89;
-  }
   .player-header {
     padding-block: 0.25rem;
   }
@@ -1488,142 +1475,7 @@ html[data-cursor-hidden] * {
     transition: none;
   }
 }
-/* The room (RoomLight.tsx; docs/design.md, Room): the dark every screen stands in, lit by what plays. Its lamp (the
-   picture's first colour) pools where the player stands and its spill (the second) rises from the bottom left corner.
-   --light says how lit it is: 1 playing, .3 paused, .5 for a page's lead picture while nothing plays, 0 dark. In the
-   full player the picture itself, blurred (.room-picture), lies on the wall too. The colours and
-   the level cross-fade over 600 ms (registered custom properties); a fine grain keeps the gradients from banding. The
-   header and the phone's tabs paint the same room fixed to the window (.room-ground), so it runs on under them unbroken. */
-@property --light {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --lamp {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #000;
-}
-@property --spill {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #000;
-}
-:root {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-/* Where the lamp stands: by the player on desktops and the TV, at its side (Player side), by the dock on phones, by the lead while
-   nothing plays, by the artwork in the full player. */
-.app-shell {
-  --room-x: 12%;
-  --room-y: 26%;
-  transition:
-    --light 0.6s var(--ease-out),
-    --lamp 0.6s var(--ease-out),
-    --spill 0.6s var(--ease-out);
-}
-.app-shell[data-player-side="right"] {
-  --room-x: 88%;
-}
-/* Minimised, it stands in the capsule's corner. */
-.app-shell:has([data-now-playing][data-size="mini"]) {
-  --room-x: 8%;
-  --room-y: 100%;
-}
-.app-shell[data-player-side="right"]:has([data-now-playing][data-size="mini"]) {
-  --room-x: 92%;
-}
-.app-shell[data-light="lead"] {
-  --room-x: 26%;
-  --room-y: 40%;
-}
-.app-shell:has(.player-page[data-artwork-stage]) {
-  --room-x: 30%;
-  --room-y: 48%;
-}
-@media (max-width: 47.99rem) {
-  .app-shell[data-player-side] {
-    --room-x: 50%;
-    --room-y: 100%;
-  }
-  .app-shell[data-light="lead"],
-  .app-shell:has(.player-page[data-artwork-stage]) {
-    --room-x: 50%;
-    --room-y: 36%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-shell {
-    transition: none;
-  }
-}
-.room,
-.room-ground {
-  background:
-    var(--grain),
-    radial-gradient(
-      110% 95% at var(--room-x) var(--room-y),
-      color-mix(in oklab, var(--lamp) calc(var(--light) * 40%), transparent),
-      transparent 64%
-    ),
-    radial-gradient(
-      80% 80% at 0% 104%,
-      color-mix(in oklab, var(--spill) calc(var(--light) * 34%), transparent),
-      transparent 62%
-    ),
-    var(--background);
-}
-.room-ground {
-  background-attachment: fixed;
-}
-.room-light {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.room-picture {
-  display: none;
-  position: absolute;
-  z-index: -1;
-  object-fit: cover;
-  filter: blur(38px) saturate(1.7) brightness(0.6);
-  opacity: calc(var(--light) * 0.78);
-  pointer-events: none;
-}
-/* Beside the side player, its picture, blurred, lies on the wall behind the column (NowPlaying.tsx), strongest by the
-   picture and fading into the room before the page's edge, so nothing marks where the column begins. */
-.app-shell[data-side-player] .room-light > .room-picture {
-  display: block;
-  top: 0;
-  right: 0;
-  width: var(--content-inset-right);
-  height: 100%;
-  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 70% 28%, #000 25%, transparent);
-  mask-image: radial-gradient(ellipse 70% 62% at 70% 28%, #000 25%, transparent);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-.app-shell[data-side-player][data-player-side="left"] .room-light > .room-picture {
-  right: auto;
-  left: 0;
-  width: var(--content-inset-left);
-  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 30% 28%, #000 25%, transparent);
-  mask-image: radial-gradient(ellipse 70% 62% at 30% 28%, #000 25%, transparent);
-}
-/* In the full player the picture's light fills the room, its own wall; the header is hidden there, so nothing has to
-   repeat it. Dimmed, as the lamps are, so a bright sky keeps the title's ink readable. */
-.app-shell:has(.player-page[data-artwork-stage]) .room-light > .room-picture {
-  display: block;
-  inset: -10% -14%;
-  width: 128%;
-  height: 130%;
-  filter: blur(70px) saturate(1.7) brightness(0.45);
-  opacity: calc(var(--light) * 0.6);
-}
-/* Surfaces (docs/design.md): what opens over the page is a warm dark, a little see-through, blurring the light behind
-   it, with a hairline of light at its edge and a deep shadow under it. */
+/* What floats (docs/design.md, Elevation): opaque Raise, a hairline edge and one shadow. Nothing is see-through. */
 :is(
   [data-slot="popover-content"],
   [data-slot="dropdown-menu-content"],
@@ -1632,66 +1484,45 @@ html[data-cursor-hidden] * {
   [data-slot="alert-dialog-content"],
   [data-slot="sheet-content"]
 ) {
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  backdrop-filter: blur(24px) saturate(1.3);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 10%),
-    0 1.5rem 4rem -0.75rem rgb(0 0 0 / 90%);
+  box-shadow: var(--shadow-float);
 }
 [data-slot="sheet-content"] {
-  background-color: var(--popover);
   border: 0;
 }
 [data-slot="sheet-content"][data-side="bottom"] {
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
-/* A toast is ink on the room, the one light surface, so it reads at a glance; its verb is a dark capsule. */
+/* A toast is ink on the page, the one light surface, so it reads at a glance; its verb is a small black button. */
 [data-sonner-toast]
   [data-button]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   outline-color: var(--ring-foreground);
 }
-/* What stands in the room: an object casts a soft, deep shadow onto it, as a sleeve on a shelf; a mark casts none. */
-:root {
-  --object-shadow: 0 2rem 4rem -1rem rgb(0 0 0 / 72%), 0 0.5rem 1.25rem rgb(0 0 0 / 38%);
-}
-/* What floats over the page (the bar, toasts): a deep shadow under it and a 1px highlight along its top. */
-:root {
-  --float-shadow: 0 1rem 2.5rem -0.75rem rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 9%);
-}
 
-/* Display type (docs/design.md, Type): Mona Sans, expanded, for every title, so short and long read as one
-   voice. Length (titleLength in Stage.tsx) steps the size and, a little, the weight down: a long title wraps to more
-   lines instead of condensing. Its size never lets its longest word (--word, in characters; --glyph is a lowercase
-   character's width in em at this width, measured on real titles) overflow its column (cqi), so a word never breaks
-   or clips; only a word longer than any column could hold breaks. */
+/* Display type (docs/design.md, Type): a Stage's, the full player's and first run's title, large and regular. Length
+   (titleLength in Stage.tsx) steps the size down, so a long title wraps to more lines instead of condensing; a word
+   longer than its column breaks rather than clips. Callers set the four sizes (--title-short to --title-xlong). */
 .display-title {
-  --glyph: 0.78;
-  font-family: var(--font-display);
-  font-weight: var(--title-weight);
-  font-stretch: 114%;
-  line-height: 0.94;
-  letter-spacing: -0.012em;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  letter-spacing: -0.035em;
   overflow-wrap: break-word;
-  font-size: min(var(--title-size), calc(100cqi / (var(--word, 10) * var(--glyph))));
+  font-size: var(--title-size);
 }
 .display-title[data-length="short"] {
   --title-size: var(--title-short, 5rem);
-  --title-weight: 760;
-}
-.display-title[data-length="medium"] {
-  --title-size: var(--title-medium, 4rem);
-  --title-weight: 740;
-  line-height: 0.96;
-}
-.display-title[data-length="long"] {
-  --title-size: var(--title-long, 3.125rem);
-  --title-weight: 700;
   line-height: 1;
 }
+.display-title[data-length="medium"] {
+  --title-size: var(--title-medium, 3.5rem);
+  line-height: 1.02;
+}
+.display-title[data-length="long"] {
+  --title-size: var(--title-long, 2.75rem);
+  line-height: 1.05;
+}
 .display-title[data-length="xlong"] {
-  --title-size: var(--title-xlong, 2.5rem);
-  --title-weight: 680;
-  line-height: 1.04;
+  --title-size: var(--title-xlong, 2.25rem);
+  line-height: 1.1;
 }
 
 /* The full share (SharePlayer.tsx) sets its title in display type a step under the full player's, so the desk under it
@@ -1742,25 +1573,11 @@ html[data-cursor-hidden] * {
   font-size: inherit;
 }
 
-/* Mona Sans is always expanded (Type): page titles widest, then headings, then everything else set in it. */
-:is(.font-display, .font-heading) {
-  font-stretch: 112%;
-}
-:is(h1, h2):is(.text-heading, .text-page),
-:is(h1, h2).text-heading .text-heading {
-  font-family: var(--font-display);
-  font-stretch: 114%;
-}
-:is(h1, h2).text-page {
-  font-stretch: 120%;
-}
-
 /* Unlayered, so a page's spacing utilities (space-y) never undo the stage's reach under the header. */
-/* The Stage (Stage.tsx, docs/design.md): Couch's one bold thing. It reaches up under the header and out to the window's
-   edges, in the picture's room. The picture stands whole at the right, at its own shape and a generous size, crisp,
-   with its shadow (a mark, a logo on nothing, without one): a wide frame too, at 16:9, so a thumbnail's own lettering is
-   part of the picture, never a ghost beside the title, and nothing ends in a hard edge. The copy sits at the bottom
-   left in the room left of it and never lies over it. The room is dimmed so the header's ink keeps 7:1 over it. */
+/* The Stage (Stage.tsx, docs/design.md): the top of an item's page. It reaches up under the header and out to the
+   window's edges. The picture stands whole at the right, at its own shape and a generous size, crisp, on the page with
+   no shadow (a mark, a logo on nothing, without its corner): a wide frame too, at 16:9, so a thumbnail's own lettering
+   is part of the picture, never a ghost beside the title. The copy sits at the bottom left and never lies over it. */
 .stage {
   --stage-h: min(34vw, 62svh);
   --object-h: max(12rem, calc(var(--stage-h) - var(--top-bar, 4rem) - 3.5rem));
@@ -1796,7 +1613,6 @@ html[data-cursor-hidden] * {
   aspect-ratio: var(--art-ratio);
   object-fit: contain;
   border-radius: var(--radius-sm);
-  box-shadow: var(--object-shadow);
 }
 /* A picture that loads cold settles into its place as it fades in, once; one already shown is there at once. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1818,11 +1634,10 @@ html[data-cursor-hidden] * {
   object-fit: cover;
 }
 .stage[data-form="mark"] .stage-object {
-  box-shadow: none;
   border-radius: 0;
   background: transparent;
 }
-/* A picture that didn't load leaves no box: the room stands alone, as it does without one. */
+/* A picture that didn't load leaves no box: the copy stands alone, as it does without one. */
 .stage-picture:empty {
   display: none;
 }
@@ -1959,13 +1774,13 @@ html[data-cursor-hidden] * {
   min-height: 2.5rem;
 }
 [data-nav-rail] a[aria-current="page"] {
-  font-weight: 600;
+  font-weight: 500;
 }
 /* A missing poster keeps the same silhouette as its loaded neighbours in a mixed frame. */
 [data-tile-art][data-own="poster"] > span.media-artwork {
   width: min(100%, calc(var(--tile-art) * 2 / 3));
   margin-inline: auto;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 /* Home's sections stand in one full-width rhythm. */

@@ -114,7 +114,7 @@ function Group({ group, children }: { group: SettingsGroup; children: ReactNode 
           <DeviceGlyph className="size-4.5 shrink-0 text-muted-foreground" />
         )}
         <div id={id} className="grid min-w-0">
-          <h2 className="truncate font-heading text-body font-semibold">{group.title}</h2>
+          <h2 className="truncate text-body font-medium">{group.title}</h2>
           <p className="truncate text-meta text-muted-foreground">{group.subtitle}</p>
         </div>
       </div>

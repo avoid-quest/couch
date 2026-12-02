@@ -2,7 +2,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import type { ArtShape } from "@/art-shape";
 import { cn } from "@/lib/utils";
 import { MediaArtwork, useArtRatio } from "./MediaArtwork";
-import { useArtwork, useRoomLead } from "./AmbientLight";
+import { useArtwork } from "./AmbientLight";
 
 /** Each kind's shape, as width over height, until the picture's own is known. */
 export const shapeRatio: Record<ArtShape, number> = {
@@ -16,12 +16,11 @@ const wideRatio = 1.3;
 const vector = (src: string | undefined) => /\.svg(\?|#|$)/i.test(src ?? "");
 
 /**
- * The top of every Details page (docs/design.md, Stage). Its picture lights the room while nothing plays
- * (RoomLight.tsx). The picture stands whole at the right at its own
- * shape: an `object` (a frame, a cover, a poster, an avatar, a logo on its own ground) crisp with its shadow, a `mark`
- * (a logo on nothing: a vector, see-through edges) without the shadow, which would outline its box. A wide frame is
+ * The top of every Details page (docs/design.md, Stage). The picture stands whole at the right at its own
+ * shape: an `object` (a frame, a cover, a poster, an avatar, a logo on its own ground) with its corner, a `mark`
+ * (a logo on nothing: a vector, see-through edges) without one. A wide frame is
  * shown whole too, never as a backdrop, so a thumbnail's own lettering never ghosts beside the title. Without a
- * picture the room stands alone: the title is already set large, so no cover repeats it. The title and its verbs sit
+ * picture the copy stands alone: the title is already set large, so no cover repeats it. The title and its verbs sit
  * at the bottom left. `onPicture` makes the picture a pointer target (Home's playing Stage opens the player), never a
  * focus stop of its own.
  */
@@ -50,7 +49,6 @@ export function Stage({
   const art = useArtwork(thumbnail);
   const [picture, naturalRatio] = useArtRatio(thumbnail, shapeRatio[shape]);
   const ratio = shape === "round" ? 1 : naturalRatio;
-  useRoomLead(thumbnail);
   const form = shape !== "round" && (vector(thumbnail) || art?.clear) ? "mark" : "object";
   const wide = fit !== "contain" && shape !== "round" && ratio >= wideRatio;
   return (
@@ -88,15 +86,11 @@ export function Stage({
 }
 
 /**
- * How long a title is, which sets its size and weight (index.css, .display-title): a short one runs large and heavy, a
- * long one steps down a size and a little weight and wraps to more lines, at the same width, so every title reads in
- * one voice and is set whole, never clipped.
+ * How long a title is, which sets its size (index.css, .display-title): a short one runs large, a long one steps down a
+ * size and wraps to more lines, at the same width, so every title reads in one voice and is set whole, never clipped.
  */
 export const titleLength = (title: string) =>
   title.length > 44 ? "xlong" : title.length > 26 ? "long" : title.length > 14 ? "medium" : "short";
-/** The title's longest word, in characters, which caps its size so that word fits its column whole (index.css). */
-export const titleFit = (title: string) =>
-  ({ "--word": Math.max(4, ...title.split(/\s+/).map((word) => word.length)) }) as CSSProperties;
 
 /** The Stage's title, in the display face, set by its length so a long one still reads as type, never a paragraph. */
 export function StageTitle({
@@ -117,7 +111,6 @@ export function StageTitle({
       id={id}
       tabIndex={-1}
       data-length={titleLength(title)}
-      style={titleFit(title)}
       className={cn("display-title text-balance outline-none", className)}
     >
       {children ?? title}

@@ -8,7 +8,7 @@ import { shapeRatio } from "./Stage";
 import { artAspect, artShape, fillsFrame, type ArtShape } from "@/art-shape";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { ArtLevel, useLevel } from "./Level";
-import { useArtwork, useItemLight } from "./AmbientLight";
+import { useArtwork } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
 
 // A channel keeps its circle in a frame of another shape: as large as the frame's shorter side, centred.
@@ -92,7 +92,6 @@ export function MediaTile({
 } & Omit<ComponentProps<typeof Button>, "title" | "children" | "asChild" | "onClick">) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const light = useItemLight(thumbnail);
   const mark = useArtwork(logo ? thumbnail : undefined);
   const [artRef, ratio] = useArtRatio(natural ? thumbnail : undefined, shapeRatio[own]);
   const body = (
@@ -101,7 +100,7 @@ export function MediaTile({
         data-tile-art
         data-own={own}
         className={cn(
-          "relative block h-(--tile-art) overflow-hidden rounded-md bg-background has-[img:not([data-loaded])]:bg-muted",
+          "relative block h-(--tile-art) overflow-hidden rounded-sm bg-background has-[img:not([data-loaded])]:bg-muted",
           artAspect[shape],
           tileWidth[shape],
           !fillsFrame(own, shape) && "rounded-none",
@@ -132,7 +131,7 @@ export function MediaTile({
           </span>
         )}
         {badge && (
-          <span className="absolute top-2 left-2 rounded-sm bg-foreground px-2.5 py-0.5 text-caption font-semibold text-background">
+          <span className="absolute top-2 left-2 rounded-sm bg-foreground px-2.5 py-0.5 text-caption font-medium text-background">
             {badge}
           </span>
         )}
@@ -160,8 +159,6 @@ export function MediaTile({
       style={natural ? ({ "--tile-ratio": ratio } as CSSProperties) : undefined}
       data-tile-shape={shape}
       {...options.item}
-      onPointerEnter={light.onPointerEnter}
-      onFocus={light.onFocus}
       className={cn(
         "relative flex w-fit flex-col",
         tileHeight[shape],
@@ -196,7 +193,7 @@ export function MediaTile({
         menu={options}
         title={title}
         tabIndex={isTvPresentation() && !disabled ? -1 : undefined}
-        className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white backdrop-blur-sm hover:bg-black/85 hover:text-white touch:size-11"
+        className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white hover:bg-black/85 hover:text-white touch:size-11"
       />
     </div>
   );

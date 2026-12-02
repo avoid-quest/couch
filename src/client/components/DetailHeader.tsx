@@ -207,11 +207,7 @@ export function DetailHeader({
       <div className="grid w-full justify-items-start gap-3">
         {trail}
         <StageTitle title={title}>
-          {titleHref ? (
-            <ContentLink href={titleHref} className="no-underline hover:underline">
-              {title}
-            </ContentLink>
-          ) : undefined}
+          {titleHref ? <ContentLink href={titleHref}>{title}</ContentLink> : undefined}
         </StageTitle>
       </div>
       {(line || context || started || progress) && (

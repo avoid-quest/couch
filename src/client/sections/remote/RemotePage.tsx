@@ -185,7 +185,7 @@ export function RemotePage() {
                   {current ? (
                     <ContentLink
                       href={queueItemLocation(current)}
-                      className="no-underline hover:underline"
+                      className="hover:text-foreground"
                     >
                       {current.title}
                     </ContentLink>

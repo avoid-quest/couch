@@ -164,7 +164,7 @@ function MoreButton({ label, onPress }: { label: string; onPress: () => void }) 
         event.stopPropagation();
         onPress();
       }}
-      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-full text-muted-foreground touch:grid tv:hidden"
+      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md text-muted-foreground touch:grid tv:hidden"
     >
       <Ellipsis aria-hidden="true" className="size-5" />
     </button>
@@ -316,15 +316,13 @@ export function TopHero({
 }) {
   const { on } = usePlayOn();
   const queue = hit.actions.find((action) => action.label.startsWith("Queue") && action.run);
-  const verb = "min-h-12! rounded-lg px-6 text-lg";
+  const verb = "min-h-12! rounded-md px-6 text-lg";
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
-        <Art hit={hit} className="h-48 shadow-(--object-shadow)" />
+        <Art hit={hit} className="h-48" />
         <div className="grid min-w-0 gap-3">
-          <p className="font-display text-4xl leading-tight font-semibold tracking-tight">
-            {hit.title}
-          </p>
+          <p className="text-4xl leading-tight font-normal tracking-tight">{hit.title}</p>
           <p className="text-base text-muted-foreground">{metaLine(hitMeta(hit), hit.source)}</p>
           <div className="flex gap-2">
             <CommandItem

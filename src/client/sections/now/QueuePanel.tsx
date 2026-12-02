@@ -502,7 +502,7 @@ function QueueRow({
         <span
           data-queue-time
           title={`Estimated start ${time}`}
-          className="shrink-0 pl-2 text-base font-light tabular-nums"
+          className="shrink-0 pl-2 text-base tabular-nums"
         >
           {time}
         </span>

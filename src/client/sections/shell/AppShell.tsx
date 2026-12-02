@@ -42,7 +42,6 @@ import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { NowPlaying, type PlayerSize } from "./NowPlaying";
 import { useBottomBar } from "./bottom-bar";
-import { RoomLight, useRoomLight } from "./RoomLight";
 import { usePlayerSide } from "./player-side";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
@@ -77,7 +76,9 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { failed } from "@/toasts";
 import { deviceName, offline, TRY_AGAIN } from "@/copy";
-import { RoomStyle, ShellContext } from "./shell-context";
+import { PlayerTone, ShellContext } from "./shell-context";
+import { usePlayerTone } from "@/components/AmbientLight";
+import { useStationShow } from "@/sections/home/on-air";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
 import { PairForm } from "./PairForm";
 import { TvPairing } from "./TvPairing";
@@ -787,7 +788,7 @@ function ShellChrome({ children }: PropsWithChildren) {
     );
   const header = useRef<HTMLElement>(null);
   useTopBar(header, paired && !setupPending);
-  const room = useRoomLight();
+  const tone = useShellTone();
 
   // A failed action is a message beside nothing else (docs/design.md "Problems").
   useEffect(() => {
@@ -817,11 +818,9 @@ function ShellChrome({ children }: PropsWithChildren) {
       )}
       data-side-player={sidePlayer || undefined}
       data-player-side={playerSide}
-      style={room.style}
-      data-light={room.state}
+      style={tone}
     >
-      <RoomLight picture={room.picture} />
-      <RoomStyle value={room.style}>
+      <PlayerTone value={tone}>
         <main id="main" className="flex flex-1 flex-col">
           {tvPresentation && paired && (
             <TvRest playing={player?.status === "playing" || player?.status === "loading"} />
@@ -849,14 +848,14 @@ function ShellChrome({ children }: PropsWithChildren) {
                 ref={header}
                 hidden={onPlayer}
                 inert={shareFull}
-                className="app-header room-ground drag-region @container/header sticky top-0 z-30 shrink-0"
+                className="app-header bg-background drag-region @container/header sticky top-0 z-30 shrink-0"
               >
-                <div className="app-header-controls drag-region window-controls-inset grid min-h-16 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
+                <div className="app-header-controls drag-region window-controls-inset grid min-h-18 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
                   {/* On a phone the open search takes the whole row. */}
                   <div className="app-header-couch flex min-w-0 items-center">
                     {/* The TV has no Couch switch: its Couch choice lives in Settings → This device. */}
                     {tvPresentation ? (
-                      <span className="flex min-w-0 items-center gap-2 font-display text-lg font-semibold tracking-tight [font-stretch:118%]">
+                      <span className="flex min-w-0 items-center gap-2 text-body font-medium">
                         <CouchMark connected={connected} />
                         <span className="truncate">{tvName}</span>
                       </span>
@@ -938,12 +937,12 @@ function ShellChrome({ children }: PropsWithChildren) {
                 // A phone's dock stands on the tabs' ground, so no line of the page shows between them.
                 className={cn(
                   "app-footer fixed inset-x-0 bottom-0 z-20",
-                  playerSize === "dock" && nowPlaying && "room-ground",
+                  playerSize === "dock" && nowPlaying && "bg-background",
                   onPlayer && "hidden",
                 )}
               >
                 {nowPlaying && !sidePlayer && nowPlayingView}
-                <SectionTabs bar className="room-ground hidden touch:flex tv:hidden" />
+                <SectionTabs bar className="hidden border-t bg-background touch:flex tv:hidden" />
               </div>
             )}
             {state && shareFull && (
@@ -960,9 +959,16 @@ function ShellChrome({ children }: PropsWithChildren) {
             {paired && <AddToHomePanel />}
           </div>
         </main>
-      </RoomStyle>
+      </PlayerTone>
     </div>
   );
+}
+
+/** The player's tone (docs/design.md, Colour), from what plays' picture; paused keeps it, and nothing playing has none to show. */
+function useShellTone() {
+  const { active, current } = useShell();
+  const programme = useStationShow();
+  return usePlayerTone(active ? programme?.artworkUrl || current?.thumbnail : undefined);
 }
 
 // Where the phone's layout starts (the touch variant, index.css): bottom tabs, and Now playing as their dock.
@@ -1032,10 +1038,11 @@ function SectionTabs({ bar = false, className }: { bar?: boolean; className?: st
               asChild
               variant="ghost"
               className={cn(
-                "relative border-0 font-medium text-muted-foreground aria-[current=page]:text-foreground after:absolute after:left-1/2 after:h-0.5 after:-translate-x-1/2 after:bg-current after:opacity-0 aria-[current=page]:after:opacity-100",
+                // Words: the chosen one ink, the rest quiet (faint in the phone's tabs), no mark under it.
+                "relative border-0 font-medium hover:bg-transparent hover:text-foreground aria-[current=page]:text-foreground",
                 bar
-                  ? "h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-caption after:top-0 after:w-6"
-                  : "min-h-11 min-w-11 px-3 text-base after:bottom-1 after:w-4",
+                  ? "h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-[0.6875rem] leading-none text-subtle-foreground"
+                  : "min-h-11 min-w-11 px-3 text-body text-muted-foreground",
               )}
             >
               <Link

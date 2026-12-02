@@ -275,9 +275,7 @@ function RenameForm({ follow, done }: { follow: HomeFollow; done: () => void }) 
   return (
     <form className="grid gap-4" onSubmit={submit}>
       <PopoverHeader>
-        <PopoverTitle className="font-heading text-base font-semibold">
-          Rename {follow.name}
-        </PopoverTitle>
+        <PopoverTitle className="text-base font-medium">Rename {follow.name}</PopoverTitle>
         <PopoverDescription>
           It follows {follow.list} on {providerNames[follow.provider]}.
         </PopoverDescription>

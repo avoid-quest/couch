@@ -34,7 +34,7 @@ export function PageHeader({
         hidden === true
           ? "sr-only"
           : cn(
-              "min-w-0 flex-1 basis-48 text-page font-semibold break-words outline-none",
+              "min-w-0 flex-1 basis-48 text-page font-normal break-words outline-none",
               hidden && "md:sr-only",
             )
       }

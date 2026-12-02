@@ -37,7 +37,7 @@ export function RadioSlot({
 }) {
   return (
     <span className={className}>
-      <time dateTime={new Date(show.start).toISOString()} className="font-light tabular-nums">
+      <time dateTime={new Date(show.start).toISOString()} className="tabular-nums">
         {radioTime(show.start)}
       </time>{" "}
       {show.title}

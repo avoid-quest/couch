@@ -319,7 +319,7 @@ function SectionPicks({
   return (
     <div className="grid gap-4">
       <PopoverHeader>
-        <PopoverTitle className="font-heading text-base font-semibold">Add a section</PopoverTitle>
+        <PopoverTitle className="text-base font-medium">Add a section</PopoverTitle>
         <PopoverDescription>From what you've played and saved</PopoverDescription>
       </PopoverHeader>
       {connected && (history.isPending || later.isPending || saved.isPending) ? (
