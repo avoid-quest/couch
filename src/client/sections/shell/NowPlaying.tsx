@@ -524,11 +524,12 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
       : Math.max(1, ratio || (isRadio(entry) ? 1 : 16 / 9));
   return (
     <div className="group/open contents">
-      {/* The picture's stage: as tall as the picture at the column's width, giving way (before Up next is cut to its
-        least) down to a small picture, which then steps beside its title. The picture keeps its shape inside it. */}
+      {/* The picture's stage: as tall as the picture at the column's width. It gives way with Up next, each by its size,
+        before a station's notes (which hide whole what doesn't fit) and long before the desk's rows, down to a small
+        picture, which then steps beside its title. The picture keeps its shape inside it. */}
       <div
         style={{ "--shape": shape, flexBasis: `calc(100cqw / ${shape})` } as CSSProperties}
-        className="flex min-h-[8.5rem] shrink grow-0 items-end justify-center [container-type:size]"
+        className="flex min-h-[8.5rem] shrink-[10000] grow-0 items-end justify-center [container-type:size]"
       >
         <button
           type="button"

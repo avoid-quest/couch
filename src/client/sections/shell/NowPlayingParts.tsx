@@ -217,7 +217,7 @@ export function UpNext({
               : "2rem",
       }}
       className={cn(
-        "flex shrink-[100] flex-col overflow-hidden px-3.5",
+        "flex shrink-[10000] flex-col overflow-hidden px-3.5",
         compact ? "mt-2" : "mt-4",
         className,
       )}
