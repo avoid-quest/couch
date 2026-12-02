@@ -105,6 +105,8 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
   return cache;
 }
 const shared = createArtworkCache();
+/** The host says the picture is gone (404, 410), so nothing should show it. */
+class Missing extends Error {}
 
 /**
  * Artwork's bytes for a paired Device to read its colours (src/client/artwork-light.ts). Most artwork hosts don't allow
@@ -157,6 +159,9 @@ export async function artworkResponse(
           upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
         if (!upstream.ok || !pictures.has(type)) {
           await upstream.body?.cancel();
+          // Gone at its host (a video's removed thumbnail): nothing to show, where a host refusing Core may still show
+          // the page its picture.
+          if (upstream.status === 404 || upstream.status === 410) throw new Missing();
           return null;
         }
         const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
@@ -167,7 +172,9 @@ export async function artworkResponse(
     return result
       ? picture(result.type, result.bytes)
       : Response.json({ error: "That address has no picture." }, { status: 502 });
-  } catch {
-    return Response.json({ error: "Couldn't read that picture." }, { status: 502 });
+  } catch (error) {
+    return error instanceof Missing
+      ? Response.json({ error: "That address has no picture." }, { status: 404 })
+      : Response.json({ error: "Couldn't read that picture." }, { status: 502 });
   }
 }

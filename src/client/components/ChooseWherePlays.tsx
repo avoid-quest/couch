@@ -249,8 +249,8 @@ function ItemPicture({
   const shown = useArtworkPicture(thumbnail, true);
   return (
     <MediaArtwork
-      bare={!!thumbnail && !shown}
-      thumbnail={shown}
+      bare={!!thumbnail && shown === undefined}
+      thumbnail={shown ?? undefined}
       title={title}
       named
       className={className}

@@ -57,6 +57,22 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
   ).toBe(502);
 });
 
+test("says a picture its host says is gone is missing, apart from one Core couldn't read", async () => {
+  const status = (code: number) =>
+    (async () =>
+      new Response(new Uint8Array([1]), {
+        status: code,
+        headers: { "content-type": "image/jpeg" },
+      })) as unknown as typeof fetch;
+  for (const code of [404, 410])
+    expect(
+      (await artworkResponse(ask("https://img.example/gone.jpg"), paired, status(code))).status,
+    ).toBe(404);
+  expect(
+    (await artworkResponse(ask("https://img.example/refused.jpg"), paired, status(403))).status,
+  ).toBe(502);
+});
+
 test("a picture read before comes from Core's memory, not its host, and still only for pairs", async () => {
   const cache = createArtworkCache();
   let fetches = 0;

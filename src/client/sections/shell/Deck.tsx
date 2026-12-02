@@ -40,7 +40,7 @@ export function DeckClock({ children, moving }: { children: ReactNode; moving?: 
 
 /**
  * "23:09 / 25:27", or what an endless item, a share or Live audio says in its place; before it plays, and when it can't,
- * how it stands ("Loading…", "Can't play", "Reconnecting…").
+ * how it stands ("Loading…", "Reconnecting…", "Can't play" where no device's row says why).
  */
 function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
@@ -49,9 +49,13 @@ function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   if (!connected) return <DeckClock>Reconnecting…</DeckClock>;
   const source = state.liveSources?.find((item) => item.id === current.liveSourceId);
   const { label, quiet } = playbackStatus(state, connected);
-  // A stall mid-play keeps its time, or "On air now" with the level lying flat.
+  // A stall mid-play keeps its time, or "On air now" with the level lying flat. Why it can't play is said once, by its
+  // device's row in Where it plays.
   if (!quiet && !livePlayback(state) && !state.player.buffering)
-    return <DeckClock>{label}</DeckClock>;
+    return state.player.status === "error" &&
+      state.outputs?.some((output) => output.error) ? null : (
+      <DeckClock>{label}</DeckClock>
+    );
   if (livePlayback(state))
     return playbackControls(state).leave ? (
       <DeckClock moving={playing}>Your sound, on this device</DeckClock>
