@@ -84,6 +84,20 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   const programme = useStationShow();
   const [open, setOpen] = useWhereOpen(state);
   const [sheet, setSheet] = useState(false);
+  // The capsule's raised desk folds with Escape wherever the focus is on the page (its toggle moves as it rises), before
+  // Escape goes Back (navigation.ts), unless something over it (a menu, a dialog) has the focus and the key.
+  useEffect(() => {
+    if (size !== "mini" || !open) return;
+    const fold = (event: KeyboardEvent) => {
+      const focus = document.activeElement;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (focus && focus !== document.body && !focus.closest("[data-now-playing]")) return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", fold, true);
+    return () => window.removeEventListener("keydown", fold, true);
+  }, [size, open, setOpen]);
   const dock = useRef<HTMLButtonElement>(null);
   // Choose where it plays takes the side player's column while it is open.
   const choosing = !!useChooseRequest();
@@ -190,7 +204,18 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             aria-label="Where it plays"
             title="Where it plays"
             aria-pressed={open}
-            onClick={() => setOpen(!open)}
+            data-where-toggle
+            onClick={(event) => {
+              // The capsule's bar moves into the raised desk and back: a key's focus follows its toggle.
+              const keys = event.currentTarget.matches(":focus-visible");
+              setOpen(!open);
+              if (keys)
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLElement>("[data-now-playing] [data-where-toggle]")
+                    ?.focus(),
+                );
+            }}
             className="aria-pressed:bg-(--fill-2)"
           >
             <MonitorSpeaker aria-hidden="true" />
@@ -280,7 +305,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
                 onOpen={() => {}}
               />
             )}
-            <div className="sticky bottom-0 -mx-4 bg-popover/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+            {/* The rows fade as they pass under it, as the desk's own scroll does; past the last row only the gap is under
+              the fade. */}
+            <div className="sticky bottom-0 -mx-4 mt-6 bg-popover/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-popover/90 before:to-transparent">
               <Deck state={state} connected={connected} run={run} />
             </div>
           </div>
@@ -334,8 +361,8 @@ function SideColumn({
         minimise={() => resize("mini")}
         className={side === "left" ? "window-controls-inset" : undefined}
       />
-      {/* Spare room stands around what plays, a little more under it than over it, rather than as one empty band above
-        the desk. */}
+      {/* Spare room stands around what plays, twice as much over it as under it, so the title keeps near the desk rather
+        than over one empty band. */}
       <span className="min-h-0 flex-[2]" />
       {small ? (
         <Beside {...parts} {...shape} onOpen={onOpen} />
@@ -346,7 +373,7 @@ function SideColumn({
       <div hidden={open} className="contents">
         <Middle {...parts} />
       </div>
-      <span className="min-h-2 flex-[3]" />
+      <span className="min-h-2 flex-1" />
       {children}
     </div>
   );
@@ -476,7 +503,7 @@ function Tools({
 
 /**
  * What plays, its context (its source, creator and collection, or its station) and what the source adds, under the
- * title. Why it can't play is its device's row's to say, and "Can't play" stands at the transport's end.
+ * title. Why it can't play is its device's row's to say, once.
  */
 function Context({ state, entry }: Parts) {
   const programme = useStationShow();
@@ -529,14 +556,15 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         picture, which then steps beside its title. The picture keeps its shape inside it. */}
       <div
         style={{ "--shape": shape, flexBasis: `calc(100cqw / ${shape})` } as CSSProperties}
-        className="flex min-h-[8.5rem] shrink-[10000] grow-0 items-end justify-center [container-type:size]"
+        className="flex min-h-[8.5rem] shrink-[10000] grow-0 items-end [container-type:size]"
       >
+        {/* Narrower than the column, it lines up with the title under it. */}
         <button
           type="button"
           data-player-last
           aria-label={`Open player: ${title}`}
           onClick={onOpen}
-          className="group/picture relative block shrink-0 rounded-md outline-none"
+          className="group/picture relative ml-[min(0.875rem,calc(100cqw-min(100cqw,calc(100cqh*var(--shape)))))] block shrink-0 rounded-md outline-none"
         >
           <Picture
             {...parts}
@@ -711,7 +739,7 @@ function Picture({
   const shown = useArtworkPicture(video ? undefined : thumbnail, true);
   // Until its picture loads, its shape as last read, else a station's square or a video's 16:9.
   const fallback = known || (isRadio(entry) ? 1 : 16 / 9);
-  const [measure, artRatio] = useArtRatio(shown, fallback);
+  const [measure, artRatio] = useArtRatio(shown ?? undefined, fallback);
   useEffect(() => {
     if (shown && artRatio !== fallback) onRatio?.(artRatio);
   }, [shown, artRatio]);
@@ -754,9 +782,10 @@ function Picture({
         </span>
       ) : (
         <MediaArtwork
-          bare={!!thumbnail && !shown}
-          thumbnail={shown}
+          bare={!!thumbnail && shown === undefined}
+          thumbnail={shown ?? undefined}
           title={title}
+          named
           className="size-full object-contain"
         />
       )}
