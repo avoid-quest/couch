@@ -1,3 +1,4 @@
+import { AudioLines } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { ApiCredentials } from "@/api/client";
 import { radioRecognitionsQuery } from "@/api/radio";
@@ -21,9 +22,8 @@ export function IdentifiedSection({
       <SavedStatus connected={connected} loading={connected && isPending} />
       {connected && error && <SavedError message={error.message} onRetry={() => void refetch()} />}
       {connected && !isPending && !error && !items.length && (
-        <SavedEmpty title="No identified songs yet">
-          Choose Identify song while a radio station is playing. Completed lookups appear here
-          automatically.
+        <SavedEmpty icon={AudioLines} title="No identified songs yet">
+          Choose Identify song while a radio station plays, and the song shows here.
         </SavedEmpty>
       )}
       {!!items.length && (

@@ -131,10 +131,19 @@ export function ThisDevicePage() {
         installationName={state?.installationName ?? details?.name}
       />
       {host ? (
-        <SettingsSection
-          title="Let other devices use"
-          description={`${couch}'s speakers and screen are shared while Share on network is on.`}
-        />
+        <SettingsSection title="Let other devices use">
+          <SettingsRow
+            label="Speakers and screen"
+            description={`Everyone can play on ${couch} while Share on network is on.`}
+          >
+            <Button variant="ghost" asChild>
+              <Link to={settingsPages.devices.path}>
+                {settingsPages.devices.label}
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
       ) : (
         <DeviceSharingSettings />
       )}

@@ -241,7 +241,9 @@ export function DevicesSettings({
               ? "Only an admin can pair devices."
               : !remoteControlEnabled
                 ? "Turn on Share on network below first."
-                : `Show a code to scan or type on the new device.${host && !administratorClaimed && paired === false ? " The first device you pair becomes the admin." : ""}`
+                : !pairUrl
+                  ? `${hostName} has no address on your network yet. Connect it to Wi-Fi or a cable.`
+                  : `Show a code to scan or type on the new device.${host && !administratorClaimed && paired === false ? " The first device you pair becomes the admin." : ""}`
           }
         >
           {manager && (

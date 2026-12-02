@@ -1,5 +1,4 @@
-import { Laptop, Smartphone, Tv, Users } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Laptop, Smartphone, Sofa, Tv } from "lucide-react";
 import { useSessionGate } from "@/session/session-context";
 
 /** This device's kind as a glyph: the TV, a phone (touch) or a computer. */
@@ -9,19 +8,15 @@ export function DeviceGlyph({ className }: { className?: string }) {
   return <Icon aria-hidden="true" className={className} />;
 }
 
-/** Who a page's changes reach, above its title: this device only, or everyone on the Couch. */
+/**
+ * Who a page's changes reach, above its title on phones. From md up the rail names each page's owner beside it, so the
+ * line stays out of the way there.
+ */
 export function ScopeLine({ owner, couch }: { owner: "device" | "couch"; couch: string }) {
   return (
-    <p
-      className={cn(
-        "inline-flex min-h-7 max-w-full items-center gap-2 justify-self-start rounded-md py-1 pr-3 pl-2.5 text-meta",
-        owner === "couch"
-          ? "bg-foreground font-medium text-background"
-          : "text-muted-foreground ring-1 ring-border ring-inset",
-      )}
-    >
+    <p className="flex min-w-0 items-center gap-2 text-meta text-muted-foreground md:hidden">
       {owner === "couch" ? (
-        <Users aria-hidden="true" className="size-3.5 shrink-0" />
+        <Sofa aria-hidden="true" className="size-3.5 shrink-0" />
       ) : (
         <DeviceGlyph className="size-3.5 shrink-0" />
       )}

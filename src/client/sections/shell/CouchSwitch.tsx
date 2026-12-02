@@ -56,7 +56,7 @@ export function CouchSwitch({
               aria-label={`${name}: ${status}`}
             >
               <CouchMark connected={connected} />
-              <span className="max-w-40 truncate max-sm:max-w-24">{name}</span>
+              <span className="max-w-40 truncate max-sm:max-w-none">{name}</span>
             </Button>
           )}
         </PopoverTrigger>
