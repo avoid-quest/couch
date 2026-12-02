@@ -2,11 +2,14 @@ import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { TryAgain } from "@/components/TryAgain";
+import { Search, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
 
@@ -32,27 +35,41 @@ export function SavedError({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-/** An empty tab: what goes here and the next step. */
+/** An empty tab: its mark, what goes here, and Search as the way to find something to put there. */
 export function SavedEmpty({
+  icon: Icon,
   title,
   children,
-  action,
+  onFind,
 }: {
+  icon?: LucideIcon;
   title?: string;
   children: ReactNode;
-  action?: ReactNode;
+  onFind?: () => void;
 }) {
   return (
-    <Empty className="py-0">
-      <EmptyHeader>
+    <Empty className="gap-5 py-0">
+      <EmptyHeader className="gap-2">
+        {Icon && (
+          <EmptyMedia className="mb-2 size-12 rounded-full bg-secondary text-muted-foreground">
+            <Icon aria-hidden="true" className="size-5" />
+          </EmptyMedia>
+        )}
         {title && (
           <EmptyTitle>
-            <h2>{title}</h2>
+            <h2 className="font-heading text-title font-semibold">{title}</h2>
           </EmptyTitle>
         )}
-        <EmptyDescription>{children}</EmptyDescription>
+        <EmptyDescription className="text-body text-pretty">{children}</EmptyDescription>
       </EmptyHeader>
-      {action && <EmptyContent>{action}</EmptyContent>}
+      {onFind && (
+        <EmptyContent>
+          <Button variant="secondary" onClick={onFind}>
+            <Search aria-hidden="true" />
+            Search
+          </Button>
+        </EmptyContent>
+      )}
     </Empty>
   );
 }

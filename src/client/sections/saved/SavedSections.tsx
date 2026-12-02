@@ -101,7 +101,7 @@ export function SavedSections({
     <section
       ref={page}
       aria-label="Saved"
-      className="grid min-w-0 items-start gap-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-12"
+      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-9"
     >
       <Select value={tab} onValueChange={(value) => onTabChange(value as SavedTab)}>
         <SelectTrigger aria-label="Saved section" data-page-first className="w-full md:hidden">
@@ -115,13 +115,18 @@ export function SavedSections({
           ))}
         </SelectContent>
       </Select>
-      <nav data-nav-rail aria-label="Saved sections" className="hidden min-w-0 flex-col md:flex">
+      <nav
+        data-nav-rail
+        aria-label="Saved sections"
+        className="hidden min-w-0 flex-col md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
+      >
         {tabs.map(([value, label, count]) => (
           <Button
             key={value}
             variant="ghost"
             asChild
-            className="h-control w-full justify-start gap-2 rounded-md px-3.5 text-body font-normal text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+            // The same rail as Settings'.
+            className="h-9 min-h-9! w-full justify-start gap-2 rounded-md! px-3 text-sm font-normal text-muted-foreground touch:min-h-11! hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground"
           >
             <Link
               to="/saved"

@@ -17,7 +17,7 @@ import { SettingsNav } from "./SettingsNav";
 import { useSettingsScope } from "./settings-scope";
 
 /**
- * Settings rail and page. Each page opens with who its changes reach, then its title; below md there is no rail, so Settings
+ * Settings rail and page. Each page opens with its title (on phones, who its changes reach above it); below md there is no rail, so Settings
  * leads back to the `/settings` index. A source's own page names itself under Sources at every width.
  */
 export function SettingsLayout({

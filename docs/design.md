@@ -30,6 +30,11 @@ branch. Phones keep a bottom tab bar for thumb reach.
 - **Undo, not confirm**, for shared actions; destructive admin actions confirm in
   an AlertDialog.
 - **Disabled keeps its place**: half ink (`disabled:opacity-50`), nothing moves.
+- **One control per kind**: a primary button in ink, a quiet button as a filled
+  step (`secondary`; `outline` is the same button), fields filled without an
+  edge (inputs, Selects and the header's search alike), one Switch, and one
+  segmented `ChoiceGroup` whose chosen option is raised a step, showing its
+  check only while focused. A disabled control says why on its row.
 
 ## Room, surfaces and stage
 

@@ -13,9 +13,9 @@ export type Choice<T extends string> = {
 /**
  * Inline choices where the selected option carries a check (Clock). Focus
  * inversion stays unambiguous because selection never fills the background.
- * `segmented` (a setting's row) sets the choices on one track and fills the
- * selected one; its check stays, so a focused choice still reads apart from the
- * selected one.
+ * `segmented` (a setting's row) sets the choices on one quiet track and raises
+ * the selected one a step, so it weighs no more than a switch; focus still
+ * inverts, and a focused selected choice shows its check so it reads as chosen.
  */
 export function ChoiceGroup<T extends string>({
   label,
@@ -61,12 +61,15 @@ export function ChoiceGroup<T extends string>({
           disabled={option.disabled}
           className={
             variant === "segmented"
-              ? "h-8 gap-1.5 rounded-md font-medium group-data-[spacing=0]/toggle-group:px-3 text-muted-foreground touch:h-10 data-[state=on]:bg-foreground data-[state=on]:text-background"
+              ? "h-7 gap-1 rounded-md font-medium group-data-[spacing=0]/toggle-group:px-3 text-muted-foreground touch:h-10 data-[state=on]:bg-fill-hover data-[state=on]:text-foreground"
               : "justify-start gap-2 font-normal data-[state=on]:bg-transparent"
           }
         >
-          {(variant === "checks" || option.value === value) && (
+          {variant === "checks" && (
             <Check aria-hidden="true" className={option.value === value ? "" : "invisible"} />
+          )}
+          {variant === "segmented" && option.value === value && (
+            <Check aria-hidden="true" className="hidden group-focus-visible/toggle:block" />
           )}
           {option.label}
           {option.count != null && (
