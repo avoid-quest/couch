@@ -24,8 +24,13 @@ import { Input } from "@/components/ui/input";
 import { formatSeen } from "@/time-format";
 import { ChevronDown, Laptop, MonitorSmartphone, Smartphone, Tv } from "lucide-react";
 import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
+import type { DeviceSummary } from "../../../../shared/protocol";
+import { twinNote } from "@/session/where-it-plays";
 import { cn } from "@/lib/utils";
 import { RenameCouch } from "./RenameCouch";
+
+// The devices are one list, spaced rather than ruled, as Where it plays lists them.
+const listed = "border-b-0 py-2.5";
 
 /** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
 function DeviceName({
@@ -64,8 +69,7 @@ export function DevicesSettings({
   remoteControlEnabled,
   administratorClaimed,
   hostName = "Couch",
-  online = new Set(),
-  tvs = new Set(),
+  summaries = [],
   hostTv = false,
   children,
   pairing,
@@ -78,10 +82,9 @@ export function DevicesSettings({
   remoteControlEnabled: boolean;
   administratorClaimed: boolean;
   hostName?: string;
-  /** Devices connected now, from the session state. */
-  online?: ReadonlySet<string>;
-  /** Devices known to be TVs, and whether the host is one. */
-  tvs?: ReadonlySet<string>;
+  /** Every device as the session state has it: online now, a TV, when it was paired. */
+  summaries?: DeviceSummary[];
+  /** Whether the host is a TV. */
   hostTv?: boolean;
   /** The Couch's network settings, between pairing and the devices. */
   children?: ReactNode;
@@ -134,10 +137,12 @@ export function DevicesSettings({
   const act = (targets: Device[], action: "role" | "remove") => {
     if (!pending && targets.length) deviceChange.mutate({ targets, action });
   };
+  const summary = (device: Device) => summaries.find((item) => item.id === device.id);
+  const online = new Set(summaries.filter((item) => item.online).map((item) => item.id));
   const isOnline = (device: Device) => online.has(device.id);
   const stale = staleDuplicates(devices.data ?? [], online, selfId);
   const kind = (device: Device) =>
-    tvs.has(device.id) || (device.role === "host" && hostTv)
+    summary(device)?.tv || (device.role === "host" && hostTv)
       ? ("tv" as const)
       : device.role === "host"
         ? ("computer" as const)
@@ -163,7 +168,14 @@ export function DevicesSettings({
     rank(device) === 2 && (!device.lastSeenAt || now - device.lastSeenAt > 7 * 86_400_000);
   const recent = sorted.filter((device) => !old(device));
   const folded = sorted.filter(old);
-  // One quiet line in plain words: "This device, admin", "Hosts Couch", "Admin, online", "Seen yesterday".
+  // One quiet line of what sets it apart, as Where it plays says it: "This device, admin", "Hosts Couch", "Paired
+  // first, 2 Dec, 02:39", "Offline, seen yesterday". An online device says nothing more.
+  // Every device is listed here, online or not, so twins are told apart among all of them.
+  const listedTwins = summaries.map((item) => ({ ...item, online: true }));
+  const twin = (device: Device) => {
+    const item = listedTwins.find((other) => other.id === device.id);
+    return item ? twinNote(item, listedTwins) : "";
+  };
   const status = (device: Device) => {
     const line =
       device.role === "host"
@@ -172,19 +184,24 @@ export function DevicesSettings({
           ? ["This device", device.role === "administrator" && "admin"]
           : [
               device.role === "administrator" && "admin",
-              isOnline(device)
-                ? "online"
-                : device.lastSeenAt
-                  ? `seen ${formatSeen(device.lastSeenAt, now)}`
-                  : "never seen",
+              !isOnline(device) &&
+                (device.lastSeenAt
+                  ? `offline, seen ${formatSeen(device.lastSeenAt, now)}`
+                  : "never seen"),
+              twin(device),
               stale.includes(device) && "older duplicate",
             ];
-    const text = line.filter(Boolean).join(", ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
+    return line
+      .filter((part): part is string => !!part)
+      .map(
+        (part, index) => (index ? part[0]!.toLowerCase() : part[0]!.toUpperCase()) + part.slice(1),
+      )
+      .join(", ");
   };
   const row = (device: Device) => (
     <SettingsRow
       key={device.id}
+      className={listed}
       data-device={device.id}
       data-stale={stale.includes(device) || undefined}
       label={
@@ -365,6 +382,7 @@ export function DevicesSettings({
             {recent.map(row)}
             {folded.length > 0 && (
               <SettingsRow
+                className={listed}
                 label={`Not seen lately (${folded.length})`}
                 description="Offline for more than a week."
               >
@@ -381,6 +399,7 @@ export function DevicesSettings({
             {showOld && folded.map(row)}
             {manager && stale.length > 1 && (
               <SettingsRow
+                className={listed}
                 label="Older duplicates"
                 description={`${stale.length} offline devices share a name with a newer one.`}
               >
