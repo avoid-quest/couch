@@ -54,17 +54,24 @@ branch. Phones keep a bottom tab bar for thumb reach.
   stands at one side of every screen on desktops and the TV, a column the
   window's height that the page steps beside: the right unless This device →
   **Player side** says the left (`player-side.ts`). The column has no ground:
-  its tools, the picture (whole, or beside its title when the devices need the
-  room), the title and Up next stand on the room, and at its foot the **desk**
+  its tools, the picture, the title and Up next (a station's notes, with
+  **Identify song** in words) stand on the room, and at its foot the **desk**
   (`Desk.tsx`, `.desk`) holds where it plays, Volume on its own row, the
-  timeline and the transport. The page's inset at each
+  timeline and the transport. The picture is whole at the column's width and
+  gives way, smaller, before Up next or the desk's rows are cut, then steps
+  beside its title; spare room stands around what plays, never as one empty
+  band. The tools' line starts with every Playback this window can open as its
+  picture, while more than one plays: tabs, the one in view underlined; a
+  private one is said by its device's row in Where it plays. The page's inset at each
   edge is `--content-inset-left` and `--content-inset-right` (0 without a side
   player), which messages keep clear of; its panels open toward the page, and
   the room's lamp stands by it. Its picture and title open the full player
   ("Open player" on hover and focus); **Minimise player** (a chevron) folds it
   to a capsule in that side's bottom corner, for this window only, which shows
   it again when pressed. A phone keeps it as a dock above its tabs, which opens
-  the full player, and its Where it plays raises the whole desk as a Sheet.
+  the full player, with Play/Pause and Where it plays, which raises the whole
+  desk as a Sheet (Next and Stop at its foot). Where it plays has one icon
+  everywhere: a screen and a speaker.
   Play/Pause, Next and Stop are icons of one size from its bottom-left corner at
   every size, the full player's too. Where it plays never floats: its list opens
   and folds in place in the desk; Play on is a short list of places from its
