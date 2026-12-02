@@ -49,7 +49,8 @@ function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        "data-[active=true]:bg-foreground data-[active=true]:text-background data-[active=true]:duration-0 relative flex h-12 w-12 items-center justify-center rounded-md bg-secondary text-base shadow-none motion-safe:transition-colors outline-none data-[active=true]:z-10",
+        // The slot being typed takes an Edge, as every field does; only the TV's inverts.
+        "relative flex h-12 w-12 items-center justify-center rounded-md border border-transparent bg-secondary text-base shadow-none motion-safe:transition-colors outline-none data-[active=true]:z-10 data-[active=true]:border-input tv:data-[active=true]:border-transparent tv:data-[active=true]:bg-foreground tv:data-[active=true]:text-background tv:data-[active=true]:duration-0",
         className,
       )}
       {...props}

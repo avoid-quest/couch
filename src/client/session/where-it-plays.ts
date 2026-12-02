@@ -311,7 +311,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
           (soundOn && device.muted
             ? "Muted"
             : busy
-              ? `Playing ${busy.title ?? "something else"}`
+              ? `${busy.status === "paused" ? "Paused" : "Playing"} ${busy.title ?? "something else"}`
               : ""));
     return {
       device,

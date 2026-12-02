@@ -486,10 +486,16 @@ describe("consent", () => {
     // What else it plays tells it apart, unless its twin plays that too.
     const busy = (outputs: Output[]) =>
       session({ devices: [device(here), ...iphones], others: [radio(outputs)] });
-    expect(row(busy([sound("a")]), "a").status).toBe("Playing avoid radio");
+    // It says whether that plays or waits paused.
+    expect(row(busy([sound("a")]), "a").status).toBe("Paused avoid radio");
     expect(row(busy([sound("a"), sound("b")]), "a").status).toBe(
-      "Playing avoid radio, speakers only",
+      "Paused avoid radio, speakers only",
     );
+    const playing = session({
+      devices: [device(here), ...iphones],
+      others: [{ ...radio([sound("a")]), status: "playing" }],
+    });
+    expect(row(playing, "a").status).toBe("Playing avoid radio");
   });
 });
 

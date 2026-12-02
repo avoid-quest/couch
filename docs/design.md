@@ -111,8 +111,8 @@ branch. Phones keep a bottom tab bar for thumb reach.
   transport. The picture is whole at the column's width and
   gives way, smaller and lined up with its title, before Up next or the desk's
   rows are cut, then steps beside its title, as it does whenever the list is
-  open; Up next shows only whole rows, its heading always. Spare room stands around what plays, twice as much over it
-  as under it, never as one empty band. The tools' line starts with every Playback this window can open as its
+  open; Up next shows only whole rows, its heading always. What plays hangs from the tools, its title up to three
+  lines; spare room stands in one place, over the desk's hairline. The tools' line starts with every Playback this window can open as its
   picture, while more than one plays: tabs, the one in view ringed in ink, the others at half strength; a
   private one is said by its device's row in Where it plays. The page's inset at each
   edge is `--content-inset-left` and `--content-inset-right` (0 without a side
@@ -124,7 +124,7 @@ branch. Phones keep a bottom tab bar for thumb reach.
   which raises the desk from it; pressing what plays shows the side player
   again. A phone keeps it as a dock, a tone bar joined to its tabs, which opens
   the full player, with Play/Pause and Where it plays, which raises the whole
-  desk as a Sheet (Next and Stop at its foot). The full player fills the
+  desk as a Sheet (Next and Stop at its foot); the full player's Where it plays raises the same Sheet. The full player fills the
   window with the tone for audio (the picture at the left, the title beside
   it), and is black for video. Where it plays has one icon
   everywhere: a screen and a speaker.
@@ -198,7 +198,7 @@ One of each (`components/ui`):
   and on what floats. The header's field is 22rem at its right.
 - **Tabs and scopes** (the header's sections, a room's views, filters): words,
   the chosen one ink, the rest quiet, no mark under it; the phone's tabs an
-  icon and an 11px label, the chosen one ink, the rest faint. A filter's Select
+  icon and an 11px label, the chosen one ink, the rest quiet. A filter's Select
   is a text button, its value in ink. Search's scopes can hold a kind and a
   source at once, so each chosen one also stands on a 2px ink rule, its count
   in faint.

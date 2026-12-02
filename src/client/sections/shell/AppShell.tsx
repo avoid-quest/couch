@@ -1052,10 +1052,10 @@ function SectionTabs({ bar = false, className }: { bar?: boolean; className?: st
               asChild
               variant="ghost"
               className={cn(
-                // Words: the chosen one ink, the rest quiet (faint in the phone's tabs), no mark under it.
+                // Words: the chosen one ink, the rest quiet, no mark under it.
                 "relative border-0 font-medium hover:bg-transparent hover:text-foreground aria-[current=page]:text-foreground",
                 bar
-                  ? "h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-[0.6875rem] leading-none text-subtle-foreground"
+                  ? "h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-[0.6875rem] leading-none text-muted-foreground"
                   : "min-h-11 min-w-11 px-3 text-body text-muted-foreground",
               )}
             >

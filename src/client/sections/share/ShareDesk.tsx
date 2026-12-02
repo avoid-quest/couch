@@ -117,7 +117,7 @@ export function ShareTargets({
                   device={row.device}
                   status={row.status}
                   busy={
-                    row.status.includes("Playing")
+                    /\b(Playing|Paused) /.test(row.status)
                       ? busyWith(state.playbacks, row.device.id)
                       : undefined
                   }

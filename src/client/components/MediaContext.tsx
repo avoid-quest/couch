@@ -80,24 +80,36 @@ export function MediaContext({ className, ...related }: Related & { className?: 
   const { source } = related;
   const { links, sourceHref } = relatedLinks(related);
   if (!links.length && !source) return null;
+  const parts = [
+    ...(source && !sourceHref ? [<span key="source">{source}</span>] : []),
+    ...links.map((link) => (
+      <ContentLink
+        key={link.href}
+        href={link.href}
+        className="inline-flex min-h-8 max-w-full items-center break-words touch:min-h-11"
+      >
+        {link.title}
+      </ContentLink>
+    )),
+  ];
+  // Its parts join with commas, each comma kept with the part before it: "YouTube, Blender".
   return (
     <span
       data-media-context
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground",
+        "flex min-w-0 flex-wrap items-center gap-x-[0.3em] text-sm text-muted-foreground",
         className,
       )}
     >
-      {source && !sourceHref && <span>{source}</span>}
-      {links.map((link) => (
-        <ContentLink
-          key={link.href}
-          href={link.href}
-          className="inline-flex min-h-8 max-w-full items-center break-words touch:min-h-11"
-        >
-          {link.title}
-        </ContentLink>
-      ))}
+      {parts.map((part, index) =>
+        index < parts.length - 1 ? (
+          <span key={part.key} className="inline-flex max-w-full min-w-0 items-center">
+            {part},
+          </span>
+        ) : (
+          part
+        ),
+      )}
     </span>
   );
 }
