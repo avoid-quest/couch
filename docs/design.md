@@ -4,8 +4,9 @@ Couch is one app on three kinds of screen: the TV (a remote), a desktop window
 (mouse and keyboard) and phones (touch). It is a black screen with pictures on
 it, set in one calm typeface. **The only colour in the interface is the place
 where something plays**: the player takes one flat, deep tone from its picture
-and holds it as a plane, edge to edge. No gradient, no blur, no glow; on a TV
-the black disappears and the picture lights the real room. **One layout**: the TV's layout is Couch's layout everywhere, one
+and holds it as a plane, edge to edge, and the page catches it from the top.
+Black, ink, picture, one tone: the plane holds it, the page catches it. No blur,
+no glow; on a TV the black disappears and the picture lights the real room. **One layout**: the TV's layout is Couch's layout everywhere, one
 component tree. Screens differ only where input demands it, through the `tv:`
 and `touch:` variants and, where keys or focus differ, a `tvPresentation`
 branch. Phones keep a bottom tab bar for thumb reach.
@@ -62,13 +63,14 @@ branch. Phones keep a bottom tab bar for thumb reach.
   | Line | `border` | ink at 12% | Hairlines between rows |
   | Edge | `input` | ink at 28% | An outlined control, a field while typing |
   | Fill, Fill 2 | `secondary` / `accent`, `fill-hover` | ink at 8%, 15% | Under a pointer; a key that is on, the chosen segment |
-  | Raise | `popover`, `muted` | `#141413` | What opens over the page; a field's ground |
+  | Raise | `popover`, `muted` | `#141413` | What opens over the page |
   | Danger | `destructive` | `#ff6257` | A problem's icon, nothing else |
   | Tone | `tone` | from the picture | The player's plane |
+  | Wash | `--wash` | the tone at 80% or 60% | The header and the top of the page |
 
   Quiet, Faint, Line and Fill are ink with alpha, so they read the same on
   black and on any tone.
-- **Tone** (`artwork-light.ts`, `usePlayerTone` in `AmbientLight.tsx`): the
+- **Tone** (`artwork-light.ts`, `useShellLight` in `AmbientLight.tsx`): the
   player's one colour. Core reads a 16×16 copy of what plays' picture (via
   `/api/artwork`); its dominant hue becomes OKLCH lightness 0.255 with at most
   0.045 chroma (half that for orange to yellow, which turns to mud), so ink
@@ -76,8 +78,19 @@ branch. Phones keep a bottom tab bar for thumb reach.
   `#1c1c1b`. The shell sets `--tone` while something plays, paused too, and
   the player's surfaces paint it with `bg-tone`: the side player, the capsule,
   the dock, the full player for audio, the Where it plays sheet (portals read
-  it from `PlayerTone`). It eases over 400 ms when what plays changes. Nothing
-  else takes colour from artwork: no page, tile or Stage is lit.
+  it from `PlayerTone`). It eases over 400 ms when what plays changes. No tile
+  or Stage takes colour from artwork.
+- **Wash** (`.wash` in `index.css`, `useShellLight` in `AmbientLight.tsx`): the
+  page catches the tone from its top and lets it go to black. One colour, one
+  direction, one layer, fixed to the window under every page from the header's
+  foot down `min(30rem, 50svh)` (`42svh` on a phone), eased in seven stops; the
+  header is its flat, opaque top. Playing or loading it keeps 80% of the tone
+  (`data-wash="lit"`), paused 60% (`low`), so play and pause read from the sofa.
+  After Stop the page keeps the last tone at 60%, the afterglow (`--wash-tone`,
+  remembered in this browser), while `--tone` goes back to neutral; a device
+  where nothing has played is black. The wash never paints on the plane or on
+  what floats, and the shell and pages paint no ground of their own, or they
+  would hide it (a sticky row under the header paints `bg-(--wash)`).
 - **Now playing** (`NowPlaying.tsx`, `.now-playing`): while something plays it
   stands at one side of every screen on desktops and the TV, a plane of its
   tone the window's height (23rem) that the page steps beside, flush to the
@@ -169,9 +182,9 @@ One of each (`components/ui`):
 - **Switch**: off a hairline track with a quiet thumb, on an ink track with a
   black thumb.
 - **Slider**: a 2px line at 22%, the range ink, a 0.75rem thumb.
-- **Field** (inputs, Selects, the header's search): Raise, no edge, an Edge
-  while typing; on what floats (a panel, a dialog, a sheet) its ground is Fill,
-  so it still reads as a field. The header's field is 22rem at its right.
+- **Field** (inputs, Selects, the header's search): Fill, no edge, an Edge
+  while typing. Fill is ink at 8%, so a field reads as one on black, on the wash
+  and on what floats. The header's field is 22rem at its right.
 - **Tabs and scopes** (the header's sections, a room's views, filters): words,
   the chosen one ink, the rest quiet, no mark under it; the phone's tabs an
   icon and an 11px label, the chosen one ink, the rest faint. A filter's Select

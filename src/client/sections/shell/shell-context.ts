@@ -9,5 +9,5 @@ export function useShell(): ShellValue {
   return value;
 }
 
-/** The player's tone (`--tone`, usePlayerTone), for the player's panels that open outside the shell, such as a sheet. */
+/** The player's tone (`--tone`, useShellLight), for the player's panels that open outside the shell, such as a sheet. */
 export const PlayerTone = createContext<CSSProperties | undefined>(undefined);

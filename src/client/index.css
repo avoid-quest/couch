@@ -167,7 +167,7 @@
   --foreground: #f4f3ef;
   --card: #000;
   --card-foreground: #f4f3ef;
-  /* Raise: what opens over the page (menus, the palette, dialogs) and a field's ground. Opaque. */
+  /* Raise: what opens over the page (menus, the palette, dialogs). Opaque. */
   --popover: #141413;
   --popover-foreground: #f4f3ef;
   --primary: #f4f3ef;
@@ -190,7 +190,7 @@
   --input: rgb(244 243 239 / 28%);
   --ring: #f4f3ef;
   --ring-foreground: #000;
-  /* The player's plane (AmbientLight.tsx's usePlayerTone): a deep, flat colour from what plays; this grey without one. */
+  /* The player's plane (AmbientLight.tsx's useShellLight): a deep, flat colour from what plays; this grey without one. */
   --tone: #1c1c1b;
   --gutter: clamp(1rem, 4vw, 3rem);
   /* A shelf's one height: every picture on it stands this tall, as wide as its own shape (MediaTile.tsx). */
@@ -218,8 +218,9 @@
     @apply font-sans;
     font-size: clamp(16px, 1.25vw, 24px);
   }
+  /* The body paints no ground: html's black is the page, and the wash (below) stands on it, under the page. */
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
   }
   /* No bold (docs/design.md, Type): a word that stands out is a name, at 500. */
   b,
@@ -243,20 +244,6 @@
      transition-* utilities do (those win, being utilities). Muted text and a tile's caption ease with it. */
   :is(a, button, [role="tab"], [role="option"], [role^="menuitem"], .text-muted-foreground) {
     @apply motion-safe:transition-colors;
-  }
-}
-
-/* A field on what floats (a panel, a dialog, a sheet) takes Fill instead of Raise, so it still reads as a field on a
-   Raise ground. Layered, so focus's inversion (unlayered, below) still wins. */
-@layer utilities {
-  :is([data-slot="popover-content"], [data-slot="dialog-content"], [data-slot="sheet-content"])
-    :is(
-      [data-slot="input"],
-      [data-slot="input-group"],
-      [data-slot="select-trigger"],
-      [data-slot="textarea"]
-    ) {
-    background-color: var(--secondary);
   }
 }
 
@@ -922,6 +909,59 @@ html:has(body.tv-presentation),
 @media (prefers-reduced-motion: no-preference) {
   .bg-tone {
     transition: --tone 0.4s var(--ease-out);
+  }
+}
+/* The wash (docs/design.md, Colour): the page catches the player's tone from its top and lets it go to black. One
+   colour, one direction, one layer, under the page and fixed to the window; the header is its flat top. --wash is black
+   until something has played here (AppShell.tsx's data-wash, AmbientLight.tsx's useShellLight). The shell and the page
+   paint no ground of their own, or they would hide it. */
+@property --wash {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+.app-shell {
+  --wash-reach: min(30rem, 50svh);
+}
+/* Playing: four fifths of the tone. Paused, or after it in the last tone (--wash-tone): three fifths. */
+.app-shell[data-wash="lit"] {
+  --wash: color-mix(in oklab, var(--wash-tone, var(--tone)) 80%, #000);
+}
+.app-shell[data-wash="low"] {
+  --wash: color-mix(in oklab, var(--wash-tone, var(--tone)) 60%, #000);
+}
+.wash {
+  position: fixed;
+  z-index: -1;
+  inset: var(--top-bar, 4.5rem) 0 auto;
+  height: var(--wash-reach);
+  pointer-events: none;
+  /* Eased at both ends (a smoothstep), so there is no crease under the header and no line where it ends. Every stop is
+     the wash itself, less of it. */
+  background: linear-gradient(
+    to bottom,
+    var(--wash) 0%,
+    color-mix(in oklab, var(--wash) 94%, #000) 15%,
+    color-mix(in oklab, var(--wash) 78%, #000) 30%,
+    color-mix(in oklab, var(--wash) 57%, #000) 45%,
+    color-mix(in oklab, var(--wash) 35%, #000) 60%,
+    color-mix(in oklab, var(--wash) 16%, #000) 75%,
+    color-mix(in oklab, var(--wash) 3%, #000) 90%,
+    #000 100%
+  );
+}
+.app-header {
+  background: var(--wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.wash, .app-header) {
+    transition: --wash 0.4s var(--ease-out);
+  }
+}
+/* The phone's layout (the touch variant's query): a shorter fall. */
+@media (max-width: 959px), (pointer: coarse) {
+  .app-shell {
+    --wash-reach: min(30rem, 42svh);
   }
 }
 /* The desk's timeline is a bare line between its two times: its unplayed part a quiet track, its thumb only under a
