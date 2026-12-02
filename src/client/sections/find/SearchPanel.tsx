@@ -605,7 +605,8 @@ export function TopResult({ hit }: { hit: SearchHit }) {
           collection={!!hit.collection && hit.collection !== "Album"}
           className="aspect-auto size-full object-cover"
         />
-        <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />
+        {/* Where Play stands, its state says it plays. */}
+        {!play && <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />}
       </div>
       <div className="grid min-w-0 gap-1 md:self-end">
         <h2 className="break-words text-xl leading-tight font-semibold tracking-tight md:text-4xl md:leading-[1.02] md:tracking-[-.03em]">

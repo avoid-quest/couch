@@ -471,7 +471,10 @@ export function DoorBody({ label, meta }: { label: string; meta: string }) {
   return (
     <>
       <span className="truncate font-display text-body font-semibold">{label}</span>
-      <span className="line-clamp-2 text-meta font-normal break-words text-subtle-foreground">
+      <span
+        title={meta}
+        className="line-clamp-2 text-meta font-normal break-words text-subtle-foreground"
+      >
         {meta}
       </span>
     </>
