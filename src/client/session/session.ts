@@ -29,6 +29,7 @@ import { coreNow, setCoreTime } from "../core-clock";
 import { isTvPresentation } from "./presentation";
 import { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
+import { noteJoining } from "./where-it-plays";
 import { reloadAppShell } from "../register-sw";
 import type { LiveSelection, LiveVideoFrameRate, LiveVideoQuality } from "../../shared/live-input";
 
@@ -447,6 +448,7 @@ export function useSession(
           ready.current = true;
           observation.current = whole;
           live.current?.observe(whole.liveSources ?? []);
+          noteJoining(whole);
           syncedStatus =
             whole.playbacks?.find((playback) =>
               playback.outputs.some((output) => output.deviceId === deviceId() && output.sound),
