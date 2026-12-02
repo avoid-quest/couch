@@ -188,8 +188,9 @@ export function MediaTile({
         disabled={disabled}
         className={cn(
           "peer col-start-1 row-span-2 row-start-1 grid h-auto w-min grid-rows-subgrid items-stretch justify-start gap-2.5 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent disabled:opacity-50",
-          // A narrow picture (a portrait, a circle) leaves its name a square's width, so it isn't cut to a word.
-          !framed && "min-w-(--strip)",
+          // A narrow picture (a portrait, a circle) leaves its name a square's width, so it isn't cut to a word: the
+          // column fills the tile, not only the picture.
+          !framed && "min-w-(--strip) grid-cols-[minmax(min-content,1fr)]",
         )}
         {...props}
         onClick={(event) => {

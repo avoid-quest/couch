@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -37,10 +45,17 @@ export function Shelf({
   const id = useId();
   const row = useRef<HTMLOListElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
+  // A shelf at its start stays there when a tile comes in before the first (a search's lead going back to its shelf):
+  // the browser would keep the old first tile snapped and scroll the new one out of sight.
+  const atStart = useRef(true);
+  useLayoutEffect(() => {
+    if (atStart.current) row.current!.scrollLeft = 0;
+  }, [children]);
   useEffect(() => {
     const element = row.current!;
     const measure = () => {
       const previous = element.scrollLeft > 1;
+      atStart.current = !previous;
       const next = element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
       setEdges((old) =>
         old.previous === previous && old.next === next ? old : { previous, next },

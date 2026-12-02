@@ -92,7 +92,9 @@ const hitParts = (hit: SearchHit) =>
         part.toLowerCase() !== collectionName(hit)?.toLowerCase() &&
         mediaSubtitle({ subtitle: part, creator: hit.creator, collection: hit.context }),
     )
-    .map((part) => (day.test(part) ? formatDay(part) : part));
+    .map((part) => (day.test(part) ? formatDay(part) : part))
+    // A byline can carry it after its artists ("Alex Britti, plays from YouTube"): it stands as a part of its own.
+    .flatMap((part) => part.split(/, (?=plays from )/));
 // The byline, without what the collection's name already says (a Spotify artist's "Artist").
 export const hitContext = (hit: SearchHit) =>
   metaLine(...hitParts(hit).filter((part) => !note.test(part)));

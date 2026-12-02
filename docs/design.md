@@ -31,7 +31,14 @@ branch. Phones keep a bottom tab bar for thumb reach.
 - **Show the whole picture.** Artwork keeps its true shape, never cropped into a
   band or used as a backdrop. A shelf is a strip: every picture on it stands at
   one height (`--strip`, 9.5rem, 8.5rem on a phone; posters half as tall again)
-  and is as wide as its own proportions; a logo sits on a square plate.
+  and is as wide as its own proportions, never wider than the strip's window
+  (a wider one comes down whole); a channel's circle stands no taller than
+  the strip. A logo sits on a square plate with a 14% margin, picked by its
+  lightness (`useLogoPlate`): a light logo on Raise, a dark one on ink, one
+  with its own ground on black, never a grey (an SVG logo, which Core doesn't
+  read, stands on ink). A tile's name takes up to two lines, the "…" on the
+  last, and has at least a square's width under a narrow picture. A missing
+  picture is its title (or first letter) on Raise, never a colour of its own.
 - **Real content only.** Browse pages show what a source returns; Couch picks
   nothing.
 - **One primary target per item, one menu.** Pressing a row or tile does its main
@@ -138,7 +145,10 @@ branch. Phones keep a bottom tab bar for thumb reach.
   its meta line and its verbs stand at the left (Play, then where it plays in
   words, Save and "…"), the picture whole at the right, its top level with the
   title's, with its corner and no shadow, or as a **mark** (a logo on nothing)
-  without a corner. A phone stacks the picture over the copy.
+  without a corner. A phone stacks the picture over the copy, Play and where
+  it plays on the first line of verbs. While Search's top result is what the
+  side player already shows, it is a compact entry instead: a small picture,
+  its name and meta line, then its state, Details, Save and "…".
 - **Side lists** (Settings' pages, Saved's sections): words on a hairline rule
   at their left; the chosen one is ink, at 500, on a 2px ink rule. No fill and
   no icons. Settings' rows are ruled, each a label at 500 over a quiet `meta`
@@ -194,7 +204,8 @@ One of each (`components/ui`):
   in faint.
 - **Doors** (`DoorName`): Home's Browse line is the house's names at `browse`
   size, wrapping, its "…" after the last; a room's doors are the same a size
-  down (`heading`), in a line that scrolls sideways. A door is its name, quiet,
+  down (`heading`), in a line that scrolls sideways and fades over the gutter
+  and a name's width where it is cut. A door is its name, quiet,
   ink under a pointer, inverted on focus.
 - **Links** are never underlined at rest: a source's name keeps its line's
   quiet ink and comes up to ink under a pointer (`ContentLink`). A link inside
@@ -313,8 +324,8 @@ result, a room's lead) has its main verb, then where it plays as words that
 open Play on (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
 beside it, and never the press again.
 
-An item's menu draws its groups in one order, a separator between them (space
-alone on a phone's Sheet) and no group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
+An item's menu draws its groups in one order, space between them (never a
+line, so a menu doesn't read as a table) and no group labels: **Play** (Play or Resume, From start, Play next, Queue, then Play
 on…), **Keep** (Save or Remove from For later, Add {name} to Home… or Show {name}
 on Home), **Go** (Details, at most two Go to {name}, nearest first), **Share**
 (Copy link, or Share… on a phone, and Open in browser) and **This list** (Move up,
@@ -331,7 +342,8 @@ item's name; the TV opens it with a held OK.
 Sentence case, short: say what happened and what to do next. A problem says
 "Couldn't {verb} {thing}." then what happens next or what to do, or Core's own
 sentence when it sent one; never codes, script errors or an "Error:" prefix. Parts of a line
-join with commas (`metaLine`), never middle dots. Shared strings live in
+join with commas (`metaLine`), never middle dots; how an item reaches Couch ("plays from YouTube")
+comes last, after its source: "Alex Britti, 4 min, Spotify, plays from YouTube". Shared strings live in
 `src/client/copy.ts`. Verbs are the same everywhere: Play, Pause, Stop, Next,
 Play next, Queue, Save, Open, Resume, From start, Details, Move up, Move down,
 Remove from {list} (bare Remove only where the row is in one list and has nothing
