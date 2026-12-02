@@ -82,9 +82,9 @@ const sourceOf = (url?: string) => {
  * a suggestion opens it, or plays a station or a pasted link. An empty query is Home. It is the TV's Search field
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
-// The field's buttons in the inverted (focused) field: dark ink on its white, as its text is.
+// The field's buttons in the TV's inverted (focused) field: dark ink on its white, as its text is.
 const inverted =
-  "group-has-[input:focus]/input-group:text-background/65 group-has-[input:focus]/input-group:hover:bg-background/10 group-has-[input:focus]/input-group:hover:text-background";
+  "tv:group-has-[input:focus]/input-group:text-background/65 tv:group-has-[input:focus]/input-group:hover:bg-background/10 tv:group-has-[input:focus]/input-group:hover:text-background";
 
 export function HeaderSearch({ className }: { className?: string }) {
   const router = useRouter();
@@ -342,20 +342,21 @@ export function HeaderSearch({ className }: { className?: string }) {
         onValueChange={setSelected}
         className="relative min-w-0 flex-1"
       >
-        {/* InputGroup keeps its input/addon behavior; the header gives search a quiet filled surface. Focused, it inverts
-          at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
+        {/* InputGroup keeps its input/addon behavior; the header gives search a quiet filled surface. Focused it takes a soft
+          ink edge (on the TV it inverts at once, focus being the remote's one cue); while the palette is open its selected
+          row is the one white thing, so the field takes a white edge. */}
         <InputGroup
           className={cn(
             "h-field rounded-lg border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             open
               ? "border-foreground"
-              : "has-[input:focus]:border-foreground has-[input:focus]:bg-foreground has-[input:focus]:text-background has-[input:focus]:duration-0",
+              : "has-[input:focus]:border-foreground/40 tv:has-[input:focus]:border-foreground tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
           )}
         >
           <InputGroupAddon
             className={cn(
               "min-w-0 shrink pl-3",
-              !open && "group-has-[input:focus]/input-group:text-background/65",
+              !open && "tv:group-has-[input:focus]/input-group:text-background/65",
             )}
           >
             <InputGroupButton
@@ -398,7 +399,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                   className={cn(
                     "min-w-8 max-w-32 truncate rounded-md bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
                     !open &&
-                      "group-has-[input:focus]/input-group:bg-background/15 group-has-[input:focus]/input-group:text-background",
+                      "tv:group-has-[input:focus]/input-group:bg-background/15 tv:group-has-[input:focus]/input-group:text-background",
                   )}
                 >
                   {label}
@@ -422,7 +423,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             autoComplete="off"
             className={cn(
               "h-full min-w-16 text-title md:text-title caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
-              !open && "group-has-[input:focus]/input-group:placeholder:text-background/65",
+              !open && "tv:group-has-[input:focus]/input-group:placeholder:text-background/65",
             )}
             value={value}
             onChange={(event) => type(event.target.value)}
@@ -539,7 +540,7 @@ export function HeaderSearch({ className }: { className?: string }) {
               align="inline-end"
               className={cn(
                 "shrink-0 pr-3",
-                !open && "group-has-[input:focus]/input-group:text-background/65",
+                !open && "tv:group-has-[input:focus]/input-group:text-background/65",
               )}
             >
               <InputGroupButton
