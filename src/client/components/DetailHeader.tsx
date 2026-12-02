@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { ProgressLine } from "@/components/DurationBar";
 import { PlayPill, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { Level, useLevel } from "@/components/Level";
+import { playbackStatus } from "@/playback-status";
+import { useOptionalSessionGate } from "@/session/session-context";
 import type { ArtShape } from "@/art-shape";
 import { metaLine, withoutUrls } from "@/media-caption";
 import { formatDuration } from "@/time-format";
@@ -42,6 +45,24 @@ export function SaveToggle({
     >
       <Bookmark aria-hidden="true" className={cn(saved && "fill-current")} />
     </Button>
+  );
+}
+
+/**
+ * In Play's place while the item is what the player in view plays: its state ("Playing", "Paused", "Loading…") with the
+ * level, since pressing Play again would only start it over. The player holds its transport; Play on… stays in the "…".
+ */
+export function PlayingState({ level }: { level: "moving" | "flat" }) {
+  const session = useOptionalSessionGate();
+  return (
+    <span
+      role="status"
+      className="inline-flex h-control-lg items-center gap-2 pr-3 text-body font-medium"
+    >
+      {/* Flat bars would read as a "…": the level shows only while sound comes out. */}
+      {level === "moving" && <Level moving />}
+      {session ? playbackStatus(session.state, session.connected).label : "Playing"}
+    </span>
   );
 }
 
@@ -118,6 +139,7 @@ export function DetailHeader({
   next,
   more = [],
   trail,
+  source,
   children,
 }: {
   title: string;
@@ -146,9 +168,12 @@ export function DetailHeader({
   more?: MenuAction[];
   /** The page's ancestors (ContentBreadcrumb), above the title. */
   trail?: ReactNode;
+  /** Its addresses, as its tile's: while it is what the player in view plays, its state stands in Play's place. */
+  source?: string | readonly (string | undefined)[];
   children?: ReactNode;
 }) {
   const { on } = usePlayOn();
+  const level = useLevel(source);
   // The Stage holds its main verb with where it plays and Save; the "…" holds the rest, the play verbs first, Play on…
   // among them as well as in the pill.
   const rest = useItemMenu([
@@ -170,9 +195,10 @@ export function DetailHeader({
     ...more,
   ]);
   // Navigation passes disabled controls by, so the page starts on the first verb you can press.
-  const first = [!play?.disabled && play && "play", !save?.disabled && save && "save"].find(
-    Boolean,
-  );
+  const first = [
+    !play?.disabled && play && !level && "play",
+    !save?.disabled && save && "save",
+  ].find(Boolean);
   const verbs = !!(play || fromStart || queue || save || playOn || more.length);
   const started = !!position && !!duration;
   const line = metaLine(meta, duration != null && !started && formatDuration(duration));
@@ -199,7 +225,8 @@ export function DetailHeader({
       )}
       {verbs && (
         <div data-nav-row className={cn("mt-1 w-full", verbRow)}>
-          {play && (
+          {play && level && <PlayingState level={level} />}
+          {play && !level && (
             <PlayPill
               data-page-first={first === "play" || undefined}
               size="lg"
@@ -227,7 +254,9 @@ export function DetailHeader({
           <ItemMenu menu={rest} size="icon-lg" title={title} className="opacity-100" />
         </div>
       )}
-      {play && next && <p className="-mt-1 text-meta text-muted-foreground">{next}</p>}
+      {play && next && next !== title && (
+        <p className="-mt-1 text-meta text-muted-foreground">{next}</p>
+      )}
       <Description text={description} />
       {children}
     </Stage>

@@ -140,10 +140,20 @@ function CollectionPage({
     return () => cancelAnimationFrame(frame);
   }, [posterCatalogue, summary?.hits]);
   const source = current?.source.replace(/^web:/, "");
-  const hits = (summary?.hits ?? []).filter((hit) =>
-    `${hit.title} ${hit.meta}`
-      .toLocaleLowerCase()
-      .includes(search.filter.trim().toLocaleLowerCase()),
+  // A RaiPlay film's page holds the film and a list named as the page that holds the film again: that list goes.
+  const echoes = new Set(
+    page?.items.some((item) => item.kind === "media")
+      ? page.items
+          .filter((item) => item.kind === "collection" && item.title === collection.title)
+          .map((item) => item.url)
+      : [],
+  );
+  const hits = (summary?.hits ?? []).filter(
+    (hit) =>
+      !echoes.has(hit.url ?? "") &&
+      `${hit.title} ${hit.meta}`
+        .toLocaleLowerCase()
+        .includes(search.filter.trim().toLocaleLowerCase()),
   );
   const paging = collectionPagination(hits.length, search.page, search.cursors, page?.nextCursor);
   const currentId = hits.find((hit) => hit.url === source)?.id;
@@ -259,7 +269,7 @@ function CollectionPage({
   const category = provider === "twitch" && path.startsWith("/directory/category/");
   const sets =
     provider === "raiplay" && /^\/programmi\/[^/]+$/.test(path) && paging.page === 1
-      ? (page?.items ?? []).filter((item) => item.kind === "collection")
+      ? (page?.items ?? []).filter((item) => item.kind === "collection" && !echoes.has(item.url))
       : [];
   const catalogueRoom = posterCatalogue && !url;
   // A section's name waits for its page, so the source's name doesn't stand in for it first, unless the page failed.
@@ -578,6 +588,7 @@ function CollectionHeader({
       meta={mediaSubtitle({ subtitle: c.subtitle, creator: c.creator, collection: c.context })}
       description={c.description}
       thumbnail={c.thumbnail}
+      source={c.single ? c.url : undefined}
       shape={shape}
       position={c.position}
       duration={c.duration}
