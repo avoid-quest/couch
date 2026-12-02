@@ -195,7 +195,7 @@ export function ShelfProblem({
         <ShelfHeading title={title} href={href} target={options ? headingTarget : undefined} />
         {options}
       </div>
-      <Alert variant="destructive" className="border-y py-4">
+      <Alert variant="destructive">
         {asking ? (
           <AlertDescription>{asking}</AlertDescription>
         ) : detail ? (

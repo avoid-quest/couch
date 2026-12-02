@@ -371,8 +371,8 @@ const doors: Door[] = [
 
 /**
  * The doors to the sources, each saying what is behind it, then the section's "…". On a desktop and the TV they stand in
- * two lines of four as wide as each other, so each says what it holds in full and a pointer reaches every one; a phone's
- * line scrolls sideways, the next door showing at its edge. Its doors are its name: "Browse" is for screen readers.
+ * two lines of four as wide as each other, with nothing drawn between them, so each says what it holds in full and a
+ * pointer reaches every one; a phone's line scrolls sideways, the next door showing at its edge. Its doors are its name: "Browse" is for screen readers.
  * With `first` (nothing to continue leads Home), its first door takes a remote's first press. `stations` names the
  * Radio door's first stations on air.
  */
@@ -389,18 +389,18 @@ export function BrowseLine({
   const details = useDetailNavigation();
   const failing = useFailingSources();
   return (
-    // One row for a remote: Right from the last door goes on to the "…".
+    // One row for a remote: Right from the last door goes on to the "…". A phone scrolls the doors and the "…" together.
     <section
       data-nav-row
       aria-labelledby="home-browse"
-      className="-mx-(--gutter) flex min-w-0 border-y pr-(--gutter)"
+      className="-mx-(--gutter) flex min-w-0 items-start overflow-x-auto px-[calc(var(--gutter)-1rem)] [scrollbar-width:none] sm:mr-0 sm:-ml-4 sm:overflow-visible sm:px-0"
     >
       <h2 id="home-browse" className="sr-only">
         Browse
       </h2>
       <ul
         aria-labelledby="home-browse"
-        className="flex min-w-0 flex-1 overflow-x-auto pl-(--gutter) [scrollbar-width:none] sm:grid sm:grid-cols-4 sm:overflow-visible"
+        className="flex shrink-0 gap-1 sm:grid sm:min-w-0 sm:flex-1 sm:shrink sm:grid-cols-4"
       >
         {doors.map((door, index) => {
           const href =
@@ -417,10 +417,7 @@ export function BrowseLine({
               : door.meta;
           const body = <DoorBody label={door.label} meta={down ? "Couldn't load" : meta} />;
           return (
-            <li
-              key={door.label}
-              className="flex min-w-0 shrink-0 basis-[min(34vw,10.5rem)] border-l first:border-l-0 sm:basis-auto sm:nth-[4n+1]:border-l-0 sm:nth-[n+5]:border-t"
-            >
+            <li key={door.label} className="flex w-[min(40vw,11rem)] min-w-0 shrink-0 sm:w-auto">
               {href ? (
                 <Button
                   asChild
@@ -461,8 +458,8 @@ export function BrowseLine({
           );
         })}
       </ul>
-      {/* On the doors' title line. */}
-      <div className="flex shrink-0 items-start border-l pt-1.5 pl-1">{options}</div>
+      {/* On the doors' first line, as a shelf's "…" is on its heading's. */}
+      <div className="flex shrink-0 pt-1.5">{options}</div>
     </section>
   );
 }
