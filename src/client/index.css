@@ -1143,28 +1143,28 @@ html:has([data-slot="popover-content"]) .player-next-up {
 [data-artwork-stage] .player-workspace {
   inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1.5rem);
 }
-/* Now playing beside artwork: one composition on the player's tone. The artwork stands whole
-   at its own shape (--art-ratio), as tall as the window allows; the copy beside it ends
-   level with its foot, its title set whole in display type. Phones stack them. */
+/* Now playing beside artwork: one composition on the player's tone, which fills the window. The artwork stands whole at
+   its own shape (--art-ratio) at the left, as tall as the window allows up to 34rem; the copy takes the rest beside it,
+   centred on it, its title set whole in display type. Phones stack them. */
 [data-artwork-stage] .player-main {
   display: grid;
   place-items: center;
   container-type: size;
 }
 .player-summary {
-  --art-h: min(36rem, 92cqh);
+  --art-h: min(34rem, 92cqh);
   display: grid;
-  grid-template-columns: auto minmax(0, 40rem);
-  align-items: end;
-  justify-content: center;
-  gap: clamp(2rem, 4.5cqi, 4.5rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  gap: clamp(2rem, 4.5cqi, 4rem);
   width: 100%;
   min-height: 0;
   pointer-events: auto;
-  --title-short: 5.5rem;
-  --title-medium: 4.25rem;
-  --title-long: 3.25rem;
-  --title-xlong: 2.5rem;
+  --title-short: 5rem;
+  --title-medium: 3.5rem;
+  --title-long: 2.75rem;
+  --title-xlong: 2.25rem;
 }
 .player-art {
   min-width: 0;
