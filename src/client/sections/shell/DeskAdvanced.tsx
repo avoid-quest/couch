@@ -46,7 +46,7 @@ export function Advanced({
     });
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <div className="mt-2 border-t">
+    <div className="mt-1">
       <button
         type="button"
         aria-expanded={open}

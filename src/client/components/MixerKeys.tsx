@@ -137,7 +137,7 @@ export function DeviceCell({
 const words = { picture: "Picture", sound: "Sound" } as const;
 
 /**
- * A round Sound or Picture key: a flat ink disc while on, the bare icon while off, half ink while on but not to be
+ * A round Sound or Picture key: its icon in ink on a soft disc while on, the bare quiet icon while off, half ink while on but not to be
  * changed (offline). A channel nobody here can turn on isn't offered: its place stays empty, and the row's details say
  * why. Disabled while Couch is unreachable.
  */

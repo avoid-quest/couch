@@ -84,11 +84,11 @@ export function RemotePad({
   const button = (key: NavigationKey, label: string, icon: ReactNode) => (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       aria-label={`TV ${label}`}
       disabled={!connected}
       onClick={() => navigate(key)}
-      className="h-16 touch:min-h-16 text-base dark:bg-transparent active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
+      className="h-11 text-body active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
       {label}
@@ -138,12 +138,12 @@ export function RemotePad({
           OK
         </Button>
       </section>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="-mt-2 grid grid-cols-3 gap-2">
         {button("back", "Back", <ArrowLeft aria-hidden="true" />)}
         {button("home", "Home", <House aria-hidden="true" />)}
         {button("info", "Info", <Info aria-hidden="true" />)}
       </div>
-      <p className="-mt-3 text-center text-xs text-muted-foreground touch:hidden">
+      <p className="-mt-4 text-center text-caption text-subtle-foreground touch:hidden">
         Arrow keys work on the pad.
       </p>
     </div>

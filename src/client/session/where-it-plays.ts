@@ -450,23 +450,6 @@ export const playingOn = (
     ? state?.devices?.find((device) => device.id === target)?.name
     : undefined;
 
-/**
- * A row's level (Level.tsx): none unless its sound is in the playback; moving while the playback sounds (`sounding`)
- * and this device's sound comes out (online, not muted, and its speaker playing), else flat.
- */
-export const rowLevel = (row: Row, sounding: boolean) =>
-  !row.output || !row.level.sound
-    ? null
-    : sounding &&
-        row.level.value > 0 &&
-        row.device.online &&
-        !row.device.muted &&
-        !row.output.error &&
-        row.output.state !== "joining" &&
-        row.output.state !== "stalled"
-      ? "moving"
-      : "flat";
-
 /** Choose where it plays: each device's picture and sound chosen before Play on starts anything. */
 export type Choice = Record<string, { picture: boolean; sound: boolean }>;
 /** A device's row in Choose where it plays: the Mixer's, for a playback that hasn't started. */

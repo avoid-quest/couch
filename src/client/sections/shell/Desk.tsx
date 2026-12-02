@@ -5,7 +5,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterInput } from "@/components/ContentFilters";
 import { busyWith } from "@/components/MixerKeys";
 import { cn } from "@/lib/utils";
-import { sounding } from "@/playback-status";
 import { deviceId } from "@/session/device-id";
 import { SessionGateContext } from "@/session/gate-context";
 import type { ClientSessionState } from "@/session/session";
@@ -85,7 +84,8 @@ const folded = (row: Row) =>
 /**
  * Where it plays, the desk's upper part. Folded, this device first, then every device that plays what is in view (every
  * device while there are four or fewer). Open, in place: the groups, the same rows, "Other devices", the devices folded
- * into "Private now" and "Offline", then Advanced. Its handle says "5 of 14 devices"; Escape folds it.
+ * into "Private now" and "Offline", then Advanced. Its handle says "5 of 9 devices", of those it could play on now;
+ * Escape folds it.
  */
 export function WhereList({
   state,
@@ -150,17 +150,20 @@ export function WhereList({
   const privately = shown.filter((row) => folded(row) === "private");
   const lacking = shown.filter((row) => folded(row) === "lacking");
   const sole = soleSound(rows);
-  const sounds = sounding(state, connected);
   const audioOnly = !!playback?.audioOnly;
+  // Out of the devices it could play on now: offline and private ones fold away, so they don't count.
   const count = (state.outputs ?? []).length + (elsewhere?.ids.length ?? 0),
-    total = rows.length + (elsewhere?.ids.length ?? 0);
+    total = rows.filter((row) => row.output || !folded(row)).length + (elsewhere?.ids.length ?? 0),
+    devices =
+      count === total
+        ? `${count} ${count === 1 ? "device" : "devices"}`
+        : `${count} of ${total} devices`;
   const fold = () => onOpen(!open);
   const row = (item: Row) => (
     <DeskRow
       key={item.device.id}
       row={item}
       busy={busyWith(state.playbacks, item.device.id, state.playback)}
-      sounding={sounds}
       sole={item.device.id === sole}
       audioOnly={audioOnly}
       others={(state.outputs ?? []).filter((output) => output.deviceId !== item.device.id).length}
@@ -201,9 +204,7 @@ export function WhereList({
     <div className="flex h-10 shrink-0 items-center gap-1 text-meta">
       <span className="min-w-0 flex-1 font-semibold text-muted-foreground">{heading}</span>
       {find}
-      <span className="text-subtle-foreground">
-        {count} of {total} devices
-      </span>
+      <span className="text-subtle-foreground">{devices}</span>
     </div>
   ) : (
     <div className="-mx-2 flex h-10 shrink-0 items-center gap-1 text-meta">
@@ -224,7 +225,7 @@ export function WhereList({
         onClick={fold}
         className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
       >
-        {count} of {total} devices
+        {devices}
         {open ? (
           <ChevronDown aria-hidden="true" className="size-4" />
         ) : (
@@ -297,7 +298,7 @@ export function WhereList({
           </ul>
           {others.length > 0 && (
             <>
-              <h4 className="mt-2 flex h-9 items-end border-t pb-1.5 text-caption text-subtle-foreground">
+              <h4 className="flex h-9 items-end pb-1.5 text-caption text-subtle-foreground">
                 {extra ? "Add speakers" : "Other devices"}
               </h4>
               <ul aria-label="Not playing" className="grid">

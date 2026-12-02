@@ -88,11 +88,11 @@ function GroupLine({
         <Button
           key={group.id}
           data-group={group.id}
-          variant="secondary"
+          variant="ghost"
           size="xs"
           aria-expanded={open}
           onClick={onClick}
-          className="h-7.5 gap-1.5 px-3 text-meta font-semibold aria-expanded:bg-foreground aria-expanded:text-background aria-expanded:[&_.text-subtle-foreground]:text-background/60"
+          className="h-7.5 gap-1.5 bg-(--fill) px-3 text-meta font-medium text-muted-foreground hover:text-foreground aria-expanded:bg-(--fill-2) aria-expanded:text-foreground"
         >
           {on && <Check aria-hidden="true" />}
           {group.name}

@@ -12,6 +12,7 @@ import { RemotePad } from "@/components/RemotePad";
 import { hasUpNext } from "@/sections/now/QueuePanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -148,7 +149,8 @@ export function RemotePage() {
             {target?.name ?? "No TV connected"}
           </p>
         )}
-        <p className="text-sm text-muted-foreground" role="status">
+        {/* Said only while it can't control the TV yet. */}
+        <p className="text-meta text-muted-foreground" role="status">
           {!target
             ? "Pair a TV with this Couch to use Remote."
             : !connected
@@ -159,7 +161,7 @@ export function RemotePage() {
                   ? `${target.name} is private. Enable its sharing to control it.`
                   : !ready
                     ? "Selecting TV…"
-                    : "Connected"}
+                    : ""}
         </p>
       </div>
       {target && (
@@ -169,12 +171,17 @@ export function RemotePage() {
             onNavigate={(key) => send({ type: "navigate", deviceId: target.id, key })}
           />
           <section
-            className="grid gap-4 border-t pt-6 [&_[data-slot=slider]]:min-h-11"
+            className="grid gap-4 [&_[data-slot=slider]]:min-h-11"
             aria-label={`Playback on ${target.name}`}
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex min-h-11 items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="truncate text-base font-medium">
+                <h2
+                  className={cn(
+                    "truncate text-body font-medium",
+                    !current && "font-normal text-muted-foreground",
+                  )}
+                >
                   {current ? (
                     <ContentLink
                       href={queueItemLocation(current)}
@@ -192,15 +199,15 @@ export function RemotePage() {
                   <p className="text-sm text-muted-foreground">{status.label}</p>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                className="-mr-2.5 min-h-11"
-                aria-label="Up next"
-                disabled={!ready || !hasUpNext(state)}
-                onClick={() => shell.openPlayer("queue", targetId)}
-              >
-                Up next
-              </Button>
+              {ready && hasUpNext(state) && (
+                <Button
+                  variant="ghost"
+                  className="-mr-2.5 min-h-11"
+                  onClick={() => shell.openPlayer("queue", targetId)}
+                >
+                  Up next
+                </Button>
+              )}
             </div>
             {current && (
               <MediaContext
@@ -213,7 +220,8 @@ export function RemotePage() {
                 }
               />
             )}
-            {state && credentials && (
+            {/* With nothing playing there is nothing to pause or skip: only the TV's volume. */}
+            {state && credentials && current && (
               <CouchPlayer state={state} run={send}>
                 <PlaybackTransport
                   state={state}
@@ -221,7 +229,7 @@ export function RemotePage() {
                   run={send}
                   participation={false}
                 />
-                {current && <PlaybackTimeline state={state} connected={ready} />}
+                <PlaybackTimeline state={state} connected={ready} />
               </CouchPlayer>
             )}
             {volumeState && (
@@ -304,8 +312,8 @@ function RemoteText({
   };
   const disabled = !connected || !field || pending;
   return (
-    <section className="grid gap-2 border-t pt-6" aria-label="Type on TV">
-      <label htmlFor="remote-text" className="text-base font-medium">
+    <section className="grid gap-2" aria-label="Type on TV">
+      <label htmlFor="remote-text" className="text-body font-medium">
         {field ? `Type in ${field.label}` : "Type on TV"}
       </label>
       <InputGroup className="min-h-11">
@@ -347,7 +355,7 @@ function RemoteText({
           Clear
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           className="min-h-11"
           disabled={disabled || !field?.submit}
           onClick={() => void submit(true)}
@@ -355,7 +363,7 @@ function RemoteText({
           Enter on TV
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground" role="status">
+      <p className="text-meta text-muted-foreground" role="status">
         {!field
           ? "Select a field on the TV first. Search and Device name accept text."
           : field.kind === "device-name"
