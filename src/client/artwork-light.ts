@@ -152,15 +152,23 @@ const cache = new Map<string, Art>();
 export const cachedArt = (src: string) => cache.get(src) ?? null;
 const pending = new Map<string, Promise<Art | null>>();
 
+const fetching = new Map<string, Promise<Blob>>();
 /**
  * The picture's bytes: through Core, which reads hosts that don't allow a page to (CORS) or a browser to at all; a blob:
- * is the page's own.
+ * is the page's own. One fetch at a time per picture, which its tone and its image share.
  */
-export const artworkBytes = async (src: string, credentials: ApiCredentials | null | undefined) =>
-  (src.startsWith("blob:") || !credentials
-    ? await fetch(src, { referrerPolicy: "no-referrer" })
-    : await apiFetch(credentials, `/api/artwork?${new URLSearchParams({ url: src })}`)
-  ).blob();
+export const artworkBytes = (src: string, credentials: ApiCredentials | null | undefined) => {
+  let bytes = fetching.get(src);
+  if (!bytes) {
+    bytes = (async () =>
+      (src.startsWith("blob:") || !credentials
+        ? await fetch(src, { referrerPolicy: "no-referrer" })
+        : await apiFetch(credentials, `/api/artwork?${new URLSearchParams({ url: src })}`)
+      ).blob())().finally(() => fetching.delete(src));
+    fetching.set(src, bytes);
+  }
+  return bytes;
+};
 
 /**
  * The picture's tone and edges: one read per address, apart from the shown image, so the picture on screen is never

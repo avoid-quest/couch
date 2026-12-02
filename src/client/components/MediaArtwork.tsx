@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
  */
 // Loaded artwork keeps its proportions as well as its fade state across route mounts.
 const shown = new Map<string, number | undefined>();
+/** Whether this page has shown the picture at `src` already, straight from its host. */
+export const wasShown = (src: string) => shown.has(href(src));
 // Artwork may fail just because the network isn't up yet (a TV that starts before it), so a failed picture is tried
 // again after these pauses: about a minute in all, then its cover stays, so a picture that is really gone isn't refetched.
 const retryDelays = [5_000, 15_000, 45_000];

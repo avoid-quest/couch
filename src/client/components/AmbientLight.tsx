@@ -2,6 +2,7 @@ import { useContext, useEffect, useState, type CSSProperties } from "react";
 import { artworkBytes, cachedArt, neutralTone, readArt, type Art } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
 import { ApiError } from "@/api/client";
+import { wasShown } from "@/components/MediaArtwork";
 
 /** What was read of the artwork at `src` (its tone, its edges), at once when this page has read it before; null while reading or unreadable. */
 export function useArtwork(src: string | undefined) {
@@ -66,23 +67,46 @@ export function useShellLight(src: string | undefined, playing: "playing" | "pau
   };
 }
 
+// Pictures read through Core, by address, as object URLs: the side player, the full player and the desk show one picture
+// from one read, at once where another already has it. Kept while the page lives, the oldest let go past 64.
+const pictures = new Map<string, string>();
+const reading = new Map<string, Promise<string>>();
+const readPicture = (src: string, credentials: Parameters<typeof artworkBytes>[1]) => {
+  let read = reading.get(src);
+  if (!read) {
+    read = artworkBytes(src, credentials)
+      .then((bytes) => {
+        const url = URL.createObjectURL(bytes);
+        pictures.set(src, url);
+        for (const [old, oldUrl] of pictures) {
+          if (pictures.size <= 64) break;
+          pictures.delete(old);
+          URL.revokeObjectURL(oldUrl);
+        }
+        return url;
+      })
+      .finally(() => reading.delete(src));
+    reading.set(src, read);
+  }
+  return read;
+};
+
 /**
  * The artwork at `src` as Core serves it, for an image to show: a phone or a browser can be refused a host's picture
- * (RaiPlay's) that Core reads. Undefined while loading, or when it can't be had; with `fallback`, `src` itself then, or
+ * (RaiPlay's) that Core reads. At once where this page has it already (read through Core, or shown straight from its
+ * host, as a tile shows it); undefined while loading, or when it can't be had; with `fallback`, `src` itself then, or
  * null where its host says it's gone, so the item's own cover stands instead.
  */
 export function useArtworkPicture(src: string | undefined, fallback = false) {
   const credentials = useContext(SessionGateContext)?.credentials;
+  const known = src ? (pictures.get(src) ?? (wasShown(src) ? src : undefined)) : undefined;
   const [picture, setPicture] = useState<{ src: string; url: string | null }>();
   useEffect(() => {
-    if (!src) return;
-    let live = true,
-      url: string | undefined;
-    void artworkBytes(src, credentials).then(
-      (bytes) => {
-        if (!live) return;
-        url = URL.createObjectURL(bytes);
-        setPicture({ src, url });
+    if (!src || known) return;
+    let live = true;
+    readPicture(src, credentials).then(
+      (url) => {
+        if (live) setPicture({ src, url });
       },
       // Straight from its host where Core couldn't read it, unless the host said it's gone (a removed video's
       // thumbnail is the host's own placeholder).
@@ -93,8 +117,7 @@ export function useArtworkPicture(src: string | undefined, fallback = false) {
     );
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
     };
-  }, [src]);
-  return picture && picture.src === src ? picture.url : undefined;
+  }, [src, known, credentials, fallback]);
+  return known ?? (picture && picture.src === src ? picture.url : undefined);
 }
