@@ -78,8 +78,9 @@ const sourceOf = (url?: string) => {
  * The header's search field, on every page, as a command palette (shadcn Command). Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests only what the client already holds.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
- * page the token is the page's kind and source, both ways. Enter on the query opens /search?q=…&kind=…&source=…; Enter on
- * a suggestion opens it, or plays a station or a pasted link. An empty query is Home. It is the TV's Search field
+ * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
+ * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
+ * query is Home. It is the TV's Search field
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
 // The field's buttons in the TV's inverted (focused) field: dark ink on its white, as its text is.
@@ -108,16 +109,17 @@ export function HeaderSearch({ className }: { className?: string }) {
   // The field spins only while the submitted query's sources answer.
   const fetching = useIsFetching({ queryKey: ["search", "providers"] });
   const [open, setOpen] = useState(false);
-  // The palette's selected row: a pasted link's Play, else the query; none while the field is empty (Enter then submits).
+  // The palette's selected row: a pasted link's first verb, else none (Enter then opens the results). A result is selected
+  // only once the keys, the pointer or the TV's focus choose it, so Enter on what was typed never plays a guess.
   const [selected, setSelected] = useState(none);
-  // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row takes it.
+  // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row holds still.
   const moved = useRef(false);
   const rowKeys = useRef<RowKeys | null>(null);
   // A pasted list opens on Play all, a page (a channel, a series) on Open, anything else on Play.
   const first = (next: string) => {
     const pasted = linkOf(next.trim());
     if (!next.trim()) return none;
-    if (!pasted || !connected) return "query";
+    if (!pasted || !connected) return none;
     return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
   };
   const type = (next: string) => {
@@ -167,7 +169,11 @@ export function HeaderSearch({ className }: { className?: string }) {
       : (scopeRoom(scope) ?? "/");
     if (query && !isLink(query) && installationId)
       setRecents(rememberSearch(installationId, query));
-    if (action !== "clear") setOpen(false);
+    if (action !== "clear") {
+      setOpen(false);
+      // A phone's keyboard goes once the search is sent, so the results have the screen.
+      if (matchMedia("(pointer: coarse)").matches && !isTvPresentation()) input.current?.blur();
+    }
     // Submission goes on to the results; clearing keeps focus here (on the TV too).
     if (href !== pathname + searchStr)
       void router.navigate({
@@ -177,17 +183,9 @@ export function HeaderSearch({ className }: { className?: string }) {
           ? {}
           : { state: { detailFocus: { selector: "#media-search", index: 0 } } }),
       });
-    else if (action !== "clear") {
-      // Enter on results plays the closest match when its press plays (a station, a live stream); otherwise it goes to it.
-      const first = document.querySelector<HTMLElement>("[data-page] [data-page-first]");
-      if (
-        action === "enter" &&
-        first?.closest("[data-search-top]") &&
-        first.textContent?.startsWith("Play")
-      )
-        first.click();
-      else first?.focus();
-    }
+    // On its own results, the search goes on to them: the closest match takes the focus, and plays only when pressed.
+    else if (action !== "clear")
+      document.querySelector<HTMLElement>("[data-page] [data-page-first]")?.focus();
   };
   const busy = connected && results && fetching > 0;
   const pick = (query: string) => {
@@ -348,9 +346,10 @@ export function HeaderSearch({ className }: { className?: string }) {
         <InputGroup
           className={cn(
             "h-field rounded-lg border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            // The field's own edge wins over InputGroup's focus-visible ring colour, so a keyboard's focus is soft too.
             open
-              ? "border-foreground"
-              : "has-[input:focus]:border-foreground/40 tv:has-[input:focus]:border-foreground tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
+              ? "border-foreground has-[[data-slot=input-group-control]:focus-visible]:border-foreground"
+              : "has-[input:focus]:border-foreground/40 has-[[data-slot=input-group-control]:focus-visible]:border-foreground/40 tv:has-[input:focus]:border-foreground tv:has-[[data-slot=input-group-control]:focus-visible]:border-foreground tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
           )}
         >
           <InputGroupAddon
@@ -606,9 +605,6 @@ export function HeaderSearch({ className }: { className?: string }) {
                 selected={selected}
                 moved={moved.current}
                 rowKeys={rowKeys}
-                onTop={(next) => {
-                  if (!moved.current) setSelected(next);
-                }}
                 onSelectRow={setSelected}
                 onRun={(run) => leave(run)}
                 onSearch={() => search(text, "enter")}
@@ -858,7 +854,6 @@ function Typed({
   selected,
   moved,
   rowKeys,
-  onTop,
   onSelectRow,
   onRun,
   onSearch,
@@ -877,7 +872,6 @@ function Typed({
   /** Whether the keys or the pointer moved the selection since the last edit. */
   moved: boolean;
   rowKeys: RefObject<RowKeys | null>;
-  onTop: (value: string) => void;
   onSelectRow: (value: string) => void;
   onRun: (run: () => void) => void;
   onSearch: () => void;
@@ -889,12 +883,6 @@ function Typed({
   const remote = usePaletteHits(link ? "" : text, scope, moved);
   const tv = isTvPresentation();
   const { top } = remote;
-  const topValue = top && (tv ? "top:main" : `hit:${top.id}`);
-  // The first match is selected as it arrives, and again once an edit that keeps it settles, so Enter is always safe;
-  // once the keys or the pointer move, it stays.
-  useLayoutEffect(() => {
-    if (topValue && remote.typed === text) onTop(topValue);
-  }, [topValue, remote.typed, text]);
   // The row whose menu is open, for this query.
   const [menu, setMenu] = useState<{ query: string; id: string } | null>(null);
   const opened = menu?.query === remote.query ? menu.id : null;
@@ -922,7 +910,7 @@ function Typed({
       return true;
     },
     hint: (value) => {
-      if (value === "query") return { enter: "See all", menu: false };
+      if (value === "query" || value === none) return { enter: "See all", menu: false };
       const hit = rowOf(value);
       if (!hit || value.startsWith("menu:")) return;
       return {
@@ -974,13 +962,14 @@ function Typed({
             <HitRow hit={top} large menu={opened === top.id} onMenu={toggle(top)} onRun={onRun} />
           </CommandGroup>
         ))}
-      {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
+      {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes; its shape shows on
+          the menus' ground, which is the skeleton's own colour. */}
       {!top && remote.asking.length > 0 && (
         <div aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4">
-          <Skeleton className="size-14 tv:size-48" />
+          <Skeleton className="size-14 bg-foreground/10 tv:size-48" />
           <div className="grid gap-2">
-            <Skeleton className="h-4 w-48 tv:h-8 tv:w-96" />
-            <Skeleton className="h-3 w-32 tv:h-5 tv:w-64" />
+            <Skeleton className="h-4 w-48 bg-foreground/10 tv:h-8 tv:w-96" />
+            <Skeleton className="h-3 w-32 bg-foreground/10 tv:h-5 tv:w-64" />
           </div>
         </div>
       )}

@@ -360,7 +360,8 @@ export function TopHero({
 
 /**
  * The palette's foot: which fast sources are still answering or didn't, in one quiet line, and on a screen with a
- * pointer the keys for the selected row.
+ * pointer the keys for the selected row. It stands on solid ground (the menus' colour without their see-through), so
+ * the rows scroll away under it.
  */
 export function PaletteFoot({
   asking,
@@ -384,7 +385,7 @@ export function PaletteFoot({
   return (
     <div
       className={cn(
-        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-popover px-2.5 pt-2 pb-3 text-caption text-muted-foreground touch:bg-background tv:bg-background tv:text-sm",
+        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-muted px-2.5 pt-2 pb-3 text-caption text-muted-foreground touch:bg-background tv:bg-background tv:text-sm",
         // Only a screen with a pointer shows the keys; elsewhere the foot is there only while it has a status.
         status.length ? "flex" : "hidden pointer-fine:flex touch:hidden tv:hidden",
       )}
