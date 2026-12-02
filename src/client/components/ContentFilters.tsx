@@ -135,14 +135,15 @@ export function FilterInput({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
+    // A dark fill with an Edge while typing, as every field; only the TV inverts it, where focus is the remote's one cue.
     <InputGroup
       className={cn(
         "w-auto min-w-48 flex-1 sm:max-w-72",
         className,
-        "has-[input:focus-visible]:bg-foreground has-[input:focus-visible]:text-background has-[input:focus-visible]:duration-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+        "tv:has-[input:focus]:border-transparent tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
       )}
     >
-      <InputGroupAddon className="group-has-[input:focus-visible]/input-group:text-background/65">
+      <InputGroupAddon className="tv:group-has-[input:focus]/input-group:text-background/65">
         <Search aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
@@ -154,7 +155,7 @@ export function FilterInput({
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="[&::-webkit-search-cancel-button]:hidden focus-visible:placeholder:text-background/65"
+        className="[&::-webkit-search-cancel-button]:hidden tv:focus:placeholder:text-background/65"
       />
       {value && (
         <InputGroupAddon align="inline-end" className="p-0 text-current">
