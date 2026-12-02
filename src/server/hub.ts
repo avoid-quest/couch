@@ -803,9 +803,8 @@ export async function createHub(options: HubOptions) {
   };
   // Where Play goes: a place picked in Play on or Where it plays while it is shared and reachable, else this Device
   // (docs/architecture.md "Playbacks"). A Device with no window of its own (a REST client) plays on the server's.
-  const selected = (actorId: string) => {
-    const binding = remoteControllers.get(actorId);
-    if (binding) return [...binding.windows.values()].at(-1)!;
+  // Remote never changes it.
+  const destination = (actorId: string) => {
     const target = targets.get(actorId);
     if (
       target &&
@@ -815,6 +814,23 @@ export async function createHub(options: HubOptions) {
     )
       return target;
     return memberOf(actorId) || newest(actorId) ? actorId : hostId();
+  };
+  // The Device a controller looks at and commands: the TV while its Remote is open, else where its Play goes.
+  const selected = (actorId: string) => {
+    const binding = remoteControllers.get(actorId);
+    return binding ? [...binding.windows.values()].at(-1)! : destination(actorId);
+  };
+  // Requests Remote sends for its TV (they name it), whose Play goes to that TV.
+  const remoteRequests = new WeakSet<PlaybackActor>();
+  // Where a request's Play starts when it names no place: Remote's TV for Remote's own requests, else its destination.
+  // Play from any other window leaves Remote looking at its TV, and returns that window to what it plays once Remote
+  // closes.
+  const playTarget = (actor: PlaybackActor | undefined) => {
+    const actorId = actor?.deviceId ?? hostId();
+    if (actor && remoteRequests.has(actor)) return selected(actorId);
+    const binding = remoteControllers.get(actorId);
+    if (binding) binding.previous = undefined;
+    return destination(actorId);
   };
   // A place picked in Play on or Where it plays is where this window's Play goes until it picks again; it looks at what
   // plays there.
@@ -2600,7 +2616,7 @@ export async function createHub(options: HubOptions) {
   // publisher included, except the actor's own Device held out of its share, which plays it alone: a sharer's Play never
   // goes to its receivers nor ends its share. Play on isolates its named Device, held or in a mix, which the actor then
   // picks.
-  const own = (actor: PlaybackActor | undefined) => {
+  const own = (actor: PlaybackActor | undefined, queue = false) => {
     const actorId = actor?.deviceId ?? hostId(),
       choice = actor && playOn.get(actor),
       on = choice?.deviceId;
@@ -2608,7 +2624,7 @@ export async function createHub(options: HubOptions) {
       requireControl(on, actorId);
       requireReplacement(on, actorId);
     }
-    const deviceId = on ?? selected(actorId);
+    const deviceId = on ?? (queue ? selected(actorId) : playTarget(actor));
     requireControl(deviceId, actorId);
     const outputs = chosen(choice, actorId) ?? [outputFor(deviceId, actorId)];
     let playback = on ? servedBy(deviceId) : memberOf(deviceId);
@@ -2635,7 +2651,7 @@ export async function createHub(options: HubOptions) {
   };
   // Queue and control act on the looked-at Playback; with none, the selected Device starts one.
   const viewed = (actor: PlaybackActor | undefined) => {
-    const playback = lookedAt(actor?.deviceId ?? hostId()) ?? own(actor);
+    const playback = lookedAt(actor?.deviceId ?? hostId()) ?? own(actor, true);
     requireProgramme(playback, actor?.deviceId ?? hostId());
     return playback;
   };
@@ -2647,7 +2663,7 @@ export async function createHub(options: HubOptions) {
     const actorId = actor?.deviceId ?? hostId();
     requirePlayback(playback, actorId);
     if (!playback.outputs.length) {
-      const deviceId = selected(actorId),
+      const deviceId = playTarget(actor),
         mix = servedBy(deviceId),
         outputs = mix?.outputs ?? [outputFor(deviceId, actorId)];
       requireControl(deviceId, actorId);
@@ -5384,10 +5400,13 @@ export async function createHub(options: HubOptions) {
           const deviceId = deviceOf(socket);
           const authorize = socket.data.authorize;
           const guardedTarget = command.targetDeviceId;
-          const explicitPlayOn = "playNow" in action && action.playNow && action.deviceId;
+          if (playedBy && guardedTarget) remoteRequests.add(playedBy);
+          const playNow = "playNow" in action && !!action.playNow;
+          const explicitPlayOn = playNow && action.deviceId;
+          // An unnamed Play from another window goes where its Play goes, not to Remote's TV.
           const remoteTarget =
             guardedTarget ??
-            (remoteControllers.has(deviceId) && !explicitPlayOn ? selected(deviceId) : undefined);
+            (remoteControllers.has(deviceId) && !playNow ? selected(deviceId) : undefined);
           const releasing = action.type === "holdSpeed" && !action.held;
           if (guardedTarget && !releasing) {
             if (selected(deviceId) !== guardedTarget)
@@ -5519,7 +5538,7 @@ export async function createHub(options: HubOptions) {
             const source = live.source(action.sourceId);
             if (!source) throw new Error("That live source has ended.");
             const playNow = action.playNow !== false;
-            const target = action.deviceId ?? selected(deviceId),
+            const target = action.deviceId ?? playTarget(playedBy),
               allowed = outputFor(target, deviceId),
               output = {
                 ...allowed,

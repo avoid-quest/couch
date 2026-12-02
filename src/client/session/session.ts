@@ -581,8 +581,14 @@ export function useSession(
       if (event.type === "pageshow" && !(event as PageTransitionEvent).persisted) return;
       void connect();
     };
+    // A page kept for Back stays connected while frozen, so Core would still count it as this Device's window (its
+    // Remote's TV, the tab that plays): it lets go, and reconnects on its return (wake).
+    const kept = (event: PageTransitionEvent) => {
+      if (event.persisted) socket.current?.close();
+    };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("pageshow", wake);
+    window.addEventListener("pagehide", kept);
     window.addEventListener("online", wake);
     void connect();
     return () => {
@@ -590,6 +596,7 @@ export function useSession(
       unsubscribeIdentity();
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("pageshow", wake);
+      window.removeEventListener("pagehide", kept);
       window.removeEventListener("online", wake);
       controller.abort();
       ready.current = false;

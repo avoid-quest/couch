@@ -104,6 +104,8 @@ async function fixture() {
       return result;
     },
     entry,
+    // Another window of the phone's Device.
+    window: () => connect(phoneToken, phoneId),
     play: (controller: typeof phone, id: string, deviceId: string) =>
       controller.command({ type: "enqueue", entry: entry(id), playNow: true, deviceId }),
     reconnect: async () => {
@@ -227,6 +229,31 @@ test("leaving Remote or closing its window restores the previously controlled Pl
     await f.speaker.command({ type: "remove", entryId: "film" });
     await returned.command({ type: "control", deviceId: null });
     await until(() => returned.state.currentEntryId === "here");
+  } finally {
+    await f.close();
+  }
+});
+
+test("Remote open in a window never moves the Device's Play to its TV", async () => {
+  const f = await fixture();
+  try {
+    // A window left on Remote (one the browser keeps for Back, say) while another window of its Device plays.
+    const other = await f.window();
+    await f.phone.command({ type: "control", deviceId: hostId });
+    await until(() => f.phone.state.controlling === hostId);
+    await other.command({ type: "enqueue", entry: f.entry("here"), playNow: true });
+    await f.phone.command({ type: "control", deviceId: null });
+    await until(() => other.state.currentEntryId === "here");
+    assert.equal(other.state.controlling, phoneId);
+    assert.deepEqual(
+      other.state.outputs?.map((output) => output.deviceId),
+      [phoneId],
+    );
+    assert.equal(f.host.state.currentEntryId, null);
+    // Remote's own Play still goes to its TV.
+    await f.phone.command({ type: "control", deviceId: hostId });
+    await f.phone.command({ type: "enqueue", entry: f.entry("tv"), playNow: true }, hostId);
+    await until(() => f.host.state.currentEntryId === "tv");
   } finally {
     await f.close();
   }
