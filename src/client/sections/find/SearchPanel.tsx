@@ -953,11 +953,11 @@ export const HitList = memo(function HitList({
                   : hit.actions
               }
             >
+              {/* What follows, as the player says it: "Next" and its schedule line. */}
               {hit.radio?.next && (
-                <RadioSlot
-                  show={hit.radio.next}
-                  className="w-full text-meta break-words text-muted-foreground"
-                />
+                <span className="w-full text-meta break-words text-muted-foreground">
+                  Next <RadioSlot show={hit.radio.next} />
+                </span>
               )}
               {hit.id === currentId && (
                 <span className="text-sm font-medium">

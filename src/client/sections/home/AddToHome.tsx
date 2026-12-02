@@ -245,7 +245,6 @@ export function AddSectionPanel({
               after.current = focusSearch;
               close();
             }}
-            done={close}
           />
         ))}
     </FollowPanel>
@@ -290,11 +289,9 @@ function pickTarget(
 function SectionPicks({
   choose,
   search,
-  done,
 }: {
   choose: (target: AddTarget) => void;
   search: () => void;
-  done: () => void;
 }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
@@ -369,9 +366,6 @@ function SectionPicks({
         <Button variant="ghost" onClick={search}>
           <Search aria-hidden="true" />
           Search
-        </Button>
-        <Button variant="ghost" onClick={done}>
-          Close
         </Button>
       </div>
     </div>
