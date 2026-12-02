@@ -14,22 +14,19 @@ import { radioNext, radioShowNames, type RadioProgrammeDetails } from "../../../
 
 /**
  * A station's notes, where the side player keeps Up next for everything else: the show's time left, labels, host and
- * synopsis (else the station's tags), the song, what Identify song found, and the next show in its guide. Its name is
- * under the title and "On air now" at the transport's end.
+ * synopsis (else the station's tags), the song and Identify song with what it found, and the next show in its guide. Its
+ * name is under the title and "On air now" at the transport's end.
  */
 export function StationNotes({
   state,
   connected,
   station,
   show,
-  identify,
 }: {
   state: ClientSessionState;
   connected: boolean;
   station: QueueEntry;
   show: RadioProgrammeDetails | null;
-  /** Where Identify song's button goes, beside Volume. */
-  identify: HTMLElement | null;
 }) {
   const { credentials } = useShell();
   const id = station.source.startsWith("radio:") ? station.source.slice(6) : "";
@@ -68,11 +65,6 @@ export function StationNotes({
           {about}
         </p>
       )}
-      {show?.description && (
-        <p data-note data-lines className="line-clamp-4 text-pretty">
-          {show.description}
-        </p>
-      )}
       {song && (
         <p data-note className="text-foreground">
           {song}
@@ -89,8 +81,12 @@ export function StationNotes({
           credentials={credentials}
           playbackId={player.playbackId}
           connected={connected}
-          controls={identify}
         />
+      )}
+      {show?.description && (
+        <p data-note data-lines className="line-clamp-4 text-pretty">
+          {show.description}
+        </p>
       )}
       {next && (
         <p data-note className="text-subtle-foreground">

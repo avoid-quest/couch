@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { identifyRadioSong, radioRecognitionsQuery } from "@/api/radio";
@@ -8,18 +7,19 @@ import type { ApiCredentials } from "@/api/client";
 import { RadioRecognitionItem } from "./RadioRecognitionItem";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
+import { cn } from "@/lib/utils";
 import type { RadioRecognitionEntry } from "../../shared/radio-recognition";
 
 export function RadioRecognition({
   credentials,
   playbackId,
   connected,
-  controls,
+  className,
 }: {
   credentials: ApiCredentials;
   playbackId: string;
   connected: boolean;
-  controls: HTMLElement | null;
+  className?: string;
 }) {
   const request = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
@@ -87,44 +87,35 @@ export function RadioRecognition({
   }
 
   return (
-    <>
-      {controls &&
-        createPortal(
-          <div data-radio-recognition-controls className="contents">
-            {/* One button: while it identifies, its spinner cancels. */}
-            <Button
-              ref={trigger}
-              variant="ghost"
-              size="icon-lg"
-              className="size-(--player-target)"
-              aria-label={pending ? "Cancel identifying" : "Identify song"}
-              title={pending ? "Cancel identifying" : "Identify song"}
-              disabled={!connected}
-              onClick={() => (pending ? cancel() : void identify())}
-            >
-              {pending ? (
-                <Spinner
-                  aria-hidden="true"
-                  role="presentation"
-                  className="motion-reduce:animate-none"
-                />
-              ) : (
-                <AudioLines aria-hidden="true" />
-              )}
-            </Button>
-          </div>,
-          controls,
+    <div data-note className={cn("grid min-w-0 justify-items-start gap-2", className)}>
+      {/* One worded button with the station's notes, where its answer shows: while it identifies, it cancels. */}
+      <Button
+        ref={trigger}
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-7 gap-1.5 px-2 text-meta font-medium text-muted-foreground hover:text-foreground"
+        aria-label={pending ? "Cancel identifying" : undefined}
+        title={pending ? "Cancel identifying" : undefined}
+        disabled={!connected}
+        onClick={() => (pending ? cancel() : void identify())}
+      >
+        {pending ? (
+          <Spinner aria-hidden="true" role="presentation" className="motion-reduce:animate-none" />
+        ) : (
+          <AudioLines aria-hidden="true" />
         )}
+        {pending ? "Identifying…" : "Identify song"}
+      </Button>
       {(pending || result || error) && (
         <div
           data-radio-recognition
-          className="my-3 grid max-w-md min-w-0 gap-2 text-sm text-pretty"
+          className="grid w-full max-w-md min-w-0 gap-2 text-pretty"
           aria-busy={pending}
         >
           <div className={result?.track ? "sr-only" : "flex min-w-0 items-center gap-3"}>
             <div className="min-w-0 flex-1">
               <div role="status" aria-live="polite" aria-atomic="true">
-                {pending && <p className="text-muted-foreground">Identifying…</p>}
+                {pending && <p className="sr-only">Identifying…</p>}
                 {result &&
                   (result.track
                     ? `${result.track.title}${result.track.artist ? `, ${result.track.artist}` : ""}`
@@ -151,6 +142,6 @@ export function RadioRecognition({
           {result?.track && <RadioRecognitionItem entry={result} onDismiss={clearResult} />}
         </div>
       )}
-    </>
+    </div>
   );
 }

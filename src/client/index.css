@@ -1225,7 +1225,8 @@ html:has([data-slot="popover-content"]) .player-next-up {
   inset: 5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 0.5rem);
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-summary {
-  --art-h: 34cqh;
+  /* The phone's width, unless that leaves the title and its notes too little room. */
+  --art-h: 50cqh;
   display: flex;
   flex-direction: column;
   align-items: stretch;

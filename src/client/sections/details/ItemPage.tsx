@@ -502,9 +502,13 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
 
 function RadioDetails({ item }: { item: RadioStation }) {
   const shell = useShell();
-  const { connected } = useSessionGate();
+  const { connected, state } = useSessionGate();
   const action = useDetailAction();
   const { play } = usePlayOn();
+  // While the player beside it shows this station, it shows its show too: the page leads with the station instead.
+  const inPlayer =
+    shell.current?.source === `radio:${item.id}` &&
+    ["loading", "playing", "paused"].includes(state?.player.status ?? "");
   const programmes = useQuery({
     ...radioProgrammesQuery(shell.credentials),
     enabled: connected && !!item.sourceId,
@@ -513,8 +517,8 @@ function RadioDetails({ item }: { item: RadioStation }) {
   const save = useStationSave()(item);
   const now = useRadioClock(Object.values(programmes.data ?? {}));
   const guide = programmes.data?.[item.id];
-  const programme = connected ? radioNow(guide, item.id, now) : null;
-  const next = connected ? radioNext(guide, now) : undefined;
+  const programme = connected && !inPlayer ? radioNow(guide, item.id, now) : null;
+  const next = connected && !inPlayer ? radioNext(guide, now) : undefined;
   // The show leads with its categories and host, each searching everything for it, then the station with its tags;
   // without a show the station is the title.
   const names = radioShowNames(programme);

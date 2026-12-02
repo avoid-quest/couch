@@ -230,7 +230,6 @@ export function PlayerPage({
     setInfoFor(null);
   }, [infoKey]);
   const infoToggle = useRef<HTMLButtonElement>(null);
-  const [recognitionControls, setRecognitionControls] = useState<HTMLDivElement | null>(null);
   const infoRegion = useRef<HTMLDivElement>(null);
   // What Info hides takes its focus with it (a synopsis' More, the trail's links): Info's button, else the picture, takes it.
   const wasInfo = useRef(info);
@@ -573,17 +572,23 @@ export function PlayerPage({
   // Back leads the top line on every screen, naming where it goes: a pointer has no Back key, and on the TV a
   // controller reaches it too. It never stops anything.
   const backTo = playerTarget ? "Remote" : shell.playerBackLabel;
+  // Over a picture it stands on a dark pill to read; on the room it is a plain control, and a phone's is the chevron alone.
   const back = (
     <Button
       variant="ghost"
-      className="-ml-1 h-(--player-target) shrink-0 gap-1.5 rounded-lg bg-black/35 pr-4 pl-3 hover:bg-black/50 @max-[21rem]:pr-3"
+      className={cn(
+        "h-(--player-target) shrink-0 gap-1.5 rounded-lg",
+        osd
+          ? "-ml-1 bg-black/35 pr-4 pl-3 hover:bg-black/50 @max-[21rem]:pr-3"
+          : "-ml-2.5 px-2.5 max-sm:w-(--player-target) max-sm:px-0",
+      )}
       aria-label={`Back to ${backTo}`}
       title={`Back to ${backTo}. It keeps playing.`}
       onClick={shell.leavePlayer}
     >
       <ChevronDown aria-hidden="true" />
       {/* A short line (a phone with larger text) keeps the room for the title: the chevron alone. */}
-      <span className="@max-[21rem]:sr-only">{backTo}</span>
+      <span className={osd ? "@max-[21rem]:sr-only" : "max-sm:sr-only"}>{backTo}</span>
     </Button>
   );
   const infoButton = (
@@ -682,10 +687,11 @@ export function PlayerPage({
       back=".player-page [data-playing-menu]"
     />
   );
-  // A show's title searches for the show; its station's link is under it.
+  // A show's title searches for the show; its station's link is under it. Any other title is plain: its Details page
+  // would only show again what the player shows, so it waits in the "…".
   const titleHref = currentProgramme?.title
     ? searchLocation({ query: currentProgramme.title, source: "All" })
-    : detailHref;
+    : undefined;
   const linkedTitle = titleHref ? (
     <ContentLink href={titleHref} className="no-underline hover:underline">
       {title}
@@ -913,7 +919,6 @@ export function PlayerPage({
 
             <div className="ml-auto flex shrink-0 items-center gap-3">
               <SharingPill onShow={shell.leavePlayer} />
-              <div ref={setRecognitionControls} className="empty:hidden" />
               {playingMenu}
               {current && artworkStage && infoButton}
             </div>
@@ -1006,7 +1011,6 @@ export function PlayerPage({
                     credentials={credentials}
                     playbackId={player.playbackId}
                     connected={connected}
-                    controls={recognitionControls}
                   />
                 )}
                 <div

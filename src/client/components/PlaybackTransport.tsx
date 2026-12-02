@@ -344,6 +344,7 @@ export function PlaybackTransport({
   participation = true,
   quiet = false,
   next: skip = true,
+  stop: stops = true,
   onLeft,
 }: Props & {
   pageFirst?: boolean;
@@ -352,6 +353,8 @@ export function PlaybackTransport({
   quiet?: boolean;
   /** Next, left out where the place is short (a phone's dock keeps it for its sheet and the full player). */
   next?: boolean;
+  /** Stop, left out where a stray tap shouldn't end it for everyone (a phone's dock: its sheet and the full player have it). */
+  stop?: boolean;
   /** Leaving Live audio closes the player that showed it. */
   onLeft?: () => void;
 }) {
@@ -448,8 +451,8 @@ export function PlaybackTransport({
         />
       </TapToHear>
       {/* A share follows its source: nothing to skip. */}
-      {quiet ? skip && !current?.liveSourceId && hasNext && next : stop}
-      {quiet ? stop : skip && !current?.liveSourceId && next}
+      {quiet ? skip && !current?.liveSourceId && hasNext && next : stops && stop}
+      {quiet ? stops && stop : skip && !current?.liveSourceId && next}
     </div>
   );
 }
