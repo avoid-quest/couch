@@ -30,7 +30,7 @@ export function SettingsRow({
   return (
     <Field
       className={cn(
-        "flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border/60 py-4 *:w-auto",
+        "min-h-16 flex-row flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-border py-3 *:w-auto",
         className,
       )}
       {...props}
@@ -38,7 +38,7 @@ export function SettingsRow({
       {/* A lone label takes only its own width, so a wide control still fits beside it. */}
       <FieldContent
         className={cn(
-          "min-w-0 gap-1 [overflow-wrap:anywhere]",
+          "min-w-0 gap-0.5 [overflow-wrap:anywhere]",
           description ? "basis-60" : "basis-auto",
         )}
       >
@@ -50,7 +50,9 @@ export function SettingsRow({
           <FieldTitle className={cn("min-w-0", labelLine)}>{label}</FieldTitle>
         )}
         {description && (
-          <FieldDescription className="max-w-[46ch] text-pretty">{description}</FieldDescription>
+          <FieldDescription className="max-w-[46ch] text-meta text-pretty">
+            {description}
+          </FieldDescription>
         )}
       </FieldContent>
       {Children.toArray(children).length > 0 && (
@@ -93,7 +95,7 @@ export function SettingsSection({
       )}
       {/* Space separates the heading; fine rules separate settings from each other. */}
       {Children.toArray(children).length > 0 && (
-        <div className="@container flex min-w-0 flex-col [&>:not([data-slot=field])]:mt-4 [&>[data-slot=field]:last-child]:border-b-0">
+        <div className="@container flex min-w-0 flex-col [&>:not([data-slot=field])]:mt-4">
           {children}
         </div>
       )}

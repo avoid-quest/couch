@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { History } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { historyShape, majorityShape } from "@/art-shape";
@@ -47,7 +46,7 @@ export function PlayedSection({
         />
       )}
       {connected && !loading && !history.error && !items.length && (
-        <SavedEmpty icon={History} title="Nothing played yet" onFind={onFind}>
+        <SavedEmpty title="Nothing played yet" onFind={onFind}>
           What you watch and listen to shows here.
         </SavedEmpty>
       )}

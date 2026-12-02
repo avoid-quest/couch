@@ -1768,14 +1768,6 @@ html[data-cursor-hidden] * {
   height: auto;
   aspect-ratio: var(--tile-ratio);
 }
-/* Navigation rows differ from pill actions: a quiet, softly squared selection. */
-[data-nav-rail] a {
-  border-radius: var(--radius-md);
-  min-height: 2.5rem;
-}
-[data-nav-rail] a[aria-current="page"] {
-  font-weight: 500;
-}
 /* A missing poster keeps the same silhouette as its loaded neighbours in a mixed frame. */
 [data-tile-art][data-own="poster"] > span.media-artwork {
   width: min(100%, calc(var(--tile-art) * 2 / 3));

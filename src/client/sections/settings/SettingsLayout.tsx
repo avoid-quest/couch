@@ -54,11 +54,11 @@ export function SettingsLayout({
     <section
       aria-label="Settings"
       data-page="Settings"
-      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-9"
+      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,44rem)] md:gap-12"
     >
       <SettingsNav active={section} />
       <div
-        className="min-w-0 max-w-[52rem]"
+        className="min-w-0"
         data-nav-content
         data-settings-content
         data-tv-local-only={source ? "" : undefined}

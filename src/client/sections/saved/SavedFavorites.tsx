@@ -3,7 +3,6 @@ import { browserActions } from "@/original-page";
 import { archiveStationSite } from "../../../shared/archives";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { RadioTower } from "lucide-react";
 import type { ProviderItem } from "../../../shared/providers";
 import { stationSources, type RadioStation } from "../../../shared/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -328,7 +327,7 @@ export function SavedFavorites({
       )}
       {connected && failure && <SavedError message={failure} />}
       {connected && !loading && !loadError && !favorites.length && (
-        <SavedEmpty icon={RadioTower} title="No saved channels or stations" onFind={onFind}>
+        <SavedEmpty title="No saved channels or stations" onFind={onFind}>
           Choose Save on a channel, collection or radio station to find it here.
         </SavedEmpty>
       )}

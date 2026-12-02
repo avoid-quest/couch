@@ -2,7 +2,6 @@ import { browserActions } from "@/original-page";
 import { itemTarget, useHomeAction } from "@/sections/home/AddToHome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, type CSSProperties, type ReactNode } from "react";
-import { BookmarkIcon } from "lucide-react";
 import { MediaTile } from "@/components/MediaTile";
 import { useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
@@ -150,7 +149,7 @@ export function ForLaterSection({
       )}
       {connected && failure && <SavedError message={failure} />}
       {connected && !loading && !loadError && !items.length && (
-        <SavedEmpty icon={BookmarkIcon} title="Nothing saved for later" onFind={onFind}>
+        <SavedEmpty title="Nothing saved for later" onFind={onFind}>
           Choose Save on a film, video or track to find it here.
         </SavedEmpty>
       )}
