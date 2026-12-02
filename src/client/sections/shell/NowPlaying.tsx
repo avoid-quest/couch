@@ -5,6 +5,7 @@ import { sourceLabel } from "@/source-label";
 import type { ClientSessionState } from "@/session/session";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -37,7 +38,7 @@ import { showsPicture } from "@/session/device-id";
 import { renderInto } from "@/session/renderer";
 import { cn } from "@/lib/utils";
 import { useChooseRequest } from "@/components/choose-view";
-import { useShell } from "./shell-context";
+import { PlayerTone, useShell } from "./shell-context";
 import { returnLostFocus } from "./lost-focus";
 import type { PlayerSide } from "./player-side";
 import { PlaybackStrip, stripPlaybacks, UpNext, whereWords } from "./NowPlayingParts";
@@ -284,48 +285,112 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
           {live ? <Volume2 aria-hidden="true" /> : <MonitorSpeaker aria-hidden="true" />}
         </Button>
       )}
-      <Sheet open={sheet} onOpenChange={setSheet}>
+      <WhereSheet
+        state={state}
+        connected={connected}
+        run={run}
+        open={sheet}
+        onOpenChange={setSheet}
+        onOpen={onOpen}
+        // It closes back onto the dock's control that raised it.
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          dock.current?.focus();
+        }}
+      />
+    </aside>
+  );
+}
+
+/**
+ * Where it plays on a phone, from the dock and from the full player alike: the whole desk as a Sheet on the player's
+ * tone (portals read it from PlayerTone), its handle, what plays with its "…" and Close at its top, the devices in one
+ * scroll, and Volume and the transport at its foot. A Live listener's is their own volume.
+ */
+export function WhereSheet({
+  state,
+  connected,
+  run,
+  open,
+  onOpenChange,
+  onOpen,
+  onCloseAutoFocus,
+  children,
+}: {
+  state: ClientSessionState;
+  connected: boolean;
+  run: (action: Action) => Promise<boolean>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** What plays, pressed: the full player. */
+  onOpen: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
+  /** Its trigger, where the Sheet owns it. */
+  children?: ReactNode;
+}) {
+  const programme = useStationShow();
+  const tone = useContext(PlayerTone);
+  const entry = state.queue.find((item) => item.id === state.currentEntryId);
+  const live = livePlayback(state);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      {children}
+      {entry && (
         <SheetContent
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          // It closes back onto the dock's control that raised it.
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            dock.current?.focus();
-          }}
+          onCloseAutoFocus={onCloseAutoFocus}
+          style={tone}
           // One scroll for the whole desk, so a short phone shows every device; the handle and Close stay at its top,
           // Volume and the transport at its foot.
           className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain border-t-0 bg-tone px-4 pt-0 pb-0 [scrollbar-width:none]"
         >
-          <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-1">
-            <SheetHandle />
-            <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
-            <Tools {...parts} close={() => setSheet(false)} className="mb-0" />
-          </div>
-          <Beside {...parts} onOpen={onOpen} />
-          <div className="mt-2 flex shrink-0 flex-col">
-            {live ? (
-              <ListenersLine state={state} />
-            ) : (
-              <WhereList
-                state={state}
-                connected={connected}
-                run={run}
-                open
-                fixed
-                onOpen={() => {}}
-              />
-            )}
-            {/* The rows fade as they pass under it, as the desk's own scroll does; past the last row only the gap is under
-              the fade. */}
-            <div className="sticky bottom-0 -mx-4 mt-6 bg-tone px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-tone before:to-transparent">
-              <Deck state={state} connected={connected} run={run} />
-            </div>
-          </div>
+          <WhereSheetBody
+            state={state}
+            connected={connected}
+            run={run}
+            entry={entry}
+            title={programme?.title || entry.title}
+            thumbnail={programme?.artworkUrl || entry.thumbnail}
+            live={live}
+            close={() => onOpenChange(false)}
+            onOpen={onOpen}
+          />
         </SheetContent>
-      </Sheet>
-    </aside>
+      )}
+    </Sheet>
+  );
+}
+
+function WhereSheetBody({
+  live,
+  close,
+  onOpen,
+  ...parts
+}: Parts & { live: boolean; close: () => void; onOpen: () => void }) {
+  const { state, connected, run } = parts;
+  return (
+    <>
+      <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-1">
+        <SheetHandle />
+        <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
+        <Tools {...parts} close={close} className="mb-0" />
+      </div>
+      <Beside {...parts} onOpen={onOpen} />
+      <div className="mt-2 flex shrink-0 flex-col">
+        {live ? (
+          <ListenersLine state={state} />
+        ) : (
+          <WhereList state={state} connected={connected} run={run} open fixed onOpen={() => {}} />
+        )}
+        {/* The rows fade as they pass under it, as the desk's own scroll does; past the last row only the gap is under
+          the fade. */}
+        <div className="sticky bottom-0 -mx-4 mt-6 bg-tone px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-tone before:to-transparent">
+          <Deck state={state} connected={connected} run={run} />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -340,7 +405,7 @@ type Parts = {
 
 /**
  * The side player's column, on its tone. The tools keep the top and the desk the foot; between them the picture, its
- * title and Up next (or a station's notes), with what is spare around them. When the devices or Up next would be squeezed, the picture steps beside its
+ * title and Up next (or a station's notes), what is spare over the desk. When the devices or Up next would be squeezed, the picture steps beside its
  * title; opening the list sets it there and hides Up next, so the list takes the room.
  */
 function SideColumn({
@@ -374,9 +439,6 @@ function SideColumn({
         minimise={() => resize("mini")}
         className={side === "left" ? "window-controls-inset" : undefined}
       />
-      {/* Spare room stands around what plays, twice as much over it as under it, so the title keeps near the desk rather
-        than over one empty band. */}
-      <span className="min-h-0 flex-[2]" />
       {/* The open list takes the column: the picture steps beside its title. */}
       {small || open ? (
         <Beside {...parts} {...shape} onOpen={onOpen} />
@@ -387,6 +449,7 @@ function SideColumn({
       <div hidden={open} className="contents">
         <Middle {...parts} />
       </div>
+      {/* What plays hangs from the tools; any spare room stands in one place, over the desk's hairline. */}
       <span className="min-h-2 flex-1" />
       {children}
     </div>
@@ -596,7 +659,7 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         <h2
           title={title}
           onClick={onOpen}
-          className="line-clamp-2 cursor-pointer text-heading text-pretty"
+          className="line-clamp-3 cursor-pointer text-heading text-pretty"
         >
           {title}
         </h2>
@@ -630,10 +693,7 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         <h2
           title={title}
           onClick={onOpen}
-          className={cn(
-            "cursor-pointer text-heading",
-            isRadio(entry) ? "line-clamp-3" : "line-clamp-2",
-          )}
+          className={cn("cursor-pointer text-heading", "line-clamp-3")}
         >
           {title}
         </h2>
@@ -762,7 +822,9 @@ function Picture({
       aria-hidden="true"
       style={{ aspectRatio: entry.liveSourceId && !thumbnail ? 16 / 9 : ratio } as CSSProperties}
       className={cn(
-        "relative block overflow-hidden bg-black motion-safe:transition-[filter] motion-safe:duration-500",
+        // A video's letterbox is black; artwork still loading keeps its frame as a quiet fill on the tone.
+        "relative block overflow-hidden motion-safe:transition-[filter] motion-safe:duration-500",
+        video ? "bg-black" : "bg-(--fill)",
         paused && !small && "brightness-[.62] saturate-[.8]",
         className,
       )}

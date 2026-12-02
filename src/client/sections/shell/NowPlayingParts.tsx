@@ -108,8 +108,9 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
       role="group"
       aria-label={`${playbacks.length} playing`}
       data-cut={cut}
-      // However short its line, the one in view shows whole.
-      className="mr-1 flex h-full min-w-[3.25rem] shrink items-center gap-1 overflow-x-auto px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      // Two pictures whole before the title beside it gives up any room, and a third's edge under the fade where more
+      // scroll.
+      className="mr-1 flex h-full max-w-[9.5rem] shrink-0 items-center gap-1 overflow-x-auto px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {playbacks.map((playback) => {
         const selected = playback.id === state.playback;

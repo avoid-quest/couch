@@ -8,14 +8,20 @@ import type { SessionGateValue } from "../src/client/session/session-context";
 const real = { ...(await import("../src/client/components/ui/sheet")) };
 type SheetProps = ComponentProps<typeof real.Sheet>;
 const sheets: SheetProps[] = [];
-mock.module("../src/client/components/ui/sheet", () => ({
-  ...real,
-  Sheet: (props: SheetProps) => {
-    sheets.push(props);
-    return real.Sheet(props);
-  },
+const SheetSpy = (props: SheetProps) => {
+  sheets.push(props);
+  return real.Sheet(props);
+};
+mock.module("../src/client/components/ui/sheet", () => ({ ...real, Sheet: SheetSpy }));
+// A phone's Where it plays is the dock's sheet (NowPlaying.tsx): here only the Sheet it controls, without the desk.
+mock.module("../src/client/sections/shell/NowPlaying", () => ({
+  WhereSheet: ({ open, onOpenChange, children }: SheetProps) => (
+    <SheetSpy open={open} onOpenChange={onOpenChange}>
+      {children}
+    </SheetSpy>
+  ),
 }));
-const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
+const { WhereItPlays } = await import("../src/client/sections/shell/WhereItPlays");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
 
