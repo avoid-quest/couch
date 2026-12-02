@@ -242,11 +242,14 @@ export function HomePage() {
     isPlaying,
   );
   // One Radio shelf: your stations (played here lately, saved) first, then the rest on air (on-air.ts). A station
-  // that starts playing keeps its place, its level showing that it plays.
-  const stations = useKeptOrder(allStations, (station) => station.id, !radioPending).slice(
-    0,
-    shelfLength,
-  );
+  // that starts playing keeps its place, its level showing that it plays, and keeps it when Home comes back.
+  const stations = useKeptOrder(
+    allStations,
+    (station) => station.id,
+    !radioPending,
+    undefined,
+    "radio",
+  ).slice(0, shelfLength);
   const onAirPending = favorites.isPending || builtIn.isPending;
   const savedMedia = useKeptOrder(
     later.data?.items.filter(
