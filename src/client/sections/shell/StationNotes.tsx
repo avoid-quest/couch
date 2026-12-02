@@ -13,9 +13,9 @@ import type { QueueEntry } from "../../../shared/protocol";
 import { radioNext, radioShowNames, type RadioProgrammeDetails } from "../../../shared/radio";
 
 /**
- * A station's notes, where the side player keeps Up next for everything else: the show's time left, labels, host and
- * synopsis (else the station's tags), the song and Identify song with what it found, and the next show in its guide. Its
- * name is under the title and "On air now" at the transport's end.
+ * A station's notes, where the side player keeps Up next for everything else: the show's time left, labels and host
+ * (else the station's tags), the song, the synopsis, then the next show in its guide and Identify song with what it
+ * found. Its name is under the title and "On air now" at the transport's end.
  */
 export function StationNotes({
   state,
@@ -55,7 +55,7 @@ export function StationNotes({
     <section
       ref={box}
       aria-label={station.title}
-      className="mt-4 grid min-h-[3.25rem] shrink-[100] auto-rows-max content-start gap-1.5 overflow-hidden px-3.5 text-meta text-muted-foreground"
+      className="mt-3.5 grid min-h-[3.25rem] shrink-[100] auto-rows-max content-start gap-1.5 overflow-hidden text-meta text-muted-foreground"
     >
       <div data-note className="empty:hidden">
         <RadioProgress show={show} />
@@ -70,29 +70,38 @@ export function StationNotes({
           {song}
         </p>
       )}
-      {player.playbackId && (
-        <RadioRecognition
-          key={JSON.stringify([
-            credentials.origin,
-            credentials.token,
-            player.playbackId,
-            station.id,
-          ])}
-          credentials={credentials}
-          playbackId={player.playbackId}
-          connected={connected}
-        />
-      )}
+      {/* Three lines, two where the column is short for its width (a TV, a low window). */}
       {show?.description && (
-        <p data-note data-lines className="line-clamp-4 text-pretty">
+        <p
+          data-note
+          data-lines
+          className="line-clamp-3 text-pretty [@media(min-aspect-ratio:5/3)]:line-clamp-2"
+        >
           {show.description}
         </p>
       )}
-      {next && (
-        <p data-note className="text-subtle-foreground">
-          Next <RadioSlot show={next} className="text-foreground" />
-        </p>
-      )}
+      {/* The next show and Identify song share a line, ends apart; what it found takes the line under them. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        {next && (
+          <p data-note className="min-w-0">
+            Next <RadioSlot show={next} className="text-foreground" />
+          </p>
+        )}
+        {player.playbackId && (
+          <RadioRecognition
+            key={JSON.stringify([
+              credentials.origin,
+              credentials.token,
+              player.playbackId,
+              station.id,
+            ])}
+            credentials={credentials}
+            playbackId={player.playbackId}
+            connected={connected}
+            className="ml-auto justify-items-end has-[[data-radio-recognition]]:basis-full [&>button]:-mr-2 [&>button]:ml-0"
+          />
+        )}
+      </div>
     </section>
   );
 }

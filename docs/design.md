@@ -78,31 +78,38 @@ branch. Phones keep a bottom tab bar for thumb reach.
   else takes colour from artwork: no page, tile or Stage is lit.
 - **Now playing** (`NowPlaying.tsx`, `.now-playing`): while something plays it
   stands at one side of every screen on desktops and the TV, a plane of its
-  tone the window's height that the page steps beside: the right unless This
+  tone the window's height (23rem) that the page steps beside, flush to the
+  window's edge: the right unless This
   device → **Player side** says the left (`player-side.ts`). On the plane stand
-  its tools, the picture, the title and Up next (a station's notes, with
-  **Identify song** in words), and at its foot the **desk** (`Desk.tsx`,
-  `.desk`): where it plays, Volume on its own row, the timeline and the
+  its tools, the picture, the title and Up next (a station's notes, their next
+  show and **Identify song** in words on one line), and at its foot the
+  **desk** (`Desk.tsx`, `.desk`) as ruled rows on the same plane: where it
+  plays, Volume on its own row, the timeline between its two times and the
   transport. The picture is whole at the column's width and
   gives way, smaller and lined up with its title, before Up next or the desk's
-  rows are cut, then steps beside its title; Up next shows only whole rows, its
-  heading always. Spare room stands around what plays, twice as much over it
+  rows are cut, then steps beside its title, as it does whenever the list is
+  open; Up next shows only whole rows, its heading always. Spare room stands around what plays, twice as much over it
   as under it, never as one empty band. The tools' line starts with every Playback this window can open as its
-  picture, while more than one plays: tabs, the one in view underlined; a
+  picture, while more than one plays: tabs, the one in view ringed in ink, the others at half strength; a
   private one is said by its device's row in Where it plays. The page's inset at each
   edge is `--content-inset-left` and `--content-inset-right` (0 without a side
   player), which messages keep clear of; its panels open toward the page.
   Its picture and title open the full player
   ("Open player" on hover and focus); **Minimise player** (a chevron) folds it
-  to a capsule in that side's bottom corner, for this window only, which shows
-  it again when pressed. A phone keeps it as a dock above its tabs, which opens
+  to a capsule in that side's bottom corner, for this window only: what plays
+  and "its source, on this device", then Play/Pause, Stop and Where it plays,
+  which raises the desk from it; pressing what plays shows the side player
+  again. A phone keeps it as a dock, a tone bar joined to its tabs, which opens
   the full player, with Play/Pause and Where it plays, which raises the whole
-  desk as a Sheet (Next and Stop at its foot). Where it plays has one icon
+  desk as a Sheet (Next and Stop at its foot). The full player fills the
+  window with the tone for audio (the picture at the left, the title beside
+  it), and is black for video. Where it plays has one icon
   everywhere: a screen and a speaker.
   Play/Pause, Next and Stop are icons of one size from its bottom-left corner at
   every size, the full player's too. Where it plays never floats: its list opens
   and folds in place in the desk; Play on is a short list of places from its
-  control, and Choose where it plays takes the player's column.
+  control, and Choose where it plays takes the player's column as a plane of
+  its own.
 - **Elevation**: two levels. **On the page** nothing has a shadow or a border.
   **Floating** (popovers, menus, the palette, dialogs, sheets, the capsule, a
   toast) is opaque Raise (the capsule its tone) with the `shadow-float` token:

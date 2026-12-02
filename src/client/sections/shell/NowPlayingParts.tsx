@@ -59,7 +59,7 @@ export const stripPlaybacks = (state: ClientSessionState) =>
 
 /**
  * Every Playback as its picture, at the left of the player's top line while more than one plays, as tabs: the one in
- * view in full ink and underlined, as the header's tab is, the others half ink. Pressing one makes it the one the player
+ * view whole and ringed in ink, the others at half strength. Pressing one makes it the one the player
  * shows and changes. A share without a picture is its mark (a screen, or sound).
  */
 export function PlaybackStrip({ state }: { state: ClientSessionState }) {
@@ -110,7 +110,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
       aria-label={`${playbacks.length} playing`}
       data-cut={cut}
       // However short its line, the one in view shows whole.
-      className="mr-1 flex h-full min-w-[3.25rem] shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="mr-1 flex h-full min-w-[3.25rem] shrink items-center gap-1 overflow-x-auto px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {playbacks.map((playback) => {
         const selected = playback.id === state.playback;
@@ -126,7 +126,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
             onClick={() => {
               if (!selected) void selectPlayback(playback.id);
             }}
-            className="relative flex h-full shrink-0 items-center rounded-sm px-1 opacity-50 outline-none after:absolute after:inset-x-1 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-transparent hover:opacity-85 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-foreground aria-pressed:opacity-100 aria-pressed:after:bg-foreground"
+            className="flex h-full shrink-0 items-center rounded-sm px-1 opacity-50 outline-none hover:opacity-85 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-pressed:opacity-100 [&[aria-pressed=true]>*]:outline-[1.5px] [&[aria-pressed=true]>*]:outline-offset-[1.5px] [&[aria-pressed=true]>*]:outline-foreground"
           >
             {playback.liveSourceId && !playback.thumbnail ? (
               <span className={cn(plate, "aspect-video")}>
@@ -141,7 +141,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
               <ProgrammeArt
                 thumbnail={playback.thumbnail}
                 title={playback.title ?? ""}
-                className="block h-[1.625rem] w-auto max-w-[3.25rem] min-w-[1.625rem] rounded-[0.1875rem] bg-black object-contain"
+                className="block h-7 w-auto max-w-14 min-w-7 rounded-[0.1875rem] bg-black object-contain"
               />
             )}
           </button>
@@ -151,8 +151,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
   );
 }
 
-const plate =
-  "grid h-[1.625rem] place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
+const plate = "grid h-7 place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
 
 /**
  * Up next, on the player's tone: at least two of its first items when it has them, and only whole rows, so where the desk
@@ -209,7 +208,7 @@ export function UpNext({
               : "2rem",
       }}
       className={cn(
-        "flex shrink-[10000] flex-col overflow-hidden px-3.5",
+        "flex shrink-[10000] flex-col overflow-hidden",
         compact ? "mt-2" : "mt-4",
         className,
       )}
@@ -218,7 +217,7 @@ export function UpNext({
         {onOpen ? (
           <Button
             variant="ghost"
-            className="-ml-2 h-7 px-2 text-meta font-medium text-muted-foreground"
+            className="-ml-2 h-7 px-2 text-body font-medium text-muted-foreground"
             onClick={onOpen}
           >
             Up next
@@ -250,9 +249,9 @@ export function UpNext({
                 />
               </span>
               <span className="grid min-w-0">
-                <span className="truncate text-sm font-medium">{entry.title}</span>
+                <span className="truncate text-body font-medium">{entry.title}</span>
                 {entry.duration != null && !entry.endless && (
-                  <span className="text-caption text-subtle-foreground tabular-nums">
+                  <span className="text-meta text-muted-foreground tabular-nums">
                     {formatDuration(Math.round(entry.duration))}
                   </span>
                 )}
@@ -278,7 +277,7 @@ function UpNextPanel({ state, connected, run }: Props) {
           ref={trigger}
           data-panel="queue"
           variant="ghost"
-          className="-ml-2 h-7 px-2 text-meta font-medium text-muted-foreground"
+          className="-ml-2 h-7 px-2 text-body font-medium text-muted-foreground"
         >
           Up next
         </Button>

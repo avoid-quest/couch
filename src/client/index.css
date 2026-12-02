@@ -894,10 +894,10 @@ html:has(body.tv-presentation),
   --content-inset-right: 0px;
 }
 .app-shell[data-side-player][data-player-side="left"] {
-  --content-inset-left: calc(var(--side-player-width) + 1.5rem);
+  --content-inset-left: var(--side-player-width);
 }
 .app-shell[data-side-player][data-player-side="right"] {
-  --content-inset-right: calc(var(--side-player-width) + 1.5rem);
+  --content-inset-right: var(--side-player-width);
 }
 .app-shell[data-side-player] {
   padding-left: var(--content-inset-left);
@@ -918,10 +918,33 @@ html:has(body.tv-presentation),
     transition: --tone 0.4s var(--ease-out);
   }
 }
-/* The desk's timeline is a bare line: its unplayed part a quiet track, its thumb only under a pointer, in focus or
-   while dragged. */
+/* The desk's timeline is a bare line between its two times: its unplayed part a quiet track, its thumb only under a
+   pointer, in focus or while dragged. */
 .desk-deck [data-slot="slider-track"] {
-  background: rgb(255 255 255 / 25%);
+  height: 2px;
+  background: rgb(244 243 239 / 22%);
+}
+.desk-timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2rem;
+}
+.desk-timeline > .relative {
+  flex: 1;
+}
+.desk-timeline [data-time-labels] {
+  display: contents;
+  font-size: var(--text-meta);
+}
+.desk-timeline [data-time-labels] > :first-child {
+  order: -1;
+}
+.desk-timeline [data-time-labels] > :first-child > :not([data-current-chapter]) {
+  color: var(--muted-foreground);
+}
+.desk-timeline :is([data-current-chapter], [data-end-time]) {
+  display: none;
 }
 .desk-deck
   [data-playback-seek]:not(:hover, :focus-within, [data-dragging])
@@ -1134,28 +1157,28 @@ html:has([data-slot="popover-content"]) .player-next-up {
 [data-artwork-stage] .player-workspace {
   inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1.5rem);
 }
-/* Now playing beside artwork: one composition on the player's tone. The artwork stands whole
-   at its own shape (--art-ratio), as tall as the window allows; the copy beside it ends
-   level with its foot, its title set whole in display type. Phones stack them. */
+/* Now playing beside artwork: one composition on the player's tone, which fills the window. The artwork stands whole at
+   its own shape (--art-ratio) at the left, as tall as the window allows up to 34rem; the copy takes the rest beside it,
+   centred on it, its title set whole in display type. Phones stack them. */
 [data-artwork-stage] .player-main {
   display: grid;
   place-items: center;
   container-type: size;
 }
 .player-summary {
-  --art-h: min(36rem, 92cqh);
+  --art-h: min(34rem, 92cqh);
   display: grid;
-  grid-template-columns: auto minmax(0, 40rem);
-  align-items: end;
-  justify-content: center;
-  gap: clamp(2rem, 4.5cqi, 4.5rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  gap: clamp(2rem, 4.5cqi, 4rem);
   width: 100%;
   min-height: 0;
   pointer-events: auto;
-  --title-short: 5.5rem;
-  --title-medium: 4.25rem;
-  --title-long: 3.25rem;
-  --title-xlong: 2.5rem;
+  --title-short: 5rem;
+  --title-medium: 3.5rem;
+  --title-long: 2.75rem;
+  --title-xlong: 2.25rem;
 }
 .player-art {
   min-width: 0;
@@ -1238,10 +1261,10 @@ html:has([data-slot="popover-content"]) .player-next-up {
   align-items: stretch;
   gap: 1rem;
   height: 100%;
-  --title-short: 1.625rem;
-  --title-medium: 1.5rem;
-  --title-long: 1.375rem;
-  --title-xlong: 1.25rem;
+  --title-short: 1.75rem;
+  --title-medium: 1.625rem;
+  --title-long: 1.5rem;
+  --title-xlong: 1.375rem;
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
@@ -1259,6 +1282,11 @@ html:has([data-slot="popover-content"]) .player-next-up {
   padding-bottom: 1.5rem;
   --fill: var(--secondary);
   --fill-2: var(--fill-hover);
+}
+/* Under a phone's smaller title, where it comes from reads at body size. */
+.player-page[data-stacked] [data-player-audio-copy] [data-media-context] {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
 }
 .player-timeline:has([role="slider"]) {
   grid-template-columns: auto minmax(0, 1fr) auto;

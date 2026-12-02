@@ -587,15 +587,13 @@ export function PlayerPage({
   // Back leads the top line on every screen, naming where it goes: a pointer has no Back key, and on the TV a
   // controller reaches it too. It never stops anything.
   const backTo = playerTarget ? "Remote" : shell.playerBackLabel;
-  // Over a picture it stands on a dark pill to read; on the tone it is a plain control, and a phone's is the chevron alone.
+  // Words on the tone or the picture's scrim; a phone's is the chevron alone.
   const back = (
     <Button
       variant="ghost"
       className={cn(
-        "h-(--player-target) shrink-0 gap-1.5 rounded-md",
-        osd
-          ? "-ml-1 bg-black/35 pr-4 pl-3 hover:bg-black/50 @max-[21rem]:pr-3"
-          : "-ml-2.5 px-2.5 max-sm:w-(--player-target) max-sm:px-0",
+        "-ml-2.5 h-(--player-target) shrink-0 gap-1.5 rounded-md px-2.5 text-foreground",
+        !osd && "max-sm:w-(--player-target) max-sm:px-0",
       )}
       aria-label={`Back to ${backTo}`}
       title={`Back to ${backTo}. It keeps playing.`}
@@ -947,12 +945,12 @@ export function PlayerPage({
             {state && <PlaybackStrip state={state} />}
             <h1
               title={title}
-              className="min-w-0 shrink basis-auto truncate text-sm font-medium max-w-[50%]"
+              className="min-w-0 shrink basis-auto truncate text-body font-medium max-w-[50%]"
             >
               {linkedTitle}
             </h1>
             {(byline || context) && (
-              <div className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden text-sm whitespace-nowrap text-muted-foreground [&_[data-media-context]]:text-sm">
+              <div className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden text-body whitespace-nowrap text-muted-foreground [&_[data-media-context]]:text-body">
                 {byline && <p className="min-w-0 truncate">{byline}</p>}
                 {context}
               </div>
@@ -983,7 +981,7 @@ export function PlayerPage({
               <div
                 ref={audioCopy}
                 data-player-audio-copy
-                className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base"
+                className="grid min-w-0 gap-3 [&_[data-media-context]]:text-heading [&_[data-media-context]]:font-normal"
               >
                 {info && trail}
                 {/* Set whole in the display face, its size and width by its length, as the Stage's title. */}
@@ -1000,32 +998,51 @@ export function PlayerPage({
                     {current.subtitle}
                   </p>
                 )}
-                {copyContext}
+                {radio ? context : copyContext}
                 {separateWindow && (
-                  <p className="text-sm text-muted-foreground">In a separate window</p>
+                  <p className="text-meta text-muted-foreground">In a separate window</p>
                 )}
+                {/* Under a hairline, one line: On air now, the show's progress and its time left and slot. */}
                 {radio && (
-                  <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                  <div className="mt-4 flex min-w-0 items-center gap-3 border-t pt-5 text-meta whitespace-nowrap text-muted-foreground [&_[role=progressbar]]:max-w-48 [&>div>div]:max-w-none [&>div>div]:text-meta">
                     <Level moving={player?.status === "playing"} />
                     On air now
-                  </p>
+                    <div className="min-w-0 flex-1">
+                      <RadioProgress show={currentProgramme} />
+                    </div>
+                  </div>
                 )}
                 <div
                   ref={infoRegion}
                   id="player-info"
-                  // A station's notes always show, under On air now, in the side player's order: the show's time
-                  // left, its names, the song, Identify song, its synopsis, then Next.
+                  // A station's notes always show, under On air now: the song, the show's synopsis, its names (or the
+                  // station's tags), the next show, then Identify song.
                   hidden={!info && !radio}
-                  className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
+                  className="grid max-w-[36rem] gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
                 >
-                  {radio && <RadioProgress show={currentProgramme} />}
-                  {byline && !livePlayback(state) && (
-                    <p className="text-sm text-pretty text-muted-foreground">{byline}</p>
-                  )}
                   {radio && nowPlaying && (
-                    <p role="status" className="text-sm text-pretty">
+                    <p role="status" className="text-body text-pretty">
                       {nowPlaying}
                     </p>
+                  )}
+                  {radio && <Description text={currentProgramme?.description} />}
+                  {byline && !livePlayback(state) && (
+                    <p
+                      className={cn(
+                        "text-pretty",
+                        radio ? "text-body" : "text-meta text-muted-foreground",
+                      )}
+                    >
+                      {byline}
+                    </p>
+                  )}
+                  {radio && currentProgramme && stationTags.length > 0 && (
+                    <p className="text-body text-pretty">{stationTags.join(", ")}</p>
+                  )}
+                  {radio && (
+                    <PlayerNextProgramme
+                      guide={stationId ? radioGuides.data?.[stationId] : undefined}
+                    />
                   )}
                   {radio && player?.playbackId && (
                     <RadioRecognition
@@ -1042,23 +1059,15 @@ export function PlayerPage({
                       connected={connected}
                     />
                   )}
-                  {radio && (
-                    <>
-                      <Description text={currentProgramme?.description} />
-                      <PlayerNextProgramme
-                        guide={stationId ? radioGuides.data?.[stationId] : undefined}
-                      />
-                    </>
-                  )}
                   {!radio && (
                     <PlayerEndTime
                       state={state}
-                      className="text-sm text-muted-foreground tabular-nums"
+                      className="text-meta text-muted-foreground tabular-nums"
                     />
                   )}
                 </div>
                 {nowPlaying && !radio && (
-                  <p role="status" className="text-sm text-pretty text-muted-foreground">
+                  <p role="status" className="text-body text-pretty text-muted-foreground">
                     {nowPlaying}
                   </p>
                 )}
@@ -1239,13 +1248,13 @@ export function PlayerPage({
                       className={
                         narrow
                           ? undefined
-                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-md bg-white/10 px-3.5 font-medium hover:bg-white/20"
+                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-md px-3 font-medium text-foreground hover:bg-secondary"
                       }
                     >
                       {narrow ? undefined : (
                         <>
                           <MonitorSpeaker aria-hidden="true" />
-                          <span className="min-w-0 truncate text-sm">{whereWords(state)}</span>
+                          <span className="min-w-0 truncate text-body">{whereWords(state)}</span>
                         </>
                       )}
                     </WhereItPlays>

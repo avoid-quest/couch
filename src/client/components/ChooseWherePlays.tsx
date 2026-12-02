@@ -38,7 +38,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          className="now-playing bg-tone max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-lg border-t-0 bg-tone px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <SheetHandle />
           <SheetTitle className="sr-only">Choose where it plays</SheetTitle>
@@ -46,7 +46,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
         </SheetContent>
       </Sheet>
     );
-  // A modal in the player's column: focus stays inside, and Escape (a remote's Back) or a press on the dimmed page
+  // A modal plane in the player's column, on its tone: focus stays inside, and Escape (a remote's Back) or a press on the dimmed page
   // cancels it. Its keys take the focus as it opens, and `from` takes it back as it closes (closeChoose).
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && closeChoose()}>
@@ -56,8 +56,8 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         className={cn(
-          "now-playing fixed top-3 bottom-3 z-40 flex w-(--side-player-width) flex-col justify-end outline-none",
-          side === "left" ? "left-3" : "right-3",
+          "now-playing fixed inset-y-0 z-40 flex w-(--side-player-width) flex-col justify-end bg-tone px-6 pb-3 outline-none",
+          side === "left" ? "left-0" : "right-0",
         )}
       >
         <DialogPrimitive.Title className="sr-only">Choose where it plays</DialogPrimitive.Title>
@@ -135,7 +135,6 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
             device={row.device}
             status={row.status}
             busy={busy && row.status.includes("Playing") ? busy : undefined}
-            active={!!chosen}
           />
         </span>
         {!request.pictureOnly && key("sound")}
@@ -145,16 +144,14 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
   };
   return (
     <div ref={box} className="flex min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-3.5 py-1 pr-3.5 pl-1">
+      <div className="flex shrink-0 items-center gap-4 py-1">
         <ItemPicture
           thumbnail={request.thumbnail}
           title={request.title}
           ratio={request.audioOnly ? 1 : 16 / 9}
         />
         <span className="grid min-w-0 gap-0.5">
-          <b className="line-clamp-2 text-[1.0625rem] leading-[1.375rem] font-medium">
-            {request.title}
-          </b>
+          <b className="line-clamp-2 text-heading">{request.title}</b>
           {request.detail && (
             <span className="truncate text-meta text-muted-foreground">{request.detail}</span>
           )}
@@ -162,13 +159,10 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
       </div>
       <section
         aria-label="Choose where it plays"
-        className={cn(
-          "flex min-h-0 flex-col",
-          phone ? "mt-2" : "desk mt-3 rounded-lg bg-tone px-3.5 pt-1.5 pb-2 shadow-float",
-        )}
+        className={cn("flex min-h-0 flex-col", phone ? "mt-2" : "desk mt-4 border-t")}
       >
-        <div className="flex h-10 shrink-0 items-center justify-between pl-0.5">
-          <b className="text-[1.0625rem] font-medium">Choose where it plays</b>
+        <div className="-mr-2 flex h-11 shrink-0 items-center justify-between">
+          <b className="text-body font-medium">Choose where it plays</b>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -216,6 +210,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
           </p>
           <div data-nav-row className="flex items-center gap-2 py-1.5">
             <Button
+              size="lg"
               disabled={!connected || !summary.ready}
               aria-describedby="choose-where-it-plays-summary"
               onClick={() => {

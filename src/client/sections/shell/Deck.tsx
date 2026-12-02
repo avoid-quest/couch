@@ -3,7 +3,6 @@ import { Level } from "@/components/Level";
 import { LiveClock } from "@/components/LiveClock";
 import {
   LiveParticipation,
-  PlaybackTime,
   PlaybackTimeline,
   PlaybackTransport,
   PlaybackVolume,
@@ -31,7 +30,7 @@ export function sharedFrom(state: ClientSessionState, entry: QueueEntry) {
 /** The words at the transport's end: the time, or for what has no end how it goes, with the level beside them. */
 export function DeckClock({ children, moving }: { children: ReactNode; moving?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 pr-2.5 text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+    <span className="flex min-w-0 items-center gap-2 pr-2.5 text-meta whitespace-nowrap text-muted-foreground tabular-nums">
       {moving !== undefined && <Level moving={moving} className="shrink-0" />}
       <span className="truncate">{children}</span>
     </span>
@@ -39,8 +38,9 @@ export function DeckClock({ children, moving }: { children: ReactNode; moving?: 
 }
 
 /**
- * "23:09 / 25:27", or what an endless item, a share or Live audio says in its place; before it plays, and when it can't,
- * how it stands ("Loading…", "Reconnecting…", "Can't play" where no device's row says why).
+ * What an endless item, a share or Live audio says at the transport's end (an ordinary item's times stand at its
+ * timeline's ends); before it plays, and when it can't, how it stands ("Loading…", "Reconnecting…", "Can't play" where
+ * no device's row says why).
  */
 function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
@@ -77,11 +77,7 @@ function Clock({ state, connected }: Pick<Props, "state" | "connected">) {
   }
   if (current.endless || isRadio(current))
     return <DeckClock moving={playing}>{isRadio(current) ? "On air now" : "On now"}</DeckClock>;
-  return (
-    <DeckClock>
-      <PlaybackTime state={state} />
-    </DeckClock>
-  );
+  return null;
 }
 
 /** A share's words in the full player's band: the deck's, or how long a Live listener has listened. */
@@ -98,8 +94,8 @@ export function ShareClock({ state, connected }: Pick<Props, "state" | "connecte
 }
 
 /**
- * The deck, the desk's foot: Volume on its own row, the timeline as a bare line, then the transport, icons of one size
- * from the corner, with the time or "On air now" at its end. A Live listener's Volume is its own ("Your volume") once it
+ * The deck, the desk's foot, ruled rows: Volume on its own row, the timeline as a bare line between its two times, then
+ * the transport, icons of one size from the corner, with "On air now" or how it stands at its end. A Live listener's Volume is its own ("Your volume") once it
  * joined, and Join, Leave or Tap to hear stand where Play is. `bar` takes the transport's place (the capsule's own bar).
  */
 export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }) {
@@ -107,20 +103,16 @@ export function Deck({ state, connected, run, bar }: Props & { bar?: ReactNode }
   const joined = playbackControls(state).leave;
   const volume = !sharesLive(state) && (!live || joined);
   return (
-    <div className="desk-deck shrink-0 border-t pt-1 first:border-t-0">
+    <div className="desk-deck shrink-0 border-t first:border-t-0">
       {volume && (
         <PlaybackVolume
           state={state}
           connected={connected}
           run={run}
-          className="-ml-2.5 h-11 gap-2 text-meta text-subtle-foreground"
+          className="-ml-2.5 h-11 gap-3 text-meta text-muted-foreground"
         />
       )}
-      <PlaybackTimeline
-        state={state}
-        connected={connected}
-        className="[&_[data-time-labels]]:hidden"
-      />
+      <PlaybackTimeline state={state} connected={connected} className="desk-timeline" />
       {bar ?? (
         <div
           data-nav-row

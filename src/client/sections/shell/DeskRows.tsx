@@ -121,26 +121,24 @@ export function DeskRow({ row, busy, sole, audioOnly, others, open, onOpen }: De
             status={status}
             failed={row.failed}
             busy={busy && !output && row.status.includes("Playing") ? busy : undefined}
-            active={!!output}
             statusId={`where-it-plays-${device.id}`}
             after={<Chevron open={open} />}
           />
         </button>
         {!output && move?.enabled && !open && (
           <Button
-            variant="secondary"
-            size="xs"
+            variant="outline"
             aria-label={`Move here: ${device.name}`}
             disabled={!connected}
             onClick={moveHere}
-            className="desk-row-move mr-1 h-7 px-3 text-meta font-medium"
+            className="desk-row-move mr-1 px-3"
           >
             Move here
           </Button>
         )}
         {output && level.sound && !sole && (
           // A remote stops on the fader, and OK hands it Left and Right (navigation.ts, data-volume).
-          <div data-volume className="mr-1 w-[5.25rem] shrink-0 touch:w-[4.75rem]">
+          <div data-volume className="mr-1.5 w-[4.5rem] shrink-0">
             <RangeControl
               label={`${device.name} volume`}
               value={level.value}
@@ -244,11 +242,7 @@ function Details({
     if (box.current) revealRow(box.current);
   }, []);
   return (
-    <div
-      ref={box}
-      id={id}
-      className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
-    >
+    <div ref={box} id={id} className="mb-2.5 grid gap-2.5 text-meta text-muted-foreground">
       {device.name.length > 24 && (
         <p className="font-medium text-foreground [overflow-wrap:anywhere]">{device.name}</p>
       )}
@@ -266,8 +260,7 @@ function Details({
       {move && (
         <div data-nav-row className="flex items-center gap-3">
           <Button
-            variant="secondary"
-            size="sm"
+            variant="outline"
             aria-label={`Move here: ${device.name}`}
             disabled={!connected || !move.enabled}
             onClick={onMove}
@@ -351,7 +344,6 @@ export function GuestRow({
             device={row.device}
             status={row.status}
             failed={row.failed}
-            active
             after={
               <>
                 {!row.status && <Level moving={row.sounding} className="text-xs" />}
@@ -365,17 +357,14 @@ export function GuestRow({
         </span>
       </div>
       {open && (
-        <div
-          id={details}
-          className="mt-0.5 mb-2 grid gap-2.5 rounded-md bg-(--fill) px-3.5 py-3 text-meta text-muted-foreground"
-        >
+        <div id={details} className="mb-2.5 grid gap-2.5 text-meta text-muted-foreground">
           {row.device.name.length > 24 && (
             <p className="font-medium text-foreground [overflow-wrap:anywhere]">
               {row.device.name}
             </p>
           )}
           <div data-nav-row className="flex items-center gap-3">
-            <Button variant="secondary" size="sm" disabled={!connected} onClick={onRemove}>
+            <Button variant="outline" disabled={!connected} onClick={onRemove}>
               Remove
             </Button>
             <span className="text-subtle-foreground">They can join again from Shared sources.</span>
@@ -393,8 +382,8 @@ export function Folds({ folds }: { folds: { label: string; names: string }[] }) 
   return (
     <div className="grid gap-1.5 pt-3 pb-1">
       {shown.map((fold) => (
-        <p key={fold.label} className="text-meta text-subtle-foreground [overflow-wrap:anywhere]">
-          <b className="mr-1.5 font-medium text-muted-foreground">{fold.label}</b>
+        <p key={fold.label} className="text-meta text-muted-foreground [overflow-wrap:anywhere]">
+          <b className="mr-1.5 font-medium text-foreground">{fold.label}</b>
           {fold.names}
         </p>
       ))}
