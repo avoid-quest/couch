@@ -126,7 +126,7 @@ export function SavedSections({
             variant="ghost"
             asChild
             // The same rail as Settings'.
-            className="h-9 min-h-9! w-full justify-start gap-2 rounded-md! px-3 text-sm font-normal text-muted-foreground touch:min-h-11! hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+            className="h-9 min-h-9! w-full justify-start gap-2 rounded-md! px-3 text-sm font-normal text-muted-foreground touch:min-h-11! hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-normal! aria-[current=page]:text-foreground"
           >
             <Link
               to="/saved"

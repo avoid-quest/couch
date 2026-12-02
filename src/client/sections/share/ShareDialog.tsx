@@ -697,7 +697,7 @@ function Inputs({
               <ToggleGroupItem
                 key={input.deviceId}
                 value={input.deviceId}
-                className="h-auto min-h-control w-full flex-col items-stretch justify-start gap-1.5 rounded-md bg-secondary px-3 py-2 text-left font-normal whitespace-normal data-[state=on]:bg-secondary data-[state=on]:shadow-[inset_0_0_0_1.5px_var(--foreground)]"
+                className="h-auto min-h-control w-full flex-col items-stretch justify-start gap-1.5 rounded-md px-3 py-2 text-left font-normal whitespace-normal hover:bg-secondary data-[state=on]:bg-transparent"
               >
                 <span className="flex items-center gap-2.5">
                   <span
