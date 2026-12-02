@@ -396,7 +396,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                     input.current?.focus();
                   }}
                   className={cn(
-                    "min-w-8 max-w-32 truncate rounded-md bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
+                    "min-w-8 max-w-32 truncate rounded-sm bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
                     !open &&
                       "tv:group-has-[input:focus]/input-group:bg-background/15 tv:group-has-[input:focus]/input-group:text-background",
                   )}

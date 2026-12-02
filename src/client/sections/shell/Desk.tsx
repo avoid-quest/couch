@@ -277,7 +277,7 @@ export function WhereList({
                   <ToggleGroupItem
                     key={item.filter}
                     value={item.filter}
-                    className="h-7 rounded-md border-b-2 border-transparent px-1.5 text-meta font-normal text-subtle-foreground data-[state=on]:border-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+                    className="relative h-7 rounded-md px-1.5 text-meta font-normal text-subtle-foreground after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-current after:opacity-0 data-[state=on]:bg-transparent data-[state=on]:text-foreground data-[state=on]:after:opacity-100"
                   >
                     {item.label}{" "}
                     <span className="font-medium text-muted-foreground">{item.count}</span>

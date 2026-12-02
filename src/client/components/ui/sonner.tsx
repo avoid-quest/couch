@@ -63,11 +63,11 @@ const Toaster = ({
             title: "leading-snug wrap-anywhere",
             closeButton: cn(
               buttonVariants({ variant: "ghost", size: "icon-sm" }),
-              "order-last shrink-0 opacity-70 hover:opacity-100 focus-visible:opacity-100",
+              "order-last shrink-0 rounded-sm opacity-70 hover:opacity-100 focus-visible:opacity-100",
             ),
             actionButton: cn(
               buttonVariants({ size: "sm" }),
-              "shrink-0 bg-primary-foreground text-primary hover:bg-primary-foreground/85 active:bg-primary-foreground/70",
+              "shrink-0 rounded-sm bg-primary-foreground text-primary hover:bg-primary-foreground/85 active:bg-primary-foreground/70",
             ),
           },
         }}

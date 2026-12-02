@@ -42,7 +42,7 @@ export function MediaRowsSkeleton({
               : "gap-x-4 grid-cols-[5rem_minmax(0,1fr)] @md:grid-cols-[6rem_minmax(0,1fr)]",
           )}
         >
-          <Skeleton className={cn("w-full rounded-sm", artAspect[shape])} />
+          <Skeleton className={cn("w-full", artAspect[shape])} />
           <div className="grid gap-caption px-2.5 py-1.5">
             {line("h-[1.3125rem]", "h-4 w-3/5 max-w-96")}
             {line("h-[1.125rem]", "h-3.5 w-2/5 max-w-64")}
@@ -75,7 +75,6 @@ export function MediaTilesSkeleton({
         >
           <Skeleton
             className={cn(
-              "rounded-sm",
               artAspect[shape],
               fluid ? "w-full" : shape === "poster" ? "h-[calc(var(--strip)*1.5)]" : "h-(--strip)",
             )}

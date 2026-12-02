@@ -59,7 +59,7 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
       {show.artworkUrl && (
         <div
           aria-hidden="true"
-          className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted [&>*]:size-full [&_img]:object-cover"
+          className="size-14 shrink-0 overflow-hidden rounded-md bg-muted [&>*]:size-full [&_img]:object-cover"
         >
           <MediaArtwork thumbnail={show.artworkUrl} title={show.title} />
         </div>

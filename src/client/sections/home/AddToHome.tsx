@@ -335,7 +335,7 @@ function SectionPicks({
                 className="h-auto w-full justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
                 onClick={() => choose(target)}
               >
-                <span className="relative h-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                <span className="relative h-10 shrink-0 overflow-hidden rounded-sm bg-muted">
                   <MediaArtwork
                     thumbnail={thumbnail}
                     title={target.title}

@@ -141,7 +141,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
               <ProgrammeArt
                 thumbnail={playback.thumbnail}
                 title={playback.title ?? ""}
-                className="block h-7 w-auto max-w-14 min-w-7 rounded-[0.1875rem] bg-black object-contain"
+                className="block h-7 w-auto max-w-14 min-w-7 rounded-sm bg-black object-contain"
               />
             )}
           </button>
@@ -151,7 +151,7 @@ export function PlaybackStrip({ state }: { state: ClientSessionState }) {
   );
 }
 
-const plate = "grid h-7 place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
+const plate = "grid h-7 place-items-center rounded-sm bg-(--fill-2) text-muted-foreground";
 
 /**
  * Up next, on the player's tone: at least two of its first items when it has them, and only whole rows, so where the desk
@@ -238,7 +238,7 @@ export function UpNext({
               type="button"
               disabled={!available}
               onClick={() => void run({ type: "play", entryId: entry.id })}
-              className="flex h-13 w-full min-w-0 items-center gap-3 rounded-sm text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
+              className="flex h-13 w-full min-w-0 items-center gap-3 rounded-md text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
             >
               <span className="up-next-art block aspect-video w-18 shrink-0 overflow-hidden rounded-sm bg-black">
                 {/* Whole: a station's square logo stands in the 16:9 frame rather than losing its edges. */}

@@ -817,7 +817,7 @@ function Pictures({
               <img src={source.thumbnail} alt="" className="size-full object-contain" />
             )}
             {source.id === value && (
-              <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background">
+              <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-sm bg-foreground text-background">
                 <Check aria-hidden="true" className="size-3.5" />
               </span>
             )}

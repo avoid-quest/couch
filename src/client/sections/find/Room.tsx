@@ -515,7 +515,7 @@ export function RoomLead({
         <div
           aria-hidden="true"
           onClick={press}
-          className="aspect-video w-full max-w-[20rem] cursor-pointer justify-self-end overflow-hidden rounded-sm max-md:order-1 max-md:justify-self-stretch max-md:max-w-none"
+          className="aspect-video w-full max-w-[20rem] cursor-pointer justify-self-end overflow-hidden rounded-md max-md:order-1 max-md:justify-self-stretch max-md:max-w-none"
         >
           <MediaArtwork
             thumbnail={item.thumbnail}

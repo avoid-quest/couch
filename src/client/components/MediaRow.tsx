@@ -168,7 +168,7 @@ export function MediaRow({
             aria-hidden={!!primary || undefined}
             onClick={primary?.disabled ? undefined : primary?.onClick}
             className={cn(
-              "relative w-full self-start overflow-hidden rounded-sm bg-muted *:size-full *:rounded-[inherit]",
+              "relative w-full self-start overflow-hidden rounded-md bg-muted *:size-full *:rounded-[inherit]",
               primary && !primary.disabled && "cursor-pointer",
               artAspect[shape],
               artFit === "contain" || (own && !fillsFrame(own, shape))

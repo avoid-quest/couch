@@ -26,7 +26,7 @@ export function RadioRecognitionItem({
       <MediaArtwork
         thumbnail={track?.artworkUrl}
         title={title}
-        className="aspect-square size-14 shrink-0 rounded-sm object-contain"
+        className="aspect-square size-14 shrink-0 rounded-md object-contain"
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
@@ -66,7 +66,7 @@ export function RadioRecognitionItem({
       <Item
         asChild
         size="sm"
-        className="min-w-0 flex-1 flex-nowrap gap-3 rounded-sm border-0 p-0 text-left"
+        className="min-w-0 flex-1 flex-nowrap gap-3 rounded-md border-0 p-0 text-left"
       >
         {track ? (
           <Link

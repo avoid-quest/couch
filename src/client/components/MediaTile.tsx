@@ -99,7 +99,7 @@ export function MediaTile({
         data-tile-art
         data-own={own}
         className={cn(
-          "relative block h-(--tile-art) overflow-hidden rounded-sm bg-background has-[img:not([data-loaded])]:bg-muted",
+          "relative block h-(--tile-art) overflow-hidden rounded-md bg-background has-[img:not([data-loaded])]:bg-muted",
           framed
             ? cn(artAspect[shape], tileWidth[shape], !fillsFrame(own, shape) && "rounded-none")
             : "w-[min(calc(100vw-2*var(--gutter)),calc(var(--tile-art)*var(--tile-ratio)))]",
