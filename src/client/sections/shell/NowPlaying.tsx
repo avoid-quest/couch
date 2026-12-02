@@ -296,7 +296,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
           }}
           // One scroll for the whole desk, so a short phone shows every device; the handle and Close stay at its top,
           // Volume and the transport at its foot.
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain rounded-t-lg border-t-0 bg-tone px-4 pt-0 pb-0 [scrollbar-width:none]"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain border-t-0 bg-tone px-4 pt-0 pb-0 [scrollbar-width:none]"
         >
           <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-1">
             <SheetHandle />
@@ -576,17 +576,17 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
           data-player-last
           aria-label={`Open player: ${title}`}
           onClick={onOpen}
-          className="group/picture relative block shrink-0 rounded-sm outline-none"
+          className="group/picture relative block shrink-0 rounded-md outline-none"
         >
           <Picture
             {...parts}
             ratio={ratio}
             onRatio={onRatio}
-            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-sm group-focus-visible/picture:outline-3 group-focus-visible/picture:outline-offset-3 group-focus-visible/picture:outline-foreground"
+            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-md group-focus-visible/picture:outline-3 group-focus-visible/picture:outline-offset-3 group-focus-visible/picture:outline-foreground"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black px-2.5 py-1 text-meta font-medium text-foreground opacity-0 motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
+            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-sm bg-black px-2.5 py-1 text-meta font-medium text-foreground opacity-0 motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
           >
             Open player
           </span>
@@ -616,14 +616,14 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         data-player-last
         aria-label={`Open player: ${title}`}
         onClick={onOpen}
-        className="shrink-0 rounded-sm outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground"
+        className="shrink-0 rounded-md outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground"
       >
         <Picture
           {...parts}
           small
           ratio={ratio}
           onRatio={onRatio}
-          className={cn("rounded-sm", isRadio(entry) ? "w-20" : "w-28")}
+          className={cn("rounded-md", isRadio(entry) ? "w-20" : "w-28")}
         />
       </button>
       <div className="grid min-w-0 flex-1">

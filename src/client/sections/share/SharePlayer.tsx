@@ -386,7 +386,7 @@ function What({
   if (picture)
     return (
       <span
-        className={cn("relative block aspect-video overflow-hidden rounded-sm bg-black", className)}
+        className={cn("relative block aspect-video overflow-hidden rounded-md bg-black", className)}
       >
         <video
           muted
@@ -415,7 +415,7 @@ function What({
     return (
       <span
         aria-hidden="true"
-        className={cn("grid aspect-video place-items-center rounded-sm bg-black", className)}
+        className={cn("grid aspect-video place-items-center rounded-md bg-black", className)}
       >
         <Icon className="size-5" />
       </span>
@@ -423,7 +423,7 @@ function What({
   return (
     <span
       className={cn(
-        "flex aspect-video flex-col justify-between rounded-sm bg-black p-4",
+        "flex aspect-video flex-col justify-between rounded-md bg-black p-4",
         large && "p-8",
         className,
       )}

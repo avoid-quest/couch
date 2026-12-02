@@ -77,7 +77,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { failed } from "@/toasts";
 import { deviceName, offline, TRY_AGAIN } from "@/copy";
 import { PlayerTone, ShellContext } from "./shell-context";
-import { usePlayerTone } from "@/components/AmbientLight";
+import { useShellLight } from "@/components/AmbientLight";
 import { useStationShow } from "@/sections/home/on-air";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
 import { PairForm } from "./PairForm";
@@ -818,9 +818,11 @@ function ShellChrome({ children }: PropsWithChildren) {
       )}
       data-side-player={sidePlayer || undefined}
       data-player-side={playerSide}
-      style={tone}
+      data-wash={paired ? tone.wash : undefined}
+      style={tone.style}
     >
-      <PlayerTone value={tone}>
+      <PlayerTone value={tone.style}>
+        {paired && <div aria-hidden="true" className="wash" />}
         <main id="main" className="flex flex-1 flex-col">
           {tvPresentation && paired && (
             <TvRest playing={player?.status === "playing" || player?.status === "loading"} />
@@ -848,7 +850,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                 ref={header}
                 hidden={onPlayer}
                 inert={shareFull}
-                className="app-header bg-background drag-region @container/header sticky top-0 z-30 shrink-0"
+                className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
               >
                 <div className="app-header-controls drag-region window-controls-inset grid min-h-18 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
                   {/* On a phone the open search takes the whole row. */}
@@ -964,11 +966,18 @@ function ShellChrome({ children }: PropsWithChildren) {
   );
 }
 
-/** The player's tone (docs/design.md, Colour), from what plays' picture; paused keeps it, and nothing playing has none to show. */
+/**
+ * The player's tone (docs/design.md, Colour), from what plays' picture; paused keeps it, and nothing playing has none to
+ * show. With it how lit the page's wash is: playing or loading, paused, or after it the last tone.
+ */
 function useShellTone() {
   const { active, current } = useShell();
+  const status = useSessionGate().state?.player?.status;
   const programme = useStationShow();
-  return usePlayerTone(active ? programme?.artworkUrl || current?.thumbnail : undefined);
+  return useShellLight(
+    active ? programme?.artworkUrl || current?.thumbnail : undefined,
+    active ? (status === "paused" ? "paused" : "playing") : undefined,
+  );
 }
 
 // Where the phone's layout starts (the touch variant, index.css): bottom tabs, and Now playing as their dock.

@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="input-group"
       role="group"
       className={cn(
-        "group/input-group relative flex w-full items-center rounded-md border border-transparent bg-muted has-[[aria-invalid=true]]:hover:border-destructive shadow-none transition-[color,box-shadow] motion-reduce:transition-none outline-none",
+        "group/input-group relative flex w-full items-center rounded-md border border-transparent bg-secondary has-[[aria-invalid=true]]:hover:border-destructive shadow-none transition-[color,box-shadow] motion-reduce:transition-none outline-none",
         "h-8 touch:h-11 min-w-0 has-[>textarea]:h-auto",
 
         // Variants based on alignment.
@@ -80,10 +80,10 @@ function InputGroupAddon({
 const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-none", {
   variants: {
     size: {
-      xs: "h-6 gap-1 rounded-md px-2 has-[>svg]:px-2 [&>svg:not([class*='size-'])]:size-3.5",
-      sm: "h-control touch:h-11 gap-1.5 rounded-md px-2.5 has-[>svg]:px-2.5",
-      "icon-xs": "size-6 rounded-md p-0 has-[>svg]:p-0",
-      "icon-sm": "size-control rounded-md p-0 has-[>svg]:p-0",
+      xs: "h-6 gap-1 rounded-sm px-2 has-[>svg]:px-2 [&>svg:not([class*='size-'])]:size-3.5",
+      sm: "h-control touch:h-11 gap-1.5 rounded-sm px-2.5 has-[>svg]:px-2.5",
+      "icon-xs": "size-6 rounded-sm p-0 has-[>svg]:p-0",
+      "icon-sm": "size-control rounded-sm p-0 has-[>svg]:p-0",
     },
   },
   defaultVariants: {

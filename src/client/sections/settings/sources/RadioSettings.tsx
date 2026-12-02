@@ -2,7 +2,7 @@ import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/radio";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { SettingsProblem, SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { TryAgain } from "@/components/TryAgain";
@@ -116,7 +116,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
                 ]
                   .filter(Boolean)
                   .join(", ")}
-                {builtIn?.error && <span className="block text-destructive">{builtIn.error}</span>}
+                {builtIn?.error && <SettingsProblem>{builtIn.error}</SettingsProblem>}
               </>
             }
           >
@@ -150,10 +150,10 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
                       : updated(null)}
                   </span>
                   {source.error && (
-                    <span className="block text-destructive">
+                    <SettingsProblem>
                       {source.error}
                       {source.updatedAt && " Showing the last stations."}
-                    </span>
+                    </SettingsProblem>
                   )}
                 </>
               }

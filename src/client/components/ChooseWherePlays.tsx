@@ -38,7 +38,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden rounded-t-lg border-t-0 bg-tone px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden border-t-0 bg-tone px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <SheetHandle />
           <SheetTitle className="sr-only">Choose where it plays</SheetTitle>
@@ -247,7 +247,7 @@ function ItemPicture({
     <span
       ref={measure}
       style={{ aspectRatio: Math.min(Math.max(ratio, 2 / 3), 16 / 9) }}
-      className="block h-18 shrink-0 overflow-hidden rounded-sm"
+      className="block h-18 shrink-0 overflow-hidden rounded-md"
     >
       <MediaArtwork
         bare={!!thumbnail && shown === undefined}

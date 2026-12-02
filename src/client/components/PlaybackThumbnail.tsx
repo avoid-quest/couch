@@ -154,7 +154,7 @@ const Scene = memo(function Scene({
       data-preview-thumbnail
       time={thumbnail.startTime}
       thumbnails={thumbnails}
-      className="mx-auto max-w-40 overflow-hidden rounded-sm data-[loading]:hidden data-[error]:hidden data-[hidden]:hidden"
+      className="mx-auto max-w-40 overflow-hidden rounded-md data-[loading]:hidden data-[error]:hidden data-[hidden]:hidden"
     >
       <Thumbnail.Image
         alt=""

@@ -22,6 +22,18 @@ test("ink and quiet ink keep AA on the tone, whatever the artwork", () => {
   }
 });
 
+test("a pale warm picture (sand, a white wall) gives a warm grey, not brown", () => {
+  for (const colour of [
+    [196, 178, 148],
+    [207, 191, 172],
+    [150, 120, 90],
+  ] as Rgb[]) {
+    const [r, , b] = rgb(toneOf(colour));
+    expect(r).toBeGreaterThan(b);
+    expect(r - b).toBeLessThanOrEqual(12);
+  }
+});
+
 test("a grey picture gives the neutral tone", () => {
   expect(toneOf([128, 128, 128])).toBe(neutralTone);
   expect(toneOf([250, 250, 250])).toBe(neutralTone);

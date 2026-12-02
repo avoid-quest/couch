@@ -53,7 +53,7 @@ import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
 import { PlaybackStrip, UpNext, whereWords } from "@/sections/shell/NowPlayingParts";
 import { useBottomBar } from "@/sections/shell/bottom-bar";
-import { QueuePanel, UpNextButton } from "./QueuePanel";
+import { QueuePanel, UpNextArt, UpNextButton } from "./QueuePanel";
 import { Container, DEFAULT_SEEK_STEP, Hotkey } from "@videojs/react";
 import { useCouchPlayer } from "@/components/CouchPlayer";
 import { useTouchTaps, type TapSide } from "./useTouchTaps";
@@ -82,7 +82,7 @@ import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 
 const feedback =
-  "pointer-events-none absolute z-10 rounded-md bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
+  "pointer-events-none absolute z-10 rounded-sm bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
 
 type Panel = "settings";
 // From 960px audio's Up next opens over the tone beside the title (index.css), so the queue doesn't repeat what plays.
@@ -1417,12 +1417,7 @@ function NextUp({
         if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
       }}
     >
-      <span
-        aria-hidden="true"
-        className="aspect-video w-28 shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover [&>*]:size-full"
-      >
-        <MediaArtwork thumbnail={next.thumbnail} title={next.title} />
-      </span>
+      <UpNextArt entry={next} className="h-16 rounded-md" />
       <span className="grid min-w-0 gap-0.5">
         <span className="text-sm text-muted-foreground">Next</span>
         <span className="line-clamp-2 font-medium break-words">{next.title}</span>

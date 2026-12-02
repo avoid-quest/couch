@@ -111,14 +111,17 @@
   --color-bar: var(--bar);
   --color-tone: var(--tone);
 }
-/* Couch's scales (docs/design.md, Tokens). Radius by what a thing is: a picture sm, a control md, what floats lg (xl is
-   the same, for shadcn's own uses); a plane (the side player, the dock, the full player) none. Only a slider's thumb, a
-   switch and round channel art are round. */
+/* Couch's scales (docs/design.md, Tokens). Radius in three steps, by size and by what floats: sm for a small thing or
+   one inside another (under 3.5rem tall: a thumbnail in a row, a key hint, a segment, a label on a picture); md for
+   everything that stands on the page or the plane, pictures and controls alike, so a picture and the button beside it
+   share one corner; lg for what floats (xl is the same, for shadcn's own uses). A thing inside a rounded thing is one
+   step below it. Planes are square; only lines and what rides them (tracks, thumbs, switches), round channel art and
+   status dots are round. */
 @theme {
   --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.625rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.75rem;
   /* Control heights: a small control (a group key), a control (a quiet button, a key), the primary verb, a field. Touch
      raises each to 44px. */
   --spacing-control-sm: 1.75rem;
@@ -167,7 +170,7 @@
   --foreground: #f4f3ef;
   --card: #000;
   --card-foreground: #f4f3ef;
-  /* Raise: what opens over the page (menus, the palette, dialogs) and a field's ground. Opaque. */
+  /* Raise: what opens over the page (menus, the palette, dialogs). Opaque. */
   --popover: #141413;
   --popover-foreground: #f4f3ef;
   --primary: #f4f3ef;
@@ -190,7 +193,7 @@
   --input: rgb(244 243 239 / 28%);
   --ring: #f4f3ef;
   --ring-foreground: #000;
-  /* The player's plane (AmbientLight.tsx's usePlayerTone): a deep, flat colour from what plays; this grey without one. */
+  /* The player's plane (AmbientLight.tsx's useShellLight): a deep, flat colour from what plays; this grey without one. */
   --tone: #1c1c1b;
   --gutter: clamp(1rem, 4vw, 3rem);
   /* A shelf's one height: every picture on it stands this tall, as wide as its own shape (MediaTile.tsx). */
@@ -218,8 +221,9 @@
     @apply font-sans;
     font-size: clamp(16px, 1.25vw, 24px);
   }
+  /* The body paints no ground: html's black is the page, and the wash (below) stands on it, under the page. */
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
   }
   /* No bold (docs/design.md, Type): a word that stands out is a name, at 500. */
   b,
@@ -243,20 +247,6 @@
      transition-* utilities do (those win, being utilities). Muted text and a tile's caption ease with it. */
   :is(a, button, [role="tab"], [role="option"], [role^="menuitem"], .text-muted-foreground) {
     @apply motion-safe:transition-colors;
-  }
-}
-
-/* A field on what floats (a panel, a dialog, a sheet) takes Fill instead of Raise, so it still reads as a field on a
-   Raise ground. Layered, so focus's inversion (unlayered, below) still wins. */
-@layer utilities {
-  :is([data-slot="popover-content"], [data-slot="dialog-content"], [data-slot="sheet-content"])
-    :is(
-      [data-slot="input"],
-      [data-slot="input-group"],
-      [data-slot="select-trigger"],
-      [data-slot="textarea"]
-    ) {
-    background-color: var(--secondary);
   }
 }
 
@@ -747,7 +737,7 @@ html.electron,
 }
 .electron ::-webkit-scrollbar-thumb {
   background: var(--app-scrollbar-thumb);
-  border-radius: 3px;
+  border-radius: 999px;
 }
 .electron ::-webkit-scrollbar-thumb:hover {
   background: var(--app-scrollbar-thumb-hover);
@@ -922,6 +912,59 @@ html:has(body.tv-presentation),
 @media (prefers-reduced-motion: no-preference) {
   .bg-tone {
     transition: --tone 0.4s var(--ease-out);
+  }
+}
+/* The wash (docs/design.md, Colour): the page catches the player's tone from its top and lets it go to black. One
+   colour, one direction, one layer, under the page and fixed to the window; the header is its flat top. --wash is black
+   until something has played here (AppShell.tsx's data-wash, AmbientLight.tsx's useShellLight). The shell and the page
+   paint no ground of their own, or they would hide it. */
+@property --wash {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+.app-shell {
+  --wash-reach: min(30rem, 50svh);
+}
+/* Playing: four fifths of the tone. Paused, or after it in the last tone (--wash-tone): three fifths. */
+.app-shell[data-wash="lit"] {
+  --wash: color-mix(in oklab, var(--wash-tone, var(--tone)) 80%, #000);
+}
+.app-shell[data-wash="low"] {
+  --wash: color-mix(in oklab, var(--wash-tone, var(--tone)) 60%, #000);
+}
+.wash {
+  position: fixed;
+  z-index: -1;
+  inset: var(--top-bar, 4.5rem) 0 auto;
+  height: var(--wash-reach);
+  pointer-events: none;
+  /* Eased at both ends (a smoothstep), so there is no crease under the header and no line where it ends. Every stop is
+     the wash itself, less of it. */
+  background: linear-gradient(
+    to bottom,
+    var(--wash) 0%,
+    color-mix(in oklab, var(--wash) 94%, #000) 15%,
+    color-mix(in oklab, var(--wash) 78%, #000) 30%,
+    color-mix(in oklab, var(--wash) 57%, #000) 45%,
+    color-mix(in oklab, var(--wash) 35%, #000) 60%,
+    color-mix(in oklab, var(--wash) 16%, #000) 75%,
+    color-mix(in oklab, var(--wash) 3%, #000) 90%,
+    #000 100%
+  );
+}
+.app-header {
+  background: var(--wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.wash, .app-header) {
+    transition: --wash 0.4s var(--ease-out);
+  }
+}
+/* The phone's layout (the touch variant's query): a shorter fall. */
+@media (max-width: 959px), (pointer: coarse) {
+  .app-shell {
+    --wash-reach: min(30rem, 42svh);
   }
 }
 /* The desk's timeline is a bare line between its two times: its unplayed part a quiet track, its thumb only under a
@@ -1197,7 +1240,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   height: auto;
   aspect-ratio: var(--art-ratio, 1);
   object-fit: cover;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 .player-art > svg {
   width: 4rem;
@@ -1274,7 +1317,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) [data-player-audio-copy] {
   display: flex;
@@ -1654,7 +1697,7 @@ html[data-cursor-hidden] * {
   height: auto;
   aspect-ratio: var(--art-ratio);
   object-fit: contain;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 @media (prefers-reduced-motion: no-preference) {
   .stage-object {
@@ -1807,7 +1850,7 @@ html[data-cursor-hidden] * {
 [data-tile-art][data-own="poster"] > span.media-artwork {
   width: min(100%, calc(var(--tile-art) * 2 / 3));
   margin-inline: auto;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
 /* Home's sections stand in one full-width rhythm. */

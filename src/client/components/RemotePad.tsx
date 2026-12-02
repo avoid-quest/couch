@@ -135,7 +135,7 @@ export function RemotePad({
             if (ok.current?.release() ?? true) navigate("select");
             ok.current = null;
           }}
-          className="absolute inset-[33%] h-auto rounded-lg text-lg"
+          className="absolute inset-[33%] h-auto rounded-md text-lg"
         >
           OK
         </Button>

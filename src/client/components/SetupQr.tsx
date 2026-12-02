@@ -37,7 +37,7 @@ export function SetupQr({
   // The QR keeps a light ground so every phone camera can read it.
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">
-      <div className="rounded-sm bg-foreground p-3">
+      <div className="rounded-md bg-foreground p-3">
         <QRCodeSVG
           value={link.href}
           size={256}

@@ -25,14 +25,45 @@ export function useArtwork(src: string | undefined) {
   return art;
 }
 
+/** How lit the page is (docs/design.md, the wash): `lit` while something plays, `low` while paused or after it, none before anything has played here. */
+type Wash = "lit" | "low" | undefined;
+
+const lastToneKey = "couch.last-tone";
+const storedTone = () => {
+  try {
+    return localStorage.getItem(lastToneKey);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The player's tone (docs/design.md, Colour) as its custom property, `--tone`, for the player's root: the side player,
- * the capsule, the dock, the full player and the Where it plays sheet (bg-tone). `src` is what plays' picture; without
- * one, or before its first read, the neutral tone. index.css eases it over 400 ms.
+ * the capsule, the dock, the full player and the Where it plays sheet (bg-tone); without a picture, or before its first
+ * read, the neutral tone; index.css eases it over 400 ms. With it, the page's wash: what plays lights the page from
+ * the top, and once it stops the last tone stays at the low strength (`--wash-tone`, the afterglow), kept in memory and
+ * in this browser's storage, so a fresh window starts in it. `--tone` itself goes back to neutral, which Choose where it plays stands on.
  */
-export function usePlayerTone(src: string | undefined) {
-  const tone = useArtwork(src)?.tone ?? neutralTone;
-  return { "--tone": tone } as CSSProperties;
+export function useShellLight(src: string | undefined, playing: "playing" | "paused" | undefined) {
+  const art = useArtwork(src);
+  const tone = art?.tone ?? neutralTone;
+  const [last, setLast] = useState(storedTone);
+  // A picture still being read has no tone to keep yet; one without a picture keeps the neutral tone.
+  const settled = !!playing && (!src || !!art);
+  useEffect(() => {
+    if (!settled || tone === last) return;
+    setLast(tone);
+    try {
+      localStorage.setItem(lastToneKey, tone);
+    } catch {
+      // Without storage the afterglow lasts as long as this window.
+    }
+  }, [settled, tone]);
+  const wash: Wash = playing === "playing" ? "lit" : playing || last ? "low" : undefined;
+  return {
+    wash,
+    style: { "--tone": tone, ...(!playing && last && { "--wash-tone": last }) } as CSSProperties,
+  };
 }
 
 /**

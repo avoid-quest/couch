@@ -14,7 +14,9 @@ export const neutralTone = "#1c1c1b";
 /** Every tone's OKLCH lightness, and its most chroma: dark enough that ink and its 64% read on it (AA), whatever the hue. */
 const toneLightness = 0.255,
   toneChroma = 0.045,
-  greyChroma = 0.01;
+  greyChroma = 0.01,
+  /** A warm picture's least chroma: sand, wood, skin or a white wall stay a warm grey, never brown. */
+  warmGreyChroma = 0.008;
 
 const linear = (channel: number) => {
   const value = channel / 255;
@@ -58,8 +60,9 @@ const inGamut = (channels: number[]) => channels.every((value) => value >= 0 && 
 /**
  * The tone of a colour: its hue kept, its OKLCH lightness set to 0.255 and its chroma held to 0.045, so every picture's
  * tone is as deep as the next and only its hue (and a little of its strength) says which picture it is. Orange to
- * yellow (40° to 115°) turns to mud at that strength, so it keeps half; a hue a screen can't show at its chroma gives
- * up chroma, never hue. A colour with hardly any chroma gives the neutral tone.
+ * yellow (40° to 115°) turns to mud at that strength: a pale or dull one (sand, beige, wood, skin) becomes a warm grey,
+ * and only a vivid one climbs towards half the chroma. A hue a screen can't show at its chroma gives up chroma, never
+ * hue. A colour with hardly any chroma gives the neutral tone.
  */
 export function toneOf(colour: Rgb): string {
   const [, a, b] = oklab(colour),
@@ -69,7 +72,13 @@ export function toneOf(colour: Rgb): string {
     warm = hue >= 40 && hue <= 115,
     at = (strength: number) =>
       linearFromOklab(toneLightness, (a / chroma) * strength, (b / chroma) * strength);
-  let strength = Math.min(chroma, warm ? toneChroma / 2 : toneChroma);
+  let strength = Math.min(
+    chroma,
+    warm
+      ? warmGreyChroma +
+          (toneChroma / 2 - warmGreyChroma) * Math.max(0, Math.min(1, (chroma - 0.04) / 0.08))
+      : toneChroma,
+  );
   while (strength > 0.002 && !inGamut(at(strength))) strength -= 0.002;
   return `rgb(${at(strength)
     .map((value) => encoded(Math.max(0, Math.min(1, value))))

@@ -324,7 +324,9 @@ const viewTitles: Record<View, string> = {
   chapters: "Chapters",
   audioDelay: "Audio delay",
 };
-const row = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
+// A row as every other menu's (dropdown-menu.tsx): inset in the menu, the page's corner one step inside the float's.
+const row =
+  "h-auto min-h-control w-full justify-start gap-2 rounded-md px-2.5 py-1.5 font-normal touch:min-h-11";
 
 /**
  * The gear menu's rows that apply to what plays: Subtitles and Audio where there is a picture (`tracks`), Speed, Quality,
@@ -570,7 +572,7 @@ export function PlaybackMenu({
           </div>
         </>
       ) : (
-        <div className="min-h-0 overflow-y-auto py-1">
+        <div className="grid min-h-0 overflow-y-auto p-1">
           {rows.map((item) => (
             <Button
               key={item.view}

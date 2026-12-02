@@ -345,7 +345,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           row is the one white thing, so the field takes a white edge. */}
         <InputGroup
           className={cn(
-            "h-field rounded-md border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            "h-field rounded-md border-transparent bg-secondary transition-colors has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             // The field's own edge wins over InputGroup's focus-visible ring colour, so a keyboard's focus is soft too.
             open
               ? "border-foreground has-[[data-slot=input-group-control]:focus-visible]:border-foreground"
@@ -396,7 +396,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                     input.current?.focus();
                   }}
                   className={cn(
-                    "min-w-8 max-w-32 truncate rounded-md bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
+                    "min-w-8 max-w-32 truncate rounded-sm bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
                     !open &&
                       "tv:group-has-[input:focus]/input-group:bg-background/15 tv:group-has-[input:focus]/input-group:text-background",
                   )}

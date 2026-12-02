@@ -251,7 +251,7 @@ function SharedSourceRow({
     >
       <span
         aria-hidden="true"
-        className="grid aspect-video h-11 shrink-0 place-items-center overflow-hidden rounded-md bg-muted"
+        className="grid aspect-video h-11 shrink-0 place-items-center overflow-hidden rounded-sm bg-muted"
       >
         {preview?.getVideoTracks().length ? (
           <video

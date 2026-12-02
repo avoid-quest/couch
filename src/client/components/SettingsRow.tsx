@@ -1,4 +1,5 @@
 import { Children, type ComponentProps, type ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
 import {
   Field,
   FieldContent,
@@ -9,6 +10,19 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+
+/** A setting's problem, under its row's description (docs/design.md, Problems): its words in ink, red only its icon. */
+export function SettingsProblem({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-start gap-1.5 text-foreground">
+      <CircleAlert
+        aria-hidden="true"
+        className="mt-[0.1em] size-[1.1em] shrink-0 text-destructive"
+      />
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
 
 /**
  * A label with its one-line description on the left and its control at the right, divided from the next row. A control too
