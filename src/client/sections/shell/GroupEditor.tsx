@@ -154,7 +154,6 @@ export function GroupEditor({
         {draft.id && (
           <Button
             variant="ghost"
-            className="text-destructive hover:text-destructive"
             disabled={!connected || busy}
             onClick={() =>
               void save({ type: "deleteGroup", id: draft.id! }, () =>

@@ -2,7 +2,7 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideSource } from "../../shared/iptv";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { SettingsProblem, SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -163,7 +163,7 @@ export function GuideSources({ request, sources, connected }: Props) {
                   count(source.programCount, "program"),
                   updated(source.updatedAt),
                 ].join(", ")}
-                {source.error && <span className="block text-destructive">{source.error}</span>}
+                {source.error && <SettingsProblem>{source.error}</SettingsProblem>}
               </>
             }
           >
