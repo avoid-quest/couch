@@ -106,36 +106,43 @@ export function DeskRow({ row, busy, sole, audioOnly, others, open, onOpen }: De
     <li data-device={device.id} className="grid">
       <div
         data-nav-row
-        className="desk-row group/row flex min-h-(--desk-row) min-w-0 items-center gap-1"
+        // Under a pointer the whole row steps up one fill, its keys' ground included.
+        className="desk-row group/row -ml-2 flex min-h-(--desk-row) min-w-0 items-center gap-1 rounded-md pl-2 hover:bg-(--fill) has-[:focus-visible]:bg-(--fill)"
       >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? details : undefined}
-          title={device.name}
-          onClick={onOpen}
-          className="-ml-2 mr-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left outline-none hover:bg-(--fill)"
-        >
-          <DeviceCell
-            device={device}
-            status={status}
-            failed={row.failed}
-            busy={busy && !output && row.status.includes("Playing") ? busy : undefined}
-            statusId={`where-it-plays-${device.id}`}
-            after={<Chevron open={open} />}
-          />
-        </button>
-        {!output && move?.enabled && !open && (
-          <Button
-            variant="outline"
-            aria-label={`Move here: ${device.name}`}
-            disabled={!connected}
-            onClick={moveHere}
-            className="desk-row-move mr-1 px-3"
+        <div className="relative mr-0.5 flex min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? details : undefined}
+            title={device.name}
+            onClick={onOpen}
+            className="-ml-2 flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left outline-none"
           >
-            Move here
-          </Button>
-        )}
+            <DeviceCell
+              device={device}
+              status={status}
+              failed={row.failed}
+              busy={busy && !output && /\b(Playing|Paused) /.test(row.status) ? busy : undefined}
+              statusId={`where-it-plays-${device.id}`}
+              after={<Chevron open={open} />}
+            />
+          </button>
+          {/* Move here stands over the end of the name on the row's own ground, so the name never rewraps under a
+            pointer; the whole name is its title. */}
+          {!output && move?.enabled && !open && (
+            <span className="desk-row-move absolute inset-y-0 right-0 items-center bg-[linear-gradient(to_right,transparent,var(--row-ground)_1.5rem)] pl-8">
+              <Button
+                variant="outline"
+                aria-label={`Move here: ${device.name}`}
+                disabled={!connected}
+                onClick={moveHere}
+                className="mr-1 px-3"
+              >
+                Move here
+              </Button>
+            </span>
+          )}
+        </div>
         {output && level.sound && !sole && (
           // A remote stops on the fader, and OK hands it Left and Right (navigation.ts, data-volume).
           <div data-volume className="mr-1.5 w-[4.5rem] shrink-0">
