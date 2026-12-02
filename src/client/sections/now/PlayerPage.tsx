@@ -65,7 +65,7 @@ import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/renderer";
 import { showsPicture } from "@/session/device-id";
-import { WhereItPlays } from "@/sections/shell/Outputs";
+import { WhereItPlays } from "@/sections/shell/WhereItPlays";
 import { useScrollCut } from "@/sections/shell/uncut";
 import { SharingPill } from "@/sections/share/ShareControl";
 import { cn } from "@/lib/utils";
@@ -241,6 +241,9 @@ export function PlayerPage({
   // Where the copy scrolls (a phone's, or Info's), it fades only at an end that goes on.
   const audioCopy = useRef<HTMLDivElement>(null);
   useScrollCut(audioCopy);
+  // A phone's stacked player scrolls as one page, the picture with its title.
+  const summary = useRef<HTMLDivElement>(null);
+  useScrollCut(summary);
   const infoRegion = useRef<HTMLDivElement>(null);
   // What Info hides takes its focus with it (a synopsis' More, the trail's links): Info's button, else the picture, takes it.
   const wasInfo = useRef(info);
@@ -599,8 +602,8 @@ export function PlayerPage({
       onClick={shell.leavePlayer}
     >
       <ChevronDown aria-hidden="true" />
-      {/* A short line (a phone with larger text) keeps the room for the title: the chevron alone. */}
-      <span className={osd ? "@max-[21rem]:sr-only" : "max-sm:sr-only"}>{backTo}</span>
+      {/* A short line (a phone) keeps the room for the title and the Playbacks: the chevron alone. */}
+      <span className={osd ? "@max-[30rem]:sr-only" : "max-sm:sr-only"}>{backTo}</span>
     </Button>
   );
   const infoButton = (
@@ -622,15 +625,18 @@ export function PlayerPage({
       <Info aria-hidden="true" />
     </Button>
   );
-  // Nothing until Core's copy arrives, rather than the title's cover for a moment.
+  // Its frame, at its shape, until Core's copy arrives, rather than the title's cover for a moment or no column at all.
   const artwork = artSrc ? (
-    <MediaArtwork
-      priority
-      bare={shownArt === undefined}
-      thumbnail={shownArt ?? undefined}
-      named
-      title={(currentProgramme?.artworkUrl && currentProgramme.title) || current?.title || ""}
-    />
+    shownArt === undefined ? (
+      <span className="bg-secondary" />
+    ) : (
+      <MediaArtwork
+        priority
+        thumbnail={shownArt ?? undefined}
+        named
+        title={(currentProgramme?.artworkUrl && currentProgramme.title) || current?.title || ""}
+      />
+    )
   ) : undefined;
   const setPanel = (value: Panel | null) => {
     if (!value) setPanelState(null);
@@ -920,7 +926,7 @@ export function PlayerPage({
               <p
                 role="status"
                 title={playerTarget.status}
-                className="min-w-0 truncate bg-background text-sm text-muted-foreground max-sm:order-last max-sm:w-full"
+                className="min-w-0 truncate text-sm text-muted-foreground max-sm:order-last max-sm:w-full"
               >
                 {playerTarget.status}
               </p>
@@ -949,8 +955,15 @@ export function PlayerPage({
               {linkedTitle}
             </h1>
             {(byline || context) && (
-              <div className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden text-body whitespace-nowrap text-muted-foreground [&_[data-media-context]]:text-body">
-                {byline && <p className="min-w-0 truncate">{byline}</p>}
+              <div className="flex min-w-0 flex-1 items-center gap-x-[0.3em] overflow-hidden text-body whitespace-nowrap text-muted-foreground @max-[30rem]:hidden [&_[data-media-context]]:text-body">
+                {/* Where it comes from, then its channel or collection, joined with a comma: "YouTube, Blender". A phone's
+                  line keeps its room for the title. */}
+                {byline && (
+                  <p className="min-w-0 truncate">
+                    {byline}
+                    {(current?.creator || current?.collection) && ","}
+                  </p>
+                )}
                 {context}
               </div>
             )}
@@ -967,7 +980,7 @@ export function PlayerPage({
       <div className={cn("player-workspace", playerTarget && "max-sm:top-22!")}>
         <div className="player-main">
           {current && artworkStage && (
-            <div data-player-summary className="player-summary">
+            <div ref={summary} data-player-summary className="player-summary">
               <div ref={artFrame} data-player-art aria-hidden="true" className="player-art">
                 {artwork ||
                   (current.liveSourceId && state ? (
@@ -1012,30 +1025,32 @@ export function PlayerPage({
                 <div
                   ref={infoRegion}
                   id="player-info"
-                  // A station's notes always show, under the show's progress: the song, the show's synopsis, its names (or the
-                  // station's tags), the next show, then Identify song.
+                  // A station's notes always show, under the show's progress, in the side player's order: the show's names
+                  // (or the station's tags), the song, the show's synopsis, the next show, then Identify song.
                   hidden={!info && !radio}
                   className="grid max-w-[36rem] gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
                 >
-                  {radio && nowPlaying && (
-                    <p role="status" className="text-body text-pretty">
-                      {nowPlaying}
-                    </p>
-                  )}
-                  {radio && <Description text={currentProgramme?.description} />}
                   {byline && !livePlayback(state) && (
                     <p
                       className={cn(
-                        "text-pretty",
-                        radio ? "text-body" : "text-meta text-muted-foreground",
+                        "text-pretty text-muted-foreground",
+                        radio ? "text-body" : "text-meta",
                       )}
                     >
                       {byline}
                     </p>
                   )}
                   {radio && currentProgramme && stationTags.length > 0 && (
-                    <p className="text-body text-pretty">{stationTags.join(", ")}</p>
+                    <p className="text-body text-pretty text-muted-foreground">
+                      {stationTags.join(", ")}
+                    </p>
                   )}
+                  {radio && nowPlaying && (
+                    <p role="status" className="text-body text-pretty">
+                      {nowPlaying}
+                    </p>
+                  )}
+                  {radio && <Description text={currentProgramme?.description} />}
                   {radio && (
                     <PlayerNextProgramme
                       guide={stationId ? radioGuides.data?.[stationId] : undefined}

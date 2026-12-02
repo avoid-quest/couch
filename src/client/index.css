@@ -789,11 +789,8 @@ html:has(body.tv-presentation),
    --bottom-bar, which subtitles and panels clear, is their height. The ramp eases from 82% at the screen's edge to 70%
    where the controls start (white text keeps 7:1 on a white frame) and out to nothing over 4rem. Their muted ink is
    the white ink made translucent, 85% white. Everything that opens over the picture (menus, Up next, the mixer's
-   Popover, the Next card) is one translucent black, --player-surface, as YouTube's gear menu is (60%): the picture shows through,
-   a little darker than YouTube's so subtitles behind a panel don't fight its text. */
-:root {
-  --player-surface: rgb(0 0 0 / 75%);
-}
+   Popover, the Next card) floats as it does everywhere: opaque Raise with shadow-float, so a bright frame never shows
+   through its words. */
 /* The band's and Now playing's control target: 44px, growing with the interface only to 2.25rem (54px at 1920 wide). */
 :root {
   --player-target: max(44px, 2.25rem);
@@ -906,6 +903,8 @@ html:has(body.tv-presentation),
 .now-playing {
   --fill: var(--secondary);
   --fill-2: var(--fill-hover);
+  /* Fill over the tone as one opaque colour, for what covers a filled row (Move here). */
+  --row-ground: color-mix(in srgb, var(--foreground) 8%, var(--tone));
   isolation: isolate;
 }
 /* Whatever stands on the tone takes it in 400 ms, as what plays changes. */
@@ -1019,11 +1018,11 @@ html:has(body.tv-presentation),
   .desk-row:is(:hover, :focus-within) .desk-row-move {
     display: inline-flex;
   }
-  .desk-row > button:hover .desk-row-chevron {
+  .desk-row button[aria-expanded]:hover .desk-row-chevron {
     display: block;
   }
 }
-.desk-row > button:is(:focus-visible, [aria-expanded="true"]) .desk-row-chevron {
+.desk-row button:is(:focus-visible, [aria-expanded="true"]) .desk-row-chevron {
   display: block;
 }
 /* A device's Sound and Picture keys (MixerKeys.tsx): two fixed columns at the row's edge, the icon quiet while off and
@@ -1137,15 +1136,9 @@ html:has(body.tv-presentation),
 .player-video-controls .player-timeline:not(:hover, :focus-within) [data-slot="slider-thumb"] {
   scale: 0;
 }
-.player-video-controls [data-timeline-preview] {
-  background: var(--player-surface);
-}
-/* The mixer's Sheet (phones) stays as it is: solid, since it lies over the band, whose controls would
-   show through a translucent one. */
-html:has(.player-page[data-osd]) [data-slot="popover-content"],
 .player-page[data-osd] :is(.player-queue, .player-next-up) {
-  background: var(--player-surface);
-  box-shadow: none;
+  background: var(--popover);
+  box-shadow: var(--shadow-float);
 }
 /* Next Up hides while a panel is open; Volume and Where it plays keep their open state to themselves. */
 html:has([data-slot="popover-content"]) .player-next-up {
@@ -1298,7 +1291,8 @@ html:has([data-slot="popover-content"]) .player-next-up {
   }
 }
 /* A phone's player, stacked (PlayerPage.tsx, data-stacked): the artwork at the top, then the title, a station's notes
-   and Up next, which scroll above the band rather than run under it, fading only at an end that goes on (data-cut). */
+   and Up next, which scroll as one page above the band, the picture with them, rather than run under it, fading only
+   at an end that goes on (data-cut). */
 .player-page[data-stacked] .player-workspace {
   inset: 5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 0.5rem);
 }
@@ -1310,10 +1304,16 @@ html:has([data-slot="popover-content"]) .player-next-up {
   align-items: stretch;
   gap: 1rem;
   height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   --title-short: 1.75rem;
   --title-medium: 1.625rem;
   --title-long: 1.5rem;
   --title-xlong: 1.375rem;
+}
+.player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art {
+  flex: none;
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
@@ -1321,13 +1321,9 @@ html:has([data-slot="popover-content"]) .player-next-up {
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) [data-player-audio-copy] {
   display: flex;
-  flex: 1;
+  flex: none;
   flex-direction: column;
   gap: 0.375rem;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
   padding-bottom: 1.5rem;
   --fill: var(--secondary);
   --fill-2: var(--fill-hover);

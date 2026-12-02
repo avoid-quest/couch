@@ -14,7 +14,8 @@ export function SearchNames({ names }: { names: readonly string[] }) {
         <ContentLink
           href={searchLocation({ query: name, source: "All" })}
           title={`Search for ${name}`}
-          className="whitespace-normal touch:inline-flex touch:min-h-11 touch:items-center"
+          // A touch's target reaches above and below the line without spacing wrapped lines apart.
+          className="whitespace-normal touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3"
         >
           {name}
         </ContentLink>

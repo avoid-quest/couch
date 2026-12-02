@@ -14,8 +14,8 @@ import { radioNext, radioShowNames, type RadioProgrammeDetails } from "../../../
 
 /**
  * A station's notes, where the side player keeps Up next for everything else: the show's time left, labels and host
- * (else the station's tags), the song, the synopsis, then the next show in its guide and Identify song with what it
- * found. Its name is under the title.
+ * (else the station's tags) in quiet ink, the song, the synopsis, then the next show in its guide and Identify song with
+ * what it found, in the full player's order. Its name is under the title.
  */
 export function StationNotes({
   state,
@@ -60,11 +60,7 @@ export function StationNotes({
       <div data-note className="empty:hidden">
         <RadioProgress show={show} />
       </div>
-      {about && (
-        <p data-note className="text-foreground">
-          {about}
-        </p>
-      )}
+      {about && <p data-note>{about}</p>}
       {song && (
         <p data-note className="text-foreground">
           {song}
