@@ -94,8 +94,8 @@ export const playOnQuery = (on?: PlayOn) => {
 };
 
 /**
- * A Stage's main verb with where it plays (docs/design.md "Stage"): Play or Resume beside its destination ("on this
- * device"), which opens Play on's list of places from it. Without another device that can play it, the verb stands
+ * A Stage's main verb with where it plays (docs/design.md "Stage"): Play or Resume, then its destination in words ("on
+ * this device"), which opens Play on's list of places from it. Without another device that can play it, the verb stands
  * alone.
  */
 export function PlayPill({
@@ -141,10 +141,10 @@ export function PlayPill({
       aria-haspopup="menu"
       aria-label={`${verb === "Resume" ? "Resume on" : "Play on"}. Now: ${destination.label}`}
       title={verb === "Resume" ? "Resume on" : "Play on"}
-      className="min-w-0 shrink pr-3 pl-3"
+      className="min-w-0 shrink px-3 text-foreground"
     >
       <span className="truncate">{destination.label}</span>
-      <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+      <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
     </Button>
   );
   const item = playOn && { title, detail, thumbnail, verb, audioOnly, onPlay: playOn };
@@ -158,7 +158,7 @@ export function PlayPill({
   };
   const heading = verb === "Resume" ? "Resume on" : "Play on";
   return (
-    <span className="inline-flex max-w-full min-w-0 rounded-md bg-secondary">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
       <Button size={size} disabled={disabled} onClick={onClick} {...props}>
         <Play aria-hidden="true" className="fill-current" />
         {label}

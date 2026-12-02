@@ -92,7 +92,7 @@ export function MediaTilesSkeleton({
   );
 }
 
-/** A Details page's Stage while it loads: the black page with the copy's bars at the bottom left, no picture yet. */
+/** A Details page's Stage while it loads: the trail and the copy's bars at the left, no picture yet. */
 export function DetailSkeleton({ trail }: { shape?: ArtShape; trail?: ReactNode }) {
   return (
     <div
@@ -102,8 +102,8 @@ export function DetailSkeleton({ trail }: { shape?: ArtShape; trail?: ReactNode 
       data-stage="details"
       className="stage"
     >
+      {trail && <div className="stage-trail">{trail}</div>}
       <div className="stage-copy w-full">
-        {trail}
         <div aria-hidden="true" className="grid w-full gap-4">
           <Skeleton className="h-14 w-4/5" />
           <Skeleton className="h-5 w-2/5" />

@@ -90,7 +90,7 @@ export function Description({ text, className }: { text?: string | null; classNa
         ref={body}
         id={id}
         className={cn(
-          "whitespace-pre-line text-sm leading-relaxed break-words text-muted-foreground",
+          "whitespace-pre-line text-body break-words text-muted-foreground",
           !open && "line-clamp-3",
         )}
       >
@@ -113,8 +113,7 @@ export function Description({ text, className }: { text?: string | null; classNa
 }
 
 /**
- * An item or collection page's top, a Stage (Stage.tsx) as Home's hero is: the picture at the right under the header,
- * then at the bottom left the trail, the title at display size, one muted meta line ending in its links ("YouTube,
+ * An item or collection page's top, a Stage (Stage.tsx): the trail, then beside the picture the title at display size, one muted meta line ending in its links ("YouTube,
  * Blender"; its length too until it's started), how far it got as Home's progress line, then one row of verbs before
  * the synopsis: Play (or Resume) with where it plays, Save, and one "…" menu with the rest (From start, Queue, Play
  * next, its page). The row is one focus stop per verb, and its first enabled verb is where the page starts.
@@ -203,16 +202,20 @@ export function DetailHeader({
   const started = !!position && !!duration;
   const line = metaLine(meta, duration != null && !started && formatDuration(duration));
   return (
-    <Stage data-detail-header thumbnail={thumbnail ?? ""} shape={shape} fit={fit} title={title}>
-      <div className="grid w-full justify-items-start gap-3">
-        {trail}
-        <StageTitle title={title}>
-          {titleHref ? <ContentLink href={titleHref}>{title}</ContentLink> : undefined}
-        </StageTitle>
-      </div>
+    <Stage
+      data-detail-header
+      thumbnail={thumbnail ?? ""}
+      shape={shape}
+      fit={fit}
+      title={title}
+      trail={trail}
+    >
+      <StageTitle title={title}>
+        {titleHref ? <ContentLink href={titleHref}>{title}</ContentLink> : undefined}
+      </StageTitle>
       {(line || context || started || progress) && (
-        <div className="grid w-full justify-items-start gap-2">
-          <p className="detail-meta text-base text-muted-foreground">
+        <div className="-mt-1.5 grid w-full justify-items-start gap-2">
+          <p className="detail-meta text-body text-muted-foreground">
             {line && <span>{line}</span>}
             {context}
           </p>
@@ -220,7 +223,7 @@ export function DetailHeader({
         </div>
       )}
       {verbs && (
-        <div data-nav-row className={cn("mt-1 w-full", verbRow)}>
+        <div data-nav-row className={cn("my-1 w-full", verbRow)}>
           {play && level && <PlayingState level={level} />}
           {play && !level && (
             <PlayPill
