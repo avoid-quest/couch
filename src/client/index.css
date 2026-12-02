@@ -947,7 +947,8 @@ html:has(body.tv-presentation),
 .desk-row > button:is(:focus-visible, [aria-expanded="true"]) .desk-row-chevron {
   display: block;
 }
-/* A device's Sound and Picture keys (MixerKeys.tsx): a flat disc in a target, two fixed columns at the row's edge. */
+/* A device's Sound and Picture keys (MixerKeys.tsx): two fixed columns at the row's edge, the icon quiet while off and
+   in ink on a soft disc while on, as quiet as the row it ends. */
 .mixer-key {
   --key: 2rem;
   --key-disc: 2rem;
@@ -972,18 +973,18 @@ html:has(body.tv-presentation),
   height: 1.0625rem;
 }
 @media (hover: hover) {
-  button.mixer-key:not([aria-disabled="true"], [aria-pressed="true"]):hover {
+  button.mixer-key:not([aria-disabled="true"]):hover {
     color: var(--foreground);
   }
   button.mixer-key:not([aria-disabled="true"], [aria-pressed="true"]):hover::before {
-    background: var(--fill-2);
+    background: var(--fill);
   }
 }
 .mixer-key[aria-pressed="true"] {
-  color: var(--background);
+  color: var(--foreground);
 }
 .mixer-key[aria-pressed="true"]::before {
-  background: var(--foreground);
+  background: var(--fill-2);
 }
 .mixer-key[aria-disabled="true"],
 .mixer-key:disabled {

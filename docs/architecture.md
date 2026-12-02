@@ -64,9 +64,12 @@ Playback at a time.
   Core moves it to the Playback running on its own Device, else the newest
   running Playback it may control. A controller with nothing to look at looks
   at a Playback waiting for a Device, else the newest running one it may
-  control; TVs keep to their own. Remote and its Up next select the TV only
-  while open: leaving them or disconnecting restores the previous Playback when
-  it still runs and may be controlled, else the same fallback. A restart
+  control; TVs keep to their own. Remote and its Up next look at and command
+  the TV only while open, and only their own requests play there: a Play from
+  any other window still goes where its Play goes. Leaving them or
+  disconnecting (a page the browser keeps for Back disconnects) restores the
+  previous Playback when it still runs and may be controlled, else the same
+  fallback. A restart
   restores queues without outputs.
 - A sharer turning on its receivers only looks at its share, and its Play while
   it is held out of its own share's Playback starts on it alone, so it never

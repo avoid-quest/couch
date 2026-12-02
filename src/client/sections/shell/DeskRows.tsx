@@ -7,7 +7,7 @@ import { DeviceCell, MixerKey, type Channel } from "@/components/MixerKeys";
 import { RangeControl } from "@/components/RangeControl";
 import { cn } from "@/lib/utils";
 import { SessionGateContext } from "@/session/gate-context";
-import { rowLevel, soundActions, type Row } from "@/session/where-it-plays";
+import { soundActions, type Row } from "@/session/where-it-plays";
 import type { Action, PlaybackSummary } from "../../../shared/protocol";
 
 // The desk's device rows (Desk.tsx): one readable line per device, its name first and its Sound and Picture keys at
@@ -48,8 +48,6 @@ export type DeskRowProps = {
   row: Row;
   /** Another Playback this device plays, whose artwork its status shows. */
   busy?: PlaybackSummary;
-  /** It sounds now, so a row whose sound comes out shows its level moving. */
-  sounding: boolean;
   /** The only device that sounds: the Volume row is its level, so its row has no fader. */
   sole: boolean;
   audioOnly: boolean;
@@ -60,20 +58,11 @@ export type DeskRowProps = {
 };
 
 /**
- * A device: its name (two lines at most) and what matters about it, its level while its sound comes out, its fader while
- * it sounds alongside others, then its Sound and Picture keys. A device outside the playback offers Move here while a
+ * A device: its name (two lines at most) and what matters about it, its fader while it sounds alongside others, then its
+ * Sound and Picture keys. A device outside the playback offers Move here while a
  * pointer is over it. Pressing its name opens its details.
  */
-export function DeskRow({
-  row,
-  busy,
-  sounding,
-  sole,
-  audioOnly,
-  others,
-  open,
-  onOpen,
-}: DeskRowProps) {
+export function DeskRow({ row, busy, sole, audioOnly, others, open, onOpen }: DeskRowProps) {
   const gate = useContext(SessionGateContext);
   const connected = !!gate?.connected;
   const run: Run = (action) => gate?.run(action) ?? Promise.resolve(false);
@@ -81,9 +70,12 @@ export function DeskRow({
     gate ? gate.takeWithUndo(work, text) : work();
   const { device, output, level, move } = row;
   const name = row.mine ? "this device" : device.name;
-  const moving = rowLevel(row, sounding);
   const sync = row.sync?.delay ? `Sync ${row.sync.delay} ms earlier` : "";
-  const status = [row.status, sync].filter(Boolean).join(", ");
+  // A receiver still joining after a while isn't answering; it keeps its place and plays once it does.
+  const late = useLate(row.output?.state === "joining");
+  const status = [late ? row.status.replace("Joining", "Not responding") : row.status, sync]
+    .filter(Boolean)
+    .join(", ");
   const details = `where-it-plays-${device.id}-details`;
   // Turning on a device that plays something else takes it from there: said with an Undo that gives it back.
   const press = (channel: Channel) => {
@@ -131,14 +123,7 @@ export function DeskRow({
             busy={busy && !output && row.status.includes("Playing") ? busy : undefined}
             active={!!output}
             statusId={`where-it-plays-${device.id}`}
-            after={
-              <>
-                {moving && !row.failed && (
-                  <Level moving={moving === "moving"} className="text-xs" />
-                )}
-                <Chevron open={open} />
-              </>
-            }
+            after={<Chevron open={open} />}
           />
         </button>
         {!output && move?.enabled && !open && (
@@ -196,6 +181,18 @@ function revealRow(details: HTMLElement) {
     within = list.getBoundingClientRect();
   const down = Math.min(to.bottom - within.bottom, to.top - within.top);
   if (down > 0) list.scrollTop += down;
+}
+
+/** Whether `on` has held for `after` ms: a row's "Joining" that never ends says "Not responding". */
+function useLate(on: boolean, after = 15_000) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!on) return;
+    const timer = setTimeout(() => setLate(true), after);
+    return () => clearTimeout(timer);
+  }, [on, after]);
+  return on && late;
 }
 
 /** What Move here does, or why it can't. */
@@ -393,7 +390,7 @@ export function Folds({ folds }: { folds: { label: string; names: string }[] }) 
   const shown = folds.filter((fold) => fold.names);
   if (!shown.length) return null;
   return (
-    <div className="mt-2 grid gap-1.5 border-t pt-2.5 pb-1">
+    <div className="grid gap-1.5 pt-3 pb-1">
       {shown.map((fold) => (
         <p key={fold.label} className="text-meta text-subtle-foreground [overflow-wrap:anywhere]">
           <b className="mr-1.5 font-medium text-muted-foreground">{fold.label}</b>

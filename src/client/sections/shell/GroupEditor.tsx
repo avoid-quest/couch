@@ -113,7 +113,8 @@ export function GroupEditor({
           placeholder="Name this group"
           value={name}
           maxLength={60}
-          autoFocus
+          // A new group starts with its name; an existing one keeps the focus where its Edit was.
+          autoFocus={!draft.id}
           onChange={(event) => setName(event.target.value)}
           className="h-11 flex-1 rounded-lg px-4 font-heading text-title font-semibold"
         />
@@ -125,12 +126,16 @@ export function GroupEditor({
           </ul>
         )}
         {outs.length > 0 && (
-          <ul
-            aria-label={ins.length ? "Not in this group" : "In this group"}
-            className={ins.length > 0 ? "mt-1.5 grid border-t pt-1.5" : "grid"}
-          >
-            {outs.map(row)}
-          </ul>
+          <>
+            {ins.length > 0 && (
+              <h4 className="flex h-9 items-end pb-1.5 text-caption text-subtle-foreground">
+                Not in this group
+              </h4>
+            )}
+            <ul aria-label={ins.length ? "Not in this group" : "In this group"} className="grid">
+              {outs.map(row)}
+            </ul>
+          </>
         )}
       </div>
       <div
@@ -147,12 +152,8 @@ export function GroupEditor({
         >
           Save group
         </Button>
-        <p className="order-first grid min-w-0 basis-full text-meta">
-          <span className="font-semibold">Saving changes nothing that plays</span>
-          <span className="text-muted-foreground">
-            Groups are for everyone on this Couch. Each use checks again what every device lets
-            others use.
-          </span>
+        <p className="order-first min-w-0 basis-full text-meta text-muted-foreground">
+          For everyone on this Couch. Saving changes nothing that plays.
         </p>
         {draft.id && (
           <Button
