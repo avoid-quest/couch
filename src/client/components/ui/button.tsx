@@ -3,6 +3,9 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
 
+const quiet =
+  "bg-secondary text-secondary-foreground hover:bg-fill-hover active:bg-secondary aria-expanded:bg-fill-hover";
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors motion-reduce:transition-none outline-none select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
   {
@@ -11,10 +14,10 @@ const buttonVariants = cva(
         // One hover language (Design → Hover): a fill steps up one notch, ink comes up to white, and nothing changes
         // colour, tints or moves; a press steps back down. Keyboard focus inverts (index.css).
         default: "bg-primary text-primary-foreground hover:bg-primary/85 active:bg-primary/70",
-        outline:
-          "border-border text-foreground hover:border-foreground/40 active:border-foreground/25 aria-expanded:border-foreground/40",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-fill-hover active:bg-secondary aria-expanded:bg-fill-hover",
+        // The quiet button: a filled step under ink, never a hairline box (which reads as disabled on the room).
+        // `outline` is the same button under shadcn's name.
+        outline: quiet,
+        secondary: quiet,
         ghost:
           "text-foreground/80 hover:text-foreground active:text-foreground/60 aria-expanded:text-foreground",
         destructive:
