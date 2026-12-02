@@ -39,7 +39,8 @@ branch. Phones keep a bottom tab bar for thumb reach.
   chose it (the palette's foot says what Enter does). A pasted link does its
   own first verb (Play, Play all or Open).
 - **Undo, not confirm**, for shared actions; destructive admin actions confirm in
-  an AlertDialog.
+  an AlertDialog, whose verb (Forget, Remove) is a quiet button beside Cancel:
+  nothing red, nothing inviting.
 - **Disabled keeps its place**: half ink (`disabled:opacity-50`), nothing moves.
 - **One solid button per screen**: the primary verb is ink; every other control
   is words, an icon or a hairline (Controls, below). A disabled control says
@@ -154,7 +155,8 @@ One of each (`components/ui`):
   black thumb.
 - **Slider**: a 2px line at 22%, the range ink, a 0.75rem thumb.
 - **Field** (inputs, Selects, the header's search): Raise, no edge, an Edge
-  while typing. The header's field is 22rem at its right.
+  while typing; on what floats (a panel, a dialog, a sheet) its ground is Fill,
+  so it still reads as a field. The header's field is 22rem at its right.
 - **Tabs and scopes** (the header's sections, a room's views, filters): words,
   the chosen one ink, the rest quiet; the phone's tabs an icon and an 11px
   label, the chosen one ink, the rest faint. No mark under the chosen one.

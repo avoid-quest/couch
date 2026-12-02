@@ -147,10 +147,12 @@ export function LiveSettings({
   const [opened, setOpened] = useState<"capture" | "channels" | "codec" | null>(null);
   const native = sharing.captureFormat?.native;
   return (
-    <div className="grid gap-2 border-t pt-2">
+    <div className="grid gap-2">
       {native && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <label htmlFor="live-capture-buffer">Capture buffer</label>
+          <label htmlFor="live-capture-buffer" className="font-medium">
+            Capture buffer
+          </label>
           <CaptureBufferSelect
             id="live-capture-buffer"
             open={opened === "capture"}
@@ -176,7 +178,9 @@ export function LiveSettings({
       )}
       {native && (native.inputChannels ?? 0) > 2 && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <label htmlFor="live-capture-channels">Input channels</label>
+          <label htmlFor="live-capture-channels" className="font-medium">
+            Input channels
+          </label>
           <CaptureChannelsSelect
             id="live-capture-channels"
             open={opened === "channels"}
@@ -207,7 +211,9 @@ export function LiveSettings({
         </Alert>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <label htmlFor="live-codec">Codec</label>
+        <label htmlFor="live-codec" className="font-medium">
+          Codec
+        </label>
         <Select
           open={opened === "codec"}
           onOpenChange={(open) => setOpened(open && !save.isPending ? "codec" : null)}

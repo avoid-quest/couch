@@ -1,6 +1,6 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { messagePlace, visibleToasts } from "@/toasts";
-import { OctagonXIcon, X } from "lucide-react";
+import { CircleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "./button";
 
@@ -45,7 +45,8 @@ const Toaster = ({
         expand
         closeButton
         icons={{
-          error: <OctagonXIcon className="size-5 text-destructive" />,
+          // The same icon as every other problem (Alert, StatusLine).
+          error: <CircleAlert className="size-5 text-destructive" />,
           close: <X aria-hidden="true" />,
         }}
         style={{ fontFamily: "var(--font-sans)" }}

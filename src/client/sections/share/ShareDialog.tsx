@@ -33,13 +33,12 @@ import {
 } from "../../../shared/live-input";
 import { LiveMetadataFields } from "./LiveMetadata";
 
-// What to share is one segmented control, as ChoiceGroup's (docs/design.md: one control per kind): the chosen kind is
-// raised a step on the quiet track, its check standing for its icon only while focused. A kind this device can't
-// share keeps its place at half ink.
+// What to share is one segmented control, as ChoiceGroup's (docs/design.md, Controls): a hairline box, the chosen kind
+// ink on Fill 2, no check; focus inverts. A kind this device can't share keeps its place at half ink.
 const kindItem =
-  "h-7 gap-1.5 rounded-md px-3 font-medium text-muted-foreground data-[state=on]:bg-fill-hover data-[state=on]:text-foreground data-[unavailable]:opacity-50 touch:h-10";
+  "h-7 gap-1.5 rounded-sm px-3 font-medium text-muted-foreground data-[state=on]:bg-fill-hover data-[state=on]:text-foreground data-[unavailable]:opacity-50 touch:h-10";
 
-/** One label, with what it means under it, beside its control. */
+/** One label, with what it means under it, beside its control: a ruled row, as Settings' are. */
 function Row({
   label,
   htmlFor,
@@ -52,9 +51,9 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-control flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t py-2.5">
       <div className="grid max-w-64 gap-0.5">
-        <label htmlFor={htmlFor} className="text-body">
+        <label htmlFor={htmlFor} className="text-body font-medium">
           {label}
         </label>
         {description && <p className="text-meta text-muted-foreground">{description}</p>}
@@ -328,7 +327,9 @@ function ShareForm({
         }),
         ...(kind.intent === "live" ? { metadata } : {}),
         ...(audioDeviceId.startsWith("native:")
-          ? { meterId: inputs?.find((input) => input.deviceId === audioDeviceId)?.meterId }
+          ? {
+              meterId: inputs?.find((input) => input.deviceId === audioDeviceId)?.meterId,
+            }
           : {}),
         ...(inputChannels && inputChannels > 2
           ? { nativeChannelMap: nativeInputChannelMap(channelPreference) }
@@ -468,7 +469,7 @@ function ShareForm({
             type="single"
             aria-label="What to share"
             spacing={0}
-            className="w-fit max-w-full flex-wrap gap-0 rounded-md bg-secondary p-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
+            className="w-fit max-w-full flex-wrap gap-0 rounded-md p-0.5 shadow-[inset_0_0_0_1px] shadow-input max-sm:grid max-sm:w-full max-sm:grid-cols-2"
             value={picked.id}
             disabled={pending || listing}
             onValueChange={(value) => {
@@ -491,13 +492,7 @@ function ShareForm({
                 aria-disabled={unavailable(item, browser) ? true : undefined}
                 title={unavailable(item, browser)}
               >
-                {item === picked && (
-                  <Check aria-hidden="true" className="hidden group-focus-visible/toggle:block" />
-                )}
-                <item.icon
-                  aria-hidden="true"
-                  className={cn(item === picked && "group-focus-visible/toggle:hidden")}
-                />
+                <item.icon aria-hidden="true" />
                 {item.label}
               </ToggleGroupItem>
             ))}
@@ -514,53 +509,56 @@ function ShareForm({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {kind.capture === "system-audio" && localHost && (
-          <Row
-            label="Playback"
-            description={
-              kind.intent === "live"
-                ? "Live: people join for themselves, each at their own volume, close to live."
-                : "Relaxed: the room shares one Playback, with Pause and the Mixer."
-            }
-          >
-            <ChoiceGroup
-              label="System audio playback"
-              variant="segmented"
-              value={kind.intent ?? "relaxed"}
-              disabled={!available || !!reason}
-              options={[
-                { value: "relaxed", label: "Relaxed" },
-                { value: "live", label: "Live" },
-              ]}
-              onValueChange={(value) => setSystemLive(value === "live")}
-            />
-          </Row>
-        )}
-        {!!inputChannels && inputChannels > 2 && (
-          <Row label="Input channels">
-            <ChoiceGroup
-              label="Input channels"
-              variant="segmented"
-              value={channelPreference}
-              disabled={!available}
-              onValueChange={nativeChannels.save}
-              options={nativeInputChannelOptions(inputChannels).map((value) => ({
-                value,
-                label: value.includes("/") ? value : `${value} mono`,
-              }))}
-            />
-          </Row>
-        )}
-        {!!inputChannels && (
-          <Row label="Capture buffer" htmlFor="share-capture-buffer">
-            <CaptureBufferSelect
-              id="share-capture-buffer"
-              value={nativeBuffer.value}
-              disabled={!available}
-              onValueChange={nativeBuffer.save}
-            />
-          </Row>
-        )}
+        {/* How it goes out, as ruled rows; empty, it takes no room. */}
+        <div className="grid empty:hidden">
+          {kind.capture === "system-audio" && localHost && (
+            <Row
+              label="Playback"
+              description={
+                kind.intent === "live"
+                  ? "Live: people join for themselves, each at their own volume, close to live."
+                  : "Relaxed: the room shares one Playback, with Pause and the Mixer."
+              }
+            >
+              <ChoiceGroup
+                label="System audio playback"
+                variant="segmented"
+                value={kind.intent ?? "relaxed"}
+                disabled={!available || !!reason}
+                options={[
+                  { value: "relaxed", label: "Relaxed" },
+                  { value: "live", label: "Live" },
+                ]}
+                onValueChange={(value) => setSystemLive(value === "live")}
+              />
+            </Row>
+          )}
+          {!!inputChannels && inputChannels > 2 && (
+            <Row label="Input channels">
+              <ChoiceGroup
+                label="Input channels"
+                variant="segmented"
+                value={channelPreference}
+                disabled={!available}
+                onValueChange={nativeChannels.save}
+                options={nativeInputChannelOptions(inputChannels).map((value) => ({
+                  value,
+                  label: value.includes("/") ? value : `${value} mono`,
+                }))}
+              />
+            </Row>
+          )}
+          {!!inputChannels && (
+            <Row label="Capture buffer" htmlFor="share-capture-buffer">
+              <CaptureBufferSelect
+                id="share-capture-buffer"
+                value={nativeBuffer.value}
+                disabled={!available}
+                onValueChange={nativeBuffer.save}
+              />
+            </Row>
+          )}
+        </div>
         {!!inputChannels && (nativeBuffer.error || nativeChannels.error) && (
           <Alert variant="destructive">
             <AlertDescription>{nativeBuffer.error || nativeChannels.error}</AlertDescription>
@@ -577,7 +575,7 @@ function ShareForm({
           </>
         )}
         {kind.pictures && (
-          <>
+          <div className="grid">
             <Row
               label={couchApp?.captureSources ? "Include system audio" : "Include audio"}
               htmlFor="live-include-audio"
@@ -624,7 +622,7 @@ function ShareForm({
                 ]}
               />
             </Row>
-          </>
+          </div>
         )}
       </div>
       {/* Start sharing and the line that says what happens stay in reach at the panel's foot. */}
@@ -784,7 +782,10 @@ function Pictures({
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        options={sources.map((source) => ({ value: source.id, label: source.name }))}
+        options={sources.map((source) => ({
+          value: source.id,
+          label: source.name,
+        }))}
       />
     );
   return (

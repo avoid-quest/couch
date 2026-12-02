@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleAlert } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Button } from "@/components/ui/button";
@@ -65,10 +65,11 @@ function MediaTools() {
       <span
         className={cn(
           "flex min-w-0 items-center gap-2 break-words text-sm",
-          problem && !skipped ? "text-destructive" : "text-muted-foreground",
+          problem && !skipped ? "text-foreground" : "text-muted-foreground",
         )}
       >
         {checking && <Spinner />}
+        {problem && !skipped && <Danger />}
         {problem ||
           (checking
             ? "Checking…"
@@ -82,6 +83,11 @@ function MediaTools() {
       </span>
     </SettingsRow>
   );
+}
+
+/** A problem's one colour is its icon (docs/design.md, Problems); its words stay in ink. */
+function Danger() {
+  return <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />;
 }
 
 /** Device status, release notes and actions live together in Updates settings. */
@@ -180,7 +186,12 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                       <span className="block">{automaticUpdateStatus(state)}</span>
                     </>
                   )}
-                  {problem && <span className="mt-1 block text-destructive">{problem}</span>}
+                  {problem && (
+                    <span className="mt-1 flex items-start gap-1.5 text-foreground">
+                      <Danger />
+                      {problem}
+                    </span>
+                  )}
                 </>
               }
             >
@@ -224,7 +235,12 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
             <div key={item.id} className="text-sm">
               <span>{item.name}</span>
               <span className="ml-3 text-muted-foreground">{batchStatuses[item.status]}</span>
-              {item.error && <p className="break-words text-destructive">{item.error}</p>}
+              {item.error && (
+                <p className="flex items-start gap-1.5 break-words">
+                  <Danger />
+                  {item.error}
+                </p>
+              )}
             </div>
           ))}
         {includesTools && <MediaTools />}

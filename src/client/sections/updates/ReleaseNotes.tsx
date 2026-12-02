@@ -45,7 +45,7 @@ function ReleaseEntry({ release }: { release: Release }) {
         href={release.url}
         target="_blank"
         rel="noreferrer"
-        className="inline-block text-sm text-muted-foreground underline underline-offset-4"
+        className="inline-block text-sm text-muted-foreground hover:text-foreground"
       >
         Full release on GitHub<span className="sr-only"> (opens in a new tab)</span>
       </a>
