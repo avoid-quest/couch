@@ -137,8 +137,8 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
     },
   };
   const parts = { state, connected, run, title, thumbnail, entry: current };
-  const desk = (bar?: ReactNode) => (
-    <DeskPanel className="desk-foot">
+  const desk = (bar?: ReactNode, className?: string) => (
+    <DeskPanel className={cn("desk-foot px-0 pt-0 pb-3", className)}>
       {live ? (
         <ListenersLine state={state} />
       ) : (
@@ -153,17 +153,28 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       <aside
         {...shell}
         className={cn(
-          "now-playing side-player fixed inset-y-0 z-30 flex w-[calc(var(--side-player-width)+1.5rem)] flex-col bg-tone p-3",
+          "now-playing side-player fixed inset-y-0 z-30 flex w-(--side-player-width) flex-col bg-tone px-6",
           side === "left" ? "left-0" : "right-0",
           choosing && "invisible",
         )}
       >
         <SideColumn {...parts} side={side} open={open} onOpen={onOpen} resize={resize}>
-          {desk()}
+          {/* The desk's rows are ruled on the plane, the first under a hairline. */}
+          {desk(undefined, "border-t")}
         </SideColumn>
       </aside>
     );
 
+  // Where it comes from and where it plays, under the capsule's and the dock's title: "Sygma Radio, on this device".
+  const from = programme
+    ? current.title
+    : isRadio(current) || current.liveSourceId
+      ? undefined
+      : sourceLabel(current.source);
+  const where = whereWords(state);
+  const placed = !live && !!state.outputs?.length;
+  const playing = stripPlaybacks(state).length;
+  const line = `${from && placed ? `${from}, on ${where.replace(/^This device/, "this device")}` : where}${size === "mini" && playing > 1 ? `, ${playing} playing` : ""}`;
   // The capsule's and the dock's identity: the picture, the title and where it plays, one button.
   const identity = (action: string, onClick: () => void, attributes: object) => (
     <button
@@ -172,7 +183,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       aria-label={`${action}: ${title}`}
       title={title}
       onClick={onClick}
-      className="@container flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
+      className="@container flex h-11 min-w-0 flex-1 items-center gap-3 rounded-md pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:h-12"
     >
       {/* With larger text the picture (only decoration here) narrows before the title gives up its words, and steps
         aside where even a square would leave the title a few letters. */}
@@ -182,11 +193,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
         className="h-9 min-w-9 shrink-0 rounded-sm touch:h-10 touch:min-w-10 @max-[12rem]:shrink-[100] @max-[9rem]:hidden"
       />
       <span className="grid min-w-[min(7rem,50%)]">
-        <span className="truncate text-sm font-medium">{title}</span>
-        <span className="truncate text-caption text-subtle-foreground">
-          {!connected
-            ? "Reconnecting…"
-            : `${whereWords(state)}${size === "mini" && stripPlaybacks(state).length > 1 ? `, ${stripPlaybacks(state).length} playing` : ""}`}
+        <span className="truncate text-body font-medium">{title}</span>
+        <span className="truncate text-meta text-muted-foreground">
+          {connected ? line : "Reconnecting…"}
         </span>
       </span>
     </button>
@@ -195,8 +204,8 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   if (size === "mini") {
     const bar = (
       <div data-nav-row className="flex h-11 min-w-0 items-center gap-0.5">
-        <PlaybackTransport state={state} connected={connected} run={run} quiet />
         {identity("Show player", () => resize("side"), { "data-player-size": "" })}
+        <PlaybackTransport state={state} connected={connected} run={run} quiet />
         {!live && (
           <Button
             variant="ghost"
@@ -227,17 +236,17 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       <aside
         {...shell}
         className={cn(
-          "now-playing relative mb-3 h-[3.5rem] w-[min(30rem,calc(100vw-1.5rem))]",
-          side === "left" ? "ml-3" : "mr-3 ml-auto",
+          "now-playing relative mb-6 h-14 w-[min(26rem,calc(100vw-3rem))]",
+          side === "left" ? "ml-6" : "mr-6 ml-auto",
         )}
       >
         {/* Where it plays rises from the capsule, over the page, and folds back into it. */}
         {open ? (
-          <div className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--top-bar,0px)-1.5rem)] flex-col rounded-lg bg-tone shadow-float">
-            {desk(bar)}
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--top-bar,0px)-2.25rem)] flex-col rounded-lg bg-tone shadow-float">
+            {desk(bar, "px-4 pb-1.5")}
           </div>
         ) : (
-          <DeskPanel className="rounded-lg bg-tone px-3.5 py-1.5 shadow-float">{bar}</DeskPanel>
+          <DeskPanel className="rounded-lg bg-tone p-1.5 shadow-float">{bar}</DeskPanel>
         )}
       </aside>
     );
@@ -248,7 +257,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   return (
     <aside
       {...shell}
-      className="now-playing desk relative flex h-15 items-center gap-0.5 bg-tone px-1.5"
+      className="now-playing desk relative flex h-15 items-center gap-0.5 bg-tone pr-1.5 pl-3"
     >
       {identity("Open player", () => onOpen(), { "data-player-last": "" })}
       {live ? (
@@ -287,9 +296,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
           }}
           // One scroll for the whole desk, so a short phone shows every device; the handle and Close stay at its top,
           // Volume and the transport at its foot.
-          className="now-playing bg-tone max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-0 pb-0 [scrollbar-width:none]"
+          className="now-playing max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain rounded-t-lg border-t-0 bg-tone px-4 pt-0 pb-0 [scrollbar-width:none]"
         >
-          <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-2">
+          <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-1">
             <SheetHandle />
             <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
             <Tools {...parts} close={() => setSheet(false)} className="mb-0" />
@@ -332,7 +341,7 @@ type Parts = {
 /**
  * The side player's column, on its tone. The tools keep the top and the desk the foot; between them the picture, its
  * title and Up next (or a station's notes), with what is spare around them. When the devices or Up next would be squeezed, the picture steps beside its
- * title; opening the list hides Up next.
+ * title; opening the list sets it there and hides Up next, so the list takes the room.
  */
 function SideColumn({
   side,
@@ -357,7 +366,8 @@ function SideColumn({
   return (
     <div
       ref={column}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden [container-type:inline-size]"
+      // Room at either side for a focused picture's ring, which stands off it.
+      className="-mx-1.5 flex min-h-0 flex-1 flex-col overflow-hidden px-1.5 [container-type:inline-size]"
     >
       <Tools
         {...parts}
@@ -367,7 +377,8 @@ function SideColumn({
       {/* Spare room stands around what plays, twice as much over it as under it, so the title keeps near the desk rather
         than over one empty band. */}
       <span className="min-h-0 flex-[2]" />
-      {small ? (
+      {/* The open list takes the column: the picture steps beside its title. */}
+      {small || open ? (
         <Beside {...parts} {...shape} onOpen={onOpen} />
       ) : (
         <Whole {...parts} {...shape} onOpen={onOpen} />
@@ -468,7 +479,7 @@ function Tools({
   return (
     <div
       data-nav-row
-      className={cn("drag-region mb-2 flex h-10 shrink-0 items-center gap-0.5", className)}
+      className={cn("drag-region -mx-2 flex h-14 shrink-0 items-center gap-0.5", className)}
     >
       <PlaybackStrip state={state} />
       <span className="flex-1" />
@@ -513,7 +524,7 @@ function Context({ state, entry }: Parts) {
   const subtitle = !isRadio(entry) && mediaSubtitle(entry);
   return (
     <>
-      <p className="mt-1 flex min-w-0 flex-wrap gap-x-2.5 text-meta text-muted-foreground [&_a]:min-h-0">
+      <p className="mt-0.5 flex min-w-0 flex-wrap gap-x-2.5 text-body text-muted-foreground [&_a]:min-h-0">
         <MediaContext
           source={isRadio(entry) || entry.liveSourceId ? undefined : sourceLabel(entry.source)}
           creator={entry.creator}
@@ -530,9 +541,7 @@ function Context({ state, entry }: Parts) {
           </span>
         )}
       </p>
-      {subtitle && (
-        <p className="mt-1.5 line-clamp-2 text-meta text-subtle-foreground">{subtitle}</p>
-      )}
+      {subtitle && <p className="mt-1 line-clamp-2 text-meta text-subtle-foreground">{subtitle}</p>}
     </>
   );
 }
@@ -561,33 +570,33 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         style={{ "--shape": shape, flexBasis: `calc(100cqw / ${shape})` } as CSSProperties}
         className="flex min-h-[8.5rem] shrink-[10000] grow-0 items-end [container-type:size]"
       >
-        {/* Narrower than the column, it lines up with the title under it. */}
+        {/* Narrower than the column, it keeps to the column's edge, lined up with the title under it. */}
         <button
           type="button"
           data-player-last
           aria-label={`Open player: ${title}`}
           onClick={onOpen}
-          className="group/picture relative ml-[min(0.875rem,calc(100cqw-min(100cqw,calc(100cqh*var(--shape)))))] block shrink-0 rounded-md outline-none"
+          className="group/picture relative block shrink-0 rounded-sm outline-none"
         >
           <Picture
             {...parts}
             ratio={ratio}
             onRatio={onRatio}
-            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-sm group-focus-visible/picture:outline-3 group-focus-visible/picture:-outline-offset-3 group-focus-visible/picture:outline-foreground"
+            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-sm group-focus-visible/picture:outline-3 group-focus-visible/picture:outline-offset-3 group-focus-visible/picture:outline-foreground"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
+            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black px-2.5 py-1 text-meta font-medium text-foreground opacity-0 motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
           >
             Open player
           </span>
         </button>
       </div>
-      <div className="shrink-0 px-3.5 pt-4">
+      <div className="shrink-0 pt-4">
         <h2
           title={title}
           onClick={onOpen}
-          className="line-clamp-2 cursor-pointer text-[1.25rem] leading-6 font-medium tracking-[-0.015em] text-pretty"
+          className="line-clamp-2 cursor-pointer text-heading text-pretty"
         >
           {title}
         </h2>
@@ -601,20 +610,20 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
 function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
   const { title, entry } = parts;
   return (
-    <div className="group/open flex shrink-0 items-center gap-3.5 py-1 pr-2 pl-1">
+    <div className="group/open flex shrink-0 items-center gap-4 py-1">
       <button
         type="button"
         data-player-last
         aria-label={`Open player: ${title}`}
         onClick={onOpen}
-        className="shrink-0 rounded-sm outline-none focus-visible:outline-3 focus-visible:outline-foreground"
+        className="shrink-0 rounded-sm outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground"
       >
         <Picture
           {...parts}
           small
           ratio={ratio}
           onRatio={onRatio}
-          className={cn("rounded-sm", isRadio(entry) ? "w-22" : "w-26")}
+          className={cn("rounded-sm", isRadio(entry) ? "w-20" : "w-28")}
         />
       </button>
       <div className="grid min-w-0 flex-1">
@@ -622,7 +631,7 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
           title={title}
           onClick={onOpen}
           className={cn(
-            "cursor-pointer text-[1.0625rem] leading-[1.375rem] font-medium",
+            "cursor-pointer text-heading",
             isRadio(entry) ? "line-clamp-3" : "line-clamp-2",
           )}
         >
@@ -649,11 +658,11 @@ function Middle(parts: Parts) {
       </>
     );
   if (entry.liveSourceId)
-    return <ShareNote state={state} entry={entry} className="mt-4 px-3.5 text-meta" />;
+    return <ShareNote state={state} entry={entry} className="mt-3.5 text-meta" />;
   // With nothing up next, what plays says what it is, so the column holds something worth reading, not an empty band.
   if (!hasUpcoming(state) && entry.description)
     return (
-      <p className="mt-3 line-clamp-6 min-h-0 shrink px-3.5 text-meta whitespace-pre-line text-muted-foreground">
+      <p className="mt-3.5 line-clamp-6 min-h-0 shrink text-meta whitespace-pre-line text-muted-foreground">
         {entry.description}
       </p>
     );

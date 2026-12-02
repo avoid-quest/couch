@@ -187,7 +187,6 @@ export function elsewhereRows(
             device={viewer.device}
             status={viewerLine(viewer, routes[viewer.device.id])}
             failed={!!viewer.error}
-            active
           />
         </span>
       </li>
@@ -300,7 +299,6 @@ export function LiveListeners({
                   device={viewer.device}
                   status={status(viewer)}
                   failed={!!viewer.error}
-                  active
                   after={<Level moving={playing(viewer)} className="shrink-0 text-xs" />}
                 />
               </span>

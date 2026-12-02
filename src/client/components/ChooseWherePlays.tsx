@@ -135,7 +135,6 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
             device={row.device}
             status={row.status}
             busy={busy && row.status.includes("Playing") ? busy : undefined}
-            active={!!chosen}
           />
         </span>
         {!request.pictureOnly && key("sound")}

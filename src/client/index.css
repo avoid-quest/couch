@@ -880,10 +880,10 @@ html:has(body.tv-presentation),
   --content-inset-right: 0px;
 }
 .app-shell[data-side-player][data-player-side="left"] {
-  --content-inset-left: calc(var(--side-player-width) + 1.5rem);
+  --content-inset-left: var(--side-player-width);
 }
 .app-shell[data-side-player][data-player-side="right"] {
-  --content-inset-right: calc(var(--side-player-width) + 1.5rem);
+  --content-inset-right: var(--side-player-width);
 }
 .app-shell[data-side-player] {
   padding-left: var(--content-inset-left);
@@ -904,10 +904,33 @@ html:has(body.tv-presentation),
     transition: --tone 0.4s var(--ease-out);
   }
 }
-/* The desk's timeline is a bare line: its unplayed part a quiet track, its thumb only under a pointer, in focus or
-   while dragged. */
+/* The desk's timeline is a bare line between its two times: its unplayed part a quiet track, its thumb only under a
+   pointer, in focus or while dragged. */
 .desk-deck [data-slot="slider-track"] {
-  background: rgb(255 255 255 / 25%);
+  height: 2px;
+  background: rgb(244 243 239 / 22%);
+}
+.desk-timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2rem;
+}
+.desk-timeline > .relative {
+  flex: 1;
+}
+.desk-timeline [data-time-labels] {
+  display: contents;
+  font-size: var(--text-meta);
+}
+.desk-timeline [data-time-labels] > :first-child {
+  order: -1;
+}
+.desk-timeline [data-time-labels] > :first-child > :not([data-current-chapter]) {
+  color: var(--muted-foreground);
+}
+.desk-timeline :is([data-current-chapter], [data-end-time]) {
+  display: none;
 }
 .desk-deck
   [data-playback-seek]:not(:hover, :focus-within, [data-dragging])

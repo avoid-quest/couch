@@ -94,11 +94,7 @@ export function GroupEditor({
         className="flex min-h-(--desk-row) min-w-0 items-center gap-1"
       >
         <span className="min-w-0 flex-1">
-          <DeviceCell
-            device={device}
-            status={device.online ? undefined : "Offline"}
-            active={!!member}
-          />
+          <DeviceCell device={device} status={device.online ? undefined : "Offline"} />
         </span>
         {key("sound")}
         {key("picture")}

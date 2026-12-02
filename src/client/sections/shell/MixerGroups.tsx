@@ -82,7 +82,7 @@ function GroupLine({
       data-nav-row
       role="group"
       aria-label="Groups"
-      className="flex flex-wrap gap-1.5 pt-0.5 pb-2.5"
+      className="flex flex-wrap gap-1.5 pt-0.5 pb-3"
     >
       {chips.map(({ group, on, part, open, onClick }) => (
         <Button
@@ -92,7 +92,7 @@ function GroupLine({
           size="xs"
           aria-expanded={open}
           onClick={onClick}
-          className="h-7.5 gap-1.5 bg-(--fill) px-3 text-meta font-medium text-muted-foreground hover:text-foreground aria-expanded:bg-(--fill-2) aria-expanded:text-foreground"
+          className="h-control-sm gap-1.5 px-2.5 text-meta font-medium text-foreground shadow-[inset_0_0_0_1px_rgb(244_243_239/22%)] aria-expanded:bg-(--fill-2)"
         >
           {on && <Check aria-hidden="true" />}
           {group.name}
@@ -346,12 +346,12 @@ function GroupPreview({
       )}
       <div data-nav-row className="flex flex-wrap items-center gap-2">
         {onUse ? (
-          <Button size="sm" disabled={!connected || !count} onClick={onUse}>
+          <Button variant="outline" disabled={!connected || !count} onClick={onUse}>
             Use this group
           </Button>
         ) : (
           <Button
-            size="sm"
+            variant="outline"
             aria-label={title ? `Apply ${group.name} to ${title}` : undefined}
             disabled={!connected || !count || busy || !playbackId}
             onClick={() => void apply()}
@@ -360,7 +360,7 @@ function GroupPreview({
           </Button>
         )}
         {onEdit && (
-          <Button variant="ghost" size="sm" disabled={!connected} onClick={onEdit}>
+          <Button variant="ghost" disabled={!connected} onClick={onEdit}>
             Edit
           </Button>
         )}

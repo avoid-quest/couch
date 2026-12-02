@@ -60,15 +60,14 @@ export function ProgrammeArt({
 }
 
 /**
- * A device's name, up to two lines, at full ink while it plays (`active`), with what follows it (its level); under it
- * what matters about it, a busy device's status after that programme's artwork.
+ * A device's name, up to two lines, in ink (quiet while offline), with what follows it (its level); under it what
+ * matters about it in quiet ink, a busy device's status after that programme's artwork.
  */
 export function DeviceCell({
   device,
   status,
   failed = false,
   busy,
-  active = false,
   after,
   statusId,
 }: {
@@ -77,7 +76,6 @@ export function DeviceCell({
   failed?: boolean;
   /** The programme it plays instead, whose artwork stands before "Playing …". */
   busy?: PlaybackSummary;
-  active?: boolean;
   after?: ReactNode;
   statusId?: string;
 }) {
@@ -86,9 +84,8 @@ export function DeviceCell({
       <span
         data-output-name
         className={cn(
-          "line-clamp-2 min-w-0 text-body [overflow-wrap:anywhere]",
-          active ? "font-medium text-foreground" : "font-medium text-muted-foreground",
-          !device.online && "text-subtle-foreground",
+          "line-clamp-2 min-w-0 text-body font-medium text-foreground [overflow-wrap:anywhere]",
+          !device.online && "font-normal text-muted-foreground",
         )}
       >
         {device.name}
@@ -106,7 +103,7 @@ export function DeviceCell({
           title={status}
           className={cn(
             "flex min-w-0 items-center gap-1.5 text-meta",
-            failed ? "text-foreground" : "text-subtle-foreground",
+            failed ? "text-foreground" : "text-muted-foreground",
           )}
         >
           {failed && (
@@ -137,7 +134,7 @@ export function DeviceCell({
 const words = { picture: "Picture", sound: "Sound" } as const;
 
 /**
- * A round Sound or Picture key: its icon in ink on a soft disc while on, the bare quiet icon while off, half ink while on but not to be
+ * A Sound or Picture key, a soft square: its icon in ink on Fill 2 while on, the bare faint icon while off, half ink while on but not to be
  * changed (offline). A channel nobody here can turn on isn't offered: its place stays empty, and the row's details say
  * why. Disabled while Couch is unreachable.
  */
