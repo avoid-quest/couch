@@ -223,7 +223,6 @@ export function FollowShelf({
             shelved.slice(0, shelfLength).map(({ hit, item }, index) => (
               <li key={hit.id} className="flex shrink-0">
                 <MediaTile
-                  natural
                   data-page-first={index === 0 || undefined}
                   related={{ collection: item.collection, creator: item.creator }}
                   shape={frame}

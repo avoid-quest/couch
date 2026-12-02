@@ -321,12 +321,10 @@ function CollectionPage({
               ? [
                   {
                     label: "Movies",
-                    meta: "Newest first",
                     href: collectionLocation({ provider, url: `${movies123Origin}/movies/` }),
                   },
                   {
                     label: "TV series",
-                    meta: "Newest first",
                     href: collectionLocation({ provider, url: `${movies123Origin}/tv-series/` }),
                   },
                 ]
@@ -484,6 +482,7 @@ function CollectionPage({
                         thumbnail={hit.thumbnail}
                         source={hit.url}
                         shape="poster"
+                        framed
                         aria-label={`Open ${hit.title}`}
                         data-hit-id={hit.id}
                         menu={hit.actions}

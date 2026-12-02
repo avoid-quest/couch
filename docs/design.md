@@ -28,7 +28,9 @@ branch. Phones keep a bottom tab bar for thumb reach.
   repeat the screen, nothing said twice (Now playing holds the transport, so
   nothing else repeats it while something plays).
 - **Show the whole picture.** Artwork keeps its true shape, never cropped into a
-  band or used as a backdrop.
+  band or used as a backdrop. A shelf is a strip: every picture on it stands at
+  one height (`--strip`, 9.5rem, 8.5rem on a phone; posters half as tall again)
+  and is as wide as its own proportions; a logo sits on a square plate.
 - **Real content only.** Browse pages show what a source returns; Couch picks
   nothing.
 - **One primary target per item, one menu.** Pressing a row or tile does its main
@@ -143,8 +145,7 @@ Tailwind names, never hex values in components. Couch's scales are in the
 | Shadow | `shadow-float`, for what floats only |
 
 - **Focus inverts** the focused control to ink with black words; a focused
-  picture takes a 3px ink ring, 3px off, which the TV thickens while it lifts
-  the tile 5%. A menu's or the palette's keys' row inverts.
+  picture takes a 3px ink ring, 3px off, which the TV thickens; nothing lifts. A menu's or the palette's keys' row inverts.
 - **One hover language**: under a pointer quiet ink comes up to ink and a
   ground steps up one fill. Nothing tints, glows, scales or moves under a
   pointer, and the TV ignores hover.
@@ -177,6 +178,10 @@ One of each (`components/ui`):
   is a text button, its value in ink. Search's scopes can hold a kind and a
   source at once, so each chosen one also stands on a 2px ink rule, its count
   in faint.
+- **Doors** (`DoorName`): Home's Browse line is the house's names at `browse`
+  size, wrapping, its "…" after the last; a room's doors are the same a size
+  down (`heading`), in a line that scrolls sideways. A door is its name, quiet,
+  ink under a pointer, inverted on focus.
 - **Links** are never underlined at rest: a source's name keeps its line's
   quiet ink and comes up to ink under a pointer (`ContentLink`). A link inside
   a sentence keeps its underline.
@@ -290,8 +295,8 @@ Sheet from the bottom, by the dock, while short menus stay Popovers.
 ## Menus
 
 A row or tile has one press and one "…"; a Stage (an item's page, Search's top
-result, a room's lead, Continue's lead) has its main verb, then where it plays
-as words that open Play on (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
+result, a room's lead) has its main verb, then where it plays as words that
+open Play on (`PlayPill`), Save and its "…". Every other verb is in the menu, never a button
 beside it, and never the press again.
 
 An item's menu draws its groups in one order, a separator between them (space

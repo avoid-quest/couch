@@ -16,7 +16,7 @@ export const cn = createCn({
       ],
     },
     classGroups: {
-      "font-size": [{ text: ["caption", "meta", "body", "title", "heading", "page"] }],
+      "font-size": [{ text: ["caption", "meta", "body", "title", "heading", "browse", "page"] }],
     },
   },
 });

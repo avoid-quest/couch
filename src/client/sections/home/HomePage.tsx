@@ -6,7 +6,6 @@ import { Fragment, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MediaTile } from "@/components/MediaTile";
 import { historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
@@ -51,7 +50,7 @@ import { isFollowId, useHomeFollows } from "./home-follows";
 import { FollowShelf } from "./FollowShelf";
 import { AddSectionPanel, itemTarget, useHomeAction } from "./AddToHome";
 import { BoardArt, BoardList } from "./HomeBoard";
-import { ContinueSection, LeadSkeleton } from "./ContinueSection";
+import { ContinueSection } from "./ContinueSection";
 import { focusAfter, HomeOrder, SectionOptions } from "./SectionOptions";
 import {
   Failed,
@@ -292,7 +291,7 @@ export function HomePage() {
     continue:
       continued.length || loading(history) ? (
         <ContinueSection
-          items={continued}
+          items={continued.slice(0, shelfLength)}
           loading={loading(history)}
           resume={(item, options) => resume.mutateAsync({ item, ...options }).catch(() => false)}
           resumable={resumable}
@@ -329,7 +328,6 @@ export function HomePage() {
         {savedMedia.slice(0, shelfLength).map((item, index) => (
           <li key={item.id} className="flex shrink-0">
             <MediaTile
-              natural
               data-saved-details={item.id}
               data-page-first={index === 0 || undefined}
               related={{ collection: item.collection, creator: item.creator }}
@@ -369,7 +367,6 @@ export function HomePage() {
         {recent.slice(0, shelfLength).map((item, index) => (
           <li key={item.mediaId} className="flex shrink-0">
             <MediaTile
-              natural
               data-history-details={item.mediaId}
               data-page-first={index === 0 || undefined}
               related={{ collection: item.collection, creator: item.creator }}
@@ -418,14 +415,9 @@ export function HomePage() {
           const logo = !show?.artworkUrl || show.artworkUrl === station.logoUrl;
           return (
             <li key={station.id} className="flex shrink-0">
-              {/* One square per station, so a row reads as one shelf: a logo on its ground, a show's picture whole on a
-                quiet one. */}
+              {/* A show's picture whole at the shelf's height, or the station's logo on its plate. */}
               <MediaTile
-                className={cn(
-                  "home-radio-tile",
-                  !logo && "[&_[data-tile-art]]:bg-muted [&_[data-tile-art]_img]:bg-transparent",
-                )}
-                fit="contain"
+                className="home-radio-tile"
                 logo={logo}
                 data-page-first={index === 0 || undefined}
                 shape="square"
@@ -487,11 +479,7 @@ export function HomePage() {
       ]),
     ),
     sources: (
-      <BrowseLine
-        options={options("sources")}
-        first={!(hasRow("continue") && continued.length)}
-        stations={stations.slice(0, 3).map((station) => station.name)}
-      />
+      <BrowseLine options={options("sources")} first={!(hasRow("continue") && continued.length)} />
     ),
   };
   for (const follow of follows)
@@ -522,9 +510,9 @@ export function HomePage() {
       {/* Home waits for what decides Continue's lead, so no control above it (Browse) or below it takes a remote's
         first press. Which sections it shows, and in what order, is this device's choice: Edit Home is its page in Settings. */}
       {deciding ? (
-        <div role="status" aria-label="Loading your Home…">
-          <LeadSkeleton />
-        </div>
+        <ul role="status" aria-label="Loading your Home…" className="flex gap-item overflow-hidden">
+          <MediaTilesSkeleton count={4} />
+        </ul>
       ) : (
         <>
           <HomeOrder.Provider value={rendered}>

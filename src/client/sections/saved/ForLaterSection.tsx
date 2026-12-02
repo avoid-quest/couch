@@ -167,7 +167,6 @@ export function ForLaterSection({
             return (
               <SavedItem key={item.id} item={item}>
                 <MediaTile
-                  natural
                   data-saved-details={item.id}
                   source={item.url}
                   related={{ collection: item.collection, creator: item.creator }}

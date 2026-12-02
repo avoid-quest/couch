@@ -41,7 +41,6 @@ import { useFirstVerb } from "./SearchPanel";
 
 const doorOf = (item: ProviderItem, from?: MediaCollection): Door => ({
   label: item.title,
-  meta: item.subtitle,
   href: collectionLocation(from ? { ...item, collection: from } : item),
 });
 
@@ -403,7 +402,7 @@ type Kind = {
   scope: SearchScope | null;
   /** RaiPlay's sections of this kind, each a door and its first list a shelf. */
   sections: { label: string; url: string }[];
-  catalogues: { provider: ProviderId; meta: string }[];
+  catalogues: ProviderId[];
 };
 const kindRooms = {
   films: {
@@ -413,19 +412,13 @@ const kindRooms = {
       { label: "Film", url: "https://www.raiplay.it/tipologia/film" },
       { label: "Serie italiane", url: "https://www.raiplay.it/tipologia/serieitaliane" },
     ],
-    catalogues: [
-      { provider: "streamingcommunity", meta: "Its films and series" },
-      { provider: "movies123", meta: "Movies, TV series" },
-    ],
+    catalogues: ["streamingcommunity", "movies123"],
   },
   anime: {
     title: "Anime",
     scope: null,
     sections: [],
-    catalogues: [
-      { provider: "animesaturn", meta: "Its anime series and films" },
-      { provider: "animeunity", meta: "Its anime archive" },
-    ],
+    catalogues: ["animesaturn", "animeunity"],
   },
 } as const satisfies Record<string, Kind>;
 
@@ -467,15 +460,10 @@ export function KindRoom({ kind }: { kind: keyof typeof kindRooms }) {
           doors={[
             ...sections.map((section) => ({
               label: `RaiPlay, ${section.label}`,
-              meta: section.page?.room?.shelves
-                .slice(0, 3)
-                .map((shelf) => shelf.title)
-                .join(", "),
               href: collectionLocation({ provider: "raiplay", url: section.url }),
             })),
-            ...room.catalogues.map(({ provider, meta }) => ({
+            ...room.catalogues.map((provider) => ({
               label: providerNames[provider],
-              meta,
               href: collectionLocation({ provider, url: "" }),
             })),
           ]}
@@ -505,7 +493,7 @@ export function KindRoom({ kind }: { kind: keyof typeof kindRooms }) {
           connected && !section.page && <ShelfSkeleton key={section.url} title={section.label} />
         );
       })}
-      {room.catalogues.map(({ provider }) => (
+      {room.catalogues.map((provider) => (
         <ListShelf
           key={provider}
           provider={provider}
