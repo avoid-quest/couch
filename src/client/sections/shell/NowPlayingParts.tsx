@@ -4,11 +4,10 @@ import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MediaArtwork } from "@/components/MediaArtwork";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { ProgrammeArt } from "@/components/MixerKeys";
 import { playbackCapabilities, toolPanel } from "@/components/PlaybackTransport";
-import { hasUpcoming, QueuePanel } from "@/sections/now/QueuePanel";
+import { hasUpcoming, QueuePanel, UpNextArt } from "@/sections/now/QueuePanel";
 import { useUpNextMenu } from "@/sections/now/UpNextMenu";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -240,14 +239,7 @@ export function UpNext({
               onClick={() => void run({ type: "play", entryId: entry.id })}
               className="flex h-13 w-full min-w-0 items-center gap-3 rounded-md text-left outline-none disabled:opacity-50 [&:is(:hover,:focus-visible)_.up-next-art]:outline-3 [&:is(:hover,:focus-visible)_.up-next-art]:outline-offset-2 [&:is(:hover,:focus-visible)_.up-next-art]:outline-foreground"
             >
-              <span className="up-next-art block aspect-video w-18 shrink-0 overflow-hidden rounded-sm bg-black">
-                {/* Whole: a station's square logo stands in the 16:9 frame rather than losing its edges. */}
-                <MediaArtwork
-                  thumbnail={entry.thumbnail}
-                  title={entry.title}
-                  className="size-full bg-black object-contain"
-                />
-              </span>
+              <UpNextArt entry={entry} className="up-next-art h-10" />
               <span className="grid min-w-0">
                 <span className="truncate text-body font-medium">{entry.title}</span>
                 {entry.duration != null && !entry.endless && (

@@ -3,13 +3,13 @@ import { playbackControls } from "@/session/playback-controls";
 import { metaLine } from "@/media-caption";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
-import { artAspect, artShape, majorityShape, type ArtShape } from "@/art-shape";
+import { artShape, type ArtShape } from "@/art-shape";
 import { sourceLabel } from "@/source-label";
 import { isRadio } from "../../../shared/radio";
 import { playbackStatus } from "@/playback-status";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useLayoutEffect, useRef, type ComponentProps, type Ref } from "react";
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type Ref } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
@@ -28,6 +28,41 @@ import { useUpNextMenu } from "./UpNextMenu";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
+
+/**
+ * An Up next entry's picture in its own shape, at its row's one height (`className`) and as wide as its proportions,
+ * from a poster to 16:9, as a strip's pictures stand (docs/design.md, Show the whole picture). A picture wider or
+ * narrower than that is contained, whole. Round channel art is round.
+ */
+export function UpNextArt({
+  entry,
+  className,
+  children,
+}: {
+  entry: QueueEntry;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const shape = entryShape(entry);
+  const [art, ratio] = useArtRatio(entry.thumbnail, shapeRatio[shape]);
+  const frame = Math.min(16 / 9, Math.max(2 / 3, ratio));
+  return (
+    <span
+      ref={art}
+      aria-hidden="true"
+      style={{ aspectRatio: frame }}
+      className={cn(
+        "relative shrink-0 overflow-hidden bg-muted [&_img]:size-full [&>*]:size-full",
+        shape === "round" ? "rounded-full" : "rounded-sm",
+        frame === ratio ? "[&_img]:object-cover" : "[&_img]:object-contain",
+        className,
+      )}
+    >
+      <MediaArtwork thumbnail={entry.thumbnail} title={entry.title} />
+      {children}
+    </span>
+  );
+}
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
 export const entryShape = (entry: QueueEntry): ArtShape =>
@@ -182,11 +217,6 @@ export function QueuePanel({
   const autoplay = state?.autoplay;
   const autoplayList = useAutoplayList(credentials, state?.playback, autoplay);
   const autoplayUpcoming = autoplayList.entries;
-  // The list takes its rows' majority shape, as Home's Up next does; a row of another shape is contained in that frame.
-  const shape = majorityShape(
-    [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
-    current ? entryShape(current) : "video",
-  );
   const autoplayFinding = !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
   // Clear's "…" goes with the list, so the focus waits on the heading.
   const listMenu = useUpNextMenu({
@@ -294,7 +324,6 @@ export function QueuePanel({
               <ul className="m-0 list-none p-0">
                 <QueueRow
                   entry={current}
-                  shape={shape}
                   meta={!current.endless && currentLength ? duration(currentLength) : undefined}
                 />
               </ul>
@@ -331,7 +360,6 @@ export function QueuePanel({
                         <QueueRow
                           key={entry.id}
                           entry={entry}
-                          shape={shape}
                           meta={meta || undefined}
                           time={time}
                           disabled={!available}
@@ -365,7 +393,6 @@ export function QueuePanel({
                         <QueueRow
                           key={entry.id}
                           entry={entry}
-                          shape={shape}
                           meta={length ?? undefined}
                           time={time}
                           quiet
@@ -399,7 +426,6 @@ export function QueuePanel({
                     <QueueRow
                       key={entry.id}
                       entry={entry}
-                      shape={shape}
                       disabled={!available}
                       onPlay={() => void run({ type: "play", entryId: entry.id })}
                       verbs={{
@@ -430,7 +456,6 @@ export function QueuePanel({
 // `quiet` mutes its title (what Autoplay picked), leaving its meta and links at their contrast.
 function QueueRow({
   entry,
-  shape,
   meta,
   time,
   onPlay,
@@ -439,7 +464,6 @@ function QueueRow({
   quiet = false,
 }: {
   entry: QueueEntry;
-  shape: ArtShape;
   meta?: string;
   time?: string;
   onPlay?: () => void;
@@ -465,28 +489,16 @@ function QueueRow({
         ]),
     ...related,
   ]);
-  // The picture fills the list's frame only when it has that shape (a letterboxed frame counts, useArtRatio); else it is contained.
-  const [art, ratio] = useArtRatio(entry.thumbnail, shapeRatio[entryShape(entry)]);
-  const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
   meta = metaLine(entry.subtitle, meta);
   const content = (
     <>
-      <span
-        ref={art}
-        aria-hidden="true"
-        className={cn(
-          "relative h-12 shrink-0 overflow-hidden rounded-sm bg-muted [&_img]:size-full [&>*]:size-full",
-          artAspect[shape],
-          fills ? "[&_img]:object-cover" : "[&_img]:object-contain",
-        )}
-      >
-        <MediaArtwork thumbnail={entry.thumbnail} title={entry.title} />
+      <UpNextArt entry={entry} className="h-12">
         {onPlay && (
           <span className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100">
             <Play className="size-5 fill-current" />
           </span>
         )}
-      </span>
+      </UpNextArt>
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
           className={cn(
