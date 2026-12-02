@@ -19,7 +19,15 @@ import {
   type CSSProperties,
 } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
+import {
+  ChevronDown,
+  Info,
+  Maximize,
+  Minimize,
+  MonitorSpeaker,
+  Music2,
+  Settings,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -59,6 +67,7 @@ import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/renderer";
 import { showsPicture } from "@/session/device-id";
 import { WhereItPlays } from "@/sections/shell/Outputs";
+import { useScrollCut } from "@/sections/shell/uncut";
 import { SharingPill } from "@/sections/share/ShareControl";
 import { cn } from "@/lib/utils";
 import { titleFit, titleLength } from "@/components/Stage";
@@ -230,6 +239,9 @@ export function PlayerPage({
     setInfoFor(null);
   }, [infoKey]);
   const infoToggle = useRef<HTMLButtonElement>(null);
+  // Where the copy scrolls (a phone's, or Info's), it fades only at an end that goes on.
+  const audioCopy = useRef<HTMLDivElement>(null);
+  useScrollCut(audioCopy);
   const infoRegion = useRef<HTMLDivElement>(null);
   // What Info hides takes its focus with it (a synopsis' More, the trail's links): Info's button, else the picture, takes it.
   const wasInfo = useRef(info);
@@ -472,7 +484,10 @@ export function PlayerPage({
   const artSrc = currentProgramme?.artworkUrl || current?.thumbnail;
   const shownArt = useArtworkPicture(artSrc, true);
   // A share without artwork stands as a 16:9 plate, as it does in the side player.
-  const [artFrame, artRatio] = useArtRatio(shownArt, current?.liveSourceId ? 16 / 9 : 1);
+  const [artFrame, artRatio] = useArtRatio(
+    shownArt ?? undefined,
+    current?.liveSourceId ? 16 / 9 : 1,
+  );
   const radio = isRadio(current);
   const osd = !!current && !artworkStage;
   // iPhone Safari fills the window with the Player but has no document fullscreen.
@@ -614,8 +629,9 @@ export function PlayerPage({
   const artwork = artSrc ? (
     <MediaArtwork
       priority
-      bare={!shownArt}
-      thumbnail={shownArt}
+      bare={shownArt === undefined}
+      thumbnail={shownArt ?? undefined}
+      named
       title={(currentProgramme?.artworkUrl && currentProgramme.title) || current?.title || ""}
     />
   ) : undefined;
@@ -667,7 +683,7 @@ export function PlayerPage({
   // A station's tags wait for Info; its link stays the same element either way, so focus on it survives Info.
   const copyContext =
     currentProgramme && stationTags.length ? (
-      <RadioStationLine station={context} tags={info ? stationTags : []} />
+      <RadioStationLine station={context} tags={stationTags} />
     ) : (
       context
     );
@@ -743,6 +759,8 @@ export function PlayerPage({
         Try again
       </Button>
     ) : null;
+  // Core's own sentence for why it can't play says it whole, once, without "Can't play" over it.
+  const failure = player?.status === "error" ? player.error : undefined;
   const statusView = current && !listeningLive(state) && !status.quiet && (
     <div data-player-status className={osd ? "player-status" : "flex items-start gap-2 text-sm"}>
       {status.busy && (
@@ -754,9 +772,9 @@ export function PlayerPage({
       )}
       <div className={cn("min-w-0", osd && status.busy && !status.detail && "sr-only")}>
         <p role="status" className="font-medium">
-          {status.label}
+          {failure || status.label}
         </p>
-        {status.detail && (
+        {status.detail && !failure && (
           <p
             aria-live={player?.status === "loading" && state?.radioRetry ? "off" : "polite"}
             className="max-w-prose break-words text-muted-foreground"
@@ -920,7 +938,7 @@ export function PlayerPage({
             <div className="ml-auto flex shrink-0 items-center gap-3">
               <SharingPill onShow={shell.leavePlayer} />
               {playingMenu}
-              {current && artworkStage && infoButton}
+              {current && artworkStage && !radio && infoButton}
             </div>
           </div>
         )}
@@ -969,6 +987,7 @@ export function PlayerPage({
               </div>
               {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
               <div
+                ref={audioCopy}
                 data-player-audio-copy
                 className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base"
               >
@@ -998,37 +1017,40 @@ export function PlayerPage({
                     On air now
                   </p>
                 )}
-                {radio && player?.playbackId && (
-                  <RadioRecognition
-                    key={JSON.stringify([
-                      credentials.origin,
-                      credentials.token,
-                      state?.playback,
-                      player?.playbackId,
-                      current.id,
-                      current.source,
-                    ])}
-                    credentials={credentials}
-                    playbackId={player.playbackId}
-                    connected={connected}
-                  />
-                )}
                 <div
                   ref={infoRegion}
                   id="player-info"
-                  // A station's notes always show, under On air now, as the side player's do.
+                  // A station's notes always show, under On air now, in the side player's order: the show's time
+                  // left, its names, the song, Identify song, its synopsis, then Next.
                   hidden={!info && !radio}
-                  className={cn(
-                    "grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0",
-                    radio && "border-t border-border pt-3",
-                  )}
+                  className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
                 >
+                  {radio && <RadioProgress show={currentProgramme} />}
                   {byline && !livePlayback(state) && (
                     <p className="text-sm text-pretty text-muted-foreground">{byline}</p>
                   )}
+                  {radio && nowPlaying && (
+                    <p role="status" className="text-sm text-pretty">
+                      {nowPlaying}
+                    </p>
+                  )}
+                  {radio && player?.playbackId && (
+                    <RadioRecognition
+                      key={JSON.stringify([
+                        credentials.origin,
+                        credentials.token,
+                        state?.playback,
+                        player?.playbackId,
+                        current.id,
+                        current.source,
+                      ])}
+                      credentials={credentials}
+                      playbackId={player.playbackId}
+                      connected={connected}
+                    />
+                  )}
                   {radio && (
                     <>
-                      <RadioProgress show={currentProgramme} />
                       <Description text={currentProgramme?.description} />
                       <PlayerNextProgramme
                         guide={stationId ? radioGuides.data?.[stationId] : undefined}
@@ -1042,7 +1064,7 @@ export function PlayerPage({
                     />
                   )}
                 </div>
-                {nowPlaying && (
+                {nowPlaying && !radio && (
                   <p role="status" className="text-sm text-pretty text-muted-foreground">
                     {nowPlaying}
                   </p>
@@ -1229,7 +1251,10 @@ export function PlayerPage({
                       }
                     >
                       {narrow ? undefined : (
-                        <span className="min-w-0 truncate text-sm">{whereWords(state)}</span>
+                        <>
+                          <MonitorSpeaker aria-hidden="true" />
+                          <span className="min-w-0 truncate text-sm">{whereWords(state)}</span>
+                        </>
                       )}
                     </WhereItPlays>
                   )}

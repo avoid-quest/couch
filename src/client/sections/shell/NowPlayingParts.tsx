@@ -16,6 +16,7 @@ import { formatDuration } from "@/time-format";
 import { cn } from "@/lib/utils";
 import { viewersOf } from "@/sections/share/share";
 import { useShell } from "./shell-context";
+import { useUncut } from "./uncut";
 import type { Action, PlaybackSummary } from "../../../shared/protocol";
 import { upcomingQueue } from "../../../shared/queue";
 
@@ -154,8 +155,8 @@ const plate =
   "grid h-[1.625rem] place-items-center rounded-[0.1875rem] bg-(--fill-2) text-muted-foreground";
 
 /**
- * Up next, on the room: at least two of its first items when it has them, cut softly where the desk begins; each plays
- * at once. Its heading opens the whole list beside the player (or, with `onOpen`, in the full player's own place for
+ * Up next, on the room: at least two of its first items when it has them, and only whole rows, so where the desk
+ * begins nothing is sliced; each plays at once. Its heading opens the whole list beside the player (or, with `onOpen`, in the full player's own place for
  * it), and its "…" holds the list's own verbs.
  */
 export function UpNext({
@@ -174,7 +175,6 @@ export function UpNext({
   const { credentials } = useShell();
   const box = useRef<HTMLElement>(null);
   const rows = useRef<HTMLUListElement>(null);
-  const [cut, setCut] = useState(false);
   const entries = playbackControls(state).queue
     ? [...upcomingQueue(state), ...(state.autoplay?.enabled ? state.autoplay.upcoming : [])].slice(
         0,
@@ -191,16 +191,8 @@ export function UpNext({
     options: () => box.current?.querySelector<HTMLElement>("[data-row-options]"),
   });
   const menu = useItemMenu(list.actions);
-  // The rows fade where the desk cuts them; the heading always stands whole.
-  useLayoutEffect(() => {
-    const element = rows.current;
-    if (!element) return;
-    const measure = () => setCut(element.scrollHeight > element.clientHeight + 2);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [entries.length]);
+  // Rows the desk would cut wait unseen, whole; the heading always stands, and opens the whole list.
+  useUncut(rows, "li", entries.map((entry) => entry.id).join());
   // Only while something is still ahead: played rows alone leave no heading over an empty band.
   if (!hasUpcoming(state)) return null;
   return (
@@ -211,7 +203,7 @@ export function UpNext({
         minHeight: compact
           ? "2rem"
           : entries.length > 1
-            ? "8rem"
+            ? "8.5rem"
             : entries.length
               ? "5.25rem"
               : "2rem",
@@ -239,7 +231,6 @@ export function UpNext({
       </div>
       <ul
         ref={rows}
-        data-cut={cut ? "end" : undefined}
         className="-mx-2 my-0 grid min-h-0 shrink list-none content-start overflow-hidden px-2 py-0"
       >
         {entries.map((entry) => (

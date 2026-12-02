@@ -80,7 +80,8 @@ export function WhereItPlays({
             {...toolPanel(button.current)}
             aria-label="Where it plays"
             style={lit}
-            className="desk lit-panel max-h-[min(44rem,calc(var(--radix-popover-content-available-height)-1rem))] w-(--side-player-width) gap-0 overflow-hidden px-3.5 pt-1.5 pb-2"
+            // The desk's own fills and row height (.now-playing), as in the side player, though it opens over the page.
+            className="now-playing desk lit-panel max-h-[min(44rem,calc(var(--radix-popover-content-available-height)-1rem))] w-(--side-player-width) gap-0 overflow-hidden px-3.5 pt-1.5 pb-2"
           >
             <div className="flex min-h-0 flex-1 flex-col">{list}</div>
           </PopoverContent>

@@ -45,3 +45,25 @@ export function useUncut(box: RefObject<HTMLElement | null>, items: string, key:
     return () => observer.disconnect();
   }, [box, items, key]);
 }
+
+/** A scroller fades at either end only where it goes on (index.css, data-cut), so its last line never looks cut. */
+export function useScrollCut(box: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const cut = () => {
+      const before = element.scrollTop > 2,
+        more = element.scrollHeight - element.scrollTop - element.clientHeight > 2;
+      element.dataset.cut = before && more ? "both" : before ? "start" : more ? "end" : "";
+    };
+    const observer = new ResizeObserver(cut);
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    element.addEventListener("scroll", cut, { passive: true });
+    cut();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", cut);
+    };
+  });
+}

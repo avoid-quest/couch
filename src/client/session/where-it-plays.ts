@@ -318,8 +318,10 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       output: current,
       mine,
       // What another programme it plays tells it apart already, unless its twin plays that too; else its twin's note does.
+      // A failure is a sentence of its own; that this device gets its media through itself says nothing.
       status: mine
-        ? ["This device", status].filter(Boolean).join(", ")
+        ? current?.error ||
+          ["This device", status === receiverWords.relayed ? "" : status].filter(Boolean).join(", ")
         : current?.error ||
             (busy &&
               !busy.outputs.some(

@@ -51,8 +51,8 @@ export function ProgrammeArt({
   }
   return (
     <MediaArtwork
-      bare={!!thumbnail && !shown}
-      thumbnail={shown}
+      bare={!!thumbnail && shown === undefined}
+      thumbnail={shown ?? undefined}
       title={title}
       className={className}
     />

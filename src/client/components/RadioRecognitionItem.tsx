@@ -49,7 +49,7 @@ export function RadioRecognitionItem({
           {!history && "Identified at "}
           <time dateTime={time.toISOString()}>
             {history
-              ? time.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+              ? `${time.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${formatClock(time.getTime())}`
               : formatClock(time.getTime())}
           </time>
         </span>

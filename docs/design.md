@@ -67,9 +67,10 @@ branch. Phones keep a bottom tab bar for thumb reach.
   **Identify song** in words) stand on the room, and at its foot the **desk**
   (`Desk.tsx`, `.desk`) holds where it plays, Volume on its own row, the
   timeline and the transport. The picture is whole at the column's width and
-  gives way, smaller, before Up next or the desk's rows are cut, then steps
-  beside its title; spare room stands around what plays, never as one empty
-  band. The tools' line starts with every Playback this window can open as its
+  gives way, smaller and lined up with its title, before Up next or the desk's
+  rows are cut, then steps beside its title; Up next shows only whole rows, its
+  heading always. Spare room stands around what plays, twice as much over it
+  as under it, never as one empty band. The tools' line starts with every Playback this window can open as its
   picture, while more than one plays: tabs, the one in view underlined; a
   private one is said by its device's row in Where it plays. The page's inset at each
   edge is `--content-inset-left` and `--content-inset-right` (0 without a side

@@ -935,7 +935,12 @@ function ShellChrome({ children }: PropsWithChildren) {
               <div
                 ref={footer}
                 inert={shareFull}
-                className={cn("app-footer fixed inset-x-0 bottom-0 z-20", onPlayer && "hidden")}
+                // A phone's dock stands on the tabs' ground, so no line of the page shows between them.
+                className={cn(
+                  "app-footer fixed inset-x-0 bottom-0 z-20",
+                  playerSize === "dock" && nowPlaying && "room-ground",
+                  onPlayer && "hidden",
+                )}
               >
                 {nowPlaying && !sidePlayer && nowPlayingView}
                 <SectionTabs bar className="room-ground hidden touch:flex tv:hidden" />

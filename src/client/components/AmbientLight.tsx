@@ -8,6 +8,7 @@ import {
 } from "react";
 import { artworkBytes, cachedArt, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
+import { ApiError } from "@/api/client";
 
 /** What was read of the artwork at `src` (its light, its edges), at once when this page has read it before; null while reading or unreadable. */
 export function useArtwork(src: string | undefined) {
@@ -37,11 +38,12 @@ export const useArtworkLight = (src: string | undefined): Light | null =>
 
 /**
  * The artwork at `src` as Core serves it, for an image to show: a phone or a browser can be refused a host's picture
- * (RaiPlay's) that Core reads. Undefined while loading, or when it can't be had; with `fallback`, `src` itself then.
+ * (RaiPlay's) that Core reads. Undefined while loading, or when it can't be had; with `fallback`, `src` itself then, or
+ * null where its host says it's gone, so the item's own cover stands instead.
  */
 export function useArtworkPicture(src: string | undefined, fallback = false) {
   const credentials = useContext(SessionGateContext)?.credentials;
-  const [picture, setPicture] = useState<{ src: string; url: string }>();
+  const [picture, setPicture] = useState<{ src: string; url: string | null }>();
   useEffect(() => {
     if (!src) return;
     let live = true,
@@ -52,8 +54,11 @@ export function useArtworkPicture(src: string | undefined, fallback = false) {
         url = URL.createObjectURL(bytes);
         setPicture({ src, url });
       },
-      () => {
-        if (live && fallback) setPicture({ src, url: src });
+      // Straight from its host where Core couldn't read it, unless the host said it's gone (a removed video's
+      // thumbnail is the host's own placeholder).
+      (error: unknown) => {
+        if (live && fallback)
+          setPicture({ src, url: error instanceof ApiError && error.status === 404 ? null : src });
       },
     );
     return () => {

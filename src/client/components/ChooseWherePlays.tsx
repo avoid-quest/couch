@@ -247,7 +247,7 @@ function ItemPicture({
   ratio: number;
 }) {
   const shown = useArtworkPicture(thumbnail, true);
-  const [measure, ratio] = useArtRatio(shown, fallback);
+  const [measure, ratio] = useArtRatio(shown ?? undefined, fallback);
   return (
     <span
       ref={measure}
@@ -255,8 +255,8 @@ function ItemPicture({
       className="block h-18 shrink-0 overflow-hidden rounded-sm shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]"
     >
       <MediaArtwork
-        bare={!!thumbnail && !shown}
-        thumbnail={shown}
+        bare={!!thumbnail && shown === undefined}
+        thumbnail={shown ?? undefined}
         title={title}
         named
         className="size-full aspect-auto object-contain"
