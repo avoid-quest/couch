@@ -51,7 +51,7 @@ export function ContinueSection({ items, loading, resume, resumable, menu, note 
         <>
           {note}
           {makesWay && (
-            <span className="text-meta text-muted-foreground">
+            <span className="max-w-full truncate text-meta text-muted-foreground">
               Replaces{" "}
               {makesWay.collection?.parent?.title ?? makesWay.collection?.title ?? makesWay.title}
             </span>

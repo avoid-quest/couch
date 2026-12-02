@@ -59,7 +59,7 @@ export function BoardArt({
     <>
       <MediaArtwork thumbnail={thumbnail} title={title} />
       {progress != null && (
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5! bg-black/60">
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px]! bg-black/50">
           <span
             className="block h-full bg-foreground"
             style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}

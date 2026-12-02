@@ -70,7 +70,8 @@ export function Shelf({
         {...(menu ? menu.item : options ? headingMenu : {})}
         className={cn("flex items-center gap-4", menu?.item.className)}
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+        {/* A note follows the heading's words on their baseline: the heading's link carries its own padding. */}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1">
           <ShelfHeading
             title={title}
             href={href}
