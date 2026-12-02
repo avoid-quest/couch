@@ -5,15 +5,13 @@ import { useRadioClock } from "@/radio-clock";
 import { MediaArtwork } from "./MediaArtwork";
 import { metaLine } from "@/media-caption";
 import { cn } from "@/lib/utils";
+import { formatClock } from "@/time-format";
 
-/** Couch's clock (time-format.ts): local hours and minutes, with the weekday only when it isn't today. */
+/** Couch's clock (time-format.ts), with the weekday in Couch's own words ("Thu 03:59") only when it isn't today. */
 const radioTime = (at: number, now = Date.now()) =>
-  new Date(at).toLocaleString([], {
-    ...(new Date(at).toDateString() === new Date(now).toDateString() ? {} : { weekday: "short" }),
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  new Date(at).toDateString() === new Date(now).toDateString()
+    ? formatClock(at)
+    : `${new Date(at).toLocaleDateString("en-GB", { weekday: "short" })} ${formatClock(at)}`;
 
 /** A broadcast's progress as the Stage's progress line, with what's left and its local window; never a seek control. */
 export function RadioProgress({ show }: { show?: RadioProgrammeDetails | null }) {
@@ -47,7 +45,10 @@ export function RadioSlot({
   );
 }
 
-/** What follows the show: a schedule line, its categories and end, then its synopsis. Nothing of the live show carries over. */
+/**
+ * What follows the show, as the side player says it: "Next" and a schedule line, its categories and end, then its
+ * synopsis. Nothing of the live show carries over.
+ */
 export function RadioNext({ show, className }: { show?: RadioScheduleEntry; className?: string }) {
   if (!show) return null;
   return (
@@ -64,7 +65,9 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
         </div>
       )}
       <div className="grid min-w-0 gap-caption">
-        <RadioSlot show={show} className="text-body break-words" />
+        <p className="text-body break-words">
+          <span className="text-subtle-foreground">Next</span> <RadioSlot show={show} />
+        </p>
         <p className="text-meta text-muted-foreground">
           {metaLine(...(show.categories ?? []), `until ${radioTime(show.end)}`)}
         </p>
