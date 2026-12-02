@@ -110,15 +110,8 @@ function placesOf(state: ClientSessionState, item: PlaceItem): Place[] {
       {
         key: `group:${group.id}`,
         label: group.name,
-        note: (
-          <span className="truncate">
-            {count < wanted
-              ? `${count} of ${wanted} devices`
-              : count === 1
-                ? "1 device"
-                : `${count} devices`}
-          </span>
-        ),
+        // Said only where part of it can't play now.
+        note: count < wanted && <span className="truncate">{`${count} of ${wanted} devices`}</span>,
         choice,
         place: group.name,
       },

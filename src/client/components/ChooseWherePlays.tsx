@@ -26,7 +26,7 @@ import {
 /**
  * Choose where it plays, in the player's column with the page dimmed (the desk's sheet on a phone), from Play on's last
  * line: the item on one line, the groups, every device with the same keys, the sentence of what makes way, then Play
- * or Resume, and Cancel. Nothing plays until Play.
+ * or Resume; its × (Escape, a remote's Back) cancels. Nothing plays until Play.
  */
 export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean }) {
   const request = useChooseRequest();
@@ -228,10 +228,6 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
             >
               <Play aria-hidden="true" className="fill-current" />
               {verb}
-            </Button>
-            <span className="flex-1" />
-            <Button variant="ghost" onClick={closeChoose}>
-              Cancel
             </Button>
           </div>
         </div>

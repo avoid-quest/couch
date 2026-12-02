@@ -210,15 +210,8 @@ export function RemotePage() {
               )}
             </div>
             {current && (
-              <MediaContext
-                creator={current.creator}
-                collection={current.collection}
-                radio={
-                  current.source.startsWith("radio:")
-                    ? { id: current.source.slice(6), title: current.title }
-                    : undefined
-                }
-              />
+              // A station's title already opens its page.
+              <MediaContext creator={current.creator} collection={current.collection} />
             )}
             {/* With nothing playing there is nothing to pause or skip: only the TV's volume. */}
             {state && credentials && current && (
