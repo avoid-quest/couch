@@ -308,10 +308,7 @@ export function DevicesSettings({
               </Alert>
             ) : (
               <>
-                <p
-                  className="font-display text-5xl font-semibold break-all tabular-nums"
-                  data-administrator-code
-                >
+                <p className="text-5xl font-normal break-all tabular-nums" data-administrator-code>
                   {setupCode.data.code}
                 </p>
                 <a

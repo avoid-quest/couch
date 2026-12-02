@@ -70,7 +70,7 @@ import { WhereItPlays } from "@/sections/shell/Outputs";
 import { useScrollCut } from "@/sections/shell/uncut";
 import { SharingPill } from "@/sections/share/ShareControl";
 import { cn } from "@/lib/utils";
-import { titleFit, titleLength } from "@/components/Stage";
+import { titleLength } from "@/components/Stage";
 import { useLocation } from "@tanstack/react-router";
 import { RadioNext, RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
 import { RadioRecognition } from "@/components/RadioRecognition";
@@ -85,7 +85,7 @@ const feedback =
   "pointer-events-none absolute z-10 rounded-md bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
 
 type Panel = "settings";
-// From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.
+// From 960px audio's Up next opens over the tone beside the title (index.css), so the queue doesn't repeat what plays.
 const wideQuery = "(min-width: 960px)";
 const subscribeWide = (onChange: () => void) => {
   const media = window.matchMedia(wideQuery);
@@ -479,7 +479,7 @@ export function PlayerPage({
     window.addEventListener("couch-info", toggleInfo);
     return () => window.removeEventListener("couch-info", toggleInfo);
   });
-  // The artwork stands at its own shape in the room its picture lights (docs/design.md, Room).
+  // The artwork stands at its own shape on the player's tone (docs/design.md, Colour).
   // Through Core, so a phone refused the host's picture (RaiPlay's) still shows it.
   const artSrc = currentProgramme?.artworkUrl || current?.thumbnail;
   const shownArt = useArtworkPicture(artSrc, true);
@@ -587,12 +587,12 @@ export function PlayerPage({
   // Back leads the top line on every screen, naming where it goes: a pointer has no Back key, and on the TV a
   // controller reaches it too. It never stops anything.
   const backTo = playerTarget ? "Remote" : shell.playerBackLabel;
-  // Over a picture it stands on a dark pill to read; on the room it is a plain control, and a phone's is the chevron alone.
+  // Over a picture it stands on a dark pill to read; on the tone it is a plain control, and a phone's is the chevron alone.
   const back = (
     <Button
       variant="ghost"
       className={cn(
-        "h-(--player-target) shrink-0 gap-1.5 rounded-lg",
+        "h-(--player-target) shrink-0 gap-1.5 rounded-md",
         osd
           ? "-ml-1 bg-black/35 pr-4 pl-3 hover:bg-black/50 @max-[21rem]:pr-3"
           : "-ml-2.5 px-2.5 max-sm:w-(--player-target) max-sm:px-0",
@@ -708,13 +708,7 @@ export function PlayerPage({
   const titleHref = currentProgramme?.title
     ? searchLocation({ query: currentProgramme.title, source: "All" })
     : undefined;
-  const linkedTitle = titleHref ? (
-    <ContentLink href={titleHref} className="no-underline hover:underline">
-      {title}
-    </ContentLink>
-  ) : (
-    title
-  );
+  const linkedTitle = titleHref ? <ContentLink href={titleHref}>{title}</ContentLink> : title;
   // Up next hangs from its button, as the band's Popovers do (toolPanel): it ends at the button's right edge and grows
   // from it.
   const queueAnchor = queueOpen &&
@@ -792,7 +786,7 @@ export function PlayerPage({
       ref={root}
       style={artworkStage ? ({ "--art-ratio": artRatio } as CSSProperties) : undefined}
       className={cn(
-        "player-page fixed inset-0 isolate overflow-hidden bg-black data-artwork-stage:bg-transparent",
+        "player-page fixed inset-0 isolate overflow-hidden bg-black data-artwork-stage:bg-tone",
         !shown && "cursor-none [&_*]:cursor-none",
       )}
       data-page="Now"
@@ -807,7 +801,7 @@ export function PlayerPage({
       onFocus={wake}
       onBlur={wake}
     >
-      {/* Video keeps black letterbox bars in every view. Artwork stands in the shell's room (RoomLight.tsx). */}
+      {/* Video keeps black letterbox bars in every view. Artwork stands on the player's tone. */}
       <Container
         ref={showPicture}
         data-player-surface
@@ -953,7 +947,7 @@ export function PlayerPage({
             {state && <PlaybackStrip state={state} />}
             <h1
               title={title}
-              className="min-w-0 shrink basis-auto truncate text-sm font-semibold max-w-[50%]"
+              className="min-w-0 shrink basis-auto truncate text-sm font-medium max-w-[50%]"
             >
               {linkedTitle}
             </h1>
@@ -996,7 +990,6 @@ export function PlayerPage({
                 {title && (
                   <h1
                     data-length={titleLength(title)}
-                    style={titleFit(title)}
                     className="display-title min-w-0 text-balance"
                   >
                     {linkedTitle}
@@ -1086,7 +1079,7 @@ export function PlayerPage({
             </div>
           )}
         </div>
-        {/* Up next is summoned from its button: over a picture, and over the room beside artwork, a panel at the right above
+        {/* Up next is summoned from its button: over a picture, and over the tone beside artwork, a panel at the right above
           the band, as Netflix's episodes panel; on phones it takes the artwork's place. It closes from its heading row,
           and what plays now heads the list where the player's own title is off screen: beside artwork, where the copy steps aside
           under it (wide) or it takes the artwork's place (phones). */}
@@ -1135,7 +1128,6 @@ export function PlayerPage({
           {title && (
             <h2
               data-length={titleLength(title)}
-              style={titleFit(title)}
               className="display-title max-w-[62%] min-w-0 text-balance"
             >
               {title}
@@ -1247,7 +1239,7 @@ export function PlayerPage({
                       className={
                         narrow
                           ? undefined
-                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-lg bg-white/10 px-3.5 font-medium hover:bg-white/20"
+                          : "mr-1 h-(--player-target) max-w-[min(22rem,40vw)] gap-2.5 rounded-md bg-white/10 px-3.5 font-medium hover:bg-white/20"
                       }
                     >
                       {narrow ? undefined : (

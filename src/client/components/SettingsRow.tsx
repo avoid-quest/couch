@@ -82,7 +82,7 @@ export function SettingsSection({
   return (
     <FieldSet className={cn("min-w-0 gap-2 [overflow-wrap:anywhere]", className)} {...props}>
       {title && (
-        <FieldLegend className="mb-0 font-heading data-[variant=legend]:text-heading font-semibold">
+        <FieldLegend className="mb-0 data-[variant=legend]:text-heading font-medium">
           {title}
         </FieldLegend>
       )}

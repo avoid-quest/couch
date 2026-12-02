@@ -9,7 +9,7 @@ import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
 import { Deck } from "./Deck";
 import { useWhereOpen, WhereList } from "./Desk";
-import { RoomStyle } from "./shell-context";
+import { PlayerTone } from "./shell-context";
 
 type Props = {
   state: ClientSessionState;
@@ -49,7 +49,7 @@ export function WhereItPlays({
   const tv = isTvPresentation();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
   const [open, setOpen] = useWhereOpen(state);
-  const lit = useContext(RoomStyle);
+  const tone = useContext(PlayerTone);
   const trigger = (
     <Button
       ref={button}
@@ -79,9 +79,9 @@ export function WhereItPlays({
           <PopoverContent
             {...toolPanel(button.current)}
             aria-label="Where it plays"
-            style={lit}
+            style={tone}
             // The desk's own fills and row height (.now-playing), as in the side player, though it opens over the page.
-            className="now-playing desk lit-panel max-h-[min(44rem,calc(var(--radix-popover-content-available-height)-1rem))] w-(--side-player-width) gap-0 overflow-hidden px-3.5 pt-1.5 pb-2"
+            className="now-playing desk max-h-[min(44rem,calc(var(--radix-popover-content-available-height)-1rem))] w-(--side-player-width) gap-0 overflow-hidden px-3.5 pt-1.5 pb-2"
           >
             <div className="flex min-h-0 flex-1 flex-col">{list}</div>
           </PopoverContent>
@@ -95,8 +95,8 @@ export function WhereItPlays({
         side="bottom"
         aria-describedby={undefined}
         showCloseButton={false}
-        style={lit}
-        className="now-playing max-h-[92dvh] gap-0 overflow-hidden px-4 pt-4 pb-3"
+        style={tone}
+        className="now-playing bg-tone max-h-[92dvh] gap-0 overflow-hidden px-4 pt-4 pb-3"
       >
         <SheetTitle className="sr-only">Where it plays</SheetTitle>
         <div className="flex min-h-0 flex-col">

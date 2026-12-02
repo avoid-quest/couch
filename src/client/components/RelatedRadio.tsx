@@ -50,11 +50,11 @@ function RadioItems({ station }: { station?: RadioStation }) {
       hidden={!!summary && !summary.loading && !summary.error && !hits.length}
       className="mt-10 min-w-0 space-y-4"
     >
-      <h2 className="text-heading font-semibold">
+      <h2 className="text-heading font-medium">
         <Link
           data-text-link
           to={radioBrowseLocation(source)}
-          className="inline-flex min-h-8 items-center hover:text-foreground hover:underline"
+          className="inline-flex min-h-8 items-center rounded-sm hover:text-foreground"
         >
           More stations
         </Link>

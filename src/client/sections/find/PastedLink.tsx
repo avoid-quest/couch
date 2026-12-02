@@ -22,7 +22,7 @@ import {
   type SearchHit,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { SearchRoom, TopResult, useFirstVerb, type Props } from "./SearchPanel";
+import { TopResult, useFirstVerb, type Props } from "./SearchPanel";
 
 // Sources whose links hold music or radio; the rest hold video.
 const music: ProviderId[] = ["bandcamp", "soundcloud", "mixcloud", "archives", "spotify"];
@@ -247,7 +247,6 @@ export function PastedLink({
   useFirstVerb(root, !disabled && props.canPlay && (!isStation || !!station), url);
   return (
     <section ref={root} aria-label={title} className="space-y-8">
-      <SearchRoom thumbnail={hit.thumbnail} />
       <TopResult hit={hit} />
       {target && !isStation && !direct && (
         <SearchOnlineResults

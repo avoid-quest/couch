@@ -3,41 +3,41 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
 
-const quiet =
-  "bg-secondary text-secondary-foreground hover:bg-fill-hover active:bg-secondary aria-expanded:bg-fill-hover";
-
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors motion-reduce:transition-none outline-none select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors motion-reduce:transition-none outline-none select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
   {
     variants: {
       variant: {
-        // One hover language (Design → Hover): a fill steps up one notch, ink comes up to white, and nothing changes
-        // colour, tints or moves; a press steps back down. Keyboard focus inverts (index.css).
+        // One of each control (docs/design.md, Controls). One hover language: ink comes up from quiet, a ground steps up
+        // one notch, and nothing tints or moves; a press steps back down. Keyboard focus inverts (index.css).
+        // The primary verb, one per screen: ink with black words.
         default: "bg-primary text-primary-foreground hover:bg-primary/85 active:bg-primary/70",
-        // The quiet button: a filled step under ink, never a hairline box (which reads as disabled on the room).
-        // `outline` is the same button under shadcn's name.
-        outline: quiet,
-        secondary: quiet,
+        // The quiet button: a hairline outline, ink words. `secondary` is the same button under shadcn's other name.
+        outline:
+          "bg-transparent text-foreground shadow-[inset_0_0_0_1px] shadow-input hover:bg-secondary active:bg-transparent aria-expanded:bg-secondary",
+        secondary:
+          "bg-transparent text-foreground shadow-[inset_0_0_0_1px] shadow-input hover:bg-secondary active:bg-transparent aria-expanded:bg-secondary",
+        // A text or icon button: quiet at rest, ink on the fill under a pointer.
         ghost:
-          "text-foreground/80 hover:text-foreground active:text-foreground/60 aria-expanded:text-foreground",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground active:text-foreground/70 aria-expanded:text-foreground",
         destructive:
           "bg-destructive/15 text-destructive hover:bg-destructive/25 active:bg-destructive/15",
-        // Words in a sentence: a small corner, so focus inverts them as a soft rectangle, not an oval.
-        link: "rounded-sm text-primary underline-offset-4 hover:underline",
+        // Words in a sentence: a small corner, so focus inverts them as a soft rectangle. Quiet at rest, ink under a
+        // pointer, never underlined.
+        link: "rounded-sm text-muted-foreground hover:text-foreground",
       },
-      // Heights from the control scale (index.css). A button with words is a soft rectangle; one with only an icon is a
-      // circle, so focus inverts in the same shape.
+      // Heights from the control scale (index.css). Every button is a soft rectangle, an icon button a soft square, so
+      // focus inverts in the same shape.
       size: {
         default:
           "h-control gap-1.5 px-3.5 text-sm touch:min-h-11 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-[1.15em]",
-        xs: "h-6 gap-1 rounded-md px-2.5 text-caption has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-control-sm gap-1 rounded-md px-3 touch:min-h-11 text-sm has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-6 gap-1 px-2.5 text-caption has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-control-sm gap-1 px-3 touch:min-h-11 text-sm has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-control-lg gap-2 px-5 text-body has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4 [&_svg:not([class*='size-'])]:size-[1.15em]",
-        icon: "rounded-full size-control touch:size-11 [&_svg:not([class*='size-'])]:size-[1.15em]",
-        "icon-xs": "rounded-full size-6 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "rounded-full size-control-sm touch:size-11 [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-lg": "rounded-full size-10 touch:size-11 [&_svg:not([class*='size-'])]:size-5",
+        icon: "size-control touch:size-11 [&_svg:not([class*='size-'])]:size-[1.15em]",
+        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-control-sm touch:size-11 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-lg": "size-9 touch:size-11 [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {

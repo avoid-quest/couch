@@ -66,8 +66,8 @@ type Props = {
 
 /**
  * Now playing as a place (docs/design.md): while something plays it stands at one side of every screen on desktops and
- * the TV, a column with no ground of its own: its tools, the picture standing in the room, its title and Up next, and
- * at its foot the desk, the one glass object (where it plays, Volume, the timeline, the transport). Minimised, the desk
+ * the TV, a plane of the player's tone the window's height: its tools, the picture, its title and Up next, and at its
+ * foot the desk (where it plays, Volume, the timeline, the transport). Minimised, the desk
  * is a capsule in that side's bottom corner; a phone keeps it as a dock above its tabs, and its sheet is the whole desk.
  */
 export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }: Props) {
@@ -153,8 +153,8 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       <aside
         {...shell}
         className={cn(
-          "now-playing side-player fixed top-3 bottom-3 z-30 flex w-(--side-player-width) flex-col",
-          side === "left" ? "left-3" : "right-3",
+          "now-playing side-player fixed inset-y-0 z-30 flex w-[calc(var(--side-player-width)+1.5rem)] flex-col bg-tone p-3",
+          side === "left" ? "left-0" : "right-0",
           choosing && "invisible",
         )}
       >
@@ -172,7 +172,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       aria-label={`${action}: ${title}`}
       title={title}
       onClick={onClick}
-      className="@container flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
+      className="@container flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md pr-2.5 pl-1 text-left outline-none hover:bg-(--fill) touch:rounded-md"
     >
       {/* With larger text the picture (only decoration here) narrows before the title gives up its words, and steps
         aside where even a square would leave the title a few letters. */}
@@ -182,7 +182,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
         className="h-9 min-w-9 shrink-0 rounded-sm touch:h-10 touch:min-w-10 @max-[12rem]:shrink-[100] @max-[9rem]:hidden"
       />
       <span className="grid min-w-[min(7rem,50%)]">
-        <span className="truncate text-sm font-semibold">{title}</span>
+        <span className="truncate text-sm font-medium">{title}</span>
         <span className="truncate text-caption text-subtle-foreground">
           {!connected
             ? "Reconnecting…"
@@ -233,11 +233,11 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
       >
         {/* Where it plays rises from the capsule, over the page, and folds back into it. */}
         {open ? (
-          <div className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--top-bar,0px)-1.5rem)] flex-col">
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--top-bar,0px)-1.5rem)] flex-col rounded-lg bg-tone shadow-float">
             {desk(bar)}
           </div>
         ) : (
-          <DeskPanel className="px-3.5 py-1.5">{bar}</DeskPanel>
+          <DeskPanel className="rounded-lg bg-tone px-3.5 py-1.5 shadow-float">{bar}</DeskPanel>
         )}
       </aside>
     );
@@ -248,7 +248,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
   return (
     <aside
       {...shell}
-      className="now-playing desk lit-panel relative mx-2 mb-2 flex h-15 items-center gap-0.5 px-1.5"
+      className="now-playing desk relative flex h-15 items-center gap-0.5 bg-tone px-1.5"
     >
       {identity("Open player", () => onOpen(), { "data-player-last": "" })}
       {live ? (
@@ -287,9 +287,9 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
           }}
           // One scroll for the whole desk, so a short phone shows every device; the handle and Close stay at its top,
           // Volume and the transport at its foot.
-          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-0 pb-0 [scrollbar-width:none]"
+          className="now-playing bg-tone max-h-[calc(100dvh-2.75rem)] gap-0 overflow-y-auto overscroll-contain px-4 pt-0 pb-0 [scrollbar-width:none]"
         >
-          <div className="sticky top-0 z-10 -mx-4 bg-popover/90 px-4 pt-2 pb-2 backdrop-blur-xl">
+          <div className="sticky top-0 z-10 -mx-4 bg-tone px-4 pt-2 pb-2">
             <SheetHandle />
             <SheetTitle className="sr-only">{live ? "Your volume" : "Where it plays"}</SheetTitle>
             <Tools {...parts} close={() => setSheet(false)} className="mb-0" />
@@ -310,7 +310,7 @@ export function NowPlaying({ state, connected, run, size, side, onOpen, onSize }
             )}
             {/* The rows fade as they pass under it, as the desk's own scroll does; past the last row only the gap is under
               the fade. */}
-            <div className="sticky bottom-0 -mx-4 mt-6 bg-popover/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-popover/90 before:to-transparent">
+            <div className="sticky bottom-0 -mx-4 mt-6 bg-tone px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-tone before:to-transparent">
               <Deck state={state} connected={connected} run={run} />
             </div>
           </div>
@@ -330,7 +330,7 @@ type Parts = {
 };
 
 /**
- * The side player's column, on the room. The tools keep the top and the desk the foot; between them the picture, its
+ * The side player's column, on its tone. The tools keep the top and the desk the foot; between them the picture, its
  * title and Up next (or a station's notes), with what is spare around them. When the devices or Up next would be squeezed, the picture steps beside its
  * title; opening the list hides Up next.
  */
@@ -541,7 +541,7 @@ type Shape = { ratio?: number; onRatio?: (ratio: number) => void };
 type Opens = Shape & { onOpen: () => void };
 
 /**
- * The picture whole, the column's width, standing in the room with its title under it. Both open the full player (the
+ * The picture whole, the column's width, with its title under it. Both open the full player (the
  * picture is the one stop for keys), so the column has one press; the links under the title go to where it belongs.
  */
 function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
@@ -573,11 +573,11 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
             {...parts}
             ratio={ratio}
             onRatio={onRatio}
-            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-md shadow-[0_1.25rem_2.75rem_-1rem_rgb(0_0_0/80%)] group-focus-visible/picture:outline-3 group-focus-visible/picture:-outline-offset-3 group-focus-visible/picture:outline-foreground"
+            className="w-[min(100cqw,calc(100cqh*var(--shape)))] rounded-sm group-focus-visible/picture:outline-3 group-focus-visible/picture:-outline-offset-3 group-focus-visible/picture:outline-foreground"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
+            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/65 px-3 py-1.5 text-xs font-medium text-white opacity-0 motion-safe:transition-opacity group-hover/open:opacity-100 group-focus-visible/picture:opacity-100"
           >
             Open player
           </span>
@@ -587,7 +587,7 @@ function Whole({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
         <h2
           title={title}
           onClick={onOpen}
-          className="line-clamp-2 cursor-pointer font-heading text-[1.25rem] leading-6 font-semibold tracking-[-0.015em] text-pretty"
+          className="line-clamp-2 cursor-pointer text-[1.25rem] leading-6 font-medium tracking-[-0.015em] text-pretty"
         >
           {title}
         </h2>
@@ -614,10 +614,7 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
           small
           ratio={ratio}
           onRatio={onRatio}
-          className={cn(
-            "rounded-sm shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]",
-            isRadio(entry) ? "w-22" : "w-26",
-          )}
+          className={cn("rounded-sm", isRadio(entry) ? "w-22" : "w-26")}
         />
       </button>
       <div className="grid min-w-0 flex-1">
@@ -625,7 +622,7 @@ function Beside({ onOpen, ratio, onRatio, ...parts }: Parts & Opens) {
           title={title}
           onClick={onOpen}
           className={cn(
-            "cursor-pointer font-heading text-[1.0625rem] leading-[1.375rem] font-semibold",
+            "cursor-pointer text-[1.0625rem] leading-[1.375rem] font-medium",
             isRadio(entry) ? "line-clamp-3" : "line-clamp-2",
           )}
         >
@@ -677,7 +674,7 @@ export function ShareNote({
   const live = livePlayback(state);
   return (
     <section className={cn("grid content-start gap-1.5", className)}>
-      <h3 className="font-semibold text-muted-foreground">
+      <h3 className="font-medium text-muted-foreground">
         {live ? "Live audio" : "Shared as it happens"}
       </h3>
       <p className="text-muted-foreground">
@@ -775,7 +772,7 @@ function Picture({
               <LiveClock
                 time
                 startedAt={source.startedAt}
-                className="font-heading text-5xl leading-none font-bold tracking-[-0.02em] tabular-nums"
+                className="text-5xl leading-none font-normal tracking-[-0.02em] tabular-nums"
               />
               <span className="mt-1.5 text-meta text-muted-foreground">
                 Live audio{sharedFrom(state, entry) ? ` from ${sharedFrom(state, entry)}` : ""}
@@ -813,7 +810,7 @@ export function SharedPlate({ state, entry }: { state: ClientSessionState; entry
             <LiveClock
               time
               startedAt={source?.startedAt}
-              className="font-heading text-[clamp(2.5rem,12vw,4.5rem)] leading-none font-semibold tracking-[-0.03em] tabular-nums"
+              className="text-[clamp(2.5rem,12vw,4.5rem)] leading-none font-normal tracking-[-0.03em] tabular-nums"
             />
           )}
           <span className="text-sm text-muted-foreground">

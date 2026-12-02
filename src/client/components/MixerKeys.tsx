@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AudioLines, CircleAlert, Monitor, ScreenShare, Volume2 } from "lucide-react";
+import { AudioLines, CircleAlert, Monitor, ScreenShare, Volume1 } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { useArtworkPicture } from "@/components/AmbientLight";
 import type { Control } from "@/session/where-it-plays";
@@ -87,7 +87,7 @@ export function DeviceCell({
         data-output-name
         className={cn(
           "line-clamp-2 min-w-0 text-body [overflow-wrap:anywhere]",
-          active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
+          active ? "font-medium text-foreground" : "font-medium text-muted-foreground",
           !device.online && "text-subtle-foreground",
         )}
       >
@@ -157,7 +157,8 @@ export function MixerKey({
   onPress: () => void;
 }) {
   if (!control.enabled && !on) return <span aria-hidden="true" className="mixer-key" />;
-  const Icon = channel === "picture" ? Monitor : Volume2;
+  // The Sound key's speaker has one wave, Volume's two, so the desk never shows the same icon twice.
+  const Icon = channel === "picture" ? Monitor : Volume1;
   return (
     <button
       type="button"

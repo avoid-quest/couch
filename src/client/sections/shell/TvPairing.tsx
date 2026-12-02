@@ -76,13 +76,13 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
     >
       <div className="grid justify-items-start gap-8">
         <CouchMark className="size-10" />
-        <h1 id={titleId} className="text-3xl font-semibold tracking-tight">
+        <h1 id={titleId} className="text-3xl font-normal tracking-tight">
           Pair with {name}
         </h1>
         {code ? (
           <p
             aria-label={`Code ${code.split("").join(" ")}`}
-            className="-my-4 text-[7rem] leading-none font-semibold tracking-tight whitespace-pre tabular-nums"
+            className="-my-4 text-[7rem] leading-none font-normal tracking-tight whitespace-pre tabular-nums"
           >
             {groupedCode(code)}
           </p>

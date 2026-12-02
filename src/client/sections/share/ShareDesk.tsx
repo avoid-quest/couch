@@ -53,7 +53,7 @@ export function ShareTargets({
   return (
     <>
       <div className="flex h-10 shrink-0 items-center justify-between text-meta">
-        <span className="font-semibold text-muted-foreground">Where it plays</span>
+        <span className="font-medium text-muted-foreground">Where it plays</span>
         <span className="text-subtle-foreground">
           {receiving} of {rows.length + receiving + 1} devices
         </span>
@@ -268,7 +268,7 @@ export function LiveListeners({
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+          className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-medium text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
         >
           Who listens
         </button>

@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useItemLight, useRoomLead } from "@/components/AmbientLight";
 import { SaveToggle } from "@/components/DetailHeader";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -130,7 +129,7 @@ export function ContinueSection({ items, loading, resume, resumable, menu, note 
 export function LeadSkeleton() {
   return (
     <div aria-hidden="true" className="grid max-w-[30rem] gap-3 tv:max-w-[20rem]">
-      <Skeleton className="aspect-video w-full rounded-md" />
+      <Skeleton className="aspect-video w-full rounded-sm" />
       <Skeleton className="h-6 w-4/5" />
       <Skeleton className="h-control w-48" />
     </div>
@@ -168,9 +167,6 @@ function Lead({
     ...menu.filter((action) => tv || action.pressed === undefined),
     ...related,
   ]);
-  const light = useItemLight(item.thumbnail);
-  // With nothing playing, the lead lights the room a little (RoomLight.tsx).
-  useRoomLead(item.thumbnail);
   const level = useLevel(item.url);
   const caption = mediaCaption(item);
   const meta = metaLine(caption.lead ?? programme(item), left(item));
@@ -191,13 +187,7 @@ function Lead({
           "@3xl:grid-cols-[minmax(0,min(56%,30rem))_minmax(0,1fr)] @3xl:grid-rows-[auto_auto_auto_1fr] @3xl:gap-x-8 tv:grid-cols-[minmax(0,min(56%,20rem))_minmax(0,1fr)] tv:gap-x-6",
       )}
     >
-      <div
-        data-tile
-        {...options.item}
-        onPointerEnter={light.onPointerEnter}
-        onFocus={light.onFocus}
-        className={cn("relative flex min-w-0", sub)}
-      >
+      <div data-tile {...options.item} className={cn("relative flex min-w-0", sub)}>
         <Button
           variant="ghost"
           data-media-tile
@@ -217,7 +207,7 @@ function Lead({
             data-tile-art
             data-own={historyShape(item)}
             className={cn(
-              "relative block aspect-video w-full overflow-hidden rounded-md bg-black",
+              "relative block aspect-video w-full overflow-hidden rounded-sm bg-black",
               beside && "@3xl:row-span-4 @3xl:self-start",
             )}
           >
@@ -239,7 +229,7 @@ function Lead({
             <ArtLevel level={level} className="size-10 text-lg" />
           </span>
           <span className={cn("grid content-start gap-1", beside && "@3xl:col-start-2")}>
-            <span className="font-heading text-title font-semibold text-balance wrap-anywhere">
+            <span className="text-title font-medium text-balance wrap-anywhere">
               {caption.title}
             </span>
             {meta && (

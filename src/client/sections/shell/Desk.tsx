@@ -202,9 +202,9 @@ export function WhereList({
   );
   const handle = fixed ? (
     <div className="flex h-10 shrink-0 items-center gap-1 text-meta">
-      <span className="min-w-0 flex-1 font-semibold text-muted-foreground">{heading}</span>
+      <span className="min-w-0 flex-1 font-medium text-muted-foreground">{heading}</span>
       {find}
-      <span className="text-subtle-foreground">{devices}</span>
+      <span className="text-subtle-foreground tabular-nums">{devices}</span>
     </div>
   ) : (
     <div className="-mx-2 flex h-10 shrink-0 items-center gap-1 text-meta">
@@ -212,7 +212,7 @@ export function WhereList({
         type="button"
         aria-expanded={open}
         onClick={fold}
-        className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-semibold text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+        className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left font-medium text-muted-foreground outline-none hover:bg-(--fill) hover:text-foreground"
       >
         {heading}
       </button>
@@ -223,7 +223,7 @@ export function WhereList({
         aria-label={open ? "Show fewer devices" : "Show all devices"}
         title={open ? "Show fewer devices" : "Show all devices"}
         onClick={fold}
-        className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-subtle-foreground outline-none hover:bg-(--fill) hover:text-foreground"
+        className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-subtle-foreground tabular-nums outline-none hover:bg-(--fill) hover:text-foreground"
       >
         {devices}
         {open ? (

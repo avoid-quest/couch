@@ -29,7 +29,6 @@ import {
   ListShelf,
   RoomHead,
   RoomLead,
-  RoomLight,
   RoomTile,
   useInstalments,
   useListHits,
@@ -90,7 +89,6 @@ export function RaiPlayRoom({
   const here = url ? { title, url } : undefined;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <RoomLight thumbnail={room?.lead?.items[0]?.thumbnail ?? shelves[0]?.items[0]?.thumbnail} />
       <div className="grid gap-4">
         <RoomHead
           title={title}
@@ -172,7 +170,6 @@ export function AToZRoom({
   useFirstVerb(rail, letters.length > 0, url);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <RoomLight thumbnail={items[0]?.thumbnail} />
       <RoomHead
         title={title}
         provider="raiplay"
@@ -193,7 +190,7 @@ export function AToZRoom({
                 size="sm"
                 // The rail starts on its first letter that holds something.
                 data-page-first={letter === filled[0]?.letter || undefined}
-                className="min-w-9 px-2 text-body font-semibold"
+                className="min-w-9 px-2 text-body font-medium"
                 disabled={!count}
                 aria-label={`${letter}, ${count}`}
                 onClick={() => {
@@ -221,7 +218,7 @@ export function AToZRoom({
           aria-label={group.letter}
           className="grid scroll-mt-[calc(var(--top-bar,4rem)+1rem)] grid-cols-[minmax(0,1fr)] gap-4 border-t pt-5 md:grid-cols-[3.5rem_minmax(0,1fr)]"
         >
-          <h2 className="text-page font-semibold">{group.letter}</h2>
+          <h2 className="text-page font-normal">{group.letter}</h2>
           <ul
             data-nav-row
             className="grid grid-cols-[repeat(auto-fill,minmax(min(12rem,40vw),1fr))] gap-x-4 gap-y-6"
@@ -288,7 +285,6 @@ export function TwitchRoom({ onNow }: { onNow?: ProviderItem[] }) {
   const top = categories.data?.items.slice(0, 3) ?? [];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <RoomLight thumbnail={lead?.thumbnail} />
       <div className="grid gap-4">
         <RoomHead title="Twitch" provider="twitch" />
         <DoorLine
@@ -395,7 +391,6 @@ export function CatalogueRoomHead({ provider, doors }: { provider: ProviderId; d
   const name = providerNames[provider];
   return (
     <div className="grid gap-4">
-      <RoomLight />
       <RoomHead title={name} provider={provider} />
       <DoorLine label={`${name} lists`} doors={doors} />
     </div>
@@ -465,7 +460,6 @@ export function KindRoom({ kind }: { kind: keyof typeof kindRooms }) {
       aria-label={room.title}
       className="grid grid-cols-[minmax(0,1fr)] gap-6"
     >
-      <RoomLight thumbnail={sections[0]?.page?.room?.shelves[0]?.items[0]?.thumbnail} />
       <div className="grid gap-4">
         <RoomHead title={room.title} />
         <DoorLine

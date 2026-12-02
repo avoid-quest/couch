@@ -8,7 +8,6 @@ import { usePlayOn } from "./PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { isTvPresentation } from "@/session/presentation";
 import { ArtLevel, Level, useLevel } from "./Level";
-import { useItemLight } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
 
 /** A divided list of MediaRow items. */
@@ -92,9 +91,6 @@ export function MediaRow({
 }: Props) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const light = useItemLight(
-    (item) => item.querySelector<HTMLImageElement>("[data-row-art] img")?.currentSrc || undefined,
-  );
   const { on } = usePlayOn();
   const shape = frame ?? (compact ? "square" : "video");
   const label =
@@ -127,7 +123,6 @@ export function MediaRow({
       )}
     </>
   );
-  // A pointer over the row lights its artwork, as a tile's (index.css); nothing tints the row.
   return (
     <Item
       asChild
@@ -152,13 +147,7 @@ export function MediaRow({
         className,
       )}
     >
-      <li
-        data-nav-row
-        {...props}
-        {...options.item}
-        onPointerEnter={light.onPointerEnter}
-        onFocus={light.onFocus}
-      >
+      <li data-nav-row {...props} {...options.item}>
         {/* The artwork is a larger pointer target for the main verb, as the now-playing bar's is. */}
         {/* A tracklist's playing track shows the level in place of its number. */}
         {number != null && (

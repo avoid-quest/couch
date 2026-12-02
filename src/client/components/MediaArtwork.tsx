@@ -124,13 +124,13 @@ export function MediaArtwork({
         ) : (
           <>
             {!named && (
-              <span className="mt-auto m-[7cqi] line-clamp-4 h-fit text-[max(.75rem,12cqi)] leading-[.98] font-semibold tracking-[-.03em] text-balance break-words @max-[5rem]:hidden in-[.rounded-full]:hidden">
+              <span className="mt-auto m-[7cqi] line-clamp-4 h-fit text-[max(.75rem,12cqi)] leading-[.98] font-medium tracking-[-.03em] text-balance break-words @max-[5rem]:hidden in-[.rounded-full]:hidden">
                 {title.replace(/([/?&])/g, "$1\u200b")}
               </span>
             )}
             <span
               className={cn(
-                "m-auto hidden leading-none font-semibold @max-[5rem]:block in-[.rounded-full]:block",
+                "m-auto hidden leading-none font-normal @max-[5rem]:block in-[.rounded-full]:block",
                 named ? "block text-[min(45cqi,6rem)] text-white/70" : "text-[45cqi]",
               )}
             >

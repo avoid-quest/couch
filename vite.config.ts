@@ -20,11 +20,10 @@ const buildInfo = (() => {
     return JSON.stringify({ version: "0.0.0-dev", revision: null, dataFormat: 1, packaged: false });
   }
 })();
-// index.html preloads the latin Inter Tight and Mona Sans so the first paint is in them. The build resolves those paths to
-// the assets the stylesheet uses; the dev server serves them where the stylesheet asks, under /@fs/.
+// index.html preloads the latin Host Grotesk so the first paint is in it. The build resolves that path to the asset the
+// stylesheet uses; the dev server serves it where the stylesheet asks, under /@fs/.
 const fonts = [
-  "node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
-  "node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2",
+  "node_modules/@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2",
 ];
 export default defineConfig(({ command }) => ({
   clearScreen: false,

@@ -92,7 +92,7 @@ export function MediaTilesSkeleton({
   );
 }
 
-/** A Details page's Stage while it loads: the dark room with the copy's bars at the bottom left, no picture yet. */
+/** A Details page's Stage while it loads: the black page with the copy's bars at the bottom left, no picture yet. */
 export function DetailSkeleton({ trail }: { shape?: ArtShape; trail?: ReactNode }) {
   return (
     <div

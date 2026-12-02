@@ -38,7 +38,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
           side="bottom"
           aria-describedby={undefined}
           showCloseButton={false}
-          className="now-playing lit-panel max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="now-playing bg-tone max-h-[calc(100dvh-2.75rem)] gap-0 overflow-hidden px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <SheetHandle />
           <SheetTitle className="sr-only">Choose where it plays</SheetTitle>
@@ -50,7 +50,7 @@ export function ChooseLayer({ side, phone }: { side: PlayerSide; phone: boolean 
   // cancels it. Its keys take the focus as it opens, and `from` takes it back as it closes (closeChoose).
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && closeChoose()}>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-[rgb(8_6_10/55%)]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/60" />
       <DialogPrimitive.Content
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => event.preventDefault()}
@@ -152,7 +152,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
           ratio={request.audioOnly ? 1 : 16 / 9}
         />
         <span className="grid min-w-0 gap-0.5">
-          <b className="line-clamp-2 font-heading text-[1.0625rem] leading-[1.375rem] font-semibold">
+          <b className="line-clamp-2 text-[1.0625rem] leading-[1.375rem] font-medium">
             {request.title}
           </b>
           {request.detail && (
@@ -164,11 +164,11 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
         aria-label="Choose where it plays"
         className={cn(
           "flex min-h-0 flex-col",
-          phone ? "mt-2" : "desk lit-panel mt-3 px-3.5 pt-1.5 pb-2",
+          phone ? "mt-2" : "desk mt-3 rounded-lg bg-tone px-3.5 pt-1.5 pb-2 shadow-float",
         )}
       >
         <div className="flex h-10 shrink-0 items-center justify-between pl-0.5">
-          <b className="font-heading text-[1.0625rem] font-semibold">Choose where it plays</b>
+          <b className="text-[1.0625rem] font-medium">Choose where it plays</b>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -212,7 +212,7 @@ function Choose({ request, phone = false }: { request: ChooseRequest; phone?: bo
                 .filter(Boolean)
                 .join(" ")}
             </span>
-            <b className="font-semibold text-foreground">{lead}</b>
+            <b className="font-medium text-foreground">{lead}</b>
           </p>
           <div data-nav-row className="flex items-center gap-2 py-1.5">
             <Button
@@ -252,7 +252,7 @@ function ItemPicture({
     <span
       ref={measure}
       style={{ aspectRatio: Math.min(Math.max(ratio, 2 / 3), 16 / 9) }}
-      className="block h-18 shrink-0 overflow-hidden rounded-sm shadow-[0_0.75rem_1.5rem_-0.75rem_rgb(0_0_0/80%)]"
+      className="block h-18 shrink-0 overflow-hidden rounded-sm"
     >
       <MediaArtwork
         bare={!!thumbnail && shown === undefined}

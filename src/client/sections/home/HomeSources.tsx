@@ -287,7 +287,7 @@ function SharedSourceRow({
         variant={
           hit.primary.label === "Open" || hit.primary.label === "Leave" ? "secondary" : "default"
         }
-        className="shrink-0 rounded-lg px-4"
+        className="shrink-0 rounded-md px-4"
         aria-label={
           hit.primary.label === "Play"
             ? on(`Play ${hit.title}`)
@@ -509,7 +509,7 @@ export const doorClass =
 export function DoorBody({ label, meta }: { label: string; meta: string }) {
   return (
     <>
-      <span className="truncate font-display text-body font-semibold">{label}</span>
+      <span className="truncate text-body font-medium">{label}</span>
       <span
         title={meta}
         className="line-clamp-2 text-meta font-normal break-words text-subtle-foreground"

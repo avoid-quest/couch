@@ -3,6 +3,7 @@ import { reactErrorOptions } from "./sentry";
 import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
+import { LucideProvider } from "lucide-react";
 import { NativeModeGate } from "@/sections/shell/PlaybackDevice";
 import { SessionGate, useSessionGate } from "./session/session-context";
 import { registerAppShellWorker } from "./register-sw";
@@ -29,14 +30,17 @@ function SessionRouter() {
 
 createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
-    <NativeModeGate>
-      <SessionGate
-        upNext={(targetDeviceId) =>
-          void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
-        }
-      >
-        <SessionRouter />
-      </SessionGate>
-    </NativeModeGate>
+    {/* Every icon is drawn at one stroke, 1.5 (docs/design.md, Icons). */}
+    <LucideProvider strokeWidth={1.5}>
+      <NativeModeGate>
+        <SessionGate
+          upNext={(targetDeviceId) =>
+            void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
+          }
+        >
+          <SessionRouter />
+        </SessionGate>
+      </NativeModeGate>
+    </LucideProvider>
   </StrictMode>,
 );

@@ -103,7 +103,7 @@ export function ShareButton({
   const button = (
     <Button
       data-tv-local-only
-      variant="secondary"
+      variant={header ? "ghost" : "secondary"}
       className={className}
       aria-label="Share screen or sound"
       title="Share screen or sound"
@@ -450,7 +450,7 @@ function ShareForm({
     >
       <div className="grid gap-4 px-4 pt-3 pb-4 max-sm:px-(--gutter)">
         <div className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate font-display text-heading">{title}</p>
+          <p className="min-w-0 flex-1 truncate text-heading">{title}</p>
           <Button
             type="button"
             variant="ghost"
@@ -468,7 +468,7 @@ function ShareForm({
             type="single"
             aria-label="What to share"
             spacing={0}
-            className="w-fit max-w-full flex-wrap gap-0 rounded-lg bg-secondary p-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
+            className="w-fit max-w-full flex-wrap gap-0 rounded-md bg-secondary p-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
             value={picked.id}
             disabled={pending || listing}
             onValueChange={(value) => {

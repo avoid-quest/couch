@@ -36,7 +36,7 @@ function Slider({
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative grow overflow-hidden rounded-full bg-muted data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
+        className="relative grow overflow-hidden rounded-full bg-foreground/22 data-horizontal:h-0.5 data-horizontal:w-full data-vertical:h-full data-vertical:w-0.5"
       >
         {buffered != null && (
           <div
@@ -59,7 +59,7 @@ function Slider({
           aria-label={_values.length > 1 && ariaLabel ? `${ariaLabel} ${index + 1}` : ariaLabel}
           aria-labelledby={ariaLabelledBy}
           aria-valuetext={ariaValueText}
-          className="relative block size-3 shrink-0 rounded-full border border-ring bg-foreground ring-ring/30 transition-[color,box-shadow,scale] select-none after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 motion-reduce:transition-none focus-visible:ring-2 focus-visible:outline-hidden active:ring-2 disabled:pointer-events-none disabled:opacity-50"
+          className="relative block size-3 shrink-0 rounded-full bg-foreground ring-ring/30 transition-[color,box-shadow,scale] select-none after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 motion-reduce:transition-none focus-visible:ring-2 focus-visible:outline-hidden active:ring-2 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

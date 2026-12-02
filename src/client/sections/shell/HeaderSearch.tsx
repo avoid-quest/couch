@@ -345,11 +345,11 @@ export function HeaderSearch({ className }: { className?: string }) {
           row is the one white thing, so the field takes a white edge. */}
         <InputGroup
           className={cn(
-            "h-field rounded-lg border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            "h-field rounded-md border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             // The field's own edge wins over InputGroup's focus-visible ring colour, so a keyboard's focus is soft too.
             open
               ? "border-foreground has-[[data-slot=input-group-control]:focus-visible]:border-foreground"
-              : "has-[input:focus]:border-foreground/40 has-[[data-slot=input-group-control]:focus-visible]:border-foreground/40 tv:has-[input:focus]:border-foreground tv:has-[[data-slot=input-group-control]:focus-visible]:border-foreground tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
+              : "has-[input:focus]:border-input has-[[data-slot=input-group-control]:focus-visible]:border-input tv:has-[input:focus]:border-foreground tv:has-[[data-slot=input-group-control]:focus-visible]:border-foreground tv:has-[input:focus]:bg-foreground tv:has-[input:focus]:text-background tv:has-[input:focus]:duration-0",
           )}
         >
           <InputGroupAddon
@@ -421,7 +421,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             maxLength={4096}
             autoComplete="off"
             className={cn(
-              "h-full min-w-16 text-title md:text-title caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
+              "h-full min-w-16 text-body md:text-body caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
               !open && "tv:group-has-[input:focus]/input-group:placeholder:text-background/65",
             )}
             value={value}
@@ -568,7 +568,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                 event.currentTarget.setAttribute("data-pointer", "");
               }
             }}
-            className="absolute top-full right-0 left-[min(0px,calc(100%-28rem))] z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-2 backdrop-blur-[24px] backdrop-saturate-[1.3] **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+            className="absolute top-full right-0 left-[min(0px,calc(100%-28rem))] z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] rounded-lg bg-popover p-2 shadow-float **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
           >
             {!link && (
               <ScopeChips

@@ -250,12 +250,12 @@ export function ShelfHeading({
   const details = useDetailNavigation();
   return (
     <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 className="min-w-0 text-heading font-semibold">
+      <h2 className="min-w-0 text-heading font-medium">
         {href ? (
           <Button
             asChild
             variant="ghost"
-            className="group/heading -ml-3.5 h-auto min-h-11 gap-1 text-left text-heading font-semibold whitespace-normal text-foreground"
+            className="group/heading -ml-3.5 h-auto min-h-11 gap-1 text-left text-heading font-medium whitespace-normal text-foreground"
           >
             {/* An id restores focus here when Back returns from what it opened. */}
             <a

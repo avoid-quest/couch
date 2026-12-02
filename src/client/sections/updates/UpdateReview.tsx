@@ -250,7 +250,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       <div
         ref={actions}
         data-nav-footer
-        className="sticky bottom-[var(--bottom-bar,0px)] in-[.electron]:bottom-0 room-ground z-10 -mt-3 space-y-3 py-3"
+        className="sticky bottom-[var(--bottom-bar,0px)] in-[.electron]:bottom-0 bg-background z-10 -mt-3 space-y-3 py-3"
       >
         {error && (
           <Alert variant="destructive">
