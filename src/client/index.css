@@ -1247,10 +1247,10 @@ html:has([data-slot="popover-content"]) .player-next-up {
   align-items: stretch;
   gap: 1rem;
   height: 100%;
-  --title-short: 1.625rem;
-  --title-medium: 1.5rem;
-  --title-long: 1.375rem;
-  --title-xlong: 1.25rem;
+  --title-short: 1.75rem;
+  --title-medium: 1.625rem;
+  --title-long: 1.5rem;
+  --title-xlong: 1.375rem;
 }
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art > :not(svg),
 .player-page[data-stacked]:not([data-info], [data-queue-open]) .player-art img {
@@ -1268,6 +1268,11 @@ html:has([data-slot="popover-content"]) .player-next-up {
   padding-bottom: 1.5rem;
   --fill: var(--secondary);
   --fill-2: var(--fill-hover);
+}
+/* Under a phone's smaller title, where it comes from reads at body size. */
+.player-page[data-stacked] [data-player-audio-copy] [data-media-context] {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
 }
 .player-timeline:has([role="slider"]) {
   grid-template-columns: auto minmax(0, 1fr) auto;

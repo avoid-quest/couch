@@ -164,9 +164,9 @@ export function PlaceRows({
   const places = placesOf(state, item);
   const content = (place: Place) => (
     <span className="flex w-full min-w-0 items-center justify-between gap-4">
-      <span className="min-w-0 truncate">{place.label}</span>
+      <span className="min-w-0 truncate font-medium">{place.label}</span>
       {place.note && (
-        <span className="flex max-w-1/2 min-w-0 items-center gap-1.5 text-meta text-subtle-foreground in-data-highlighted:text-inherit">
+        <span className="flex max-w-1/2 min-w-0 items-center gap-1.5 text-meta text-muted-foreground in-data-highlighted:text-inherit">
           {place.note}
         </span>
       )}
