@@ -163,6 +163,7 @@ function RadioResults(props: Props) {
           host: programme?.artist,
           group: station.groupTitle,
           next: next && { start: next.start, title: next.title },
+          logo: !programme?.artworkUrl || programme.artworkUrl === station.logoUrl,
         },
         title: station.name,
         meta: [

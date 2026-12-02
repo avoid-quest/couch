@@ -118,14 +118,14 @@ export function Shelf({
       {/* It scrolls by wheel, trackpad, scrollbar or focus, out to the window's edges, so a long shelf runs off the right
         of the screen rather than stopping at the gutter; every scroll comes to rest with a tile's edge at the gutter. Its
         padding holds a focused tile's ring clear of the clip. The TV, which moves
-        by focus, hides the scrollbar. */}
+        by focus, hides the scrollbar. It is its tiles' container, so a very wide picture comes down to its window. */}
       <ol
         ref={row}
         id={id}
         data-nav-row
         data-shelf-row
         aria-label={label}
-        className="-mx-(--gutter) -my-3 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-3 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
+        className="@container -mx-(--gutter) -my-3 flex snap-x snap-mandatory scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-3 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] *:snap-start tv:[scrollbar-width:none]"
       >
         {children}
       </ol>

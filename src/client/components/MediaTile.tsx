@@ -8,7 +8,7 @@ import { shapeRatio } from "./Stage";
 import { artAspect, artShape, fillsFrame, type ArtShape } from "@/art-shape";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { Level, useLevel } from "./Level";
-import { useArtwork } from "./AmbientLight";
+import { useLogoPlate } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
 
 // A channel keeps its circle in a frame of another shape: as large as the frame's shorter side, centred.
@@ -88,7 +88,7 @@ export function MediaTile({
 } & Omit<ComponentProps<typeof Button>, "title" | "children" | "asChild" | "onClick">) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const mark = useArtwork(logo ? thumbnail : undefined);
+  const plate = useLogoPlate(thumbnail, logo);
   // A plate and a circle are square; any other picture is as wide as its own proportions, read once it loads.
   const square = logo || own === "round";
   const [artRef, measured] = useArtRatio(square || framed ? undefined : thumbnail, shapeRatio[own]);
@@ -102,11 +102,17 @@ export function MediaTile({
           "relative block h-(--tile-art) overflow-hidden rounded-md bg-background has-[img:not([data-loaded])]:bg-muted",
           framed
             ? cn(artAspect[shape], tileWidth[shape], !fillsFrame(own, shape) && "rounded-none")
-            : "w-[min(calc(100vw-2*var(--gutter)),calc(var(--tile-art)*var(--tile-ratio)))]",
-          !framed && own === "round" && "rounded-full",
+            : cn(
+                "self-end",
+                // Never wider than the strip's window: a very wide picture comes down whole, rather than running off it.
+                "h-[min(var(--art),calc(var(--strip-room)/var(--tile-ratio)))] w-[min(var(--strip-room),calc(var(--art)*var(--tile-ratio)))]",
+                // A channel's circle stands no taller than the strip, on the captions' line, among taller posters.
+                own === "round"
+                  ? "rounded-full [--art:min(var(--tile-art),var(--strip))]"
+                  : "[--art:var(--tile-art)]",
+              ),
           framed && own === "round" && shape !== "round" && "flex items-center",
-          logo && mark?.clear !== false && "bg-neutral-500 [&>img]:bg-transparent",
-          logo && "[&>img]:p-[14%]",
+          plate,
           dim && "[&>.media-artwork]:brightness-50 [&>.media-artwork]:grayscale",
         )}
       >
@@ -135,13 +141,15 @@ export function MediaTile({
           </span>
         )}
       </span>
-      {/* The name on one line, room left at its end for the "…", then the meta line, as wide as the picture. */}
+      {/* The name on up to two lines, room left at the first's end for the "…", then the meta line, as wide as the
+        picture or, under a narrow one, a square's width. */}
       <span data-tile-caption className="grid w-0 min-w-full content-start gap-caption">
-        <span className="flex min-w-0 items-center gap-2 pe-6 tv:pe-0 touch:pe-8">
-          {level === "moving" && <Level moving className="shrink-0 text-caption" />}
-          <span title={title} className="min-w-0 truncate text-body font-medium">
-            {title}
-          </span>
+        <span
+          title={title}
+          className="line-clamp-2 min-w-0 pe-6 text-body font-medium break-words tv:pe-0 touch:pe-8"
+        >
+          {level === "moving" && <Level moving className="me-2 text-caption" />}
+          {title}
         </span>
         {meta && (
           <span
@@ -162,7 +170,11 @@ export function MediaTile({
       style={{ "--tile-ratio": square ? 1 : measured } as CSSProperties}
       {...options.item}
       className={cn(
-        "relative grid w-fit grid-rows-[auto_auto] gap-y-2.5",
+        "relative grid w-fit gap-y-2.5",
+        // In a strip every picture stands on one line, its caption under it, whatever its own height.
+        framed
+          ? "grid-rows-[auto_auto]"
+          : "grid-rows-[var(--tile-art)_auto] [--strip-room:calc(100cqw-2*var(--gutter))]",
         tileHeight[shape],
         options.item.className,
         className,
@@ -174,7 +186,11 @@ export function MediaTile({
         {...options.target}
         asChild={!!href && !disabled}
         disabled={disabled}
-        className="peer col-start-1 row-span-2 row-start-1 grid h-auto w-min grid-rows-subgrid items-stretch justify-start gap-2.5 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent disabled:opacity-50"
+        className={cn(
+          "peer col-start-1 row-span-2 row-start-1 grid h-auto w-min grid-rows-subgrid items-stretch justify-start gap-2.5 rounded-none border-0 p-0 text-left font-normal whitespace-normal text-foreground hover:bg-transparent active:bg-transparent disabled:opacity-50",
+          // A narrow picture (a portrait, a circle) leaves its name a square's width, so it isn't cut to a word.
+          !framed && "min-w-(--strip)",
+        )}
         {...props}
         onClick={(event) => {
           if (href && onClick) {

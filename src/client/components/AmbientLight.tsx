@@ -25,6 +25,44 @@ export function useArtwork(src: string | undefined) {
   return art;
 }
 
+// Logos this page couldn't read (an SVG, which Core doesn't fetch), so their plate is chosen at once the next time.
+const unread = new Set<string>();
+
+/**
+ * A logo's square plate (docs/design.md, Show the whole picture), as the classes of the frame its image fills: a logo
+ * drawn on nothing stands on Raise when it is light (or while it is read) and on ink when it is dark or can't be read
+ * (most logos made for the web are dark on white), never a grey of its own; a logo with its own ground stands on black.
+ * Either way it keeps a margin of 14% inside the square.
+ */
+export function useLogoPlate(src: string | undefined, logo: boolean) {
+  const credentials = useContext(SessionGateContext)?.credentials;
+  const target = logo && src && /^(https?|blob):/.test(src) ? src : undefined;
+  const [read, setRead] = useState<{ src: string; art: Art | null }>();
+  useEffect(() => {
+    if (!target || cachedArt(target)) return;
+    let live = true;
+    void readArt(target, credentials).then((art) => {
+      if (art) unread.delete(target);
+      else unread.add(target);
+      if (live) setRead({ src: target, art });
+    });
+    return () => {
+      live = false;
+    };
+  }, [target]);
+  if (!logo) return undefined;
+  const art = target
+    ? (cachedArt(target) ?? (read?.src === target ? read.art : undefined))
+    : undefined;
+  const ground =
+    art?.clear === false
+      ? "bg-background"
+      : art?.light || (art === undefined && !(target && unread.has(target)))
+        ? "bg-popover"
+        : "bg-foreground";
+  return `[&_img]:bg-transparent [&_img]:p-[14%] ${ground}`;
+}
+
 /** How lit the page is (docs/design.md, the wash): `lit` while something plays, `low` while paused or after it, none before anything has played here. */
 type Wash = "lit" | "low" | undefined;
 

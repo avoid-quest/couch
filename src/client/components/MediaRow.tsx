@@ -9,6 +9,7 @@ import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { isTvPresentation } from "@/session/presentation";
 import { ArtLevel, Level, useLevel } from "./Level";
 import { useRelatedMenu, type Related } from "./MediaContext";
+import { useLogoPlate } from "./AmbientLight";
 
 /** A divided list of MediaRow items. */
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
@@ -40,6 +41,8 @@ type Props = {
   own?: ArtShape;
   /** Logos keep their margins: contain them whatever the frame. */
   artFit?: "cover" | "contain";
+  /** The art's address when it is a logo (a station's): it stands on its plate, as a tile's does (useLogoPlate). */
+  logo?: string;
   title: string;
   meta?: ReactNode;
   /** Where it leads (its source, creator, series, station), as "Go to …" verbs at the end of its menu. */
@@ -74,6 +77,7 @@ export function MediaRow({
   shape: frame,
   own,
   artFit = "cover",
+  logo,
   title,
   meta,
   related,
@@ -91,6 +95,7 @@ export function MediaRow({
 }: Props) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
+  const plate = useLogoPlate(logo, !!logo);
   const { on } = usePlayOn();
   const shape = frame ?? (compact ? "square" : "video");
   const label =
@@ -177,6 +182,7 @@ export function MediaRow({
               own === "round" &&
                 shape !== "round" &&
                 "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-full [&_img]:object-cover",
+              plate,
             )}
           >
             {art}

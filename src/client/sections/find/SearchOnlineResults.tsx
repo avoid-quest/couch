@@ -65,6 +65,8 @@ export type SearchHit = {
     host?: string;
     group?: string;
     next?: { start: number; title: string };
+    /** Its picture is the station's logo, not a show's. */
+    logo?: boolean;
   };
   context?: MediaCollection;
   creator?: CollectionLink;

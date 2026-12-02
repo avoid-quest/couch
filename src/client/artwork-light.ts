@@ -6,8 +6,11 @@ import { apiFetch, type ApiCredentials } from "./api/client";
  * artwork it can't read gives the neutral tone, and the picture on screen is never touched.
  */
 export type Rgb = readonly [number, number, number];
-/** What a read learns of a picture: its tone (a CSS colour), and whether its edges are see-through (a logo). */
-export type Art = { tone: string; clear: boolean };
+/**
+ * What a read learns of a picture: its tone (a CSS colour), whether its edges are see-through (a logo), and whether what
+ * it draws is light (a logo's ink, so its plate can be dark, or ink under a dark one).
+ */
+export type Art = { tone: string; clear: boolean; light: boolean };
 
 /** The tone without a picture, or of a picture with no colour to speak of. */
 export const neutralTone = "#1c1c1b";
@@ -146,6 +149,21 @@ function clearEdges(pixels: ArrayLike<number>, side = 16) {
   return clear > edge / 2;
 }
 
+/**
+ * Whether what a picture draws is light: the mean luminance of its pixels, each by how much of it is there (a thin line
+ * drawn at 16×16 is mostly see-through, its colour still its own).
+ */
+function drawsLight(pixels: ArrayLike<number>) {
+  let weight = 0,
+    total = 0;
+  for (let index = 0; index + 3 < pixels.length; index += 4) {
+    const alpha = pixels[index + 3]! / 255;
+    weight += alpha;
+    total += alpha * luminance([pixels[index]!, pixels[index + 1]!, pixels[index + 2]!]);
+  }
+  return weight > 0 && total / weight > 0.3;
+}
+
 const size = 16;
 const cache = new Map<string, Art>();
 /** What was already read of a picture, if it was. */
@@ -181,7 +199,11 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         context.drawImage(bitmap, 0, 0, size, size);
         const pixels = context.getImageData(0, 0, size, size).data,
           colour = dominant(pixels);
-        return { tone: colour ? toneOf(colour) : neutralTone, clear: clearEdges(pixels, size) };
+        return {
+          tone: colour ? toneOf(colour) : neutralTone,
+          clear: clearEdges(pixels, size),
+          light: drawsLight(pixels),
+        };
       } finally {
         bitmap.close();
       }

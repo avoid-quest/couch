@@ -203,6 +203,7 @@ export function SavedFavorites({
         key={key(favorite)}
         source={favorite.kind === "provider" ? favorite.item.url : stationSources(favorite.item)}
         artFit="contain"
+        logo={favorite.kind === "provider" ? undefined : favorite.item.logoUrl}
         shape={shape}
         own={shapeOf(favorite)}
         art={

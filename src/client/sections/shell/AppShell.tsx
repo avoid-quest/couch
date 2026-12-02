@@ -76,7 +76,7 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { failed } from "@/toasts";
 import { deviceName, offline, TRY_AGAIN } from "@/copy";
-import { PlayerTone, ShellContext } from "./shell-context";
+import { PlayerTone, ShellContext, SidePlayerShown } from "./shell-context";
 import { useShellLight } from "@/components/AmbientLight";
 import { useStationShow } from "@/sections/home/on-air";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
@@ -906,7 +906,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                 {nowPlayingView}
               </div>
             )}
-            <AppPage inert={shareFull}>
+            <AppPage inert={shareFull} sidePlayer={sidePlayer}>
               {!paired ? (
                 <PairingPage status={<ConnectionStatus />} />
               ) : (
@@ -989,8 +989,13 @@ const subscribePhoneLayout = (onChange: () => void) => {
 };
 const isPhoneLayout = () => window.matchMedia(phoneLayout).matches;
 
-function AppPage({ children, inert }: PropsWithChildren<{ inert: boolean }>) {
+function AppPage({
+  children: page,
+  inert,
+  sidePlayer,
+}: PropsWithChildren<{ inert: boolean; sidePlayer: boolean }>) {
   const { nativeHost, tvPresentation } = useSessionGate();
+  const children = <SidePlayerShown value={sidePlayer}>{page}</SidePlayerShown>;
   const props = {
     className: "app-page flex min-w-0 flex-1 flex-col",
     "data-scroll-restoration-id": "app-page",

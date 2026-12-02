@@ -3,13 +3,12 @@ import { Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Contained artwork. Without any, the frame is a cover set in type: a deep tone of its own, hashed from the title (so
- * a shelf of missing artwork isn't a row of grey squares, and an item keeps its tone everywhere), with the title large
- * at its bottom left, sized to the frame (a container query), so it keeps the shelf's rhythm and reads as the item's
- * own cover. The tone is dark enough (OKLCH lightness .3) that white ink over it keeps 7:1. A frame too
- * small for words (a row's or the bar's thumbnail) holds the title's first letter instead, and a collection a folder. An
- * address breaks after its slashes rather than inside a word. A `bare` picture (the Stage's, beside a title already set
- * large) has no cover: without artwork it is nothing.
+ * Contained artwork. Without any, the frame is a cover set in type on Raise, the one neutral fill (colour belongs to
+ * what plays, never to a missing picture), with the title large in ink at its bottom left, sized to the frame (a
+ * container query), so it keeps the shelf's rhythm and reads as the item's own cover. A frame too small for words (a
+ * row's or the bar's thumbnail), or one whose title is set under it already, holds the title's first letter in quiet
+ * ink instead, and a collection a folder. An address breaks after its slashes rather than inside a word. A `bare`
+ * picture (the Stage's, beside a title already set large) has no cover: without artwork it is nothing.
  * Its fill and ink are set by value, not by .bg-muted or .text-muted-foreground, which a focused control changes for its
  * inverted ground (index.css) while artwork keeps its own, and on an inner layer so a caller's ground for the picture
  * doesn't cover it.
@@ -19,13 +18,6 @@ const shown = new Map<string, number | undefined>();
 // Artwork may fail just because the network isn't up yet (a TV that starts before it), so a failed picture is tried
 // again after these pauses: about a minute in all, then its cover stays, so a picture that is really gone isn't refetched.
 const retryDelays = [5_000, 15_000, 45_000];
-/** The cover's hue, from its title. */
-const hue = (title: string) => {
-  let hash = 7;
-  for (const char of title) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
-  return hash % 360;
-};
-
 export function MediaArtwork({
   thumbnail,
   title,
@@ -116,11 +108,14 @@ export function MediaArtwork({
       aria-hidden="true"
     >
       <span
-        className="absolute inset-0 flex text-white"
-        style={{ background: `oklch(.3 .05 ${hue(title)})` }}
+        className="absolute inset-0 flex"
+        style={{ background: "var(--popover)", color: "var(--foreground)" }}
       >
         {collection ? (
-          <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
+          <Folder
+            className="m-auto size-[max(1rem,20cqi)]"
+            style={{ color: "var(--muted-foreground)" }}
+          />
         ) : (
           <>
             {!named && (
@@ -131,8 +126,9 @@ export function MediaArtwork({
             <span
               className={cn(
                 "m-auto hidden leading-none font-normal @max-[5rem]:block in-[.rounded-full]:block",
-                named ? "block text-[min(45cqi,6rem)] text-white/70" : "text-[45cqi]",
+                named ? "block text-[min(45cqi,6rem)]" : "text-[45cqi]",
               )}
+              style={named ? { color: "var(--muted-foreground)" } : undefined}
             >
               {title.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()}
             </span>
