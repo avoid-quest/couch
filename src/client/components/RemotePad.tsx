@@ -15,18 +15,18 @@ import { startHold } from "@/hold";
 
 // Each arrow is a quarter of the ring, so a press anywhere on it counts, as on a remote's clickpad. It sits in its
 // half of the ring, so its centre is its own, clipped to the quarter, with a mask that leaves a gap around OK
-// (radius 22% of the ring's) so a focused quarter stays apart from it.
+// (radius a quarter of the ring's) so a focused quarter stays apart from OK's corners.
 const quarters = {
-  up: "inset-x-0 top-0 h-1/2 items-start [clip-path:polygon(0_0,100%_0,50%_100%)] [mask-image:radial-gradient(circle_farthest-side_at_50%_100%,transparent_44%,black_44.5%)]",
+  up: "inset-x-0 top-0 h-1/2 items-start [clip-path:polygon(0_0,100%_0,50%_100%)] [mask-image:radial-gradient(circle_farthest-side_at_50%_100%,transparent_50%,black_50.5%)]",
   right:
-    "inset-y-0 right-0 h-auto w-1/2 justify-end [clip-path:polygon(100%_0,100%_100%,0_50%)] [mask-image:radial-gradient(circle_farthest-side_at_0_50%,transparent_44%,black_44.5%)]",
-  down: "inset-x-0 bottom-0 h-1/2 items-end [clip-path:polygon(0_100%,100%_100%,50%_0)] [mask-image:radial-gradient(circle_farthest-side_at_50%_0,transparent_44%,black_44.5%)]",
-  left: "inset-y-0 left-0 h-auto w-1/2 justify-start [clip-path:polygon(0_0,0_100%,100%_50%)] [mask-image:radial-gradient(circle_farthest-side_at_100%_50%,transparent_44%,black_44.5%)]",
+    "inset-y-0 right-0 h-auto w-1/2 justify-end [clip-path:polygon(100%_0,100%_100%,0_50%)] [mask-image:radial-gradient(circle_farthest-side_at_0_50%,transparent_50%,black_50.5%)]",
+  down: "inset-x-0 bottom-0 h-1/2 items-end [clip-path:polygon(0_100%,100%_100%,50%_0)] [mask-image:radial-gradient(circle_farthest-side_at_50%_0,transparent_50%,black_50.5%)]",
+  left: "inset-y-0 left-0 h-auto w-1/2 justify-start [clip-path:polygon(0_0,0_100%,100%_50%)] [mask-image:radial-gradient(circle_farthest-side_at_100%_50%,transparent_50%,black_50.5%)]",
 };
 
 /**
  * The remote's ring: four arrows around OK, then Back, Home and Info. The catalog has no direction pad, so it is
- * Buttons clipped to the ring's quarters around a round one. Arrow keys work while the ring has focus.
+ * Buttons clipped to the ring's quarters around an ink square, OK. Arrow keys work while the ring has focus.
  */
 export function RemotePad({
   connected,
@@ -135,7 +135,7 @@ export function RemotePad({
             if (ok.current?.release() ?? true) navigate("select");
             ok.current = null;
           }}
-          className="absolute inset-[31%] h-auto rounded-full text-lg"
+          className="absolute inset-[33%] h-auto rounded-lg text-lg"
         >
           OK
         </Button>

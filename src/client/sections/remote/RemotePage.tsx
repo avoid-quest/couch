@@ -136,9 +136,9 @@ export function RemotePage() {
                 >
                   {tv.name}
                   {!tv.online
-                    ? " · Off"
+                    ? ", off"
                     : !(tv.sharing?.audio || tv.sharing?.video)
-                      ? " · Private"
+                      ? ", private"
                       : ""}
                 </SelectItem>
               ))}
