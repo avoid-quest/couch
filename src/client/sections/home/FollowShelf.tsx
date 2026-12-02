@@ -126,7 +126,8 @@ export function FollowShelf({
   const note = (
     <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground max-md:hidden">
       <RefreshCw aria-hidden="true" className="size-3.5" />
-      {list}, {source}
+      {/* The list's own name only when the section goes by another. */}
+      {list === follow.name ? source : `${list}, ${source}`}
     </span>
   );
   const items = lastCursor
