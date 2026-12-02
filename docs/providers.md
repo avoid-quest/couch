@@ -25,8 +25,9 @@ radio sources keep LAN access.
 - Core reads every playlist and rewrites its nested playlists through its
   signed relay. A file or segment goes to the Device at the provider's own
   HTTPS address when Core's pinned request, sent with the Device's Origin and
-  User-Agent and no provider credentials, says the Device may read it; one probe
-  of the first segment decides a route's segments (`src/server/pass-through.ts`).
+  User-Agent and no provider credentials, says the Device may read it. One probe
+  of the first segment decides a route's segments, and only segments on that
+  segment's origin go direct (`src/server/pass-through.ts`).
   Everything else goes through the relay, and a Device that fails on a direct
   address reloads once through it. Credentials stay bound to the source's exact
   origin; cross-origin children get only provider context (User-Agent, Referer
