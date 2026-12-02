@@ -1,28 +1,30 @@
 import { expect, test } from "bun:test";
-import {
-  contrast,
-  lightFrom,
-  luminance,
-  peak,
-  readArt,
-  type Rgb,
-} from "../src/client/artwork-light";
+import { contrast, neutralTone, readArt, toneOf, type Rgb } from "../src/client/artwork-light";
 
-const white: Rgb = [255, 255, 255];
+const ink: Rgb = [244, 243, 239];
+const rgb = (tone: string) => tone.match(/\d+/g)!.map(Number) as unknown as Rgb;
+// Quiet ink: the ink at 64% over the tone.
+const quiet = (ground: Rgb) =>
+  ground.map((value, index) => value + (ink[index]! - value) * 0.64) as unknown as Rgb;
 
-test("ink keeps 7:1 over the light at its brightest, whatever the artwork", () => {
+test("ink and quiet ink keep AA on the tone, whatever the artwork", () => {
   for (const colour of [
-    [255, 255, 255],
     [255, 220, 0],
     [0, 255, 120],
     [255, 0, 0],
     [30, 60, 255],
     [200, 120, 255],
+    [210, 150, 60],
   ] as Rgb[]) {
-    const { a } = lightFrom("art", [colour, colour]);
-    expect(luminance(a)).toBeLessThanOrEqual(peak);
-    expect(contrast(white, a)).toBeGreaterThanOrEqual(7);
+    const tone = rgb(toneOf(colour));
+    expect(contrast(ink, tone)).toBeGreaterThanOrEqual(7);
+    expect(contrast(quiet(tone), tone)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+test("a grey picture gives the neutral tone", () => {
+  expect(toneOf([128, 128, 128])).toBe(neutralTone);
+  expect(toneOf([250, 250, 250])).toBe(neutralTone);
 });
 
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
@@ -48,7 +50,7 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
   try {
     expect(await readArt(src)).toBeNull();
     reachable = true;
-    expect((await readArt(src))?.light?.key).toBe(src);
+    expect((await readArt(src))?.tone).toBe(toneOf([30, 60, 220]));
   } finally {
     Object.assign(globals, saved);
   }

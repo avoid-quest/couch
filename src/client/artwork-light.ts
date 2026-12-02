@@ -1,81 +1,88 @@
 import { apiFetch, type ApiCredentials } from "./api/client";
 
 /**
- * Ambient light from artwork (docs/design.md, Principles): two colours read from a 16×16 copy of the picture, then
- * dimmed so the ink over them keeps 7:1. Core fetches the picture for the read (src/server/artwork.ts), since most
- * artwork hosts don't let a page read theirs; artwork it can't read gives no light, and the picture on screen is
- * never touched.
+ * The player's tone from artwork (docs/design.md, Colour): one deep, flat colour read from a 16×16 copy of the picture.
+ * Core fetches the picture for the read (src/server/artwork.ts), since most artwork hosts don't let a page read theirs;
+ * artwork it can't read gives the neutral tone, and the picture on screen is never touched.
  */
 export type Rgb = readonly [number, number, number];
-/**
- * `a` lights a tile or a row while it is hovered or focused. `lamp` and `spill` are the lights that light the room from
- * what plays (RoomLight.tsx): the picture's first hue, and its second, at one even strength, so a dark still and a
- * bright one light the room alike.
- */
-export type Light = { key: string; a: Rgb; lamp: Rgb; spill: Rgb };
-/** What a read learns of a picture: its light, if it has colour, and whether its edges are see-through (a logo). */
-export type Art = { light: Light | null; clear: boolean };
+/** What a read learns of a picture: its tone (a CSS colour), and whether its edges are see-through (a logo). */
+export type Art = { tone: string; clear: boolean };
+
+/** The tone without a picture, or of a picture with no colour to speak of. */
+export const neutralTone = "#1c1c1b";
+/** Every tone's OKLCH lightness, and its most chroma: dark enough that ink and its 64% read on it (AA), whatever the hue. */
+const toneLightness = 0.255,
+  toneChroma = 0.045,
+  greyChroma = 0.01;
 
 const linear = (channel: number) => {
   const value = channel / 255;
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 };
-// Rounded down, so a colour never ends brighter than asked.
 const encoded = (value: number) =>
-  Math.floor(
-    255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055) + 1e-9,
-  );
+  Math.round(255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055));
 /** WCAG relative luminance. */
-export const luminance = ([r, g, b]: Rgb) =>
-  0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 /** WCAG contrast ratio between two colours. */
 export const contrast = (one: Rgb, two: Rgb) => {
   const [high, low] = [luminance(one), luminance(two)].sort((x, y) => y - x);
   return (high! + 0.05) / (low! + 0.05);
 };
 
+/** sRGB to OKLab (Björn Ottosson's matrices). */
+function oklab([r, g, b]: Rgb) {
+  const [lr, lg, lb] = [r, g, b].map(linear) as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb),
+    m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb),
+    s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ] as const;
+}
+/** OKLab to linear sRGB, unclamped. */
+function linearFromOklab(L: number, a: number, b: number) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3,
+    m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3,
+    s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+const inGamut = (channels: number[]) => channels.every((value) => value >= 0 && value <= 1);
+
 /**
- * The colour at a luminance: its hue and saturation kept, its light scaled in linear light (so it reads as the same
- * colour, dimmer). A colour that can't reach it (a deep blue) stays as bright as it can.
+ * The tone of a colour: its hue kept, its OKLCH lightness set to 0.255 and its chroma held to 0.045, so every picture's
+ * tone is as deep as the next and only its hue (and a little of its strength) says which picture it is. Orange to
+ * yellow (40° to 115°) turns to mud at that strength, so it keeps half; a hue a screen can't show at its chroma gives
+ * up chroma, never hue. A colour with hardly any chroma gives the neutral tone.
  */
-function atLuminance(colour: Rgb, target: number): Rgb {
-  const channels = colour.map(linear),
-    current = luminance(colour);
-  if (current <= 0) return [0, 0, 0];
-  const scale = Math.min(target / current, 1 / Math.max(...channels));
-  return channels.map((value) => encoded(Math.min(1, value * scale))) as unknown as Rgb;
+export function toneOf(colour: Rgb): string {
+  const [, a, b] = oklab(colour),
+    chroma = Math.hypot(a, b);
+  if (chroma < greyChroma) return neutralTone;
+  const hue = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360,
+    warm = hue >= 40 && hue <= 115,
+    at = (strength: number) =>
+      linearFromOklab(toneLightness, (a / chroma) * strength, (b / chroma) * strength);
+  let strength = Math.min(chroma, warm ? toneChroma / 2 : toneChroma);
+  while (strength > 0.002 && !inGamut(at(strength))) strength -= 0.002;
+  return `rgb(${at(strength)
+    .map((value) => encoded(Math.max(0, Math.min(1, value))))
+    .join(" ")})`;
 }
 
 /**
- * The colour a little more vivid: each channel pushed from its grey by half again in linear light, which keeps its
- * luminance, clamped to what a screen can show. An averaged picture reads paler than its brightest pixels; the lamp
- * takes this so it glows in the picture's own colour, as the prototype's hand-picked lamps do.
+ * The picture's dominant colour (RGBA pixels, as getImageData gives them): the mean of its strongest hue, weighted by
+ * how vivid its pixels are. Near-black, near-white and transparent pixels carry none; a picture under a tenth coloured
+ * gives its own grey, and one of only those pixels gives none.
  */
-function vivid(colour: Rgb, lift = 1.5): Rgb {
-  const grey = luminance(colour);
-  return colour.map((channel) =>
-    encoded(Math.max(0, Math.min(1, grey + (linear(channel) - grey) * lift))),
-  ) as unknown as Rgb;
-}
-
-/**
- * How bright each colour may be. The item light hugs the artwork and is gone a few rem out; at its brightest white ink
- * keeps 7:1 over it (1.05 / 7 − 0.05 = 0.1). The lamps are as bright as the stills the design was drawn from; the room
- * mixes them into its dark at most at 40% and 34% (index.css, Room), where ink and its 70% keep 4.5:1.
- */
-export const peak = 0.07;
-const lampPeak = 0.24,
-  spillPeak = 0.14;
-
-/**
- * The two colours of a picture's pixels (RGBA, as getImageData gives them): the strongest hue, by how vivid its pixels
- * are, and the strongest hue at least 60° from it. Without one, the hue beside the first whose pixels are most vivid,
- * so an orange with a red beside it lights orange and red, not orange and the cream beside it; else the first again.
- * Near-black, near-white and transparent pixels carry no light; a picture of only those gives none, and one under a
- * tenth coloured lights in its grey.
- */
-function pickLight(pixels: ArrayLike<number>): [Rgb, Rgb] | null {
-  const bins = Array.from({ length: 12 }, () => ({ weight: 0, count: 0, r: 0, g: 0, b: 0 }));
+function dominant(pixels: ArrayLike<number>): Rgb | null {
+  const bins = Array.from({ length: 12 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
   let grey = { weight: 0, r: 0, g: 0, b: 0 },
     coloured = 0;
   for (let index = 0; index + 3 < pixels.length; index += 4) {
@@ -102,7 +109,6 @@ function pickLight(pixels: ArrayLike<number>): [Rgb, Rgb] | null {
       weight = chroma * value;
     coloured++;
     bin.weight += weight;
-    bin.count++;
     bin.r += r * weight;
     bin.g += g * weight;
     bin.b += b * weight;
@@ -112,36 +118,13 @@ function pickLight(pixels: ArrayLike<number>): [Rgb, Rgb] | null {
     bin.g / bin.weight,
     bin.b / bin.weight,
   ];
-  const ranked = bins
-    .map((bin, index) => ({ bin, index }))
-    .filter(({ bin }) => bin.weight > 0)
-    .sort((x, y) => y.bin.weight - x.bin.weight);
-  const first = ranked[0];
-  // A picture with hardly any colour (a black-and-white photo, a white cover) lights in its own grey.
-  if (!first || coloured < (coloured + grey.weight) * 0.1)
-    return grey.weight ? [mean(grey), mean(grey)] : null;
-  const steps = (index: number) =>
-      Math.min(Math.abs(index - first.index), 12 - Math.abs(index - first.index)),
-    strong = ranked.filter(({ bin }) => bin.weight >= first.bin.weight * 0.15),
-    vividness = ({ bin }: (typeof ranked)[number]) => bin.weight / bin.count;
-  const second =
-    strong.find(({ index }) => steps(index) >= 2) ??
-    strong
-      .filter(({ index }) => steps(index) === 1)
-      .sort((x, y) => vividness(y) - vividness(x))[0] ??
-    first;
-  return [mean(first.bin), mean(second.bin)];
+  const first = bins.reduce((best, bin) => (bin.weight > best.weight ? bin : best));
+  if (!first.weight || coloured < (coloured + grey.weight) * 0.1)
+    return grey.weight ? mean(grey) : null;
+  return mean(first);
 }
 
-/** Light from two picked colours: the first lights items and the room's main lamp, the second its spill. */
-export const lightFrom = (key: string, [a, b]: [Rgb, Rgb]): Light => ({
-  key,
-  a: atLuminance(a, peak),
-  lamp: atLuminance(vivid(a), lampPeak),
-  spill: atLuminance(b, spillPeak),
-});
-
-/** A picture whose edge is mostly see-through (a logo on nothing) stands without a shadow, which would outline its box. */
+/** A picture whose edge is mostly see-through (a logo on nothing) is a mark: it stands without a corner or a box. */
 function clearEdges(pixels: ArrayLike<number>, side = 16) {
   let edge = 0,
     clear = 0;
@@ -171,8 +154,8 @@ export const artworkBytes = async (src: string, credentials: ApiCredentials | nu
   ).blob();
 
 /**
- * The picture's light and edges: one read per address, apart from the shown image, so the picture on screen is never
- * changed or broken by it. A picture's answer is kept, light or none; a read that failed (Core unreachable, a host that
+ * The picture's tone and edges: one read per address, apart from the shown image, so the picture on screen is never
+ * changed or broken by it. A picture's answer is kept; a read that failed (Core unreachable, a host that
  * timed out) isn't, so the next time the artwork shows it is read again.
  */
 export function readArt(src: string, credentials?: ApiCredentials | null): Promise<Art | null> {
@@ -188,8 +171,8 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         if (!context) return null;
         context.drawImage(bitmap, 0, 0, size, size);
         const pixels = context.getImageData(0, 0, size, size).data,
-          picked = pickLight(pixels);
-        return { light: picked && lightFrom(src, picked), clear: clearEdges(pixels, size) };
+          colour = dominant(pixels);
+        return { tone: colour ? toneOf(colour) : neutralTone, clear: clearEdges(pixels, size) };
       } finally {
         bitmap.close();
       }

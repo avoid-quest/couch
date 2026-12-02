@@ -9,5 +9,5 @@ export function useShell(): ShellValue {
   return value;
 }
 
-/** The room's light (RoomLight.tsx), for what opens over the page outside the shell, such as the Mixer. */
-export const RoomStyle = createContext<CSSProperties | undefined>(undefined);
+/** The player's tone (`--tone`, usePlayerTone), for the player's panels that open outside the shell, such as a sheet. */
+export const PlayerTone = createContext<CSSProperties | undefined>(undefined);
