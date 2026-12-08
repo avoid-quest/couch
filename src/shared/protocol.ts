@@ -97,6 +97,8 @@ export type PlayerState = {
   volume: number;
   seekable: boolean;
   error: string | null;
+  /** The error won't pass by trying again now: the source can't play here (DRM, region, sign-in, removed, offline). */
+  lasting?: boolean;
   tracks?: MediaTrack[];
   chapters?: Chapter[];
   speed?: number;

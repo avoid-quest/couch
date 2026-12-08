@@ -316,7 +316,10 @@ export function PlaybackTransport({
         (player.status === "loading" && state.radioRetry?.retryAt != null)) &&
       !!current;
   const enabled = [
-    ended || failed ? available && programme : transportReady && pausable,
+    // An error that trying again won't pass (DRM, region, offline) leaves Try again in its place, disabled.
+    ended || failed
+      ? available && programme && !(failed && player.lasting)
+      : transportReady && pausable,
     stoppable,
     nextReady && hasNext,
   ];
