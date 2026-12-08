@@ -613,7 +613,7 @@ export async function createHub(options: HubOptions) {
       const sourceId = source.id;
       liveStreams.end(sourceId);
       sendspin.endSource(sourceId);
-      // Its publisher's window followed a device it shared to; once the share ends and leaves nothing queued there,
+      // Its publisher's window followed a device it shared to; once the share ends and leaves nothing up next there,
       // its Play is its own again.
       const target = targets.get(source.deviceId);
       const followed = all().find(
@@ -641,7 +641,11 @@ export async function createHub(options: HubOptions) {
         playback.session.endSource(sourceId);
         if (affected) settle(playback);
       }
-      if (followed && !stateOf(followed).queue.length && !remoteControllers.has(source.deviceId)) {
+      if (
+        followed &&
+        !upcomingQueue(stateOf(followed)).length &&
+        !remoteControllers.has(source.deviceId)
+      ) {
         targets.set(source.deviceId, source.deviceId);
         broadcast();
       }
