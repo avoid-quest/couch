@@ -270,4 +270,7 @@ test("an artist search leads with the artist, not a radio archive's episode name
   expect(rank(artist)).toBeGreaterThan(rank(episode));
   // Alone, the episode still leads.
   expect(rank(episode)).toBeGreaterThan(0);
+  // An archive's show of that name keeps its place among equal titles.
+  const show = { ...episode, collection: "Programme" } as SearchHit;
+  expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" } as SearchHit));
 });
