@@ -140,6 +140,10 @@ test(
         seen.outputs.map((output) => output.deviceId).sort(),
         [f.receiver.id, other.id].sort(),
       );
+      await until(
+        () =>
+          f.publisher.state.playbacks?.find((item) => item.id === playback)?.outputs.length === 2,
+      );
       const outside = f.publisher.state.playbacks?.find((item) => item.id === playback);
       assert.equal(outside?.private, true);
       assert.equal(outside?.liveSourceId, undefined);
