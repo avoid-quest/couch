@@ -110,6 +110,7 @@ test("a pasted file of media on a site Couch doesn't know plays as itself; any o
     "https://media.example/watch",
     "https://media.example/mp4",
     "https://media.example/page.html",
+    "https://media.example/live/manifest.mpd",
     "https://media.example/archive.mp4/",
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   ])
