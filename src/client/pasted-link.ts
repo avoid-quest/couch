@@ -72,11 +72,27 @@ export function useLinkStation(
 }
 
 /**
- * Whether a pasted link's page plays as itself: a Twitch channel does; Mixcloud's list of playlists only opens, and a
- * station's page plays its station instead.
+ * Whether a pasted link's page plays as itself: a Twitch channel does while it is live (`live`, useChannelLive);
+ * Mixcloud's list of playlists only opens, and a station's page plays its station instead.
  */
-export const linkPlays = (target: LinkTarget | undefined) =>
-  !(target?.shape === "page" && target.provider === "mixcloud") && target?.shape !== "station";
+export const linkPlays = (target: LinkTarget | undefined, live?: boolean) =>
+  !(target?.shape === "page" && target.provider === "mixcloud") &&
+  target?.shape !== "station" &&
+  live !== false;
+
+/** Whether a pasted Twitch channel is live now, from its page; undefined until it answers, and for any other link. */
+export function useChannelLive(
+  credentials: ApiCredentials | null | undefined,
+  url: string,
+  target: LinkTarget | undefined,
+) {
+  const channel = target?.provider === "twitch" && target.shape === "page";
+  const page = useQuery({
+    ...providerPageQuery(credentials ?? { origin: "", token: "" }, "twitch", { url }),
+    enabled: !!credentials && channel,
+  }).data;
+  return channel && page ? page.items.some((item) => item.live) : undefined;
+}
 
 /** "Play all (12)"; over the queue limit, "Play all (4,626)" with the note that the first 500 go. */
 export const listLabel = (verb: "Play all" | "Queue all", count?: number) =>
