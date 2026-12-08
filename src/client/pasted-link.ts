@@ -8,6 +8,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import { dismiss, notice, pendingNotice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
+import { isMediaFileUrl } from "../shared/media";
 import type { LinkTarget, ProviderId } from "../shared/providers";
 
 // Couch's queue limit: a longer list queues its first 500.
@@ -98,6 +99,15 @@ export function linkAction(
     ...(verb === "next" ? { placement: "next" as const } : {}),
     ...(deviceId ? { deviceId } : {}),
   };
+  // A file of media on a site Couch doesn't know plays as itself; any other page goes through its page.
+  if (!target && isMediaFileUrl(url)) {
+    const { hostname, pathname } = new URL(url);
+    return {
+      type: "enqueue",
+      entry: { id: createId(), title: (hostname + pathname).slice(0, 200), source: url },
+      ...how,
+    };
+  }
   if (target?.shape !== "playlist")
     return { type: "enqueueWeb", entryId: createId(), url, quality, ...how };
   const limit = listLimit(list.count, verb === "play" ? 0 : list.queued);

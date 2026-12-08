@@ -6,6 +6,7 @@ import {
   soundCloudListUrl,
   spotifyLink,
 } from "../src/shared/providers";
+import { isMediaFileUrl } from "../src/shared/media";
 
 test("a pasted link classifies from its URL alone", () => {
   const cases: [string, ReturnType<typeof linkTarget>][] = [
@@ -94,4 +95,24 @@ test("list links normalize to their canonical public page", () => {
   expect(
     publicProviderMediaUrl("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"),
   ).toBeUndefined();
+});
+
+test("a pasted file of media on a site Couch doesn't know plays as itself; any other link goes through its page", () => {
+  const plays = (url: string) => !linkTarget(url) && isMediaFileUrl(url);
+  for (const url of [
+    "https://media.example/film.mp4",
+    "https://media.example/Film%20Night.AVI",
+    "https://media.example/live/index.m3u8?token=x",
+    "https://media.example/song.flac",
+  ])
+    expect(plays(url)).toBe(true);
+  for (const url of [
+    "https://media.example/watch",
+    "https://media.example/mp4",
+    "https://media.example/page.html",
+    "https://media.example/live/manifest.mpd",
+    "https://media.example/archive.mp4/",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  ])
+    expect(plays(url)).toBe(false);
 });
