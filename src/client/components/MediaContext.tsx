@@ -43,9 +43,17 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
           },
         ]
       : []),
-    // A RaiPlay programme files its episodes in sets ("Puntate"), whose name says nothing beside the programme's.
+    // A RaiPlay programme files its episodes in a set called "Puntate", whose name says nothing beside the programme's;
+    // a named set ("Blob 9", "Blob 9 - Clip") stays.
     ...collectionLinks(collection)
-      .filter((item, _, all) => !(all.length > 1 && /ContentSet-[a-f0-9-]+/i.test(item.url)))
+      .filter(
+        (item, _, all) =>
+          !(
+            all.length > 1 &&
+            /ContentSet-[a-f0-9-]+/i.test(item.url) &&
+            /^puntate$/i.test(item.title.trim())
+          ),
+      )
       .map((item) => ({
         title: item.title,
         href: collectionLocation(item),
