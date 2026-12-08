@@ -600,7 +600,8 @@ export function createSession(
       state.webRetry = null;
       state.player = {
         ...state.player,
-        lasting: undefined,
+        // As Play's: a source that said it can't play here won't play by trying again.
+        lasting: error instanceof UnavailableError || undefined,
         status: "error",
         error:
           error instanceof Error
