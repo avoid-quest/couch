@@ -51,7 +51,7 @@ import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
 import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { linkTarget, providerForUrl, providerNames } from "../../../shared/providers";
-import { linkAction, useListCommand, type LinkVerb } from "@/pasted-link";
+import { linkAction, useChannelLive, useListCommand, type LinkVerb } from "@/pasted-link";
 import type { RadioStation } from "../../../shared/radio";
 import { readSearchRecents, rememberSearch } from "./search-recents";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -247,9 +247,11 @@ export function HeaderSearch({ className }: { className?: string }) {
   // A pasted link's first verb can come later (a station's Play, once Couch finds the station): until it shows, the
   // first row that does takes the selection, so Enter always does something; it comes back unless the keys or pointer
   // moved the selection.
+  // A Twitch channel found live leads with Play, as a video does, so Enter plays it.
+  const live = useChannelLive(credentials, url ?? "", url ? linkTarget(url) : undefined);
   useLayoutEffect(() => {
     if (!open || !link || moved.current) return;
-    const preferred = first(value);
+    const preferred = live && first(value) === "link:open" ? "link:play" : first(value);
     const next = list.current?.querySelector(`[cmdk-item][data-value="${CSS.escape(preferred)}"]`)
       ? preferred
       : list.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset.value;
