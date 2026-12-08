@@ -55,6 +55,7 @@ mock.module("@tanstack/react-query", () => ({
   useMutation: () => ({ isPending: false }),
 }));
 mock.module("../src/client/radio-clock", () => ({ useRadioClock: () => 0 }));
+mock.module("../src/client/session/renderer", () => ({ throughWebAudio: () => false }));
 mock.module("../src/client/sections/shell/shell-context", () => ({
   useShell: () => ({
     section: "Home",

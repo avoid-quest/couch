@@ -402,6 +402,8 @@ const suspendCompression = () => {
     () => {},
   );
 };
+/** Whether the player's element plays through Web Audio (the compressor's graph, kept until the item unloads). */
+export const throughWebAudio = () => !!processing;
 const prepareCompression = (settings: CompressorSettings) => {
   if (mediaStream || loading?.liveSourceId || following) return;
   if (!processing && settings.enabled) {
