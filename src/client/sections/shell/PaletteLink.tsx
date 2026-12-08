@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import {
   linkPlays,
   listLabel,
+  useChannelLive,
   listLimit,
   useLinkStation,
   usePastedList,
@@ -38,6 +39,9 @@ export function PaletteLink({
   const target = linkTarget(url);
   const list = usePastedList(credentials, url, target);
   const station = useLinkStation(credentials, url, target);
+  // An offline Twitch channel opens (its page saves it and lists past broadcasts); nothing plays.
+  const live = useChannelLive(credentials, url, target);
+  const plays = linkPlays(target, live);
   // Enter before Couch has found the station waits for it, then plays it (or opens the page when there's none); the press
   // belongs to the link it was made on, so editing the field drops it.
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
@@ -65,6 +69,9 @@ export function PaletteLink({
       {shape === "page" && (
         <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
       )}
+      {live === false && (
+        <span className="ml-auto shrink-0 font-normal text-muted-foreground">Offline</span>
+      )}
     </CommandItem>
   );
   const verb = (value: LinkVerb, label: string, className?: string) => (
@@ -89,7 +96,7 @@ export function PaletteLink({
   );
   // The results page chooses a quality and where it plays: nothing to choose for a page that only opens or a station's
   // site.
-  const choose = linkPlays(target) && (
+  const choose = plays && (
     <CommandItem value="query" onSelect={onSearch}>
       Choose how to play
     </CommandItem>
@@ -148,7 +155,7 @@ export function PaletteLink({
         </>
       ) : (
         <>
-          {linkPlays(target) && verb("play", "Play", shape === "page" ? undefined : lead)}
+          {plays && verb("play", "Play", shape === "page" ? undefined : lead)}
           {shape !== "page" && verb("queue", "Queue")}
         </>
       )}

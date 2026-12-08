@@ -4,7 +4,13 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
-import { linkAction, linkPlays, useLinkStation, type LinkVerb } from "@/pasted-link";
+import {
+  linkAction,
+  linkPlays,
+  useChannelLive,
+  useLinkStation,
+  type LinkVerb,
+} from "@/pasted-link";
 import { useShell } from "@/sections/shell/shell-context";
 import { supportsWebVideoQuality, videoQualityOptions } from "@/video-quality";
 import { isMediaFileUrl } from "../../../shared/media";
@@ -40,6 +46,8 @@ export function PastedLink({
   const { on } = usePlayOn();
   const target = linkTarget(url);
   const station = useLinkStation(props, url, target);
+  // An offline Twitch channel only opens.
+  const plays = linkPlays(target, useChannelLive(props, url, target));
   const shell = useShell();
   async function send(verb: LinkVerb, deviceId?: string) {
     if (!props.onCommand || pending || !lifetime.current) return;
@@ -75,7 +83,7 @@ export function PastedLink({
     <section ref={root} className="max-w-3xl space-y-4">
       <h1 className="sr-only">{hostname + pathname}</h1>
       {/* A file of media plays as itself, at its own quality. */}
-      {linkPlays(target) && supportsWebVideoQuality(url) && (!!target || !isMediaFileUrl(url)) && (
+      {plays && supportsWebVideoQuality(url) && (!!target || !isMediaFileUrl(url)) && (
         <SettingsSection>
           <SettingsRow label="Quality">
             <ChoiceGroup
@@ -114,7 +122,7 @@ export function PastedLink({
             Open page
           </Button>
         )}
-        {linkPlays(target) && (
+        {plays && (
           <>
             <Button
               disabled={disabled || !props.canPlay || !props.onCommand}

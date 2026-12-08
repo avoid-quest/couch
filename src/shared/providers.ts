@@ -365,6 +365,35 @@ export const pastedPage = (url: string, target: LinkTarget | undefined) => {
   return page.href;
 };
 
+// Twitch's own pages at a channel's place in its addresses.
+const twitchPages = [
+  "directory",
+  "videos",
+  "search",
+  "settings",
+  "downloads",
+  "login",
+  "signup",
+  "subscriptions",
+];
+/** A Twitch channel's login from its page's address (twitch.tv/<login>); none for a directory, a category or a video. */
+export function twitchChannelLogin(value: string) {
+  try {
+    const url = new URL(value);
+    if (!["twitch.tv", "www.twitch.tv", "m.twitch.tv"].includes(url.hostname)) return;
+    const login = decodeURIComponent(url.pathname).replace(/\/$/, "").slice(1);
+    return /^[a-z\d_]{1,25}$/i.test(login) && !twitchPages.includes(login.toLowerCase())
+      ? login.toLowerCase()
+      : undefined;
+  } catch {
+    return;
+  }
+}
+
+/** Whether a channel's page says it streams now: its stream, live, is among its items. */
+export const liveOnPage = (page: Pick<ProviderPage, "items">) =>
+  page.items.some((item) => item.live);
+
 function builtInLink(value: string): LinkTarget | undefined {
   const provider = providerForUrl(value);
   if (!provider) return;

@@ -9,7 +9,13 @@ import { dismiss, notice, pendingNotice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
 import { isMediaFileUrl } from "../shared/media";
-import { pastedPage, type LinkTarget, type ProviderId } from "../shared/providers";
+import {
+  liveOnPage,
+  pastedPage,
+  twitchChannelLogin,
+  type LinkTarget,
+  type ProviderId,
+} from "../shared/providers";
 
 // Couch's queue limit: a longer list queues its first 500.
 const queueLimit = 500;
@@ -72,11 +78,37 @@ export function useLinkStation(
 }
 
 /**
- * Whether a pasted link's page plays as itself: a Twitch channel does; Mixcloud's list of playlists only opens, and a
- * station's page plays its station instead.
+ * Whether a pasted link's page plays as itself: a Twitch channel does while it is live (`live`, useChannelLive), not
+ * while it is offline or Couch is still asking; Mixcloud's list of playlists only opens, and a station's page plays its
+ * station instead.
  */
-export const linkPlays = (target: LinkTarget | undefined) =>
-  !(target?.shape === "page" && target.provider === "mixcloud") && target?.shape !== "station";
+export const linkPlays = (target: LinkTarget | undefined, live?: boolean | null) =>
+  !(target?.shape === "page" && target.provider === "mixcloud") &&
+  target?.shape !== "station" &&
+  live !== false &&
+  live !== null;
+
+/**
+ * Whether a pasted Twitch channel is live now, from its page: null while Couch asks, undefined for any other link or when
+ * the page can't be read (the channel then plays as before).
+ */
+export function useChannelLive(
+  credentials: ApiCredentials | null | undefined,
+  url: string,
+  target: LinkTarget | undefined,
+) {
+  const channel = target?.provider === "twitch" && !!twitchChannelLogin(url);
+  // Read again whenever the link shows again or the window comes back, so a channel that started or stopped streaming
+  // meanwhile says so.
+  const query = useQuery({
+    ...providerPageQuery(credentials ?? { origin: "", token: "" }, "twitch", { url }),
+    enabled: !!credentials && channel,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  if (!channel || query.isError) return;
+  return query.data ? liveOnPage(query.data) : credentials ? null : undefined;
+}
 
 /** "Play all (12)"; over the queue limit, "Play all (4,626)" with the note that the first 500 go. */
 export const listLabel = (verb: "Play all" | "Queue all", count?: number) =>
