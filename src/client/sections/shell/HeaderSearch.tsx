@@ -23,7 +23,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { focusPageControl } from "@/navigation";
-import { isLink, linkOf, readSearchState, searchLocation } from "@/search";
+import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search";
 import {
   chipScopes,
   chooseScope,
@@ -110,12 +110,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   const moved = useRef(false);
   const rowKeys = useRef<RowKeys | null>(null);
   // A pasted list opens on Play all, a page (a channel, a series) on Open, anything else on Play.
-  const first = (next: string) => {
-    const pasted = linkOf(next.trim());
-    if (!next.trim()) return none;
-    if (!pasted || !connected) return none;
-    return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
-  };
+  const first = (next: string) => typedRow(next, connected) ?? none;
   const type = (next: string) => {
     // An edit that only adds or removes spaces keeps what's chosen; any other edit hands the selection back to the top row.
     if (next.trim() !== value.trim() || !next.trim()) {
