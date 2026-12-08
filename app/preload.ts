@@ -137,6 +137,13 @@ if (captureId) {
     });
   }
 
+  // A tray action can arrive while the page still loads: the latest waits for the page's listener.
+  let trayListener: ((action: TrayAction) => void) | undefined;
+  let trayWaiting: TrayAction | undefined;
+  ipcRenderer.on("couch:tray", (_event: unknown, action: TrayAction) => {
+    if (trayListener) trayListener(action);
+    else trayWaiting = action;
+  });
   contextBridge.exposeInMainWorld("couchApp", {
     tvPresentation: process.argv.includes("--couch-tv-presentation"),
     ...(!process.argv.includes("--couch-tv-presentation")
@@ -217,10 +224,12 @@ if (captureId) {
     shellReady: () => call("shell-ready"),
     trayStatus: (status) => call("tray-status", status),
     onTrayAction: (listener) => {
-      const handler = (_event: unknown, action: TrayAction) => listener(action);
-      ipcRenderer.on("couch:tray", handler);
+      trayListener = listener;
+      const waiting = trayWaiting;
+      trayWaiting = undefined;
+      if (waiting) listener(waiting);
       return () => {
-        ipcRenderer.off("couch:tray", handler);
+        if (trayListener === listener) trayListener = undefined;
       };
     },
   } satisfies CouchApp);
