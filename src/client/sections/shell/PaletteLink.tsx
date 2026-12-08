@@ -62,11 +62,11 @@ export function PaletteLink({
   const open = target && (
     <CommandItem
       value="link:open"
-      className={cn(shape === "page" && lead)}
+      className={cn(shape === "page" && !live && lead)}
       onSelect={() => onOpen(collectionLocation({ provider: target.provider, url }))}
     >
       <span className="shrink-0">Open</span>
-      {shape === "page" && (
+      {shape === "page" && !live && (
         <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
       )}
       {live === false && (
@@ -147,7 +147,8 @@ export function PaletteLink({
     );
   return (
     <CommandGroup>
-      {shape === "page" && open}
+      {/* A live channel leads with Play (HeaderSearch selects it), then Open. */}
+      {shape === "page" && !live && open}
       {shape === "playlist" ? (
         <>
           {verb("play", listLabel("Play all", list.count), lead)}
@@ -155,12 +156,12 @@ export function PaletteLink({
         </>
       ) : (
         <>
-          {plays && verb("play", "Play", shape === "page" ? undefined : lead)}
+          {plays && verb("play", "Play", shape === "page" && !live ? undefined : lead)}
           {shape !== "page" && verb("queue", "Queue")}
         </>
       )}
       {shape !== "page" && verb("next", "Play next")}
-      {shape !== "page" && open}
+      {(shape !== "page" || live) && open}
       {choose}
     </CommandGroup>
   );
