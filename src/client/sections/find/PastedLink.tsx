@@ -12,9 +12,9 @@ import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import { useFirstVerb, type Props } from "./SearchPanel";
 
 /**
- * A pasted link that isn't a list, on the results page: open it as a webpage or as direct media, at a quality, then
- * Play, Queue or Play next; Open page where Couch's provider opens it. A station's page plays its station (focused
- * first on the TV), else opens in the browser.
+ * A pasted link that isn't a list, on the results page: where it plays, open it as a webpage or as direct media, at a
+ * quality, then Play, Queue or Play next; Open page where Couch's provider opens it. A station's page plays its station
+ * (focused first on the TV), else opens in the browser.
  */
 export function PastedLink({
   url,
@@ -85,7 +85,8 @@ export function PastedLink({
   return (
     <section ref={root} className="max-w-3xl space-y-4">
       <h1 className="sr-only">{hostname + pathname}</h1>
-      {target?.shape !== "station" && (
+      {/* A page Couch only opens (Mixcloud's playlists) plays neither way, so it has no choice of how to open. */}
+      {linkPlays(target) && (
         <SettingsSection>
           <SettingsRow label="Open as">
             <ChoiceGroup
