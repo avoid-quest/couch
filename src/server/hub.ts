@@ -2544,7 +2544,8 @@ export async function createHub(options: HubOptions) {
     const deviceId = on ?? selected(actorId);
     requireControl(deviceId, actorId);
     let playback = on ? servedBy(deviceId) : memberOf(deviceId);
-    if (!playback || (on && (playback.outputs.length > 1 || intentOf(playback) === "live"))) {
+    // Its Device keeps a playback only where nothing else is in its mix: a held publisher stays with its programme.
+    if (!playback || (on && (mixOf(playback).length > 1 || intentOf(playback) === "live"))) {
       if (playback && intentOf(playback) !== "live") requireProgramme(playback, actorId);
       playback = createPlayback();
       playback.createdFor = actor;
