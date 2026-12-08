@@ -197,9 +197,11 @@ const isShelf = (row: Record<string, unknown>) =>
 const isHero = (row: Record<string, unknown>) => listed(row) && /Hero/.test(text(row.type));
 const isNavigation = (row: Record<string, unknown>) => /Generi/.test(text(row.type));
 const isLive = (row: Record<string, unknown>) => /Dirette/.test(text(row.type));
-// RaiPlay's "In Diretta" is the one list Couch names in its own words: what is on now.
+// A list goes by RaiPlay's own name; its hero has none.
 const blockName = (row: Record<string, unknown>, fallback: string) =>
-  isLive(row) ? "On now" : isHero(row) ? "In evidenza" : text(row.name).trim() || fallback;
+  isHero(row) ? "In evidenza" : text(row.name).trim() || fallback;
+// RaiPlay's name for its channels, as its front page lists them.
+const liveName = "In Diretta";
 // A section's first lists, which its door names: read with the front page, kept a quarter of an hour.
 const sectionLists = new Map<string, { names: string[]; expires: number }>();
 // How long a room waits for its sections' pages to name their doors.
@@ -357,7 +359,7 @@ async function readRaiPlay(
     return page(
       cards(array(data.dirette)).filter((item) => item.live),
       offset,
-      "On now",
+      liveName,
     );
   }
 
@@ -520,7 +522,7 @@ async function readRaiPlay(
 }
 
 /**
- * A room's doors: On now (when the page lists what is on), then the page's own navigation, each saying what is behind it.
+ * A room's doors: In Diretta (when the page lists its channels), then the page's own navigation, each saying what is behind it.
  * A section names its first three lists; a genre is an A to Z.
  */
 async function raiPlayDoors(
@@ -567,7 +569,7 @@ async function raiPlayDoors(
   return channels
     ? [
         {
-          ...collection("On now", `${origin}/dirette`),
+          ...collection(liveName, `${origin}/dirette`),
           subtitle: `${channels} channels, live`,
         },
         ...named,

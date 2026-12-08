@@ -438,10 +438,10 @@ function CollectionPage({
             />
           )}
           {category ? (
-            <section aria-labelledby="on-now" className="grid gap-3">
+            <section aria-labelledby="live-channels" className="grid gap-3">
               <div className="flex items-baseline gap-3">
-                <h2 id="on-now" className="text-heading font-medium">
-                  On now
+                <h2 id="live-channels" className="text-heading font-medium">
+                  Live channels
                 </h2>
                 {!cold && (
                   <span className="text-meta text-muted-foreground">

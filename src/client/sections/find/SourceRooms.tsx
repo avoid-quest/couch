@@ -293,7 +293,7 @@ export function TwitchRoom({ onNow }: { onNow?: ProviderItem[] }) {
       </div>
       {lead && <ChannelLead key={lead.url} url={lead.url} />}
       {saved.length > 0 && <SavedChannels items={saved} />}
-      <ListShelf provider="twitch" url={twitchLive} title="On now" />
+      <ListShelf provider="twitch" url={twitchLive} title="Live channels" />
       {top.map((category) => (
         <ListShelf
           key={category.url}
@@ -354,7 +354,7 @@ function SavedChannels({ items }: { items: ProviderItem[] }) {
       }),
     );
   return (
-    <Shelf title="Saved channels" note="On now first">
+    <Shelf title="Saved channels" note="Live first">
       {items.map((item, index) => (
         <li key={item.id} className="shrink-0">
           <MediaTile

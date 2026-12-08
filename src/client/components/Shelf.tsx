@@ -34,7 +34,7 @@ export function Shelf({
   label?: string;
   href?: string;
   loading?: boolean;
-  /** A quiet word after the heading: what the section follows, where the list comes from, or its order ("On now first"). */
+  /** A quiet word after the heading: what the section follows, where the list comes from, or its order ("Live first"). */
   note?: ReactNode;
   /** The section's own "…", at the end of its heading's line. */
   options?: ReactNode;
