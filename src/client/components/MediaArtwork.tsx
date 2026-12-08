@@ -49,7 +49,7 @@ export function MediaArtwork({
   // A host can refuse a browser its picture (RaiPlay's CDN refuses some phones) while Core reads it: a picture that
   // fails is read once through Core before its cover stands.
   const [viaCore, setViaCore] = useState<{ src: string; url: string; release: () => void }>();
-  // The read holds its picture until this artwork lets it go: another picture read, or unmounting.
+  // The read holds its picture until this artwork lets it go: another picture, a failure, or unmounting.
   useEffect(() => viaCore?.release, [viaCore]);
   const mounted = useRef(true);
   useEffect(() => {
@@ -87,6 +87,10 @@ export function MediaArtwork({
   // A picture read through Core stays while it shows here.
   useEffect(() => (throughCore ? holdPicture(src) : undefined), [src, throughCore]);
   const failed = failure.src === src && failure.waiting;
+  // A read for another picture, or one that failed too, is let go.
+  useEffect(() => {
+    if (viaCore && (viaCore.src !== src || failed)) setViaCore(undefined);
+  }, [viaCore, src, failed]);
   useEffect(() => {
     const delay = retryDelays[failure.count - 1];
     if (!failed || delay === undefined) return;
