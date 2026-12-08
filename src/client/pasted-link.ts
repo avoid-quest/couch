@@ -17,6 +17,13 @@ const queueLimit = 500;
 const loadingDelay = 400;
 export type LinkVerb = "play" | "queue" | "next";
 
+// A video found from its list (YouTube's `watch?v=…&list=…`) is read as itself: its page would otherwise read the list.
+const alone = (url: string) => {
+  const page = new URL(url);
+  page.searchParams.delete("list");
+  page.searchParams.delete("index");
+  return page.href;
+};
 // What a pasted link plays is named by its own page: an episode, a mix, a song, a video or a Twitch channel.
 const titled: ProviderId[] = ["archives", "mixcloud", "spotify", "youtube", "raiplay", "twitch"];
 /**
@@ -31,7 +38,7 @@ export function usePastedList(
 ) {
   const page = useQuery({
     ...providerPageQuery(credentials ?? { origin: "", token: "" }, target?.provider ?? "youtube", {
-      url,
+      url: target?.shape === "atom" && target.provider === "youtube" ? alone(url) : url,
     }),
     enabled:
       !!credentials &&
