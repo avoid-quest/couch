@@ -477,6 +477,7 @@ test(
         );
       assert.equal(summary(f.phone.state)?.title, "film");
       assert.equal(summary(f.phone.state)?.thumbnail, "https://example.com/film.jpg");
+      assert.ok(summary(f.phone.state)?.mediaId);
       assert.equal(summary(f.phone.state)?.private, undefined);
 
       await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
@@ -484,9 +485,11 @@ test(
       for (const viewer of [f.phone, f.host]) {
         assert.equal("title" in summary(viewer.state)!, false);
         assert.equal("thumbnail" in summary(viewer.state)!, false);
+        assert.equal("mediaId" in summary(viewer.state)!, false);
         assert.equal(summary(viewer.state)?.private, true);
       }
       assert.equal(summary(f.speaker.state)?.title, "film");
+      assert.ok(summary(f.speaker.state)?.mediaId);
       assert.equal(summary(f.speaker.state)?.private, undefined);
       // The phone still selects this device for its shared speakers, but the film uses its private screen too.
       assert.equal(f.phone.state.controlling, speakerId);
