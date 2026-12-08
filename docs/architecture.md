@@ -111,8 +111,8 @@ tab it chose (the newest one). The Device fetches the source itself:
 - A browser that needs a gesture plays muted and shows "Tap to hear".
 - A station or a live stream pauses like anything else and resumes at its live
   edge: the Device loads it again (mpv loads the channel again), and synced
-  sound's FFmpeg starts again at the source's newest data. A picture following
-  synced sound keeps that sound's clock.
+  sound's FFmpeg starts again near the live edge, as it does when it first
+  starts. A picture following synced sound keeps that sound's clock.
 
 **Pass-through** (`src/server/pass-through.ts`): at Play, Core tries each stream
 with the Device's Origin and User-Agent and relays only what fails there but
