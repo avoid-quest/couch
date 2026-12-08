@@ -9,7 +9,7 @@ import { dismiss, notice, pendingNotice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
 import { isMediaFileUrl } from "../shared/media";
-import type { LinkTarget, ProviderId } from "../shared/providers";
+import { pastedPage, type LinkTarget, type ProviderId } from "../shared/providers";
 
 // Couch's queue limit: a longer list queues its first 500.
 const queueLimit = 500;
@@ -17,19 +17,6 @@ const queueLimit = 500;
 const loadingDelay = 400;
 export type LinkVerb = "play" | "queue" | "next";
 
-// A pasted video's own page, as its source reads it: one found from its list (YouTube's `watch?v=…&list=…`) is read as
-// itself, not the list, and a RaiPlay video without a share's tracking (`?wt_mc=…`), which RaiPlay's catalog refuses.
-const pageOf = (url: string, target: LinkTarget | undefined) => {
-  if (target?.shape !== "atom") return url;
-  const page = new URL(url);
-  // Only a link that names its video: a `watch?list=…` alone stays the list.
-  if (target.provider === "youtube" && /^[\w-]{11}$/.test(page.searchParams.get("v") ?? "")) {
-    page.searchParams.delete("list");
-    page.searchParams.delete("index");
-  }
-  if (target.provider === "raiplay") page.search = page.hash = "";
-  return page.href;
-};
 // What a pasted link plays is named by its own page: an episode, a mix, a song, a video or a Twitch channel.
 const titled: ProviderId[] = ["archives", "mixcloud", "spotify", "youtube", "raiplay", "twitch"];
 /**
@@ -44,7 +31,7 @@ export function usePastedList(
 ) {
   const page = useQuery({
     ...providerPageQuery(credentials ?? { origin: "", token: "" }, target?.provider ?? "youtube", {
-      url: pageOf(url, target),
+      url: pastedPage(url, target),
     }),
     enabled:
       !!credentials &&

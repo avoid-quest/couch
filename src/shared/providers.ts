@@ -351,6 +351,20 @@ export function spotifyLink(
 export type LinkTarget = { provider: ProviderId; shape: MediaShape | "page" | "station" };
 type LinkClassifier = (url: string) => LinkTarget | undefined;
 
+// A pasted video's own page, as its source reads it: one found from its list (YouTube's `watch?v=…&list=…`) is read as
+// itself, not the list, and a RaiPlay video without a share's tracking (`?wt_mc=…`), which RaiPlay's catalog refuses.
+export const pastedPage = (url: string, target: LinkTarget | undefined) => {
+  if (target?.shape !== "atom") return url;
+  const page = new URL(url);
+  // Only a link that names its video: a `watch?list=…` alone stays the list.
+  if (target.provider === "youtube" && /^[\w-]{11}$/.test(page.searchParams.get("v") ?? "")) {
+    page.searchParams.delete("list");
+    page.searchParams.delete("index");
+  }
+  if (target.provider === "raiplay") page.search = page.hash = "";
+  return page.href;
+};
+
 function builtInLink(value: string): LinkTarget | undefined {
   const provider = providerForUrl(value);
   if (!provider) return;
