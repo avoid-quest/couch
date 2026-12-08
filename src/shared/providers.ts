@@ -216,6 +216,25 @@ export function publicProviderMediaUrl(value: string): string | undefined {
   }
 }
 
+/**
+ * The public page a link plays, less a YouTube share's or start time's extras (`si`, `t`): only those are known to be
+ * harmless, so a link with any other extra or a fragment has no public page (a `token`, a SoundCloud `secret_token`).
+ */
+export function providerMediaPage(value: string): string | undefined {
+  const page = publicProviderMediaUrl(value);
+  if (page || providerForUrl(value) !== "youtube") return page;
+  try {
+    const url = new URL(value);
+    if (url.hash || [...url.searchParams.keys()].some((name) => !["v", "si", "t"].includes(name)))
+      return;
+    url.searchParams.delete("si");
+    url.searchParams.delete("t");
+    return publicProviderMediaUrl(url.href);
+  } catch {
+    return;
+  }
+}
+
 export const providerNames: Record<ProviderId, string> = {
   youtube: "YouTube",
   raiplay: "RaiPlay",
