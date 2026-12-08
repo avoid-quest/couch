@@ -7,7 +7,7 @@ import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-
 import type { MenuAction } from "./RowMenu";
 import { ContentLink } from "./ContentLink";
 import type { CollectionLink, MediaCollection } from "../../shared/media";
-import { providerForUrl } from "../../shared/providers";
+import { providerForUrl, raiPlaySeason } from "../../shared/providers";
 import { cn } from "@/lib/utils";
 
 export type Related = {
@@ -43,10 +43,21 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
           },
         ]
       : []),
-    ...collectionLinks(collection).map((item) => ({
-      title: item.title,
-      href: collectionLocation(item),
-    })),
+    // A RaiPlay programme files its episodes in a set called "Puntate", whose name says nothing beside the programme's;
+    // a named set ("Blob 9", "Blob 9 - Clip") stays.
+    ...collectionLinks(collection)
+      .filter(
+        (item, _, all) =>
+          !(
+            all.length > 1 &&
+            /ContentSet-[a-f0-9-]+/i.test(item.url) &&
+            /^puntate$/i.test(item.title.trim())
+          ),
+      )
+      .map((item) => ({
+        title: item.title,
+        href: collectionLocation(item),
+      })),
     ...(radio ? [{ title: radio.title, href: itemLocation("radio", radio.id) }] : []),
   ].filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index);
   return { links, sourceHref };
@@ -99,14 +110,24 @@ export function mediaSubtitle({
   subtitle,
   creator,
   collection,
+  url,
+  source,
 }: {
   subtitle?: string;
   creator?: CollectionLink;
   collection?: MediaCollection;
+  url?: string;
+  source?: string;
 }) {
   const linked = [
     creator && providerForUrl(creator.url) ? creator.title : undefined,
     ...collectionLinks(collection).map((item) => item.title),
   ].map(sameName);
-  return subtitle && linked.includes(sameName(subtitle)) ? undefined : subtitle;
+  // RaiPlay names an episode's programme after its season; its items saved before Couch dropped that label still
+  // carry it.
+  const raiPlay = [url, source?.replace(/^web:/, ""), collection?.url, creator?.url].some(
+    (link) => !!link && providerForUrl(link) === "raiplay",
+  );
+  const byline = raiPlay ? subtitle?.replace(raiPlaySeason, "") : subtitle;
+  return byline && linked.includes(sameName(byline)) ? undefined : byline;
 }

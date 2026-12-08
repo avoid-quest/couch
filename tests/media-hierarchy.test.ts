@@ -49,6 +49,75 @@ test("a directly opened RaiPlay episode links to its programme", async () => {
   }
 });
 
+test("a RaiPlay episode found by search links to its programme", async () => {
+  const card = {
+    titolo: "Episode",
+    programma: "The show",
+    path_id: "/video/2026/09/episode.json",
+    parent_path_id: "https://www.raiplay.it/programmi/the-show.json",
+  };
+  const fetchPage = (async () =>
+    Response.json({ agg: { titoli: { cards: [] }, video: { cards: [card] } } })) as typeof fetch;
+  const page = await browseRaiPlay({ query: "the show" }, undefined, fetchPage);
+  expect(page.items[0]?.collection).toEqual({
+    title: "The show",
+    url: "https://www.raiplay.it/programmi/the-show",
+  });
+});
+
+test("a RaiPlay programme names a set once, and its episodes by their programme without the season label", async () => {
+  const programme = (async () =>
+    Response.json({
+      name: "Blob",
+      blocks: [
+        {
+          name: "Puntate",
+          sets: [{ name: "Puntate ", path_id: "/programmi/blob/ContentSet-1a.json" }],
+        },
+        {
+          name: "Blob 9",
+          sets: [
+            { name: "Puntate", path_id: "/programmi/blob/ContentSet-9a.json" },
+            { name: "Clip", path_id: "/programmi/blob/ContentSet-9b.json" },
+          ],
+        },
+      ],
+    })) as typeof fetch;
+  const page = await browseRaiPlay(
+    { url: "https://www.raiplay.it/programmi/blob" },
+    undefined,
+    programme,
+  );
+  expect(page.items.map((item) => item.title)).toEqual(["Puntate", "Blob 9", "Blob 9 - Clip"]);
+  const set = (async () =>
+    Response.json({
+      name: "Puntate",
+      items: [
+        {
+          name: "Blob - Puntata del 27/11/2026",
+          subtitle: "St 2026/27 - Blob",
+          program_name: "Blob",
+          duration: "00:11:35",
+          path_id: "/video/2026/11/blob.json",
+        },
+        {
+          name: "Blob 9 - Prima puntata",
+          subtitle: "St 2025 Ep 1 - Blob",
+          path_id: "/video/2025/11/blob.json",
+        },
+        { name: "Provini", subtitle: "St 2026 - Blob", path_id: "/video/2026/10/blob.json" },
+        { name: "Il ritorno", subtitle: "St 1 Ep 1 - Blob", path_id: "/video/2021/09/blob.json" },
+      ],
+    })) as typeof fetch;
+  const episodes = await browseRaiPlay(
+    { url: "https://www.raiplay.it/programmi/blob/ContentSet-1a.json" },
+    undefined,
+    set,
+  );
+  expect(episodes.items[0]).toMatchObject({ subtitle: "Blob", duration: 695 });
+  expect(episodes.items.map((item) => item.subtitle)).toEqual(["Blob", "Blob", "Blob", "Blob"]);
+});
+
 test("playback accepts only bounded parent links from the same provider", () => {
   const collection = {
     title: "Season 1",
