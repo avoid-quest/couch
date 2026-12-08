@@ -185,6 +185,16 @@ export function linkOf(value: string) {
 export const isLink = (value: string) => !!linkOf(value);
 
 /**
+ * The row Search's Enter does before the keys, the pointer or the TV's focus choose one: a pasted link's first verb
+ * (Open for a page, else Play), or none, which opens the results. A suggestion is never chosen for what was typed.
+ */
+export function typedRow(text: string, connected: boolean) {
+  const pasted = linkOf(text.trim());
+  if (!pasted || !connected) return;
+  return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
+}
+
+/**
  * How hits answer a query. A word matches a whole word of the hit, folded; while `typing`, the last word may be the start
  * of one until a space finishes it, so "dj al" already finds DJ Alé and "dj ale " or a submitted "dj ale" doesn't find
  * DJ Alex. A station's name is the exception (`close`): a word may be any part of it, as in Radio's own filter.

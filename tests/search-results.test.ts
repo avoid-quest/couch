@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { foldCopies, linkOf, searchRelevance } from "../src/client/search";
+import { foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
 import { completeScope } from "../src/client/search-palette";
 import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
 import { scopedHits } from "../src/client/sections/find/search-hits";
@@ -244,4 +244,12 @@ test("an artist's name in another order still credits their release", () => {
   const { credited } = searchRelevance("Davis, Miles Kind of Blue");
   expect(credited({ title: "Kind Of Blue", meta: "Miles Davis" })).toBe(true);
   expect(credited({ title: "Kind of Blue (Side Two)", meta: "someone" })).toBe(false);
+});
+
+test("Enter in Search opens the results for what was typed, and does a pasted link's first verb", () => {
+  for (const typed of ["nts", "dj ale ", "Cashmere Radio"])
+    expect(typedRow(typed, true)).toBeUndefined();
+  expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", true)).toBe("link:play");
+  expect(typedRow(" https://www.youtube.com/@couch ", true)).toBe("link:open");
+  expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false)).toBeUndefined();
 });
