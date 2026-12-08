@@ -17,11 +17,16 @@ const queueLimit = 500;
 const loadingDelay = 400;
 export type LinkVerb = "play" | "queue" | "next";
 
-// A video found from its list (YouTube's `watch?v=…&list=…`) is read as itself: its page would otherwise read the list.
-const alone = (url: string) => {
+// A pasted video's own page, as its source reads it: one found from its list (YouTube's `watch?v=…&list=…`) is read as
+// itself, not the list, and a RaiPlay video without a share's tracking (`?wt_mc=…`), which RaiPlay's catalog refuses.
+const pageOf = (url: string, target: LinkTarget | undefined) => {
+  if (target?.shape !== "atom") return url;
   const page = new URL(url);
-  page.searchParams.delete("list");
-  page.searchParams.delete("index");
+  if (target.provider === "youtube") {
+    page.searchParams.delete("list");
+    page.searchParams.delete("index");
+  }
+  if (target.provider === "raiplay") page.search = page.hash = "";
   return page.href;
 };
 // What a pasted link plays is named by its own page: an episode, a mix, a song, a video or a Twitch channel.
@@ -38,7 +43,7 @@ export function usePastedList(
 ) {
   const page = useQuery({
     ...providerPageQuery(credentials ?? { origin: "", token: "" }, target?.provider ?? "youtube", {
-      url: target?.shape === "atom" && target.provider === "youtube" ? alone(url) : url,
+      url: pageOf(url, target),
     }),
     enabled:
       !!credentials &&
