@@ -29,6 +29,7 @@ import { QueuePanel, entryShape } from "@/sections/now/QueuePanel";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
+import { mediaIdentity } from "@/sections/find/provider-progress";
 import { sourceLabel } from "@/source-label";
 import { playsOn } from "@/session/device-id";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
@@ -63,7 +64,7 @@ import { MediaRow } from "@/components/MediaRow";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
-import type { ProviderId } from "../../../shared/providers";
+import { providerMediaPage, type ProviderId } from "../../../shared/providers";
 
 export type HistoryPlayback = (
   item: HistoryItem,
@@ -212,7 +213,19 @@ export function HomePage() {
   const upcoming = playbackControls(state).queue ? queue.slice(cursor + 1) : [];
 
   const past = history.data?.items ?? [];
-  const unfinished = past.filter((item) => item.position > 0 && !item.watched);
+  // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
+  // the same known media is one programme, its latest; an item whose media isn't known stays itself.
+  const identityOf = (url?: string) =>
+    (url && mediaIdentity(providerMediaPage(url) ?? url)) || undefined;
+  // An item whose media isn't known is kept apart from the others by its exact page.
+  const keyOf = (url?: string) => identityOf(url) ?? url;
+  const unfinished = past.filter(
+    (item, index) =>
+      item.position > 0 &&
+      !item.watched &&
+      (!identityOf(item.url) ||
+        past.findIndex((other) => identityOf(other.url) === identityOf(item.url)) === index),
+  );
   const firstOnAir = allStations.find((station) => onAir(station.id));
   // The hero waits for what decides it (undefined), so it never swaps under the focus; null when there is nothing to lead with.
   const hero: Hero | null | undefined = !state
@@ -264,8 +277,14 @@ export function HomePage() {
     historyReady,
     hero?.kind === "continue" ? hero.item.mediaId : playingMedia,
   );
+  // Played recently and For later leave out what Continue shows.
+  const continuing = new Set(
+    (hasRow("continue") ? unfinished : []).map((item) => keyOf(item.url)).filter(Boolean),
+  );
   const recent = useKeptOrder(
-    past.filter((item) => !(item.position > 0 && !item.watched)),
+    past.filter(
+      (item) => !(item.position > 0 && !item.watched) && !continuing.has(keyOf(item.url)),
+    ),
     (item) => item.mediaId,
     historyReady,
     playingMedia,
@@ -278,18 +297,19 @@ export function HomePage() {
     hero?.kind === "radio" ? hero.station.id : allStations.find(playingStation)?.id,
   ).slice(0, shelfLength);
   const onAirPending = favorites.isPending || builtIn.isPending;
-  const continuingUrls = new Set(
-    hasRow("continue") ? unfinished.map((item) => item.url).filter(Boolean) : [],
-  );
   const currentUrl = current?.source.startsWith("web:") ? current.source.slice(4) : undefined;
+  const playingIdentity = identityOf(currentUrl);
   const savedMedia = useKeptOrder(
-    later.data?.items.filter(
-      (item) =>
+    later.data?.items.filter((item) => {
+      const identity = identityOf(item.url);
+      return (
         item.kind !== "radio" &&
         !item.endless &&
-        !continuingUrls.has(item.url) &&
-        (!currentUrl || item.url !== currentUrl),
-    ) ?? [],
+        !continuing.has(keyOf(item.url)) &&
+        (!currentUrl || item.url !== currentUrl) &&
+        (!identity || identity !== playingIdentity)
+      );
+    }) ?? [],
     (item) => item.id,
     hero !== undefined && !later.isPending,
   );
