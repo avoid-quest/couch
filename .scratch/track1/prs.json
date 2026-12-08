@@ -1,0 +1,219 @@
+[
+  {
+    "n": 0,
+    "branch": "track1/revert-1011",
+    "base": "main",
+    "title": "Revert \"Redesign Home, the player and Where it plays around a side player in a lit room (#1011)\"",
+    "body": "**Problem.** #1011 is merged on main but has never been released. The next preview should ship fixes and features\nwithout the UI refresh, which isn't finished.\n\n**What changes.** Reverts bba8e61e (#1011) so the next preview ships without the UI refresh. The refresh continues on\n`fix/ux-follow-up-issues`. The tree becomes d106caa5 (#1009, search across sources and radio archives, all kept) plus\n#1026's providers doc. The 12 stories #1011 edited go back to the text that matches this code, and GLOSSARY drops\n**Group**. No story edit is needed.\n\n**Note for Track 2.** Main will contain this revert. Before Track 2 merges, it must revert this revert, or rebase and\nre-apply #1011. Otherwise git treats #1011 as already merged and then undone.\n\n**How to see it.** Bottom now-playing bar, the Home, player and Where it plays of preview.11, and Search from #1009.\n\n**Tests.** Check; full `bun run test:integration` (this removes Core code)."
+  },
+  {
+    "n": 1,
+    "branch": "track1/pr-01-original-languages",
+    "base": "track1/revert-1011",
+    "title": "Let people choose Original again in Playback's audio and subtitle languages",
+    "body": "**Problem.** In Settings → Playback, once you pick a language you can't go back to **Original**: ChoiceGroup ignores\nthe empty value.\n\n**What changes.** Original has a value ChoiceGroup accepts again, so it saves and shows as checked. (From dc81be3d.)\n\n**How to see it.** Settings → Playback → Audio language: pick Italiano, then Original. It stays checked after a reload.\nSame for subtitles.\n\n**Tests.** Check."
+  },
+  {
+    "n": 2,
+    "branch": "track1/pr-02-settings-names-wrap",
+    "base": "track1/revert-1011",
+    "title": "Let long Couch and device names wrap in Settings instead of widening the phone",
+    "body": "**Problem.** A long device or station name in Settings widens a phone's page, so it scrolls sideways.\n\n**What changes.**\n- Settings rows let their label wrap (SettingsRow, Devices, Radio).\n- The Couch's name above each Settings page's heading wraps too, instead of truncating. Its unbreakable word was still\n  widening the page. A one-line name keeps the same tap height.\n- (From 7bd6e0f6, without its ScopeLine and Couch-name row changes, which belong to #1011's layout.)\n\n**How to see it.** Name the Couch or a device with a 56-character word, then open Settings → Devices and Settings →\nPlayback at 390 px wide. The name wraps and the page stays 390 px (410–485 px before).\n\n**Tests.** Check."
+  },
+  {
+    "n": 3,
+    "branch": "track1/pr-03-radio-partial-name",
+    "base": "track1/revert-1011",
+    "title": "Find a station by part of its name in a Radio search",
+    "body": "**Problem.** Search's palette misses a station that Radio's own filter finds by part of its name: \"Northw\" doesn't\nfind Northwind.\n\n**What changes.** A station's name may hold the typed words anywhere in a word, as Radio's filter does. (search.ts of\n5ccbac2f.)\n\n**How to see it.** Search, Radio chip, type `Northw` (or part of any built-in station's name): the station shows.\n\n**Tests.** Check."
+  },
+  {
+    "n": 4,
+    "branch": "track1/pr-04-fullscreen-window",
+    "base": "track1/revert-1011",
+    "title": "Make the player's Full screen button follow the window, and leave full screen when leaving the player",
+    "body": "**Problem.** In the app, the player's Full screen button uses the page's Fullscreen API. So it disagrees with the\nsystem's green button, menu and shortcut, and leaving the player can leave the window stuck in full screen.\n\n**What changes.**\n- In the app, the button makes the window itself full screen (`couchApp.fullScreen`), and its icon follows the window\n  however it got there.\n- Leaving the player leaves a full screen it entered. It counts as the player's from the moment it asks, so leaving\n  mid-entry still cleans up. A full screen chosen with the green button or menu stays.\n- A browser tab keeps the Fullscreen API.\n\n**Behaviour changes.**\n- In the app, the player's full screen is the window's own on every platform (macOS, Windows, Linux), not the page's.\n- An app from before this change that joins this Couch as **Another Couch** has no `couchApp.fullScreen`, so it falls\n  back to the Fullscreen API as before.\n\n**How to see it.** On a Mac:\n- Full player → Full screen; then try the green button, View → Toggle Full Screen, Ctrl-Cmd-F and Escape. The icon\n  always matches.\n- Leaving the player leaves a full screen the player entered, but not one from the green button.\n\nAlso check a browser tab, and Windows/Linux if you can.\n\n**Tests.** Check (no app tests exist). From 9f30d955 + ca9a371b."
+  },
+  {
+    "n": 5,
+    "branch": "track1/pr-05-now-playing",
+    "base": "track1/pr-04-fullscreen-window",
+    "title": "Show what Couch plays in the system's Now Playing and answer the media keys while synced sound or Live plays",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** Synced sound and Live play through Web Audio, which Chromium doesn't show in Now Playing (macOS Now\nPlaying, Windows media controls, Linux MPRIS). The media keys also stop working once they pause.\n\n**What changes.**\n- A silent, looping element at volume 0 holds the page's place in Now Playing and follows Play and Pause. It opens no\n  audio stream, so the computer can still sleep.\n- Now Playing gets a station's programme, a Twitch stream's channel and title, and an episode's series as album.\n- Play, Pause and Stop that can't apply right now do nothing, instead of pausing the page behind Core's back.\n- Outside the app, a phone or browser tab claims Now Playing only while it plays the sound. A phone that only shows the\n  picture or controls leaves the person's own music alone.\n\n**Behaviour change.** In the desktop app, a window that only controls the TV also takes Now Playing and the media\nkeys: the owner chose this for one person's computer.\n\n**How to see it.**\n- On a Mac, play a radio station and a YouTube video on synced sound across two devices. Control Centre shows\n  title, artist and artwork; F7–F9 work; it stays after a minute paused.\n- A window controlling only the TV shows it too.\n- The Mac still sleeps: `pmset -g assertions` shows no audio assertion.\n- A phone that plays only the picture doesn't take Now Playing.\n\n**Tests.** Check. From the media-session parts of 2fc6c548, b747794c, ba002f78, 2e100a4d, 8f1c0a18 and 2ea207ac."
+  },
+  {
+    "n": 6,
+    "branch": "track1/pr-06-tray",
+    "base": "track1/pr-05-now-playing",
+    "title": "Give the tray Couch's status, Pair a device, sharing and updates",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** The menu-bar or tray icon only opens and quits Couch. You can't see whether Couch is connected or\nsharing, stop a share or pair a device without the window.\n\n**What changes.** The tray menu shows:\n- the Couch's name, its connection and Share on network\n- **Pair a device…** (for admins), which opens Devices with a code\n- **Settings…**\n- while sharing, what's shared and **Stop sharing**, which works with the window hidden; the icon gets a dot\n- Check for updates, its progress, and Restart to update\n\nThe story *Host on my computer* gets #1011's line back (approved by the owner):\n\n> Closing the window leaves Couch playing for everyone; Couch's icon in the menu bar or tray opens it, pairs a device,\n> stops sharing and updates, and **Quit Couch** stops it.\n\n**Behaviour change.** When this app joins an older Couch as **Another Couch**, that Couch's pages don't answer the tray,\nso **Settings…** and **Pair a device…** do nothing there.\n\n**How to see it.** On a Mac and on Linux:\n- The tray shows the name, connection and network.\n- Pair a device… opens Devices with the code.\n- Share the screen: the icon gets a dot, and Stop sharing works with the window hidden.\n- Check for updates.\n\n**Tests.** Check. From the tray parts of 2fc6c548 and ccf14502."
+  },
+  {
+    "n": 7,
+    "branch": "track1/pr-07-home-dedupe",
+    "base": "track1/revert-1011",
+    "title": "Show a programme once on Home when it played from links with extras, such as a YouTube share's",
+    "body": "**Problem.** The same video played from `watch?v=X&si=…` and from `watch?v=X` shows twice in Continue, and again in\nPlayed recently or For later.\n\n**What changes.**\n- Home knows one programme across the links it played from. `providerMediaPage` drops only YouTube's harmless `si` and\n  `t`. A link with any other extra or a fragment (`&token=`, `#…`) gets no public page, so private links never become\n  public history URLs.\n- Items Couch doesn't know as provider media are kept apart by their exact URL.\n- (From af740910, c8d6dea8 and 65b6fad2; not f03ce1fa, which caused the \"radio spawns into place\" regression.)\n\n**Known, left out.**\n- Played recently can still list a finished programme twice when it was played from two links.\n- Continue can still show another link of the programme that's playing.\n\n**How to see it.** Play `youtube.com/watch?v=X&si=…` part-way, then the plain link. Continue shows it once, and Played\nrecently and For later don't repeat it.\n\n**Tests.** Check; `test:integration history-provider-url`."
+  },
+  {
+    "n": 8,
+    "branch": "track1/pr-08-continue-elsewhere",
+    "base": "track1/pr-07-home-dedupe",
+    "title": "Keep what plays on another device out of Continue",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** While the TV plays a film, the laptop's Home can offer that same film in Continue, or even lead with it.\n\n**What changes.**\n- Core tells each window the media of every Playback it may see; private ones stay blank.\n- Home leaves those out of Continue before it picks what to lead with. (mediaId hunks of 195899b7 and a Home filter,\n  by hand.)\n- Same known gap as PR 7: another link of the playing programme can still show.\n\n**How to see it.** Play a film on the TV from the phone. On the laptop, Home neither leads with it nor lists it in\nContinue.\n\n**Tests.** Check; `test:integration server-selection live-audience live-outputs`."
+  },
+  {
+    "n": 9,
+    "branch": "track1/pr-09-continue-after-error",
+    "base": "track1/revert-1011",
+    "title": "Keep a video's place for Continue when it plays on after an error",
+    "body": "**Problem.** When a browser refuses a source and Core relays it instead, the load reports an error, may load again,\nand then plays on. Its progress stopped at the error, so Continue keeps the place from before the error.\n\n**What changes.**\n- Core remembers which Playback reported the error. When that same Playback plays again, with or without a `loading`\n  report in between, it keeps its place from there on. (From c1952c27.)\n\n**How to see it.** Play anything whose first direct load errors and is then relayed. Stop half-way: Continue has it at\nthe right place.\n\n**Tests.** Check; `test:integration provider-resume`. Its new case fails on main: it saves 5 instead of 42."
+  },
+  {
+    "n": 10,
+    "branch": "track1/pr-10-notice-full-stops",
+    "base": "track1/revert-1011",
+    "title": "End the stopped sharing and removed listener notices with a full stop",
+    "body": "**Problem.** Two notices end without a full stop.\n\n**What changes.** They do now. (1ff07120.)\n\n**Tests.** Check."
+  },
+  {
+    "n": "10b",
+    "branch": "track1/pr-10b-listener-test-ticks",
+    "base": "track1/revert-1011",
+    "title": "Keep the Live listener test's sampling to its own ticks, so a slow run no longer takes extra samples",
+    "body": "**Problem.** A `sendspin-route` unit test reads the real clock, so a slow run can take extra samples and fail.\n\n**What changes.** Test only. (a92436fb.)\n\n**Tests.** Check."
+  },
+  {
+    "n": 11,
+    "branch": "track1/pr-11-sharer-sees-receivers",
+    "base": "track1/pr-08-continue-elsewhere",
+    "title": "Let the device that shares see who receives its share, privately too",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** When a phone plays a laptop's screen share privately, the laptop can't see that anyone receives it.\n\n**What changes.**\n- The sharing device's own private summary of its share counts and names its receivers.\n- Other devices still see nothing of a private share. (2c00291b.)\n\n**How to see it.** Share the laptop's screen and play it privately on a phone. The laptop's share line counts and names\nthe phone, and a third device sees nothing.\n\n**Tests.** Check; `test:integration live-audience live-outputs`. The new tests fail on main."
+  },
+  {
+    "n": 12,
+    "branch": "track1/pr-12-raiplay-names",
+    "base": "track1/revert-1011",
+    "title": "Link RaiPlay episodes found by search to their programme, and name RaiPlay's seasons and episodes without its season labels",
+    "body": "**Problem.**\n- A RaiPlay episode found by search has no link to its programme.\n- Seasons read \"Blob 9 - Puntate\", and captions start with \"St 2026/27 -\".\n\n**What changes.**\n- Search episodes link to their programme.\n- Seasons are named by the season alone.\n- RaiPlay's season label is dropped from captions (\"St 2026/27 -\", \"St 2025 Ep 1 -\", \"St 1 Ep 1 -\"), including on\n  RaiPlay items saved before.\n- The \"Puntate\" set link is left out when the programme link says the same.\n- (ba29f26b, the RaiPlay hunks of 2ceae64b, 2bd15faa, and the ContentSet filter of 2283bdf2.)\n\n**How to see it.** Search \"Blob\" on RaiPlay and play an episode:\n- Its menu has **Go to Blob**, not Go to Puntate.\n- Seasons read \"Blob 9\".\n- Captions have no \"St …\" prefix (also one-digit ones like \"St 1 Ep 1 - Mare fuori\").\n\n**Tests.** Check (media-hierarchy)."
+  },
+  {
+    "n": 13,
+    "branch": "track1/pr-13-live-pause",
+    "base": "track1/revert-1011",
+    "title": "Let stations and live streams pause, and resume them at their live edge",
+    "body": "**Problem.** Stations and live streams can't pause: Pause is disabled.\n\n**What changes.**\n- Everything with programme controls can pause.\n- Resuming a paused live stream loads it again at its live edge (\"now\"), in the browser's player and in mpv.\n- Play while it is already playing doesn't reload it.\n- A picture that follows synced sound keeps that sound's clock.\n- (eeef1389's transport, renderer and mpv parts, and f4f96758 without design.md.)\n\n**Behaviour change.** Stations and live streams can now pause.\n\n**How to see it.**\n- A station and a Twitch live stream: Pause works, and Play resumes at now. Play while it plays doesn't restart it.\n- Also try a station on synced sound across two devices, and an MPEG-2 Live TV channel in mpv on the host.\n\n**Tests.** Check (renderer-hls, playback-status)."
+  },
+  {
+    "n": 14,
+    "branch": "track1/pr-14-private-share-play-on",
+    "base": "track1/pr-11-sharer-sees-receivers",
+    "title": "Play on a receiver that shows someone's private share starts there without the sharer",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** The TV shows the laptop's private share. Choosing Play on the TV from the phone pulls the sharer into the\nnew item.\n\n**What changes.**\n- The new item plays on the TV alone, and the share stays held with its programme. (One line of 183e3c8b, plus its\n  test.)\n\n**How to see it.** The laptop shares its screen privately to the TV. From the phone, Play on the TV: the new item plays\non the TV alone.\n\n**Tests.** Check; `test:integration live-outputs`. The new test fails on main."
+  },
+  {
+    "n": 15,
+    "branch": "track1/pr-15-series-next-episode",
+    "base": "track1/pr-07-home-dedupe",
+    "title": "Offer a series' next episode on its page while it plays",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** While this window's Playback plays episode 3, here or on the TV, the series page's Play offers episode 3\nagain, or an earlier unfinished one.\n\n**What changes.**\n- While one of its episodes plays, the series page offers only the episode after it.\n- After the last episode it offers nothing, so Play all and Play on no longer start the series again.\n- Anime resume and season Play don't override this. (From 2283bdf2, reworked.)\n\n**How to see it.**\n- Play episode 3 here or on the TV, then open the series: Play offers episode 4.\n- With the last episode playing, there's no Play.\n- Also try an AnimeSaturn or AnimeUnity series.\n\n**Tests.** Check (source-journeys)."
+  },
+  {
+    "n": 16,
+    "branch": "track1/pr-16-pictures-through-core",
+    "base": "track1/revert-1011",
+    "title": "Read a picture through Couch when its host refuses the browser, so RaiPlay's show on phones",
+    "body": "**Problem.** RaiPlay's image CDN refuses some phones, so its pictures show as typeset covers.\n\n**What changes.**\n- A picture that fails is read once through Core and shown from an object URL.\n- Up to 64 are kept; the oldest unused ones are let go, never one an artwork still shows. A picture is held from its\n  read until the artwork lets it go.\n- The Stage and player measure the picture's real shape.\n- (8b5c2ade and MediaArtwork's fallback, by hand on main.)\n\n**How to see it.** In a phone-sized browser (and a real phone if you can), open RaiPlay's front page and a programme:\nthe pictures show.\n\n**Tests.** Check."
+  },
+  {
+    "n": 17,
+    "branch": "track1/pr-17-station-sound-picture",
+    "base": "track1/revert-1011",
+    "title": "Show a video's picture on a device that joined a station with its Sound key",
+    "body": "**Problem.** While a station plays, a screen's Picture key can't be pressed. So a TV that joins with **Sound** stays\nsound-only, and a video played next doesn't show on it.\n\n**What changes.** While what plays has no picture, a device that lends its screen joins with Sound and its picture, as\nPlay on starts one. (ef250f75.)\n\n**How to see it.** A station plays on the phone. In Where it plays, turn on the TV's Sound, then play a video next: the\nTV shows it.\n\n**Tests.** Check (where-it-plays-rules)."
+  },
+  {
+    "n": 18,
+    "branch": "track1/pr-18-search-enter-results",
+    "base": "track1/revert-1011",
+    "title": "Make Enter in Search open the results, playing a suggestion only once it's chosen",
+    "body": "**Problem.** Enter in Search plays the top suggestion as soon as one arrives, so typing a search and pressing Enter can\nstart something you didn't pick.\n\n**What changes.**\n- Enter on what you typed opens the results.\n- A suggestion plays or opens only once the keys, the pointer or the TV's focus chose it.\n- A pasted link still does its first verb (Play, Play all or Open).\n- On its own results page, Enter moves the focus to the closest match, which plays only when pressed.\n- Logic only: no change to the field's look or focus edge. (From efa95115.)\n\n**Behaviour change.** Enter opens the results (owner approved).\n\n**How to see it.**\n- Type `nts` and press Enter at once: the results open and nothing plays.\n- Arrow down to a suggestion and press Enter: it plays or opens.\n- Paste a YouTube link and press Enter: it plays.\n\n**Tests.** Check."
+  },
+  {
+    "n": 19,
+    "branch": "track1/pr-19-open-only-pages",
+    "base": "track1/revert-1011",
+    "title": "Drop the Webpage or Direct media choice for every pasted link",
+    "body": "**Problem.** A pasted link's page asked \"Open as: Webpage / Direct media\". Direct media on a YouTube, Spotify, Twitch or NTS link always ends in \"Can't play\", and a link to a media file needed the right choice to play. Mixcloud's pages that only open offered it too.\n\n**What changes.**\n- The choice is gone for every pasted link.\n- A link to a media file on a site Couch doesn't know (`.mp4`, `.m3u8`, `.mp3`…) plays as itself; any other link goes through its page, as Webpage did.\n- Quality stays for video.\n\n**How to see it.** Paste a YouTube link and choose how to play it: there's no Open as row. Paste a Mixcloud user's playlists link: only Open page. Paste a link to an `.mp4` and press Play: it plays.\n\n**Tests.** Check."
+  },
+  {
+    "n": 20,
+    "branch": "track1/pr-20-live-play-back",
+    "base": "track1/pr-11-sharer-sees-receivers",
+    "title": "Give a device that shared Live its own Play back once the share ends, instead of the speaker it shared to",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** A laptop that plays its Live audio on a speaker then controls that speaker. When the share ends, its Play\nstill goes to the speaker.\n\n**What changes.**\n- Once the share ends and leaves nothing queued on that speaker, the laptop's Play is its own again.\n- If the laptop queued something ordinary there, it keeps controlling it.\n- (The hub part of c0596adb, plus its test; 195899b7 stays in Track 2.)\n\n**How to see it.** The laptop shares Live audio to a speaker, then ends the share: the laptop's Play plays on the\nlaptop.\n\n**Tests.** Check; `test:integration live-audience live-input`. The new test fails on main."
+  },
+  {
+    "n": 21,
+    "branch": "track1/pr-21-choose-how-to-play",
+    "base": "track1/pr-19-open-only-pages",
+    "title": "Offer Choose how to play only for a pasted link that plays, not for a page or a station's site",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** The palette offered \"Choose how to play\" for a pasted page that only opens (a Mixcloud user's playlists) and for a station's site. It led to a page with nothing to choose.\n\n**What changes.** \"Choose how to play\" shows only for a link that plays, where its page can choose a quality and where it plays.\n\n**How to see it.** Paste `https://www.mixcloud.com/worldwidefm/playlists/`: the palette offers only Open. Paste a YouTube link: Choose how to play is still there.\n\n**Tests.** Check."
+  },
+  {
+    "n": 22,
+    "branch": "track1/pr-22-quality-only-for-video",
+    "base": "track1/revert-1011",
+    "title": "Offer a video quality only for video, not for songs, mixes or radio episodes",
+    "body": "**Problem.** A pasted Spotify song, LYL or NTS episode or Mixcloud mix offered Quality (Best, 1080p, 720p, 480p), though it has no picture.\n\n**What changes.**\n- Quality is offered only for video.\n- Spotify, Mixcloud and the radio archives join Bandcamp and SoundCloud as sound-only sources, and audio files stay excluded.\n- The player's own quality choice follows the same rule.\n\n**How to see it.** Paste `https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC` and choose how to play it: no Quality row. A YouTube link keeps it.\n\n**Tests.** Check."
+  },
+  {
+    "n": 23,
+    "branch": "track1/pr-23-try-again",
+    "base": "track1/revert-1011",
+    "title": "Offer Try again only for an error that can pass, not when the source can't play here",
+    "body": "**Problem.** After \"This item requires DRM playback\" or \"This live stream is offline\", the player still offered Try again, which can only fail the same way.\n\n**What changes.**\n- When the source itself says it can't play here (DRM, region, sign-in, removed, offline stream), Core marks the error as lasting.\n- The player then offers no Try again, and the transport's first slot stays in place, disabled.\n- Other errors keep Try again. The next item clears the mark.\n\n**How to see it.** Paste an offline Twitch channel (`https://www.twitch.tv/nts_radio` when it isn't streaming) and press Play. The player says it's offline, with no Try again.\n\n**Tests.** Check; `test:integration provider-errors provider-resume playback-presentation rest-play-settlement`. provider-errors checks that a lasting error is marked, an ordinary one isn't, and the next item clears it."
+  },
+  {
+    "n": 24,
+    "branch": "track1/pr-24-failed-item-home",
+    "base": "track1/pr-08-continue-elsewhere",
+    "title": "Lead Home with what can play, not with an item that failed",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** When the current item failed, Home led with its title and \"Can't play\", above everything that could play.\n\n**What changes.** An item that failed no longer leads Home: Continue or a station on air leads instead. The now-playing bar still shows the failed item and why.\n\n**How to see it.** Play something that fails (an offline Twitch channel), then open Home: it leads with Continue or a station, and the bar still says Can't play.\n\n**Tests.** Check."
+  },
+  {
+    "n": 25,
+    "branch": "track1/pr-25-offline-channel",
+    "base": "track1/pr-21-choose-how-to-play",
+    "title": "Say a pasted Twitch channel is Offline and offer Open, not Play, while it doesn't stream",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** A pasted Twitch channel that isn't streaming offered Play and Choose how to play, which end in \"This live stream is offline\".\n\n**What changes.**\n- Couch reads whether the channel is live from its page.\n- While it's offline, the palette offers Open, marked Offline, and its results page offers no Play.\n- Its page lists past broadcasts and saves the channel.\n\n**How to see it.** Paste `https://www.twitch.tv/nts_radio` while it's offline: the palette shows only \"Open … Offline\".\n\n**Tests.** Check."
+  },
+  {
+    "n": 26,
+    "branch": "track1/pr-26-live-channel-page",
+    "base": "track1/pr-15-series-next-episode",
+    "title": "Play a live Twitch channel's stream from its page's Play, not a Play all of the channel",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** A live Twitch channel's page offered Play all, which queues the live stream and every past broadcast as a list.\n\n**What changes.**\n- While the channel is live, its page's Play plays the live stream.\n- Queue all and the list of past broadcasts stay as they were.\n\n**How to see it.** Open a live channel's page (from Search, or by pasting `https://www.twitch.tv/<a live channel>` and choosing Open). It offers Play, and Play starts the stream.\n\n**Tests.** Check."
+  },
+  {
+    "n": 27,
+    "branch": "track1/pr-27-live-channel-enter",
+    "base": "track1/pr-25-offline-channel",
+    "title": "Lead a pasted live Twitch channel with Play, so Enter plays it",
+    "body": "Stacked on {{base_pr}}.\n\n**Problem.** Pasting a live Twitch channel selected Open, so Enter went to its page instead of playing the stream.\n\n**What changes.** Once Couch knows the channel is live, the palette leads with \"Play <channel>\" and selects it, so Enter plays the stream. Open follows. An offline channel still leads with Open.\n\n**How to see it.** Paste `https://www.twitch.tv/<a live channel>`: Play is first and selected. Enter plays the stream.\n\n**Tests.** Check."
+  },
+  {
+    "n": 28,
+    "branch": "track1/pr-28-pasted-link-titles",
+    "base": "track1/revert-1011",
+    "title": "Name a pasted YouTube, RaiPlay or Twitch link by its title, as episodes, mixes and songs already are",
+    "body": "**Problem.** A pasted YouTube or RaiPlay video, or a Twitch channel, showed its address (\"Play www.youtube.com/watch?v=…\") where a pasted Mixcloud mix, LYL episode or Spotify song shows its title.\n\n**What changes.** The palette names these links by their page's title once Couch has read it.\n\n**How to see it.** Paste `https://www.youtube.com/watch?v=aqz-KE-bpKQ`: Play reads \"Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film\".\n\n**Tests.** Check."
+  },
+  {
+    "n": 29,
+    "branch": "track1/pr-29-artist-leads-search",
+    "base": "track1/revert-1011",
+    "title": "Lead an artist search with the artist, not a radio archive's episode named after them",
+    "body": "**Problem.** Searching an artist (\"nils frahm\", \"four tet\") led with an old radio episode titled with the artist's name. The radio archives answer last, so it replaced the artist about 3 seconds in.\n\n**What changes.** A radio archive's episode named like the search no longer outranks the artist's own page on title alone. It still leads when nothing else matches as well.\n\n**How to see it.** Search \"nils frahm\" and wait: \"Nils Frahm · artist · Spotify\" leads and stays.\n\n**Tests.** Check. search-results.test.ts checks the ranking: it fails on the old rule."
+  }
+]
