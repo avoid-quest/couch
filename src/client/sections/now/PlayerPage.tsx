@@ -706,7 +706,10 @@ export function PlayerPage({
         label="Choose device"
         className="pointer-events-auto"
       />
-    ) : player?.status === "error" && current && playbackControls(state).programme ? (
+    ) : player?.status === "error" &&
+      !player.lasting &&
+      current &&
+      playbackControls(state).programme ? (
       <Button
         variant="secondary"
         className="pointer-events-auto"

@@ -1,3 +1,4 @@
+import { UnavailableError } from "./yt-dlp";
 import type {
   Action,
   AudioSelection,
@@ -527,6 +528,7 @@ export function createSession(
         error instanceof Error ? error.message : "The Device playing this disconnected.";
       state.player = {
         ...state.player,
+        lasting: undefined,
         playbackId: null,
         status: "unavailable",
         nowPlaying: null,
@@ -543,6 +545,7 @@ export function createSession(
     qualityResolution?.abort();
     state.player = {
       ...state.player,
+      lasting: undefined,
       playbackId: crypto.randomUUID(),
       status: "error",
       nowPlaying: null,
@@ -562,6 +565,7 @@ export function createSession(
     state.webRetry = null;
     state.player = {
       ...state.player,
+      lasting: undefined,
       playbackId: crypto.randomUUID(),
       status: "error",
       error: "Canceled. Play it again.",
@@ -596,6 +600,8 @@ export function createSession(
       state.webRetry = null;
       state.player = {
         ...state.player,
+        // As Play's: a source that said it can't play here won't play by trying again.
+        lasting: error instanceof UnavailableError || undefined,
         status: "error",
         error:
           error instanceof Error
@@ -686,6 +692,7 @@ export function createSession(
     // Ignore all later player reports and controls for the failed load, including Stop's idle acknowledgement.
     state.player = {
       ...state.player,
+      lasting: undefined,
       playbackId: crypto.randomUUID(),
       status: state.radioRetry?.retryAt != null ? "loading" : "error",
       nowPlaying: null,
@@ -789,6 +796,7 @@ export function createSession(
     state.presentationId = reason === "play" || reason === "undoStop" ? playbackId : null;
     state.player = {
       ...state.player,
+      lasting: undefined,
       playbackId,
       status: "loading",
       buffering: false,
@@ -823,7 +831,14 @@ export function createSession(
       } catch {
         return;
       }
-      state.player = { ...state.player, status: "error", nowPlaying: null, error: message };
+      state.player = {
+        ...state.player,
+        status: "error",
+        nowPlaying: null,
+        error: message,
+        // The source said it can't play here (DRM, region, sign-in, removed, offline): trying again now won't help.
+        lasting: error instanceof UnavailableError || undefined,
+      };
       broadcast();
     };
     try {
@@ -965,6 +980,7 @@ export function createSession(
       state.videoQualities = videoQualities ?? null;
       state.player = {
         ...previous,
+        lasting: undefined,
         playbackId,
         status: "loading",
         buffering: false,
@@ -1045,6 +1061,7 @@ export function createSession(
     addedSubtitles = [];
     state.player = {
       ...state.player,
+      lasting: undefined,
       playbackId: null,
       status: state.player.status === "unavailable" ? "unavailable" : "loading",
       buffering: false,
@@ -1197,6 +1214,7 @@ export function createSession(
       } else {
         state.player = {
           ...state.player,
+          lasting: undefined,
           playbackId: crypto.randomUUID(),
           status: "error",
           nowPlaying: null,
