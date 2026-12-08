@@ -19,6 +19,14 @@ on another Device; a phone or a browser tab that only controls doesn't claim the
 system's audio. A station or a share reports a zero-length position, as Chromium
 does when it knows none.
 
+The desktop app's tray (`app/tray.ts`) leaves what plays to Now Playing. It
+shows the Couch's name, its connection and Share on network, then **Open
+Couch**, **Pair a device…** for an admin, **Settings…**, what this window shares
+and where with **Stop sharing** (its icon gains a dot meanwhile), the update
+state with **Check for updates** or **Restart to update**, and **Quit Couch**.
+The page reports its part through the preload bridge (`trayStatus`) and handles
+the actions that open its pages (`onTrayAction`).
+
 The idle player and TV cursor hide with `html[data-cursor-hidden]`. In the app the
 player's full screen is the window's own (`couchApp.fullScreen`), so its button
 agrees with the system's green button, menu and shortcut; a browser tab uses the
