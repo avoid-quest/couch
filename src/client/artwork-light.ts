@@ -175,7 +175,7 @@ const fetching = new Map<string, Promise<Blob>>();
  * The picture's bytes: through Core, which reads hosts that don't allow a page to (CORS) or a browser to at all; a blob:
  * is the page's own. One fetch at a time per picture, which its tone and its image share.
  */
-export const artworkBytes = (src: string, credentials: ApiCredentials | null | undefined) => {
+const artworkBytes = (src: string, credentials: ApiCredentials | null | undefined) => {
   let bytes = fetching.get(src);
   if (!bytes) {
     bytes = (async () =>
@@ -187,6 +187,34 @@ export const artworkBytes = (src: string, credentials: ApiCredentials | null | u
   }
   return bytes;
 };
+
+// Pictures read through Core, by address, as object URLs: the side player, the full player, the desk and a tile whose
+// host refused the browser show one picture from one read, at once where another already has it. Kept while the page
+// lives, the oldest let go past 64.
+const pictures = new Map<string, string>();
+const reading = new Map<string, Promise<string>>();
+export const readPicture = (src: string, credentials: ApiCredentials | null | undefined) => {
+  let read = reading.get(src);
+  if (!read) {
+    read = artworkBytes(src, credentials)
+      .then((bytes) => {
+        const url = URL.createObjectURL(bytes);
+        pictures.set(src, url);
+        for (const [old, oldUrl] of pictures) {
+          if (pictures.size <= 64) break;
+          pictures.delete(old);
+          URL.revokeObjectURL(oldUrl);
+        }
+        return url;
+      })
+      .finally(() => reading.delete(src));
+    reading.set(src, read);
+  }
+  return read;
+};
+
+/** The object URL of a picture already read through Core. */
+export const pictureRead = (src: string) => pictures.get(src);
 
 /**
  * The picture's tone and edges: one read per address, apart from the shown image, so the picture on screen is never

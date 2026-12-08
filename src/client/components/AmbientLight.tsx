@@ -1,5 +1,12 @@
 import { useContext, useEffect, useState, type CSSProperties } from "react";
-import { artworkBytes, cachedArt, neutralTone, readArt, type Art } from "@/artwork-light";
+import {
+  cachedArt,
+  neutralTone,
+  readArt,
+  readPicture,
+  pictureRead,
+  type Art,
+} from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
 import { ApiError } from "@/api/client";
 import { wasShown } from "@/components/MediaArtwork";
@@ -105,30 +112,6 @@ export function useShellLight(src: string | undefined, playing: "playing" | "pau
   };
 }
 
-// Pictures read through Core, by address, as object URLs: the side player, the full player and the desk show one picture
-// from one read, at once where another already has it. Kept while the page lives, the oldest let go past 64.
-const pictures = new Map<string, string>();
-const reading = new Map<string, Promise<string>>();
-const readPicture = (src: string, credentials: Parameters<typeof artworkBytes>[1]) => {
-  let read = reading.get(src);
-  if (!read) {
-    read = artworkBytes(src, credentials)
-      .then((bytes) => {
-        const url = URL.createObjectURL(bytes);
-        pictures.set(src, url);
-        for (const [old, oldUrl] of pictures) {
-          if (pictures.size <= 64) break;
-          pictures.delete(old);
-          URL.revokeObjectURL(oldUrl);
-        }
-        return url;
-      })
-      .finally(() => reading.delete(src));
-    reading.set(src, read);
-  }
-  return read;
-};
-
 /**
  * The artwork at `src` as Core serves it, for an image to show: a phone or a browser can be refused a host's picture
  * (RaiPlay's) that Core reads. At once where this page has it already (read through Core, or shown straight from its
@@ -137,7 +120,7 @@ const readPicture = (src: string, credentials: Parameters<typeof artworkBytes>[1
  */
 export function useArtworkPicture(src: string | undefined, fallback = false) {
   const credentials = useContext(SessionGateContext)?.credentials;
-  const known = src ? (pictures.get(src) ?? (wasShown(src) ? src : undefined)) : undefined;
+  const known = src ? (pictureRead(src) ?? (wasShown(src) ? src : undefined)) : undefined;
   const [picture, setPicture] = useState<{ src: string; url: string | null }>();
   useEffect(() => {
     if (!src || known) return;

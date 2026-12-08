@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pictureRead, readPicture } from "@/artwork-light";
+import { SessionGateContext } from "@/session/gate-context";
 
 /**
  * Contained artwork. Without any, the frame is a cover set in type on Raise, the one neutral fill (colour belongs to
@@ -39,7 +41,11 @@ export function MediaArtwork({
   priority?: boolean;
   className?: string;
 }) {
+  const credentials = useContext(SessionGateContext)?.credentials;
   const [failure, setFailure] = useState({ src: "", count: 0, waiting: false });
+  // A host can refuse a browser its picture (RaiPlay's CDN refuses some phones) while Core reads it: a picture that
+  // fails is read once through Core before its cover stands.
+  const [viaCore, setViaCore] = useState<{ src: string; url: string }>();
   let src = "";
   try {
     const url = new URL(thumbnail ?? "");
@@ -64,6 +70,7 @@ export function MediaArtwork({
       setLoadedSrc(src);
     }
   }, [src, loadedSrc]);
+  const shownSrc = (viaCore?.src === src ? viaCore.url : undefined) ?? pictureRead(src) ?? src;
   const failed = failure.src === src && failure.waiting;
   useEffect(() => {
     const delay = retryDelays[failure.count - 1];
@@ -82,7 +89,7 @@ export function MediaArtwork({
         className,
       )}
       data-loaded={src === loadedSrc || shown.has(src) || undefined}
-      src={src}
+      src={shownSrc}
       alt=""
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
@@ -93,13 +100,16 @@ export function MediaArtwork({
         shown.set(src, naturalWidth && naturalHeight ? naturalWidth / naturalHeight : undefined);
         setLoadedSrc(src);
       }}
-      onError={() =>
-        setFailure((current) => ({
-          src,
-          count: current.src === src ? current.count + 1 : 1,
-          waiting: true,
-        }))
-      }
+      onError={() => {
+        const fail = () =>
+          setFailure((current) => ({
+            src,
+            count: current.src === src ? current.count + 1 : 1,
+            waiting: true,
+          }));
+        if (shownSrc !== src || !credentials || src.startsWith("blob:")) return fail();
+        readPicture(src, credentials).then((url) => setViaCore({ src, url }), fail);
+      }}
     />
   ) : bare ? null : (
     <span
