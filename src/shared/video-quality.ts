@@ -1,11 +1,17 @@
 import { audioExtensions } from "./media";
 import type { PlayerState, QueueEntry } from "./protocol";
+import { providerForUrl, type ProviderId } from "./providers";
+
+// Sources that play only sound: songs, mixes and radio episodes have no picture to choose a quality for.
+const soundOnly: ProviderId[] = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"];
 
 export function supportsWebVideoQuality(source: string) {
   try {
     const url = new URL(source.trim());
     const extension = decodeURIComponent(url.pathname).split(".").at(-1)!.toLowerCase();
+    const provider = providerForUrl(url.href);
     return (
+      !(provider && soundOnly.includes(provider)) &&
       !["bandcamp.com", "soundcloud.com"].some(
         (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
       ) &&
