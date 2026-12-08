@@ -11,7 +11,7 @@ import { providerCollectionCursor } from "@/collection-pagination";
 import type { Action } from "../../../shared/protocol";
 import type { CollectionLink, MediaCollection } from "../../../shared/media";
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
-import { pageSection, providerShape } from "../../../shared/providers";
+import { pageSection, providerMediaPage, providerShape } from "../../../shared/providers";
 import {
   providerBrowseQuery,
   providerPageQuery,
@@ -26,7 +26,13 @@ import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
-import { nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
+import {
+  listsPlaying,
+  mediaIdentity,
+  nextEpisode,
+  progressFor,
+  seriesResumeFor,
+} from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
 import { episodeLabel } from "@/media-caption";
@@ -202,6 +208,12 @@ function OnlineResults(props: Props) {
     state?.controlling,
     state?.devices?.map(({ id, name }) => [id, name]),
   ]);
+  // The episode this window's Playback plays, here or on the TV, is in the player, so a series' Play offers the next
+  // one.
+  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const playingHere =
+    current?.source.startsWith("web:") &&
+    mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4));
   const request = props.url ? { url: props.url } : { query: props.query };
   // Active controls presentation (Twitch's live refresh), not whether the source is searched.
   const refetchInterval = provider === "twitch" && props.connected && props.active ? 20_000 : false;
@@ -552,23 +564,25 @@ function OnlineResults(props: Props) {
         provider === "animeunity");
     const historyItems = history.data?.items ?? [];
     const seasonEpisodes = seasonPage.data?.items.filter((item) => item.kind === "media") ?? [];
+    const episodes = episodeList ? page!.items : seasonEpisodes;
+    // While one of these episodes plays, Play offers only the one after it, never a resume of it or an earlier one.
+    const afterPlaying =
+      selected?.kind !== "media" && listsPlaying(episodes, playingHere || undefined);
     const start =
       selected?.kind === "media"
         ? selected
-        : episodeList
-          ? nextEpisode(page!.items, historyItems)
-          : seasonEpisodes.length
-            ? nextEpisode(seasonEpisodes, historyItems)
-            : undefined;
+        : episodes.length
+          ? nextEpisode(episodes, historyItems, playingHere || undefined)
+          : undefined;
     const animeResume =
-      selected && ["animesaturn", "animeunity"].includes(provider)
+      selected && !afterPlaying && ["animesaturn", "animeunity"].includes(provider)
         ? seriesResumeFor(selected, historyItems)
         : undefined;
     const progress =
       animeResume ??
       (start
         ? progressFor(start, historyItems)
-        : selected
+        : selected && !afterPlaying
           ? seriesResumeFor(selected, historyItems)
           : undefined);
     const resume =
@@ -604,7 +618,7 @@ function OnlineResults(props: Props) {
         : !!favorites?.some((entry) => entry.id === selected.id));
     // Without the season's episodes yet, Play plays the season from its first.
     const playSeason =
-      season && props.onCommand && !start
+      season && props.onCommand && !start && !afterPlaying
         ? (deviceId?: string) =>
             void action(
               `Couldn't play ${season.title}.`,
@@ -685,12 +699,23 @@ function OnlineResults(props: Props) {
               source: providerNames[provider],
               disabled: busy || !props.connected || (!!props.onPlayHistory && history.isLoading),
               single: selected?.kind === "media",
+              // With its last episode playing, there is nothing after it to play: never the series again from its
+              // first.
               playAll:
-                start || resume ? () => startItem() : playSeason ? () => playSeason() : list(true),
+                start || resume
+                  ? () => startItem()
+                  : playSeason
+                    ? () => playSeason()
+                    : afterPlaying
+                      ? undefined
+                      : list(true),
               playOn:
                 start || resume
                   ? (deviceId) => startItem(false, deviceId)
-                  : (playSeason ?? (list(true) && ((deviceId) => list(true, deviceId)?.()))),
+                  : (playSeason ??
+                    (!afterPlaying && list(true)
+                      ? (deviceId) => list(true, deviceId)?.()
+                      : undefined)),
               queueAll:
                 selected?.kind === "media" && props.onCommand
                   ? () => play(selected, false)
@@ -733,6 +758,7 @@ function OnlineResults(props: Props) {
     history.data,
     history.isLoading,
     seasonPage.data,
+    playingHere,
     busy,
     loading,
     fetching,
