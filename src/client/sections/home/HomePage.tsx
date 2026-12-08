@@ -219,13 +219,20 @@ export function HomePage() {
     (url && mediaIdentity(providerMediaPage(url) ?? url)) || undefined;
   // An item whose media isn't known is kept apart from the others by its exact page.
   const keyOf = (url?: string) => identityOf(url) ?? url;
-  const unfinished = past.filter(
+  const started = past.filter(
     (item, index) =>
       item.position > 0 &&
       !item.watched &&
       (!identityOf(item.url) ||
         past.findIndex((other) => identityOf(other.url) === identityOf(item.url)) === index),
   );
+  // What plays or waits paused in another Playback this window sees is that Playback's, not Continue's.
+  const elsewhere = new Set(
+    (state?.playbacks ?? [])
+      .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
+      .map((playback) => playback.mediaId),
+  );
+  const unfinished = started.filter((item) => !elsewhere.has(item.mediaId));
   const firstOnAir = allStations.find((station) => onAir(station.id));
   // The hero waits for what decides it (undefined), so it never swaps under the focus; null when there is nothing to lead with.
   const hero: Hero | null | undefined = !state
@@ -277,9 +284,9 @@ export function HomePage() {
     historyReady,
     hero?.kind === "continue" ? hero.item.mediaId : playingMedia,
   );
-  // Played recently and For later leave out what Continue shows.
+  // Played recently and For later leave out what Continue shows, or would if it weren't playing elsewhere.
   const continuing = new Set(
-    (hasRow("continue") ? unfinished : []).map((item) => keyOf(item.url)).filter(Boolean),
+    (hasRow("continue") ? started : []).map((item) => keyOf(item.url)).filter(Boolean),
   );
   const recent = useKeptOrder(
     past.filter(
