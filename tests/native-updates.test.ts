@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { updateApp } from "../src/client/session/native-updates";
-import type { CouchApp, UpdateAction, UpdateState } from "../src/shared/app-bridge";
+import {
+  isTrayStatus,
+  trayLabelLength,
+  type CouchApp,
+  type UpdateAction,
+  type UpdateState,
+} from "../src/shared/app-bridge";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -81,4 +87,27 @@ test("malformed actions never reach either native bridge generation", async () =
     await expect(updateApp(app, action as UpdateAction)).rejects.toThrow();
   }
   expect(calls).toEqual([]);
+});
+
+test("the tray takes only a short, well-formed status from a page, which may be another Couch's", () => {
+  const status = {
+    couch: "Living room",
+    connection: "Connected",
+    network: true,
+    sharing: null,
+    pair: false,
+  };
+  expect(isTrayStatus(status)).toBe(true);
+  expect(isTrayStatus({ ...status, sharing: "Sharing screen on TV" })).toBe(true);
+  for (const value of [
+    null,
+    "Living room",
+    { ...status, couch: "x".repeat(trayLabelLength + 1) },
+    { ...status, sharing: "x".repeat(trayLabelLength + 1) },
+    { ...status, connection: 1 },
+    { ...status, network: "yes" },
+    { ...status, sharing: undefined },
+    { ...status, pair: undefined },
+  ])
+    expect(isTrayStatus(value)).toBe(false);
 });

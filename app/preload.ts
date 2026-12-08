@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { CouchApp, UpdateAction, UpdateState } from "../src/shared/app-bridge";
+import type { CouchApp, TrayAction, UpdateAction, UpdateState } from "../src/shared/app-bridge";
 import type { LiveAudioError } from "../src/shared/capture";
 
 // The Couch window's bridge to Main (app/main.ts). The page may be this
@@ -137,6 +137,13 @@ if (captureId) {
     });
   }
 
+  // A tray action can arrive while the page still loads: the latest waits for the page's listener.
+  let trayListener: ((action: TrayAction) => void) | undefined;
+  let trayWaiting: TrayAction | undefined;
+  ipcRenderer.on("couch:tray", (_event: unknown, action: TrayAction) => {
+    if (trayListener) trayListener(action);
+    else trayWaiting = action;
+  });
   contextBridge.exposeInMainWorld("couchApp", {
     tvPresentation: process.argv.includes("--couch-tv-presentation"),
     ...(!process.argv.includes("--couch-tv-presentation")
@@ -215,6 +222,16 @@ if (captureId) {
     quit: () => call("quit"),
     reportPlayback: (status) => call("update-playback", status),
     shellReady: () => call("shell-ready"),
+    trayStatus: (status) => call("tray-status", status),
+    onTrayAction: (listener) => {
+      trayListener = listener;
+      const waiting = trayWaiting;
+      trayWaiting = undefined;
+      if (waiting) listener(waiting);
+      return () => {
+        if (trayListener === listener) trayListener = undefined;
+      };
+    },
   } satisfies CouchApp);
 }
 
