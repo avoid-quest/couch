@@ -7,6 +7,7 @@ import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
 import { linkAction, linkPlays, useLinkStation, type LinkVerb } from "@/pasted-link";
 import { useShell } from "@/sections/shell/shell-context";
 import { supportsWebVideoQuality, videoQualityOptions } from "@/video-quality";
+import { isMediaFileUrl } from "../../../shared/media";
 import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import { useFirstVerb, type Props } from "./SearchPanel";
 
@@ -73,7 +74,8 @@ export function PastedLink({
   return (
     <section ref={root} className="max-w-3xl space-y-4">
       <h1 className="sr-only">{hostname + pathname}</h1>
-      {linkPlays(target) && supportsWebVideoQuality(url) && (
+      {/* A file of media plays as itself, at its own quality. */}
+      {linkPlays(target) && supportsWebVideoQuality(url) && (!!target || !isMediaFileUrl(url)) && (
         <SettingsSection>
           <SettingsRow label="Quality">
             <ChoiceGroup
