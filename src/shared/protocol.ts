@@ -138,8 +138,10 @@ export type PlaybackSummary = {
   id: string;
   title?: string | null;
   thumbnail?: string;
+  // Its current item's place in history (HistoryItem.mediaId), which Continue leaves out while it plays.
+  mediaId?: string;
   running?: true;
-  // This window may not control this Playback, so its title, artwork and source are left out.
+  // This window may not control this Playback, so its title, artwork, item and source are left out.
   private?: true;
   status: PlayerState["status"];
   outputs: Output[];

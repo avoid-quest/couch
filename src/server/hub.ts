@@ -3105,7 +3105,8 @@ export async function createHub(options: HubOptions) {
         const loaded =
           playback.loaded?.playbackId === state.player.playbackId ? playback.loaded : undefined;
         const source = live.source(sourceOf(playback) ?? "");
-        const current = state.currentEntryId ? state.queue[cursor] : undefined;
+        const current = state.currentEntryId ? state.queue[cursor] : undefined,
+          mediaId = current && playbackMediaId(current);
         return {
           id: playback.id,
           title:
@@ -3113,6 +3114,7 @@ export async function createHub(options: HubOptions) {
               ? liveTitle(source)
               : ((current ?? state.queue[cursor + 1])?.title ?? null),
           thumbnail: current?.thumbnail,
+          ...(mediaId ? { mediaId } : {}),
           running: isRunning(playback) || undefined,
           status: state.player.status,
           outputs: outputViews.get(playback)!,
@@ -3194,6 +3196,7 @@ export async function createHub(options: HubOptions) {
                 ...summary,
                 title: undefined,
                 thumbnail: undefined,
+                mediaId: undefined,
                 liveSourceId: undefined,
                 private: true,
               }
