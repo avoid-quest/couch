@@ -30,7 +30,8 @@ export function useTrayStatus(connection: string) {
     connection,
     network: remoteControlEnabled,
     sharing: source ? sharingLabel(sharedWhat(source), where) : null,
-    pair: administrator,
+    // Pairing needs Share on network, as on the Devices page.
+    pair: administrator && remoteControlEnabled,
   };
   const key = JSON.stringify(status);
   useEffect(() => {
