@@ -3,6 +3,7 @@ import * as network from "../src/server/public-network";
 import { createWebMediaResolver, parseMedia, videoQualities } from "../src/server/web-media";
 import * as extractor from "../src/server/yt-dlp";
 import { videoQualityOffers } from "../src/client/video-quality";
+import { supportsWebVideoQuality } from "../src/shared/video-quality";
 
 // StreamingCommunity's plugin returns a video and an audio rendition of one HLS master (#700).
 test("a split m3u8 pair from one master plays the master capped, with no separate sound", () => {
@@ -286,4 +287,22 @@ test("the player offers each picture once, as its strictest choice", () => {
     value: "720p",
     label: "",
   });
+});
+
+test("a video quality is offered for a pasted video, not for a song, a mix, a radio episode or a sound file", () => {
+  for (const url of [
+    "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    "https://www.twitch.tv/nts_radio",
+    "https://media.example/film.mp4",
+  ])
+    expect(supportsWebVideoQuality(url)).toBe(true);
+  for (const url of [
+    "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+    "https://www.mixcloud.com/worldwidefm/some-mix/",
+    "https://www.nts.live/shows/the-trilogy-tapes/episodes/the-trilogy-tapes-1st-october-2024",
+    "https://lyl.live/episode/dj-ale",
+    "https://soundcloud.com/artist/track",
+    "https://media.example/song.flac",
+  ])
+    expect(supportsWebVideoQuality(url)).toBe(false);
 });
