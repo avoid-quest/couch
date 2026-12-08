@@ -3,6 +3,9 @@ import {
   bandcampFanUrl,
   linkTarget,
   pastedPage,
+  liveOnPage,
+  twitchChannelLogin,
+  type ProviderItem,
   publicProviderMediaUrl,
   soundCloudListUrl,
   spotifyLink,
@@ -134,4 +137,20 @@ test("a pasted video's title is read from its own page: without its list, or wit
   expect(
     page("https://www.raiplay.it/video/2024/01/Blob-abc.html?wt_mc=2.www.wzp.raiplay_vod#t"),
   ).toBe("https://www.raiplay.it/video/2024/01/Blob-abc.html");
+});
+
+test("a pasted Twitch channel plays while its page marks it live; a directory or a category is no channel", () => {
+  expect(twitchChannelLogin("https://www.twitch.tv/NTS_Radio/")).toBe("nts_radio");
+  for (const url of [
+    "https://www.twitch.tv/directory",
+    "https://www.twitch.tv/directory/category/music",
+    "https://www.twitch.tv/videos/123",
+    "https://www.twitch.tv/",
+    "https://www.youtube.com/@couch",
+  ])
+    expect(twitchChannelLogin(url)).toBeUndefined();
+  const item = (live: boolean) => ({ live }) as ProviderItem;
+  expect(liveOnPage({ items: [item(true), item(false)] })).toBe(true);
+  expect(liveOnPage({ items: [item(false), item(false)] })).toBe(false);
+  expect(liveOnPage({ items: [] })).toBe(false);
 });
