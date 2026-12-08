@@ -51,7 +51,7 @@ function DeviceName({
         aria-hidden="true"
         className={cn("size-4 shrink-0", !online && "text-muted-foreground")}
       />
-      <span className="min-w-0 break-words">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </span>
   );
 }

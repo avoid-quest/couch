@@ -104,7 +104,7 @@ export function SettingsLayout({
                           data-back={index === crumbs.length - 1 || undefined}
                           to={crumb.to}
                           state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
-                          className="block truncate leading-8 touch:leading-11"
+                          className="block py-1 leading-6 [overflow-wrap:anywhere] touch:py-2.5"
                         >
                           {crumb.label}
                         </Link>
