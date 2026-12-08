@@ -9,7 +9,7 @@ import { dismiss, notice, pendingNotice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
 import { isMediaFileUrl } from "../shared/media";
-import type { LinkTarget, ProviderId } from "../shared/providers";
+import { pastedPage, type LinkTarget, type ProviderId } from "../shared/providers";
 
 // Couch's queue limit: a longer list queues its first 500.
 const queueLimit = 500;
@@ -17,11 +17,12 @@ const queueLimit = 500;
 const loadingDelay = 400;
 export type LinkVerb = "play" | "queue" | "next";
 
-// An episode's, a mix's or a Spotify song's page comes over plain HTTP, so it's cheap enough to name what plays.
-const titled: ProviderId[] = ["archives", "mixcloud", "spotify"];
+// What a pasted link plays is named by its own page: an episode, a mix, a song, a video or a Twitch channel.
+const titled: ProviderId[] = ["archives", "mixcloud", "spotify", "youtube", "raiplay", "twitch"];
 /**
  * A pasted list, as Play all and its count read it: the list's own page, which Open shows too. The count is the list's
- * length when its source says or the page holds all of it, else unknown. A single episode, mix or song gives its title.
+ * length when its source says or the page holds all of it, else unknown. A single episode, mix, song or video, or a
+ * Twitch channel, gives its title.
  */
 export function usePastedList(
   credentials: ApiCredentials | null | undefined,
@@ -30,12 +31,13 @@ export function usePastedList(
 ) {
   const page = useQuery({
     ...providerPageQuery(credentials ?? { origin: "", token: "" }, target?.provider ?? "youtube", {
-      url,
+      url: pastedPage(url, target),
     }),
     enabled:
       !!credentials &&
       (target?.shape === "playlist" ||
-        (target?.shape === "atom" && titled.includes(target.provider))),
+        (target?.shape === "atom" && titled.includes(target.provider)) ||
+        (target?.shape === "page" && target.provider === "twitch")),
   }).data;
   const count =
     page?.count ??

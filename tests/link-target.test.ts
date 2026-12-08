@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   bandcampFanUrl,
   linkTarget,
+  pastedPage,
   publicProviderMediaUrl,
   soundCloudListUrl,
   spotifyLink,
@@ -115,4 +116,22 @@ test("a pasted file of media on a site Couch doesn't know plays as itself; any o
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   ])
     expect(plays(url)).toBe(false);
+});
+
+test("a pasted video's title is read from its own page: without its list, or without RaiPlay's tracking", () => {
+  const page = (url: string) => pastedPage(url, linkTarget(url));
+  expect(
+    page(
+      "https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=3",
+    ),
+  ).toBe("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
+  // No video named: it stays the list.
+  for (const url of [
+    "https://www.youtube.com/watch?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
+    "https://www.youtube.com/watch?v=bad&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
+  ])
+    expect(page(url)).toBe(url);
+  expect(
+    page("https://www.raiplay.it/video/2024/01/Blob-abc.html?wt_mc=2.www.wzp.raiplay_vod#t"),
+  ).toBe("https://www.raiplay.it/video/2024/01/Blob-abc.html");
 });
