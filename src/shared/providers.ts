@@ -222,7 +222,7 @@ export function publicProviderMediaUrl(value: string): string | undefined {
  */
 export function providerMediaPage(value: string): string | undefined {
   const page = publicProviderMediaUrl(value);
-  if (page || providerForUrl(value) !== "youtube") return page;
+  if (page || value.length > 2048 || providerForUrl(value) !== "youtube") return page;
   try {
     const url = new URL(value);
     if (url.hash || [...url.searchParams.keys()].some((name) => !["v", "si", "t"].includes(name)))
