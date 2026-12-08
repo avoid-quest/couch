@@ -62,6 +62,10 @@ export type BrowseRequest = { query?: string; url?: string; cursor?: string };
 export const pageSection = (item: Pick<ProviderItem, "provider" | "url">) =>
   item.provider === "raiplay" && /#block=/.test(item.url);
 
+// RaiPlay names an episode's programme after its season ("St 2026/27 - Blob", "St 2025 Ep 1 - Il Collegio",
+// "St 1 Ep 1 - Mare fuori"), which says nothing a viewer needs.
+export const raiPlaySeason = /^St\s+\d+(?:\/\d{2})?(?:\s+Ep\s+\d+)?\s+-\s+/;
+
 export const providerShape = (item: Pick<ProviderItem, "kind">): MediaShape =>
   item.kind === "media" ? "atom" : "playlist";
 // Lightweight title refresh from StreamingCommunity's preview endpoint. The
