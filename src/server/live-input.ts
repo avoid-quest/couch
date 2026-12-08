@@ -153,14 +153,14 @@ export function createLiveInputs<Socket>(options: {
       const deviceId = options.deviceOf(socket);
       const label =
         action.kind === "microphone"
-          ? "audio input"
+          ? "Audio input"
           : action.kind === "system-audio"
-            ? "sound"
-            : "screen";
+            ? "System audio"
+            : "Screen";
       const source: LiveSource = {
         id: action.sourceId,
         deviceId,
-        name: action.name?.trim() || `${options.nameOf(deviceId)} ${label}`,
+        name: action.name?.trim() || `${options.nameOf(deviceId)} · ${label}`,
         kind: action.kind,
         audio: action.audio,
         video: action.video,

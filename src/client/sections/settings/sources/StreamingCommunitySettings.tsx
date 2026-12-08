@@ -3,7 +3,6 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { TryAgain } from "@/components/TryAgain";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ADMIN_ONLY } from "@/copy";
@@ -98,7 +97,14 @@ export function StreamingCommunitySettings({
           <AlertDescription>{error}</AlertDescription>
           {page.error && !saving.error && (
             <AlertAction>
-              <TryAgain disabled={!available} onClick={() => void page.refetch()} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!available}
+                onClick={() => void page.refetch()}
+              >
+                Try again
+              </Button>
             </AlertAction>
           )}
         </Alert>

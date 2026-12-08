@@ -21,11 +21,10 @@ import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedSta
 import { savedNotice } from "@/copy";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { collectionLabel, providerNames } from "@/sections/find/SearchOnlineResults";
-import type { PlayOn } from "../../../shared/protocol";
 
 export type SavedFavoriteActions = {
-  onEnqueueProvider: (item: ProviderItem, playNow: boolean, on?: PlayOn) => Promise<boolean>;
-  onEnqueueRadio: (station: RadioStation, playNow: boolean, on?: PlayOn) => Promise<boolean>;
+  onEnqueueProvider: (item: ProviderItem, playNow: boolean, deviceId?: string) => Promise<boolean>;
+  onEnqueueRadio: (station: RadioStation, playNow: boolean, deviceId?: string) => Promise<boolean>;
   onOpenProvider: (item: ProviderItem) => void;
 };
 type Favorite = { kind: "provider"; item: ProviderItem } | { kind: "radio"; item: RadioStation };
@@ -170,15 +169,15 @@ export function SavedFavorites({
     () => section.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? heading.current,
   );
   const { play } = usePlayOn();
-  const enqueue = async (favorite: Favorite, playNow: boolean, on?: PlayOn) => {
+  const enqueue = async (favorite: Favorite, playNow: boolean, deviceId?: string) => {
     if (!connected || pending) return;
     setEnqueueing(true);
     try {
-      const work = (on?: PlayOn) =>
+      const work = (on?: string) =>
         favorite.kind === "provider"
           ? onEnqueueProvider(favorite.item, playNow, on)
           : onEnqueueRadio(favorite.item, playNow, on);
-      return await (playNow ? play(work, on) : work());
+      await (playNow ? play(work, deviceId) : work());
     } finally {
       setEnqueueing(false);
     }
@@ -238,7 +237,6 @@ export function SavedFavorites({
             ? [
                 {
                   label: "Details",
-                  group: "go",
                   run: () => details.open(itemLocation("radio", favorite.item.id)),
                 },
               ]
@@ -247,7 +245,6 @@ export function SavedFavorites({
             ? [
                 {
                   label: "Play",
-                  group: "play",
                   disabled: !connected || !canPlay || pending,
                   run: () => void enqueue(favorite, true),
                 },
@@ -255,36 +252,29 @@ export function SavedFavorites({
             : []),
           {
             label: "Play on",
-            group: "play",
             disabled: !connected || !canPlay || pending,
-            playOn: (on) => enqueue(favorite, true, on),
-            audioOnly: favorite.kind === "radio",
+            playOn: (deviceId) => void enqueue(favorite, true, deviceId),
           },
           {
             label: "Queue",
-            group: "play",
             disabled: !connected || pending,
             run: () => void enqueue(favorite, false),
           },
           ...browserActions(
             favorite.kind === "provider" ? favorite.item.url : favorite.item.homepage,
-            itemTitle,
           ),
           {
             label: "Move up",
-            group: "list",
             disabled: blocked || favorites[index - 1]?.kind !== favorite.kind,
             run: () => move(-1),
           },
           {
             label: "Move down",
-            group: "list",
             disabled: blocked || favorites[index + 1]?.kind !== favorite.kind,
             run: () => move(1),
           },
           {
-            label: "Remove from Saved",
-            group: "list",
+            label: "Remove",
             disabled: !connected || pending,
             run: () => {
               if (!connected || pending) return;

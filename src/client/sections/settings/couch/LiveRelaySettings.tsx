@@ -7,11 +7,10 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { TryAgain } from "@/components/TryAgain";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkLiveRelay } from "@/session/check-live-relay";
-import { confirmed, notice } from "@/toasts";
+import { notice } from "@/toasts";
 import type {
   LiveRelay,
   LiveRelaySettings as RelaySettings,
@@ -66,7 +65,7 @@ export function LiveRelaySettings({
     onSuccess: (result) => {
       client.setQueryData(liveRelayQuery(credentials).queryKey, result);
       setDraft(null);
-      confirmed(result.relay ? "External relay saved" : "External relay removed");
+      notice(result.relay ? "External relay saved" : "External relay removed");
     },
   });
   const busy = !connected || query.isPending || query.isError || save.isPending || check.isPending;
@@ -138,7 +137,9 @@ export function LiveRelaySettings({
           <AlertDescription>{local.error?.message ?? toggle.error?.message}</AlertDescription>
           {local.isError && (
             <AlertAction>
-              <TryAgain onClick={() => void local.refetch()} />
+              <Button variant="outline" onClick={() => void local.refetch()}>
+                Try again
+              </Button>
             </AlertAction>
           )}
         </Alert>
@@ -237,7 +238,9 @@ export function LiveRelaySettings({
           </AlertDescription>
           {query.isError && (
             <AlertAction>
-              <TryAgain disabled={!connected} onClick={() => void query.refetch()} />
+              <Button variant="outline" disabled={!connected} onClick={() => void query.refetch()}>
+                Try again
+              </Button>
             </AlertAction>
           )}
         </Alert>

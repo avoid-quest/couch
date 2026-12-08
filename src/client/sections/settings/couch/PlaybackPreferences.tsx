@@ -21,13 +21,8 @@ import type {
 import { playbackLanguages } from "../../../playback-languages";
 import { playbackSpeeds } from "../../../../shared/playback-default";
 
-// Original is the empty language code, which a choice can't carry as its value.
-const original = "original";
-const choiceValue = (code: string) => code || original;
-const languageCode = (value: string) => (value === original ? "" : value);
-
 const languages = [
-  { value: original, label: "Original" },
+  { value: "", label: "Original" },
   { value: "it", label: "Italiano" },
   { value: "en", label: "English" },
 ];
@@ -69,14 +64,13 @@ export function PlaybackPreferences({
     <SettingsRow label={label}>
       <ChoiceGroup
         label={label}
-        variant="segmented"
-        value={choiceValue(value)}
+        value={value}
         options={choices}
         disabled={disabled}
-        onValueChange={(choice) => apply(pick(languageCode(choice)))}
+        onValueChange={(code) => apply(pick(code))}
       />
       <Select
-        value={choices.some((choice) => choice.value === choiceValue(value)) ? "more" : value}
+        value={choices.some((choice) => choice.value === value) ? "more" : value}
         disabled={disabled}
         onValueChange={(code) => apply(pick(code))}
       >
@@ -88,7 +82,7 @@ export function PlaybackPreferences({
             More languages
           </SelectItem>
           {playbackLanguages(value)
-            .filter((item) => !choices.some((choice) => choice.value === choiceValue(item.code)))
+            .filter((item) => !choices.some((choice) => choice.value === item.code))
             .map((item) => (
               <SelectItem key={item.code} value={item.code}>
                 {item.name}
@@ -133,7 +127,6 @@ export function PlaybackPreferences({
         <SettingsRow label="Speed">
           <ChoiceGroup
             label="Speed"
-            variant="segmented"
             value={String(values.speed)}
             options={speeds}
             disabled={disabled}

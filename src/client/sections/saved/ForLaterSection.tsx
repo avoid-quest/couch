@@ -1,5 +1,4 @@
 import { browserActions } from "@/original-page";
-import { itemTarget, useHomeAction } from "@/sections/home/AddToHome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ import { forLaterQuery } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
 import { savedNotice } from "@/copy";
-import type { PlayOn } from "../../../shared/protocol";
 
 type Mode = "play" | "append" | "remove";
 
@@ -43,7 +41,6 @@ export function ForLaterSection({
   // The session invalidates ["for-later"] whenever any remote changes the list.
   const session = useOptionalSessionGate();
   const details = useDetailNavigation();
-  const homeAction = useHomeAction();
   const queryClient = useQueryClient();
   const credentials = { origin, token };
   const refresh = () =>
@@ -61,9 +58,17 @@ export function ForLaterSection({
   });
   const { play } = usePlayOn();
   const action = useMutation({
-    mutationFn: ({ item, mode, on }: { item: ForLaterItem; mode: Mode; on?: PlayOn }) => {
+    mutationFn: ({
+      item,
+      mode,
+      deviceId,
+    }: {
+      item: ForLaterItem;
+      mode: Mode;
+      deviceId?: string;
+    }) => {
       const path = `/api/for-later/${encodeURIComponent(item.id)}`;
-      const send = (on?: PlayOn) =>
+      const send = (on?: string) =>
         apiSend<{ undoToken?: string } | undefined>(
           credentials,
           mode === "remove" ? path : `${path}/load${playOnQuery(on)}`,
@@ -72,7 +77,7 @@ export function ForLaterSection({
           30_000,
         );
       return mode === "play"
-        ? play(send, on)
+        ? play(send, deviceId)
         : mode === "append" && session
           ? session.queue(item.title, send)
           : send();
@@ -114,11 +119,10 @@ export function ForLaterSection({
     list,
     () => section.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? heading.current,
   );
-  const act = (item: ForLaterItem, mode: Mode, index: number, on?: PlayOn) => {
+  const act = (item: ForLaterItem, mode: Mode, index: number, deviceId?: string) => {
     if (!connected || pending) return;
     if (mode === "remove") removing(item.id, index);
-    // Play on looks for its Undo once the play is done.
-    return action.mutateAsync({ item, mode, on }).catch(() => false);
+    action.mutate({ item, mode, deviceId });
   };
   // Move up and Move down, as the ordered ids the server persists.
   const order = (index: number, offset: number) =>
@@ -191,40 +195,28 @@ export function ForLaterSection({
                   menu={[
                     {
                       label: "Play",
-                      group: "play",
                       disabled: !connected || !canPlay || pending,
                       run: () => act(item, "play", index),
                     },
                     {
                       label: "Play on",
-                      group: "play",
                       disabled: !connected || !canPlay || pending,
-                      thumbnail: item.thumbnail,
-                      playOn: (on) => act(item, "play", index, on),
+                      playOn: (deviceId) => act(item, "play", index, deviceId),
                     },
                     {
                       label: "Queue",
-                      group: "play",
                       disabled: !connected || pending,
                       run: () => act(item, "append", index),
                     },
-                    ...homeAction(itemTarget(item)),
-                    ...browserActions(item.url, item.title),
-                    {
-                      label: "Move up",
-                      group: "list",
-                      disabled: blocked || index === 0,
-                      run: () => move(-1),
-                    },
+                    ...browserActions(item.url),
+                    { label: "Move up", disabled: blocked || index === 0, run: () => move(-1) },
                     {
                       label: "Move down",
-                      group: "list",
                       disabled: blocked || index === items.length - 1,
                       run: () => move(1),
                     },
                     {
-                      label: "Remove from For later",
-                      group: "list",
+                      label: "Remove",
                       disabled: !connected || pending,
                       run: () => act(item, "remove", index),
                     },

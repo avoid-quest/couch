@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import {
   Breadcrumb,
@@ -12,13 +11,12 @@ import {
 import { useSessionGate } from "@/session/session-context";
 import { cn } from "@/lib/utils";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
-import { ScopeLine } from "./ScopeLine";
 import { SettingsNav } from "./SettingsNav";
 import { useSettingsScope } from "./settings-scope";
 
 /**
- * Settings rail and page. Each page opens with who its changes reach, then its title; below md there is no rail, so Settings
- * leads back to the `/settings` index. A source's own page names itself under Sources at every width.
+ * Settings rail and page. The selected rail item names the page; below md there is no rail, so the page's owner leads into
+ * its title, back to the `/settings` index. A source's own page names itself under Sources at every width.
  */
 export function SettingsLayout({
   section,
@@ -28,13 +26,14 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   const { tvPresentation } = useSessionGate();
-  const { couch } = useSettingsScope();
+  const { host, couch } = useSettingsScope();
   const page = settingsPages[section];
   const source = section.startsWith("source-");
+  const owner = !host && page.owner === "device" ? "This device" : couch;
   // Each crumb returns the focus to the entry that leads here.
   const crumbs = [
     {
-      label: "Settings",
+      label: owner,
       to: "/settings",
       focus: `[data-settings-page="${source ? "sources" : section}"]`,
       className: "md:hidden",
@@ -54,11 +53,11 @@ export function SettingsLayout({
     <section
       aria-label="Settings"
       data-page="Settings"
-      className="grid min-w-0 items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-9"
+      className="grid min-w-0 items-start gap-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-12"
     >
       <SettingsNav active={section} />
       <div
-        className="min-w-0 max-w-[37.5rem]"
+        className="min-w-0 max-w-3xl"
         data-nav-content
         data-settings-content
         data-tv-local-only={source ? "" : undefined}
@@ -90,39 +89,34 @@ export function SettingsLayout({
       >
         <PageHeader
           title={page.label}
-          className="mb-7"
+          hidden={source ? false : "md"}
+          className={source ? undefined : "md:mb-0"}
           breadcrumb={
-            <>
-              <Breadcrumb aria-label="Settings path" className={source ? undefined : "md:hidden"}>
-                <BreadcrumbList className="text-sm">
-                  {/* Back (Esc, the TV's Back) goes up to the nearest crumb, which returns the focus to this page's entry. */}
-                  {crumbs.map((crumb, index) => (
-                    <Fragment key={crumb.to}>
-                      {index > 0 && (
-                        <BreadcrumbSeparator className={crumbs[index - 1]!.className} />
-                      )}
-                      <BreadcrumbItem className={cn("min-w-0", crumb.className)}>
-                        <BreadcrumbLink asChild>
-                          <Link
-                            data-back={index === crumbs.length - 1 || undefined}
-                            to={crumb.to}
-                            state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
-                            className="flex items-center gap-1 truncate leading-8 touch:leading-11"
-                          >
-                            {!source && <ChevronLeft aria-hidden="true" className="-ml-1 size-4" />}
-                            {crumb.label}
-                          </Link>
-                        </BreadcrumbLink>
-                      </BreadcrumbItem>
-                    </Fragment>
-                  ))}
-                </BreadcrumbList>
-              </Breadcrumb>
-              <ScopeLine owner={page.owner} couch={couch} />
-            </>
+            <Breadcrumb aria-label="Settings path" className={source ? undefined : "md:hidden"}>
+              <BreadcrumbList className="text-sm">
+                {/* Back (Esc, the TV's Back) goes up to the nearest crumb, which returns the focus to this page's entry. */}
+                {crumbs.map((crumb, index) => (
+                  <Fragment key={crumb.to}>
+                    {index > 0 && <BreadcrumbSeparator className={crumbs[index - 1]!.className} />}
+                    <BreadcrumbItem className={cn("min-w-0", crumb.className)}>
+                      <BreadcrumbLink asChild>
+                        <Link
+                          data-back={index === crumbs.length - 1 || undefined}
+                          to={crumb.to}
+                          state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
+                          className="block truncate leading-8 touch:leading-11"
+                        >
+                          {crumb.label}
+                        </Link>
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                  </Fragment>
+                ))}
+              </BreadcrumbList>
+            </Breadcrumb>
           }
         />
-        <div className="flex min-w-0 flex-col gap-7">{children}</div>
+        <div className="flex min-w-0 flex-col gap-8">{children}</div>
       </div>
     </section>
   );
