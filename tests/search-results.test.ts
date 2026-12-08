@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
 import { completeScope } from "../src/client/search-palette";
 import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
-import { scopedHits } from "../src/client/sections/find/search-hits";
+import { scopedHits, topRank } from "../src/client/sections/find/search-hits";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { fold, searchWords } from "../src/shared/search-text";
 
@@ -252,4 +252,25 @@ test("Enter in Search opens the results for what was typed, and does a pasted li
   expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", true)).toBe("link:play");
   expect(typedRow(" https://www.youtube.com/@couch ", true)).toBe("link:open");
   expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false)).toBeUndefined();
+});
+
+test("an artist search leads with the artist, not a radio archive's episode named after them", () => {
+  const rank = topRank("nils frahm");
+  const artist = {
+    ...hit("Spotify", "Nils Frahm"),
+    kind: "Music",
+    meta: "",
+    collection: "Channel",
+  } as SearchHit;
+  const episode = {
+    ...hit("Radio archives", "Nils Frahm"),
+    kind: "Radio",
+    meta: "NTS, 17 Oct 2013",
+  } as SearchHit;
+  expect(rank(artist)).toBeGreaterThan(rank(episode));
+  // Alone, the episode still leads.
+  expect(rank(episode)).toBeGreaterThan(0);
+  // An archive's show of that name keeps its place among equal titles.
+  const show = { ...episode, collection: "Programme" } as SearchHit;
+  expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" } as SearchHit));
 });
