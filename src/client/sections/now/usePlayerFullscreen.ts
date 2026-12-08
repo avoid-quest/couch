@@ -11,6 +11,8 @@ export function usePlayerFullscreen() {
   // Whether the player itself made the window full screen: only then does leaving the player leave it, so a full
   // screen chosen with the system's green button or menu stays.
   const entered = useRef(false);
+  // A tab's pending request, which leaving the player waits for: until it settles there is no full screen to leave.
+  const request = useRef<Promise<void>>(undefined);
 
   useEffect(() => {
     if (!supported) return;
@@ -36,10 +38,12 @@ export function usePlayerFullscreen() {
       try {
         if (app) await app.fullScreen?.(enter);
         else if (!enter) {
+          await request.current?.catch(() => {});
           if (document.fullscreenElement) await document.exitFullscreen();
         }
         // Fullscreen the document so portaled playback sheets stay available.
-        else if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else if (!document.fullscreenElement)
+          await (request.current = document.documentElement.requestFullscreen());
       } catch (reason) {
         entered.current = owned;
         failed("Couldn't change fullscreen.", reason);
