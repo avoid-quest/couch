@@ -1,4 +1,5 @@
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
+import { raiPlaySeason } from "../../shared/providers";
 import { ProviderError, providerItemId, providerJson, withProviderItem } from "./http";
 
 const origin = "https://www.raiplay.it";
@@ -156,10 +157,9 @@ function card(raw: Record<string, unknown>): ProviderItem | undefined {
       raw["transparent-icon"],
   );
   const description = text(raw.description || raw.sommario, 2000);
-  // A hero's label says what it is ("La serie completa"); an episode's names its programme after its season
-  // ("St 2026/27 - Blob"), which says nothing a viewer needs.
+  // A hero's label says what it is ("La serie completa").
   const subtitle = text(raw.subtitle || raw.programma || raw.timePublished || raw.label).replace(
-    /^St\s+\d{4}\/\d{2}\s+-\s+/,
+    raiPlaySeason,
     "",
   );
   const seconds = duration(raw.duration || raw.durata);
@@ -454,10 +454,13 @@ async function readRaiPlay(
       array(block.sets).map((set) => ({
         ...set,
         images: info.images,
+        // A season's episodes ("Puntate") go by the season's name alone.
         name:
-          text(set.name) === text(block.name)
+          !text(block.name) || text(set.name) === text(block.name)
             ? text(set.name)
-            : `${text(block.name)} - ${text(set.name)}`,
+            : /^puntate$/i.test(text(set.name))
+              ? text(block.name)
+              : `${text(block.name)} - ${text(set.name)}`,
       })),
     );
     return catalogPage([...first, ...cards(sets)], title);

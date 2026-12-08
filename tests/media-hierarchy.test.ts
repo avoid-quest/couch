@@ -74,6 +74,13 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
           name: "Puntate",
           sets: [{ name: "Puntate ", path_id: "/programmi/blob/ContentSet-1a.json" }],
         },
+        {
+          name: "Blob 9",
+          sets: [
+            { name: "Puntate", path_id: "/programmi/blob/ContentSet-9a.json" },
+            { name: "Clip", path_id: "/programmi/blob/ContentSet-9b.json" },
+          ],
+        },
       ],
     })) as typeof fetch;
   const page = await browseRaiPlay(
@@ -81,7 +88,7 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
     undefined,
     programme,
   );
-  expect(page.items.map((item) => item.title)).toEqual(["Puntate"]);
+  expect(page.items.map((item) => item.title)).toEqual(["Puntate", "Blob 9", "Blob 9 - Clip"]);
   const set = (async () =>
     Response.json({
       name: "Puntate",
@@ -93,6 +100,12 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
           duration: "00:11:35",
           path_id: "/video/2026/11/blob.json",
         },
+        {
+          name: "Blob 9 - Prima puntata",
+          subtitle: "St 2025 Ep 1 - Blob",
+          path_id: "/video/2025/11/blob.json",
+        },
+        { name: "Provini", subtitle: "St 2026 - Blob", path_id: "/video/2026/10/blob.json" },
       ],
     })) as typeof fetch;
   const episodes = await browseRaiPlay(
@@ -101,6 +114,7 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
     set,
   );
   expect(episodes.items[0]).toMatchObject({ subtitle: "Blob", duration: 695 });
+  expect(episodes.items.map((item) => item.subtitle)).toEqual(["Blob", "Blob", "Blob"]);
 });
 
 test("playback accepts only bounded parent links from the same provider", () => {

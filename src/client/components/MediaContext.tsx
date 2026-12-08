@@ -7,7 +7,7 @@ import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-
 import type { MenuAction } from "./RowMenu";
 import { ContentLink } from "./ContentLink";
 import type { CollectionLink, MediaCollection } from "../../shared/media";
-import { providerForUrl } from "../../shared/providers";
+import { providerForUrl, raiPlaySeason } from "../../shared/providers";
 import { cn } from "@/lib/utils";
 
 export type Related = {
@@ -116,8 +116,6 @@ export function MediaContext({ className, ...related }: Related & { className?: 
 
 // Providers space and case one name differently ("DISCOS REDONDOS  ( FULL ALBUMS )" as the link, with one space as the byline).
 const sameName = (value?: string) => value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-// RaiPlay named an episode's programme after its season ("St 2026/27 - Blob"), as items kept from it still do.
-const raiPlaySeason = /^St\s+\d{4}\/\d{2}\s+-\s+/;
 /** A linked creator or collection already supplies this byline. Keep other subtitle information. */
 export function mediaSubtitle({
   subtitle,
