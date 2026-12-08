@@ -155,6 +155,61 @@ const picture = async (src: string, credentials: ApiCredentials | null | undefin
     : await apiFetch(credentials, `/api/artwork?${new URLSearchParams({ url: src })}`)
   ).blob();
 
+// Pictures read through Core, by address, as object URLs, for a host that refused the browser its picture (RaiPlay's
+// CDN refuses some phones). Kept while the page lives; past 64, the oldest no artwork shows is let go.
+const pictures = new Map<string, string>();
+const reading = new Map<string, Promise<string>>();
+const held = new Map<string, number>();
+const trim = () => {
+  for (const [old, oldUrl] of pictures) {
+    if (pictures.size <= 64) break;
+    if (held.has(old)) continue;
+    pictures.delete(old);
+    URL.revokeObjectURL(oldUrl);
+  }
+};
+/**
+ * Reads a picture through Core. It is held from the read until its caller lets it go (`release`), so no other read
+ * trims it first.
+ */
+export const readPicture = (src: string, credentials: ApiCredentials) => {
+  const release = holdPicture(src);
+  const kept = pictures.get(src);
+  let read = kept ? Promise.resolve(kept) : reading.get(src);
+  if (!read) {
+    read = picture(src, credentials)
+      .then((bytes) => {
+        const url = URL.createObjectURL(bytes);
+        pictures.set(src, url);
+        trim();
+        return url;
+      })
+      .finally(() => reading.delete(src));
+    reading.set(src, read);
+  }
+  return read.then(
+    (url) => ({ url, release }),
+    (reason: unknown) => {
+      release();
+      throw reason;
+    },
+  );
+};
+
+/** Keeps a picture read through Core while an artwork shows it; the returned function lets it go. */
+export const holdPicture = (src: string) => {
+  held.set(src, (held.get(src) ?? 0) + 1);
+  return () => {
+    const count = (held.get(src) ?? 1) - 1;
+    if (count) held.set(src, count);
+    else held.delete(src);
+    trim();
+  };
+};
+
+/** The object URL of a picture already read through Core. */
+export const pictureRead = (src: string) => pictures.get(src);
+
 /**
  * The picture's light and edges: one read per address, apart from the shown image, so the picture on screen is never
  * changed or broken by it. A picture's answer is kept, light or none; a read that failed (Core unreachable, a host that

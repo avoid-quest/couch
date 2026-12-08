@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
+import { SessionGateContext } from "@/session/gate-context";
 
 /**
  * Contained artwork. Without any, the frame is a cover set in type: a deep tone of its own, hashed from the title (so
@@ -42,7 +44,20 @@ export function MediaArtwork({
   priority?: boolean;
   className?: string;
 }) {
+  const credentials = useContext(SessionGateContext)?.credentials;
   const [failure, setFailure] = useState({ src: "", count: 0, waiting: false });
+  // A host can refuse a browser its picture (RaiPlay's CDN refuses some phones) while Core reads it: a picture that
+  // fails is read once through Core before its cover stands.
+  const [viaCore, setViaCore] = useState<{ src: string; url: string; release: () => void }>();
+  // The read holds its picture until this artwork lets it go: another picture read, or unmounting.
+  useEffect(() => viaCore?.release, [viaCore]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   let src = "";
   try {
     const url = new URL(thumbnail ?? "");
@@ -67,6 +82,10 @@ export function MediaArtwork({
       setLoadedSrc(src);
     }
   }, [src, loadedSrc]);
+  const shownSrc = (viaCore?.src === src ? viaCore.url : undefined) ?? pictureRead(src) ?? src;
+  const throughCore = shownSrc !== src;
+  // A picture read through Core stays while it shows here.
+  useEffect(() => (throughCore ? holdPicture(src) : undefined), [src, throughCore]);
   const failed = failure.src === src && failure.waiting;
   useEffect(() => {
     const delay = retryDelays[failure.count - 1];
@@ -85,7 +104,7 @@ export function MediaArtwork({
         className,
       )}
       data-loaded={src === loadedSrc || shown.has(src) || undefined}
-      src={src}
+      src={shownSrc}
       alt=""
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
@@ -96,13 +115,19 @@ export function MediaArtwork({
         shown.set(src, naturalWidth && naturalHeight ? naturalWidth / naturalHeight : undefined);
         setLoadedSrc(src);
       }}
-      onError={() =>
-        setFailure((current) => ({
-          src,
-          count: current.src === src ? current.count + 1 : 1,
-          waiting: true,
-        }))
-      }
+      onError={() => {
+        const fail = () =>
+          setFailure((current) => ({
+            src,
+            count: current.src === src ? current.count + 1 : 1,
+            waiting: true,
+          }));
+        if (throughCore || !credentials || src.startsWith("blob:")) return fail();
+        readPicture(src, credentials).then(
+          (read) => (mounted.current ? setViaCore({ src, ...read }) : read.release()),
+          fail,
+        );
+      }}
     />
   ) : bare ? null : (
     <span
@@ -159,14 +184,16 @@ export function useArtRatio(src: string | undefined, fallback: number) {
       if (!element) return;
       const read = () => {
         const image = element.querySelector("img");
+        // The image shows its address, or the picture Core read for it (MediaArtwork).
         if (
-          image?.src === url &&
+          image &&
+          (image.src === url || (!!url && image.src === pictureRead(url))) &&
           image.complete &&
           image.naturalWidth &&
           image.naturalHeight &&
           image.naturalWidth / image.naturalHeight !== natural
         ) {
-          setMeasured({ src: image.src, ratio: image.naturalWidth / image.naturalHeight });
+          setMeasured({ src: url, ratio: image.naturalWidth / image.naturalHeight });
         }
       };
       // A load doesn't bubble, but it passes the element on its way down.
