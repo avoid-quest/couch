@@ -878,6 +878,9 @@ export function play(command: PlaybackCommand) {
       if (command.kind === "audio" && hls?.audioTracks[command.index])
         hls.audioTrack = command.index;
       if (command.kind === "subtitle") selectSubtitle(command.index);
+      // A live stream that loads again at its live edge (pause) keeps the tracks chosen here.
+      if (loading)
+        loading[command.kind === "audio" ? "audioTrack" : "subtitleTrack"] = command.index;
       break;
     case "audioDelay":
       audioDelay = command.delay;
@@ -887,6 +890,7 @@ export function play(command: PlaybackCommand) {
       break;
     case "subtitleDelay":
       subtitleDelay = command.delay;
+      if (loading) loading.subtitleDelay = command.delay;
       shiftCues();
       break;
     case "stop":
