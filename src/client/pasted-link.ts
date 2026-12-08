@@ -22,7 +22,8 @@ export type LinkVerb = "play" | "queue" | "next";
 const pageOf = (url: string, target: LinkTarget | undefined) => {
   if (target?.shape !== "atom") return url;
   const page = new URL(url);
-  if (target.provider === "youtube") {
+  // Only a link that names its video: a `watch?list=…` alone stays the list.
+  if (target.provider === "youtube" && /^[\w-]{11}$/.test(page.searchParams.get("v") ?? "")) {
     page.searchParams.delete("list");
     page.searchParams.delete("index");
   }
