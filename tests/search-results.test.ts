@@ -18,6 +18,19 @@ test("one-character words participate in close and strong matches", () => {
   expect(searchRelevance("café").strong({ title: "Café live" })).toBe(true);
 });
 
+test("a Radio search finds a station by part of its name, while other hits still need whole words", () => {
+  expect(searchRelevance("cashm").close({ title: "Cashmere Radio", meta: "", kind: "Radio" })).toBe(
+    true,
+  );
+  expect(
+    searchRelevance("radio cashm").close({ title: "Cashmere Radio", meta: "", kind: "Radio" }),
+  ).toBe(true);
+  expect(searchRelevance("cashm").close({ title: "Cashmere Radio", meta: "" })).toBe(false);
+  expect(
+    searchRelevance("northw").close({ title: "Cashmere Radio", meta: "", kind: "Radio" }),
+  ).toBe(false);
+});
+
 test("radio relevance includes metadata omitted from its caption, without matching the next show", () => {
   const hit = {
     title: "NTS Radio",
