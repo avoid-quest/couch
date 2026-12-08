@@ -315,11 +315,10 @@ export function PlaybackTransport({
       (player.status === "error" ||
         (player.status === "loading" && state.radioRetry?.retryAt != null)) &&
       !!current;
+  // An error that trying again won't pass (DRM, region, offline) offers no Try again: the slot stays, a disabled Play.
+  const retry = failed && !player.lasting;
   const enabled = [
-    // An error that trying again won't pass (DRM, region, offline) leaves Try again in its place, disabled.
-    ended || failed
-      ? available && programme && !(failed && player.lasting)
-      : transportReady && pausable,
+    ended || failed ? available && programme && !player.lasting : transportReady && pausable,
     stoppable,
     nextReady && hasNext,
   ];
@@ -333,7 +332,7 @@ export function PlaybackTransport({
       {/* Video.js's own Play button: CouchMedia sends Play, Pause, Replay and Try again to Core. */}
       <PlayButton
         disabled={!enabled[0]}
-        label={(button) => slotLabel(button, failed)}
+        label={(button) => slotLabel(button, retry)}
         render={(props, button) => (
           <Button
             {...props}
@@ -342,10 +341,10 @@ export function PlaybackTransport({
             variant="ghost"
             size="icon-lg"
             className={transportInk}
-            title={slotLabel(button, failed)}
+            title={slotLabel(button, retry)}
             disabled={!enabled[0]}
           >
-            {button.ended || failed ? (
+            {button.ended || retry ? (
               <RotateCcw aria-hidden="true" />
             ) : button.paused ? (
               <Play aria-hidden="true" className="fill-current" />
