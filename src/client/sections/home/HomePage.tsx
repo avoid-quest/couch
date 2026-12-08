@@ -235,9 +235,10 @@ export function HomePage() {
   const unfinished = started.filter((item) => !elsewhere.has(item.mediaId));
   const firstOnAir = allStations.find((station) => onAir(station.id));
   // The hero waits for what decides it (undefined), so it never swaps under the focus; null when there is nothing to lead with.
+  // An item that failed doesn't lead: the now-playing bar keeps it, with why, and Home leads with what can play.
   const hero: Hero | null | undefined = !state
     ? undefined
-    : current
+    : current && state.player.status !== "error"
       ? { kind: "playing" }
       : hasRow("continue") && history.isPending
         ? undefined
