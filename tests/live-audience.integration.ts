@@ -129,7 +129,8 @@ test(
       );
       await until(() => f.receiver.state.outputs?.length === 2);
       assert.equal(other.state.playback, playback);
-      // The device that shares sees every listener, though each listens privately; a third device sees nothing of it.
+      // The device that shares sees every listener, though each listens privately. A third device sees only which devices
+      // the private playback uses, as for any private playback, and nothing of what it is.
       await until(
         () => host.state.playbacks?.find((item) => item.id === playback)?.outputs.length === 2,
       );
