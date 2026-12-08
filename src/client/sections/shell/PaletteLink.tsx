@@ -16,8 +16,8 @@ import type { RadioStation } from "../../../shared/radio";
 
 /**
  * The palette for a pasted link: a list's Play all and Queue all, one thing's Play, Queue and Play next, a page's Open,
- * each named by what it plays once its page says, a station's page its station's Play; then Choose how to play, on the
- * results page.
+ * each named by what it plays once its page says, a station's page its station's Play; then, for a link that plays,
+ * Choose how to play, on the results page.
  */
 export function PaletteLink({
   url,
@@ -87,7 +87,9 @@ export function PaletteLink({
       )}
     </CommandItem>
   );
-  const choose = (
+  // The results page chooses a quality and where it plays: nothing to choose for a page that only opens or a station's
+  // site.
+  const choose = linkPlays(target) && (
     <CommandItem value="query" onSelect={onSearch}>
       Choose how to play
     </CommandItem>
