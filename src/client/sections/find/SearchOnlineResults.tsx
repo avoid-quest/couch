@@ -570,12 +570,19 @@ function OnlineResults(props: Props) {
     // While one of these episodes plays, Play offers only the one after it, never a resume of it or an earlier one.
     const afterPlaying =
       selected?.kind !== "media" && listsPlaying(episodes, playingHere || undefined);
+    // A live Twitch channel's Play plays its stream (the channel's first item); its past broadcasts stay listed.
+    const liveNow =
+      provider === "twitch" && selected?.kind === "channel" && page?.items[0]?.live
+        ? page.items[0]
+        : undefined;
     const start =
       selected?.kind === "media"
         ? selected
-        : episodes.length
-          ? nextEpisode(episodes, historyItems, playingHere || undefined)
-          : undefined;
+        : liveNow
+          ? liveNow
+          : episodes.length
+            ? nextEpisode(episodes, historyItems, playingHere || undefined)
+            : undefined;
     const animeResume =
       selected && !afterPlaying && ["animesaturn", "animeunity"].includes(provider)
         ? seriesResumeFor(selected, historyItems)
