@@ -273,34 +273,35 @@ test("history selection validates context and preserves profile, authorization a
   }
 });
 
-// A browser refused the direct source and Core relayed it: the load reports an error, loads again, then plays on as
+// A browser refused the direct source and Core relayed it: the load reports an error, may load again, then plays on as
 // the same item.
-test("a load that plays on after its error keeps its place for Continue", async () => {
-  const store = openStore(":memory:");
-  const entry = {
-    id: "film",
-    title: "Film",
-    source: `web:${url}`,
-  };
-  const session = createSession(
-    { ...store, ...store.playback("recovery") },
-    () => {},
-    () => {},
-    { resolveSource: (item) => ({ source: item.source.slice(4) }) },
-  );
-  try {
-    session.command({ type: "enqueue", entry, playNow: true });
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    const report = { ...session.state.player, duration: 600, seekable: true };
-    session.observe({ ...report, status: "playing", position: 5 });
-    session.observe({ ...report, status: "error", error: "This media couldn't load." });
-    session.observe({ ...report, status: "loading", position: 0, error: null });
-    session.observe({ ...report, status: "playing", position: 30, error: null });
-    session.observe({ ...report, status: "paused", position: 42, error: null });
-    const current = session.state.queue.find((item) => item.id === session.state.currentEntryId)!;
-    assert.equal(store.sharedProgress(playbackMediaId(current)!)?.position, 42);
-  } finally {
-    session.close();
-    store.close();
-  }
-});
+for (const reloads of [false, true])
+  test(`a load that plays on after its error${reloads ? ", loading again," : ""} keeps its place for Continue`, async () => {
+    const store = openStore(":memory:");
+    const entry = {
+      id: "film",
+      title: "Film",
+      source: `web:${url}`,
+    };
+    const session = createSession(
+      { ...store, ...store.playback("recovery") },
+      () => {},
+      () => {},
+      { resolveSource: (item) => ({ source: item.source.slice(4) }) },
+    );
+    try {
+      session.command({ type: "enqueue", entry, playNow: true });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const report = { ...session.state.player, duration: 600, seekable: true };
+      session.observe({ ...report, status: "playing", position: 5 });
+      session.observe({ ...report, status: "error", error: "This media couldn't load." });
+      if (reloads) session.observe({ ...report, status: "loading", position: 0, error: null });
+      session.observe({ ...report, status: "playing", position: 30, error: null });
+      session.observe({ ...report, status: "paused", position: 42, error: null });
+      const current = session.state.queue.find((item) => item.id === session.state.currentEntryId)!;
+      assert.equal(store.sharedProgress(playbackMediaId(current)!)?.position, 42);
+    } finally {
+      session.close();
+      store.close();
+    }
+  });
