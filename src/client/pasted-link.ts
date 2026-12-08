@@ -85,6 +85,7 @@ export function listLimit(count?: number, queued = 0) {
 }
 
 /** A pasted link's verb: a list loads and queues whole (Play all plays its first and keeps the rest to follow). */
+const mediaFile = /\.(?:mp4|m4v|mov|webm|mkv|ts|m3u8|mpd|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
 export function linkAction(
   url: string,
   target: LinkTarget | undefined,
@@ -98,6 +99,15 @@ export function linkAction(
     ...(verb === "next" ? { placement: "next" as const } : {}),
     ...(deviceId ? { deviceId } : {}),
   };
+  // A file of media on a site Couch doesn't know plays as itself; any other page goes through its page.
+  if (!target && mediaFile.test(new URL(url).pathname)) {
+    const { hostname, pathname } = new URL(url);
+    return {
+      type: "enqueue",
+      entry: { id: createId(), title: (hostname + pathname).slice(0, 200), source: url },
+      ...how,
+    };
+  }
   if (target?.shape !== "playlist")
     return { type: "enqueueWeb", entryId: createId(), url, quality, ...how };
   const limit = listLimit(list.count, verb === "play" ? 0 : list.queued);

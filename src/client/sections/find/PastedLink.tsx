@@ -5,15 +5,14 @@ import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
 import { linkAction, linkPlays, useLinkStation, type LinkVerb } from "@/pasted-link";
-import { createId } from "@/session/session";
 import { useShell } from "@/sections/shell/shell-context";
 import { supportsWebVideoQuality, videoQualityOptions } from "@/video-quality";
 import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import { useFirstVerb, type Props } from "./SearchPanel";
 
 /**
- * A pasted link that isn't a list, on the results page: where it plays, open it as a webpage or as direct media, at a
- * quality, then Play, Queue or Play next; Open page where Couch's provider opens it. A station's page plays its station
+ * A pasted link that isn't a list, on the results page: where it plays, at a quality, Play, Queue or Play next (a file
+ * of media plays as itself, linkAction); Open page where Couch's provider opens it. A station's page plays its station
  * (focused first on the TV), else opens in the browser.
  */
 export function PastedLink({
@@ -28,7 +27,6 @@ export function PastedLink({
   onQualityChange: (quality: VideoQuality) => void;
   onDone: () => void;
 }) {
-  const [mode, setMode] = useState<"Webpage" | "Direct media">("Webpage");
   const [pending, setPending] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -49,17 +47,7 @@ export function PastedLink({
     // The command reports its own failure on the page.
     try {
       if (
-        (await props.onCommand(
-          mode === "Direct media"
-            ? {
-                type: "enqueue",
-                entry: { id: createId(), title: (hostname + pathname).slice(0, 200), source: url },
-                ...(verb === "play" ? { playNow: true } : {}),
-                ...(verb === "next" ? { placement: "next" as const } : {}),
-                deviceId,
-              }
-            : linkAction(url, target, verb, quality, {}, deviceId),
-        )) &&
+        (await props.onCommand(linkAction(url, target, verb, quality, {}, deviceId))) &&
         !signal.aborted
       )
         onDone();
@@ -85,32 +73,17 @@ export function PastedLink({
   return (
     <section ref={root} className="max-w-3xl space-y-4">
       <h1 className="sr-only">{hostname + pathname}</h1>
-      {/* A page Couch only opens (Mixcloud's playlists) plays neither way, so it has no choice of how to open. */}
-      {linkPlays(target) && (
+      {linkPlays(target) && supportsWebVideoQuality(url) && (
         <SettingsSection>
-          <SettingsRow label="Open as">
+          <SettingsRow label="Quality">
             <ChoiceGroup
-              label="Open link as"
-              value={mode}
-              onValueChange={setMode}
+              label="Video quality"
+              value={quality}
+              onValueChange={onQualityChange}
               disabled={disabled}
-              options={[
-                { value: "Webpage", label: "Webpage" },
-                { value: "Direct media", label: "Direct media" },
-              ]}
+              options={videoQualityOptions}
             />
           </SettingsRow>
-          {mode === "Webpage" && supportsWebVideoQuality(url) && (
-            <SettingsRow label="Quality">
-              <ChoiceGroup
-                label="Video quality"
-                value={quality}
-                onValueChange={onQualityChange}
-                disabled={disabled}
-                options={videoQualityOptions}
-              />
-            </SettingsRow>
-          )}
         </SettingsSection>
       )}
       <div className="flex flex-wrap gap-2">
