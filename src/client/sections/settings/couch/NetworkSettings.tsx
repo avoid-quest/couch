@@ -4,7 +4,6 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { TryAgain } from "@/components/TryAgain";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -194,7 +193,14 @@ export function NetworkSettings({
             </AlertDescription>
             {lanHttp.error && (
               <AlertAction>
-                <TryAgain disabled={!connected} onClick={() => void lanHttp.refetch()} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!connected}
+                  onClick={() => void lanHttp.refetch()}
+                >
+                  Try again
+                </Button>
               </AlertAction>
             )}
           </Alert>
@@ -214,7 +220,14 @@ export function NetworkSettings({
             </AlertDescription>
             {originDomain.error && !saveDomain.error && (
               <AlertAction>
-                <TryAgain disabled={!connected} onClick={() => void originDomain.refetch()} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!connected}
+                  onClick={() => void originDomain.refetch()}
+                >
+                  Try again
+                </Button>
               </AlertAction>
             )}
           </Alert>

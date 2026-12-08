@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { pairingCodeQuery } from "@/api/devices";
 import { QRCodeSVG } from "qrcode.react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { TryAgain } from "@/components/TryAgain";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { TRY_AGAIN } from "@/copy";
 import { groupedCode } from "@/sections/shell/TvPairing";
 
 export function SetupQr({
@@ -23,7 +24,9 @@ export function SetupQr({
       <Alert variant="destructive">
         <AlertDescription>Couldn't load the code.</AlertDescription>
         <AlertAction>
-          <TryAgain onClick={() => void pairing.refetch()} />
+          <Button variant="ghost" size="sm" onClick={() => void pairing.refetch()}>
+            {TRY_AGAIN}
+          </Button>
         </AlertAction>
       </Alert>
     );

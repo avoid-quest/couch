@@ -12,7 +12,6 @@ import {
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { TryAgain } from "@/components/TryAgain";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -233,10 +232,14 @@ export function BluetoothSettings({
             <AlertDescription>{error}</AlertDescription>
             {bluetooth.error && !mutation.error && (
               <AlertAction>
-                <TryAgain
+                <Button
+                  variant="outline"
+                  size="sm"
                   disabled={!connected || pending}
                   onClick={() => void bluetooth.refetch()}
-                />
+                >
+                  Try again
+                </Button>
               </AlertAction>
             )}
           </Alert>

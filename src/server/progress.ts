@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { keepsProgress, type HistoryItem } from "../shared/viewing";
+import type { HistoryItem } from "../shared/viewing";
 import type { PlaybackActor, PlayerState, QueueEntry } from "../shared/protocol";
 import type { Store } from "./store";
 
@@ -13,9 +13,10 @@ export class ViewingError extends Error {
 }
 
 export function playbackMediaId(entry: QueueEntry): string | null {
-  return keepsProgress(entry)
-    ? `media:${createHash("sha256").update(entry.source).digest("hex")}`
-    : null;
+  if (entry.endless || entry.kind === "radio" || /^(radio|iptv):/.test(entry.source)) return null;
+  if (/^(web:https?:|https?:)/.test(entry.source))
+    return `media:${createHash("sha256").update(entry.source).digest("hex")}`;
+  return null;
 }
 
 type ActiveProgress = {

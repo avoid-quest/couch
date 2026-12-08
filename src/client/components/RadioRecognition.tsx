@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -145,9 +144,9 @@ export function RadioRecognition({
                     : "No song identified. Try another part of the stream.")}
               </div>
               {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
               )}
             </div>
             {(error || (result && !result.track)) && (

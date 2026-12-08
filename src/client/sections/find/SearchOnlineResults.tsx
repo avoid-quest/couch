@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { collectionLocation } from "@/detail-navigation";
 import { providerCollectionCursor } from "@/collection-pagination";
-import type { Action, PlayOn } from "../../../shared/protocol";
+import type { Action } from "../../../shared/protocol";
 import type { CollectionLink, MediaCollection } from "../../../shared/media";
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
 import { pageSection, providerShape } from "../../../shared/providers";
@@ -20,7 +20,7 @@ import {
 } from "@/api/providers";
 import { forLaterQuery } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
-import { apiFetch, coreSentence } from "@/api/client";
+import { apiFetch } from "@/api/client";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
@@ -30,9 +30,6 @@ import { nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
 import { episodeLabel } from "@/media-caption";
-import { itemTarget, useHomeAction } from "@/sections/home/AddToHome";
-import { useHomeFollows } from "@/sections/home/home-follows";
-import { saveLabel } from "@/copy";
 
 // The same page whatever origin a source healed to.
 const samePage = (a: string, b: string) => {
@@ -94,7 +91,7 @@ export type SearchCollection = {
   duration?: number | null;
   fromStart?: () => void;
   playAll?: () => void;
-  playOn?: (on: PlayOn) => void;
+  playOn?: (deviceId: string) => void;
   playNext?: () => void;
   queueAll?: () => void;
   save?: () => void;
@@ -127,8 +124,8 @@ export type SearchPlaybackProps = {
 };
 export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
-/** Core's own sentence for a failed read, else "Didn't respond.": never a request's address or a script's error. */
-export const searchError = (reason: unknown) => coreSentence(reason) ?? "Didn't respond.";
+export const searchError = (reason: unknown) =>
+  reason instanceof Error ? reason.message : "Didn't respond.";
 export function collectionLabel(item: ProviderItem): SearchHit["collection"] {
   if (item.kind === "media") return;
   if (item.kind === "channel") return "Channel";
@@ -177,7 +174,7 @@ type Props = SearchPlaybackProps & {
   context?: MediaCollection;
   onPlayHistory?: (
     item: HistoryItem,
-    options: { fromStart?: boolean; on?: PlayOn },
+    options: { fromStart?: boolean; on?: string },
   ) => Promise<boolean>;
 };
 export function SearchOnlineResults(props: Props) {
@@ -260,8 +257,6 @@ function OnlineResults(props: Props) {
   });
   const favorites = kept.error ? null : (kept.data?.favorites ?? null);
   const later = useQuery({ ...forLaterQuery(props), enabled: props.connected, retry: false });
-  const follows = useHomeFollows();
-  const homeAction = useHomeAction();
   // The one place provider items become hits, so Hide reaches Search, source pages and Home alike.
   const { isHidden, hide } = useHidden(props, props.connected);
   // What the page shows: "More" counts these, not what is hidden.
@@ -337,7 +332,7 @@ function OnlineResults(props: Props) {
     item: ProviderItem,
     playNow: boolean,
     placement?: "next",
-    on?: PlayOn,
+    deviceId?: string,
     fromStart = false,
   ) {
     void action(`Couldn't ${playNow ? "play" : "queue"} ${item.title}.`, async (signal) => {
@@ -353,7 +348,7 @@ function OnlineResults(props: Props) {
         playNow,
         ...(fromStart ? { fromStart } : {}),
         ...(placement ? { placement } : {}),
-        ...on,
+        ...(deviceId ? { deviceId } : {}),
       });
       if (ok && !signal.aborted) props.onEnqueued();
       return ok ?? false;
@@ -455,8 +450,7 @@ function OnlineResults(props: Props) {
           : !!favorites?.some((entry) => entry.id === item.id);
       const saveUnavailable = item.kind === "media" ? !later.data : favorites === null;
       const saveAction = {
-        label: saveLabel(saved, item.kind === "media" ? "For later" : "Saved"),
-        group: "keep",
+        label: saved ? "Saved" : "Save",
         pressed: saved,
         disabled: !props.connected || busy || saveUnavailable,
         run: () => save(item, saved),
@@ -485,30 +479,25 @@ function OnlineResults(props: Props) {
             ? [
                 {
                   label: "Play",
-                  group: "play",
                   disabled: !props.canPlay || busy || !props.onCommand,
                   run: () => play(item, true),
                 },
                 {
+                  label: "Play on",
+                  disabled: !props.canPlay || busy || !props.onCommand,
+                  playOn: (deviceId: string) => play(item, true, undefined, deviceId),
+                },
+                {
                   label: "Play next",
-                  group: "play",
                   disabled: busy || !props.onCommand,
                   run: () => play(item, false, "next"),
                 },
                 {
                   label: "Queue",
-                  group: "play",
                   disabled: busy || !props.onCommand,
                   run: () => play(item, false),
                 },
-                {
-                  label: "Play on",
-                  group: "play",
-                  disabled: !props.canPlay || busy || !props.onCommand,
-                  playOn: (on: PlayOn) => play(item, true, undefined, on),
-                },
                 saveAction,
-                ...homeAction(itemTarget(item)),
               ]
             : [
                 // An album, set or show plays whole.
@@ -516,28 +505,20 @@ function OnlineResults(props: Props) {
                   ? [
                       {
                         label: "Play all",
-                        group: "play",
                         disabled: !props.canPlay || busy || !props.onCommand,
                         run: () => play(item, true),
                       },
                       {
                         label: "Queue all",
-                        group: "play",
                         disabled: busy || !props.onCommand,
                         run: () => play(item, false),
                       },
                     ]
                   : []),
                 ...(pageSection(item) && !saved ? [] : [saveAction]),
-                ...homeAction({ provider, url: item.url, title: item.title }),
               ]),
-          ...browserActions(item.url, item.title),
-          {
-            label: "Hide",
-            group: "list",
-            disabled: !props.connected,
-            run: () => void hide(item),
-          },
+          ...browserActions(item.url),
+          { label: "Hide", disabled: !props.connected, run: () => void hide(item) },
         ],
       };
     });
@@ -601,7 +582,7 @@ function OnlineResults(props: Props) {
         (start.collection.index != null && start.collection.index !== resume.collection?.index))
         ? { collection: start.collection, ...(!music ? { quality: props.quality } : {}) }
         : undefined;
-    const startItem = (fromStart = false, on?: PlayOn) => {
+    const startItem = (fromStart = false, deviceId?: string) => {
       if (resume && props.onPlayHistory)
         void action(`Couldn't play ${resume.title}.`, () =>
           playOn.play(
@@ -611,10 +592,10 @@ function OnlineResults(props: Props) {
                 on,
                 ...(resumeSelection ? { selection: resumeSelection } : {}),
               }),
-            on,
+            deviceId,
           ),
         );
-      else if (start) play(start, true, undefined, on, fromStart);
+      else if (start) play(start, true, undefined, deviceId, fromStart);
     };
     const selectedSaved =
       !!selected &&
@@ -624,7 +605,7 @@ function OnlineResults(props: Props) {
     // Without the season's episodes yet, Play plays the season from its first.
     const playSeason =
       season && props.onCommand && !start
-        ? (on?: PlayOn) =>
+        ? (deviceId?: string) =>
             void action(
               `Couldn't play ${season.title}.`,
               () =>
@@ -636,7 +617,7 @@ function OnlineResults(props: Props) {
                   ...(season.collection ? { collection: season.collection } : {}),
                   playNow: true,
                   quality: props.quality,
-                  ...on,
+                  ...(deviceId ? { deviceId } : {}),
                 }) ?? Promise.resolve(false),
             )
         : undefined;
@@ -651,7 +632,7 @@ function OnlineResults(props: Props) {
             : playSeason
               ? episodeLabel({ title: "", collection: { ...season!, index: 0 } })
               : undefined;
-    const list = (playNow: boolean, on?: PlayOn) =>
+    const list = (playNow: boolean, deviceId?: string) =>
       props.onCommand && props.url && page?.items.some((item) => item.kind === "media")
         ? () =>
             void action(
@@ -668,7 +649,7 @@ function OnlineResults(props: Props) {
                   ...(selected?.collection ? { collection: selected.collection } : {}),
                   playNow,
                   quality: props.quality,
-                  ...on,
+                  ...(deviceId ? { deviceId } : {}),
                 }) ?? Promise.resolve(false),
             )
         : undefined;
@@ -708,8 +689,8 @@ function OnlineResults(props: Props) {
                 start || resume ? () => startItem() : playSeason ? () => playSeason() : list(true),
               playOn:
                 start || resume
-                  ? (on) => startItem(false, on)
-                  : (playSeason ?? (list(true) && ((on) => list(true, on)?.()))),
+                  ? (deviceId) => startItem(false, deviceId)
+                  : (playSeason ?? (list(true) && ((deviceId) => list(true, deviceId)?.()))),
               queueAll:
                 selected?.kind === "media" && props.onCommand
                   ? () => play(selected, false)
@@ -747,7 +728,6 @@ function OnlineResults(props: Props) {
     page,
     visible,
     favorites,
-    follows,
     isHidden,
     later.data,
     history.data,

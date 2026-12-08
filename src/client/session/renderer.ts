@@ -1,4 +1,3 @@
-import { reportTapToHear } from "./tap-to-hear";
 import type Hls from "hls.js";
 import type Mpegts from "mpegts.js";
 import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";
@@ -59,6 +58,7 @@ const ptsOffsets = new Map<number, { offset: number; start: number }>();
 let report: ((state: PlayerState) => void) | undefined;
 let reportedAt = 0;
 let reported = "";
+const blockedListeners = new Set<(blocked: boolean) => void>();
 
 // Chromium plays YouTube's VP9 (#644 ticket 1); other engines get H.264.
 export const playsVp9 =
@@ -187,8 +187,9 @@ const send = (positionChanged = false) => {
 };
 // Synced sound's player waits for a tap too (#644 ticket 10); this unlocks it.
 let unlockSound: (() => void) | null = null;
-// "Tap to hear" (#644): whether this browser is waiting for a gesture before it plays sound (tap-to-hear.ts).
-const notify = () => reportTapToHear(blocked || !!unlockSound, hear);
+const notify = () => {
+  for (const listener of blockedListeners) listener(blocked || !!unlockSound);
+};
 const setBlocked = (value: boolean) => {
   if (blocked === value) return;
   blocked = value;
@@ -908,17 +909,24 @@ export function connectRenderer(listener: (state: PlayerState) => void) {
 }
 
 // Shows the picture inside `parent` (a React 19 ref callback). Moving the element within
-// one task keeps it playing. The side player and the full player hand it to each other in
-// either order, so a parent gives it back only while it still holds it.
+// one task keeps it playing.
 export function renderInto(parent: HTMLElement | null) {
   if (!parent) return;
   parent.append(video);
   return () => {
-    if (video.parentElement === parent) holder.append(video);
+    holder.append(video);
   };
 }
 
-function hear() {
+// "Tap to hear" (#644): whether this browser is waiting for a gesture before it plays sound.
+export function onBlocked(listener: (blocked: boolean) => void) {
+  blockedListeners.add(listener);
+  listener(blocked || !!unlockSound);
+  return () => {
+    blockedListeners.delete(listener);
+  };
+}
+export function hear() {
   resumeCompression();
   unlockSound?.();
   unlockSound = null;
