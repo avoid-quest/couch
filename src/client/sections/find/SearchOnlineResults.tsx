@@ -212,6 +212,8 @@ function OnlineResults(props: Props) {
   // one.
   const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
   const playingHere =
+    !!state?.player &&
+    ["loading", "playing", "paused"].includes(state.player.status) &&
     current?.source.startsWith("web:") &&
     mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4));
   const request = props.url ? { url: props.url } : { query: props.query };
