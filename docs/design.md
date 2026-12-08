@@ -195,7 +195,8 @@ One of each (`components/ui`):
 - **Slider**: a 2px line at 22%, the range ink, a 0.75rem thumb.
 - **Field** (inputs, Selects, the header's search): Fill, no edge, an Edge
   while typing. Fill is ink at 8%, so a field reads as one on black, on the wash
-  and on what floats. The header's field is 22rem at its right.
+  and on what floats. The header's field is 22rem at its right; while
+  typing beside the side player it takes its palette's width and the sections step aside.
 - **Tabs and scopes** (the header's sections, a room's views, filters): words,
   the chosen one ink, the rest quiet, no mark under it; the phone's tabs an
   icon and an 11px label, the chosen one ink, the rest quiet. A filter's Select

@@ -608,6 +608,19 @@
     grid-column: 1;
   }
 }
+/* Beside the side player the header is narrow: while typing, the sections step aside and the field takes the palette's
+   width, so a pasted link shows whole. */
+@media (min-width: 960px) and (pointer: fine) {
+  @container header (width < 60rem) {
+    body:not(.tv-presentation) .app-header-controls:has([data-search-open]) .app-header-nav {
+      display: none;
+    }
+    body:not(.tv-presentation) .app-header-controls:has([data-search-open]) .app-header-search {
+      grid-column: 2 / 4;
+      max-width: 40rem;
+    }
+  }
+}
 /* A phone's header: the Couch and Share on the first line, the search field across the second; the sections are the
    tabs at the bottom. */
 @media (max-width: 639px) {
