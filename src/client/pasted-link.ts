@@ -87,9 +87,13 @@ export function useChannelLive(
   target: LinkTarget | undefined,
 ) {
   const channel = target?.provider === "twitch" && target.shape === "page";
+  // Read again whenever the link shows again or the window comes back, so a channel that started or stopped streaming
+  // meanwhile says so.
   const page = useQuery({
     ...providerPageQuery(credentials ?? { origin: "", token: "" }, "twitch", { url }),
     enabled: !!credentials && channel,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   }).data;
   return channel && page ? page.items.some((item) => item.live) : undefined;
 }
