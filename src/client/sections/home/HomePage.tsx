@@ -233,6 +233,9 @@ export function HomePage() {
       .map((playback) => playback.mediaId),
   );
   const unfinished = started.filter((item) => !elsewhere.has(item.mediaId));
+  // What failed here doesn't lead as Continue either.
+  const failedEntry = current && state?.player.status === "error" ? current.id : undefined;
+  const resumeLead = unfinished.find((item) => !failedEntry || item.queueEntryId !== failedEntry);
   const firstOnAir = allStations.find((station) => onAir(station.id));
   // The hero waits for what decides it (undefined), so it never swaps under the focus; null when there is nothing to lead with.
   // An item that failed doesn't lead: the now-playing bar keeps it, with why, and Home leads with what can play.
@@ -242,8 +245,8 @@ export function HomePage() {
       ? { kind: "playing" }
       : hasRow("continue") && history.isPending
         ? undefined
-        : hasRow("continue") && unfinished[0]
-          ? { kind: "continue", item: unfinished[0] }
+        : hasRow("continue") && resumeLead
+          ? { kind: "continue", item: resumeLead }
           : radioPending
             ? undefined
             : // A hidden Radio's queries are off, but their cache (and recents) still hold stations on air.
