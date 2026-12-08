@@ -181,6 +181,25 @@ export function useSourceHits(
   return { order, hits: within("All"), within };
 }
 
+/**
+ * How strongly a hit leads a search (useTopHit), 0 when it can't. The searched artist's own item leads any title match by
+ * someone else, and a live stream leads only on its exact title. Between equal titles, what plays leads a channel or a
+ * list, and the title as typed (accents too) a folded one; a radio archive's episode named like the search (a guest's
+ * show) leads neither, so the artist's own page leads it. An artist and a title name a release: the artist's own album
+ * leads their song of that name, and both lead a video.
+ */
+export function topRank(query: string, typing = false) {
+  const { strength, credited } = searchRelevance(query, typing);
+  const typed = query.trim().toLocaleLowerCase();
+  return (hit: SearchHit) => {
+    const words = credited(hit) ? 4 : strength(hit.title);
+    if (words < 2 || (hit.live && words !== 3)) return 0;
+    if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
+    if (hit.source === "Radio archives") return words * 4;
+    return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
+  };
+}
+
 // Radio archives asks every station, each within 3 s (archives/index.ts), so the quick sources have all answered by then;
 // the top waits that long at most for a stronger match.
 const topWait = 3000;
@@ -197,22 +216,12 @@ export function useTopHit(
   frozen: boolean,
   typing = false,
 ) {
-  const { strength, credited } = searchRelevance(query, typing);
   const [late, setLate] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setLate(key), topWait);
     return () => clearTimeout(timer);
   }, [key]);
-  // The searched artist's own item leads any title match by someone else, and a live stream leads only on its exact
-  // title. Between equal titles, what plays leads a channel or a list, and the title as typed (accents too) a folded one.
-  // An artist and a title name a release: the artist's own album leads their song of that name, and both lead a video.
-  const typed = query.trim().toLocaleLowerCase();
-  const rank = (hit: SearchHit) => {
-    const words = credited(hit) ? 4 : strength(hit.title);
-    if (words < 2 || (hit.live && words !== 3)) return 0;
-    if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
-    return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
-  };
+  const rank = topRank(query, typing);
   const best = Math.max(0, ...hits.map(rank));
   const candidate =
     (waiting && late !== key) || !best ? undefined : hits.find((hit) => rank(hit) === best);
