@@ -4,6 +4,7 @@ import { providerPageQuery } from "../src/client/api/providers";
 import { providerMediaPage, type ProviderPage } from "../src/shared/providers";
 import {
   mediaIdentity,
+  listsPlaying,
   nextEpisode,
   progressFor,
   seriesResumeFor,
@@ -154,6 +155,17 @@ test("series starts with its latest unfinished episode, otherwise the first unwa
       history.map((item) => ({ ...item, watched: true })),
     ),
   ).toBe(first);
+  // The episode already playing is in the player: Play offers the one after it, never it or an earlier one,
+  // even when an earlier one is unfinished.
+  const third = { ...first, id: "third", url: "https://streamingcommunityz.rip/it/watch/42?e=12" };
+  expect(nextEpisode([first, second, third], history, mediaIdentity(second.url))).toBe(third);
+  expect(nextEpisode([first, second], [], mediaIdentity(first.url))).toBe(second);
+  // After the last, nothing: its page then offers no Play all that would start the series again.
+  expect(
+    nextEpisode([first, second, third], history.slice(1), mediaIdentity(third.url)),
+  ).toBeUndefined();
+  expect(listsPlaying([first, second, third], mediaIdentity(third.url))).toBe(true);
+  expect(listsPlaying([first, second], mediaIdentity(third.url))).toBe(false);
 });
 
 test("multi-season series resumes only its known unfinished episode across healed domains and legacy hierarchy", () => {
