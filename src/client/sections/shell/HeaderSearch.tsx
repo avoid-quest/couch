@@ -76,8 +76,9 @@ const sourceOf = (url?: string) => {
  * The header's search field, on every page, as a command palette (shadcn Command). Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests only what the client already holds.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
- * page the token is the page's kind and source, both ways. Enter on the query opens /search?q=…&kind=…&source=…; Enter on
- * a suggestion opens it, or plays a station or a pasted link. An empty query is Home. It is the TV's Search field
+ * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
+ * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
+ * query is Home. It is the TV's Search field
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
 export function HeaderSearch({ className }: { className?: string }) {
@@ -102,16 +103,17 @@ export function HeaderSearch({ className }: { className?: string }) {
   // The field spins only while the submitted query's sources answer.
   const fetching = useIsFetching({ queryKey: ["search", "providers"] });
   const [open, setOpen] = useState(false);
-  // The palette's selected row: a pasted link's Play, else the query; none while the field is empty (Enter then submits).
+  // The palette's selected row: a pasted link's first verb, else none (Enter then opens the results). A result is selected
+  // only once the keys, the pointer or the TV's focus choose it, so Enter on what was typed never plays a guess.
   const [selected, setSelected] = useState(none);
-  // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row takes it.
+  // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row holds still.
   const moved = useRef(false);
   const rowKeys = useRef<RowKeys | null>(null);
   // A pasted list opens on Play all, a page (a channel, a series) on Open, anything else on Play.
   const first = (next: string) => {
     const pasted = linkOf(next.trim());
     if (!next.trim()) return none;
-    if (!pasted || !connected) return "query";
+    if (!pasted || !connected) return none;
     return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
   };
   const type = (next: string) => {
@@ -170,17 +172,9 @@ export function HeaderSearch({ className }: { className?: string }) {
           ? {}
           : { state: { detailFocus: { selector: "#media-search", index: 0 } } }),
       });
-    else if (action !== "clear") {
-      // Enter on results plays the closest match when its press plays (a station, a live stream); otherwise it goes to it.
-      const first = document.querySelector<HTMLElement>("[data-page] [data-page-first]");
-      if (
-        action === "enter" &&
-        first?.closest("[data-search-top]") &&
-        first.textContent?.startsWith("Play")
-      )
-        first.click();
-      else first?.focus();
-    }
+    // On its own results, the search goes on to them: the closest match takes the focus, and plays only when pressed.
+    else if (action !== "clear")
+      document.querySelector<HTMLElement>("[data-page] [data-page-first]")?.focus();
   };
   const busy = connected && results && fetching > 0;
   const pick = (query: string) => {
@@ -594,9 +588,6 @@ export function HeaderSearch({ className }: { className?: string }) {
                 selected={selected}
                 moved={moved.current}
                 rowKeys={rowKeys}
-                onTop={(next) => {
-                  if (!moved.current) setSelected(next);
-                }}
                 onSelectRow={setSelected}
                 onRun={(run) => leave(run)}
                 onSearch={() => search(text, "enter")}
@@ -846,7 +837,6 @@ function Typed({
   selected,
   moved,
   rowKeys,
-  onTop,
   onSelectRow,
   onRun,
   onSearch,
@@ -865,7 +855,6 @@ function Typed({
   /** Whether the keys or the pointer moved the selection since the last edit. */
   moved: boolean;
   rowKeys: RefObject<RowKeys | null>;
-  onTop: (value: string) => void;
   onSelectRow: (value: string) => void;
   onRun: (run: () => void) => void;
   onSearch: () => void;
@@ -877,12 +866,6 @@ function Typed({
   const remote = usePaletteHits(link ? "" : text, scope, moved);
   const tv = isTvPresentation();
   const { top } = remote;
-  const topValue = top && (tv ? "top:main" : `hit:${top.id}`);
-  // The first match is selected as it arrives, and again once an edit that keeps it settles, so Enter is always safe;
-  // once the keys or the pointer move, it stays.
-  useLayoutEffect(() => {
-    if (topValue && remote.typed === text) onTop(topValue);
-  }, [topValue, remote.typed, text]);
   // The row whose menu is open, for this query.
   const [menu, setMenu] = useState<{ query: string; id: string } | null>(null);
   const opened = menu?.query === remote.query ? menu.id : null;
@@ -910,7 +893,7 @@ function Typed({
       return true;
     },
     hint: (value) => {
-      if (value === "query") return { enter: "See all", menu: false };
+      if (value === "query" || value === none) return { enter: "See all", menu: false };
       const hit = rowOf(value);
       if (!hit || value.startsWith("menu:")) return;
       return {
