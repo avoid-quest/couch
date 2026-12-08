@@ -66,6 +66,8 @@ export const playsVp9 =
   video.canPlayType('video/webm; codecs="vp9"') === "probably";
 
 const split = () => audio.hasAttribute("src");
+// A station, or a stream with no end (hls.js reports a live window as endless, liveDurationInfinity).
+const live = () => !!loading?.radio || !!mpegts || video.duration === Infinity;
 const waiting = () => (stalled && !video.paused) || heldForAudio;
 const external = () =>
   Array.from(video.textTracks).filter(
@@ -839,6 +841,12 @@ export function play(command: PlaybackCommand) {
       addTrack(command.source, command.title, command.language, true);
       break;
     case "pause":
+      // A paused live stream resumes where it is now, not where it was paused: it loads again at its live edge. A
+      // picture following synced sound keeps that sound's clock instead; one already playing carries on.
+      if (!command.paused && loading?.paused && !failure && !following && !mediaStream && live()) {
+        play({ ...loading, paused: false, startPosition: undefined, eventStart: undefined });
+        break;
+      }
       if (loading) loading.paused = command.paused;
       heldForAudio = !command.paused && audioStalled;
       if (command.paused || heldForAudio) {
@@ -870,6 +878,9 @@ export function play(command: PlaybackCommand) {
       if (command.kind === "audio" && hls?.audioTracks[command.index])
         hls.audioTrack = command.index;
       if (command.kind === "subtitle") selectSubtitle(command.index);
+      // A live stream that loads again at its live edge (pause) keeps the tracks chosen here.
+      if (loading)
+        loading[command.kind === "audio" ? "audioTrack" : "subtitleTrack"] = command.index;
       break;
     case "audioDelay":
       audioDelay = command.delay;
@@ -879,6 +890,7 @@ export function play(command: PlaybackCommand) {
       break;
     case "subtitleDelay":
       subtitleDelay = command.delay;
+      if (loading) loading.subtitleDelay = command.delay;
       shiftCues();
       break;
     case "stop":

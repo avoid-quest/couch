@@ -20,7 +20,9 @@ export function createMpv(report: (state: PlayerState) => void) {
   let volume = 100;
   let compressor: CompressorSettings | undefined;
   let liveInput = false,
-    compressorRejected = false;
+    compressorRejected = false,
+    // Play waits for mpv to say whether what it plays has an end (pause).
+    resuming = false;
   const audioFilter = () =>
     compressor?.enabled ? `@couch-compressor:lavfi=[${compressorFilter(compressor)}]` : "";
   const applyCompressor = () =>
@@ -110,6 +112,16 @@ export function createMpv(report: (state: PlayerState) => void) {
           return;
         }
         if (child !== process || finished) return;
+        if (message.request_id === 2 && resuming) {
+          resuming = false;
+          // No duration: a live channel, which loads again at its live edge.
+          if (message.error !== "success") {
+            loaded = false;
+            publish({ status: "loading" });
+            command("loadfile", source);
+          }
+          command("set_property", "pause", false);
+        }
         if (message.request_id === 1 && message.error) {
           const previouslyRejected = compressorRejected;
           compressorRejected = message.error !== "success";
@@ -237,7 +249,15 @@ export function createMpv(report: (state: PlayerState) => void) {
           break;
         }
         case "pause":
-          command("set_property", "pause", message.paused);
+          // A paused live channel resumes at its live edge, as the browser's player does (renderer.ts): it loads
+          // again. One already playing carries on. Without a duration yet, mpv is asked whether there is one, since
+          // a file's can still be on its way.
+          resuming = !message.paused && paused && !liveInput && loaded && state.duration === null;
+          if (resuming)
+            socket?.write(
+              `${JSON.stringify({ command: ["get_property", "duration"], request_id: 2 })}\n`,
+            );
+          else command("set_property", "pause", message.paused);
           break;
         case "audioPause":
           command("set_property", "pause", true);
