@@ -92,6 +92,9 @@ export function PlayerPage({
   onQueueOpenChange,
 }: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void } = {}) {
   const fullscreen = usePlayerFullscreen();
+  // Leaving the player, by any route, leaves the full screen it entered.
+  const exitFullscreen = fullscreen.exit;
+  useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const shell = useShell();
   const { credentials, available, active, current } = shell;
   const currentProgramme = useStationShow();
@@ -197,7 +200,7 @@ export function PlayerPage({
     [picture],
   );
   const artworkStage = audioOnly || !picture;
-  const canFullscreen = !tvPresentation && fullscreen.supported && !fullscreen.pending;
+  const canFullscreen = !tvPresentation && fullscreen.supported;
   const queueBeside = useSyncExternalStore(subscribeWide, isWide) && artworkStage;
   // Now playing is calm: artwork, title and where it comes from. Info shows the rest in place (a show's genres and host,
   // its broadcast, synopsis and the next show; an item's trail and end). It belongs to what this Playback shows, so
