@@ -38,8 +38,8 @@ import { createLiveAudio } from "./live-audio";
 import { flushReports, setDesktopReporting } from "./sentry";
 import { startLog } from "./log-file";
 import { rendererStatus } from "./renderer-status";
-import { createTray, isTrayStatus } from "./tray";
-import type { TrayAction } from "../src/shared/app-bridge";
+import { createTray } from "./tray";
+import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
 
 // 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms.
 // Linux is unmeasured; Windows' WASAPI warns that mismatched fixed sizes can glitch.

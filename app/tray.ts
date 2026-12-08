@@ -5,7 +5,7 @@ import {
   type MenuItemConstructorOptions,
   type NativeImage,
 } from "electron";
-import { trayLabelLength, type TrayAction, type TrayStatus } from "../src/shared/app-bridge";
+import type { TrayAction, TrayStatus } from "../src/shared/app-bridge";
 import type { UpdateState } from "../src/shared/updates";
 
 type Options = {
@@ -85,21 +85,6 @@ function updateItem(options: Options): MenuItemConstructorOptions {
   if (state.status === "ready" && state.available)
     return { label: `Restart to update to ${state.available}`, click: options.restartToUpdate };
   return { label: "Check for updates", click: options.checkForUpdates };
-}
-
-/** Is it a status a page may give the tray: short labels only, since another Couch's page may send it. */
-export function isTrayStatus(value: unknown): value is TrayStatus {
-  const status = value as TrayStatus;
-  const label = (text: unknown) => typeof text === "string" && text.length <= trayLabelLength;
-  return (
-    !!value &&
-    typeof value === "object" &&
-    label(status.couch) &&
-    label(status.connection) &&
-    typeof status.network === "boolean" &&
-    (status.sharing === null || label(status.sharing)) &&
-    typeof status.pair === "boolean"
-  );
 }
 
 // While this computer shares, the icon carries a dot in its lower corner, apart from the mark: black in the macOS

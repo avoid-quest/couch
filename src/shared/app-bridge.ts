@@ -35,6 +35,20 @@ export type TrayStatus = {
   pair: boolean;
 };
 export type TrayAction = "pair" | "settings" | "updates" | "stop-sharing";
+/** Is it a status a page may give the tray: short labels only, since another Couch's page may send it. */
+export function isTrayStatus(value: unknown): value is TrayStatus {
+  const status = value as TrayStatus;
+  const label = (text: unknown) => typeof text === "string" && text.length <= trayLabelLength;
+  return (
+    !!value &&
+    typeof value === "object" &&
+    label(status.couch) &&
+    label(status.connection) &&
+    typeof status.network === "boolean" &&
+    (status.sharing === null || label(status.sharing)) &&
+    typeof status.pair === "boolean"
+  );
+}
 export type CouchApp = {
   tvPresentation: boolean;
   /** Reads, or saves, this computer's name; null until it has one. Older apps lack it. */
