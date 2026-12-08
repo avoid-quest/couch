@@ -20,7 +20,8 @@ export function createMpv(report: (state: PlayerState) => void) {
   let volume = 100;
   let compressor: CompressorSettings | undefined;
   let liveInput = false,
-    compressorRejected = false;
+    compressorRejected = false,
+    source = "";
   const audioFilter = () =>
     compressor?.enabled ? `@couch-compressor:lavfi=[${compressorFilter(compressor)}]` : "";
   const applyCompressor = () =>
@@ -172,6 +173,7 @@ export function createMpv(report: (state: PlayerState) => void) {
           const ipc =
             process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
           liveInput = !!message.liveSourceId;
+          source = message.source;
           compressor = liveInput ? undefined : message.compressor;
           compressorRejected = false;
           loaded = false;
@@ -237,6 +239,13 @@ export function createMpv(report: (state: PlayerState) => void) {
           break;
         }
         case "pause":
+          // A paused live channel resumes at its live edge, as the browser's player does (renderer.ts): it loads
+          // again. One already playing carries on.
+          if (!message.paused && paused && !liveInput && loaded && state.duration === null) {
+            loaded = false;
+            publish({ status: "loading" });
+            command("loadfile", source);
+          }
           command("set_property", "pause", message.paused);
           break;
         case "audioPause":

@@ -34,7 +34,6 @@ export function playbackCapabilities(state: ClientSessionState | null, connected
   const controls = playbackControls(state);
   const player = state?.player;
   const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
-  const live = current?.endless || isRadio(current);
   const available = connected && !!player && player.status !== "unavailable";
   const currentIndex = state?.queue.findIndex((entry) => entry.id === state.currentEntryId) ?? -1;
   // A stall mid-watch (a seek, too) reports "loading" with buffering: the item has started, as in Core's session.
@@ -43,10 +42,9 @@ export function playbackCapabilities(state: ClientSessionState | null, connected
     !!player?.playbackId &&
     (["playing", "paused"].includes(player.status) ||
       (player.status === "loading" && player.buffering === true));
-  // Captures keep programme controls without seeking; paused external live media can still resume.
-  const pausable =
-    controls.programme &&
-    (!live || !!current?.liveSourceId || !!player?.seekable || player?.status === "paused");
+  // Everything with programme controls pauses, live media too: it resumes at the live edge (renderer.ts, mpv.ts,
+  // scheduled-audio.ts).
+  const pausable = controls.programme;
   return {
     available,
     active: !!player?.playbackId && ["loading", "playing", "paused"].includes(player.status),
@@ -279,7 +277,7 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
 /**
  * Play/Pause, Stop and Next, each in its slot for every kind of media: the band, the now-playing bar, Home's hero and the remote pad,
  * the same ghost icons everywhere (`icon-lg`: a 1.25rem glyph); each place sets only the target's size.
- * The first slot is Replay once ended, Try again after an error, else Play or Pause (disabled for live media that can't pause).
+ * The first slot is Replay once ended, Try again after an error, else Play or Pause.
  * With `pageFirst`, a page change's first key lands on the first enabled slot. Keys and the timeline seek.
  * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones.
  */
