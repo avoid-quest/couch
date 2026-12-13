@@ -60,7 +60,7 @@ test(
       url: "https://www.youtube.com/playlist?list=PLselected123",
       index: 2,
     };
-    youtubeFixture(t, "Video");
+    youtubeFixture(t, "Video", 100);
     const hostId = "h".repeat(43),
       hostToken = "h".repeat(64),
       tvId = "t".repeat(43);

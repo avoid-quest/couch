@@ -411,28 +411,32 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     );
     const candidates = candidatesFromFormats(playableVideo, "progressive");
     const soundOnly = input.output?.picture === false && input.output.sound;
-    const standaloneAudio = (delivery?.audio ?? [])
-      .filter(
-        (format) =>
-          (format.protocol === "progressive" || format.protocol === "hls") &&
-          !format.videoOnly &&
-          !format.height &&
-          format.url !== fallbackUrl,
-      )
-      .toSorted((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
-    if (soundOnly && standaloneAudio[0]) {
-      source = mediaUrl(standaloneAudio[0].url);
-      hls = standaloneAudio[0].protocol === "hls" ? true : undefined;
+    let audio: StreamFormat | undefined;
+    if (soundOnly || !playableVideo.length) {
+      for (const format of delivery?.audio ?? []) {
+        if (
+          (format.protocol !== "progressive" && format.protocol !== "hls") ||
+          format.videoOnly ||
+          format.height ||
+          format.url === fallbackUrl ||
+          (audio && (audio.bitrate ?? 0) >= (format.bitrate ?? 0))
+        )
+          continue;
+        try {
+          source = mediaUrl(format.url);
+          audio = format;
+        } catch {
+          // A broken optional audio rendition must not displace a playable stream.
+        }
+      }
+    }
+    if (audio) {
+      hls = audio.protocol === "hls" ? true : undefined;
       audioOnly = playableVideo.length === 0 ? true : undefined;
-      videoQualities = playableVideo.length > 0 ? buildQualityLabels(candidates, false) : undefined;
     } else if (candidates.length) {
       source = pickForChoice(candidates, choice).url;
-      videoQualities = buildQualityLabels(candidates, false);
-    } else if (!playableVideo.length && standaloneAudio[0]) {
-      source = mediaUrl(standaloneAudio[0].url);
-      hls = standaloneAudio[0].protocol === "hls" ? true : undefined;
-      audioOnly = true;
     }
+    if (candidates.length) videoQualities = buildQualityLabels(candidates, false);
   }
 
   let headers: Record<string, string> = {};

@@ -1,11 +1,24 @@
 import { runSourceEffect, SourceRequestConfig, type SourceError } from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import type { HttpClient } from "effect/http";
-import { boundedBytes } from "./iptv-feeds";
-import { rejectHlsDrm } from "./kit-video-media";
+import { boundedBytes, GuideError } from "./iptv-feeds";
+import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
 import { sourceSession } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError, UnavailableError } from "./media-errors";
+
+export type KitVideoOptions = KitInspectOptions & VideoDeliveryOptions;
+
+export type KitInspectOptions = {
+  signal?: AbortSignal;
+  streamingCommunityOrigin?: string;
+  fetch?: typeof fetch;
+};
+
+export const RESOLVE_TIMEOUT_MS = 25_000;
+export const INSPECT_TIMEOUT_MS = 15_000;
+export const isCleanHttps = (url: URL) =>
+  url.protocol === "https:" && !url.port && !url.username && !url.password;
 
 export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -184,7 +197,7 @@ export async function fetchHlsMaster(
   const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
     signal.throwIfAborted();
     throw new ExtractionError(
-      error instanceof Error && error.message.includes("too large")
+      error instanceof GuideError && error.status === 413
         ? "The website returned too much playlist data."
         : "The website did not load this stream. Try again shortly.",
     );

@@ -152,7 +152,6 @@ test("Web playback selection and safe extraction errors", async (t) => {
     quality: VideoQuality = "auto",
     vp9 = false,
     url = "https://media.example/watch?v=fixture",
-    output?: { picture: boolean; sound: boolean },
   ) => {
     writeFileSync(
       fixture,
@@ -170,7 +169,7 @@ test("Web playback selection and safe extraction errors", async (t) => {
         automatic_captions: { de: [{ url: "https://media.example/automatic.vtt", ext: "vtt" }] },
       }),
     );
-    return resolve(url, undefined, quality, undefined, vp9, "it", undefined, output);
+    return resolve(url, undefined, quality, undefined, vp9, "it");
   };
   const real = { skip: !executable && "Set COUCH_TEST_YT_DLP to run the real offline selector" };
   await t.test("other sites retain their height cap and codecs", real, async () => {

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import type { MediaDelivery, StreamFormat } from "@avoid.quest/sources";
 import { selectYouTubeMedia } from "../src/server/youtube-playback";
 import { createWebMediaResolver } from "../src/server/web-media";
-import { inspectOtherSite } from "../src/server/other-sites";
 import { UnavailableError } from "../src/server/media-errors";
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
@@ -158,23 +157,4 @@ test("a login requirement is reported without invoking an extractor or sending a
   await expect(resolve(url)).rejects.toBeInstanceOf(UnavailableError);
   await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(UnavailableError);
   expect(requests).toBe(2);
-});
-
-test("plain audio pages use the Kit stream scanner without a helper", async () => {
-  const fetch = Object.assign(
-    async () =>
-      new Response(
-        '<title>Concert &amp; Interview</title><meta property="og:video" content="https://media.example/promo.mp4"><audio src="/shows/file.mp3?edition=2"></audio>',
-        { headers: { "Content-Type": "text/html" } },
-      ),
-    { preconnect: () => {} },
-  );
-  const url = "https://media.example/episode";
-  const media = await createWebMediaResolver({ fetch })(url);
-  expect(await inspectOtherSite(url, undefined, fetch)).toEqual({ title: "Concert & Interview" });
-  expect(media).toMatchObject({
-    source: "https://media.example/shows/file.mp3?edition=2",
-    audioOnly: true,
-    publicNetwork: true,
-  });
 });

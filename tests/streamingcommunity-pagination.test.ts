@@ -70,6 +70,28 @@ test("text search still sends query and cursor", async () => {
   expect(page.items[0]?.title).toBe("Title 61");
 });
 
+test("a saved archive preserves filters on the current origin and pages independently", async () => {
+  const url = "https://streamingcommunityz.pictures/it/archive?type=tv&year=2020";
+  const origin = "https://streamingcommunityz.place";
+  let requested: URL | undefined;
+  const page = await streamingCommunityBrowse(
+    { url: url + "&page=9&token=private", cursor: "2" },
+    origin,
+    undefined,
+    (async (input: RequestInfo | URL) => {
+      requested = new URL(String(input));
+      return catalog(121)(input);
+    }) as typeof fetch,
+  );
+  expect(requested?.origin).toBe(origin);
+  expect(Object.fromEntries(requested!.searchParams)).toEqual({
+    type: "tv",
+    year: "2020",
+    page: "2",
+  });
+  expect(page.item?.url).toBe(url);
+});
+
 test("a pasted search stays saveable and loads the requested page once", async () => {
   const calls: string[] = [];
   const page = await streamingCommunityBrowse(

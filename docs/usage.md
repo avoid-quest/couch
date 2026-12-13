@@ -36,6 +36,7 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 | YouTube videos, channels, playlists | Yes | Yes | Yes | Yes | Not tested | Yes |
 | Twitch live and videos | Yes | Yes | Yes | Yes | Not tested | Yes |
 | RaiPlay live and replays | Yes | Yes | Yes | Yes | Not tested | Yes |
+| SoundCloud and Mixcloud | Yes | Not tested | Not tested | Not tested | Not tested | Not tested |
 | Bandcamp | Yes | Yes | Yes | Yes | Not tested | Not tested |
 | StreamingCommunity | Yes | Not tested | Yes | Not tested | Not tested | Not tested |
 | 123MoviesFree | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |

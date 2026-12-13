@@ -196,7 +196,7 @@ export function createBandcampFans(request?: typeof fetch) {
         if (!title || track.kind !== "track" || track.host !== source.host || seen.has(track.url))
           continue;
         seen.add(track.url);
-        const artist = albumArtist ?? label(entry.creator?.name);
+        const artist = label(entry.creator?.name) ?? albumArtist;
         tracks.push({
           id: providerItemId("bandcamp", track.url),
           provider: "bandcamp",

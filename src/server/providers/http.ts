@@ -132,19 +132,22 @@ export async function providerJsonResponse(
 // event handlers and page markup never enter Couch's UI.
 function htmlText(value: string): string {
   if (!/[<&]/.test(value)) return value;
-  let text = "",
-    hidden = false;
+  let text = "";
+  // Stations mix HTML with plain text. Escape bare ampersands such as "&notes".
+  const html = value.replace(/&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/gi, "&amp;");
+  let hiddenStart = 0;
   new Parser({
     onopentag(name) {
-      hidden = name === "script" || name === "style";
+      if (name === "script" || name === "style") hiddenStart = text.length;
     },
-    onclosetag() {
-      hidden = false;
+    onclosetag(name, implied) {
+      // A literal, unmatched tag in a station label must not hide the rest of the name.
+      if (!implied && (name === "script" || name === "style")) text = text.slice(0, hiddenStart);
     },
     ontext(part) {
-      if (!hidden) text += part;
+      text += part;
     },
-  }).end(value);
+  }).end(html);
   return text;
 }
 

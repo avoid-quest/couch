@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import * as network from "../src/server/public-network";
 import { createWebMediaResolver } from "../src/server/web-media";
-import { parseMedia, videoQualities } from "../src/server/other-sites";
+import { inspectOtherSite, parseMedia, videoQualities } from "../src/server/other-sites";
 import * as extractor from "../src/server/yt-dlp";
 import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
@@ -15,6 +15,7 @@ test("a split m3u8 pair from one master plays the master capped, with no separat
   });
   const media = parseMedia(
     {
+      requested_subtitles: { it: { url: "https://media.example/it.vtt", ext: "vtt" } },
       requested_formats: [
         { ...rendition("video"), vcodec: "avc1", acodec: "none", height: 480 },
         { ...rendition("audio"), vcodec: "none", acodec: "mp4a" },
@@ -26,6 +27,7 @@ test("a split m3u8 pair from one master plays the master capped, with no separat
   expect(media.hls).toBe(true);
   expect(media.audioSource).toBeUndefined();
   expect(media.hlsMaxHeight).toBe(480);
+  expect(media.subtitles?.map((t) => t.language)).toEqual(["it"]);
 });
 
 test("an extensionless selected HLS transport keeps its protocol", () => {
@@ -280,4 +282,23 @@ test("a video quality is offered for a pasted video, not for a song, a mix, a ra
     "https://media.example/song.flac",
   ])
     expect(supportsWebVideoQuality(url)).toBe(false);
+});
+
+test("plain audio pages use the Kit stream scanner without a helper", async () => {
+  const fetch = Object.assign(
+    async () =>
+      new Response(
+        '<title>Concert &amp; Interview</title><meta property="og:video" content="https://media.example/promo.mp4"><audio src="/shows/file.mp3?edition=2"></audio>',
+        { headers: { "Content-Type": "text/html" } },
+      ),
+    { preconnect: () => {} },
+  );
+  const url = "https://media.example/episode";
+  const media = await createWebMediaResolver({ fetch })(url);
+  expect(await inspectOtherSite(url, undefined, fetch)).toEqual({ title: "Concert & Interview" });
+  expect(media).toMatchObject({
+    source: "https://media.example/shows/file.mp3?edition=2",
+    audioOnly: true,
+    publicNetwork: true,
+  });
 });

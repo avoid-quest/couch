@@ -2,7 +2,7 @@ import type { TestContext } from "node:test";
 import { catalogueTransport } from "../src/server/providers/http";
 
 // Keep the real SDK parser and stream selection. Intercept only its HTTP transport.
-export function youtubeFixture(t: TestContext, title?: string) {
+export function youtubeFixture(t: TestContext, title?: string, duration = 60) {
   const runs: string[] = [];
   let probes = 0;
   t.mock.method(
@@ -24,7 +24,7 @@ export function youtubeFixture(t: TestContext, title?: string) {
           channelId: "UC4eYXhJI4-7wSWc8UNRwD4A",
           title: title ?? "Title " + videoId,
           author: "Channel",
-          lengthSeconds: title ? "100" : "60",
+          lengthSeconds: String(duration),
           thumbnail: {
             thumbnails: [
               { url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", width: 480, height: 360 },

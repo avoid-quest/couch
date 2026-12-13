@@ -42,20 +42,25 @@ test("A channel's page, and a Save made there, name the channel rather than its 
 
 test("channel search and browse preserve the same title and URL", async () => {
   const search = await createYouTubeBrowser(async () => ({
-    items: [channel, video("abcdefghijk", "A concert")],
-  }))({ query: "NPR Music" });
+    items: [
+      { ...channel, images: [{ url: "https://ytimg.com.evil.example/a" }] },
+      video("abcdefghijk", "A concert"),
+    ],
+  }))({ query: "concerts" });
+  expect(search.title).toBe("concerts");
+  expect(search.items[0]?.thumbnail).toBeUndefined();
   expect(search.items.map((item) => item.title)).toEqual(["NPR Music", "A concert"]);
   expect(search.items[0]?.url).toBe(url);
 });
 
-for (const channel of [
+for (const path of [
   "@nprmusic",
   "channel/UC4eYXhJI4-7wSWc8UNRwD4A",
   "c/nprmusic",
   "user/nprmusic",
 ]) {
-  test(`Play and Queue on saved ${channel} load its Videos section`, async () => {
-    const source = `https://www.youtube.com/${channel}`;
+  test(`Play and Queue on saved ${path} load its Videos section`, async () => {
+    const source = `https://www.youtube.com/${path}`;
     const calls: unknown[] = [];
     const load = createYouTubePlaylistLoader(async (target, offset, limit) => {
       calls.push([target.url, offset, limit]);

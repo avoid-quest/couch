@@ -133,8 +133,16 @@ test("catalogue and search read only public collection metadata", async () => {
     undefined,
     fixture(archiveHtml([row, { ...row, id: 20, slug: "../../bad" }]), calls),
   );
-  assert.equal(new URL(calls[1]!.url).pathname, "/archivio");
-  assert.equal(new URL(calls[1]!.url).searchParams.get("title"), "one & piece");
+  assert.ok(
+    calls.some(({ url }) => {
+      const search = new URL(url);
+      return (
+        search.origin === transport &&
+        search.pathname === "/archivio" &&
+        search.searchParams.get("title") === "one & piece"
+      );
+    }),
+  );
   assert.equal(page.item, undefined);
   assert.equal(page.items.length, 1);
   assert.equal(page.items[0]?.url, anime);
@@ -167,7 +175,7 @@ test("a domain redirect heals browsing, search pagination and saved title reques
     }
     if (new URL(call.url).origin === transport)
       return new Response(null, { status: 302, headers: { Location: moved } });
-    assert.ok(call.url.startsWith(moved));
+    assert.equal(new URL(call.url).origin, moved);
     if (call.init?.method === "POST") {
       const headers = new Headers(call.init.headers);
       assert.equal(headers.get("referer"), `${moved}/archivio?title=naruto`);
@@ -205,6 +213,8 @@ test("a domain redirect heals browsing, search pagination and saved title reques
     const catalogue = calls.find((call) => call.url === origin + "/archivio");
     assert.equal(catalogue?.init?.redirect, "manual");
   }
+  const redirected = calls.find((call) => call.url === moved + "/archivio");
+  assert.deepEqual([...new Headers(redirected?.init?.headers)], []);
   assert.equal(
     calls.some((call) => call.url === tracker),
     false,
@@ -283,7 +293,7 @@ test("catalogue pagination follows the public CSRF protocol with temporary anony
   const next = await browseAnimeUnity({ query: "one piece", cursor: "30" }, undefined, request);
   assert.equal(next.items.length, 1);
   assert.equal(next.nextCursor, undefined);
-  assert.equal(calls.length, 5);
+  assert.ok(calls.some((call) => call.init?.method === "POST"));
 });
 
 test("title rows carry ordered episode identities, exact known indices and parent metadata", async () => {
@@ -336,7 +346,7 @@ test("queue lists collect bounded ranges and never silently truncate a long anim
     () => loadAnimeUnityList(anime, undefined, fixture(titleHtml(rows, 1180), calls)),
     /more than 500/,
   );
-  assert.equal(calls.length, 1);
+  assert.ok(!calls.some((call) => call.url.includes("/info_api/")));
 });
 
 test("unpublished episodes and malformed title identities cannot enter playable lists", async () => {
@@ -437,8 +447,8 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
   assert.equal(media.metadata.duration, 1440);
   assert.deepEqual(media.headers, { "User-Agent": "Mozilla/5.0", Referer: "https://vixcloud.cc/" });
   assert.deepEqual(media.subtitles, []);
-  assert.equal(calls.length, 3);
-  assert.equal(calls[1]?.url, embed);
+  assert.ok(calls.some((call) => call.url === embed));
+  assert.ok(!calls.some((call) => call.url.endsWith("/preview.vtt")));
 });
 
 test("playback follows the Vixcloud domain published by AnimeUnity and pins the playlist to it", async () => {

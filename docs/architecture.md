@@ -100,7 +100,8 @@ tab it chose (the newest one). The Device fetches the source itself:
   quality caps the smaller dimension, so portrait Shorts work. A cap plays the
   tallest format at or under the cap in the site's preferred language (a site's
   quality only breaks a tie at one size); otherwise the closest size above it.
-  Best selects the highest compatible quality. Core builds the quality labels
+  Best selects the highest compatible quality. On other sites that need yt-dlp,
+  Best follows the extractor’s preference order. Core builds the quality labels
   from the available formats and the chosen playback route (for example 1080p60 or
   720p; "Up to 1080p60" on a capped HLS master). Choices that reach the same one
   show once, as the strictest; an item whose formats name no size offers no

@@ -7,7 +7,7 @@ import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import { providerJson } from "../src/server/providers/http";
 
-test("a safe extraction error survives the catalog", async () => {
+test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
   const bandcamp = async () => {
     throw new ExtractionError(message);

@@ -90,7 +90,6 @@ for (const scenario of scenarios)
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, broken ? "#!/bin/sh\nexit 1\n" : program(version), { mode: 0o755 });
     };
-    executable(join(bin, "yt-dlp"), "2026.10.21");
     executable(join(bin, "ffmpeg"), "ffmpeg version 9.0.2");
     if (scenario.system)
       executable(join(bin, "mpv"), scenario.system, scenario.system === "broken");
@@ -114,17 +113,6 @@ for (const scenario of scenarios)
     const data = zipSync({ "mpv.app/Contents/MacOS/mpv": strToU8(program("mpv 0.41.0")) });
     t.mock.method(globalThis, "fetch", async (input: string) => {
       requests.push(input);
-      if (input.includes("yt-dlp"))
-        return Response.json({
-          tag_name: "2026.10.21",
-          assets: [
-            {
-              name: "yt-dlp_macos.zip",
-              browser_download_url: "https://example.com/yt-dlp.zip",
-              digest: `sha256:${"0".repeat(64)}`,
-            },
-          ],
-        });
       if (input === "https://api.github.com/repos/mpv-player/mpv/releases/latest")
         return Response.json({
           tag_name: "v0.41.0",
@@ -147,8 +135,7 @@ for (const scenario of scenarios)
       undefined,
       "startup does not require the optional native player",
     );
-    assert.ok(requests.every((url) => url.includes("yt-dlp")));
-    requests.length = 0;
+    assert.deepEqual(requests, []);
     if (scenario.expected === "blocked") {
       await assert.rejects(
         helper("mpv"),

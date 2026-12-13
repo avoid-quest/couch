@@ -98,7 +98,7 @@ export function parseMedia(info: Metadata, subtitleLanguage: string): WebMediaSo
   let source: string;
   let audioSource: string | undefined;
   let hlsSelection: WebMediaSource["hlsSelection"];
-  let subtitles = sourceSubtitles(info, subtitleLanguage);
+  const subtitles = sourceSubtitles(info, subtitleLanguage);
   let hlsMaxHeight: number | undefined;
   if (selected.length === 1) {
     const stream = selected[0]!;
@@ -146,7 +146,6 @@ export function parseMedia(info: Metadata, subtitleLanguage: string): WebMediaSo
           bandwidth: Number.isSafeInteger(bandwidth) && bandwidth > 0 ? bandwidth : 1,
         };
       } else {
-        subtitles = [];
         // The chosen variant's height caps the master, as for one selected stream.
         if (typeof video.height === "number" && video.height > 0) hlsMaxHeight = video.height;
       }

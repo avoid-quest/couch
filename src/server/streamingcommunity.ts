@@ -472,6 +472,8 @@ const cataloguePath =
   /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/;
 const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/;
 const allowedParameter = /^[a-z_[\]]{1,20}$/;
+// Only catalogue filters may follow a saved archive to a replacement domain.
+const archiveFilter = /^(?:g|type|year|country|genre|sort|order)(?:\[\])?$/;
 
 function catalogueTarget(value: string, cursor?: string): URL {
   let url: URL;
@@ -493,14 +495,28 @@ function catalogueTarget(value: string, cursor?: string): URL {
   const page = cursor === undefined ? 1 : integer(Number(cursor) || 0);
   if (page === undefined || page > 9999)
     throw new ProviderError("This catalogue page is out of range.", 400);
+  const archive = url.pathname.endsWith("/archive");
   const query = new URLSearchParams();
   for (const [key, entry] of url.searchParams.entries()) {
+    if (archive && !archiveFilter.test(key)) continue;
     if (key === "page" || !allowedParameter.test(key) || key.length + entry.length > 300) continue;
     query.set(key, entry);
   }
   if (page > 1) query.set("page", String(page));
   url.search = query.size ? `?${query}` : "";
   return url;
+}
+
+// Kit canonicalizes catalogue links to search and genre parameters. A saved
+// archive also needs its filters, but only on the current catalogue origin.
+function archiveFetch(request: typeof fetch, target: URL, origin: string): typeof fetch {
+  if (!target.pathname.endsWith("/archive") || !target.search) return request;
+  return (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== origin || url.pathname !== target.pathname) return request(input, init);
+    url.search = target.search;
+    return request(input instanceof Request ? new Request(url, input) : url.href, init);
+  };
 }
 
 export async function streamingCommunityBrowse(
@@ -529,7 +545,7 @@ export async function streamingCommunityBrowse(
         ? StreamingCommunity.search(search, options)
         : StreamingCommunity.list(target.href, options),
       signal,
-      fetchPage,
+      request.url ? archiveFetch(fetchPage, target, origin) : fetchPage,
     );
     const genre = clean(target.searchParams.get("g"), 100);
     const result = {

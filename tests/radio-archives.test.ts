@@ -405,6 +405,9 @@ test("an item on a later page of a remote list is found on that page", () => {
 });
 
 test("station labels keep readable text and ignore scripts and inherited entity names", () => {
+  expect(label("R&B &notes &para")).toBe("R&B &notes &para");
+  expect(label("Use <script> tags")).toBe("Use tags");
+  expect(label("<style>hidden</style>Station")).toBe("Station");
   expect(label("<b>A &amp; B</b> &#x2014; &#233;<script>skip()</script> &constructor;")).toBe(
     "A & B — é &constructor;",
   );

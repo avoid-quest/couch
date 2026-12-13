@@ -136,6 +136,8 @@ test("prefixed credential keys and PINs, quoted values with spaces, home paths a
     "open ~/synthetic/x",
     "\x1b[31m/home/synthetic/file",
     "\x1b[2K/home/synthetic/file",
+    "error\x1b[31m/home/synthetic/file",
+    "error\x1b[0mC:\\Users\\synthetic",
     '{"pin":"synthetic","pairing_pin":"synthetic"}',
     'pin="synthetic 1"',
     "pin: synthetic",

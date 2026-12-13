@@ -3,7 +3,6 @@ import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import type { SourceItem } from "@avoid.quest/sources";
-import { publicFetch } from "./public-network";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
 import { runKitEffect } from "./kit-video-transport";
 import { buildKitWebMedia, mediaUrl, normalizeQuality, sanitizeMetadata } from "./kit-video-media";
@@ -285,8 +284,8 @@ export async function inspectWebMedia(
       music.get(source),
       signal,
       15000,
-      publicFetch,
-      publicFetch,
+      catalogueTransport.fetch,
+      catalogueTransport.fetch,
     );
     return metadataOf(value);
   }

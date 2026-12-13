@@ -1,3 +1,4 @@
+import type { SourceItem } from "@avoid.quest/sources";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
 import { Innertube, Log } from "youtubei.js";
@@ -19,7 +20,10 @@ const hosts = new Set([
   "youtu.be",
   "www.youtu.be",
 ]);
-type Target = { url: string; kind: ProviderItem["kind"] | "search" };
+type Target =
+  | { url: string; kind: ProviderItem["kind"] }
+  | { url: string; kind: "search"; query: string };
+
 // Keep a chosen name, but replace an address fallback when a human name is known.
 export function youtubeChannelTitle(
   url: string | string[],
@@ -45,6 +49,25 @@ export function youtubeChannelTitle(
     label(addresses[0]) ??
     "YouTube"
   );
+}
+
+export function youtubeThumbnail(item?: SourceItem): string | undefined {
+  for (const { url } of item?.images ?? []) {
+    const image = URL.parse(url);
+    if (
+      image?.protocol === "https:" &&
+      !image.port &&
+      !image.username &&
+      !image.password &&
+      /(^|\.)(ytimg|googleusercontent|ggpht)\.com$/.test(image.hostname)
+    )
+      return image.href;
+  }
+  return undefined;
+}
+
+function youtubeItem(value: SourceItem) {
+  return { ...sourceItem("youtube", value), thumbnail: youtubeThumbnail(value) };
 }
 
 function searchUrl(query: string): string {
@@ -86,7 +109,7 @@ function target(value: string): Target {
     query.length <= 200 &&
     !/[\u0000-\u001f\u007f]/.test(query)
   )
-    return { url: searchUrl(query.trim()), kind: "search" };
+    return { url: searchUrl(query.trim()), kind: "search", query: query.trim() };
   throw invalid();
 }
 
@@ -127,10 +150,7 @@ async function read(
 ): Promise<DirectPage> {
   const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
   const client = await youtubeClient(cancellation);
-  const input =
-    source.kind === "search"
-      ? { query: new URL(source.url).searchParams.get("search_query") ?? "" }
-      : source.url;
+  const input = source.kind === "search" ? { query: source.query } : source.url;
   return runSource(browse(client, input, { cursor: String(offset), limit }), cancellation);
 }
 
@@ -146,7 +166,7 @@ async function channelPage(
   const url = collection?.kind === "channel" ? collection.url : source.url;
   return withProviderItem("youtube", url, "channel", {
     title: youtubeChannelTitle(url, label(collection?.title)),
-    thumbnail: collection?.images?.[0]?.url,
+    thumbnail: youtubeThumbnail(collection),
     items: [
       ["videos", "Videos"],
       ["playlists", "Playlists"],
@@ -208,11 +228,12 @@ export function createYouTubeBrowser(load = read) {
     const result = await load(source, offset, pageSize, signal);
     signal?.throwIfAborted();
     const parent = result.collection;
-    const items = result.items.map((value) => sourceItem("youtube", value));
+    const items = result.items.map(youtubeItem);
+    const title = source.kind === "search" ? source.query : label(parent?.title);
     const page: ProviderPage = {
-      title: label(parent?.title) ?? items[0]?.title ?? "YouTube",
+      title: title ?? (source.kind === "media" ? items[0]?.title : undefined) ?? "YouTube",
       parent: parent?.kind === "channel" ? { title: parent.title, url: parent.url } : undefined,
-      thumbnail: parent?.images?.[0]?.url,
+      thumbnail: youtubeThumbnail(parent),
       subtitle: label(parent?.subtitle),
       description: label(parent?.description, 2000),
       count: result.total,
@@ -253,7 +274,7 @@ export function createYouTubePlaylistLoader(load = read) {
     return {
       title: label(collection?.title) ?? (section ? "YouTube channel" : "YouTube playlist"),
       count: total,
-      items: items.slice(0, 500).map((item) => sourceItem("youtube", item)),
+      items: items.slice(0, 500).map(youtubeItem),
     };
   };
 }

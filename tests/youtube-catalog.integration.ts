@@ -306,7 +306,7 @@ for (const duplicate of [false, true]) {
   });
 }
 
-test("channel videos inherit the verified creator through browse, Save and full-list Queue metadata", async () => {
+test("channel video credits survive browse, Save and full-list Queue metadata", async () => {
   const url = `${alias}/videos`;
   const run = runner({
     collection: channelItem,
@@ -417,7 +417,7 @@ test("list validation still rejects incomplete, unavailable, empty and mismatche
   for (const [raw, error] of [
     [playlistPage([video()], { total: 2 }), /incomplete/],
     [{ ...playlistPage([video()]), unavailable: true }, /unavailable/],
-
+    [{ ...playlistPage([video(), video()]), items: [video(), channelItem] }, /unavailable/],
     [playlistPage([]), /empty/],
     [playlistPage([video()], { url: `${playlist}X` }), /different playlist/],
     [playlistPage([video()], { total: 501 }), /incomplete/],

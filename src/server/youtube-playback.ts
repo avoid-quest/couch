@@ -1,6 +1,6 @@
 import { parseHlsManifest, type MediaDelivery, type StreamFormat } from "@avoid.quest/sources";
 import { getMedia } from "@avoid.quest/sources/youtube-direct";
-import { browseYouTube, youtubeClient } from "./providers/youtube";
+import { browseYouTube, youtubeClient, youtubeThumbnail } from "./providers/youtube";
 import { fetchHlsMaster, runKitEffect } from "./kit-video-transport";
 import {
   buildKitWebMedia,
@@ -57,7 +57,7 @@ export async function selectYouTubeMedia(
   const { item } = delivery;
   const metadata = {
     title: item?.title,
-    thumbnail: item?.images?.[0]?.url,
+    thumbnail: youtubeThumbnail(item),
     duration: item?.durationSec,
     endless: delivery.live ?? false,
     creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
