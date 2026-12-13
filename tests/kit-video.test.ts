@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { inspectKitVideo, resolveKitVideo } from "../src/server/kit-video";
-import { ExtractionError } from "../src/server/media-errors";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -120,7 +119,7 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
         );
       }) as typeof fetch,
     }),
-  ).rejects.toBeInstanceOf(ExtractionError);
+  ).rejects.toThrow("The direct stream is unavailable. Try another source.");
   expect(cancelled).toBe(true);
   expect(sent).toBeLessThan(12);
 });

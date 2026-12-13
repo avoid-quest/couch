@@ -148,6 +148,7 @@ export function reuseDocumentFetch(
         const headers = [...response.headers.entries()];
         const url = response.url || key;
         if (!response.ok || !response.body) {
+          if (!response.ok && cached?.promise === promise) cached = undefined;
           await response.body?.cancel().catch(() => {});
           return {
             status: response.status,
@@ -205,7 +206,11 @@ export async function runSource<A>(
       ...sourceSession(request),
       signal,
     },
-  );
+  ).catch((error: unknown) => {
+    signal?.throwIfAborted();
+    throw error;
+  });
+  signal?.throwIfAborted();
   if (Result.isSuccess(result)) return result.success;
   switch (result.failure._tag) {
     case "InvalidInput":
