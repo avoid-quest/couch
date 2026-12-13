@@ -213,6 +213,24 @@ test("report deduplication preserves position ticks, controls, failures and new 
   assert.deepEqual(reconnected, [reports.at(-1)], "a new connection receives even an unchanged state");
 `));
 
+test("an HLS subtitle and its external copy share one choice even if the labels differ", () =>
+  check(`
+  const file = encodeURIComponent("https://media.example/en.vtt");
+  load({ subtitleTrack: 0, subtitles: [
+    {source: "/api/subtitles/signed.vtt?url=" + file, title: "English", language: "en"},
+    {source: "/api/subtitles/other.vtt?url=" + encodeURIComponent("https://media.example/cc.vtt"), title: "English CC", language: "en"},
+  ] });
+  await flush();
+  const decoder = decoders.at(-1);
+  const external = video.textTracks[0];
+  assert.equal(external.mode, "showing");
+  decoder.subtitleTracks = [{ name: "Original", lang: "en", url: "https://couch.example/api/relay/id/playlist/key?url=" + file }];
+  decoder.emit(Hls.Events.LEVEL_LOADED, {});
+  assert.equal(external.mode, "disabled");
+  video.dispatchEvent(new Event("canplay"));
+  assert.deepEqual(reports.at(-1).tracks.filter(t => t.kind === "subtitle").map(t => t.label), ["Original", "English CC"]);
+`));
+
 test("external subtitles remain the only visible captions and Off disables them all", () =>
   check(`
   for (const subtitles of ["off", "on"]) {

@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { FromFeed, LiveFeed as Feed, ToFeed } from "../src/client/session/live-feed";
-import { noStats, type LiveMessage, type LiveStats } from "../src/client/session/live-timeline";
+import { noStats, type LiveMessage, type LiveStats } from "@avoid.quest/audio/sync";
 
 // The SDK's protocol layer, as far as the Live player reaches it.
 class FixtureCore {

@@ -309,11 +309,9 @@ export function HeaderSearch({ className }: { className?: string }) {
         if ((event.target as Node) === input.current && !open && !isTvPresentation()) show();
       }}
       onBlur={(event) => {
-        if (
-          !(
-            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-          )
-        )
+        if (!(
+          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+        ))
           setOpen(false);
       }}
     >

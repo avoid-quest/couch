@@ -43,7 +43,7 @@ export type HelperHold = {
 };
 
 const empty = (): HelperStatus => ({ schema: 1, selected: {}, managed: {} });
-const helpers: Helper[] = ["yt-dlp", "qjs", "ffmpeg", "mpv"];
+const helpers: Helper[] = ["yt-dlp", "ffmpeg", "mpv"];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === "string" ? value : null);

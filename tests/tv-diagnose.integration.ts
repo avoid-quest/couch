@@ -388,7 +388,7 @@ test(
     assert.equal(result.observations.package.status, "unavailable");
     assert.match(
       result.observations.package.reason,
-      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[31m\[path\]$/,
+      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/,
     );
     assert.match(result.observations.update.value.error, /^Couch 0\.3\.2 is unhealthy: /);
     assert.equal(

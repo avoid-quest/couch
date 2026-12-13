@@ -100,9 +100,9 @@ tab it chose (the newest one). The Device fetches the source itself:
   quality caps the smaller dimension, so portrait Shorts work. A cap plays the
   tallest format at or under the cap in the site's preferred language (a site's
   quality only breaks a tie at one size); otherwise the closest size above it.
-  Best keeps yt-dlp's own order. The player's Quality names the current choice by the
-  format yt-dlp selected and the others by the format they reach among the
-  item's formats (`videoQualities` in `web-media.ts`, for example 1080p60 or
+  Best selects the highest compatible quality. On other sites that need yt-dlp,
+  Best follows the extractor’s preference order. Core builds the quality labels
+  from the available formats and the chosen playback route (for example 1080p60 or
   720p; "Up to 1080p60" on a capped HLS master). Choices that reach the same one
   show once, as the strictest; an item whose formats name no size offers no
   choice.
@@ -195,20 +195,16 @@ On Linux, an admin can turn on an AirPlay receiver ([Receive AirPlay](airplay.md
 
 ## Helpers
 
-Core manages yt-dlp, QuickJS-NG and FFmpeg (`src/server/helpers.ts`):
+Core manages FFmpeg, mpv and optional yt-dlp in `src/server/helpers.ts`.
 
-- It uses the copy on `PATH` when it's recent enough (yt-dlp at its latest
-  release, QuickJS-NG 0.12+, FFmpeg 7+), otherwise downloads the official build
-  to `<data>/helpers/<name>/<version>`, checks its SHA-256 and runs it before
-  switching. FFmpeg comes from Martin Riedl (macOS, Linux) and BtbN (Windows).
-- Martin Riedl's FFmpeg carries its own OpenSSL, so Core sets `SSL_CERT_FILE` to
-  the system's certificates for helpers; without it every `https` read fails.
-- yt-dlp prefers Core's Node runtime for YouTube's JavaScript challenges
-  (`COUCH_NODE_PATH`, with `ELECTRON_RUN_AS_NODE=1`), with QuickJS-NG as fallback.
-  Mac packages ship QuickJS-NG built for macOS 13, because upstream's binaries
-  need macOS 26 ([ci.md](ci.md#bundled-helpers)).
-- Core checks helpers at start and daily, and records what it selected in
-  `<data>/helpers/status.json`. It keeps one previous yt-dlp copy.
+- Core checks FFmpeg at startup. Native playback can request mpv. Only sites
+  outside the built-in providers that need extra extraction request yt-dlp.
+- Core uses a compatible copy from `PATH` or downloads a verified build to
+  `<data>/helpers/<name>/<version>`. It checks SHA-256 and runs the binary
+  before switching. FFmpeg comes from Martin Riedl (macOS, Linux) and BtbN
+  (Windows). Core sets `SSL_CERT_FILE` for builds with their own OpenSSL.
+- Daily checks cover selected helpers. Core records the selected versions in
+  `<data>/helpers/status.json` and keeps one previous yt-dlp copy.
 - When a yt-dlp update breaks a site, hold the previous copy for 1–30 days:
   `node build/core.mjs --helpers previous [days]` (installed app:
   `ELECTRON_RUN_AS_NODE=1 <Couch executable> <resources>/app.asar/build/core.mjs`).

@@ -11,7 +11,7 @@ export type MixcloudLink = {
   path: string;
 };
 
-export const mixcloudOrigin = "https://www.mixcloud.com";
+const mixcloudOrigin = "https://www.mixcloud.com";
 const hosts = ["mixcloud.com", "www.mixcloud.com", "m.mixcloud.com"];
 // Site sections, not users; and a user's tabs that aren't mixes.
 const sections = new Set([

@@ -28,7 +28,7 @@ export const sourceOrder = [
   "AnimeUnity",
 ];
 const catalogues = ["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"];
-/** The sources that answer within a second or two over plain HTTP, never taking a yt-dlp slot. */
+/** The sources that answer within a second or two over plain HTTP. */
 export const quickSources = ["Radio archives", "Mixcloud", "Spotify", "Bandcamp", "Twitch"];
 
 export const names = (sources: string[]) =>

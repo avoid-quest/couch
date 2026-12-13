@@ -175,7 +175,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       clearInterval(sweep);
       const exits = [...repacks.values()].map((repack) => repack.exited);
       for (const playbackId of [...repacks.keys()]) stop(playbackId);
-      await Promise.all([...exits, (await listener)?.stop()]);
+      await Promise.all([...exits, listener?.then((server) => server.stop())]);
     },
   };
 }

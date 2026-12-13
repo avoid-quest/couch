@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { RecognizedSong } from "../shared/radio-recognition";
 import { generateShazamSignature } from "./shazam-signature";
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class SongRecognitionError extends Error {
   constructor(
     message: string,

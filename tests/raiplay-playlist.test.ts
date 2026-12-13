@@ -1,3 +1,4 @@
+import { catalogueTransport } from "../src/server/providers/http";
 import { expect, spyOn, test } from "bun:test";
 import { browseRaiPlay, createRaiPlayProgrammeLoader } from "../src/server/providers/raiplay";
 import type { ProviderItem } from "../src/shared/providers";
@@ -17,25 +18,43 @@ test("queueing a RaiPlay season reads its full JSON once while browsing retains 
     name: `Episode ${index}`,
     weblink: episode(index).url,
   }));
-  const request = spyOn(globalThis, "fetch").mockImplementation(async () =>
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(async () =>
     Response.json({ name: "Season", items }),
   );
   try {
-    const browse = await browseRaiPlay({ url: season });
-    expect(browse.items).toHaveLength(24);
-    expect(browse.nextCursor).toBe("24");
-    request.mockClear();
     const result = await createRaiPlayProgrammeLoader()(season);
     expect(result.items).toHaveLength(500);
     expect(result.items[499]?.collection?.index).toBe(499);
+    expect(request).toHaveBeenCalledTimes(1);
+    const browse = await browseRaiPlay({ url: season });
+    expect(browse.items).toHaveLength(24);
+    expect(browse.nextCursor).toBe("24");
     expect(request).toHaveBeenCalledTimes(1);
   } finally {
     request.mockRestore();
   }
 });
 
+test("RaiPlay search can continue when videos outnumber programmes", async () => {
+  const request = Object.assign(
+    async () =>
+      Response.json({
+        agg: {
+          titoli: { cards: [], totale: 0 },
+          video: { cards: [{ name: "Video 25", weblink: "/video/2026/12/v25.html" }], totale: 25 },
+        },
+      }),
+    { preconnect: () => {} },
+  );
+  const result = await browseRaiPlay({ query: "show", cursor: "0:24" }, undefined, request);
+  expect(result.items.map((item) => item.title)).toEqual(["Video 25"]);
+  await expect(browseRaiPlay({ url: season, cursor: "0:24" }, undefined, request)).rejects.toThrow(
+    "Invalid RaiPlay page",
+  );
+});
+
 test("RaiPlay queue expansion rejects a 501st episode even on the final page", async () => {
-  const request = spyOn(globalThis, "fetch").mockImplementation(async () =>
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(async () =>
     Response.json({
       name: "Season",
       items: Array.from({ length: 501 }, (_, index) => ({

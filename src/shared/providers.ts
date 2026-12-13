@@ -2,7 +2,7 @@ import type { CollectionLink, MediaCollection, MediaShape } from "./media";
 import { isStreamingCommunityHost } from "./streamingcommunity";
 import { isAnimeSaturnHost, animeSaturnPageUrl } from "./animesaturn";
 import { isAnimeUnityHost, animeUnityPageUrl } from "./animeunity";
-import { isMovies123Host, movies123Origin, movies123PageUrl } from "./movies123";
+import { isMovies123Host, movies123PageUrl } from "./movies123";
 import { archiveLink, isArchiveHost, isStationSite } from "./archives";
 import { isMixcloudHost, mixcloudLink } from "./mixcloud";
 
@@ -152,7 +152,7 @@ export function publicProviderMediaUrl(value: string): string | undefined {
     if (provider === "movies123") {
       const page = movies123PageUrl(value);
       return page && (page.pathname.startsWith("/movie/") || page.searchParams.has("episode"))
-        ? `${movies123Origin}${page.pathname}${page.search}`
+        ? page.href
         : undefined;
     }
     if (

@@ -14,7 +14,7 @@ async function liveFixture({
   // Helper selection is process-global. Reinitialize it while this fixture's
   // executable exists, and finish checks before a later fixture changes PATH.
   startHelpers(join(dirname(fixture.databasePath), "helpers"));
-  const helpers = await Promise.allSettled([helper("ffmpeg"), helper("qjs"), helper("yt-dlp")]);
+  const helpers = await Promise.allSettled([helper("ffmpeg")]);
   assert.deepEqual(
     helpers[0],
     { status: "fulfilled", value: fixture.executable },

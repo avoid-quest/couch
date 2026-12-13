@@ -66,12 +66,7 @@ async function fixture(t: TestContext, preference = "en") {
     { mode: 0o755 },
   );
   startHelpers(join(directory, "helpers"));
-  const checked = await Promise.allSettled([
-    helper("ffmpeg"),
-    helper("qjs"),
-    helper("yt-dlp"),
-    checkHelper("mpv"),
-  ]);
+  const checked = await Promise.allSettled([helper("ffmpeg"), checkHelper("mpv")]);
   assert.deepEqual(checked[0], { status: "fulfilled", value: executable });
   assert.equal(
     (

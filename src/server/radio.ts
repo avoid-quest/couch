@@ -23,6 +23,7 @@ const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class RadioError extends Error {
   constructor(
     message: string,

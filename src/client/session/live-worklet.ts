@@ -1,4 +1,4 @@
-import { LiveTimeline, type LiveMessage } from "./live-timeline";
+import { createLiveTimeline, type LiveMessage } from "@avoid.quest/audio/sync";
 
 // The Live player's audio thread (AudioWorkletGlobalScope), which TypeScript's DOM types don't cover.
 declare const sampleRate: number;
@@ -14,7 +14,8 @@ const reportFrames = sampleRate / 10;
 registerProcessor(
   "couch-live",
   class extends AudioWorkletProcessor {
-    private timeline = new LiveTimeline(sampleRate);
+    // Allow Core's 30 s send window plus the 5 s listener delay, in 5 ms chunks.
+    private timeline = createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
     private epoch = 0;
     private next = currentFrame;
     private reported = currentFrame;
@@ -28,7 +29,7 @@ registerProcessor(
         this.feed.onmessage = ({ data }: MessageEvent<LiveMessage>) => {
           if (data.type === "chunk") return this.timeline.push(data.chunk, this.next);
           this.timeline.reset();
-          this.epoch = data.epoch;
+          if (data.type === "reset") this.epoch = data.epoch;
         };
       };
     }

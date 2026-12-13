@@ -201,14 +201,9 @@ async function fixture(raw = false) {
     return originalFetch(input, init);
   }) as typeof fetch;
   startHelpers(join(directory, "helpers"));
-  const helpers = await Promise.allSettled([
-    helper("ffmpeg"),
-    helper("qjs"),
-    helper("yt-dlp"),
-    checkHelper("mpv"),
-  ]);
+  const helpers = await Promise.allSettled([helper("ffmpeg"), checkHelper("mpv")]);
   assert.deepEqual(helpers[0], { status: "fulfilled", value: ffmpegPath });
-  assert.deepEqual(helpers[3], { status: "fulfilled", value: mpvPath });
+  assert.deepEqual(helpers[1], { status: "fulfilled", value: mpvPath });
   const hub = await createHub({
     databasePath,
     hostToken,

@@ -1,3 +1,4 @@
+import { catalogueTransport } from "../src/server/providers/http";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -29,7 +30,7 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
       const entered = Promise.withResolvers<void>(),
         response = Promise.withResolvers<Response>();
       const localFetch = globalThis.fetch;
-      t.mock.method(globalThis, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      t.mock.method(catalogueTransport, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input) === "https://www.raiplay.it/programmi/authority.json") {
           entered.resolve();
           return response.promise;

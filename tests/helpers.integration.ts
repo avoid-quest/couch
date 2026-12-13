@@ -103,7 +103,6 @@ for (const scenario of cases)
         { mode: 0o755 },
       );
     };
-    executable(join(bin, executableName("qjs")), "0.17.0");
     executable(join(bin, executableName("ffmpeg")), "ffmpeg version 7.0");
     if (scenario.system) executable(system, scenario.system);
     if (scenario.cached) executable(cached, scenario.cached, scenario.brokenCache);
@@ -129,7 +128,7 @@ for (const scenario of cases)
     });
     t.mock.method(console, "error", () => {});
     startHelpers(cache);
-    const [selected] = await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+    const [selected] = await Promise.all([helper("yt-dlp"), helper("ffmpeg")]);
     assert.equal(selected, scenario.expected === "cached" ? cached : system);
     assert.deepEqual(
       requests,

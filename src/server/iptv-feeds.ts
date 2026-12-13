@@ -1,8 +1,9 @@
-import { parseM3U } from "@iptv/playlist";
-import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { parseXmltv, parseXmltvTime } from "@avoid.quest/sources/iptv";
+import { parseM3u } from "@avoid.quest/sources";
 import { createHash } from "node:crypto";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { radioLabels } from "../shared/radio";
+import { readProviderBytes } from "./providers/http";
 
 export const guideLimits = {
   playlistBytes: 2 * 1024 * 1024,
@@ -14,6 +15,7 @@ export const guideLimits = {
   sources: 8,
 };
 export type PrivateChannel = GuideChannel & { streamUrl: string; logoUrl: string | null };
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class GuideError extends Error {
   constructor(
     message: string,
@@ -67,40 +69,18 @@ export function guideUrl(value: unknown, base?: string): string {
   }
 }
 
-export async function boundedBytes(
+export function boundedBytes(
   response: Response,
   maximum: number,
   signal: AbortSignal,
 ): Promise<Uint8Array> {
-  if (Number(response.headers.get("content-length")) > maximum) {
-    await response.body?.cancel();
-    throw new GuideError("The response exceeds its size limit.", 413);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) throw new GuideError("The server returned an empty response.");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const abort = () => {
-    void reader.cancel().catch(() => {});
-  };
-  signal.addEventListener("abort", abort, { once: true });
-  try {
-    for (;;) {
-      signal.throwIfAborted();
-      const { value, done } = await reader.read();
-      signal.throwIfAborted();
-      if (done) return Buffer.concat(chunks);
-      size += value.length;
-      if (size > maximum) {
-        await reader.cancel();
-        throw new GuideError("The response exceeds its size limit.", 413);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    signal.removeEventListener("abort", abort);
-    reader.releaseLock();
-  }
+  return readProviderBytes(
+    response,
+    maximum,
+    signal,
+    new GuideError("The response exceeds its size limit.", 413),
+    new GuideError("The server returned an empty response."),
+  );
 }
 
 export async function guideFetch(
@@ -145,6 +125,21 @@ export async function guideFetch(
     return { url, bytes: await boundedBytes(response, maximum, signal) };
   }
   throw new GuideError("The source redirected too many times.", 502);
+}
+
+// A station must have a broadcast name. Generic playlists can infer one
+// from the filename, which could expose a private stream path in the UI.
+export function parseChannelPlaylist(lines: string[]) {
+  const playlist = parseM3u(lines.join("\n"));
+  const labels = lines.filter((line) => line.startsWith("#EXTINF:"));
+  const entries = playlist.entries.map((entry, index) => {
+    const label = labels[index] ?? "";
+    // Only the first comma outside attributes starts the name. Quotes
+    // and commas after it are part of the name itself.
+    const hasName = /^#EXTINF:(?:"[^"]*"|[^",])*,\s*\S/.test(label);
+    return !hasName ? { ...entry, title: entry.attributes?.["tvg-name"] ?? "" } : entry;
+  });
+  return { entries, tvgUrl: playlist.tvgUrl };
 }
 
 // Capability detection for direct live media playlists, not HLS playback parsing.
@@ -264,23 +259,25 @@ export function parseGuideChannels(
     fail(
       "Every channel in this list needs custom headers or DRM, which Couch doesn't support. Try another list.",
     );
-  const parsed = parseM3U(kept.join("\n")).channels;
+  const parsed = parseChannelPlaylist(kept).entries;
   if (parsed.length !== count - headers) fail("Some M3U attributes are invalid.");
   const ids = new Set<string>();
   const channels = parsed.flatMap((channel) => {
-    const tvgId = guideIdentifier(channel.tvgId);
+    const tvgId = guideIdentifier(channel.attributes?.["tvg-id"]);
     if (ids.has(tvgId)) return [];
     ids.add(tvgId);
-    if (["true", "1"].includes(channel.extras?.radio?.toLowerCase() ?? ""))
+    if (["true", "1"].includes(channel.attributes?.radio?.toLowerCase() ?? ""))
       fail("Import television channels here. Use Radio for radio playlists.");
-    const logoUrl = channel.tvgLogo ? guideUrl(channel.tvgLogo, base) : null;
+    const logoUrl = channel.attributes?.["tvg-logo"]
+      ? guideUrl(channel.attributes?.["tvg-logo"], base)
+      : null;
     return [
       {
         id: guideId(sourceId, tvgId),
         sourceId,
         tvgId,
-        name: guideText(channel.name || channel.tvgName, 200),
-        group: guideText(channel.groupTitle, 200, true),
+        name: guideText(channel.title || channel.attributes?.["tvg-name"], 200),
+        group: guideText(channel.attributes?.["group-title"], 200, true),
         hasLogo: !!logoUrl,
         logoUrl,
         streamUrl: guideUrl(channel.url, base),
@@ -293,27 +290,8 @@ export function parseGuideChannels(
 // XMLTV permits reduced precision and named zones. This supported subset requires
 // minute precision and a numeric offset, Z/UTC/GMT, or its specified UTC default.
 export function xmltvTime(value: unknown): number {
-  const match =
-    typeof value === "string" &&
-    /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s+(Z|UTC|GMT|[+-]\d{4}))?$/.exec(value.trim());
-  if (!match)
-    return fail("XMLTV times need minute precision and UTC or a numeric timezone offset.");
-  const [, year, month, day, hour, minute, second = "00", zone = "UTC"] = match;
-  const date = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 19) !== `${year}-${month}-${day}T${hour}:${minute}:${second}`
-  )
-    return fail("XMLTV contains an invalid calendar time.");
-  let offset = 0;
-  if (/^[+-]/.test(zone!)) {
-    const hours = Number(zone!.slice(1, 3)),
-      minutes = Number(zone!.slice(3, 5));
-    if (hours > 14 || minutes > 59 || (hours === 14 && minutes !== 0))
-      return fail("XMLTV contains an invalid timezone offset.");
-    offset = (hours * 60 + minutes) * (zone![0] === "+" ? 1 : -1);
-  }
-  return date.getTime() - offset * 60_000;
+  const time = typeof value === "string" ? parseXmltvTime(value) : undefined;
+  return time ?? fail("XMLTV contains an invalid calendar time or timezone offset.");
 }
 
 export function parseGuidePrograms(
@@ -321,99 +299,43 @@ export function parseGuidePrograms(
   channels: Pick<PrivateChannel, "id" | "tvgId">[],
   options: { partial?: boolean; base?: string } = {},
 ): GuideProgram[] {
-  if (Buffer.byteLength(text) > guideLimits.xmlBytes) fail("The XMLTV guide exceeds 16 MiB.");
-  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text))
-    fail("XMLTV DTD and entity declarations are unsupported.");
-  let elements = 0;
-  for (const _ of text.matchAll(/<[A-Za-z_][\w:.-]*(?:\s|\/?>)/g))
-    if (++elements > guideLimits.elements) fail("The XMLTV guide contains too many elements.");
-  if (XMLValidator.validate(text) !== true) fail("The XMLTV guide is not valid XML.");
-  const parsed: unknown = new XMLParser({
-    ignoreAttributes: false,
-    parseTagValue: false,
-    parseAttributeValue: false,
-    trimValues: false,
-    htmlEntities: true,
-    maxNestedTags: guideLimits.nesting,
-    processEntities: {
-      maxEntitySize: 32,
-      maxExpansionDepth: 1,
-      maxTotalExpansions: 1_000_000,
-      maxExpandedLength: guideLimits.xmlBytes,
-    },
-    isArray: (_name, path) =>
-      typeof path === "string" &&
-      [
-        "tv.channel",
-        "tv.programme",
-        "tv.programme.title",
-        "tv.programme.desc",
-        "tv.programme.category",
-        "tv.programme.icon",
-      ].includes(path),
-  }).parse(text);
-  if (!record(parsed) || !record(parsed.tv)) return fail("XMLTV needs a tv document root.");
-  const tv = parsed.tv;
-  const definitions = tv.channel ?? [];
-  if (!Array.isArray(definitions) || definitions.length > guideLimits.channels)
-    return fail("XMLTV has too many channel definitions.");
-  const defined = new Set<string>();
-  for (const definition of definitions) {
-    if (!record(definition)) fail("XMLTV has an invalid channel definition.");
-    const id = guideIdentifier((definition as Record<string, unknown>)["@_id"]);
-    if (defined.has(id)) fail("XMLTV channel IDs must be unique.");
-    defined.add(id);
-  }
   const mapping = new Map(channels.map((channel) => [channel.tvgId, channel.id]));
+  let guide: ReturnType<typeof parseXmltv>;
+  try {
+    guide = parseXmltv(text, {
+      baseUrl: options.base,
+      channelIds: new Set(mapping.keys()),
+      maxBytes: guideLimits.xmlBytes,
+      maxChannels: guideLimits.channels,
+      maxProgrammes: guideLimits.programs,
+      strict: true,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "The XMLTV guide is not valid XML.";
+    if (/DOCTYPE and ENTITY/i.test(message))
+      fail("XMLTV DTD and entity declarations are unsupported.");
+    fail(message);
+  }
+  const defined = new Set(guide!.channels.map((channel) => channel.id));
   if (!options.partial && channels.some((channel) => !defined.has(channel.tvgId)))
     fail("Each M3U tvg-id must match an XMLTV channel id exactly.");
-  const rows = tv.programme ?? [];
-  if (!Array.isArray(rows) || rows.length > guideLimits.programs)
-    return fail("XMLTV supports at most 100000 programs.");
-  const scalar = (value: unknown, max: number, optional = false) => {
-    const first = Array.isArray(value) ? value[0] : value;
-    return guideText(record(first) ? first["#text"] : first, max, optional);
-  };
   const ids = new Set<string>();
-  return rows.flatMap((row) => {
-    if (!record(row)) return fail("XMLTV contains an invalid program.");
-    const channelId = mapping.get(guideIdentifier(row["@_channel"]));
-    if (!channelId) return [];
-    const start = xmltvTime(row["@_start"]),
-      end = xmltvTime(row["@_stop"]);
-    if (end <= start || end - start > 7 * 24 * 60 * 60_000)
-      return fail("Programs need a stop time after start, at most seven days later.");
-    const id = guideId(channelId, String(start));
-    if (ids.has(id)) return fail("XMLTV repeats a program start for the same channel.");
+  return guide!.programmes.flatMap((row) => {
+    const channelId = row.channelId ? mapping.get(row.channelId) : undefined;
+    if (!channelId || row.start === undefined || row.end === undefined) return [];
+    const id = guideId(channelId, String(row.start));
+    if (ids.has(id)) fail("XMLTV repeats a program start for the same channel.");
     ids.add(id);
-    const categories = Array.isArray(row.category)
-      ? radioLabels(
-          row.category.flatMap((value) => {
-            try {
-              return [scalar(value, 500, true)];
-            } catch {
-              return [];
-            }
-          }),
-        )
-      : [];
-    let artworkUrl: string | undefined;
-    for (const icon of Array.isArray(row.icon) ? row.icon : []) {
-      try {
-        if (record(icon)) artworkUrl = guideUrl(icon["@_src"], options.base);
-      } catch {
-        /* Optional artwork cannot invalidate a guide. */
-      }
-      if (artworkUrl) break;
-    }
+    const categories = row.categories ? radioLabels([...row.categories]) : [];
+    const artworkUrl = row.images?.[0]?.url;
     return [
       {
         id,
         channelId,
-        start,
-        end,
-        title: scalar(row.title, 300),
-        description: scalar(row.desc, 4000, true),
+        start: row.start,
+        end: row.end,
+        title: row.title,
+        description: row.description ?? "",
         ...(categories.length ? { categories } : {}),
         ...(artworkUrl ? { artworkUrl } : {}),
       },

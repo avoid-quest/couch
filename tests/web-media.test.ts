@@ -1,11 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
 import * as network from "../src/server/public-network";
-import { createWebMediaResolver, parseMedia, videoQualities } from "../src/server/web-media";
+import { createWebMediaResolver } from "../src/server/web-media";
+import { inspectOtherSite, parseMedia, videoQualities } from "../src/server/other-sites";
 import * as extractor from "../src/server/yt-dlp";
 import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
 
-// StreamingCommunity's plugin returns a video and an audio rendition of one HLS master (#700).
 test("a split m3u8 pair from one master plays the master capped, with no separate sound", () => {
   const master = "https://vixcloud.example/playlist/206473?token=t&expires=1";
   const rendition = (type: string) => ({
@@ -15,6 +15,7 @@ test("a split m3u8 pair from one master plays the master capped, with no separat
   });
   const media = parseMedia(
     {
+      requested_subtitles: { it: { url: "https://media.example/it.vtt", ext: "vtt" } },
       requested_formats: [
         { ...rendition("video"), vcodec: "avc1", acodec: "none", height: 480 },
         { ...rendition("audio"), vcodec: "none", acodec: "mp4a" },
@@ -26,6 +27,7 @@ test("a split m3u8 pair from one master plays the master capped, with no separat
   expect(media.hls).toBe(true);
   expect(media.audioSource).toBeUndefined();
   expect(media.hlsMaxHeight).toBe(480);
+  expect(media.subtitles?.map((t) => t.language)).toEqual(["it"]);
 });
 
 test("an extensionless selected HLS transport keeps its protocol", () => {
@@ -53,7 +55,6 @@ test("an extensionless selected HLS transport keeps its protocol", () => {
   ).toBeUndefined();
 });
 
-// Twitch: one muxed variant of a master that also offers smaller ones and audio only.
 test("an HLS variant plays its master, capped at the chosen variant's height", () => {
   const master = "https://usher.example/channel.m3u8?token=t";
   const stream = {
@@ -69,7 +70,8 @@ test("an HLS variant plays its master, capped at the chosen variant's height", (
     expect(media.source).toBe(master);
     expect(media.hlsMaxHeight).toBe(1080);
   }
-  expect(parseMedia({ ...stream, extractor: "youtube" }, "").source).toBe(stream.url);
+  for (const extractor of ["youtube", "dailymotion"])
+    expect(parseMedia({ ...stream, extractor }, "").source).toBe(stream.url);
   expect(parseMedia({ ...stream, protocol: "https" }, "").source).toBe(stream.url);
   // Without a height the master couldn't keep the chosen quality.
   const { height: _, ...unsized } = stream;
@@ -117,29 +119,13 @@ test("quality choices are named by the heights a source offers", () => {
     ],
   };
   const selected = { vcodec: "avc1", height: 1080, fps: 60 };
-  expect(videoQualities({ ...twitch, ...selected }, false, true, "best")).toEqual({
+  expect(videoQualities({ ...twitch, ...selected }, "best")).toEqual({
     best: "1080p60",
     "1080p": "1080p60",
     "720p": "720p60",
     "480p": "480p",
   });
-  // YouTube caps the smaller side; a Device without VP9 reaches only H.264, and DASH never plays.
-  const youtube = {
-    formats: [
-      { protocol: "https", vcodec: "vp9", width: 3840, height: 2160 },
-      { protocol: "https", vcodec: "avc1.640028", width: 1920, height: 1080, fps: 30 },
-      { protocol: "https", vcodec: "avc1.4d401f", width: 1080, height: 1920 },
-      { protocol: "http_dash_segments", vcodec: "avc1", width: 7680, height: 4320 },
-    ],
-  };
-  expect(videoQualities(youtube, true, true, "480p")?.best).toBe("2160p");
-  expect(videoQualities(youtube, true, false, "480p")).toEqual({
-    best: "1080p",
-    "1080p": "1080p",
-    "720p": "1080p",
-    "480p": undefined,
-  });
-  // Off YouTube a site's language outranks size, as in yt-dlp: a dub plays only when nothing else does.
+  // A site's language outranks size, as in yt-dlp: a dub plays only when nothing else does.
   // A site's quality ranks first only at Best, so a cap can play a Twitch clip's portrait copy
   // (quality -2) when it is the closest size.
   const clip = (height: number, extra = {}) => ({
@@ -161,8 +147,6 @@ test("quality choices are named by the heights a source offers", () => {
           clip(2160, { language_preference: -10 }),
         ],
       },
-      false,
-      true,
       "1080p",
     ),
   ).toEqual({ best: "720p", "1080p": "1080p", "720p": "720p", "480p": "480p" });
@@ -187,8 +171,6 @@ test("quality choices are named by the heights a source offers", () => {
           source(480, 30),
         ],
       },
-      false,
-      true,
       "best",
     ),
   ).toEqual({ best: "1440p60", "1080p": "1080p60", "720p": "720p60", "480p": "480p" });
@@ -199,8 +181,6 @@ test("quality choices are named by the heights a source offers", () => {
         ...source(720, 60),
         formats: [source(1440, 60, { quality: 10 }), source(1080, 60), source(720, 60)],
       },
-      false,
-      true,
       "480p",
     ),
   ).toEqual({ best: "1440p60", "1080p": "1080p60", "720p": "720p60", "480p": "720p60" });
@@ -209,8 +189,6 @@ test("quality choices are named by the heights a source offers", () => {
   expect(
     videoQualities(
       { ...sized(1920, 1080), formats: [sized(720, 1280), sized(1920, 1080)] },
-      false,
-      true,
       "best",
     ),
   ).toEqual({ best: "1080p", "1080p": "1080p", "720p": "1080p", "480p": "1080p" });
@@ -221,23 +199,19 @@ test("quality choices are named by the heights a source offers", () => {
         ...clip(720),
         formats: [clip(1080, { protocol: "websocket_frag", quality: 2 }), clip(720)],
       },
-      false,
-      true,
       "1080p",
     )?.best,
   ).toBe("720p");
   expect(
     videoQualities(
       { ...clip(480), formats: [clip(1080, { language_preference: 10 }), clip(480)] },
-      false,
-      true,
       "480p",
     )?.["480p"],
   ).toBe("480p");
   // A fixed file names no size, so it offers no choice.
-  expect(
-    videoQualities({ formats: [{ protocol: "https", vcodec: "avc1" }] }, false, true, "1080p"),
-  ).toBe(undefined);
+  expect(videoQualities({ formats: [{ protocol: "https", vcodec: "avc1" }] }, "1080p")).toBe(
+    undefined,
+  );
 });
 
 test("the current choice is named by the format yt-dlp selected", () => {
@@ -248,7 +222,7 @@ test("the current choice is named by the format yt-dlp selected", () => {
       { protocol: "https", vcodec: "avc1", acodec: "mp4a", height: 720, fps: 30 },
     ],
   };
-  expect(videoQualities(info, false, true, "480p")?.best).toBe("720p");
+  expect(videoQualities(info, "480p")?.best).toBe("720p");
   // yt-dlp's choice (a dropped format, an extractor's own ranking) outranks the prediction.
   const twitch = {
     formats: [
@@ -256,11 +230,14 @@ test("the current choice is named by the format yt-dlp selected", () => {
       { protocol: "m3u8_native", vcodec: "avc1", height: 720, fps: 60 },
     ],
   };
-  expect(
-    videoQualities({ ...twitch, vcodec: "avc1", height: 720, fps: 60 }, false, true, "1080p"),
-  ).toEqual({ best: "1080p60", "1080p": "720p60", "720p": "720p60", "480p": "720p60" });
+  expect(videoQualities({ ...twitch, vcodec: "avc1", height: 720, fps: 60 }, "1080p")).toEqual({
+    best: "1080p60",
+    "1080p": "720p60",
+    "720p": "720p60",
+    "480p": "720p60",
+  });
   // A selection without a size leaves its choice unnamed.
-  expect(videoQualities({ ...twitch, vcodec: "avc1" }, false, true, "720p")).toEqual({
+  expect(videoQualities({ ...twitch, vcodec: "avc1" }, "720p")).toEqual({
     best: "1080p60",
     "1080p": "1080p60",
     "480p": "720p60",
@@ -305,4 +282,77 @@ test("a video quality is offered for a pasted video, not for a song, a mix, a ra
     "https://media.example/song.flac",
   ])
     expect(supportsWebVideoQuality(url)).toBe(false);
+});
+
+test("plain audio pages use the Kit stream scanner without a helper", async () => {
+  const fetch = Object.assign(
+    async () =>
+      new Response(
+        '<title>Concert &amp; Interview</title><meta property="og:video" content="https://media.example/promo.mp4"><audio src="/shows/file.mp3?edition=2"></audio>',
+        { headers: { "Content-Type": "text/html" } },
+      ),
+    { preconnect: () => {} },
+  );
+  const url = "https://media.example/episode";
+  const media = await createWebMediaResolver({ fetch })(url);
+  expect(await inspectOtherSite(url, undefined, fetch)).toEqual({ title: "Concert & Interview" });
+  expect(media).toMatchObject({
+    source: "https://media.example/shows/file.mp3?edition=2",
+    audioOnly: true,
+    publicNetwork: true,
+  });
+});
+
+test("HTML-discovered HLS masters honor quality selection", async () => {
+  const master = [
+    "#EXTM3U",
+    "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080",
+    "1080p.m3u8",
+    "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=854x480",
+    "480p.m3u8",
+  ].join("\n");
+  const fetchHls = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.endsWith("/watch"))
+        return new Response('<title>Live Event</title><video src="/hls/master.m3u8"></video>', {
+          headers: { "Content-Type": "text/html" },
+        });
+      if (target.endsWith("/hls/master.m3u8"))
+        return new Response(master, {
+          headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+        });
+      return new Response("not found", { status: 404 });
+    },
+    { preconnect: () => {} },
+  );
+  const hlsMedia = await createWebMediaResolver({ fetch: fetchHls })(
+    "https://media.example/watch",
+    undefined,
+    "480p",
+  );
+  expect(hlsMedia.hls).toBe(true);
+  expect(hlsMedia.hlsMaxHeight).toBe(480);
+  expect(hlsMedia.videoQualities?.["480p"]).toBe("Up to 480p");
+  expect(hlsMedia.metadata?.title).toBe("Live Event");
+});
+
+test("generic web media resolution honors its configured timeoutMs deadline", async () => {
+  let aborted = false;
+  const slowFetch = Object.assign(
+    async (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        const onAbort = () => {
+          aborted = true;
+          reject(init?.signal?.reason ?? new DOMException("Aborted", "AbortError"));
+        };
+        if (init?.signal?.aborted) onAbort();
+        else init?.signal?.addEventListener("abort", onAbort, { once: true });
+      }),
+    { preconnect: () => {} },
+  );
+  await expect(
+    createWebMediaResolver({ fetch: slowFetch, timeoutMs: 25 })("https://slow.example/page"),
+  ).rejects.toThrow();
+  expect(aborted).toBe(true);
 });

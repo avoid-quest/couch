@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import {
-  LiveTimeline,
+  createLiveTimeline,
   addStats,
   contextFrame,
   noStats,
   pageClock,
-} from "../src/client/session/live-timeline";
+} from "@avoid.quest/audio/sync";
 
 const rate = 48_000;
 const chunkFrames = 240;
@@ -17,7 +17,7 @@ type Sent = { index: number; frame: number; arrival: number; stampUs: number };
 // reaches the worklet before the render quantum at `arrival` (messages run between quanta), and
 // never before the one sent before it (one connection).
 function play(sent: Sent[], frames: number) {
-  const timeline = new LiveTimeline(rate),
+  const timeline = createLiveTimeline(rate),
     left = new Float64Array(frames),
     right = new Float64Array(frames),
     stats = noStats(),

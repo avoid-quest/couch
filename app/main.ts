@@ -191,11 +191,7 @@ function startCore() {
     stdio: "pipe",
     env: {
       ...process.env,
-      COUCH_NODE_PATH: process.execPath,
       COUCH_ERROR_REPORTING: errorReporting ? "1" : "0",
-      ...(app.isPackaged && process.platform === "darwin"
-        ? { COUCH_QJS_PATH: join(process.resourcesPath, "quickjs", "qjs") }
-        : {}),
       COUCH_RELAY_PATH: join(
         app.isPackaged ? process.resourcesPath : import.meta.dirname,
         "live-relay",

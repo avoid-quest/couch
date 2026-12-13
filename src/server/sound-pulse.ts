@@ -31,6 +31,7 @@ export type SoundBackend = {
   start: (output: string) => SoundProcess;
   route: (pid: number) => Promise<string | null>;
 };
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class SoundError extends Error {}
 // Avoid repeatedly forking Core for an absent optional helper. Recheck on retry,
 // so installing it repairs sound controls without restarting Couch.

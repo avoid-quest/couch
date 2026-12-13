@@ -149,7 +149,7 @@ setInterval(() => {}, 1000);
     process.env.PATH = `${directory}${delimiter}${previousPath ?? ""}`;
     // Helper selection is process-global: pick this fixture's executables and keep helper files in its directory.
     startHelpers(join(directory, "helpers"));
-    await Promise.allSettled([helper("ffmpeg"), helper("qjs"), helper("yt-dlp")]);
+    await Promise.allSettled([helper("ffmpeg")]);
     const store = openStore(databasePath, true);
     const hostIdentity = { id: Identity.generate().peerId, token: "h".repeat(64) };
     let identities: { key: Identity; id: string; token: string }[];

@@ -7,17 +7,25 @@ import {
   isStreamingCommunityHost,
   streamingCommunityOrigin as defaultStreamingCommunityOrigin,
 } from "../../shared/streamingcommunity";
-import { streamingCommunityPreview } from "../streamingcommunity";
-import { browseStreamingCommunity } from "./streamingcommunity";
+import {
+  streamingCommunityBrowse,
+  streamingCommunityList,
+  streamingCommunityPreview,
+} from "../streamingcommunity";
 import { browseYouTube, youtubeChannelTitle } from "./youtube";
 import { browseTwitch, liveTwitchChannels } from "./twitch";
 import { browseRaiPlay } from "./raiplay";
 import { browseBandcamp } from "./bandcamp";
 import { browseSoundCloud, loadSoundCloudList } from "./soundcloud";
 import { browseSpotify, loadSpotifyList } from "./spotify";
-import { browseMovies123, loadMovies123List } from "./movies123";
-import { browseAnimeSaturn, loadAnimeSaturnList } from "./animesaturn";
-import { browseAnimeUnity, loadAnimeUnityList } from "./animeunity";
+import {
+  browseAnimeSaturn,
+  browseAnimeUnity,
+  browseMovies123,
+  loadAnimeSaturnList,
+  loadAnimeUnityList,
+  loadMovies123List,
+} from "./video";
 import { browseMixcloud, loadMixcloudList } from "./mixcloud";
 import { browseArchives, loadArchiveList } from "./archives";
 import { archiveLink } from "../../shared/archives";
@@ -35,8 +43,7 @@ import {
 import { bandcampFanUrl } from "../../shared/providers";
 import { loadRaiPlayProgramme } from "./raiplay";
 import { loadYouTubePlaylist } from "./youtube";
-import { loadStreamingCommunityList } from "./streamingcommunity";
-import { ExtractionError } from "../yt-dlp";
+import { ExtractionError } from "../media-errors";
 import { ControllerError } from "../devices";
 
 type Adapter = (request: BrowseRequest, signal?: AbortSignal) => Promise<ProviderPage>;
@@ -53,7 +60,7 @@ const adapters = (
       : browseBandcamp(request, signal),
   soundcloud: browseSoundCloud,
   streamingcommunity: async (request, signal) =>
-    browseStreamingCommunity(request, signal, await streamingCommunityOrigin()),
+    streamingCommunityBrowse(request, await streamingCommunityOrigin(), signal),
   movies123: browseMovies123,
   animesaturn: browseAnimeSaturn,
   animeunity: browseAnimeUnity,
@@ -173,7 +180,7 @@ export async function loadProviderList(
   if (provider === "bandcamp")
     return bandcampFanUrl(url) ? loadBandcampFan(url, signal) : loadBandcampAlbum(url, signal);
   if (provider === "raiplay") return loadRaiPlayProgramme(url, signal);
-  if (provider === "streamingcommunity") return loadStreamingCommunityList(url, signal);
+  if (provider === "streamingcommunity") return streamingCommunityList(url, signal);
   if (provider === "movies123") return loadMovies123List(url, signal);
   if (provider === "animesaturn") return loadAnimeSaturnList(url, signal);
   if (provider === "animeunity") return loadAnimeUnityList(url, signal);

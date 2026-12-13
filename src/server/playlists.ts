@@ -28,6 +28,7 @@ type Options = {
 };
 type Row = Omit<SavedPlaylist, "entries" | "source"> & { entries: string; source: string | null };
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 class PlaylistError extends Error {
   constructor(
     message: string,

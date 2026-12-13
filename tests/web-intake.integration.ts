@@ -1,7 +1,8 @@
+import { youtubeFixture } from "./youtube.fixture";
 import { test, type TestContext } from "node:test";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import https from "node:https";
@@ -13,7 +14,7 @@ import { updateStatus } from "../src/server/helper-status";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-// Real Core intake, Session and extractor subprocesses; only the helper executable and
+// Real Core intake, Session and YouTube client. Only the HTTP transport and
 // renderer are fixtures. Each run owns its database, helper directory and loopback port.
 const hostId = "h".repeat(43),
   hostToken = "h".repeat(64);
@@ -30,7 +31,6 @@ async function fixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "couch-web-intake-")),
     bin = join(directory, "bin"),
     helpers = join(directory, "helpers");
-  const runsFile = join(directory, "runs");
   const before = {
     PATH: process.env.PATH,
     COUCH_DATA_DIR: process.env.COUCH_DATA_DIR,
@@ -53,39 +53,23 @@ async function fixture(t: TestContext) {
   let upstreamRequests = 0;
   const request = https.request;
   t.mock.method(https, "request", (...args: Parameters<typeof https.request>) => {
-    if (String(args[0]).startsWith("https://example.com/")) {
+    if (String(args[0]).startsWith("https://cdn.googlevideo.com/")) {
       upstreamRequests++;
       throw new Error("The receiver has not requested media yet");
     }
     return request(...args);
   });
   syncBuiltinESMExports();
-  for (const [name, version] of [
-    ["qjs", "0.17.0"],
-    ["ffmpeg", "ffmpeg version 9.0.2"],
-  ]) {
+  for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
     writeFileSync(
       join(bin, executableName(name!)),
       `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
       { mode: 0o755 },
     );
   }
-  writeFileSync(
-    join(bin, executableName("yt-dlp")),
-    `#!${process.execPath}
-const fs = process.getBuiltinModule("node:fs");
-if (process.argv.includes("--version")) console.log("2026.10.21");
-else {
-  const inspect = process.argv.includes("--ignore-no-formats-error"), url = process.argv.at(-1);
-  fs.appendFileSync(${JSON.stringify(runsFile)}, JSON.stringify({inspect, url}) + "\\n");
-  const metadata = {title:"Title " + url.slice(-11), duration:60, thumbnail:"https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", channel:"Channel", channel_url:"https://www.youtube.com/@fixture"};
-  setTimeout(() => console.log(JSON.stringify({url:"https://example.com/video.mp4", protocol:"https", ...metadata})), inspect ? 10 : 50);
-}
-`,
-    { mode: 0o755 },
-  );
+  const youtube = youtubeFixture(t);
   startHelpers(helpers);
-  await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+  await helper("ffmpeg");
   const hub = await createHub({
     databasePath: join(directory, "couch.sqlite"),
     hostToken,
@@ -152,13 +136,7 @@ else {
     get upstreamRequests() {
       return upstreamRequests;
     },
-    runs: (): { inspect: boolean; url: string }[] =>
-      existsSync(runsFile)
-        ? readFileSync(runsFile, "utf8")
-            .trim()
-            .split("\n")
-            .map((line) => JSON.parse(line))
-        : [],
+    youtube,
     command: async (action: Action) => {
       const requestId = String(++sequence);
       const result = await new Promise<Extract<ServerMessage, { type: "result" }>>(
@@ -195,9 +173,10 @@ for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
       assert.equal(entry.thumbnail, "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
       assert.deepEqual(entry.creator, {
         title: "Channel",
-        url: "https://www.youtube.com/@fixture",
+        url: "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A",
       });
-      assert.deepEqual(f.runs(), [{ inspect: false, url }]);
+      assert.deepEqual(f.youtube.runs, [url]);
+      assert.equal(f.youtube.probes, 1);
       assert.equal(
         f.upstreamRequests,
         1,
@@ -212,7 +191,8 @@ test("a queued link is inspected immediately without starting playback", options
   await f.command({ type: "enqueueWeb", entryId: "queued", url });
   await until(() => f.state.queue[0]?.title === "Title abcdefghijk", "queue title resolved");
   assert.equal(f.state.player.status, "idle");
-  assert.deepEqual(f.runs(), [{ inspect: true, url }]);
+  assert.deepEqual(f.youtube.runs, [url]);
+  assert.equal(f.youtube.probes, 0);
 });
 
 test("playback metadata does not replace a supplied title", options, async (t) => {
@@ -221,5 +201,6 @@ test("playback metadata does not replace a supplied title", options, async (t) =
   await f.command({ type: "enqueueWeb", entryId: "named", url, title: "My title", playNow: true });
   await until(() => f.state.player.status === "playing", "named item played");
   assert.equal(f.state.queue[0]?.title, "My title");
-  assert.deepEqual(f.runs(), [{ inspect: false, url }]);
+  assert.deepEqual(f.youtube.runs, [url]);
+  assert.equal(f.youtube.probes, 1);
 });

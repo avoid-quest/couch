@@ -9,6 +9,10 @@ export const host = source => { try { return new URL(source).hostname || "unknow
 // suffix stays private.
 export function redact(value, limit = 300) {
   return String(value instanceof Error ? value.message : value)
+    // A colored path can touch the preceding word. Require a second slash
+    // for Unix paths here so a color reset inside "video/mp4" stays harmless.
+    .replace(/(?<=[\w#])(?:\x1b\[[0-?]*[ -/]*[@-~])+(?:[a-z]:[\\/]|\\\\|~\/|\.{1,2}\/|\/[^/\s]+\/)[\s\S]*/gi, "[path]")
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/\b[a-z][a-z\d+.-]*:\/\/[^ ]+/gi, host)
     .replace(/\b(?:data|blob):[^ ]+/gi, "[url]")
     .replace(/\b(?:authorization|cookie|set-cookie)(?:\\?["'])?\s*[:=][\s\S]*/gi, "[credentials]")

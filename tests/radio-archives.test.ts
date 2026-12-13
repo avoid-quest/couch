@@ -1,15 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { archiveLink } from "../src/shared/archives";
 import { mixcloudLink } from "../src/shared/mixcloud";
-import { providerForUrl, publicProviderMediaUrl, type ProviderItem } from "../src/shared/providers";
-import {
-  browseArchives,
-  loadArchiveList,
-  resolveArchiveLink,
-} from "../src/server/providers/archives";
+import { providerForUrl, publicProviderMediaUrl } from "../src/shared/providers";
+import { browseArchives, loadArchiveList } from "../src/server/providers/archives";
 import { browseMixcloud } from "../src/server/providers/mixcloud";
-import { catalogueTransport } from "../src/server/providers/http";
-import { slugPattern, wholeList } from "../src/server/providers/archives/station";
+import { catalogueTransport, htmlLabel as label } from "../src/server/providers/http";
+import { createWebMediaResolver } from "../src/server/web-media";
 import { createContinuationResolver } from "../src/server/continuation";
 import { providerCollectionCursor } from "../src/client/collection-pagination";
 import bailefunk from "./fixtures/archives/lyl-baile-funk.json";
@@ -27,10 +23,19 @@ afterEach(() => {
 type Route = (url: URL, body: unknown) => Response | undefined;
 function serve(...routes: Route[]) {
   const asked: string[] = [];
-  catalogueTransport.fetch = (async (input: string | URL, init: RequestInit = {}) => {
-    const url = new URL(String(input));
+  catalogueTransport.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+    const rawUrl = input instanceof Request ? input.url : String(input);
+    const url = new URL(rawUrl);
     asked.push(url.href);
-    const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    const rawBody =
+      init.body ?? (input instanceof Request ? await input.clone().text() : undefined);
+    const text =
+      typeof rawBody === "string"
+        ? rawBody
+        : rawBody instanceof Uint8Array
+          ? new TextDecoder().decode(rawBody)
+          : undefined;
+    const body = text ? JSON.parse(text) : undefined;
     for (const route of routes) {
       const response = route(url, body);
       if (response) return response;
@@ -53,16 +58,6 @@ const lylGraphql: Route = (url, body) => {
     data: { episodesByShow: variables.start ? [] : episodes },
   });
 };
-
-test("a whole list counts every episode it holds, though it keeps its first 500", () => {
-  const link = archiveLink("https://lyl.live/show/arsider")!;
-  const episode = (index: number) =>
-    ({ url: `https://lyl.live/episode/e${index}` }) as ProviderItem;
-  const episodes = [episode(0), ...Array.from({ length: 501 }, (_, index) => episode(index))];
-  const page = wholeList(link, undefined, { title: "Arsider" }, episodes);
-  expect(page.count).toBe(501);
-  expect(page.items).toHaveLength(500);
-});
 
 test("a station's link says what it is, from the link alone", () => {
   expect(archiveLink("https://lyl.live/shows/residents?styles=Baile%20Funk")).toEqual({
@@ -100,9 +95,7 @@ test("a station's link says what it is, from the link alone", () => {
   expect(archiveLink("https://radioblackout.org/podcast/☽-flinta")?.url).toBe(
     "https://radioblackout.org/podcast/%e2%98%bd-flinta/",
   );
-  expect(slugPattern.test("%e2%98%bd-flinta")).toBe(true);
-  expect(slugPattern.test(`%e2${"a".repeat(297)}`)).toBe(true);
-  expect(slugPattern.test(`%e2${"a".repeat(298)}`)).toBe(false);
+  expect(archiveLink(`https://lyl.live/episode/${"a".repeat(300)}`)).toBeDefined();
   expect(archiveLink(`https://lyl.live/episode/${"a".repeat(301)}`)).toBeUndefined();
   expect(archiveLink("https://lyl.live/shows/residents")).toBeUndefined();
   expect(archiveLink("https://lyl.live/about")).toBeUndefined();
@@ -205,19 +198,40 @@ test("Radio archives finds an episode by its DJ with or without accents, and nam
 });
 
 test("an episode plays from the station's own file, else the recording its post embeds", async () => {
+  const mixcloudStream = "https://aod.mixcloud.com/secure/c/m4a/64/a/b/c.m4a";
+  // Kit's Mixcloud source decodes stream URLs with this upstream obfuscation key; the fixture must stay in sync.
+  const key = "IFYOUWANTTHEARTISTSTOGETPAIDDONOTDOWNLOADFROMMIXCLOUD";
+  const xorEncode = (text: string) => {
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++)
+      out[i] = text.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+    return Buffer.from(out).toString("base64");
+  };
   serve(
     (url) =>
       url.hostname === "radioblackout.org" && url.pathname.endsWith("/podcast")
         ? Response.json(blackoutPodcast)
         : undefined,
     (url) => (url.hostname === "cms.hkcr.live" ? Response.json(hkcrShow) : undefined),
+    (url) =>
+      url.hostname === "app.mixcloud.com" && url.pathname === "/graphql"
+        ? Response.json({
+            data: {
+              cloudcastLookup: {
+                audioLength: 3600,
+                name: "Gussief1",
+                streamInfo: { url: xorEncode(mixcloudStream) },
+              },
+            },
+          })
+        : undefined,
   );
-  const blackout = await resolveArchiveLink(
-    "https://radioblackout.org/podcast/un-mese-in-vetrina/",
-  );
-  expect(blackout.url).toBe(
+  const resolve = createWebMediaResolver();
+  const blackout = await resolve("https://radioblackout.org/podcast/un-mese-in-vetrina/");
+  expect(blackout.source).toBe(
     "https://radioblackout.org/wp-content/uploads/2026/11/12112026_arsider_speciale_svarioni.mp3",
   );
+  expect(blackout.audioOnly).toBe(true);
   expect(blackout.metadata).toMatchObject({
     title: "UN MESE IN VETRINA",
     creator: {
@@ -225,10 +239,66 @@ test("an episode plays from the station's own file, else the recording its post 
       url: "https://radioblackout.org/shows/arsider/",
     },
   });
-  // HKCR's broadcast has no file, only a Mixcloud player.
-  expect((await resolveArchiveLink("https://hkcr.live/shows/gussief1-11-25-2026")).url).toBe(
-    "https://www.mixcloud.com/HKCR/gussief1-25112026/",
+  // HKCR's broadcast has no file, only a Mixcloud player; Kit resolves it directly to audio.
+  const hkcr = await resolve("https://hkcr.live/shows/gussief1-11-25-2026");
+  expect(hkcr.source).toBe(mixcloudStream);
+  expect(hkcr.audioOnly).toBe(true);
+});
+
+test("an HKCR episode with only a YouTube recording plays through YouTube with HKCR metadata", async () => {
+  const youtubeVideo = "https://cdn.googlevideo.com/hkcr-yt-muxed.mp4";
+  serve(
+    (url) =>
+      url.href === "https://cms.hkcr.live/shows/yt-only-set"
+        ? Response.json({
+            airdate: "2026-01-10T10:00:00.000Z",
+            resident: { name: "Lethal Fantasies", slug: "lethal-fantasies" },
+            slug: "yt-only-set",
+            title: "HKCR YouTube Set",
+            youtube: "https://www.youtube.com/watch?v=abcdefghijk",
+          })
+        : undefined,
+    (url) =>
+      url.hostname === "www.youtube.com" || url.hostname === "youtubei.googleapis.com"
+        ? Response.json({
+            playabilityStatus: { status: "OK" },
+            streamingData: {
+              adaptiveFormats: [],
+              expiresInSeconds: "3600",
+              formats: [
+                {
+                  audioQuality: "AUDIO_QUALITY_MEDIUM",
+                  bitrate: 1_500_000,
+                  fps: 30,
+                  height: 720,
+                  itag: 22,
+                  mimeType: 'video/mp4; codecs="avc1.64001F, mp4a.40.2"',
+                  qualityLabel: "720p",
+                  url: youtubeVideo,
+                  width: 1280,
+                },
+              ],
+            },
+            videoDetails: {
+              lengthSeconds: "3600",
+              title: "Original YouTube Upload",
+              videoId: "abcdefghijk",
+            },
+          })
+        : undefined,
+    (url) => (url.href === youtubeVideo ? new Response("x", { status: 206 }) : undefined),
   );
+  const resolve = createWebMediaResolver();
+  const resolved = await resolve("https://hkcr.live/shows/yt-only-set");
+  expect(resolved.source).toBe(youtubeVideo);
+  expect(resolved.metadata).toMatchObject({
+    creator: {
+      title: "Lethal Fantasies",
+      url: "https://hkcr.live/residents/lethal-fantasies",
+    },
+    duration: 3600,
+    title: "HKCR YouTube Set",
+  });
 });
 
 test("a Mixcloud user's page lists their playlists, then their uploads placed in the whole list", async () => {
@@ -253,6 +323,7 @@ test("a Mixcloud user's page lists their playlists, then their uploads placed in
   ]);
   expect(page.items[2]).toMatchObject({
     provider: "mixcloud",
+    description: "Dark ambient, Experimental, Psytrance, Techno",
     collection: {
       title: "LYL Radio",
       url: "https://www.mixcloud.com/lylradio/",
@@ -264,7 +335,7 @@ test("a Mixcloud user's page lists their playlists, then their uploads placed in
   expect(page.count).toBe(15585);
 });
 
-test("Mixcloud's throttle is respected: Couch waits as long as it was told before asking again", async () => {
+test("Mixcloud search and the playlists index respect the same Retry-After", async () => {
   const asked = serve(() =>
     Response.json(
       {
@@ -279,6 +350,9 @@ test("Mixcloud's throttle is respected: Couch waits as long as it was told befor
   );
   await expect(browseMixcloud({ query: "lyl" })).rejects.toThrow(/Try again in 30 s/);
   await expect(browseMixcloud({ query: "nts" })).rejects.toThrow(/Try again in/);
+  await expect(
+    browseMixcloud({ url: "https://www.mixcloud.com/lylradio/playlists/" }),
+  ).rejects.toThrow(/Try again in/);
   expect(asked).toHaveLength(1);
 });
 
@@ -398,4 +472,13 @@ test("an item on a later page of a remote list is found on that page", () => {
   expect(
     providerCollectionCursor("soundcloud", at("https://soundcloud.com/user/sets/set", 48)),
   ).toBe("48");
+});
+
+test("station labels keep readable text and ignore scripts and inherited entity names", () => {
+  expect(label("R&B &notes &para")).toBe("R&B &notes &para");
+  expect(label("Use <script> tags")).toBe("Use tags");
+  expect(label("<style>hidden</style>Station")).toBe("Station");
+  expect(label("<b>A &amp; B</b> &#x2014; &#233;<script>skip()</script> &constructor;")).toBe(
+    "A & B — é &constructor;",
+  );
 });

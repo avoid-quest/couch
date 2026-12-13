@@ -1,5 +1,5 @@
 export type HelperUpdate = {
-  name: "yt-dlp" | "qjs" | "ffmpeg" | "mpv";
+  name: "yt-dlp" | "ffmpeg" | "mpv";
   version: string | null;
   origin: "system" | "managed" | "bundled" | null;
   status: "checking" | "updated" | "current" | "compatible" | "held" | "system" | "error";

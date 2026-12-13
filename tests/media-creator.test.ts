@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { mediaCreator } from "../src/server/media-creator";
-import { parseMedia } from "../src/server/web-media";
+import { parseMedia } from "../src/server/other-sites";
 
 test("public artist and channel relationships survive playback extraction", () => {
   const info = {

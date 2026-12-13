@@ -1,3 +1,4 @@
+import { youtubeFixture } from "./youtube.fixture";
 import { test } from "node:test";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import assert from "node:assert/strict";
@@ -46,10 +47,7 @@ test(
       timers.push(timer);
       return timer;
     });
-    for (const [name, version] of [
-      ["qjs", "0.17.0"],
-      ["ffmpeg", "ffmpeg version 9.0.2"],
-    ]) {
+    for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
       writeFileSync(
         join(bin, executableName(name!)),
         `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
@@ -62,15 +60,7 @@ test(
       url: "https://www.youtube.com/playlist?list=PLselected123",
       index: 2,
     };
-    writeFileSync(
-      join(bin, executableName("yt-dlp")),
-      `#!${process.execPath}
-if (process.argv.includes("--version")) console.log("2026.10.21");
-else if (process.argv.includes("--flat-playlist")) console.log(JSON.stringify({title:"Selected list", entries:[0,1,2,3].map(index => ({id:index === 3 ? "other000002" : "abcdefghijk", title:"Occurrence " + index, url:index === 3 ? "https://www.youtube.com/watch?v=other000002" : ${JSON.stringify(url)}}))}));
-else console.log(JSON.stringify({title:"Video",url:"https://example.com/video.mp4",protocol:"https",duration:100}));
-`,
-      { mode: 0o755 },
-    );
+    youtubeFixture(t, "Video", 100);
     const hostId = "h".repeat(43),
       hostToken = "h".repeat(64),
       tvId = "t".repeat(43);
@@ -117,7 +107,7 @@ else console.log(JSON.stringify({title:"Video",url:"https://example.com/video.mp
       rmSync(directory, { recursive: true, force: true });
     });
     startHelpers(helpers);
-    await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+    await helper("ffmpeg");
     hub = await createHub({
       databasePath,
       hostToken,

@@ -3,6 +3,7 @@ import { normalizeDeviceName, type Device, type DeviceIdentity } from "../shared
 import type { Store } from "./store";
 import { ADMIN_ONLY } from "./messages";
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class ControllerError extends Error {
   constructor(
     message: string,

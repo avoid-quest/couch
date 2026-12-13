@@ -140,10 +140,6 @@ before signing. `bun test tests/package-hooks.test.ts` loads it the same way.
   (`native/airplay/`), built with CMake. A local build needs
   `cmake pkg-config libssl-dev libplist-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`.
   See [Receive AirPlay](airplay.md).
-- **QuickJS-NG** (Mac only): built from a pinned commit for each architecture and
-  macOS 13, because upstream's binaries need macOS 26. Development on an older
-  Mac: `bun scripts/build-quickjs.ts`, then set
-  `COUCH_QJS_PATH="$PWD/build/quickjs/qjs"`.
 
 The Mac Package job verifies both app bundles with
 `codesign --verify --deep --strict` and fails if either architecture is missing.

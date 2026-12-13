@@ -134,6 +134,10 @@ test("prefixed credential keys and PINs, quoted values with spaces, home paths a
     "x-api-key: synthetic",
     "client_secret='synthetic value'",
     "open ~/synthetic/x",
+    "\x1b[31m/home/synthetic/file",
+    "\x1b[2K/home/synthetic/file",
+    "error\x1b[31m/home/synthetic/file",
+    "error\x1b[0mC:\\Users\\synthetic",
     '{"pin":"synthetic","pairing_pin":"synthetic"}',
     'pin="synthetic 1"',
     "pin: synthetic",
@@ -189,6 +193,7 @@ test("Sentry reports drop device and Couch network addresses but keep media host
     ["Error opening input file file:/Users/someone/a.mp4.", "Error opening input file file:[path]"],
     ["open '/Users/someone/Movies/Cut short (2024)/a.mk", "open '[path]"],
     ["HTTP/1.1 403 for video/mp4", "HTTP/1.1 403 for video/mp4"],
+    ["video\x1b[0m/mp4 is unsupported", "video/mp4 is unsupported"],
   ];
   for (const [message, reported] of cases)
     expect(sentryOptions.beforeSend({ message }).message).toBe(reported);

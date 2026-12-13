@@ -2,11 +2,11 @@ import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
 import type { LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
-import { addStats, noStats, type LiveClock } from "./live-timeline";
+import { addStats, noStats, type LiveClock } from "@avoid.quest/audio/sync";
 
 // Couch's player for Live listeners. Its feed (live-feed.ts), in its own Worker, keeps the SDK's
 // connection, clock sync and decoding, and hands each decoded chunk straight to an AudioWorklet
-// (live-timeline.ts) with the context frame it's due at; it needs to reach it only before that frame
+// (@avoid.quest/audio/sync) with the context frame it's due at; it needs to reach it only before that frame
 // is rendered. The SDK's own player (scheduler.js) handles received chunks in batches 15 ms apart and
 // starts each as its own buffer, so a chunk had to arrive an output latency plus that batch before
 // its time. This page keeps the AudioContext, its output readings, volume and what the listener

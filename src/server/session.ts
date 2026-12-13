@@ -1,4 +1,4 @@
-import { UnavailableError } from "./yt-dlp";
+import { UnavailableError } from "./media-errors";
 import type {
   Action,
   AudioSelection,

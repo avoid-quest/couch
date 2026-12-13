@@ -1,15 +1,21 @@
 # Providers
 
-Each provider reads a public site's pages and published player protocol.
-Couch never executes a site's scripts or copies its markup: it reads literal
-values from HTML (including the player pages AnimeSaturn and AnimeUnity embed)
-and reimplements published request formats. Requests have fixed origins, bounded
-bodies, per-request timeouts and an overall 25–30 second deadline, omit
-credentials (except AnimeUnity's anonymous session cookie for paging) and reject
-redirects unless noted. Saved
-items keep canonical public page URLs, never player or signed links. Providers
-break when sites change; a failure reports an unavailable stream with
-**Try again**.
+Kit Sources reads public catalogues and player data. Couch selects the source,
+owns the network boundary, chooses the streams each Device can play and keeps
+saved links stable across provider moves. Only canonical public page URLs go
+into Saved. Player URLs and credentials stay in Core.
+
+Couch supplies Kit with a DNS-pinned fetch and a session shared across requests.
+Catalogue and player reads have bounded bodies and timeouts. A 25-second player
+budget covers sequential title, embed and playlist reads within the 30-second
+playback deadline. Anonymous sessions such as AnimeUnity's paging cookie stay
+with their origin. No site-provided JavaScript runs in Core.
+
+For other sites Core looks for a single playable file in an HTML media tag
+or an embedded YouTube player. Embedded videos use the same Kit playback path.
+If the page needs a site-specific extractor, Core starts yt-dlp on demand.
+The integrated providers never fall back to it, including on errors or sign-in
+prompts. No Python provider plug-ins or JavaScript runtime are staged.
 
 ## Public network boundary
 
@@ -34,18 +40,20 @@ radio sources keep LAN access.
   only when it allows CORS. Credentials stay bound to the source's exact
   origin; cross-origin children get only provider context (User-Agent, Referer
   reduced to its origin, Origin).
-- YouTube keeps yt-dlp's `--check-formats`: a fresh googlevideo URL can 403
-  until checked.
-- Bandcamp playback allows only MP3, AAC, FLAC and WAV: yt-dlp may otherwise pick
-  ALAC, which Chromium rejects after a successful response.
+- YouTube uses Kit's optional `youtube-direct` adapter with a caller-owned
+  Innertube client. Core checks selected files with a one-byte range request.
+  When a URL is refused it tries the HLS master or one alternate file. WebKit
+  can use a matched HLS picture and original soundtrack.
+- Bandcamp uses the public MP3 stream. Unavailable album tracks retain their
+  positions in Kit's catalogue and stay out of Couch's playback queue.
 - `couch.log` records `media resolve`, `media resolved` and `media response`
   lines per attempt, with hosts and fingerprints but no signed URLs, cookies or
   IPs. To report a failure, send those lines for one failure and one Try again.
 
 ## Previews
 
-Scene previews are optional and never block playback. Core accepts a yt-dlp
-`mhtml` storyboard (YouTube, Twitch), a declared timed-image manifest
+Scene previews are optional and never block playback. Core reads Kit's
+YouTube and Twitch storyboards, a declared timed-image manifest
 (StreamingCommunity and AnimeUnity's `window.thumbnailsUrl`, RaiPlay's
 `vtt_poster_thumbs_url`) or an HLS `EXT-X-IMAGE-STREAM-INF` track on finite VOD.
 Nothing is guessed or extracted from frames. `/api/playback-preview` checks
@@ -74,7 +82,7 @@ seasons `/season/<slug>-<id>/`; Couch marks the selected episode as `?episode=N`
 at their own root page. Episode lists load in chunks of 50 via
 `POST /wp-admin/admin-ajax.php` (`action=miruro_load_eplchunk`, with the nonce and
 series ID from the title page). Players publish their source as a literal
-(`var src`, `var primary`); Couch tries HD (Streampeaker HLS or progressive MP4,
+(`var src`, `var primary`); Kit tries HD (Streampeaker HLS or progressive MP4,
 probed with a one-byte range) before Mega.
 
 ## AnimeUnity
@@ -86,7 +94,7 @@ a database ID (not the episode number).
 - Search: `/archivio?title=` (`records` on `<archivio>`); more pages:
   `POST /archivio/get-animes` with the page's CSRF token and session cookies.
 - Episodes come in ranges of 120 (`/info_api/{id}/{n}?start_range=&end_range=`).
-- The player embeds `vixcloud.<tld>`; Couch reads `window.masterPlaylist` and
+- The player embeds `vixcloud.<tld>`; Kit reads `window.masterPlaylist` and
   builds the HLS URL as the site's script does (adding `h=1` for FHD).
 - On a failure, Couch looks for a domain move via the catalogue redirect or the
   [domain tracker](https://domains-tracker.server66.workers.dev/get) shared with
@@ -97,8 +105,7 @@ a database ID (not the episode number).
 `api.mixcloud.com`, Mixcloud's public REST API: search (`/search/?type=cloudcast`),
 a user's uploads (`/<user>/cloudcasts/`) with their playlists first, a user's
 playlists and one playlist's mixes, 24 per page by `offset`. The API never gives
-audio: a mix plays through yt-dlp from its page (`www.mixcloud.com/<user>/<mix>/`,
-the URL Couch keeps). Play all and Autoplay take a user's or playlist's first 500
+audio. Kit resolves a mix from its public page, the URL Couch keeps. Play all and Autoplay take a user's or playlist's first 500
 mixes, its pages sharing one 30-second deadline; a user's page says how many uploads
 they have. A user's playlists page is opened to choose a playlist. Mixcloud throttles with HTTP 403 and `Retry-After` (seconds, also in
 `error.retry_after`); Core sends nothing to Mixcloud until that time has passed
@@ -131,33 +138,28 @@ public API by a small module in `src/server/providers/archives/`:
   `X-WP-TotalPages` counts.
 - A search asks every station at once; each has 3 seconds. A station that fails
   or is slow is named ("NTS didn't answer.") and the others still show.
-- Playback resolves the episode page when it plays: the station's own file goes
-  to yt-dlp as a direct file, a SoundCloud or Mixcloud copy as that page. Up
-  next, Saved and history keep the station's episode page; Autoplay continues
-  through the episode's show.
+- Playback resolves the station's episode page to a direct file or a Kit
+  provider. Up next, Saved and history keep the original episode page.
+  Autoplay continues through the episode's show.
 
 ## Bandcamp fan pages
 
 A fan's collection (`bandcamp.com/<fan>`) and wishlist (`/<fan>/wishlist`) read
 the page's `pagedata` literal (fan ID, first items, paging token), then page with
-the site's own `POST /api/fancollection/1/{collection,wishlist}_items`. bandcamp.com
-challenges Node's HTTP client, so both requests go through the managed yt-dlp's
-transport, as Bandcamp search does (`vendor/bandcamp`), each read at most 4 MiB with
-redirects refused. **Play all** and **Queue all** on a fan page page through the list
-(100 releases a request) until its releases hold 500 tracks, plus four spare releases
-that replace an album that fails, then read the albums a few per extraction, two at
-once, each album's tracks in order, all within 30 seconds. Play all starts on the
+the site's own `POST /api/fancollection/1/{collection,wishlist}_items`. Kit uses
+the public Bandcamp storefront with an explicit user agent and no redirects.
+**Play all** and **Queue all** read 100 releases per request, keeping up to
+500 tracks plus four spare releases to replace failures. Core reads up to four
+albums concurrently and preserves track order. Play all starts on the
 first page's first four albums and adds the rest to the same Autoplay once read;
 what was read when the time runs out is what plays. When that is under 500 tracks
 and the fan has more, the Device that pressed Play all says how many play.
 
 ## SoundCloud lists
 
-Sets (`/<user>/sets/<set>`) and profiles (`/<user>`) list through yt-dlp's
-`--flat-playlist`. A set's page lists only its first tracks in full;
-`vendor/soundcloud` completes the rest that `--playlist-items` asks for with the same
-`tracks?ids=` request upstream makes for private sets, so every entry listed has its
-public page, title and length.
+Kit reads sets and profiles, including reposts, using SoundCloud's public API.
+For sets it loads missing track details only for the requested slice in batches
+of up to 50. Profiles retain the upstream cursor, including across sparse pages.
 
 ## Spotify
 
@@ -172,32 +174,9 @@ every word of the track's title (its "(feat. …)", "[…]" and " - Remastered �
 aside) and whose title or channel names one of its artists ("<Artist> - Topic"
 does). With none, the item is unavailable with **Try again**.
 
-Search asks what open.spotify.com asks for a logged-out visitor, reimplemented in
-`src/server/providers/spotify-token.ts` and `spotify.ts`:
-
-- The anonymous token: `GET /api/server-time`, then `GET /api/token?reason=init&
-  productType=web-player&totp=&totpServer=&totpVer=`, where `totp` and `totpServer`
-  are RFC 6238 codes (SHA-1, 6 digits, 30 s) for Core's clock and Spotify's. The key
-  is the web player's secret with each character's code XOR `i % 33 + 9`, written
-  in decimal, as UTF-8. Core keeps the token until a minute before
-  `accessTokenExpirationTimestampMs`; a refused token asks again with the next
-  secret, once.
-- The search: `POST api-partner.spotify.com/pathfinder/v2/query` with the token, the
-  persisted query `searchDesktop` and its sha256 hash, and the first page's sizes.
-  Results keep Spotify's order: the top result, songs, artists, albums, playlists
-  (10 of each). A song is one track; an album, artist or playlist plays whole
-  through its embed page.
-- A failed token or search reports "Spotify search is unavailable." for Spotify
-  alone.
-
-When Spotify rotates its secrets, `/api/token` answers 400 (or names
-`totpVerExpired`) and search fails. Open `open.spotify.com`, find the
-`web-player.<hash>.js` bundle it loads, and copy its array of
-`{secret, version}` (next to `/api/server-time`) into `webPlayerSecrets`, newest
-first; projects such as `xyloflake/spot-secrets-go` publish the same pairs as
-byte arrays. When search alone fails with a token, the `searchDesktop` hash changed:
-it is in the search route's bundle (`xpui-routes-search.<hash>.js`) as
-`"searchDesktop","query","<hash>"`.
+Kit handles the anonymous Spotify session, search and embed parsing. Couch
+keeps structured artist credits for matching, including names with commas.
+Search failures affect Spotify alone.
 
 ## Queue limit
 

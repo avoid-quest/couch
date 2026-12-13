@@ -8,7 +8,7 @@ import {
   storyboardPreview,
 } from "../src/server/playback-preview";
 import { previewAt } from "../src/shared/playback-preview";
-import { parseMedia } from "../src/server/web-media";
+import { parseMedia } from "../src/server/other-sites";
 
 const source = () => storyboardPreview(structuredClone(fixture))!;
 const request = (image?: string) =>

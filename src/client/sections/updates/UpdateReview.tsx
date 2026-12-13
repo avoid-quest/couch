@@ -57,7 +57,7 @@ function MediaTools() {
       description={helpers?.items
         .map((item) => {
           const version = mediaToolVersion(item);
-          return `${item.name === "qjs" ? "QuickJS" : item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${["held", "system"].includes(item.status) ? ` (${helperStatuses[item.status].toLowerCase()})` : ""}`;
+          return `${item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${["held", "system"].includes(item.status) ? ` (${helperStatuses[item.status].toLowerCase()})` : ""}`;
         })
         .join(", ")}
     >
