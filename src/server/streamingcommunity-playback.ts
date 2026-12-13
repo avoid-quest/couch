@@ -1,7 +1,7 @@
-import { InvalidInput } from "@avoid.quest/sources";
+import { InvalidInput, PlaybackUnavailable } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
-import { boundedBytes } from "./iptv-feeds";
+import { boundedBytes, GuideError } from "./iptv-feeds";
 import { sourceItem } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
@@ -85,11 +85,16 @@ export async function resolveStreamingCommunity(
       document = { url: parsed.href, response: response.clone() };
     if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
       // Read once, bounding chunked responses before passing the same playlist to Kit.
-      const bytes = await boundedBytes(
-        response,
-        MAX_HLS_MANIFEST_BYTES,
-        init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
-      );
+      const signal = init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
+      const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
+        signal.throwIfAborted();
+        if (!(error instanceof GuideError && error.status === 413)) throw error;
+        throw new PlaybackUnavailable({
+          source: "streamingcommunity",
+          reason: "playlist-too-large",
+          message: error.message,
+        });
+      });
       manifest = { url: parsed.href, text: new TextDecoder().decode(bytes) };
       return new Response(manifest.text, response);
     }

@@ -596,7 +596,10 @@ const playlist = async (command: NonNullable<typeof loading>, nativeFallback = t
         const embedded = new Set(decoder.subtitleTracks.map((track) => subtitleSource(track.url)));
         for (const element of video.querySelectorAll("track")) {
           const source = element.dataset.src && subtitleSource(element.dataset.src);
-          if (source && embedded.has(source)) element.remove();
+          if (source && embedded.has(source)) {
+            element.track.mode = "disabled";
+            element.remove();
+          }
         }
       }
       selectSubtitle(preferredSubtitle(command));

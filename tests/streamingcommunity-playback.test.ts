@@ -105,7 +105,7 @@ describe("StreamingCommunity playback and inspect", () => {
     }) as typeof fetch;
     await expect(
       resolveKitVideo(watchPage, { streamingCommunityOrigin: SC_ORIGIN, fetch: request }),
-    ).rejects.toBeInstanceOf(ExtractionError);
+    ).rejects.toThrow("too much playlist data");
     expect(cancelled).toBe(true);
   });
 

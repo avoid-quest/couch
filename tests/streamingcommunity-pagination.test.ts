@@ -85,14 +85,9 @@ test("a saved archive preserves filters on the current origin and pages independ
     }) as typeof fetch,
   );
   expect(requested?.origin).toBe(origin);
-  expect([...requested!.searchParams]).toEqual([
-    ["type", "tv"],
-    ["year", "2020"],
-    ["score", "7"],
-    ["country[]", "11"],
-    ["country[]", "14"],
-    ["page", "2"],
-  ]);
+  const expected = new URL(url).searchParams;
+  expected.set("page", "2");
+  expect([...requested!.searchParams].sort()).toEqual([...expected].sort());
   expect(page.item?.url).toBe(url);
 });
 

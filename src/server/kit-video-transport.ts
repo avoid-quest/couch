@@ -21,6 +21,7 @@ export const isCleanHttps = (url: URL) =>
   url.protocol === "https:" && !url.port && !url.username && !url.password;
 
 export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
+const PLAYLIST_TOO_LARGE = "The website returned too much playlist data.";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function mapSourceError(error: SourceError, timedOut: boolean): ExtractionError {
@@ -29,6 +30,7 @@ function mapSourceError(error: SourceError, timedOut: boolean): ExtractionError 
     case "NotFound":
       return new UnavailableError("This video is unavailable or was removed.");
     case "PlaybackUnavailable":
+      if (error.reason === "playlist-too-large") return new ExtractionError(PLAYLIST_TOO_LARGE);
       if (error.reason === "offline")
         return new UnavailableError("This live stream is offline or has not started yet.");
       if (error.reason === "drm")
@@ -198,7 +200,7 @@ export async function fetchHlsMaster(
     signal.throwIfAborted();
     throw new ExtractionError(
       error instanceof GuideError && error.status === 413
-        ? "The website returned too much playlist data."
+        ? PLAYLIST_TOO_LARGE
         : "The website did not load this stream. Try again shortly.",
     );
   });

@@ -19,7 +19,10 @@ const TWITCH_MASTER = [
 ].join("\n");
 
 describe("Twitch playback and inspect", () => {
+  const storyboard =
+    "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/123456-info.json";
   function twitchFixture({
+    seekPreviewsURL = storyboard,
     live = true,
     exists = true,
     master = TWITCH_MASTER,
@@ -116,8 +119,7 @@ describe("Twitch playback and inspect", () => {
                     id: "123456",
                     title: "Match Replay",
                     lengthSeconds: 3600,
-                    seekPreviewsURL:
-                      "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/123456-info.json",
+                    seekPreviewsURL,
                   }
                 : null,
               videoPlaybackAccessToken: exists
@@ -181,7 +183,7 @@ describe("Twitch playback and inspect", () => {
         expect(headers.get("client-id")).toBeNull();
         return new Response(master, { status: usherStatus });
       }
-      if (url === "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/123456-info.json") {
+      if (url === storyboard) {
         expect(headers.get("client-id")).toBeNull();
         return Response.json(storyboards);
       }
@@ -281,6 +283,30 @@ describe("Twitch playback and inspect", () => {
       expect(
         multiMedia!.preview.metadata.kind === "cues" && multiMedia!.preview.metadata.cues.length,
       ).toBe(3);
+    }
+  });
+
+  test("CloudFront only receives direct requests for this recording's storyboard index", async () => {
+    for (const seekPreviewsURL of [
+      storyboard.replace("123456-info", "654321-info"),
+      storyboard.replace("storyboards/", "images/"),
+      storyboard + "?token=private",
+      storyboard + "#fragment",
+      storyboard,
+    ]) {
+      const fixture = twitchFixture({ seekPreviewsURL });
+      const requests: string[] = [];
+      const media = await resolveKitVideo("https://www.twitch.tv/videos/123456", {
+        fetch: (async (input, init) => {
+          const url = new URL(String(input));
+          if (!url.hostname.endsWith(".cloudfront.net")) return fixture.fetch(input, init);
+          requests.push(url.href);
+          return Response.redirect(storyboard.replace("d3vd9lfkzbru3h", "d123"));
+        }) as typeof fetch,
+      });
+      expect(requests).toEqual(seekPreviewsURL === storyboard ? [storyboard] : []);
+      expect(media?.preview).toBeUndefined();
+      expect(media?.hls).toBe(true);
     }
   });
 
