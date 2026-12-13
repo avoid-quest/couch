@@ -199,6 +199,7 @@ test("Radio archives finds an episode by its DJ with or without accents, and nam
 
 test("an episode plays from the station's own file, else the recording its post embeds", async () => {
   const mixcloudStream = "https://aod.mixcloud.com/secure/c/m4a/64/a/b/c.m4a";
+  // Kit's Mixcloud source decodes stream URLs with this upstream obfuscation key; the fixture must stay in sync.
   const key = "IFYOUWANTTHEARTISTSTOGETPAIDDONOTDOWNLOADFROMMIXCLOUD";
   const xorEncode = (text: string) => {
     const out = new Uint8Array(text.length);

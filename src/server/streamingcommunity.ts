@@ -13,7 +13,12 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
-import { ProviderError, readProviderText, withProviderItem } from "./providers/http";
+import {
+  ProviderError,
+  providerItemId,
+  readProviderText,
+  withProviderItem,
+} from "./providers/http";
 
 const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";
@@ -192,6 +197,7 @@ function rewriteItemOrigin(item: ProviderItem, targetOrigin: string): ProviderIt
   const url = rewriteOrigin(item.url, targetOrigin);
   return {
     ...item,
+    id: providerItemId("streamingcommunity", url),
     url,
     ...(item.collection
       ? {

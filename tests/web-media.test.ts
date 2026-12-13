@@ -303,7 +303,7 @@ test("plain audio pages use the Kit stream scanner without a helper", async () =
   });
 });
 
-test("HTML-discovered HLS masters honor quality selection and generic resolution honors its combined deadline", async () => {
+test("HTML-discovered HLS masters honor quality selection", async () => {
   const master = [
     "#EXTM3U",
     "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080",
@@ -335,8 +335,9 @@ test("HTML-discovered HLS masters honor quality selection and generic resolution
   expect(hlsMedia.hlsMaxHeight).toBe(480);
   expect(hlsMedia.videoQualities?.["480p"]).toBe("Up to 480p");
   expect(hlsMedia.metadata?.title).toBe("Live Event");
+});
 
-  // Configured timeoutMs cancels slow page fetches instead of ignoring the combined deadline.
+test("generic web media resolution honors its configured timeoutMs deadline", async () => {
   let aborted = false;
   const slowFetch = Object.assign(
     async (_input: RequestInfo | URL, init?: RequestInit) =>

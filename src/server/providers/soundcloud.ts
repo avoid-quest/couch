@@ -205,7 +205,9 @@ export function createSoundCloudBrowser(request?: typeof fetch) {
                 nextCursor =
                   nextOffset !== undefined &&
                   Number.isInteger(nextOffset) &&
-                  nextOffset <= maxOffset
+                  nextOffset >= 0 &&
+                  nextOffset <= maxOffset &&
+                  nextOffset % pageSize === 0
                     ? String(nextOffset)
                     : undefined;
                 if (items.length > 0 || !nextCursor) break;
@@ -298,19 +300,23 @@ export function createSoundCloudListLoader(request?: typeof fetch) {
           if (entity.kind === "playlist") {
             const collected: ProviderItem[] = [];
             let cursor: string | undefined;
+            let total: number | undefined;
             for (let hop = 0; hop < maxLoadHops && collected.length < maxList; hop++) {
               const start = cursor ? Number(cursor) : 0;
               const part = yield* SoundCloud.list(list, {
                 limit: Math.min(listPage, maxList - collected.length),
                 cursor,
               });
+              if (part.total !== undefined) total = part.total;
               collected.push(...playlistTrackRows(part.items, title, list, start));
               cursor = part.nextCursor;
               if (!cursor) break;
             }
             const items = collected.slice(0, maxList);
             const count =
-              typeof entity.count === "number" && entity.count >= 0 ? entity.count : items.length;
+              typeof entity.count === "number" && entity.count >= 0
+                ? entity.count
+                : (total ?? items.length);
             return { title, count, items };
           }
           const { collected } = yield* collectProfileTracks(list, maxLoadHops, maxList);

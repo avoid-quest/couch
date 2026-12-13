@@ -175,7 +175,7 @@ test("a refused audio stream tries a second compatible audio before HLS and fall
     videoOnly: false,
   };
 
-  // 1. Valid picture + refused first audio + valid second audio + refused HLS master recovers without re-probing picture.
+  // 1. Valid picture + refused first audio + valid second audio recovers without re-probing picture or requesting HLS.
   const calls1: string[] = [];
   const recovered = await selectYouTubeMedia(
     {
@@ -189,8 +189,7 @@ test("a refused audio stream tries a second compatible audio before HLS and fall
         async (input: RequestInfo | URL) => {
           const target = String(input);
           calls1.push(target);
-          if (target === audio.url || target === master.url)
-            return new Response(null, { status: 403 });
+          if (target === audio.url) return new Response(null, { status: 403 });
           return new Response("x", { status: 206 });
         },
         { preconnect: () => {} },
@@ -200,6 +199,7 @@ test("a refused audio stream tries a second compatible audio before HLS and fall
   expect(recovered.source).toEndWith("/vp9-1920x1080-30");
   expect(recovered.audioSource).toBe(aac.url);
   expect(calls1).toEqual(["https://cdn.googlevideo.com/vp9-1920x1080-30", audio.url, aac.url]);
+  expect(calls1).not.toContain(master.url);
 
   // 2. When every separate audio candidate is refused and there is no HLS master, fall back to muxed video+audio.
   const calls2: string[] = [];

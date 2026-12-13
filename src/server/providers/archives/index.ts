@@ -1,12 +1,7 @@
 import { Radio, type BrandId } from "@avoid.quest/sources/radio";
 import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect } from "effect";
-import {
-  archiveLink,
-  archiveStationNames,
-  type ArchiveLink,
-  type ArchiveStation,
-} from "../../../shared/archives";
+import { archiveLink, archiveStationNames, type ArchiveLink } from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
 import { catalogueTransport, ProviderError, withProviderItem } from "../http";
 import { runSource, sourceItem } from "../source";
@@ -35,9 +30,6 @@ function stationLink(url: string) {
 // A list's requests, however many pages it takes, share one deadline, and so do an episode's.
 const deadline = (signal?: AbortSignal) =>
   AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
-
-const archiveStationForBrand = (station: ArchiveStation): BrandId =>
-  station === "resonance" ? "resonance-extra" : station;
 
 async function searchArchives(
   query: string,
@@ -92,11 +84,7 @@ async function listArchivePage(
     signal,
     request,
   );
-  const title =
-    link.style ??
-    page.items[0]?.parent?.title ??
-    archiveStationNames[link.station] ??
-    archiveStationForBrand(link.station);
+  const title = link.style ?? page.items[0]?.parent?.title ?? archiveStationNames[link.station];
   const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
   const items = page.items.map((entry, position) => {
     const row = sourceItem("archives", entry);
