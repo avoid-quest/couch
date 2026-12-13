@@ -35,7 +35,6 @@ for (const kind of ["storyboard", "vtt", "hls"])
     const versions = new Map<string, string>();
     for (const [name, version] of [
       ["yt-dlp", "2099.01.01"],
-      ["qjs", "0.17.0"],
       ["ffmpeg", "ffmpeg version 9.0.2"],
     ]) {
       const dir = join(root, name!, "fixture");
@@ -119,7 +118,7 @@ for (const kind of ["storyboard", "vtt", "hls"])
         vcodec: "avc1",
         acodec: "mp4a",
         ...(kind === "vtt"
-          ? { formats: [], couch_preview_vtt: "https://preview.example/previews.vtt" }
+          ? { formats: [], thumbnails: [{ url: "https://preview.example/previews.vtt" }] }
           : kind === "hls"
             ? {
                 formats: [],
@@ -137,7 +136,7 @@ for (const kind of ["storyboard", "vtt", "hls"])
     });
     syncBuiltinESMExports();
     startHelpers(root);
-    await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+    await Promise.all([helper("yt-dlp"), helper("ffmpeg")]);
     downloads.mock.restore();
     const store = openStore(databasePath, true),
       tvId = "t".repeat(43),
@@ -218,7 +217,7 @@ for (const kind of ["storyboard", "vtt", "hls"])
           entry: {
             id: "film",
             title: "Film",
-            source: "web:https://www.youtube.com/watch?v=vWLJeqLPfSU",
+            source: "web:https://media.invalid/watch?v=vWLJeqLPfSU",
           },
           playNow: true,
           deviceId: tvId,

@@ -1,22 +1,11 @@
-import { Clock, Effect } from "effect";
+import type { Media } from "@avoid.quest/sources";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { runSource, sourceItem, sourcePage } from "./source";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
 import type { MediaCollection } from "../../shared/media";
-import { mixcloudLink, type MixcloudLink } from "../../shared/mixcloud";
-import {
-  catalogueTransport,
-  label,
-  object,
-  ProviderError,
-  providerItemId,
-  readProviderText,
-  withProviderItem,
-} from "./http";
+import { mixcloudLink } from "../../shared/mixcloud";
+import { label, ProviderError, withProviderItem } from "./http";
 
-// Mixcloud's public REST API: https://www.mixcloud.com/developers/. It lists and describes mixes but never
-// gives audio; a mix plays through yt-dlp from its page.
-const api = "https://api.mixcloud.com";
 const pageSize = 24;
 // The API's largest page, used to expand a whole list for queueing.
 const listPage = 100;
@@ -25,112 +14,12 @@ const maxList = 500;
 // Expanding a whole list reads up to five pages one after another; together they get the deadline one request has.
 const listTime = 30_000;
 
-// Mixcloud throttles with HTTP 403 and a Retry-After in seconds; until then Couch doesn't ask again.
-let throttledUntil = 0;
-const throttled = () =>
-  new ProviderError(
-    `Mixcloud asked Couch to wait. Try again in ${Math.max(1, Math.ceil((throttledUntil - Date.now()) / 1000))} s.`,
-    429,
-  );
-
-// The playlists index is the one REST call outside Kit. Respect the same
-// backoff in either direction when browsing switches between the two.
-function runMixcloud<A>(operation: Parameters<typeof runSource<A>>[0], signal?: AbortSignal) {
-  if (Date.now() < throttledUntil) throw throttled();
-  return runSource(
-    operation.pipe(
-      Effect.tapErrorTag("RateLimited", (error) =>
-        Effect.map(Clock.currentTimeMillis, (now) => {
-          throttledUntil = Math.max(throttledUntil, now + (error.retryAfterMs ?? 60_000));
-        }),
-      ),
-    ),
-    signal,
-  );
+function mix(row: Media): ProviderItem {
+  const item = sourceItem("mixcloud", row);
+  // Archive searches match genres in the description as well as the title.
+  item.description = label(row.tags?.slice(0, 8).join(", ") || row.description, 2000);
+  return item;
 }
-
-async function mixcloudJson(path: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
-  if (Date.now() < throttledUntil) throw throttled();
-  const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(12_000)]);
-  const response = await catalogueTransport.fetch(`${api}${path}`, {
-    signal: cancellation,
-    redirect: "error",
-    credentials: "omit",
-    headers: { Accept: "application/json" },
-  });
-  const body = response.body
-    ? await readProviderText(
-        response,
-        4 * 1024 * 1024,
-        cancellation,
-        new ProviderError("Mixcloud returned too much data."),
-      )
-    : "";
-  let value: unknown;
-  try {
-    value = JSON.parse(body);
-  } catch {
-    value = undefined;
-  }
-  const error = object(value) && object(value.error) ? value.error : undefined;
-  if (
-    response.status === 429 ||
-    (response.status === 403 &&
-      (error?.type === "RateLimitException" || response.headers.has("Retry-After")))
-  ) {
-    const seconds = Number(response.headers.get("Retry-After") ?? error?.retry_after);
-    // An absent or absurd delay still waits a minute, and never more than an hour.
-    const delay = Math.min(3600, Number.isFinite(seconds) && seconds > 0 ? seconds : 60);
-    throttledUntil = Math.max(throttledUntil, Date.now() + delay * 1000);
-    throw throttled();
-  }
-  if (response.status === 404) throw new ProviderError("Mixcloud has no such page.", 404);
-  if (!response.ok)
-    throw new ProviderError(`Mixcloud returned HTTP ${response.status}. Try again shortly.`);
-  if (!object(value)) throw new ProviderError("Mixcloud returned invalid data.");
-  return value;
-}
-
-function picture(value: unknown) {
-  if (!object(value)) return;
-  const url = value["320wx320h"] ?? value.large ?? value.medium;
-  return typeof url === "string" && /^https:\/\/thumbnailer\.mixcloud\.com\/[^\s\\]+$/.test(url)
-    ? url
-    : undefined;
-}
-
-function link(value: unknown, kind: MixcloudLink["kind"]) {
-  const page = typeof value === "string" ? mixcloudLink(value) : undefined;
-  return page?.kind === kind ? page.url : undefined;
-}
-
-function owner(value: unknown) {
-  if (!object(value)) return;
-  const url = link(value.url, "user"),
-    title = label(value.name) ?? label(value.username);
-  return url && title ? { title, url } : undefined;
-}
-
-function playlist(value: unknown): ProviderItem | null {
-  if (!object(value)) return null;
-  const url = link(value.url, "playlist"),
-    title = label(value.name);
-  if (!url || !title) return null;
-  const creator = owner(value.owner);
-  return {
-    id: providerItemId("mixcloud", url),
-    provider: "mixcloud",
-    kind: "collection",
-    url,
-    title,
-    ...(creator ? { creator, subtitle: creator.title } : {}),
-    thumbnail: picture(object(value.owner) ? value.owner.pictures : undefined),
-  };
-}
-
-const rows = (value: Record<string, unknown>) => (Array.isArray(value.data) ? value.data : []);
-const hasNext = (value: Record<string, unknown>) =>
-  object(value.paging) && typeof value.paging.next === "string";
 
 /**
  * One page of mixes from a list path (`/<user>/cloudcasts/`, `/<user>/playlists/<slug>/cloudcasts/`), each placed
@@ -144,14 +33,12 @@ export async function mixcloudMixes(
   signal?: AbortSignal,
 ) {
   const target = new URL(path.replace(/cloudcasts\/$/, ""), "https://www.mixcloud.com");
-  const page = await runMixcloud(
+  const page = await runSource(
     Mixcloud.list(target.href, { cursor: String(offset), limit }),
     signal,
   );
   const items = page.items.map((row, index) => ({
-    ...sourceItem("mixcloud", row),
-    // Radio Alhara searches the description for genres as well as titles.
-    description: label(row.tags?.slice(0, 8).join(", ") || row.description, 2000),
+    ...mix(row),
     collection: { ...collection, index: offset + index },
   }));
   return { items, more: !!page.nextCursor };
@@ -178,13 +65,13 @@ export async function browseMixcloud(
   if (!request.url) {
     const query = request.query?.trim() ?? "";
     if (!query) return { title: "Mixcloud", items: [] };
-    const result = await runMixcloud(
+    const result = await runSource(
       Mixcloud.search(query, { cursor: request.cursor, limit: pageSize }),
       signal,
     );
     return {
       title: "Mixcloud",
-      items: result.items.map((row) => sourceItem("mixcloud", row)),
+      items: result.items.map(mix),
       ...next(!!result.nextCursor),
     };
   }
@@ -192,25 +79,31 @@ export async function browseMixcloud(
   if (!page) throw new ProviderError("Enter a Mixcloud mix, user or playlist link.", 400);
   if (page.kind === "mix") {
     if (offset) throw new ProviderError("Invalid Mixcloud page. Start again.", 400);
-    const value = await runMixcloud(Mixcloud.get(page.url), signal);
+    const value = await runSource(Mixcloud.get(page.url), signal);
     if (value.type !== "media" || value.url !== page.url)
       throw new ProviderError("Mixcloud returned invalid mix information.");
     const result = sourcePage("mixcloud", value);
     return { ...result, parent: result.item?.creator };
   }
   if (page.kind === "playlists") {
-    const value = await mixcloudJson(`${page.path}?limit=${pageSize}&offset=${offset}`, signal);
+    const value = await runSource(
+      Mixcloud.listPlaylists(new URL("../", page.url).href, {
+        limit: pageSize,
+        cursor: request.cursor,
+      }),
+      signal,
+    );
     return withProviderItem("mixcloud", page.url, "collection", {
       title: "Playlists",
-      items: rows(value).flatMap((row) => playlist(row) ?? []),
-      ...next(hasNext(value)),
+      items: value.items.map((row) => sourceItem("mixcloud", row)),
+      ...next(!!value.nextCursor),
     });
   }
   // A user's page lists their uploads, and their playlists before the first upload.
   const [about, lists] = await Promise.all([
-    runMixcloud(Mixcloud.get(page.url), signal),
+    runSource(Mixcloud.get(page.url), signal),
     page.kind === "user" && !offset
-      ? mixcloudJson(`${page.path}playlists/?limit=${pageSize}`, signal)
+      ? runSource(Mixcloud.listPlaylists(page.url, { limit: pageSize }), signal)
       : undefined,
   ]);
   const title = about.title;
@@ -229,7 +122,10 @@ export async function browseMixcloud(
     subtitle: info.subtitle,
     parent: info.creator,
     count: about.type === "collection" ? about.count : undefined,
-    items: [...(lists ? rows(lists).flatMap((row) => playlist(row) ?? []) : []), ...mixes.items],
+    items: [
+      ...(lists ? lists.items.map((row) => sourceItem("mixcloud", row)) : []),
+      ...mixes.items,
+    ],
     ...next(mixes.more),
   });
 }
@@ -240,7 +136,7 @@ export async function loadMixcloudList(url: string, signal?: AbortSignal): Promi
   if (page?.kind !== "user" && page?.kind !== "playlist")
     throw new ProviderError("Enter a Mixcloud user or playlist link.", 400);
   const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(listTime)]);
-  const about = await runMixcloud(Mixcloud.get(page.url), deadline);
+  const about = await runSource(Mixcloud.get(page.url), deadline);
   const title = about.title;
   const items: ProviderItem[] = [];
   for (let offset = 0; offset < maxList; offset += listPage) {

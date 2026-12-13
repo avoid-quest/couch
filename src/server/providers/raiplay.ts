@@ -20,10 +20,14 @@ export async function browseRaiPlay(
 ): Promise<ProviderPage> {
   const query = request.query?.trim().replace(/\s+/g, " ");
   const { cursor } = request;
+  const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/ : /^\d{1,4}$/;
+  if (cursor !== undefined && !pagePattern.test(cursor))
+    throw new ProviderError("Invalid RaiPlay page. Start again.", 400);
   if (query && (query.length < 2 || query.length > 200))
     throw new ProviderError("Search RaiPlay with 2 to 200 characters.", 400);
-  const target = request.url ? parseRaiPlayUrl(request.url) : undefined;
-  if (request.url && !target) throw new ProviderError("Use a RaiPlay catalog or video URL.", 400);
+  const target = !query && request.url ? parseRaiPlayUrl(request.url) : undefined;
+  if (!query && request.url && !target)
+    throw new ProviderError("Use a RaiPlay catalog or video URL.", 400);
   if (target && !query && !cursor && target.kind !== "guide" && target.kind !== "live-directory") {
     const value = await runSource(
       RaiPlay.get(target.url).pipe(

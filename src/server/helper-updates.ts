@@ -50,7 +50,7 @@ export function createHelperUpdates(directory: string) {
     state = {
       ...state,
       status: "checking",
-      items: ["yt-dlp", "qjs", "ffmpeg"].map((name) => pending(name as Helper)),
+      items: [pending("ffmpeg")],
     };
     running = (async () => {
       const names = await helpersToUpdate(directory);

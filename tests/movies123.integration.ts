@@ -10,6 +10,7 @@ import { providerForUrl, publicProviderMediaUrl } from "../src/shared/providers"
 import { createContinuationResolver } from "../src/server/continuation";
 
 const origin = "https://ww8.123moviesfree.net";
+const site = "https://ww9.123moviesfree.net";
 const movie = `${origin}/movie/example-123/`;
 const season = `${origin}/season/example-season-2-456/`;
 // Reduced fixtures retain the unquoted attributes and public fields observed on
@@ -22,7 +23,7 @@ const series =
     .replace("data-mid=123 data-mode=movie", "data-mid=456 data-mode=serie")
     .replace("A &amp; B", "Example — Season 2") +
   `<button id=ep-1 class="list-group-item episode">Episode 1</button><button id=ep-2 class=episode>Episode 2</button><button id=ep-3 class=episode>Episode 3</button>`;
-const catalog = `<main><div class="row list-movie"><a href=${movie} class="rounded poster"><h2>A &amp; B</h2></a><a href=${season} class=poster><h2>Example — Season 2</h2></a>
+const catalog = `<main><div class="row list-movie"><a href=${movie.replace(origin, site)} class="rounded poster"><h2>A &amp; B</h2></a><a href=${season.replace(origin, site)} class=poster><h2>Example — Season 2</h2></a>
 <a href=https://123moviesfree.net.evil.example/movie/foreign-999/ class=poster><h2>Foreign</h2></a><a href=${origin}/hls/private/master.m3u8 class=poster><h2>Stream</h2></a></div>
 <a href=/movies//2/ aria-label=Next class=page-link>Next</a></main>`;
 
@@ -78,7 +79,7 @@ test("catalogue cards use public detail links and follow only the next catalogue
   );
   assert.equal(first.nextCursor, "2");
   await browseMovies123({ cursor: first.nextCursor }, undefined, fixture(catalog, requests));
-  assert.deepEqual(requests, [`${origin}/movies/`, `${origin}/movies/2/`]);
+  assert.deepEqual(requests, [`${site}/movies/`, `${site}/movies/2/`]);
   const invalid = catalog.replace(
     "href=/movies//2/ aria-label=Next",
     "href=https://private.example/2/ aria-label=Next",
@@ -102,6 +103,7 @@ test("search maps films and seasons and advances a bounded offset", async () => 
     fixture(body, requests),
   );
   const request = new URL(requests[0]!);
+  assert.equal(request.origin, site);
   assert.equal(request.pathname, "/searching");
   assert.equal(request.searchParams.get("q"), "Example & friend");
   assert.equal(request.searchParams.get("offset"), "24");
@@ -151,7 +153,7 @@ test("season lists contain ordered playable episodes and direct episode reads st
   );
   assert.equal(direct.item?.title, "Example — Season 2 — Episode 2");
   assert.deepEqual(direct.items, [direct.item]);
-  assert.deepEqual(requests, [season]);
+  assert.deepEqual(requests, [season.replace(origin, site)]);
   await assert.rejects(
     () => movies123Title(`${season}?episode=4`, undefined, fixture(series)),
     /does not have this episode/,

@@ -1,8 +1,6 @@
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { runSource, sourceItem } from "./providers/source";
 import { publicFetch } from "./public-network";
-import { stageExtractor } from "./yt-dlp-plugin";
-import extractor from "../../vendor/streamingcommunity/streamingcommunity.py" with { type: "text" };
 import type {
   BrowseRequest,
   ProviderItem,
@@ -137,7 +135,7 @@ export async function healStreamingCommunityOrigin(
 }
 
 // Catalogue client over StreamingCommunity's Inertia web pages. Metadata only:
-// playback stays with the pasted-link pipeline and its yt-dlp plugin.
+// playback resolves separately through Kit.
 const locale = "it";
 
 const maximumPageBytes = 2 * 1024 * 1024;
@@ -523,16 +521,17 @@ export async function streamingCommunityBrowse(
     const search = target.pathname.endsWith("/search")
       ? clean(target.searchParams.get("q"), 200)
       : query;
-    if (target.pathname.endsWith("/search") && !search) throw changed();
+    if (target.pathname.endsWith("/search") && !search)
+      throw new ProviderError("Enter a search term.", 400);
     const options = { servers: [origin], locale, cursor: request.cursor };
     const data = await runSource(
-      search
+      search && !request.url
         ? StreamingCommunity.search(search, options)
         : StreamingCommunity.list(target.href, options),
       signal,
       fetchPage,
     );
-    const genre = target.searchParams.get("g");
+    const genre = clean(target.searchParams.get("g"), 100);
     const result = {
       title: search ? search : genre ? `Genre: ${genre}` : "Catalogue",
       items: data.items.map((row) => sourceItem("streamingcommunity", row)),
@@ -699,4 +698,3 @@ export async function streamingCommunityList(
 }
 
 // Bundled into Core; the only directory this extraction can load.
-export const streamingCommunityPlugin = () => stageExtractor("streamingcommunity", extractor);

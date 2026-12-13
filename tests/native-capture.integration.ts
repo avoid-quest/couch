@@ -37,7 +37,7 @@ test(
     const f = await liveFixture();
     t.after(() => f.close());
     startHelpers(join(dirname(f.databasePath), "helpers"));
-    await Promise.allSettled([mediaHelper("ffmpeg"), mediaHelper("qjs"), mediaHelper("yt-dlp")]);
+    await Promise.allSettled([mediaHelper("ffmpeg")]);
     const host = await f.connect(-1);
     assert.equal(
       (

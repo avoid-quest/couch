@@ -10,6 +10,7 @@ import { Effect, Result } from "effect";
 import type { HttpClient } from "effect/http";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
+import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import {
   catalogueTransport,
@@ -22,11 +23,21 @@ import {
 
 // One public session for Core. Couch owns page and live-state expiry. Kit can
 // still reuse protocol state such as client IDs across requests.
-const sessions = new WeakMap<typeof fetch, SourceCacheShape>();
+// Kit scopes cached responses to the fetch function as well as the cache.
+const sessions = new WeakMap<
+  typeof fetch,
+  {
+    cache: SourceCacheShape;
+    fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+  }
+>();
 export function sourceSession(request: typeof fetch) {
   let session = sessions.get(request);
   if (!session) {
-    session = createSourceCache();
+    session = {
+      cache: createSourceCache(),
+      fetch: (input, init) => catalogueFetch(request, input, init),
+    };
     sessions.set(request, session);
   }
   return session;
@@ -51,7 +62,10 @@ export async function catalogueFetch(
   };
   let url = original;
   for (let hop = 0; ; hop++) {
-    const response = await request(url.href, options);
+    const response = await request(
+      hop === 0 && input instanceof Request ? input : url.href,
+      options,
+    );
     if (url.href === animeTracker && response.ok) {
       const text = await readProviderText(
         response,
@@ -59,9 +73,14 @@ export async function catalogueFetch(
         options.signal ?? AbortSignal.timeout(12000),
         new ProviderError("Invalid domain tracker response."),
       );
-      const data: unknown = JSON.parse(text);
+      let data: unknown;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new ProviderError("Invalid domain tracker response.");
+      }
       const entry = object(data) && object(data.animeunity) ? data.animeunity.full_url : undefined;
-      const next = typeof entry === "string" ? new URL(entry) : undefined;
+      const next = typeof entry === "string" ? URL.parse(entry) : undefined;
       if (
         !next ||
         next.href !== next.origin + "/" ||
@@ -79,8 +98,9 @@ export async function catalogueFetch(
       return response;
     }
     await response.body?.cancel();
-    const next = new URL(location, url);
+    const next = URL.parse(location, url);
     if (
+      !next ||
       hop >= 3 ||
       next.protocol !== "https:" ||
       next.port ||
@@ -91,7 +111,10 @@ export async function catalogueFetch(
       (next.href !== next.origin + "/" && next.pathname + next.search !== url.pathname + url.search)
     )
       throw new ProviderError("Invalid catalogue redirect.");
-    url = new URL(original.pathname + original.search, next.origin);
+    options.headers = {};
+    url = new URL(next.origin);
+    url.pathname = original.pathname;
+    url.search = original.search;
   }
 }
 
@@ -107,8 +130,7 @@ export async function runSource<A>(
       Effect.result,
     ),
     {
-      cache: sourceSession(request),
-      fetch: (input, init) => catalogueFetch(request, input, init),
+      ...sourceSession(request),
       signal,
     },
   );
@@ -137,8 +159,13 @@ export async function runSource<A>(
 // Persist the public page used by existing favorites, never a backend's local ID
 // (Twitch reuses these across resources) or an expiring media address.
 function pageUrl(provider: ProviderId, url: string) {
-  if (provider === "animeunity" || provider === "animesaturn") {
-    const page = provider === "animeunity" ? animeUnityPageUrl(url) : animeSaturnPageUrl(url);
+  if (provider === "animeunity" || provider === "animesaturn" || provider === "movies123") {
+    const page =
+      provider === "animeunity"
+        ? animeUnityPageUrl(url)
+        : provider === "movies123"
+          ? movies123PageUrl(url)
+          : animeSaturnPageUrl(url);
     if (!page) throw new ProviderError("Invalid episode page.");
     return page.href;
   }

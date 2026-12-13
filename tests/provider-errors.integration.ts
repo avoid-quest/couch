@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createProviders } from "../src/server/providers/index";
-import { createBandcampCatalog } from "../src/server/providers/bandcamp";
-import { ExtractionError, UnavailableError } from "../src/server/yt-dlp";
+
+import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import { providerJson } from "../src/server/providers/http";
 
 test("a safe extraction error survives the catalog", async () => {
   const message = "This isn't available in your region.";
-  const catalog = createBandcampCatalog(async () => {
+  const bandcamp = async () => {
     throw new ExtractionError(message);
-  });
+  };
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: { bandcamp: catalog.browse } as Parameters<typeof createProviders>[0]["browse"],
+    browse: { bandcamp } as Parameters<typeof createProviders>[0]["browse"],
   });
   try {
     const response = await providers.handle(
@@ -35,18 +35,13 @@ for (const error of [
 ]) {
   test("unknown exceptions and lookalikes stay generic; failures are retried", async () => {
     let calls = 0;
-    const catalog = createBandcampCatalog(async () => {
+    const bandcamp = async () => {
       if (++calls < 3) throw error;
-      return JSON.stringify({
-        title: "Recovered",
-        vcodec: "none",
-        acodec: "mp3",
-        url: "https://audio.example/track.mp3",
-      });
-    });
+      return { title: "Recovered", items: [] };
+    };
     const providers = createProviders({
       databasePath: ":memory:",
-      browse: { bandcamp: catalog.browse } as Parameters<typeof createProviders>[0]["browse"],
+      browse: { bandcamp } as Parameters<typeof createProviders>[0]["browse"],
     });
     const request = () =>
       new Request(

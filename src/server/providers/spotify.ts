@@ -68,7 +68,7 @@ export function createSpotifyCatalog(
     const item = sourceItem("spotify", value);
     const artists = label(value.creator?.name);
     item.subtitle = artists ? `${artists}, ${from}` : from;
-    return { item, artists };
+    return { item, artists, names: value.artists };
   }
 
   /** What open.spotify.com's search shows a logged-out visitor, in its order: the top result, songs, artists, albums, playlists. */
@@ -110,11 +110,7 @@ export function createSpotifyCatalog(
       const { item } = await spotifyTrack(link.url, signal);
       return { title: item.title, item, items: [item] };
     }
-    const list = await runSource(Spotify.get(link.url), signal, request).catch((error) => {
-      signal?.throwIfAborted();
-      if (error instanceof ProviderError && error.status === 502) throw changed();
-      throw error;
-    });
+    const list = await runSource(Spotify.get(link.url), signal, request);
     if (list.type !== "collection") throw changed();
     const { title, thumbnail, subtitle } = sourceItem("spotify", list);
     const items = (list.items ?? []).slice(0, 500).map((value, index) => {
@@ -142,11 +138,11 @@ export function createSpotifyCatalog(
   ): Promise<{ url: string; item: ProviderItem }> {
     const link = spotifyLink(url);
     if (link?.kind !== "track") throw new ProviderError("Choose a Spotify track.", 400);
-    const { item, artists } = await spotifyTrack(link.url, signal);
+    const { item, artists, names } = await spotifyTrack(link.url, signal);
     if (!item.duration) throw changed();
     const query = `${artists ?? ""} ${item.title}`.trim().slice(0, 200);
     const title = titleWords(item.title);
-    const credits = (artists?.split(", ") ?? []).map(searchWords);
+    const credits = (names ?? (artists ? [artists] : [])).map(searchWords);
     const off = (hit: ProviderItem) => Math.abs(hit.duration! - item.duration!);
     // Another version of the song (a cover, a remix, live…) only stands in when the track itself is that version; an
     // artist's name (the band Live) names no version.

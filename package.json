@@ -37,9 +37,9 @@
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run knip && bun run test"
   },
   "devDependencies": {
-    "@avoid.quest/audio": "0.1.1-beta.7",
+    "@avoid.quest/audio": "0.1.1-beta.10",
     "@avoid.quest/config": "0.1.0-beta.1",
-    "@avoid.quest/sources": "0.1.1-beta.17",
+    "@avoid.quest/sources": "0.1.1-beta.20",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@effect/tsgo": "0.74.2",
@@ -75,6 +75,7 @@
     "fast-xml-parser": "^5.11.2",
     "fflate": "^0.8.3",
     "hls.js": "^1.7.4",
+    "htmlparser2": "^12.0.0",
     "image-size": "^2.0.4",
     "input-otp": "^1.5.0",
     "knip": "^6.44.1",
@@ -95,7 +96,8 @@
     "undici": "^8.12.3",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^2.0.0",
-    "ws": "^8.22.0"
+    "ws": "^8.22.0",
+    "youtubei.js": "18.3.0"
   },
   "engines": {
     "bun": ">=1.4.4",
@@ -198,9 +200,7 @@
   "desktopName": "couch.desktop",
   "identifier": "quest.avoid.couch",
   "patchedDependencies": {
-    "electron-updater@6.8.11": "patches/electron-updater@6.8.11.patch",
-    "@avoid.quest/sources@0.1.1-beta.17": "patches/@avoid.quest%2Fsources@0.1.1-beta.17.patch",
-    "@avoid.quest/audio@0.1.1-beta.7": "patches/@avoid.quest%2Faudio@0.1.1-beta.7.patch"
+    "electron-updater@6.8.11": "patches/electron-updater@6.8.11.patch"
   },
   "productName": "Couch"
 }

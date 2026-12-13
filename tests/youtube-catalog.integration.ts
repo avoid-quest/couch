@@ -1,3 +1,5 @@
+import type { DirectPage } from "@avoid.quest/sources/youtube-direct";
+import type { Media, Collection } from "@avoid.quest/sources";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -24,21 +26,48 @@ const channel = "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A";
 const alias = "https://www.youtube.com/@nprmusic";
 const playlist = "https://www.youtube.com/playlist?list=PLabcdefghijk";
 const creator = { title: "NPR Music", url: channel };
-const video = (id = "abcdefghijk") => ({
+const channelItem: Collection = {
+  id: channel.split("/").at(-1)!,
+  url: channel,
+  title: creator.title,
+  kind: "channel",
+  type: "collection",
+  source: "youtube",
+};
+const video = (id = "abcdefghijk"): Media => ({
   id,
   title: `Video ${id}`,
   url: `https://www.youtube.com/watch?v=${id}`,
-  _type: "url",
+  source: "youtube",
+  kind: "video",
+  type: "media",
 });
-const rawPage = (entries: unknown[], extra = {}) => ({
-  _type: "playlist",
-  title: "Fixture playlist",
-  webpage_url: playlist,
-  playlist_count: entries.length,
-  entries,
-  ...extra,
-});
-const runner = (data: unknown) => async () => JSON.stringify(data);
+function playlistPage(
+  entries: Media[],
+  {
+    total = entries.length,
+    url = playlist,
+    offset = 0,
+  }: { total?: number | null; url?: string; offset?: number } = {},
+): DirectPage {
+  const title = "Fixture playlist";
+  return {
+    collection: {
+      id: "PLabcdefghijk",
+      kind: "playlist",
+      type: "collection",
+      source: "youtube",
+      url,
+      title,
+    },
+    total: total ?? undefined,
+    items: entries.map((item, index) => ({
+      ...item,
+      parent: { title, url, index: index + offset },
+    })),
+  };
+}
+const runner = (page: DirectPage) => async () => page;
 const post = (path: string, body: unknown) =>
   new Request(`http://localhost${path}`, {
     method: "POST",
@@ -73,19 +102,8 @@ function forLater(providers: ReturnType<typeof createProviders>) {
 }
 
 test("channel aliases and search share one new favorite and canonical section links", async () => {
-  const browse = createYouTubeBrowser(async (args) =>
-    JSON.stringify(
-      args.at(-1)?.includes("/results?")
-        ? rawPage([
-            {
-              url: channel,
-              title: channel.split("/").at(-1),
-              channel: creator.title,
-              channel_url: channel,
-            },
-          ])
-        : { title: "NPR Music", channel: "NPR Music", channel_url: channel, entries: [] },
-    ),
+  const browse = createYouTubeBrowser(async (source) =>
+    source.kind === "search" ? { items: [channelItem] } : { items: [], collection: channelItem },
   );
   const providers = catalog(browse);
   try {
@@ -126,17 +144,10 @@ test("channel aliases and search share one new favorite and canonical section li
 });
 
 test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
-  for (const raw of [
-    null,
-    "not JSON",
-    {},
-    { channel_url: alias },
-    { channel_url: `${channel}/videos` },
-    { channel_url: video().url },
-  ]) {
+  for (const unavailable of [true, false]) {
     const page = await createYouTubeBrowser(async () => {
-      if (raw === null) throw new Error("metadata unavailable");
-      return typeof raw === "string" ? raw : JSON.stringify(raw);
+      if (unavailable) throw new Error("metadata unavailable");
+      return { items: [] };
     })({ url: alias });
     assert.equal(page.item?.url, alias);
     assert.equal(page.item?.title, "@nprmusic");
@@ -236,9 +247,7 @@ test("legacy and newly saved ID titles use their known channel name without look
 
 for (const duplicate of [false, true]) {
   test(`alias migration preserves chosen metadata${duplicate ? " from an existing canonical bookmark" : ""}`, async () => {
-    const providers = catalog(
-      createYouTubeBrowser(runner({ channel: creator.title, channel_url: channel, entries: [] })),
-    );
+    const providers = catalog(createYouTubeBrowser(runner({ collection: channelItem, items: [] })));
     const saved: ProviderItem = {
       id: providerItemId("youtube", alias),
       provider: "youtube",
@@ -299,13 +308,12 @@ for (const duplicate of [false, true]) {
 
 test("channel videos inherit the verified creator through browse, Save and full-list Queue metadata", async () => {
   const url = `${alias}/videos`;
-  const run = runner(
-    rawPage([{ ...video(), channel: null, channel_url: null }], {
-      webpage_url: url,
-      channel: creator.title,
-      channel_url: channel,
-    }),
-  );
+  const run = runner({
+    collection: channelItem,
+    items: [
+      { ...video(), subtitle: creator.title, creator: { name: creator.title, url: channel } },
+    ],
+  });
   const providers = catalog(createYouTubeBrowser(run));
   const later = forLater(providers);
   try {
@@ -342,18 +350,20 @@ test("entry creators take precedence; playlist and search owners are never inher
   };
   const entries = [
     video(),
-    { ...video("bcdefghijkl"), channel: other.title, channel_url: other.url },
+    { ...video("bcdefghijkl"), creator: { name: other.title, url: other.url } },
   ];
-  for (const url of [playlist, `${alias}/videos`, `${alias}/playlists`]) {
+  for (const url of [playlist, `${alias}/videos`, `${alias}/playlists`, undefined]) {
     const run = runner(
-      rawPage(entries, { webpage_url: url, channel: creator.title, channel_url: channel }),
+      url === playlist
+        ? playlistPage(entries)
+        : { items: entries, collection: url ? channelItem : undefined },
     );
-    const page = await createYouTubeBrowser(run)({ url });
+    const page = await createYouTubeBrowser(run)(url ? { url } : { query: "music" });
     assert.deepEqual(
       page.items.map((item) => item.creator),
-      [url.endsWith("/videos") ? creator : undefined, other],
+      [undefined, other],
     );
-    if (!url.endsWith("/playlists")) {
+    if (url && !url.endsWith("/playlists")) {
       const loaded = await createYouTubePlaylistLoader(run)(url);
       assert.deepEqual(
         loaded.items.map((item) => item.creator),
@@ -361,33 +371,11 @@ test("entry creators take precedence; playlist and search owners are never inher
       );
     }
   }
-  const search = await createYouTubeBrowser(
-    runner(rawPage(entries, { channel: creator.title, channel_url: channel })),
-  )({ query: "music" });
-  assert.deepEqual(
-    search.items.map((item) => item.creator),
-    [undefined, other],
-  );
-  const unverified = runner(
-    rawPage([video()], {
-      webpage_url: `${alias}/videos`,
-      channel: creator.title,
-      channel_url: playlist,
-    }),
-  );
-  assert.equal(
-    (await createYouTubeBrowser(unverified)({ url: `${alias}/videos` })).items[0]?.creator,
-    undefined,
-  );
-  assert.equal(
-    (await createYouTubePlaylistLoader(unverified)(`${alias}/videos`)).items[0]?.creator,
-    undefined,
-  );
 });
 
 test("complete playlist contexts preserve duplicate positions and continuation uses the selected occurrence", async () => {
   const load = createYouTubePlaylistLoader(
-    runner(rawPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
+    runner(playlistPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
   );
   const page = await load(playlist);
   assert.deepEqual(
@@ -427,25 +415,25 @@ test("complete playlist contexts preserve duplicate positions and continuation u
 
 test("list validation still rejects incomplete, unavailable, empty and mismatched playlists", async () => {
   for (const [raw, error] of [
-    [rawPage([video()], { playlist_count: 2 }), /incomplete/],
-    [rawPage([video(), null]), /unavailable/],
-    [rawPage([video(), { ...video(), title: "[Private video]" }]), /unavailable/],
-    [rawPage([]), /empty/],
-    [rawPage([video()], { webpage_url: `${playlist}X` }), /different playlist/],
-    [rawPage([video()], { playlist_count: 501 }), /incomplete/],
+    [playlistPage([video()], { total: 2 }), /incomplete/],
+    [{ ...playlistPage([video()]), unavailable: true }, /unavailable/],
+
+    [playlistPage([]), /empty/],
+    [playlistPage([video()], { url: `${playlist}X` }), /different playlist/],
+    [playlistPage([video()], { total: 501 }), /incomplete/],
   ] as const)
     await assert.rejects(createYouTubePlaylistLoader(runner(raw))(playlist), error);
   const full = await createYouTubePlaylistLoader(
-    runner(rawPage(Array.from({ length: 500 }, () => video()))),
+    runner(playlistPage(Array.from({ length: 500 }, () => video()))),
   )(playlist);
   assert.equal(full.items.length, 500);
   assert.equal(full.items.at(-1)?.collection?.index, 499);
   // A longer playlist queues its first 500, and says how long it is.
   const long = await createYouTubePlaylistLoader(
     runner(
-      rawPage(
+      playlistPage(
         Array.from({ length: 501 }, () => video()),
-        { playlist_count: 4626 },
+        { total: 4626 },
       ),
     ),
   )(playlist);
@@ -453,9 +441,9 @@ test("list validation still rejects incomplete, unavailable, empty and mismatche
   assert.equal(long.count, 4626);
   assert.equal(
     (
-      await createYouTubePlaylistLoader(
-        runner(rawPage([video(), video()], { playlist_count: null })),
-      )(playlist)
+      await createYouTubePlaylistLoader(runner(playlistPage([video(), video()], { total: null })))(
+        playlist,
+      )
     ).items.length,
     2,
   );
@@ -464,7 +452,7 @@ test("list validation still rejects incomplete, unavailable, empty and mismatche
 for (const mode of ["append", "play"] as const) {
   test(`whole-playlist ${mode} retains manual precedence without repeating queued occurrences`, async () => {
     const page = await createYouTubePlaylistLoader(
-      runner(rawPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
+      runner(playlistPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
     )(playlist);
     const entries = page.items.map((item, index): QueueEntry => ({
       id: `entry-${index}`,
@@ -550,15 +538,13 @@ for (const mode of ["append", "play"] as const) {
 }
 
 test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
-  const run = async (args: string[]) => {
-    const offset = Number(args[args.indexOf("--playlist-items") + 1]!.split(":")[0]) - 1;
-    return JSON.stringify(
-      rawPage(
-        Array.from({ length: 25 }, (_, index) => video(String(offset + index).padStart(11, "a"))),
-        { playlist_count: 2425 },
-      ),
-    );
-  };
+  const run = async (_source: unknown, offset: number, limit: number) => ({
+    ...playlistPage(
+      Array.from({ length: limit }, (_, index) => video(String(offset + index).padStart(11, "a"))),
+      { total: 2425, offset },
+    ),
+    nextCursor: String(offset + limit),
+  });
   const providers = catalog(createYouTubeBrowser(run));
   const later = forLater(providers);
   try {

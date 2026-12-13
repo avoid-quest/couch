@@ -15,7 +15,7 @@ const webVtt = (content: string, srt: boolean) =>
 
 const key = randomBytes(32);
 const sign = (url: string) => createHmac("sha256", key).update(url).digest("base64url");
-// A source's own subtitles (yt-dlp's) come through Core, which signs their address: a <track> reads only its page's origin.
+// A source's own subtitles come through Core, which signs their address: a <track> reads only its page's origin.
 export const sourceSubtitle = (url: string) =>
   `/api/subtitles/${sign(url)}.vtt?${new URLSearchParams({ url })}`;
 

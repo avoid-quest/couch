@@ -119,7 +119,7 @@ import {
 } from "../shared/playback-policy";
 import { logPlaybackError, safePlaybackError } from "./playback-log";
 import { reportPlaybackFailure } from "./sentry";
-import { UnavailableError } from "./yt-dlp";
+import { UnavailableError } from "./media-errors";
 import type { DisplayAction, DisplayState } from "../shared/display";
 import type { CompressorSettings } from "../shared/compressor";
 

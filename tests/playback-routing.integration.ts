@@ -19,10 +19,7 @@ async function webFixture(t: TestContext) {
   const executables = nodeExecutables(directory);
   const previousPath = process.env.PATH,
     spawn = cp.spawn;
-  for (const [name, version] of [
-    ["yt-dlp", "2026.10.21"],
-    ["qjs", "0.17.0"],
-  ]) {
+  for (const [name, version] of [["yt-dlp", "2026.10.21"]]) {
     writeFileSync(
       join(directory, executableName(name!)),
       `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
@@ -82,7 +79,7 @@ process.stdin.resume();
     { mode: 0o755 },
   );
   startHelpers(join(directory, "helpers"));
-  await Promise.all([helper("ffmpeg"), helper("qjs"), helper("yt-dlp")]);
+  await Promise.all([helper("ffmpeg"), helper("yt-dlp")]);
   return {
     ...f,
     selections,
@@ -124,7 +121,7 @@ test("a broadcast saved while live seeks on two speakers after it becomes a reco
       {
         id: "broadcast",
         title: "Broadcast",
-        source: "web:https://www.youtube.com/watch?v=fixture",
+        source: "web:https://media.invalid/watch?v=fixture",
         endless: true,
       },
     ]);
@@ -329,7 +326,7 @@ test(
         entry: {
           id: "programme",
           title: "Separate tracks",
-          source: "web:https://www.youtube.com/watch?v=fixture",
+          source: "web:https://media.invalid/watch?v=fixture",
         },
         playNow: true,
       });
@@ -392,7 +389,7 @@ for (const restored of ["sound", "picture"] as const)
           entry: {
             id: "programme",
             title: "Separate tracks",
-            source: "web:https://www.youtube.com/watch?v=fixture",
+            source: "web:https://media.invalid/watch?v=fixture",
           },
           playNow: true,
         });

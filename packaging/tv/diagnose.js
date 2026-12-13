@@ -115,7 +115,7 @@ async function helpers(directory) {
   const status = await jsonFile(`${directory}/status.json`);
   if (status.schema !== 1) throw new Error("Unknown helper status format.");
   const hold = await jsonFile(`${directory}/hold.json`).catch(() => null);
-  const names = ["yt-dlp", "qjs", "ffmpeg", "mpv"];
+  const names = ["yt-dlp", "ffmpeg", "mpv"];
   const selected = Object.fromEntries(names.filter(name => status.selected?.[name]).map(name => {
     const helper = status.selected[name];
     return [name, { origin: ["system", "managed"].includes(helper.origin) ? helper.origin : null, version: redact(helper.version ?? "", 80) || null, sha256: word(helper.sha256, /^[\da-f]{64}$/), verifiedAt: time(helper.verifiedAt), latest: word(helper.latest), held: helper.held === true }];

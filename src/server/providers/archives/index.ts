@@ -137,7 +137,7 @@ export async function archiveEpisode(url: string, signal: AbortSignal): Promise<
 }
 
 /**
- * What plays an episode page: the station's own file, else its SoundCloud or Mixcloud copy, which yt-dlp then
+ * What plays an episode page: the station's own file, else its SoundCloud or Mixcloud copy, which Kit then
  * opens. The queue keeps the station's page.
  */
 export async function resolveArchiveLink(

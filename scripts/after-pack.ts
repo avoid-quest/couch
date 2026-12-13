@@ -3,7 +3,6 @@ import { Arch, type AfterPackContext } from "electron-builder";
 import { buildAirPlay } from "./build-airplay.ts";
 import { buildRelay } from "./build-relay.ts";
 import { buildLiveAudio } from "./build-live-audio.ts";
-import { buildQuickJS } from "./build-quickjs.ts";
 
 // afterPack runs before signing, and once for each platform/architecture.
 export default async function afterPack(context: AfterPackContext) {
@@ -15,5 +14,4 @@ export default async function afterPack(context: AfterPackContext) {
     Arch[context.arch],
     join(resources, "live-audio"),
   );
-  await buildQuickJS(context.electronPlatformName, Arch[context.arch], join(resources, "quickjs"));
 }

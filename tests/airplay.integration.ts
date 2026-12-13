@@ -173,7 +173,7 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
     process.env.PATH = `${dirname(process.env.COUCH_TEST_FFMPEG)}${delimiter}${previousPath ?? ""}`;
   // Keep helper status and downloads in this run's directory, not the working directory.
   startHelpers(join(directory, "helpers"));
-  await Promise.allSettled([helper("ffmpeg"), helper("qjs"), helper("yt-dlp")]);
+  await Promise.allSettled([helper("ffmpeg")]);
   process.env.COUCH_TEST_UXPLAY_CONTROL = control;
   const fakes: Fake[] = [];
   const server = createServer((socket: NetSocket) => {

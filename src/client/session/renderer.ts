@@ -1,3 +1,4 @@
+import { isHlsUrl } from "@avoid.quest/audio/playback";
 import type Hls from "hls.js";
 import type Mpegts from "mpegts.js";
 import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";
@@ -269,7 +270,7 @@ const unavailable = "This media couldn't load. The source may be unavailable or 
 const sourceFailed = () => fail(video.error?.message || unavailable);
 // Pass-through says whether a source is HLS; without it, the path does.
 const isPlaylist = (command: NonNullable<typeof loading>) =>
-  !!command.hls || /\.m3u8$/i.test(new URL(command.source, location.href).pathname);
+  !!command.hls || isHlsUrl(command.source);
 // A capture's element has no programme time to show.
 setLocalMedia(() => (playbackId && !mediaStream ? { playbackId, media: video } : null));
 // The timeline's loaded segment, only for media that seeks: not a capture, raw MPEG-TS or a live stream.
@@ -760,7 +761,7 @@ export function play(command: PlaybackCommand) {
           ? {
               source: command.audioSource,
               audioSource: undefined,
-              hls: /\.m3u8(?:\?|$)/i.test(command.audioSource),
+              hls: isHlsUrl(command.audioSource),
               mpegts: false,
             }
           : {}),

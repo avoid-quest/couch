@@ -6,7 +6,7 @@ import {
   parseHlsImages,
 } from "../src/server/hls-preview";
 import { createPreviewResolver, vttPreview } from "../src/server/preview-manifest";
-import { parseMedia } from "../src/server/web-media";
+import { parseMedia } from "../src/server/other-sites";
 import { previewAt } from "../src/shared/playback-preview";
 
 const base = "https://media.example/path/master.m3u8";
@@ -103,7 +103,7 @@ test("web HLS uses the selected manifest and media without extraction work, behi
   };
   expect(parseMedia(info, "").preview).toEqual(hlsPreview(base, undefined, { url: info.url }));
   expect(
-    parseMedia({ ...info, couch_preview_vtt: "https://images.example/track.vtt" }, "").preview,
+    parseMedia({ ...info, thumbnails: [{ url: "https://images.example/track.vtt" }] }, "").preview,
   ).toEqual(vttPreview("https://images.example/track.vtt"));
   expect(parseMedia({ ...info, is_live: true }, "").preview).toBeUndefined();
 });

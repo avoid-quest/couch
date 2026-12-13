@@ -61,7 +61,7 @@ const fixture = (body: string | ((call: Call) => string | Response), calls: Call
     assert.equal(init?.credentials, "omit");
     assert.equal(
       init?.redirect,
-      call.url.startsWith(transport) && init?.method !== "POST" ? "manual" : "error",
+      new URL(call.url).origin === transport && init?.method !== "POST" ? "manual" : "error",
     );
     const result = typeof body === "function" ? body(call) : body;
     return result instanceof Response ? result : new Response(result);
@@ -111,18 +111,19 @@ test("AnimeUnity uses its moved origin for browsing and legacy saved episode pla
     undefined,
     playback(playerHtml, manifest, calls),
   );
-  assert.deepEqual(
-    calls.slice(0, 6).map((call) => call.url),
-    [
-      `${transport}/archive?page=1`,
-      `${transport}/archivio`,
-      `${transport}/archive?query=naruto&page=1`,
-      `${transport}/archivio?title=naruto`,
-      "https://www.animeunity.to/anime/12-one-piece",
-      "https://www.animeunity.to/anime/12-one-piece/5987",
-    ],
-  );
-  assert.equal(new Headers(calls[6]!.init!.headers).get("Referer"), "https://www.animeunity.to/");
+  for (const path of [
+    "/archivio",
+    "/archivio?title=naruto",
+    "/anime/12-one-piece",
+    "/anime/12-one-piece/5987",
+  ])
+    assert.ok(
+      calls.some((call) => call.url === transport + path),
+      path,
+    );
+  const player = calls.find((call) => call.url === embed);
+  assert.ok(player);
+  assert.equal(new Headers(player.init?.headers).get("Referer"), transport + "/");
 });
 
 test("catalogue and search read only public collection metadata", async () => {
@@ -164,7 +165,7 @@ test("a domain redirect heals browsing, search pagination and saved title reques
         assert.equal(new Headers(call.init?.headers).get("referer"), `${moved}/`);
       return new Response(call.url.includes("/embed/") ? playerHtml : manifest);
     }
-    if (call.url.startsWith(transport))
+    if (new URL(call.url).origin === transport)
       return new Response(null, { status: 302, headers: { Location: moved } });
     assert.ok(call.url.startsWith(moved));
     if (call.init?.method === "POST") {
@@ -196,20 +197,14 @@ test("a domain redirect heals browsing, search pagination and saved title reques
     (await resolveAnimeUnityLink(episode, undefined, request)).metadata.title,
     "One Piece — Episode 1",
   );
-  assert.ok(
-    calls
-      .filter((call) => call.init?.method === "POST")
-      .every((call) => new URL(call.url).origin === moved),
-  );
   assert.deepEqual(
-    calls.slice(0, 4).map((call) => [call.url, call.init?.redirect]),
-    [
-      [`${transport}/archive?page=1`, "manual"],
-      [`${moved}/archive?page=1`, "manual"],
-      [`${transport}/archivio`, "manual"],
-      [`${moved}/archivio`, "manual"],
-    ],
+    calls.filter((call) => call.init?.method === "POST").map((call) => new URL(call.url).origin),
+    [moved],
   );
+  for (const origin of [transport, moved]) {
+    const catalogue = calls.find((call) => call.url === origin + "/archivio");
+    assert.equal(catalogue?.init?.redirect, "manual");
+  }
   assert.equal(
     calls.some((call) => call.url === tracker),
     false,
@@ -219,7 +214,7 @@ test("a domain redirect heals browsing, search pagination and saved title reques
 test("a dead origin recovers from the tracker's AnimeUnity entry only after validating the catalogue", async () => {
   const calls: Call[] = [];
   const request = recoveryFixture((call) => {
-    if (call.url.startsWith(transport)) throw new TypeError("getaddrinfo ENOTFOUND");
+    if (new URL(call.url).origin === transport) throw new TypeError("getaddrinfo ENOTFOUND");
     if (call.url === tracker)
       return new Response(JSON.stringify({ animeunity: { full_url: `${moved}/` } }));
     assert.equal(new URL(call.url).origin, moved);
@@ -242,7 +237,7 @@ test("invalid redirects and tracker addresses are never fetched", async () => {
     "https://animeunity.test/?token=private",
   ]) {
     const request = recoveryFixture((call) => {
-      if (call.url.startsWith(transport))
+      if (new URL(call.url).origin === transport)
         return new Response(null, { status: 302, headers: { Location: candidate } });
       assert.equal(call.url, tracker);
       return new Response(JSON.stringify({ animeunity: { full_url: candidate } }));
@@ -323,6 +318,19 @@ test("queue lists collect bounded ranges and never silently truncate a long anim
   );
   assert.equal(page.items.length, 122);
   assert.equal(page.items.at(-1)?.collection?.index, 121);
+  await assert.rejects(
+    () =>
+      loadAnimeUnityList(
+        anime,
+        undefined,
+        fixture((call) =>
+          call.url.includes("/info_api/")
+            ? JSON.stringify({ episodes_count: 122, episodes: [ep(121)] })
+            : titleHtml(rows, 122),
+        ),
+      ),
+    /changed/,
+  );
   const calls: Call[] = [];
   await assert.rejects(
     () => loadAnimeUnityList(anime, undefined, fixture(titleHtml(rows, 1180), calls)),
@@ -412,8 +420,13 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
   const media = await resolveAnimeUnityLink(
     episode,
     undefined,
-    playback(playerHtml, manifest, calls),
+    playback(
+      playerHtml + '<script>window.thumbnailsUrl = "/preview.vtt";</script>',
+      manifest,
+      calls,
+    ),
   );
+  assert.deepEqual(media.preview, { kind: "vtt", url: "https://vixcloud.cc/preview.vtt" });
   const url = new URL(media.url);
   assert.equal(url.pathname, "/playlist/304645");
   assert.equal(url.searchParams.get("token"), "aff47512f4e237ec21d794b0d15b03c7");
@@ -431,7 +444,7 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
 test("playback follows the Vixcloud domain published by AnimeUnity and pins the playlist to it", async () => {
   for (const host of ["vixcloud.co", "vixcloud.test"]) {
     const request = fixture((call) =>
-      call.url.startsWith(transport)
+      new URL(call.url).origin === transport
         ? titleHtml().replaceAll("vixcloud.cc", host)
         : call.url.includes("/embed/")
           ? playerHtml.replaceAll("vixcloud.cc", host)

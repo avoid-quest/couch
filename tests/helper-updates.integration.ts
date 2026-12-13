@@ -7,7 +7,14 @@ import { dirname, join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { createHelperUpdates } from "../src/server/helper-updates";
 import { readHelperStatus, writeJson } from "../src/server/helper-status";
-import { checkHelper, helper, startHelpers, useHelper, type Helper } from "../src/server/helpers";
+import {
+  checkHelper,
+  helper,
+  helpersToUpdate,
+  startHelpers,
+  useHelper,
+  type Helper,
+} from "../src/server/helpers";
 
 // Real executable probes and checksum-verified fixture downloads in a private PATH
 // and helper directory. Only release servers are mocked; no installed data is used.
@@ -22,7 +29,6 @@ function fixture(t: TestContext) {
     PATH: process.env.PATH,
     COUCH_DATA_DIR: process.env.COUCH_DATA_DIR,
     SSL_CERT_FILE: process.env.SSL_CERT_FILE,
-    COUCH_QJS_PATH: process.env.COUCH_QJS_PATH,
   };
   const timers: ReturnType<typeof setInterval>[] = [],
     interval = globalThis.setInterval;
@@ -55,7 +61,6 @@ function fixture(t: TestContext) {
   const cached = (name: Helper, version: string, output = version) =>
     executable(join(helpers, name, version, name), output);
   system("yt-dlp", "2026.08.01");
-  system("qjs", "0.12.0");
   system("ffmpeg", "ffmpeg version 7.0");
 
   const releases = new Map<Helper, { version: string; data: Uint8Array; sha256: string }>();
@@ -63,7 +68,7 @@ function fixture(t: TestContext) {
   const release = (name: Helper, version: string, failure?: "checksum" | "run") => {
     const output = name === "ffmpeg" ? `ffmpeg version ${version}` : version.replace(/^v/, "");
     const binary = strToU8(failure === "run" ? "#!/bin/sh\nexit 1\n" : program(output));
-    const data = name === "qjs" ? binary : zipSync({ [name]: binary });
+    const data = zipSync({ [name]: binary });
     releases.set(name, {
       version,
       data,
@@ -75,11 +80,7 @@ function fixture(t: TestContext) {
   t.mock.method(globalThis, "fetch", async (url: string) => {
     state.requests.push(url);
     if (state.offline) throw new Error("Network unavailable");
-    const name: Helper = url.includes("ffmpeg")
-      ? "ffmpeg"
-      : url.includes("quickjs")
-        ? "qjs"
-        : "yt-dlp";
+    const name: Helper = url.includes("ffmpeg") ? "ffmpeg" : "yt-dlp";
     const build = releases.get(name);
     assert.ok(build, `Unexpected release request: ${url}`);
     if (url.endsWith(".sha256")) return new Response(build.sha256);
@@ -94,12 +95,9 @@ function fixture(t: TestContext) {
     if (url.endsWith("/releases/latest"))
       return Response.json({
         tag_name: build.version,
-        assets: (name === "qjs"
-          ? ["qjs-linux-x86_64", "qjs-linux-aarch64"]
-          : ["yt-dlp_linux.zip", "yt-dlp_linux_aarch64.zip"]
-        ).map((asset) => ({
+        assets: ["yt-dlp_linux.zip", "yt-dlp_linux_aarch64.zip"].map((asset) => ({
           name: asset,
-          browser_download_url: `https://github.com/${name === "qjs" ? "quickjs-ng/quickjs" : "yt-dlp/yt-dlp"}/releases/download/${build.version}/${asset}`,
+          browser_download_url: `https://github.com/yt-dlp/yt-dlp/releases/download/${build.version}/${asset}`,
           digest: `sha256:${build.sha256}`,
         })),
       });
@@ -108,7 +106,7 @@ function fixture(t: TestContext) {
   });
   const start = async () => {
     startHelpers(helpers);
-    await Promise.all((["yt-dlp", "qjs", "ffmpeg"] as const).map((name) => helper(name)));
+    await Promise.all((["yt-dlp", "ffmpeg"] as const).map((name) => helper(name)));
     state.requests = [];
   };
   const check = async () => {
@@ -118,57 +116,6 @@ function fixture(t: TestContext) {
   };
   return { directory, bin, helpers, updates, system, cached, release, state, start, check };
 }
-
-test(
-  "bundled QuickJS works on first use and manual checks never replace it with a newer download",
-  options,
-  async (t) => {
-    const f = fixture(t);
-    rmSync(join(f.bin, "qjs"));
-    const bundled = join(f.directory, "bundled-qjs");
-    writeFileSync(bundled, program("0.17.0"), { mode: 0o755 });
-    process.env.COUCH_QJS_PATH = bundled;
-    f.cached("qjs", "v0.99.0", "0.99.0");
-    f.release("qjs", "v0.99.1");
-    await f.start();
-    assert.equal(
-      await helper("qjs"),
-      bundled,
-      "the app bundle takes precedence over the old download cache",
-    );
-    assert.equal((await readHelperStatus(f.helpers)).selected.qjs?.origin, "bundled");
-    rmSync(join(f.helpers, "qjs"), { recursive: true, force: true });
-    assert.equal(
-      await checkHelper("qjs"),
-      bundled,
-      "clearing the download cache leaves the bundled runtime usable",
-    );
-    assert.deepEqual(
-      (await f.check()).find((item) => item.name === "qjs"),
-      { name: "qjs", version: "0.17.0", origin: "bundled", status: "compatible", error: null },
-    );
-    assert.ok(
-      f.state.requests.every((url) => !url.includes("quickjs")),
-      "the bundle is updated with Couch, never from the incompatible upstream binary feed",
-    );
-  },
-);
-
-test(
-  "a missing bundled QuickJS reports a repair instead of silently downloading an incompatible runtime",
-  options,
-  async (t) => {
-    const f = fixture(t);
-    await f.start();
-    rmSync(join(f.bin, "qjs"));
-    process.env.COUCH_QJS_PATH = join(f.directory, "missing-qjs");
-    f.release("qjs", "v0.99.1");
-    const item = (await f.check()).find((item) => item.name === "qjs");
-    assert.equal(item?.status, "error");
-    assert.match(item?.error ?? "", /Reinstall Couch/);
-    assert.ok(f.state.requests.every((url) => !url.includes("quickjs")));
-  },
-);
 
 test(
   "reads are passive, and checks without Core helper setup cannot write to an implicit directory",
@@ -182,7 +129,7 @@ test(
     const result = await f.updates.read();
     assert.equal(result.status, "done");
     assert.ok(result.checkedAt);
-    assert.equal(result.items.length, 3);
+    assert.equal(result.items.length, 1);
     for (const item of result.items) {
       assert.equal(item.status, "error");
       assert.match(item.error!, /have not been started/);
@@ -190,6 +137,21 @@ test(
     }
     assert.deepEqual(f.state.requests, []);
     assert.equal(existsSync(f.helpers), false);
+  },
+);
+
+test(
+  "a failed first use of an optional helper stays out of scheduled updates",
+  options,
+  async (t) => {
+    const f = fixture(t);
+    rmSync(join(f.bin, "yt-dlp"));
+    f.state.offline = true;
+    startHelpers(f.helpers);
+    await helper("ffmpeg");
+    await assert.rejects(helper("yt-dlp"), /couldn't download yt-dlp/);
+    assert.equal(f.state.requests.length, 1);
+    assert.deepEqual(await helpersToUpdate(f.helpers), ["ffmpeg"]);
   },
 );
 
@@ -223,36 +185,29 @@ test(
 );
 
 test(
-  "only manual checks refresh compatible managed QuickJS and FFmpeg, retaining copies in use",
+  "only manual checks refresh compatible managed FFmpeg, retaining copies in use",
   options,
   async (t) => {
     const f = fixture(t);
-    rmSync(join(f.bin, "qjs"));
     rmSync(join(f.bin, "ffmpeg"));
-    const older = f.cached("qjs", "v0.12.0", "0.12.0");
-    f.cached("ffmpeg", "7.0", "ffmpeg version 7.0");
-    f.release("qjs", "v0.13.0");
+    const older = f.cached("ffmpeg", "7.0", "ffmpeg version 7.0");
     f.release("ffmpeg", "8.0");
     await f.start();
-    await checkHelper("qjs");
     await checkHelper("ffmpeg");
     assert.deepEqual(f.state.requests, [], "startup and daily selection only check compatibility");
-    const using = await useHelper("qjs");
+    const using = await useHelper("ffmpeg");
     t.after(using.release);
     const items = await f.check();
     assert.deepEqual(
       items.slice(1).map((item) => [item.version, item.status, item.origin]),
-      [
-        ["v0.13.0", "updated", "managed"],
-        ["8.0", "updated", "managed"],
-      ],
+      [["8.0", "updated", "managed"]],
     );
     assert.ok(existsSync(older), "an update keeps the executable a running extraction uses");
-    assert.ok((await readHelperStatus(f.helpers)).selected.qjs?.sha256);
+    assert.ok((await readHelperStatus(f.helpers)).selected.ffmpeg?.sha256);
     using.release();
     assert.deepEqual(
       (await f.check()).slice(1).map((item) => item.status),
-      ["current", "current"],
+      ["current"],
     );
     assert.equal(existsSync(older), false, "a later check prunes the released copy");
   },
@@ -313,14 +268,14 @@ test(
 
 test("newer managed copies are not downgraded to the offered release", options, async (t) => {
   const f = fixture(t);
-  rmSync(join(f.bin, "qjs"));
-  f.cached("qjs", "v0.14.0", "0.14.0");
-  f.release("qjs", "v0.13.0");
+  rmSync(join(f.bin, "ffmpeg"));
+  f.cached("ffmpeg", "9.0", "ffmpeg version 9.0");
+  f.release("ffmpeg", "8.0");
   await f.start();
   const items = await f.check();
   assert.deepEqual(
-    items.find((item) => item.name === "qjs"),
-    { name: "qjs", version: "v0.14.0", origin: "managed", status: "current", error: null },
+    items.find((item) => item.name === "ffmpeg"),
+    { name: "ffmpeg", version: "9.0", origin: "managed", status: "current", error: null },
   );
   assert.equal(
     f.state.requests.some((url) => url.includes("/download/")),

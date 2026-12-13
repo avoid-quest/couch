@@ -1,3 +1,4 @@
+import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { publicFetch } from "../public-network";
@@ -126,3 +127,26 @@ export async function providerJsonResponse(
     throw new ProviderError("The provider returned invalid data.");
   }
 }
+
+// Only text and attributes from the site's public catalogue are read. Scripts,
+// event handlers and page markup never enter Couch's UI.
+function htmlText(value: string): string {
+  if (!/[<&]/.test(value)) return value;
+  let text = "",
+    hidden = false;
+  new Parser({
+    onopentag(name) {
+      hidden = name === "script" || name === "style";
+    },
+    onclosetag() {
+      hidden = false;
+    },
+    ontext(part) {
+      if (!hidden) text += part;
+    },
+  }).end(value);
+  return text;
+}
+
+export const htmlLabel = (value: unknown, maximum = 200) =>
+  label(typeof value === "string" ? htmlText(value) : value, maximum);

@@ -14,7 +14,8 @@ const reportFrames = sampleRate / 10;
 registerProcessor(
   "couch-live",
   class extends AudioWorkletProcessor {
-    private timeline = createLiveTimeline(sampleRate);
+    // Allow Core's 30 s send window plus the 5 s listener delay, in 5 ms chunks.
+    private timeline = createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
     private epoch = 0;
     private next = currentFrame;
     private reported = currentFrame;

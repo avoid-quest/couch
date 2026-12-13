@@ -1,3 +1,4 @@
+import { createSilentWavBlob } from "@avoid.quest/audio/playback";
 import { useContext, useEffect, useEffectEvent } from "react";
 import type { Action } from "../../shared/protocol";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
@@ -25,29 +26,6 @@ const actions = [
 // sends it the media keys, only while one of its media elements holds sound. Synced sound and Live play through Web
 // Audio, which leaves Now Playing as soon as it pauses, and a device that only controls plays nothing, so a silent
 // element holds the page's place and follows Play and Pause.
-const silentWav = () => {
-  // 16-bit mono at 8 kHz for 10 s: Chromium takes a sound of 5 s or less as a short effect, not as media.
-  const rate = 8000,
-    bytes = rate * 2 * 10;
-  const view = new DataView(new ArrayBuffer(44 + bytes));
-  const text = (at: number, value: string) => {
-    for (let index = 0; index < value.length; index++)
-      view.setUint8(at + index, value.charCodeAt(index));
-  };
-  text(0, "RIFF");
-  view.setUint32(4, 36 + bytes, true);
-  text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  text(36, "data");
-  view.setUint32(40, bytes, true);
-  return URL.createObjectURL(new Blob([view.buffer], { type: "audio/wav" }));
-};
 let silence: HTMLAudioElement | undefined;
 let silentSource: string | undefined;
 const holdNowPlaying = (hold: "playing" | "paused" | null) => {
@@ -64,7 +42,7 @@ const holdNowPlaying = (hold: "playing" | "paused" | null) => {
   // At volume 0, unmuted, Chromium still counts the element as media for Now Playing but opens no audio stream, so
   // the computer can still sleep while a controller window holds it.
   silence ??= Object.assign(new Audio(), { loop: true, volume: 0 });
-  silence.src ||= silentSource ??= silentWav();
+  silence.src ||= silentSource ??= URL.createObjectURL(createSilentWavBlob());
   if (hold === "playing") void silence.play().catch(() => {});
   else silence.pause();
 };

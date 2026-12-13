@@ -11,7 +11,7 @@ test("a channel list keeps playable channels and counts those needing headers or
     "https://example.com/two.m3u8",
     '#EXTINF:-1 tvg-id="one",One again',
     "https://example.com/one-again.m3u8",
-    '#EXTINF:-1 tvg-id="three",Three',
+    '#EXTINF:-1 tvg-id="three" tvg-name="News, TV",',
     "relative/three.m3u8",
   ].join("\n");
   const { channels, skipped } = parseGuideChannels(list, "source", "https://example.com/list.m3u");
@@ -19,6 +19,7 @@ test("a channel list keeps playable channels and counts those needing headers or
     ["one", "https://example.com/one.m3u8"],
     ["three", "https://example.com/relative/three.m3u8"],
   ]);
+  expect(channels[1]?.name).toBe("News, TV");
   expect(skipped).toEqual({ headers: 1, duplicates: 1 });
 });
 

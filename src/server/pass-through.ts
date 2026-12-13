@@ -85,7 +85,7 @@ const linkExpiry = (url: string) => {
   ].find((value) => !!value && /^\d{9,11}$/.test(value));
   return named ? Number(named) * 1000 : undefined;
 };
-// Core renews this long before a link's expiry: a yt-dlp run takes seconds, and a hung one gives
+// Core renews this long before a link's expiry: resolving a page takes seconds, and a hung one gives
 // up after 30 s (the resolution's own timeout), so a second try still fits before the link fails.
 const renewAhead = 60_000;
 // The masters' variants and renditions, each with what identifies it across two resolutions of
@@ -409,7 +409,7 @@ export function createPassThrough(
   // to expiry, is the last, except an endless stream's segment: the stream's next playlist read
   // names new ones. Until one of its segments answers, a segment its playlists named before that
   // renewal is passed on refused, and one they named since spends it: a fresh resolution didn't
-  // cure that refusal. One that fails (yt-dlp, the network) may be tried once more.
+  // cure that refusal. One that fails (the provider or network) may be tried once more.
   const renew = (relay: Relay, trigger: string, segment = false): Promise<boolean> => {
     const renewal = relay.renewal;
     if (!renewal || renewal.spent) return Promise.resolve(false);
@@ -827,7 +827,7 @@ export function createPassThrough(
         (relay.refused = status >= 400 && status <= 599 && status !== 416 ? status : undefined);
       const playlistResponse = async (text: string, base: string) => {
         // YouTube refreshes child signatures on each master request. Build one
-        // standard HLS variant from the exact pair yt-dlp checked, retaining
+        // standard HLS variant from the exact pair Core selected, retaining
         // its quality and language without comparing fresh signed URLs.
         const selection = url === relay.source ? relay.hlsSelection : undefined;
         if (selection)

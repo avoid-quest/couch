@@ -91,7 +91,6 @@ for (const scenario of scenarios)
       writeFileSync(path, broken ? "#!/bin/sh\nexit 1\n" : program(version), { mode: 0o755 });
     };
     executable(join(bin, "yt-dlp"), "2026.10.21");
-    executable(join(bin, "qjs"), "0.17.0");
     executable(join(bin, "ffmpeg"), "ffmpeg version 9.0.2");
     if (scenario.system)
       executable(join(bin, "mpv"), scenario.system, scenario.system === "broken");
@@ -142,7 +141,7 @@ for (const scenario of scenarios)
     });
 
     startHelpers(helpers);
-    await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+    await helper("ffmpeg");
     assert.equal(
       (await readHelperStatus(helpers)).selected.mpv,
       undefined,
@@ -158,8 +157,8 @@ for (const scenario of scenarios)
       assert.deepEqual(requests, []);
       if (scenario.brokenCache) assert.equal(existsSync(cached), false);
       assert.equal(
-        await helper("qjs"),
-        join(bin, "qjs"),
+        await helper("ffmpeg"),
+        join(bin, "ffmpeg"),
         "ordinary media helpers remain available",
       );
     } else {

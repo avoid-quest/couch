@@ -12,11 +12,7 @@ async function fixture(t: TestContext) {
     directory = dirname(f.executable);
   const failure = join(directory, "fail-picture"),
     runs = join(directory, "picture-runs.jsonl");
-  writeFileSync(
-    join(directory, executableName("qjs")),
-    `#!${process.execPath}\nconsole.log('0.17.0');\n`,
-    { mode: 0o755 },
-  );
+
   writeFileSync(
     join(directory, executableName("yt-dlp")),
     `#!${process.execPath}
@@ -35,7 +31,7 @@ console.log(JSON.stringify({id:'fixture',title:'Programme',duration:60,formats:[
     { mode: 0o755 },
   );
   startHelpers(join(directory, "helpers"));
-  await Promise.all([helper("yt-dlp"), helper("qjs"), helper("ffmpeg")]);
+  await Promise.all([helper("yt-dlp"), helper("ffmpeg")]);
   t.after(async () => {
     assert.deepEqual(
       await f.close(),
@@ -50,7 +46,7 @@ console.log(JSON.stringify({id:'fixture',title:'Programme',duration:60,formats:[
       await f.receiver.command({
         type: "enqueueWeb",
         entryId: "programme",
-        url: "https://www.youtube.com/watch?v=abcdefghijk",
+        url: "https://media.invalid/watch?v=abcdefghijk",
         playNow: true,
       })
     ).ok,

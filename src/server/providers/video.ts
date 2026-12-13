@@ -4,7 +4,7 @@ import { Movies123 } from "@avoid.quest/sources/movies123";
 import type { BrowseRequest, ProviderPage } from "../../shared/providers";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { animeUnitySiteOrigin, animeUnityPageUrl } from "../../shared/animeunity";
-import { movies123PageUrl } from "../../shared/movies123";
+import { movies123PageUrl, movies123SiteOrigin } from "../../shared/movies123";
 import { ProviderError, catalogueTransport } from "./http";
 import { animeTracker, runSource, sourceItem, sourcePage } from "./source";
 
@@ -16,7 +16,12 @@ const videoSites = {
     options: { servers: [animeUnitySiteOrigin], trackers: [animeTracker] },
   },
   animesaturn: { source: AnimeSaturn, page: animeSaturnPageUrl, chunk: 50, options: {} },
-  movies123: { source: Movies123, page: movies123PageUrl, chunk: 0, options: {} },
+  movies123: {
+    source: Movies123,
+    page: movies123PageUrl,
+    chunk: 0,
+    options: { servers: [movies123SiteOrigin] },
+  },
 };
 export type VideoSite = keyof typeof videoSites;
 

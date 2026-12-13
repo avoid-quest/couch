@@ -9,7 +9,7 @@ import {
 } from "../src/server/providers/archives";
 import { browseMixcloud } from "../src/server/providers/mixcloud";
 import { catalogueTransport } from "../src/server/providers/http";
-import { slugPattern, wholeList } from "../src/server/providers/archives/station";
+import { label, slugPattern, wholeList } from "../src/server/providers/archives/station";
 import { createContinuationResolver } from "../src/server/continuation";
 import { providerCollectionCursor } from "../src/client/collection-pagination";
 import bailefunk from "./fixtures/archives/lyl-baile-funk.json";
@@ -402,4 +402,10 @@ test("an item on a later page of a remote list is found on that page", () => {
   expect(
     providerCollectionCursor("soundcloud", at("https://soundcloud.com/user/sets/set", 48)),
   ).toBe("48");
+});
+
+test("station labels keep readable text and ignore scripts and inherited entity names", () => {
+  expect(label("<b>A &amp; B</b> &#x2014; &#233;<script>skip()</script> &constructor;")).toBe(
+    "A & B — é &constructor;",
+  );
 });

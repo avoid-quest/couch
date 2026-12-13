@@ -41,7 +41,7 @@ export async function browseTwitch(
       const broadcasts = await runSource(Twitch.list(value.url, { limit: 50 }), signal);
       page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
     }
-    const creator = { title: value.title, url: value.url };
+    const creator = { title: page.item.title, url: page.item.url };
     for (const row of page.items) if (!row.live) row.creator = creator;
     if (!page.items[0]?.live) page.items.unshift(page.item);
   }

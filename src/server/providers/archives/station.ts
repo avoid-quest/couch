@@ -10,7 +10,7 @@ import { mixcloudLink } from "../../../shared/mixcloud";
 import { fold, searchWords } from "../../../shared/search-text";
 import {
   catalogueTransport,
-  label as plainLabel,
+  htmlLabel as label,
   object,
   ProviderError,
   providerItemId,
@@ -34,9 +34,7 @@ export const maxList = 500;
 export const slugPattern = /^(?=.{1,300}$)(?:[A-Za-z0-9]|%[\dA-Fa-f]{2})[\w%.~-]*$/;
 export const searchSize = 12;
 export { object };
-/** http.ts's label, of a station's text with its HTML entities and tags read. */
-export const label = (value: unknown, maximum = 200) =>
-  plainLabel(typeof value === "string" ? htmlText(value) : value, maximum);
+export { label };
 /** Every word of the query starts a word of the text, accents and case aside: `dj ale` finds `DJ Alé`. */
 export function matches(query: string, value: string) {
   const words = searchWords(value);
@@ -224,34 +222,4 @@ export function remembered<T>(lifetime: number, load: (signal: AbortSignal) => P
       current.then(resolve, reject);
     });
   };
-}
-// Only text and attributes from the site's public catalogue are read. Scripts,
-// event handlers and page markup never enter Couch's UI.
-function htmlText(value: string): string {
-  const entities: Record<string, string> = {
-    amp: "&",
-    quot: '"',
-    apos: "'",
-    lt: "<",
-    gt: ">",
-    nbsp: " ",
-    rsquo: "’",
-    lsquo: "‘",
-    rdquo: "”",
-    ldquo: "“",
-    ndash: "–",
-    mdash: "—",
-    hellip: "…",
-  };
-  return value
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
-      if (!name.startsWith("#")) return entities[name] ?? entity;
-      const code =
-        name[1]?.toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
-        ? String.fromCodePoint(code)
-        : "";
-    });
 }

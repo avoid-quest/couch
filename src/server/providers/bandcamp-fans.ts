@@ -1,12 +1,14 @@
+import type { SourceItem } from "@avoid.quest/sources";
+import { Bandcamp } from "@avoid.quest/sources/bandcamp";
+import { Effect } from "effect";
 import {
   bandcampFanUrl,
   providerPageSize,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { ExtractionError, runYtDlp } from "../yt-dlp";
-import { mediaItem, target, thumbnail, type Target } from "./bandcamp";
-import { label, object, ProviderError, providerItemId, withProviderItem } from "./http";
+import { bcbitsImage, reusePageFetch, runBandcamp, target, type Target } from "./bandcamp";
+import { label, ProviderError, providerItemId, withProviderItem } from "./http";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
 /** A release on a fan's list, with how many tracks Bandcamp says it streams. */
@@ -16,13 +18,9 @@ const maxTracks = 500;
 const loadTime = 30_000;
 // Reading a list whole, each paging request asks for this many releases (Bandcamp's own page asks for 20).
 const loadCount = 100;
-// Albums are read a few per extraction, in parallel; when one of them fails, only its group is read again album by
-// album, so that one is skipped and the rest still play.
-const albumGroup = 8;
-// yt-dlp runs three extractions at once for all of Core; a fan list takes two, so playback and searches always keep
-// one and Bandcamp sees no burst.
-const albumLanes = 2;
-// Play all starts on the first page's first few albums, as many as one extraction reads in a few seconds.
+// Four concurrent HTTP album reads let the head albums finish in one wave without bursting Bandcamp.
+const albumLanes = 4;
+// Play all starts on the first page's first few albums while the rest is read in the background.
 const headAlbums = 4;
 // Releases read past those that fill the list by Bandcamp's counts, so an album that fails to read is replaced.
 const spareReleases = 4;
@@ -66,66 +64,23 @@ function lanes(count: number) {
     }
   };
 }
+
 const unavailable = () =>
   new ProviderError("Bandcamp didn't show this fan's page. Try again shortly.");
-const cursorPattern = /^(\d{1,20})\/([0-9a-z:]{1,100})$/;
-const entities: Record<string, string> = {
-  "&quot;": '"',
-  "&#39;": "'",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&amp;": "&",
-};
 
-// bandcamp.com challenges Node's HTTP client; the managed extractor's transport reads the fan page and its paging API
-// as Bandcamp search does (vendor/bandcamp).
-async function body(run: typeof runYtDlp, url: string, signal?: AbortSignal): Promise<string> {
-  const output = await run(
-    [
-      "--use-extractors",
-      "CouchBandcampFan,CouchBandcampFanItems,end",
-      "--dump-single-json",
-      "--flat-playlist",
-      "--retries",
-      "0",
-      "--extractor-retries",
-      "0",
-      "--",
-      url,
-    ],
-    { signal, timeoutMs: 15_000, plugin: "bandcamp" },
-  ).catch((error) => {
-    if (error instanceof ExtractionError) throw unavailable();
-    throw error;
-  });
-  let result: unknown;
-  try {
-    result = JSON.parse(output);
-  } catch {
-    throw unavailable();
-  }
-  if (!object(result) || typeof result.couch_bandcamp_page !== "string") throw unavailable();
-  return result.couch_bandcamp_page;
-}
-
-function fanItem(entry: unknown): Release | null {
-  if (!object(entry)) return null;
+function fanRelease(entry: SourceItem): Release | null {
   let source: Target;
   try {
-    source = target(entry.item_url);
+    source = target(entry.url);
   } catch {
     return null;
   }
-  const title = label(entry.item_title);
-  if (!title || source.kind !== (entry.tralbum_type === "a" ? "album" : "track")) return null;
-  const band = label(entry.band_name);
-  const image =
-    typeof entry.item_art_id === "number" && Number.isSafeInteger(entry.item_art_id)
-      ? thumbnail({
-          thumbnail: `https://f4.bcbits.com/img/a${String(entry.item_art_id).padStart(10, "0")}_5.jpg`,
-        })
-      : undefined;
-  const streamed = entry.num_streamable_tracks;
+  const title = label(entry.title);
+  const expected = entry.kind === "album" ? "album" : entry.kind === "track" ? "track" : undefined;
+  if (!title || !expected || source.kind !== expected) return null;
+  const band = label(entry.creator?.name) ?? label(entry.subtitle);
+  const image = bcbitsImage(entry.images?.[0]?.url);
+  const streamed = entry.type === "collection" ? entry.count : undefined;
   return {
     item: {
       id: providerItemId("bandcamp", source.url),
@@ -143,124 +98,61 @@ function fanItem(entry: unknown): Release | null {
   };
 }
 
-const releases = (entries: unknown[]) =>
-  entries.map(fanItem).filter((release): release is Release => release !== null);
+const releases = (entries: readonly SourceItem[]) =>
+  entries.map(fanRelease).filter((release): release is Release => release !== null);
 
-/** The fan's page: its name and the first items Bandcamp lists, from the page's `pagedata` literal. */
-async function firstPage(run: typeof runYtDlp, fan: Fan, signal?: AbortSignal) {
-  const html = await body(run, fan.url, signal);
-  const literal = /<div id="pagedata" data-blob="([^"]*)"/.exec(html)?.[1];
-  if (!literal) throw unavailable();
-  let data: unknown;
-  try {
-    data = JSON.parse(literal.replace(/&(?:quot|#39|lt|gt|amp);/g, (entity) => entities[entity]!));
-  } catch {
-    throw unavailable();
-  }
-  if (!object(data) || !object(data.fan_data) || !object(data.item_cache)) throw unavailable();
-  const fanId = data.fan_data.fan_id;
-  const list = data[`${fan.list}_data`];
-  const cache = data.item_cache[fan.list];
-  if (typeof fanId !== "number" || !Number.isSafeInteger(fanId) || !object(list) || !object(cache))
-    throw unavailable();
-  const name = label(data.fan_data.name) ?? label(data.fan_data.username) ?? fan.fan;
-  const listed = releases(Object.values(cache));
-  const more =
-    typeof list.item_count === "number" &&
-    list.item_count > Object.keys(cache).length &&
-    typeof list.last_token === "string";
-  return {
-    title: `${name}'s ${fan.list}`,
-    releases: listed,
-    ...(more ? { nextCursor: `${fanId}/${list.last_token}` } : {}),
-  };
-}
-
-/** The releases after a cursor, with the page's own paging request. */
-async function nextPage(
-  run: typeof runYtDlp,
-  fan: Fan,
-  cursor: string,
-  count: number,
-  signal?: AbortSignal,
-) {
-  const [, fanId, token] = cursorPattern.exec(cursor) ?? [];
-  if (!fanId || !token) throw new ProviderError("Invalid Bandcamp page. Open the link again.", 400);
-  let data: unknown;
-  try {
-    data = JSON.parse(
-      await body(
-        run,
-        `https://bandcamp.com/api/fancollection/1/${fan.list}_items?fan_id=${fanId}&older_than_token=${token}&count=${count}`,
-        signal,
-      ),
-    );
-  } catch (error) {
-    if (error instanceof ProviderError) throw error;
-    throw unavailable();
-  }
-  if (!object(data) || !Array.isArray(data.items)) throw unavailable();
-  return {
-    releases: releases(data.items.slice(0, count)),
-    ...(data.more_available === true && typeof data.last_token === "string"
-      ? { nextCursor: `${fanId}/${data.last_token}` }
-      : {}),
-  };
-}
-
-/** Each album's tracks, in order, from one flat extraction of several albums (one page request each, no audio). */
-function albumTracks(output: string, albums: ProviderItem[]) {
-  const tracks = new Map<string, ProviderItem[]>();
-  for (const line of output.split("\n")) {
-    let info: unknown;
-    try {
-      info = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!object(info) || !Array.isArray(info.entries) || typeof info.webpage_url !== "string")
-      continue;
-    let album: Target;
-    try {
-      album = target(info.webpage_url);
-    } catch {
-      continue;
-    }
-    const listed = albums.find((item) => item.url === album.url);
-    if (!listed) continue;
-    tracks.set(
-      album.url,
-      info.entries.flatMap((entry, index): ProviderItem[] => {
-        if (!object(entry)) return [];
-        try {
-          const track = target(entry.url);
-          if (track.kind !== "track" || track.host !== album.host) return [];
-          return [
-            {
-              ...mediaItem(entry, track),
-              ...(listed.subtitle ? { subtitle: listed.subtitle } : {}),
-              ...(listed.thumbnail ? { thumbnail: listed.thumbnail } : {}),
-              collection: { title: listed.title, url: album.url, index },
-            },
-          ];
-        } catch {
-          return [];
-        }
-      }),
-    );
-  }
-  return tracks;
-}
-
-export function createBandcampFans(run: typeof runYtDlp = runYtDlp) {
+export function createBandcampFans(request?: typeof fetch) {
   const lane = lanes(albumLanes);
+
+  async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
+    const pageFetch = reusePageFetch(fan.url, request);
+    const { info, page } = await runBandcamp(
+      Effect.gen(function* () {
+        const info = yield* Bandcamp.get(fan.url);
+        const page = yield* Bandcamp.list(fan.url, { limit });
+        return { info, page };
+      }),
+      signal,
+      pageFetch,
+    ).catch((error) => {
+      signal?.throwIfAborted();
+      if (error instanceof ProviderError) throw unavailable();
+      throw error;
+    });
+    return {
+      title: label(info.title) ?? `${fan.fan}'s ${fan.list}`,
+      releases: releases(page.items),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+    };
+  }
+
+  async function nextPage(fan: Fan, cursor: string, count: number, signal?: AbortSignal) {
+    const page = await runBandcamp(
+      Bandcamp.list(fan.url, { cursor, limit: count }),
+      signal,
+      request,
+    ).catch((error) => {
+      signal?.throwIfAborted();
+      if (error instanceof ProviderError) {
+        if (error.status === 400)
+          throw new ProviderError("Invalid Bandcamp page. Open the link again.", 400);
+        throw unavailable();
+      }
+      throw error;
+    });
+    return {
+      releases: releases(page.items),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+    };
+  }
+
   async function browse(url: string, cursor?: string, signal?: AbortSignal): Promise<ProviderPage> {
     const fan = bandcampFanUrl(url);
     if (!fan) throw new ProviderError("Enter a Bandcamp fan's collection or wishlist link.", 400);
     const page =
       cursor === undefined
-        ? await firstPage(run, fan, signal)
-        : await nextPage(run, fan, cursor, providerPageSize, signal);
+        ? await firstPage(fan, providerPageSize, signal)
+        : await nextPage(fan, cursor, providerPageSize, signal);
     const { releases: listed, ...rest } = page;
     const result = { ...rest, items: listed.map((release) => release.item) };
     return cursor === undefined
@@ -268,43 +160,70 @@ export function createBandcampFans(run: typeof runYtDlp = runYtDlp) {
       : result;
   }
 
-  async function extract(albums: ProviderItem[], signal: AbortSignal, first: boolean) {
-    const output = await lane(
-      () =>
-        run(
-          [
-            "--use-extractors",
-            "bandcamp:album,end",
-            "--flat-playlist",
-            "--dump-single-json",
-            "--playlist-items",
-            `1:${maxTracks}`,
-            "--",
-            ...albums.map((album) => album.url),
-          ],
-          { signal },
-        ),
-      first,
-    );
-    return albumTracks(output, albums);
-  }
-
-  /** A group of albums' tracks; when the group fails, each album on its own, skipping one that fails again. */
-  async function group(
-    albums: ProviderItem[],
-    signal: AbortSignal,
+  async function readAlbum(
+    album: ProviderItem,
+    deadline: AbortSignal,
+    caller: AbortSignal | undefined,
     first: boolean,
-  ): Promise<Map<string, ProviderItem[]>> {
+  ): Promise<readonly [string, ProviderItem[]] | undefined> {
+    if (deadline.aborted) return;
+    let source: Target;
     try {
-      return await extract(albums, signal, first);
-    } catch (error) {
-      // Past the deadline, the albums read so far are the list.
-      if (signal.aborted) return new Map();
-      if (!(error instanceof ExtractionError)) throw error;
-      if (albums.length === 1) return new Map();
+      source = target(album.url);
+    } catch {
+      return;
     }
-    const read = await Promise.all(albums.map((album) => group([album], signal, first)));
-    return new Map(read.flatMap((tracks) => [...tracks]));
+    if (source.kind !== "album") return;
+    try {
+      const info = await lane(
+        () => runBandcamp(Bandcamp.get(source.url), deadline, request),
+        first,
+      );
+      if (info.type !== "collection") return;
+      const image = album.thumbnail ?? bcbitsImage(info.images?.[0]?.url);
+      const albumArtist = album.subtitle ?? label(info.creator?.name) ?? label(info.subtitle);
+      const seen = new Set<string>();
+      const tracks: ProviderItem[] = [];
+      for (const entry of info.items ?? []) {
+        if (entry.type !== "media" || entry.streamable === false) continue;
+        let track: Target;
+        try {
+          track = target(entry.url);
+        } catch {
+          continue;
+        }
+        const title = label(entry.title);
+        if (!title || track.kind !== "track" || track.host !== source.host || seen.has(track.url))
+          continue;
+        seen.add(track.url);
+        const artist = albumArtist ?? label(entry.creator?.name);
+        tracks.push({
+          id: providerItemId("bandcamp", track.url),
+          provider: "bandcamp",
+          kind: "media",
+          title,
+          url: track.url,
+          ...(artist
+            ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
+            : {}),
+          ...(image ? { thumbnail: image } : {}),
+          ...(typeof entry.durationSec === "number" &&
+          Number.isFinite(entry.durationSec) &&
+          entry.durationSec >= 0 &&
+          entry.durationSec <= Number.MAX_SAFE_INTEGER
+            ? { duration: entry.durationSec }
+            : {}),
+          collection: { title: album.title, url: source.url, index: tracks.length },
+        });
+        if (tracks.length >= maxTracks) break;
+      }
+      if (!tracks.length) return;
+      return [album.url, tracks];
+    } catch (error) {
+      caller?.throwIfAborted();
+      if (deadline.aborted || error instanceof ProviderError) return;
+      throw error;
+    }
   }
 
   /** Each release's tracks: a track as it is, an album's as read, none for one that wasn't. */
@@ -313,15 +232,17 @@ export function createBandcampFans(run: typeof runYtDlp = runYtDlp) {
   const albumsOf = (chosen: Release[]) =>
     chosen.flatMap(({ item }) => (item.kind === "collection" ? [item] : []));
 
-  /** Albums' tracks, read a group at a time in the two lanes; the `first` albums, the ones that play at once, go first. */
-  async function read(albums: ProviderItem[], signal: AbortSignal, first = false) {
-    const groups = Array.from({ length: Math.ceil(albums.length / albumGroup) }, (_, index) =>
-      albums.slice(index * albumGroup, (index + 1) * albumGroup),
+  async function read(
+    albums: ProviderItem[],
+    deadline: AbortSignal,
+    caller: AbortSignal | undefined,
+    first = false,
+  ) {
+    const entries = await Promise.all(
+      albums.map((album) => readAlbum(album, deadline, caller, first)),
     );
     return new Map(
-      (await Promise.all(groups.map((albums) => group(albums, signal, first)))).flatMap((read) => [
-        ...read,
-      ]),
+      entries.filter((entry): entry is readonly [string, ProviderItem[]] => entry !== undefined),
     );
   }
 
@@ -338,16 +259,16 @@ export function createBandcampFans(run: typeof runYtDlp = runYtDlp) {
     const fan = bandcampFanUrl(url);
     if (!fan) throw new ProviderError("Enter a Bandcamp fan's collection or wishlist link.", 400);
     const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(loadTime)]);
-    const first = await firstPage(run, fan, deadline);
+    const first = await firstPage(fan, loadCount, deadline);
     const head = headOf(first.releases);
-    const headRead = read(albumsOf(head), deadline, true);
+    const headRead = read(albumsOf(head), deadline, signal, true);
     const rest = (async () => {
       const listed = [...first.releases];
       let cursor = first.nextCursor;
       while (cursor && listed.length < wanted(listed)) {
         let page;
         try {
-          page = await lane(() => nextPage(run, fan, cursor!, loadCount, deadline));
+          page = await lane(() => nextPage(fan, cursor!, loadCount, deadline));
         } catch (error) {
           // A later page that fails or comes too late ends the list where it is.
           signal?.throwIfAborted();
@@ -359,7 +280,7 @@ export function createBandcampFans(run: typeof runYtDlp = runYtDlp) {
         cursor = page.nextCursor;
       }
       const chosen = listed.slice(head.length, wanted(listed));
-      const tracks = await read(albumsOf(chosen), deadline);
+      const tracks = await read(albumsOf(chosen), deadline, signal);
       signal?.throwIfAborted();
       return { chosen, tracks, unread: !!cursor || head.length + chosen.length < listed.length };
     })();

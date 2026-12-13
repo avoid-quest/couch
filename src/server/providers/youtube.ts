@@ -1,16 +1,16 @@
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
-import { mediaCreator } from "../media-creator";
+import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
+import { Innertube, Log } from "youtubei.js";
+import { catalogueTransport } from "./http";
+import { runSource, sourceItem } from "./source";
 import {
   isYouTubePlaylistUrl,
   providerPageSize as pageSize,
   youtubeMaxOffset as maxOffset,
 } from "../../shared/providers";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import type { CollectionLink } from "../../shared/media";
-import { runYtDlp } from "../yt-dlp";
-import { ProviderError, providerItemId, withProviderItem } from "./http";
+import { label, ProviderError, providerItemId, readProviderText, withProviderItem } from "./http";
 
-const videoId = /^[A-Za-z0-9_-]{11}$/;
 const hosts = new Set([
   "youtube.com",
   "www.youtube.com",
@@ -20,17 +20,6 @@ const hosts = new Set([
   "www.youtu.be",
 ]);
 type Target = { url: string; kind: ProviderItem["kind"] | "search" };
-type Metadata = Record<string, unknown>;
-const object = (value: unknown): value is Metadata =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const label = (value: unknown, limit = 200) =>
-  typeof value === "string"
-    ? value
-        .replace(/[\s\u0000-\u001f\u007f]+/g, " ")
-        .trim()
-        .slice(0, limit) || undefined
-    : undefined;
-
 // Keep a chosen name, but replace an address fallback when a human name is known.
 export function youtubeChannelTitle(
   url: string | string[],
@@ -101,135 +90,63 @@ function target(value: string): Target {
   throw invalid();
 }
 
-function thumbnail(info: Metadata, source: Target): string | undefined {
-  const thumbnails = Array.isArray(info.thumbnails)
-    ? info.thumbnails
-        .filter(object)
-        .map((item) => item.url)
-        .toReversed()
-    : [];
-  for (const value of [info.thumbnail, ...thumbnails]) {
-    if (typeof value !== "string" || value.length > 2_048 || /[\u0000-\u0020\u007f\\]/.test(value))
-      continue;
-    try {
-      const url = new URL(value.startsWith("//") ? `https:${value}` : value);
-      if (
-        url.protocol === "https:" &&
-        !url.username &&
-        !url.password &&
-        !url.port &&
-        /(^|\.)(ytimg\.com|googleusercontent\.com|ggpht\.com)$/.test(url.hostname)
-      )
-        return url.href;
-    } catch {
-      /* Ignore unusable artwork. */
-    }
-  }
-  return source.kind === "media"
-    ? `https://i.ytimg.com/vi/${new URL(source.url).searchParams.get("v")}/hqdefault.jpg`
-    : undefined;
+// Keep SDK diagnostics out of the application log. They can contain private search text.
+Log.setLevel(Log.Level.NONE);
+
+export function youtubeClient(
+  signal: AbortSignal,
+  request: typeof fetch = catalogueTransport.fetch,
+) {
+  return Innertube.create({
+    generate_session_locally: true,
+    retrieve_player: false,
+    retrieve_innertube_config: false,
+    fetch: async (input, init) => {
+      const response = await request(input, {
+        ...init,
+        signal,
+        redirect: "error",
+        credentials: "omit",
+      });
+      const body = await readProviderText(
+        response,
+        8 * 1024 * 1024,
+        signal,
+        new ProviderError("YouTube returned too much data."),
+      );
+      return new Response(body, { status: response.status, headers: response.headers });
+    },
+  });
 }
 
-function canonicalChannelUrl(info: Metadata): string | undefined {
-  if (typeof info.channel_url !== "string") return;
-  try {
-    const source = target(info.channel_url);
-    if (source.kind === "channel" && source.url.startsWith("https://www.youtube.com/channel/"))
-      return source.url;
-  } catch {
-    /* Keep the requested channel identity when metadata is unavailable. */
-  }
+async function read(
+  source: Target,
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<DirectPage> {
+  const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
+  const client = await youtubeClient(cancellation);
+  const input =
+    source.kind === "search"
+      ? { query: new URL(source.url).searchParams.get("search_query") ?? "" }
+      : source.url;
+  return runSource(browse(client, input, { cursor: String(offset), limit }), cancellation);
 }
 
-function channelCreator(info: Metadata): CollectionLink | undefined {
-  const title = label(info.channel) ?? label(info.uploader),
-    url = canonicalChannelUrl(info);
-  return title && url ? { title, url } : undefined;
-}
-
-function item(info: unknown, inheritedCreator?: CollectionLink): ProviderItem | null {
-  if (
-    !object(info) ||
-    ["private", "premium_only", "subscriber_only", "needs_auth"].includes(String(info.availability))
-  )
-    return null;
-  let source: Target;
-  try {
-    const url =
-      label(info.webpage_url, 2_049) ??
-      label(info.url, 2_049) ??
-      (typeof info.id === "string" && videoId.test(info.id)
-        ? `https://www.youtube.com/watch?v=${info.id}`
-        : "");
-    source = target(url);
-  } catch {
-    return null;
-  }
-  if (source.kind === "search") return null;
-  if (source.kind === "channel") source.url = canonicalChannelUrl(info) ?? source.url;
-  const title =
-    source.kind === "channel"
-      ? youtubeChannelTitle(
-          source.url,
-          label(info.channel),
-          label(info.uploader),
-          label(info.title),
-        )
-      : (label(info.title) ?? label(info.channel));
-  if (!title || ["[Private video]", "[Deleted video]"].includes(title)) return null;
-  const image = thumbnail(info, source);
-  const description = label(info.description, 1_000);
-  const creator = mediaCreator(info) ?? (source.kind === "media" ? inheritedCreator : undefined);
-  const subtitle = label(info.channel, 200) ?? label(info.uploader, 200) ?? creator?.title;
-  return {
-    creator,
-    id: providerItemId("youtube", source.url),
-    provider: "youtube",
-    kind: source.kind,
-    title,
-    url: source.url,
-    ...(image ? { thumbnail: image } : {}),
-    ...(description ? { description } : {}),
-    ...(subtitle ? { subtitle } : {}),
-    ...(typeof info.duration === "number" && Number.isFinite(info.duration) && info.duration >= 0
-      ? { duration: info.duration }
-      : {}),
-    ...(info.is_live === true || info.live_status === "is_live" ? { live: true } : {}),
-  };
-}
-
-// A channel's page is its sections. Its name and avatar come from yt-dlp's listing, without its videos, so the page
-// and a Save made there name the channel rather than its address (a UC… ID); the address stays the fallback.
 async function channelPage(
-  url: string,
-  run: typeof runYtDlp,
+  source: Target,
+  load: typeof read,
   signal?: AbortSignal,
 ): Promise<ProviderPage> {
-  let info: Metadata = {};
-  try {
-    const parsed: unknown = JSON.parse(
-      await run(
-        [
-          "--use-extractors",
-          "youtube.*,end",
-          "--flat-playlist",
-          "--dump-single-json",
-          "--playlist-items",
-          "0",
-          "--",
-          url,
-        ],
-        { signal },
-      ),
-    );
-    if (object(parsed)) info = parsed;
-  } catch {
+  const { collection } = await load(source, 0, 1, signal).catch((): DirectPage => {
     signal?.throwIfAborted();
-  }
-  url = canonicalChannelUrl(info) ?? url;
+    return { items: [] };
+  });
+  const url = collection?.kind === "channel" ? collection.url : source.url;
   return withProviderItem("youtube", url, "channel", {
-    title: youtubeChannelTitle(url, label(info.channel), label(info.uploader), label(info.title)),
-    thumbnail: thumbnail(info, { url, kind: "channel" }),
+    title: youtubeChannelTitle(url, label(collection?.title)),
+    thumbnail: collection?.images?.[0]?.url,
     items: [
       ["videos", "Videos"],
       ["playlists", "Playlists"],
@@ -245,7 +162,7 @@ async function channelPage(
   });
 }
 
-export function createYouTubeBrowser(run: typeof runYtDlp = runYtDlp) {
+export function createYouTubeBrowser(load = read) {
   return async function browseYouTube(
     request: BrowseRequest,
     signal?: AbortSignal,
@@ -284,77 +201,23 @@ export function createYouTubeBrowser(run: typeof runYtDlp = runYtDlp) {
     if (source.kind === "channel") {
       if (offset)
         throw new ProviderError("Invalid YouTube page. Open a channel section first.", 400);
-      return channelPage(source.url, run, signal);
+      return channelPage(source, load, signal);
     }
     if (source.kind === "media" && offset)
       throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
-    const output = await run(
-      [
-        "--use-extractors",
-        "youtube.*,end",
-        "--flat-playlist",
-        "--dump-single-json",
-        "--playlist-items",
-        `${offset + 1}:${offset + pageSize + 1}`,
-        "--",
-        source.url,
-      ],
-      { signal },
-    );
+    const result = await load(source, offset, pageSize, signal);
     signal?.throwIfAborted();
-    let info: unknown;
-    try {
-      info = JSON.parse(output);
-    } catch {
-      throw new Error("YouTube returned invalid catalog information. Update yt-dlp and try again.");
-    }
-    if (!object(info) || (info.entries !== undefined && !Array.isArray(info.entries)))
-      throw new Error("YouTube returned invalid catalog information.");
-    const entries = Array.isArray(info.entries) ? info.entries : [info];
-    const creator = /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname)
-      ? channelCreator(info)
-      : undefined;
+    const parent = result.collection;
+    const items = result.items.map((value) => sourceItem("youtube", value));
     const page: ProviderPage = {
-      title: label(info.title) ?? "YouTube",
-      ...(/\/(?:videos|shorts|streams|playlists)$/.test(new URL(source.url).pathname)
-        ? {
-            parent: {
-              title: label(info.channel) ?? label(info.uploader) ?? "Channel",
-              url:
-                canonicalChannelUrl(info) ??
-                source.url.replace(/\/(?:videos|shorts|streams|playlists)$/, ""),
-            },
-          }
-        : {}),
-      ...(isYouTubePlaylistUrl(source.url) && typeof info.playlist_count === "number"
-        ? { count: info.playlist_count }
-        : {}),
-      ...(source.kind === "collection"
-        ? {
-            thumbnail: thumbnail(info, source),
-            description: label(info.description, 2000),
-            subtitle: label(info.channel) ?? label(info.uploader),
-          }
-        : {}),
-      items: entries
-        .slice(0, pageSize)
-        .map((raw, index) => {
-          const entry = item(raw, creator);
-          return entry?.kind === "media" && isYouTubePlaylistUrl(source.url)
-            ? {
-                ...entry,
-                collection: {
-                  title: label(info.title) ?? "YouTube playlist",
-                  url: source.url,
-                  index: offset + index,
-                },
-              }
-            : entry;
-        })
-        .filter((entry): entry is ProviderItem => entry !== null),
-      ...(entries.length > pageSize && offset < maxOffset
-        ? { nextCursor: String(offset + pageSize) }
-        : {}),
+      title: label(parent?.title) ?? items[0]?.title ?? "YouTube",
+      parent: parent?.kind === "channel" ? { title: parent.title, url: parent.url } : undefined,
+      thumbnail: parent?.images?.[0]?.url,
+      subtitle: label(parent?.subtitle),
+      description: label(parent?.description, 2000),
+      count: result.total,
+      items,
+      nextCursor: offset < maxOffset ? result.nextCursor : undefined,
     };
     return source.kind === "search"
       ? page
@@ -364,78 +227,33 @@ export function createYouTubeBrowser(run: typeof runYtDlp = runYtDlp) {
 
 export const browseYouTube = createYouTubeBrowser();
 
-export function createYouTubePlaylistLoader(run: typeof runYtDlp = runYtDlp) {
+export function createYouTubePlaylistLoader(load = read) {
   return async (url: string, signal?: AbortSignal): Promise<ProviderPage> => {
     signal?.throwIfAborted();
     let source = target(url);
     if (source.kind === "channel") source = target(`${source.url}/videos`);
-    const channelSection =
-      source.kind === "collection" && /\/(?:videos|shorts|streams)$/.test(source.url);
-    if (!isYouTubePlaylistUrl(source.url) && !channelSection)
+    const section =
+      source.kind === "collection" &&
+      /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname);
+    if (!isYouTubePlaylistUrl(source.url) && !section)
       throw new ProviderError("Choose a YouTube playlist or channel list link.", 400);
-    const cancellation = AbortSignal.any([
-      ...(signal ? [signal] : []),
-      AbortSignal.timeout(30_000),
-    ]);
-    const output = await run(
-      [
-        "--use-extractors",
-        "youtube.*,end",
-        "--flat-playlist",
-        "--dump-single-json",
-        "--playlist-items",
-        // Couch's queue limit: a longer list queues its first 500.
-        "1:500",
-        "--",
-        source.url,
-      ],
-      { signal: cancellation },
-    );
-    cancellation.throwIfAborted();
-    let info: unknown;
-    try {
-      info = JSON.parse(output);
-    } catch {
-      throw new ProviderError("YouTube returned invalid playlist information.");
-    }
-    if (!object(info) || info._type !== "playlist" || !Array.isArray(info.entries))
-      throw new ProviderError("YouTube returned invalid playlist information.");
-    const count = typeof info.playlist_count === "number" ? info.playlist_count : undefined;
-    if (
-      isYouTubePlaylistUrl(source.url) &&
-      count !== undefined &&
-      Math.min(count, 500) !== Math.min(info.entries.length, 500)
-    )
-      throw new ProviderError(
-        "YouTube returned an incomplete playlist. Try again or add individual videos.",
-      );
-    if (info.webpage_url !== undefined) {
-      if (typeof info.webpage_url !== "string")
-        throw new ProviderError("YouTube returned a different playlist.");
-      const returned = target(info.webpage_url).url;
-      const sameChannel =
-        channelSection &&
-        returned.replace(/\/(?:videos|shorts|streams)$/, "") ===
-          source.url.replace(/\/(?:videos|shorts|streams)$/, "");
-      if (returned !== source.url && !sameChannel)
-        throw new ProviderError("YouTube returned a different playlist.");
-    }
-    const creator = channelSection ? channelCreator(info) : undefined;
-    const items = info.entries.slice(0, 500).map((raw) => item(raw, creator));
-    if (!items.length) throw new ProviderError("This playlist is empty.");
-    if (items.some((entry) => !entry || entry.kind !== "media"))
+    const { collection, items, total, unavailable } = await load(source, 0, 500, signal);
+    signal?.throwIfAborted();
+    if (!section && collection?.url !== source.url)
+      throw new ProviderError("YouTube returned a different playlist.");
+    if (unavailable || items.some((item) => item.type !== "media"))
       throw new ProviderError(
         "Some videos in this playlist are unavailable. Add the available videos individually.",
       );
-    const title = label(info.title) ?? (channelSection ? "YouTube channel" : "YouTube playlist");
+    if (!section && total !== undefined && Math.min(total, 500) !== Math.min(items.length, 500))
+      throw new ProviderError(
+        "YouTube returned an incomplete playlist. Try again or add individual videos.",
+      );
+    if (!items.length) throw new ProviderError("This playlist is empty.");
     return {
-      title,
-      ...(count === undefined ? {} : { count }),
-      items: (items as ProviderItem[]).map((entry, index) =>
-        isYouTubePlaylistUrl(source.url)
-          ? { ...entry, collection: { title, url: source.url, index } }
-          : entry,
-      ),
+      title: label(collection?.title) ?? (section ? "YouTube channel" : "YouTube playlist"),
+      count: total,
+      items: items.slice(0, 500).map((item) => sourceItem("youtube", item)),
     };
   };
 }

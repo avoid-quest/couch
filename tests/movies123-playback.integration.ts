@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { resolveMovies123Link } from "../src/server/movies123";
-import { ExtractionError } from "../src/server/yt-dlp";
+import { ExtractionError } from "../src/server/media-errors";
 import { ProviderError } from "../src/server/providers/http";
 
 const movie = "https://ww8.123moviesfree.net/movie/7500-100943/";
@@ -66,7 +66,7 @@ for (const series of [false, true])
     assert.equal(calls.length, 4);
     assert.equal(
       calls[0]!.url,
-      series ? season : movie,
+      (series ? season : movie).replace("ww8.", "ww9."),
       "Couch's episode marker must not be sent to the catalogue",
     );
     const [id, episode, server, timestamp] = decodeRequest(calls[1]!.url).split("+");
@@ -80,11 +80,13 @@ for (const series of [false, true])
     assert.equal(result.metadata.duration, series ? 1260 : 5520);
     assert.equal(result.headers.Referer, "https://ployan.me/watch/");
     assert.deepEqual(
-      new Headers(calls[2]!.init?.headers),
-      new Headers({
-        ...result.headers,
-        Accept: "application/vnd.apple.mpegurl, application/x-mpegURL, text/plain",
-      }),
+      Object.fromEntries(new Headers(calls[2]!.init?.headers)),
+      Object.fromEntries(
+        new Headers({
+          ...result.headers,
+          Accept: "application/vnd.apple.mpegurl, application/x-mpegURL, text/plain",
+        }),
+      ),
     );
   });
 
@@ -176,6 +178,7 @@ function encrypt(plaintext: string, key: Buffer, iv: Buffer) {
 }
 
 function embedFixture({
+  missing = false,
   series = false,
   servers = [1, 2, 5],
   destination = series ? "tv/214162/2-2-1793148309" : "movie/509585-1793148309",
@@ -195,11 +198,13 @@ function embedFixture({
     calls.push({ url, init });
     assert.equal(init?.credentials, "omit");
     assert.equal(init?.redirect, "error");
-    if (url === movie || url === season) return new Response(detail(series, servers));
+    if (url === (series ? season : movie).replace("ww8.", "ww9."))
+      return new Response(detail(series, servers));
     if (parsed.pathname.startsWith("/get/")) {
       const [id, episode, server] = decodeRequest(url).split("+");
       assert.deepEqual([id, episode], [series ? "1630856705" : "100943", series ? "2" : "1"]);
       assert.ok(servers.includes(Number(server)));
+      if (server === "1" && missing) return new Response(null, { status: 404 });
       return Response.json({
         code: 200,
         mode: server === "1" ? "direct" : "embed",
@@ -254,6 +259,11 @@ test("123MoviesFree can use advertised Server 2 when Server 1 is absent", async 
   assert.equal(result.url, alternate);
   assert.equal(calls.length, 5);
   assert.equal(decodeRequest(calls[1]!.url).split("+")[2], "2");
+});
+
+test("123MoviesFree uses its advertised alternate when the direct lookup returns 404", async () => {
+  const { request } = embedFixture({ missing: true });
+  assert.equal((await resolveMovies123Link(movie, undefined, request)).url, alternate);
 });
 
 test("123MoviesFree never tries an unadvertised fallback server", async () => {

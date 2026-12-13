@@ -36,7 +36,7 @@ import { bandcampFanUrl } from "../../shared/providers";
 import { loadRaiPlayProgramme } from "./raiplay";
 import { loadYouTubePlaylist } from "./youtube";
 import { loadStreamingCommunityList } from "./streamingcommunity";
-import { ExtractionError } from "../yt-dlp";
+import { ExtractionError } from "../media-errors";
 import { ControllerError } from "../devices";
 
 type Adapter = (request: BrowseRequest, signal?: AbortSignal) => Promise<ProviderPage>;

@@ -25,28 +25,23 @@ import {
 // operator holds the previous copy (helpersCommand), and a helper that goes missing or
 // stops working is downloaded again. mpv is fetched only when a channel needs it
 // (#644 ticket 1); Linux has no official build, so it uses the system's.
-export type Helper = "yt-dlp" | "qjs" | "ffmpeg" | "mpv";
+export type Helper = "yt-dlp" | "ffmpeg" | "mpv";
 type Release = { version: string; url: string; sha256: string };
 
-const names: Helper[] = ["yt-dlp", "qjs", "ffmpeg"];
+const names: Helper[] = ["ffmpeg"];
 const exe = process.platform === "win32" ? ".exe" : "";
-// Official builds per system: yt-dlp's and QuickJS-NG's own releases; for ffmpeg,
+// Official builds per system: yt-dlp's own releases; for ffmpeg,
 // which publishes source only, Martin Riedl's builds on macOS and Linux and
 // BtbN's (linked from ffmpeg.org) on Windows.
 const assets = (
   {
-    "darwin-arm64": ["yt-dlp_macos.zip", "qjs-darwin-arm64", "macos/arm64", "macos-14-arm"],
-    "darwin-x64": ["yt-dlp_macos.zip", "qjs-darwin-x86_64", "macos/amd64", "macos-15-intel"],
-    "linux-arm64": ["yt-dlp_linux_aarch64.zip", "qjs-linux-aarch64", "linux/arm64", ""],
-    "linux-x64": ["yt-dlp_linux.zip", "qjs-linux-x86_64", "linux/amd64", ""],
-    "win32-arm64": [
-      "yt-dlp_win_arm64.zip",
-      "qjs-windows-x86_64.exe",
-      "winarm64",
-      "aarch64-pc-windows-msvc",
-    ],
-    "win32-x64": ["yt-dlp_win.zip", "qjs-windows-x86_64.exe", "win64", "x86_64-pc-windows-msvc"],
-  } as Record<string, [string, string, string, string]>
+    "darwin-arm64": ["yt-dlp_macos.zip", "macos/arm64", "macos-14-arm"],
+    "darwin-x64": ["yt-dlp_macos.zip", "macos/amd64", "macos-15-intel"],
+    "linux-arm64": ["yt-dlp_linux_aarch64.zip", "linux/arm64", ""],
+    "linux-x64": ["yt-dlp_linux.zip", "linux/amd64", ""],
+    "win32-arm64": ["yt-dlp_win_arm64.zip", "winarm64", "aarch64-pc-windows-msvc"],
+    "win32-x64": ["yt-dlp_win.zip", "win64", "x86_64-pc-windows-msvc"],
+  } as Record<string, [string, string, string]>
 )[`${process.platform}-${process.arch}`];
 
 async function get(url: string) {
@@ -84,7 +79,7 @@ async function github(
 
 async function latest(name: Helper): Promise<Release> {
   if (!assets) throw new Error(`Couch can't download ${name} for this system`);
-  const [ytDlp, qjs, ffmpeg, mpv] = assets;
+  const [ytDlp, ffmpeg, mpv] = assets;
   if (name === "yt-dlp") return github("yt-dlp/yt-dlp", (asset) => asset === ytDlp);
   if (name === "mpv") {
     if (!mpv)
@@ -95,7 +90,6 @@ async function latest(name: Helper): Promise<Release> {
       new RegExp(`^mpv-v[\\d.]+-${mpv}\\.zip$`).test(asset),
     );
   }
-  if (name === "qjs") return github("quickjs-ng/quickjs", (asset) => asset === qjs);
   if (process.platform === "win32") {
     const build = await github("BtbN/FFmpeg-Builds", (asset) =>
       new RegExp(`^ffmpeg-n([\\d.]+)-latest-${ffmpeg}-gpl-\\1\\.zip$`).test(asset),
@@ -140,9 +134,6 @@ const tar = (file: string, directory: string) =>
 
 function recentEnough(name: Helper, found: string, current?: string) {
   if (name === "yt-dlp") return !current || found >= current;
-  // Older QuickJS-NG builds lack the optimisations yt-dlp's challenge solver needs.
-  const [major = 0, minor = 0] = found.split(".").map(Number);
-  if (name === "qjs") return /^\d+\.\d+\.\d+$/.test(found) && (major > 0 || minor >= 12);
   if (name === "mpv") return Number(/^mpv v?0\.(\d+)/.exec(found)?.[1] ?? 99) >= 35;
   return Number(/^ffmpeg version n?(\d+)\./.exec(found)?.[1]) >= 7;
 }
@@ -392,17 +383,6 @@ async function check(name: Helper, update = false): Promise<Choice> {
       { origin: "system", path: system, version: systemVersion, latest: current?.version, error },
       name === "yt-dlp" ? await managed() : copies,
     );
-  // Packaged Macs ship a compatible QuickJS. Never replace it with upstream's
-  // macOS-26-only binary, including during manual checks or after a cache reset.
-  if (name === "qjs" && process.env.COUCH_QJS_PATH) {
-    const path = process.env.COUCH_QJS_PATH;
-    const found = await version(name, path);
-    if (!found || !recentEnough(name, found))
-      throw new Error(
-        "Couch's bundled QuickJS doesn't run. Reinstall Couch or install QuickJS-NG 0.12 or later on PATH.",
-      );
-    return select(name, { origin: "bundled", path, version: found }, copies);
-  }
   const copy = (await managed())[0];
   // Ask macOS for its product version, not Darwin's differently numbered kernel.
   // The official Intel mpv requires 15; older Macs can keep a compatible local copy.
@@ -427,6 +407,7 @@ async function check(name: Helper, update = false): Promise<Choice> {
   if (copy && (!current || newestFirst(copy.version, current.version) <= 0))
     return select(name, { ...copy, origin: "managed", latest: current?.version, error }, copies);
   try {
+    if (error !== undefined) throw new Error(error);
     const target = current ?? (await latest(name));
     return await select(
       name,
@@ -444,7 +425,7 @@ async function check(name: Helper, update = false): Promise<Choice> {
       `Couch helpers: couldn't download ${name}: ${(error as Error).message}${fallback ? `; using ${fallback.path}` : ""}`,
     );
     if (fallback) return select(name, fallback, copies);
-    if (update || (name === "mpv" && !assets?.[3])) throw error;
+    if (update || (name === "mpv" && !assets?.[2])) throw error;
     throw new Error(
       `Couch couldn't download ${name}. Check the internet connection and try again.`,
     );
@@ -466,7 +447,10 @@ function queueCheck(name: Helper, run: () => Promise<string>) {
       return path;
     }),
   );
-  next.catch((error: Error) => console.error(`Couch helpers: ${error.message}`));
+  next.catch((error: Error) => {
+    if (chosen.get(name) === next) chosen.delete(name);
+    console.error(`Couch helpers: ${error.message}`);
+  });
   chosen.set(name, next);
   return next;
 }
@@ -484,7 +468,9 @@ export async function helpersToUpdate(directory: string): Promise<Helper[]> {
     needed ||
     (await onPath("mpv")) ||
     (await readdir(join(directory, "mpv")).catch(() => [])).some((entry) => !unfinished(entry));
-  return mpv ? [...names, "mpv"] : [...names];
+  const used = root && resolve(root) === resolve(directory) && chosen.has("yt-dlp");
+  const optional: Helper[] = used || selected["yt-dlp"] ? ["yt-dlp"] : [];
+  return [...optional, ...names, ...(mpv ? ["mpv" as const] : [])];
 }
 
 export async function updateHelper(directory: string, name: Helper): Promise<HelperUpdate> {
@@ -525,7 +511,7 @@ export async function updateHelper(directory: string, name: Helper): Promise<Hel
   };
 }
 
-// Checks every helper now and once a day: first-run downloads, yt-dlp updates and repairs.
+// Only optional sites need yt-dlp. Start checking for updates after its first use.
 export function startHelpers(directory: string) {
   root = directory;
   // Martin Riedl's ffmpeg links a static OpenSSL that doesn't know where the system keeps its
@@ -536,6 +522,7 @@ export function startHelpers(directory: string) {
   if (certificates) process.env.SSL_CERT_FILE ??= certificates;
   const all = () => {
     for (const name of names) void checkHelper(name);
+    if (chosen.has("yt-dlp")) void checkHelper("yt-dlp");
   };
   all();
   setInterval(all, 24 * 60 * 60 * 1000).unref();
@@ -565,9 +552,7 @@ export async function useHelper(name: Helper) {
       },
     };
   };
-  const selected = use(
-    await (chosen.get(name) ?? checkHelper(name)).catch(() => checkHelper(name)),
-  );
+  const selected = use(await (chosen.get(name) ?? checkHelper(name)));
   if (
     await access(selected.path, constants.X_OK).then(
       () => true,

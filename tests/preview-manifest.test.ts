@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import {
   createPreviewResolver,
   parsePreviewVtt,
-  playerPreview,
   previewManifestLimit,
   vttPreview,
 } from "../src/server/preview-manifest";
@@ -13,7 +12,7 @@ import {
   storyboardPreview,
 } from "../src/server/playback-preview";
 import { previewAt } from "../src/shared/playback-preview";
-import { parseMedia } from "../src/server/web-media";
+import { parseMedia } from "../src/server/other-sites";
 import native from "./fixtures/twitch-storyboard.json";
 
 const base = "https://images.example/track/previews.vtt";
@@ -116,23 +115,14 @@ test("invalid, overlapping, unbounded and non-image cue metadata fail locally", 
     expect(parsePreviewVtt(body, base)).toBeUndefined();
 });
 
-test("literal discovery never executes page expressions", () => {
-  expect(playerPreview(`<script>window.thumbnailsUrl = '../track.vtt';</script>`, base)).toEqual(
-    vttPreview("https://images.example/track.vtt"),
-  );
-  for (const text of [
-    "window.thumbnailsUrl = eval('code')",
-    "window.thumbnailsUrl = 'prefix' + evil;",
-    "window.thumbnailsUrl = 'file:///etc/passwd';",
-  ])
-    expect(playerPreview(text, base)).toBeUndefined();
+test("only a declared thumbnail manifest on a recording offers a VTT preview", () => {
   const media = {
     source: "unused",
     url: "https://media.example/video.mp4",
     protocol: "https",
     vcodec: "avc1",
     duration: 1200,
-    couch_preview_vtt: base,
+    thumbnails: [{ url: "https://images.example/main.jpg" }, { url: base }],
   };
   expect(parseMedia(media, "").preview).toEqual(vttPreview(base));
   expect(parseMedia({ ...media, is_live: true }, "").preview).toBeUndefined();

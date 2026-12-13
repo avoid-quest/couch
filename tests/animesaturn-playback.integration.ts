@@ -155,6 +155,7 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
       undefined,
       fixture(() => foreign, requested),
     ),
+    /direct stream is unavailable/,
   );
   assert.deepEqual(requested, [page]);
 });

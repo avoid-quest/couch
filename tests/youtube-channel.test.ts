@@ -4,20 +4,27 @@ import { createYouTubeBrowser, createYouTubePlaylistLoader } from "../src/server
 const url = "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A";
 const avatar = "https://yt3.googleusercontent.com/avatar=s900";
 
+const channel = {
+  id: "UC4eYXhJI4-7wSWc8UNRwD4A",
+  type: "collection",
+  kind: "channel",
+  source: "youtube",
+  title: "NPR Music",
+  url,
+} as const;
+const video = (id: string, title: string) =>
+  ({
+    id,
+    title,
+    url: `https://www.youtube.com/watch?v=${id}`,
+    source: "youtube",
+    kind: "video",
+    type: "media",
+  }) as const;
 test("A channel's page, and a Save made there, name the channel rather than its ID", async () => {
-  const browse = createYouTubeBrowser(async (args) => {
-    // Its listing without videos: the name and artwork only.
-    expect(args.slice(-4)).toEqual(["--playlist-items", "0", "--", url]);
-    return JSON.stringify({
-      _type: "playlist",
-      title: "NPR Music",
-      channel: "NPR Music",
-      entries: [],
-      thumbnails: [
-        { id: "banner_uncropped", url: "https://yt3.googleusercontent.com/banner=s0" },
-        { id: "avatar_uncropped", url: avatar },
-      ],
-    });
+  const browse = createYouTubeBrowser(async (source, offset, limit) => {
+    expect([source.url, offset, limit]).toEqual([url, 0, 1]);
+    return { collection: { ...channel, images: [{ url: avatar }] }, items: [] };
   });
   const page = await browse({ url });
   expect([page.title, page.item?.title, page.item?.thumbnail]).toEqual([
@@ -33,24 +40,10 @@ test("A channel's page, and a Save made there, name the channel rather than its 
   ]);
 });
 
-test("channel names survive title-only metadata and ID titles in search results", async () => {
-  const page = await createYouTubeBrowser(async () =>
-    JSON.stringify({ title: "NPR Music", entries: [] }),
-  )({ url });
-  expect(page.item?.title).toBe("NPR Music");
-  const search = await createYouTubeBrowser(async () =>
-    JSON.stringify({
-      entries: [
-        { url, title: url.split("/").at(-1), channel: "NPR Music", channel_url: url },
-        {
-          url: "https://www.youtube.com/watch?v=abcdefghijk",
-          title: "A concert",
-          channel: "NPR Music",
-          channel_url: url,
-        },
-      ],
-    }),
-  )({ query: "NPR Music" });
+test("channel search and browse preserve the same title and URL", async () => {
+  const search = await createYouTubeBrowser(async () => ({
+    items: [channel, video("abcdefghijk", "A concert")],
+  }))({ query: "NPR Music" });
   expect(search.items.map((item) => item.title)).toEqual(["NPR Music", "A concert"]);
   expect(search.items[0]?.url).toBe(url);
 });
@@ -63,22 +56,16 @@ for (const channel of [
 ]) {
   test(`Play and Queue on saved ${channel} load its Videos section`, async () => {
     const source = `https://www.youtube.com/${channel}`;
-    const calls: string[][] = [];
-    const load = createYouTubePlaylistLoader(async (args) => {
-      calls.push(args);
-      return JSON.stringify({
-        _type: "playlist",
-        title: "NPR Music - Videos",
-        webpage_url: `${source}/videos`,
-        entries: [
-          { id: "abcdefghijk", title: "First" },
-          { id: "lmnopqrstuv", title: "Second" },
-        ],
-      });
+    const calls: unknown[] = [];
+    const load = createYouTubePlaylistLoader(async (target, offset, limit) => {
+      calls.push([target.url, offset, limit]);
+      return {
+        collection: channel,
+        items: [video("abcdefghijk", "First"), video("lmnopqrstuv", "Second")],
+      };
     });
     const page = await load(source);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.slice(-4)).toEqual(["--playlist-items", "1:500", "--", `${source}/videos`]);
+    expect(calls).toEqual([[`${source}/videos`, 0, 500]]);
     expect(page.items.map((item) => item.url)).toEqual([
       "https://www.youtube.com/watch?v=abcdefghijk",
       "https://www.youtube.com/watch?v=lmnopqrstuv",

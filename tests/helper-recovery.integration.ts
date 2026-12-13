@@ -16,13 +16,14 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { checkHelper, helper, helpersCommand, startHelpers } from "../src/server/helpers";
 import { readHelperStatus, updateStatus } from "../src/server/helper-status";
-import { ExtractionError, runYtDlp } from "../src/server/yt-dlp";
+import { ExtractionError } from "../src/server/media-errors";
+import { runYtDlp } from "../src/server/yt-dlp";
 import { inspectWebMedia, resolveWebMedia } from "../src/server/web-media";
 
 // Core's helper selection and yt-dlp runs with real fixture executables in a private PATH and
 // data directory. Node launches the executable fixtures; GitHub is replaced with real
 // zips checked against their SHA-256. No installed Couch or its data is touched.
-const video = "https://www.youtube.com/watch?v=couch";
+const video = "https://fixture.invalid/media";
 
 // A stand-in yt-dlp: prints its version, or "extracts" by reading a file from its own copy,
 // so a copy removed mid-run fails. A copy that works returns playable media titled with that
@@ -77,11 +78,6 @@ function fixture(t: TestContext) {
     rmSync(directory, { recursive: true, force: true });
   });
   mkdirSync(bin);
-  writeFileSync(
-    join(bin, executableName("qjs")),
-    `#!${process.execPath}\nconsole.log("0.17.0");\n`,
-    { mode: 0o755 },
-  );
   writeFileSync(
     join(bin, executableName("ffmpeg")),
     `#!${process.execPath}\nconsole.log("ffmpeg version 7.0");\n`,
@@ -174,7 +170,7 @@ test(
     startHelpers(f.helpers);
     assert.match(await f.play(), /extractor 2026\.08\.01/);
     await until(
-      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.08.01"]?.worked.youtube,
+      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.08.01"]?.worked.other,
       "a successful extraction is recorded for the copy that ran it",
     );
 
@@ -290,7 +286,7 @@ test(
     startHelpers(f.helpers);
     assert.equal(await helper("yt-dlp"), f.path("2026.09.01"));
     await until(
-      async () => Object.keys((await f.status()).selected).length === 3,
+      async () => Object.keys((await f.status()).selected).length === 2,
       "every helper's selection is recorded",
     );
     const status = await f.status();
@@ -302,8 +298,6 @@ test(
       latest: null,
       held: false,
     });
-    assert.equal(status.selected.qjs?.origin, "system");
-    assert.equal(status.selected.qjs?.version, "0.17.0");
     assert.equal(status.selected.ffmpeg?.path, join(f.directory, "bin", executableName("ffmpeg")));
     assert.deepEqual(f.copies(), ["2026.08.01", "2026.09.01"]);
 
@@ -393,7 +387,7 @@ test(
     startHelpers(f.helpers);
     await f.play();
     await until(
-      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.08.01"]?.worked.youtube,
+      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.08.01"]?.worked.other,
       "the first copy worked",
     );
     f.release("2026.09.01", true);
@@ -413,12 +407,12 @@ test(
       /extractor 2026\.09\.01/,
       "the older run reads its own files to the end",
     );
-    assert.match(await f.play("https://www.twitch.tv/couch"), /extractor 2026\.10\.01/);
+    assert.match(await f.play("https://fixture.invalid/another"), /extractor 2026\.10\.01/);
     assert.deepEqual(f.runs(), ["2026.08.01", "2026.09.01", "2026.10.01"]);
 
     // The next check prunes again; 2026.09.01 has now worked, so it is the previous copy.
     await until(
-      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.09.01"]?.worked.youtube,
+      async () => !!(await f.status()).managed["yt-dlp"]?.["2026.09.01"]?.worked.other,
       "the finished run is recorded",
     );
     await checkHelper("yt-dlp");

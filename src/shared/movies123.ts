@@ -1,4 +1,6 @@
+// Keep the original public identity for saved movies and season episodes.
 export const movies123Origin = "https://ww8.123moviesfree.net";
+export const movies123SiteOrigin = "https://ww9.123moviesfree.net";
 
 export const isMovies123Host = (hostname: string) =>
   /^(?:(?:www|ww\d{1,3})\.)?123moviesfree\.net$/i.test(hostname);
@@ -28,9 +30,7 @@ export function movies123PageUrl(value: string): URL | undefined {
           Number(url.searchParams.get("episode")) > 500))
     )
       return;
-    url.protocol = "https:";
-    url.pathname = `/${match[1]}/${match[2]}/`;
-    return url;
+    return new URL(`/${match[1]}/${match[2]}/${url.search}`, movies123Origin);
   } catch {
     return;
   }
