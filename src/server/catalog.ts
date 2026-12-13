@@ -53,6 +53,7 @@ export type Viewing = {
 
 const progressIdentity = /^media:[a-f0-9]{64}$/;
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 class RequestError extends Error {
   constructor(
     message: string,

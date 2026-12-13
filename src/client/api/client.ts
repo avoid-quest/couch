@@ -2,6 +2,7 @@
 // SessionGate owns and retires its QueryClient when connection/authority changes.
 export type ApiCredentials = { origin: string; token: string };
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class ApiError extends Error {
   constructor(
     message: string,

@@ -1,4 +1,5 @@
-import { parseM3U } from "@iptv/playlist";
+import { parseXmltvTime } from "@avoid.quest/sources/iptv";
+import { parseM3u } from "@avoid.quest/sources";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { createHash } from "node:crypto";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
@@ -14,6 +15,7 @@ export const guideLimits = {
   sources: 8,
 };
 export type PrivateChannel = GuideChannel & { streamUrl: string; logoUrl: string | null };
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class GuideError extends Error {
   constructor(
     message: string,
@@ -147,6 +149,21 @@ export async function guideFetch(
   throw new GuideError("The source redirected too many times.", 502);
 }
 
+// A station must have a broadcast name. Generic playlists can infer one
+// from the filename, which could expose a private stream path in the UI.
+export function parseChannelPlaylist(lines: string[]) {
+  const playlist = parseM3u(lines.join("\n"));
+  const labels = lines.filter((line) => line.startsWith("#EXTINF:"));
+  const entries = playlist.entries.map((entry, index) => {
+    const label = labels[index] ?? "";
+    // Only the first comma outside attributes starts the name. Quotes
+    // and commas after it are part of the name itself.
+    const hasName = /^#EXTINF:(?:"[^"]*"|[^",])*,\s*\S/.test(label);
+    return !hasName ? { ...entry, title: entry.attributes?.["tvg-name"] ?? "" } : entry;
+  });
+  return { entries, tvgUrl: playlist.tvgUrl };
+}
+
 // Capability detection for direct live media playlists, not HLS playback parsing.
 // RFC 8216 sections 4.3.2.1 and 4.3.3 allow an omitted media sequence, defaulting to zero.
 export function liveHlsPlaylist(text: string, base: string): boolean {
@@ -264,23 +281,25 @@ export function parseGuideChannels(
     fail(
       "Every channel in this list needs custom headers or DRM, which Couch doesn't support. Try another list.",
     );
-  const parsed = parseM3U(kept.join("\n")).channels;
+  const parsed = parseChannelPlaylist(kept).entries;
   if (parsed.length !== count - headers) fail("Some M3U attributes are invalid.");
   const ids = new Set<string>();
   const channels = parsed.flatMap((channel) => {
-    const tvgId = guideIdentifier(channel.tvgId);
+    const tvgId = guideIdentifier(channel.attributes?.["tvg-id"]);
     if (ids.has(tvgId)) return [];
     ids.add(tvgId);
-    if (["true", "1"].includes(channel.extras?.radio?.toLowerCase() ?? ""))
+    if (["true", "1"].includes(channel.attributes?.radio?.toLowerCase() ?? ""))
       fail("Import television channels here. Use Radio for radio playlists.");
-    const logoUrl = channel.tvgLogo ? guideUrl(channel.tvgLogo, base) : null;
+    const logoUrl = channel.attributes?.["tvg-logo"]
+      ? guideUrl(channel.attributes?.["tvg-logo"], base)
+      : null;
     return [
       {
         id: guideId(sourceId, tvgId),
         sourceId,
         tvgId,
-        name: guideText(channel.name || channel.tvgName, 200),
-        group: guideText(channel.groupTitle, 200, true),
+        name: guideText(channel.title || channel.attributes?.["tvg-name"], 200),
+        group: guideText(channel.attributes?.["group-title"], 200, true),
         hasLogo: !!logoUrl,
         logoUrl,
         streamUrl: guideUrl(channel.url, base),
@@ -293,27 +312,8 @@ export function parseGuideChannels(
 // XMLTV permits reduced precision and named zones. This supported subset requires
 // minute precision and a numeric offset, Z/UTC/GMT, or its specified UTC default.
 export function xmltvTime(value: unknown): number {
-  const match =
-    typeof value === "string" &&
-    /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s+(Z|UTC|GMT|[+-]\d{4}))?$/.exec(value.trim());
-  if (!match)
-    return fail("XMLTV times need minute precision and UTC or a numeric timezone offset.");
-  const [, year, month, day, hour, minute, second = "00", zone = "UTC"] = match;
-  const date = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 19) !== `${year}-${month}-${day}T${hour}:${minute}:${second}`
-  )
-    return fail("XMLTV contains an invalid calendar time.");
-  let offset = 0;
-  if (/^[+-]/.test(zone!)) {
-    const hours = Number(zone!.slice(1, 3)),
-      minutes = Number(zone!.slice(3, 5));
-    if (hours > 14 || minutes > 59 || (hours === 14 && minutes !== 0))
-      return fail("XMLTV contains an invalid timezone offset.");
-    offset = (hours * 60 + minutes) * (zone![0] === "+" ? 1 : -1);
-  }
-  return date.getTime() - offset * 60_000;
+  const time = typeof value === "string" ? parseXmltvTime(value) : undefined;
+  return time ?? fail("XMLTV contains an invalid calendar time or timezone offset.");
 }
 
 export function parseGuidePrograms(

@@ -69,3 +69,19 @@ test("text search still sends query and cursor", async () => {
   expect(target?.searchParams.get("q")).toBe("Breaking Bad");
   expect(page.items[0]?.title).toBe("Title 61");
 });
+
+test("a pasted search stays saveable and loads the requested page once", async () => {
+  const calls: string[] = [];
+  const page = await streamingCommunityBrowse(
+    { url: "https://streamingcommunityz.pictures/it/search?q=Test", cursor: "2" },
+    undefined,
+    undefined,
+    (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return catalog(121)(input);
+    }) as typeof fetch,
+  );
+  expect(calls).toHaveLength(1);
+  expect(page.item?.url).toBe("https://streamingcommunityz.pictures/it/search?q=Test");
+  expect(page.items[0]?.title).toBe("Title 61");
+});

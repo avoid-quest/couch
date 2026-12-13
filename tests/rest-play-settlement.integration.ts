@@ -1,3 +1,4 @@
+import { catalogueTransport } from "../src/server/providers/http";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -14,7 +15,7 @@ test(
     const search = Promise.withResolvers<Response>(),
       list = Promise.withResolvers<Response>();
     const localFetch = globalThis.fetch;
-    t.mock.method(globalThis, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    t.mock.method(catalogueTransport, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).includes("raiplay-search-service")) {
         browsing.resolve();
         return search.promise;

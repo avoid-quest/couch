@@ -1,3 +1,5 @@
+import { Bandcamp } from "@avoid.quest/sources/bandcamp";
+import { runSource } from "./source";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
 import { ExtractionError, runYtDlp } from "../yt-dlp";
 import {
@@ -257,6 +259,42 @@ export function createBandcampCatalog(run: typeof runYtDlp = runYtDlp, request?:
     return info;
   }
 
+  // The storefront lists the album without starting an extractor. Keep the
+  // protected helper for challenged pages and for checking real audio below.
+  async function albumInfo(source: Target, signal: AbortSignal): Promise<Metadata> {
+    if (!request && run !== runYtDlp) return extract(source, signal);
+    try {
+      const album = await runSource(Bandcamp.get(source.url), signal, request);
+      if (
+        album.type === "collection" &&
+        album.items?.length &&
+        album.items.every(
+          (row, index) =>
+            row.type === "media" && row.parent?.index === index && row.url !== source.url,
+        )
+      ) {
+        return {
+          _type: "playlist",
+          title: album.title,
+          webpage_url: album.url,
+          description: album.description,
+          thumbnail: album.images?.[0]?.url,
+          playlist_count: album.count,
+          entries: album.items.slice(0, 500).map((row) => ({
+            title: row.title,
+            url: row.url,
+            artist: row.creator?.name,
+            duration: row.durationSec,
+          })),
+        };
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!(error instanceof ProviderError) || error.status !== 502) throw error;
+    }
+    return extract(source, signal);
+  }
+
   async function album(url: string, signal?: AbortSignal): Promise<ProviderPage> {
     signal?.throwIfAborted();
     const cancellation = AbortSignal.any([
@@ -266,7 +304,7 @@ export function createBandcampCatalog(run: typeof runYtDlp = runYtDlp, request?:
     const source = target(url);
     if (source.kind !== "album")
       throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);
-    const info = await extract(source, cancellation);
+    const info = await albumInfo(source, cancellation);
     if (info._type !== "playlist" || !Array.isArray(info.entries)) throw invalidCatalog();
     const count = typeof info.playlist_count === "number" ? info.playlist_count : undefined;
     // Couch's queue limit: a longer album queues its first 500 tracks.

@@ -1,7 +1,6 @@
-import { parseM3U } from "@iptv/playlist";
 import { createHash } from "node:crypto";
 import type { RadioStation } from "../shared/radio";
-import { guideFetch, guideLimits, guideUrl } from "./iptv-feeds";
+import { guideFetch, guideLimits, guideUrl, parseChannelPlaylist } from "./iptv-feeds";
 
 const maxStations = 5_000;
 
@@ -40,7 +39,7 @@ function resolveUrl(value: string, base: string): string {
   return url;
 }
 
-function parseStations(text: string, sourceId: string, url: string): RadioStation[] {
+function parseStations(text: string, sourceId: string, url: string) {
   const lines = text
     .replace(/^\uFEFF/, "")
     .replace(/\r\n?/g, "\n")
@@ -77,18 +76,18 @@ function parseStations(text: string, sourceId: string, url: string): RadioStatio
     }
   }
   if (needsUrl) throw new Error("Every playlist station must have one stream URL.");
-  const channels = parseM3U(lines.join("\n")).channels;
+  const { entries: channels, tvgUrl } = parseChannelPlaylist(lines);
   if (channels.length !== count)
     throw new Error("Some playlist stations have invalid titles or attributes.");
   const stations = new Map<string, RadioStation>();
   for (const channel of channels) {
-    if (["false", "0"].includes(channel.extras?.radio?.toLowerCase() ?? "")) continue;
-    const name = (channel.name || channel.tvgName || "").trim();
+    if (["false", "0"].includes(channel.attributes?.radio?.toLowerCase() ?? "")) continue;
+    const name = (channel.title || channel.attributes?.["tvg-name"] || "").trim();
     if (!name || name.length > 200 || /[\u0000-\u001f\u007f]/.test(name))
       throw new Error("Station names must contain 1 to 200 characters.");
     const streamUrl = resolveUrl(channel.url!, url);
-    const tvgId = channel.tvgId;
-    const groupTitle = channel.groupTitle?.trim();
+    const tvgId = channel.attributes?.["tvg-id"];
+    const groupTitle = channel.attributes?.["group-title"]?.trim();
     if (
       [tvgId, groupTitle].some(
         (value) => value && (value.length > 200 || /[\u0000-\u001f\u007f]/.test(value)),
@@ -101,9 +100,9 @@ function parseStations(text: string, sourceId: string, url: string): RadioStatio
     );
     if (stations.has(id)) continue;
     let logoUrl: string | undefined;
-    if (channel.tvgLogo) {
+    if (channel.attributes?.["tvg-logo"]) {
       try {
-        logoUrl = resolveUrl(channel.tvgLogo, url);
+        logoUrl = resolveUrl(channel.attributes?.["tvg-logo"], url);
       } catch {
         /* Invalid artwork does not block the station. */
       }
@@ -122,7 +121,7 @@ function parseStations(text: string, sourceId: string, url: string): RadioStatio
       ...(logoUrl ? { logoUrl } : {}),
     });
   }
-  return [...stations.values()];
+  return { stations: [...stations.values()], advertised: tvgUrl };
 }
 
 export async function readRadioSource(
@@ -133,8 +132,7 @@ export async function readRadioSource(
 ) {
   const response = await guideFetch(url, guideLimits.playlistBytes, request, signal);
   const text = Buffer.from(response.bytes).toString("utf8");
-  const stations = parseStations(text, sourceId, response.url);
-  const advertised = parseM3U(text).headers?.xTvgUrl;
+  const { stations, advertised } = parseStations(text, sourceId, response.url);
   let discoveredGuideUrl: string | null = null;
   if (advertised) {
     try {

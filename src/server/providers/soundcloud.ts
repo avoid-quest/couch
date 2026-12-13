@@ -1,3 +1,5 @@
+import { SoundCloud } from "@avoid.quest/sources/soundcloud";
+import { runSource, sourceItem } from "./source";
 import { mediaCreator } from "../media-creator";
 import {
   publicProviderMediaUrl,
@@ -7,7 +9,7 @@ import {
   type ProviderPage,
 } from "../../shared/providers";
 import { runYtDlp } from "../yt-dlp";
-import { ProviderError, providerItemId, withProviderItem } from "./http";
+import { catalogueTransport, ProviderError, providerItemId, withProviderItem } from "./http";
 
 const pageSize = 24;
 const maxOffset = 2400;
@@ -119,7 +121,10 @@ const listItems = (entries: unknown[], title: string, url: string, offset = 0) =
     return track ? [{ ...track, collection: { title, url, index: offset + index } }] : [];
   });
 
-export function createSoundCloudBrowser(run: typeof runYtDlp = runYtDlp) {
+export function createSoundCloudBrowser(
+  run: typeof runYtDlp,
+  transport?: typeof catalogueTransport,
+) {
   return async function browseSoundCloud(
     request: BrowseRequest,
     signal?: AbortSignal,
@@ -161,6 +166,37 @@ export function createSoundCloudBrowser(run: typeof runYtDlp = runYtDlp) {
     if (offset && (url || !query))
       throw new ProviderError("Invalid SoundCloud page. Start a new search.", 400);
     if (!url && !query) return { title: "SoundCloud", items: [] };
+    // A profile includes reposts. Keep flat extraction above for those and
+    // long sets, and as a fallback if the public client ID stops working.
+    if (transport) {
+      try {
+        if (url) {
+          const track = await runSource(SoundCloud.get(url), signal, transport.fetch);
+          if (track.type === "media" && trackUrl(track.url) === url) {
+            const row = sourceItem("soundcloud", { ...track, url });
+            return { title: row.title, item: row, items: [row] };
+          }
+        } else {
+          const page = await runSource(
+            SoundCloud.search(query, { limit: pageSize, cursor: request.cursor }),
+            signal,
+            transport.fetch,
+          );
+          const items = page.items.flatMap((track) => {
+            const canonical = trackUrl(track.url);
+            return canonical ? [sourceItem("soundcloud", { ...track, url: canonical })] : [];
+          });
+          return {
+            title: "SoundCloud",
+            items,
+            nextCursor: offset < maxOffset ? page.nextCursor : undefined,
+          };
+        }
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!(error instanceof ProviderError) || error.status !== 502) throw error;
+      }
+    }
     // scsearch returns track metadata without resolving each audio stream.
     const output = await run(
       [
@@ -229,5 +265,5 @@ export function createSoundCloudListLoader(run: typeof runYtDlp = runYtDlp) {
   };
 }
 
-export const browseSoundCloud = createSoundCloudBrowser();
+export const browseSoundCloud = createSoundCloudBrowser(runYtDlp, catalogueTransport);
 export const loadSoundCloudList = createSoundCloudListLoader();

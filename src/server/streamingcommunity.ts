@@ -1,3 +1,5 @@
+import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
+import { runSource, sourceItem } from "./providers/source";
 import { publicFetch } from "./public-network";
 import { stageExtractor } from "./yt-dlp-plugin";
 import extractor from "../../vendor/streamingcommunity/streamingcommunity.py" with { type: "text" };
@@ -137,7 +139,7 @@ export async function healStreamingCommunityOrigin(
 // Catalogue client over StreamingCommunity's Inertia web pages. Metadata only:
 // playback stays with the pasted-link pipeline and its yt-dlp plugin.
 const locale = "it";
-const pageSize = 60;
+
 const maximumPageBytes = 2 * 1024 * 1024;
 const userAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -322,32 +324,6 @@ export async function streamingCommunityWatchContext(
   };
 }
 
-function listItem(
-  row: Record<string, unknown>,
-  cdn: string,
-  origin: string,
-): ProviderItem | undefined {
-  const id = integer(row.id);
-  const slug = clean(row.slug, 200) || clean(translated(row, "slug", 200), 200);
-  const name = translated(row, "name") || clean(row.name, 200);
-  const type = row.type === "movie" || row.type === "tv" ? row.type : undefined;
-  if (!id || !slug || !name || !type) return;
-  const url = titleUrl(id, slug, origin);
-  const poster = posterUrl(row, cdn);
-  const plot = translated(row, "plot") || clean(row.plot, 2000);
-  const year = clean(row.release_date ?? row.last_air_date, 10).slice(0, 4);
-  return {
-    id: providerItemId("streamingcommunity", url),
-    provider: "streamingcommunity",
-    kind: type === "tv" ? "collection" : "media",
-    title: name,
-    url,
-    ...(poster ? { thumbnail: poster } : {}),
-    ...(plot ? { description: plot } : {}),
-    subtitle: [year, type === "tv" ? "Series" : "Film"].filter(Boolean).join(" · "),
-  };
-}
-
 type TitleContext = {
   cdn: string;
   id: number;
@@ -496,7 +472,7 @@ function titlePageItems(page: InertiaPage, origin: string): ProviderPage {
 
 const cataloguePath =
   /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/;
-const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|browse\/genre)$/;
+const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/;
 const allowedParameter = /^[a-z_[\]]{1,20}$/;
 
 function catalogueTarget(value: string, cursor?: string): URL {
@@ -529,27 +505,6 @@ function catalogueTarget(value: string, cursor?: string): URL {
   return url;
 }
 
-function listPage(
-  page: InertiaPage,
-  origin: string,
-  pageNumber: number,
-  label?: string,
-): ProviderPage {
-  if (page.component !== "Titles/Browse" || !Array.isArray(page.props.titles)) throw changed();
-  const cdn = cdnUrl(page.props, origin);
-  const items = array(page.props.titles)
-    .map((row) => listItem(row, cdn, origin))
-    .filter((item): item is ProviderItem => !!item);
-  const total = integer(page.props.totalCount);
-  return {
-    ...(label ? { title: label } : {}),
-    items,
-    ...(items.length === pageSize && (!total || (pageNumber - 1) * pageSize + items.length < total)
-      ? { nextCursor: String(pageNumber + 1) }
-      : {}),
-  };
-}
-
 export async function streamingCommunityBrowse(
   request: BrowseRequest,
   origin = streamingCommunityOrigin,
@@ -558,28 +513,36 @@ export async function streamingCommunityBrowse(
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
-  const query = clean(request.query, 200);
-  if (request.query !== undefined && !query)
+  const query = request.url ? undefined : clean(request.query, 200);
+  if (!request.url && request.query !== undefined && !query)
     throw new ProviderError("Search StreamingCommunity with some text.", 400);
-  if (request.url === undefined && !query) {
-    const target = catalogueTarget(`${origin}/${locale}/archive`, request.cursor);
-    const archive = await streamingCommunityBody(target, {}, signal, fetchPage);
-    return listPage(
-      parseInertiaPage(archive),
-      origin,
-      Number(target.searchParams.get("page") ?? 1),
-      "Catalogue",
+  // Kit reads archive and search pages. Couch keeps the requested origin in
+  // public links and builds the season hierarchy for Play all and resume.
+  if (!request.url || listPath.test(URL.parse(request.url)?.pathname ?? "")) {
+    const target = catalogueTarget(request.url ?? `${origin}/${locale}/archive`, request.cursor);
+    const search = target.pathname.endsWith("/search")
+      ? clean(target.searchParams.get("q"), 200)
+      : query;
+    if (target.pathname.endsWith("/search") && !search) throw changed();
+    const options = { servers: [origin], locale, cursor: request.cursor };
+    const data = await runSource(
+      search
+        ? StreamingCommunity.search(search, options)
+        : StreamingCommunity.list(target.href, options),
+      signal,
+      fetchPage,
     );
-  }
-  if (request.url === undefined) {
-    const search = new URL(`${origin}/${locale}/search`);
-    search.searchParams.set("q", query);
-    const page = catalogueTarget(search.href, request.cursor);
-    return listPage(
-      parseInertiaPage(await streamingCommunityBody(page, {}, signal, fetchPage)),
-      origin,
-      Number(page.searchParams.get("page") ?? 1),
-    );
+    const genre = target.searchParams.get("g");
+    const result = {
+      title: search ? search : genre ? `Genre: ${genre}` : "Catalogue",
+      items: data.items.map((row) => sourceItem("streamingcommunity", row)),
+      nextCursor: data.nextCursor,
+    };
+    target.searchParams.delete("page");
+    target.hash = "";
+    return request.url
+      ? withProviderItem("streamingcommunity", target.href, "collection", result)
+      : result;
   }
   if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/.test(request.url)) {
     const context = await streamingCommunityWatchContext(request.url, signal, fetchPage);
@@ -621,16 +584,7 @@ export async function streamingCommunityBrowse(
       result,
     );
   }
-  const genre = clean(target.searchParams.get("g"), 200);
-  const label = !listPath.test(target.pathname)
-    ? undefined
-    : genre
-      ? `Genre: ${genre}`
-      : "Catalogue";
-  const result = listPage(page, origin, Number(target.searchParams.get("page") ?? 1), label);
-  target.searchParams.delete("page");
-  target.hash = "";
-  return withProviderItem("streamingcommunity", target.href, "collection", result);
+  throw changed();
 }
 
 export async function streamingCommunityPreview(

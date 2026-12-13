@@ -1,3 +1,4 @@
+import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { mediaCreator } from "../media-creator";
 import {
   isYouTubePlaylistUrl,
@@ -79,29 +80,16 @@ function target(value: string): Target {
   } catch {
     throw invalid();
   }
-  const shortHost = parsed.hostname === "youtu.be" || parsed.hostname === "www.youtu.be";
-  const list = parsed.searchParams.get("list");
-  if (
-    !shortHost &&
-    ["/watch", "/playlist"].includes(path) &&
-    list &&
-    /^[A-Za-z0-9_-]{10,100}$/.test(list)
-  ) {
-    return { url: `https://www.youtube.com/playlist?list=${list}`, kind: "collection" };
-  }
-  const id = shortHost
-    ? path.slice(1)
-    : path === "/watch"
-      ? parsed.searchParams.get("v")
-      : path.match(/^\/(?:shorts|live|embed)\/([^/]+)$/)?.[1];
-  if (id && videoId.test(id))
-    return { url: `https://www.youtube.com/watch?v=${id}`, kind: "media" };
-  if (shortHost) throw invalid();
-  const channel = path.match(
-    /^\/(?:@[^/]{1,100}|channel\/UC[A-Za-z0-9_-]{22}|(?:c|user)\/[^/]{1,100})(\/(?:videos|shorts|streams|playlists))?$/,
-  );
-  if (channel && !/%(?:2f|5c|00)/i.test(path))
-    return { url: `https://www.youtube.com${path}`, kind: channel[1] ? "collection" : "channel" };
+  const ref = parseYouTubeUrl(parsed.href);
+  if (ref?.kind === "playlist" || (ref?.kind === "video" && ref.playlistId && path === "/watch"))
+    return { url: `https://www.youtube.com/playlist?list=${ref.playlistId}`, kind: "collection" };
+  if (ref?.kind === "video")
+    return { url: `https://www.youtube.com/watch?v=${ref.videoId}`, kind: "media" };
+  if (ref?.kind === "channel")
+    return {
+      url: ref.url,
+      kind: /\/(?:videos|shorts|streams|playlists)$/.test(path) ? "collection" : "channel",
+    };
   const query = parsed.searchParams.get("search_query");
   if (
     path === "/results" &&

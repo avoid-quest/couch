@@ -16,7 +16,6 @@ import {
   providerItemId,
   providerJsonResponse,
 } from "../http";
-import { text as htmlText } from "../movies123";
 
 /** One station's archive: its own search, its lists (shows, residents, series, styles) and its episodes' recordings. */
 export type Station = {
@@ -225,4 +224,34 @@ export function remembered<T>(lifetime: number, load: (signal: AbortSignal) => P
       current.then(resolve, reject);
     });
   };
+}
+// Only text and attributes from the site's public catalogue are read. Scripts,
+// event handlers and page markup never enter Couch's UI.
+function htmlText(value: string): string {
+  const entities: Record<string, string> = {
+    amp: "&",
+    quot: '"',
+    apos: "'",
+    lt: "<",
+    gt: ">",
+    nbsp: " ",
+    rsquo: "’",
+    lsquo: "‘",
+    rdquo: "”",
+    ldquo: "“",
+    ndash: "–",
+    mdash: "—",
+    hellip: "…",
+  };
+  return value
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+      if (!name.startsWith("#")) return entities[name] ?? entity;
+      const code =
+        name[1]?.toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+        ? String.fromCodePoint(code)
+        : "";
+    });
 }

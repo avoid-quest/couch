@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { publicFetch } from "../public-network";
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown across Core’s Promise boundary
 export class ProviderError extends Error {
   constructor(
     message: string,

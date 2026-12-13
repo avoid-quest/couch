@@ -1,8 +1,8 @@
 # Shazam fingerprinting
 
-`src/server/shazam-signature.ts` and `src/server/shazam-hanning.ts` are a narrow TypeScript port of the MIT-licensed [shazamio-core](https://github.com/shazamio/shazamio-core) fingerprinting implementation at commit [`d7608768ab274c1b149f0d9086b75db2e661b9bb`](https://github.com/shazamio/shazamio-core/tree/d7608768ab274c1b149f0d9086b75db2e661b9bb).
+`src/server/shazam-signature.ts` uses `@avoid.quest/audio/recognize`, a narrow TypeScript port of the MIT-licensed [shazamio-core](https://github.com/shazamio/shazamio-core) fingerprinting implementation at commit [`d7608768ab274c1b149f0d9086b75db2e661b9bb`](https://github.com/shazamio/shazamio-core/tree/d7608768ab274c1b149f0d9086b75db2e661b9bb).
 
-The port follows `src/fingerprinting/algorithm.rs`, `signature_format.rs`, `communication.rs` and the exact rounded coefficients in `hanning.rs`. Its upstream MIT notice is retained in [LICENSE](LICENSE). Couch uses the MIT-licensed `fft.js` package for the FFT; no code was copied from the GPL TypeScript Shazam clients.
+The port follows `src/fingerprinting/algorithm.rs`, `signature_format.rs`, `communication.rs` and the exact rounded coefficients in `hanning.rs`. Its upstream MIT notice is retained in [LICENSE](LICENSE). Kit uses the MIT-licensed `fft.js` package for the FFT; no code was copied from the GPL TypeScript Shazam clients.
 
 The recognition HTTP request in `src/server/song-recognition.ts` follows the MIT-licensed [ShazamIO](https://github.com/shazamio/ShazamIO) `api.py` and `misc.py` at commit [`f94faafdabff9cdec258f3ac024a6402989e9040`](https://github.com/shazamio/ShazamIO/tree/f94faafdabff9cdec258f3ac024a6402989e9040). Its copyright notice is also retained in LICENSE. No Python runtime or ShazamIO package is installed or shipped by Couch.
 

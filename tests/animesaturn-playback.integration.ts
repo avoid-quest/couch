@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveAnimeSaturnLink } from "../src/server/animesaturn";
-import { animeSaturnTitle } from "../src/server/providers/animesaturn";
+
 import { animesaturnOrigin } from "../src/shared/animesaturn";
 
 const origin = animesaturnOrigin;
@@ -35,8 +35,8 @@ const fixture = (
     requests.push(url);
     assert.equal(init?.redirect, "error");
     assert.equal(init?.credentials, "omit");
-    assert.equal((init!.headers as Record<string, string>)["User-Agent"], "Mozilla/5.0");
-    assert.equal((init!.headers as Record<string, string>).Referer, `${origin}/`);
+    assert.equal(new Headers(init?.headers).get("User-Agent"), "Mozilla/5.0");
+    assert.equal(new Headers(init?.headers).get("Referer"), `${origin}/`);
     const body = route(url, init);
     return body instanceof Response ? body : new Response(body);
   }) as typeof fetch;
@@ -148,16 +148,15 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
       Buffer.from(frame(live)).toString("base64"),
       Buffer.from(frame("https://127.0.0.1/private")).toString("base64"),
     );
-  assert.deepEqual(
-    (
-      await animeSaturnTitle(
-        page,
-        undefined,
-        fixture(() => foreign),
-      )
-    ).players,
-    [],
+  const requested: string[] = [];
+  await assert.rejects(
+    resolveAnimeSaturnLink(
+      page,
+      undefined,
+      fixture(() => foreign, requested),
+    ),
   );
+  assert.deepEqual(requested, [page]);
 });
 
 test("collections and private targets fail before requests", async () => {

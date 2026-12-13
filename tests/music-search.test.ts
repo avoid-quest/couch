@@ -5,7 +5,6 @@ import {
   createSoundCloudListLoader,
 } from "../src/server/providers/soundcloud";
 import { createSpotifyCatalog } from "../src/server/providers/spotify";
-import { webPlayerSecrets, webPlayerTotp } from "../src/server/providers/spotify-token";
 import { createBandcampFans } from "../src/server/providers/bandcamp-fans";
 import { ExtractionError } from "../src/server/yt-dlp";
 import spotifyArtist from "./fixtures/spotify-artist.json";
@@ -478,29 +477,15 @@ test("A Spotify track plays the YouTube upload naming its title and artist, clos
   });
 });
 
-test("Spotify's anonymous token carries the web player's TOTP for a known time", () => {
-  const secret = webPlayerSecrets.find(({ version }) => version === 61)!.secret;
-  // Computed independently from the bytes open-source projects publish for version 61.
-  expect(webPlayerTotp(secret, 1795820159)).toBe("856868");
-  expect(webPlayerTotp(secret, 59)).toBe("332823");
-});
-
-/** open.spotify.com's anonymous token and search, as the web player asks them. */
-function spotifyWeb(rejected: number[] = [], search: unknown = spotifySearch) {
+function spotifyWeb(search: unknown = spotifySearch) {
   const calls: { url: URL; init?: RequestInit }[] = [];
   const request = (async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     calls.push({ url, init });
-    if (url.href === "https://open.spotify.com/api/server-time")
-      return Response.json({ serverTime: 1795820159 });
-    if (url.origin === "https://open.spotify.com" && url.pathname === "/api/token")
-      return rejected.includes(Number(url.searchParams.get("totpVer")))
-        ? Response.json({ error: { code: 400, message: "Invalid TOTP" } }, { status: 400 })
-        : Response.json({
-            accessToken: `token-${url.searchParams.get("totpVer")}-abcdefghijklmnop`,
-            accessTokenExpirationTimestampMs: Date.now() + 3_600_000,
-            isAnonymous: true,
-          });
+    if (url.pathname.startsWith("/embed/"))
+      return new Response(
+        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { settings: { session: { accessToken: "anonymous-fixture" } } } } } })}</script>`,
+      );
     if (url.href === "https://api-partner.spotify.com/pathfinder/v2/query")
       return Response.json(search);
     return new Response(null, { status: 404 });
@@ -512,20 +497,10 @@ test("Spotify search reads the web player's results with its anonymous token, to
   const web = spotifyWeb();
   const catalog = createSpotifyCatalog(web.request);
   const page = await catalog.browse({ query: "devi tensione" });
-  const token = web.calls.find(({ url }) => url.pathname === "/api/token")!.url.searchParams;
-  const secret = webPlayerSecrets[0]!.secret;
-  expect(Object.fromEntries(token)).toMatchObject({
-    reason: "init",
-    productType: "web-player",
-    totpServer: webPlayerTotp(secret, 1795820159),
-    totpVer: String(webPlayerSecrets[0]!.version),
-  });
   const query = web.calls.at(-1)!;
   expect(query.init?.method).toBe("POST");
-  expect(new Headers(query.init?.headers).get("Authorization")).toBe(
-    `Bearer token-${webPlayerSecrets[0]!.version}-abcdefghijklmnop`,
-  );
-  expect(JSON.parse(String(query.init?.body))).toMatchObject({
+  expect(new Headers(query.init?.headers).get("Authorization")).toBe("Bearer anonymous-fixture");
+  expect(await new Request(query.url, query.init).json()).toMatchObject({
     operationName: "searchDesktop",
     variables: { searchTerm: "devi tensione" },
   });
@@ -565,31 +540,18 @@ test("Spotify search reads the web player's results with its anonymous token, to
     ...playlists[0]!,
     data: { ...playlists[0]!.data, uri: "spotify:playlist:0000000000000000000000" },
   });
-  const twins = await createSpotifyCatalog(spotifyWeb([], twin).request).browse({ query: "x" });
+  const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({ query: "x" });
   expect(twins.items.filter(({ title }) => title === "depressione serio ♾️💔")).toHaveLength(2);
   // A second search keeps the token until it expires.
   await catalog.browse({ query: "tanto tempo" });
-  expect(web.calls.filter(({ url }) => url.pathname === "/api/token")).toHaveLength(1);
+  expect(web.calls.filter(({ url }) => url.pathname.startsWith("/embed/"))).toHaveLength(1);
 });
 
-test("Spotify search tries the next secret once, then only Spotify reports it unavailable", async () => {
-  const [newest, next] = webPlayerSecrets;
-  const retried = spotifyWeb([newest!.version]);
-  expect(
-    (await createSpotifyCatalog(retried.request).browse({ query: "x" })).items,
-  ).not.toBeEmpty();
-  expect(
-    retried.calls
-      .filter(({ url }) => url.pathname === "/api/token")
-      .map(({ url }) => url.searchParams.get("totpVer")),
-  ).toEqual([String(newest!.version), String(next!.version)]);
-
-  const refused = spotifyWeb(webPlayerSecrets.map(({ version }) => version));
-  await expect(createSpotifyCatalog(refused.request).browse({ query: "x" })).rejects.toMatchObject({
-    message: "Spotify search is unavailable.",
-    status: 502,
-  });
-  expect(refused.calls.filter(({ url }) => url.pathname === "/api/token")).toHaveLength(2);
+test("Spotify search reports a failed anonymous session without returning upstream details", async () => {
+  const catalog = createSpotifyCatalog(
+    (async () => new Response("private response", { status: 403 })) as typeof fetch,
+  );
+  await expect(catalog.browse({ query: "test" })).rejects.toThrow("Spotify search is unavailable.");
 });
 
 test("A Bandcamp fan's page lists its items, pages with its token, and Play all queues every page's tracks", async () => {

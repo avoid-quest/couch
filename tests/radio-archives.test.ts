@@ -253,6 +253,7 @@ test("a Mixcloud user's page lists their playlists, then their uploads placed in
   ]);
   expect(page.items[2]).toMatchObject({
     provider: "mixcloud",
+    description: "Dark ambient, Experimental, Psytrance, Techno",
     collection: {
       title: "LYL Radio",
       url: "https://www.mixcloud.com/lylradio/",
@@ -264,7 +265,7 @@ test("a Mixcloud user's page lists their playlists, then their uploads placed in
   expect(page.count).toBe(15585);
 });
 
-test("Mixcloud's throttle is respected: Couch waits as long as it was told before asking again", async () => {
+test("Mixcloud search and the playlists index respect the same Retry-After", async () => {
   const asked = serve(() =>
     Response.json(
       {
@@ -279,6 +280,9 @@ test("Mixcloud's throttle is respected: Couch waits as long as it was told befor
   );
   await expect(browseMixcloud({ query: "lyl" })).rejects.toThrow(/Try again in 30 s/);
   await expect(browseMixcloud({ query: "nts" })).rejects.toThrow(/Try again in/);
+  await expect(
+    browseMixcloud({ url: "https://www.mixcloud.com/lylradio/playlists/" }),
+  ).rejects.toThrow(/Try again in/);
   expect(asked).toHaveLength(1);
 });
 

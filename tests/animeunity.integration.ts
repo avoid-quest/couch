@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { animeUnityOrigin, animeUnityPageUrl, isAnimeUnityHost } from "../src/shared/animeunity";
 import {
-  animeUnityText,
   animeUnityTitle,
   browseAnimeUnity,
   loadAnimeUnityList,
@@ -60,7 +59,10 @@ const fixture = (body: string | ((call: Call) => string | Response), calls: Call
     const call = { url: String(input), init };
     calls.push(call);
     assert.equal(init?.credentials, "omit");
-    assert.equal(init?.redirect, "error");
+    assert.equal(
+      init?.redirect,
+      call.url.startsWith(transport) && init?.method !== "POST" ? "manual" : "error",
+    );
     const result = typeof body === "function" ? body(call) : body;
     return result instanceof Response ? result : new Response(result);
   }) as typeof fetch;
@@ -110,18 +112,17 @@ test("AnimeUnity uses its moved origin for browsing and legacy saved episode pla
     playback(playerHtml, manifest, calls),
   );
   assert.deepEqual(
-    calls.slice(0, 4).map((call) => call.url),
+    calls.slice(0, 6).map((call) => call.url),
     [
-      "https://www.animeunity.to/archivio",
-      "https://www.animeunity.to/archivio?title=naruto",
+      `${transport}/archive?page=1`,
+      `${transport}/archivio`,
+      `${transport}/archive?query=naruto&page=1`,
+      `${transport}/archivio?title=naruto`,
       "https://www.animeunity.to/anime/12-one-piece",
       "https://www.animeunity.to/anime/12-one-piece/5987",
     ],
   );
-  assert.equal(
-    (calls[4]!.init!.headers as Record<string, string>).Referer,
-    "https://www.animeunity.to/",
-  );
+  assert.equal(new Headers(calls[6]!.init!.headers).get("Referer"), "https://www.animeunity.to/");
 });
 
 test("catalogue and search read only public collection metadata", async () => {
@@ -131,8 +132,8 @@ test("catalogue and search read only public collection metadata", async () => {
     undefined,
     fixture(archiveHtml([row, { ...row, id: 20, slug: "../../bad" }]), calls),
   );
-  assert.equal(new URL(calls[0]!.url).pathname, "/archivio");
-  assert.equal(new URL(calls[0]!.url).searchParams.get("title"), "one & piece");
+  assert.equal(new URL(calls[1]!.url).pathname, "/archivio");
+  assert.equal(new URL(calls[1]!.url).searchParams.get("title"), "one & piece");
   assert.equal(page.item, undefined);
   assert.equal(page.items.length, 1);
   assert.equal(page.items[0]?.url, anime);
@@ -195,23 +196,18 @@ test("a domain redirect heals browsing, search pagination and saved title reques
     (await resolveAnimeUnityLink(episode, undefined, request)).metadata.title,
     "One Piece — Episode 1",
   );
-  const before = calls.length;
-  await assert.rejects(
-    () =>
-      animeUnityText(`${transport}/archivio/get-animes`, undefined, request, {
-        method: "POST",
-        headers: { Referer: `${transport}/archivio`, Cookie: "animeunity_session=old" },
-      }),
-    /changed this page/,
+  assert.ok(
+    calls
+      .filter((call) => call.init?.method === "POST")
+      .every((call) => new URL(call.url).origin === moved),
   );
-  assert.equal(calls.length, before);
   assert.deepEqual(
     calls.slice(0, 4).map((call) => [call.url, call.init?.redirect]),
     [
-      [`${transport}/archivio`, "error"],
+      [`${transport}/archive?page=1`, "manual"],
+      [`${moved}/archive?page=1`, "manual"],
       [`${transport}/archivio`, "manual"],
       [`${moved}/archivio`, "manual"],
-      [`${moved}/archivio`, "error"],
     ],
   );
   assert.equal(
@@ -262,20 +258,27 @@ test("catalogue pagination follows the public CSRF protocol with temporary anony
     if (call.init?.method !== "POST")
       return new Response(archiveHtml(firstRows, 31), { headers: cookies });
     assert.equal(call.url, `${transport}/archivio/get-animes`);
-    const headers = call.init.headers as Record<string, string>;
-    assert.equal(headers.Cookie, "animeunity_session=anonymous");
-    assert.equal(headers["X-CSRF-TOKEN"], "JgDTH2JZ5KXR9AIq1112AtObea7nh6PpxOtkxioi");
-    assert.deepEqual(JSON.parse(String(call.init.body)), {
-      title: "one piece",
-      offset: 30,
-      type: false,
-      year: false,
-      order: false,
-      status: false,
-      genres: false,
-      dubbed: false,
-      season: false,
-    });
+    const headers = new Headers(call.init.headers);
+    assert.equal(headers.get("Cookie"), "animeunity_session=anonymous");
+    assert.equal(headers.get("X-CSRF-TOKEN"), "JgDTH2JZ5KXR9AIq1112AtObea7nh6PpxOtkxioi");
+    assert.deepEqual(
+      JSON.parse(
+        call.init.body instanceof Uint8Array
+          ? new TextDecoder().decode(call.init.body)
+          : String(call.init.body),
+      ),
+      {
+        title: "one piece",
+        offset: 30,
+        type: false,
+        year: false,
+        order: false,
+        status: false,
+        genres: false,
+        dubbed: false,
+        season: false,
+      },
+    );
     return JSON.stringify({ records: [row], tot: 31 });
   }, calls);
   assert.equal(
@@ -285,7 +288,7 @@ test("catalogue pagination follows the public CSRF protocol with temporary anony
   const next = await browseAnimeUnity({ query: "one piece", cursor: "30" }, undefined, request);
   assert.equal(next.items.length, 1);
   assert.equal(next.nextCursor, undefined);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
 });
 
 test("title rows carry ordered episode identities, exact known indices and parent metadata", async () => {
@@ -329,13 +332,13 @@ test("queue lists collect bounded ranges and never silently truncate a long anim
 });
 
 test("unpublished episodes and malformed title identities cannot enter playable lists", async () => {
-  const title = await animeUnityTitle(
-    anime,
+  const title = await browseAnimeUnity(
+    { url: anime },
     undefined,
     fixture(titleHtml([ep(), ep(2, { public: 0, link: "private-file.mkv" })])),
   );
   assert.deepEqual(
-    title.episodes.map((row) => row.id),
+    title.items.map((row) => Number(new URL(row.url).pathname.split("/").at(-1))),
     [5987],
   );
   assert.equal(JSON.stringify(title).includes("private-file.mkv"), false);

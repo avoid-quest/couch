@@ -79,10 +79,13 @@ for (const series of [false, true])
     assert.equal(result.metadata.title, series ? "Animal Control - Season 2 — Episode 2" : "7500");
     assert.equal(result.metadata.duration, series ? 1260 : 5520);
     assert.equal(result.headers.Referer, "https://ployan.me/watch/");
-    assert.deepEqual(calls[2]!.init?.headers, {
-      ...result.headers,
-      Accept: "application/vnd.apple.mpegurl, application/x-mpegURL, text/plain",
-    });
+    assert.deepEqual(
+      new Headers(calls[2]!.init?.headers),
+      new Headers({
+        ...result.headers,
+        Accept: "application/vnd.apple.mpegurl, application/x-mpegURL, text/plain",
+      }),
+    );
   });
 
 test("123MoviesFree discovers alternate, SDH and forced subtitle tracks without losing their labels", async () => {

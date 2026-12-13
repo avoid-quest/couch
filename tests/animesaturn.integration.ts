@@ -144,12 +144,21 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
     if (url === titleUrl) return title(1180);
     assert.equal(url, `${origin}/wp-admin/admin-ajax.php`);
     assert.equal(init?.method, "POST");
-    assert.deepEqual(Object.fromEntries(new URLSearchParams(String(init?.body))), {
-      action: "miruro_load_eplchunk",
-      nonce: "6fa8057845",
-      series: "70221",
-      page: "23",
-    });
+    assert.deepEqual(
+      Object.fromEntries(
+        new URLSearchParams(
+          init?.body instanceof Uint8Array
+            ? new TextDecoder().decode(init.body)
+            : String(init?.body),
+        ),
+      ),
+      {
+        action: "miruro_load_eplchunk",
+        nonce: "6fa8057845",
+        series: "70221",
+        page: "23",
+      },
+    );
     return JSON.stringify({ success: true, data: { html: rows(1151, 1180) } });
   };
   const first = await browseAnimeSaturn({ url: titleUrl }, undefined, fixture(route, requests));

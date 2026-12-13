@@ -1,3 +1,4 @@
+import { catalogueTransport } from "../src/server/providers/http";
 import { expect, spyOn, test } from "bun:test";
 import { browseRaiPlay, createRaiPlayProgrammeLoader } from "../src/server/providers/raiplay";
 import type { ProviderItem } from "../src/shared/providers";
@@ -17,7 +18,7 @@ test("queueing a RaiPlay season reads its full JSON once while browsing retains 
     name: `Episode ${index}`,
     weblink: episode(index).url,
   }));
-  const request = spyOn(globalThis, "fetch").mockImplementation(async () =>
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(async () =>
     Response.json({ name: "Season", items }),
   );
   try {
@@ -35,7 +36,7 @@ test("queueing a RaiPlay season reads its full JSON once while browsing retains 
 });
 
 test("RaiPlay queue expansion rejects a 501st episode even on the final page", async () => {
-  const request = spyOn(globalThis, "fetch").mockImplementation(async () =>
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(async () =>
     Response.json({
       name: "Season",
       items: Array.from({ length: 501 }, (_, index) => ({

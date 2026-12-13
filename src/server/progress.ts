@@ -3,6 +3,7 @@ import type { HistoryItem } from "../shared/viewing";
 import type { PlaybackActor, PlayerState, QueueEntry } from "../shared/protocol";
 import type { Store } from "./store";
 
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class ViewingError extends Error {
   constructor(
     message: string,

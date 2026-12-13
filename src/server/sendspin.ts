@@ -346,7 +346,8 @@ export function createSendspin(options: {
             `GET /?secret=${secret}&loopback=${loopbackPeer(request.socket.remoteAddress ?? "")}${deviceId ? `&device=${encodeURIComponent(deviceId)}` : ""} HTTP/1.1\r\n${headers}\r\n`,
           );
           if (head.length) upstream.write(head);
-          socket.pipe(upstream).pipe(socket);
+          socket.pipe(upstream);
+          upstream.pipe(socket);
           socket.resume();
         });
         upstream.on("error", () => socket.destroy());

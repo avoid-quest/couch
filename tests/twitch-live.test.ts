@@ -1,11 +1,13 @@
+import { sourceItem } from "../src/server/providers/source";
+import { catalogueTransport, providerItemId } from "../src/server/providers/http";
 import { afterEach, expect, test } from "bun:test";
 import { liveTwitchChannels } from "../src/server/providers/twitch";
 import { createProviders } from "../src/server/providers";
 import type { ProviderItem } from "../src/shared/providers";
 
-const realFetch = globalThis.fetch;
+const realFetch = catalogueTransport.fetch;
 afterEach(() => {
-  globalThis.fetch = realFetch;
+  catalogueTransport.fetch = realFetch;
 });
 const channel = (login: string): ProviderItem => ({
   id: login,
@@ -19,8 +21,8 @@ const channel = (login: string): ProviderItem => ({
 
 test("saved Twitch channels are asked about in one query and say whether they are live now", async () => {
   const asked: unknown[] = [];
-  globalThis.fetch = (async (_url: string, init: RequestInit) => {
-    asked.push(JSON.parse(String(init.body)).variables);
+  catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
+    asked.push((await new Request(_url, init).json()).variables);
     return Response.json({
       data: {
         users: [
@@ -36,6 +38,7 @@ test("saved Twitch channels are asked about in one query and say whether they ar
   const now = await liveTwitchChannels([
     channel("live"),
     channel("asleep"),
+    channel("turbo"),
     { ...channel("other"), provider: "youtube", url: "https://www.youtube.com/@other" },
   ]);
   expect(asked).toEqual([{ logins: ["live", "asleep"] }]);
@@ -48,8 +51,8 @@ test("saved Twitch channels are asked about in one query and say whether they ar
 
 test("more than 100 saved Twitch channels are asked about 100 at a time", async () => {
   const asked: string[][] = [];
-  globalThis.fetch = (async (_url: string, init: RequestInit) => {
-    const { logins } = JSON.parse(String(init.body)).variables as { logins: string[] };
+  catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
+    const { logins } = (await new Request(_url, init).json()).variables as { logins: string[] };
     asked.push(logins);
     return Response.json({ data: { users: logins.map((login) => ({ login, stream: null })) } });
   }) as typeof fetch;
@@ -91,4 +94,18 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
   ]);
   expect(asked).toBe(1);
   providers.close();
+});
+
+test("Twitch clips and broadcasts with the same provider ID keep distinct saved page identities", () => {
+  const media = {
+    type: "media",
+    source: "twitch",
+    kind: "video",
+    title: "Replay",
+    id: "12345",
+  } as const;
+  const clip = sourceItem("twitch", { ...media, url: "https://clips.twitch.tv/12345" });
+  const broadcast = sourceItem("twitch", { ...media, url: "https://www.twitch.tv/videos/12345" });
+  expect(broadcast.id).toBe(providerItemId("twitch", broadcast.url));
+  expect(clip.id).not.toBe(broadcast.id);
 });
