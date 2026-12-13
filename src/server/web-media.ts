@@ -2,10 +2,9 @@ import { catalogueTransport } from "./providers/http";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
-import type { SourceItem } from "@avoid.quest/sources";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
-import { runKitEffect } from "./kit-video-transport";
-import { buildKitWebMedia, mediaUrl, normalizeQuality, sanitizeMetadata } from "./kit-video-media";
+import { INSPECT_TIMEOUT_MS, RESOLVE_TIMEOUT_MS, runKitEffect } from "./kit-video-transport";
+import { buildKitWebMedia, mediaUrl, normalizeQuality, sourceMetadata } from "./kit-video-media";
 import { resolveYouTube, inspectYouTube } from "./youtube-playback";
 import { ExtractionError } from "./media-errors";
 import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
@@ -94,16 +93,6 @@ function musicProvider(url: string) {
   }
 }
 
-function metadataOf(item: SourceItem | undefined) {
-  return sanitizeMetadata({
-    title: item?.title,
-    thumbnail: item?.images?.[0]?.url,
-    duration: item?.durationSec,
-    endless: item?.live,
-    creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
-  });
-}
-
 export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutMs?: number } = {}) {
   // vp9: the Device plays VP9 (Chromium; #644 ticket 1). Other engines get H.264 and AAC, which every browser plays.
   return async function resolveWebMedia(
@@ -146,7 +135,7 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
       const { value } = await runKitEffect(
         music.getMedia(target),
         cancellation,
-        25000,
+        RESOLVE_TIMEOUT_MS,
         request,
         request,
       );
@@ -156,7 +145,7 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
         extractor: value.source,
         url: value.primary.url,
         delivery: { ...value, audio: undefined },
-        metadata: metadataOf(value.item),
+        metadata: sourceMetadata(value.item),
       });
       media.audioOnly = true;
     } else if (providerForUrl(target) === "youtube") {
@@ -283,11 +272,11 @@ export async function inspectWebMedia(
     const { value } = await runKitEffect(
       music.get(source),
       signal,
-      15000,
+      INSPECT_TIMEOUT_MS,
       catalogueTransport.fetch,
       catalogueTransport.fetch,
     );
-    return metadataOf(value);
+    return sourceMetadata(value);
   }
   if (providerForUrl(source) === "youtube") return inspectYouTube(source, signal);
   return (

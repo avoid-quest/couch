@@ -26,7 +26,8 @@ const offsetPattern = /^(?:0|[1-9]\d{0,3})$/;
 const profileCursorPattern =
   /^(0|[1-9]\d{0,3})\/((?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/;
 
-const invalidCatalog = () => new ProviderError("SoundCloud returned invalid catalog information.");
+const invalidCatalogMessage = "SoundCloud returned invalid catalog information.";
+const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
 const invalidPage = () => new ProviderError("Invalid SoundCloud page. Start a new search.", 400);
 
 function trackUrl(value: unknown): string | undefined {
@@ -87,15 +88,7 @@ function runSoundCloud<A>(
   signal?: AbortSignal,
   request?: typeof fetch,
 ) {
-  return runSource(operation, signal, request).catch((error) => {
-    signal?.throwIfAborted();
-    if (
-      error instanceof ProviderError &&
-      error.message === "The provider changed this page or it is unavailable."
-    )
-      throw invalidCatalog();
-    throw error;
-  });
+  return runSource(operation, signal, request, invalidCatalogMessage);
 }
 
 function withListCache<A>(operation: Parameters<typeof runSource<A>>[0]) {
@@ -103,6 +96,39 @@ function withListCache<A>(operation: Parameters<typeof runSource<A>>[0]) {
     Effect.updateService(SourceRequestConfig, (config) => ({ ...config, cacheTtlMs: 30_000 })),
   );
 }
+
+function withCollectionIndex(
+  rows: readonly ProviderItem[],
+  title: string,
+  url: string,
+  offset: number,
+): ProviderItem[] {
+  return rows.map((row, index) => ({
+    ...row,
+    collection: { title, url, index: offset + index },
+  }));
+}
+
+const collectProfileTracks = Effect.fnUntraced(function* (
+  list: string,
+  maxHops: number,
+  targetCount: number,
+  limit = listPage,
+  initialCursor?: string,
+) {
+  let cursor = initialCursor;
+  const collected: ProviderItem[] = [];
+  for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
+    const part = yield* SoundCloud.list(list, { filter: "all", limit, cursor });
+    for (const entry of part.items) {
+      const row = trackRow(entry);
+      if (row) collected.push(row);
+    }
+    cursor = part.nextCursor;
+    if (!cursor) break;
+  }
+  return { collected, cursor };
+});
 
 function mapListMeta(entity: Extract<SourceItem, { type: "collection" }>) {
   return {
@@ -144,10 +170,12 @@ export function createSoundCloudBrowser(request?: typeof fetch) {
             const meta = mapListMeta(entity);
             if (entity.kind === "playlist") {
               const all = (entity.items ?? []).flatMap((entry) => trackRow(entry) ?? []);
-              const items = all.slice(offset, offset + pageSize).map((row, index) => ({
-                ...row,
-                collection: { title: meta.title, url: list, index: offset + index },
-              }));
+              const items = withCollectionIndex(
+                all.slice(offset, offset + pageSize),
+                meta.title,
+                list,
+                offset,
+              );
               const count =
                 typeof entity.count === "number" && entity.count >= 0 ? entity.count : all.length;
               const nextCursor =
@@ -157,51 +185,32 @@ export function createSoundCloudBrowser(request?: typeof fetch) {
               return { ...meta, count, items, nextCursor };
             }
             if (token !== undefined || offset === 0) {
-              let cursor = token;
-              const rows: ProviderItem[] = [];
-              for (let hop = 0; hop < maxEmptyHops; hop++) {
-                const part = yield* SoundCloud.list(list, {
-                  filter: "all",
-                  limit: pageSize,
-                  cursor,
-                });
-                for (const entry of part.items) {
-                  const row = trackRow(entry);
-                  if (row) rows.push(row);
-                }
-                cursor = part.nextCursor;
-                if (rows.length > 0 || !cursor) break;
-              }
-              const items = rows.map((row, index) => ({
-                ...row,
-                collection: { title: meta.title, url: list, index: offset + index },
-              }));
+              const { collected, cursor } = yield* collectProfileTracks(
+                list,
+                maxEmptyHops,
+                1,
+                pageSize,
+                token,
+              );
+              const items = withCollectionIndex(collected, meta.title, list, offset);
               const nextCursor =
                 cursor && offset + pageSize <= maxOffset
                   ? `${offset + pageSize}/${cursor}`
                   : undefined;
               return { ...meta, items, nextCursor };
             }
-            let cursor: string | undefined;
-            const collected: ProviderItem[] = [];
             const maxHops = Math.ceil((offset + pageSize) / listPage) + maxEmptyHops;
-            for (let hop = 0; hop < maxHops && collected.length <= offset + pageSize; hop++) {
-              const part = yield* SoundCloud.list(list, {
-                filter: "all",
-                limit: listPage,
-                cursor,
-              });
-              for (const entry of part.items) {
-                const row = trackRow(entry);
-                if (row) collected.push(row);
-              }
-              cursor = part.nextCursor;
-              if (!cursor) break;
-            }
-            const items = collected.slice(offset, offset + pageSize).map((row, index) => ({
-              ...row,
-              collection: { title: meta.title, url: list, index: offset + index },
-            }));
+            const { collected, cursor } = yield* collectProfileTracks(
+              list,
+              maxHops,
+              offset + pageSize + 1,
+            );
+            const items = withCollectionIndex(
+              collected.slice(offset, offset + pageSize),
+              meta.title,
+              list,
+              offset,
+            );
             const hasMore = collected.length > offset + pageSize || Boolean(cursor);
             const nextCursor =
               hasMore && offset + pageSize <= maxOffset ? String(offset + pageSize) : undefined;
@@ -255,33 +264,13 @@ export function createSoundCloudListLoader(request?: typeof fetch) {
           const title = label(entity.title) ?? "SoundCloud";
           if (entity.kind === "playlist") {
             const all = (entity.items ?? []).flatMap((entry) => trackRow(entry) ?? []);
-            const items = all.slice(0, maxList).map((row, index) => ({
-              ...row,
-              collection: { title, url: list, index },
-            }));
+            const items = withCollectionIndex(all.slice(0, maxList), title, list, 0);
             const count =
               typeof entity.count === "number" && entity.count >= 0 ? entity.count : all.length;
             return { title, count, items };
           }
-          let cursor: string | undefined;
-          const collected: ProviderItem[] = [];
-          for (let hop = 0; hop < maxLoadHops && collected.length < maxList; hop++) {
-            const part = yield* SoundCloud.list(list, {
-              filter: "all",
-              limit: listPage,
-              cursor,
-            });
-            for (const entry of part.items) {
-              const row = trackRow(entry);
-              if (row) collected.push(row);
-            }
-            cursor = part.nextCursor;
-            if (!cursor) break;
-          }
-          const items = collected.slice(0, maxList).map((row, index) => ({
-            ...row,
-            collection: { title, url: list, index },
-          }));
+          const { collected } = yield* collectProfileTracks(list, maxLoadHops, maxList);
+          const items = withCollectionIndex(collected.slice(0, maxList), title, list, 0);
           return { title, count: items.length, items };
         }),
       ),

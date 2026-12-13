@@ -1,15 +1,14 @@
-import { InvalidInput, PlaybackUnavailable } from "@avoid.quest/sources";
+import { InvalidInput } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
-import { boundedBytes, GuideError } from "./iptv-feeds";
-import { sourceItem } from "./providers/source";
+import { reuseDocumentFetch, sourceItem } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
 import {
+  captureBoundedManifest,
   createGuardedFetch,
   isCleanHttps,
-  MAX_HLS_MANIFEST_BYTES,
   runKitEffect,
   INSPECT_TIMEOUT_MS,
   RESOLVE_TIMEOUT_MS,
@@ -38,7 +37,6 @@ export async function resolveStreamingCommunity(
   const origin = new URL(target).origin;
   const scOptions = { servers: [origin], trackers: [] as const };
   let embed: URL | undefined;
-  let document: { url: string; response: Response } | undefined;
   let manifest: { url: string; text: string } | undefined;
 
   const guarded = createGuardedFetch(request, {
@@ -64,89 +62,69 @@ export async function resolveStreamingCommunity(
     },
   });
 
-  const fetchWithReuse = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const method = (
-      init?.method ?? (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    const parsed = new URL(input instanceof Request ? input.url : String(input));
-    if (document?.url === parsed.href && method === "GET") {
-      const saved = document.response;
-      document = undefined;
-      return saved;
-    }
-    const response = await guarded(input, init);
-    if (
-      !document &&
-      method === "GET" &&
-      parsed.origin === origin &&
-      /\/(?:titles|watch)\//.test(parsed.pathname) &&
-      response.ok
-    )
-      document = { url: parsed.href, response: response.clone() };
-    if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
-      // Read once, bounding chunked responses before passing the same playlist to Kit.
-      const signal = init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
-      const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
-        signal.throwIfAborted();
-        if (!(error instanceof GuideError && error.status === 413)) throw error;
-        throw new PlaybackUnavailable({
+  const fetchWithReuse = reuseDocumentFetch(
+    async (input, init) => {
+      const method = (
+        init?.method ?? (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+      const parsed = new URL(input instanceof Request ? input.url : String(input));
+      const response = await guarded(input, init);
+      if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
+        const captured = await captureBoundedManifest(
+          response,
+          "streamingcommunity",
+          init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
+        );
+        manifest = { url: parsed.href, text: captured.text };
+        return captured.response;
+      }
+      return response;
+    },
+    (url) => url.origin === origin && /\/(?:titles|watch)\//.test(url.pathname),
+  );
+
+  const { value } = await runKitEffect(
+    Effect.gen(function* () {
+      const item = yield* StreamingCommunity.get(target, scOptions);
+      if (item.type === "collection") {
+        return yield* new InvalidInput({
+          input: target,
+          message: "Series links are not playable without an episode.",
           source: "streamingcommunity",
-          reason: "playlist-too-large",
-          message: error.message,
         });
-      });
-      manifest = { url: parsed.href, text: new TextDecoder().decode(bytes) };
-      return new Response(manifest.text, response);
-    }
-    return response;
-  }) as typeof fetch;
+      }
+      return [item, yield* StreamingCommunity.getMedia(target, scOptions)] as const;
+    }),
+    options.signal,
+    RESOLVE_TIMEOUT_MS,
+    request,
+    fetchWithReuse,
+  );
+  const [item, delivery] = value;
+  const primary = delivery.primary;
+  if (!primary || !embed) throw new ExtractionError("The direct stream is unavailable.");
+  const streamUrl = new URL(mediaUrl(primary.url));
+  if (!isVixCloudMasterPlaylist(streamUrl, embed))
+    throw new ExtractionError("The direct stream is unavailable.");
 
-  try {
-    const { value } = await runKitEffect(
-      Effect.gen(function* () {
-        const item = yield* StreamingCommunity.get(target, scOptions);
-        if (item.type === "collection") {
-          return yield* new InvalidInput({
-            input: target,
-            message: "Series links are not playable without an episode.",
-            source: "streamingcommunity",
-          });
-        }
-        return [item, yield* StreamingCommunity.getMedia(target, scOptions)] as const;
-      }),
-      options.signal,
-      RESOLVE_TIMEOUT_MS,
-      request,
-      fetchWithReuse,
-    );
-    const [item, delivery] = value;
-    const primary = delivery.primary;
-    if (!primary || !embed) throw new ExtractionError("The direct stream is unavailable.");
-    const streamUrl = new URL(mediaUrl(primary.url));
-    if (!isVixCloudMasterPlaylist(streamUrl, embed))
-      throw new ExtractionError("The direct stream is unavailable.");
-
-    const mapped = sourceItem("streamingcommunity", item);
-    return buildKitWebMedia({
-      extractor: "streamingcommunity",
-      url: streamUrl.href,
-      delivery,
-      manifest: manifest?.url === streamUrl.href ? manifest : undefined,
-      metadata: {
-        title: mapped.title,
-        ...(mapped.thumbnail ? { thumbnail: mapped.thumbnail } : {}),
-        ...(mapped.duration ? { duration: mapped.duration } : {}),
-        endless: false,
-      },
-      quality: options.quality,
-      subtitleLanguage: options.subtitleLanguage,
-      playbackId: options.playbackId,
-      output: options.output,
-      allowExternalSubtitlesOnMaster: false,
-    });
-  } finally {
-    void document?.response.body?.cancel().catch(() => {});
-  }
+  const mapped = sourceItem("streamingcommunity", item);
+  return buildKitWebMedia({
+    extractor: "streamingcommunity",
+    url: streamUrl.href,
+    delivery,
+    manifest: manifest?.url === streamUrl.href ? manifest : undefined,
+    metadata: {
+      title: mapped.title,
+      ...(mapped.thumbnail ? { thumbnail: mapped.thumbnail } : {}),
+      ...(mapped.duration ? { duration: mapped.duration } : {}),
+      endless: false,
+    },
+    quality: options.quality,
+    subtitleLanguage: options.subtitleLanguage,
+    playbackId: options.playbackId,
+    output: options.output,
+    allowExternalSubtitlesOnMaster: false,
+  });
 }
 
 export async function inspectStreamingCommunity(

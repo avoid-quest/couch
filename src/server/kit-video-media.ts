@@ -3,8 +3,8 @@ import {
   type HlsMasterPlaylist,
   type HlsVariantStream,
   type MediaDelivery,
+  type SourceItem,
   type StreamFormat,
-  type SubtitleTrack,
 } from "@avoid.quest/sources";
 import type { CollectionLink } from "../shared/media";
 import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
@@ -47,6 +47,8 @@ const cleanText = (value: unknown, limit = 200) =>
         .slice(0, limit) || undefined
     : undefined;
 
+const INVALID_MEDIA_URL = "Web media must use an HTTP or HTTPS URL without embedded credentials.";
+
 export function mediaUrl(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -54,10 +56,9 @@ export function mediaUrl(value: unknown): string {
     !/^https?:\/\//i.test(value) ||
     /[\u0000-\u0020\u007f\\]/.test(value)
   )
-    throw new Error("Web media must use an HTTP or HTTPS URL without embedded credentials.");
+    throw new Error(INVALID_MEDIA_URL);
   const url = new URL(value);
-  if (url.username || url.password)
-    throw new Error("Web media must use an HTTP or HTTPS URL without embedded credentials.");
+  if (url.username || url.password) throw new Error(INVALID_MEDIA_URL);
   return url.href;
 }
 
@@ -133,6 +134,31 @@ export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaM
   return metadata;
 }
 
+export function sourceMetadata(
+  item: SourceItem | undefined,
+  overrides: WebMediaMetadata = {},
+): WebMediaMetadata {
+  return sanitizeMetadata({
+    title: item?.title,
+    thumbnail: item?.images?.[0]?.url,
+    duration: item?.durationSec,
+    endless: item?.live,
+    creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
+    ...overrides,
+  });
+}
+
+export function dedupeSubtitleTitles<T extends { title: string }>(tracks: T[]): T[] {
+  const used = new Set<string>();
+  for (const track of tracks) {
+    const base = track.title;
+    let suffix = 1;
+    while (used.has(track.title)) track.title = `${base} ${++suffix}`;
+    used.add(track.title);
+  }
+  return tracks;
+}
+
 function languageName(code: string): string {
   try {
     return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
@@ -184,14 +210,7 @@ export function formatSubtitles(
     .toSorted((a, b) => a.match - b.match)
     .slice(0, MAX_SUBTITLES)
     .map((row) => row.track);
-  const used = new Set<string>();
-  for (const track of ordered) {
-    const base = track.title;
-    let suffix = 1;
-    while (used.has(track.title)) track.title = `${base} ${++suffix}`;
-    used.add(track.title);
-  }
-  return ordered;
+  return dedupeSubtitleTitles(ordered);
 }
 
 export const sizeLabel = (height: number, fps: number) =>
@@ -298,56 +317,43 @@ function selectHlsFromMaster(
   );
   const chosen = candidates.length ? pickForChoice(candidates, choice) : undefined;
   const soundOnly = output?.picture === false && output.sound;
+  const audioOnly =
+    videoVariants.length === 0 && (soundOnly || audioVariants.length > 0 || audioUris.length > 0)
+      ? true
+      : undefined;
+
+  let source = masterUrl;
+  let hlsMaxHeight = chosen?.height;
+  let inBandSubtitles = hasInBandSubtitles;
 
   if (soundOnly) {
     // Keep multi-language masters intact so Core's audioManifest preserves audio track switching.
     if (audioRenditions.length > 1) {
-      return {
-        source: masterUrl,
-        audioOnly: videoVariants.length === 0 ? true : undefined,
-        videoQualities:
-          videoVariants.length > 0 ? buildQualityLabels(candidates, false) : undefined,
-        hasInBandSubtitles,
-      };
-    }
-    const singleAudioUrl = audioVariants[0]?.url ?? audioUris[0]?.url;
-    if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
-      try {
-        return {
-          source: mediaUrl(singleAudioUrl),
-          audioOnly: videoVariants.length === 0 ? true : undefined,
-          videoQualities:
-            videoVariants.length > 0 ? buildQualityLabels(candidates, false) : undefined,
-          hasInBandSubtitles: false,
-        };
-      } catch {
-        /* Fall back to the master playlist when a variant URI is malformed. */
+      hlsMaxHeight = undefined;
+    } else {
+      const singleAudioUrl = audioVariants[0]?.url ?? audioUris[0]?.url;
+      if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
+        try {
+          source = mediaUrl(singleAudioUrl);
+          hlsMaxHeight = undefined;
+          inBandSubtitles = false;
+        } catch {
+          /* Fall back to the master playlist when a variant URI is malformed. */
+        }
       }
     }
-    return {
-      source: masterUrl,
-      ...(chosen ? { hlsMaxHeight: chosen.height } : {}),
-      audioOnly: videoVariants.length === 0 ? true : undefined,
-      videoQualities:
-        videoVariants.length > 0 ? buildQualityLabels(candidates, !!chosen) : undefined,
-      hasInBandSubtitles,
-    };
   }
 
-  const audioOnly =
-    videoVariants.length === 0 && (audioVariants.length > 0 || audioUris.length > 0)
-      ? true
-      : undefined;
   return {
-    source: masterUrl,
-    ...(chosen ? { hlsMaxHeight: chosen.height } : {}),
+    source,
+    ...(hlsMaxHeight ? { hlsMaxHeight } : {}),
     audioOnly,
-    videoQualities: audioOnly ? undefined : buildQualityLabels(candidates, !!chosen),
-    hasInBandSubtitles,
+    videoQualities: audioOnly ? undefined : buildQualityLabels(candidates, !!hlsMaxHeight),
+    hasInBandSubtitles: inBandSubtitles,
   };
 }
 
-export type BuildKitMediaInput = {
+export type BuildKitMediaInput = VideoDeliveryOptions & {
   extractor: string;
   url: string;
   delivery?: MediaDelivery;
@@ -356,10 +362,6 @@ export type BuildKitMediaInput = {
   metadata?: WebMediaMetadata;
   subtitles?: readonly SubtitleInput[];
   preview?: PreviewInput;
-  quality?: VideoQuality;
-  subtitleLanguage?: string;
-  playbackId?: string;
-  output?: SelectedChannels;
   allowExternalSubtitlesOnMaster?: boolean;
 };
 
@@ -448,17 +450,11 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     /* Invalid optional headers only cost a relay its extra headers. */
   }
 
-  const rawSubtitles: readonly SubtitleInput[] | undefined =
-    input.subtitles ??
-    delivery?.subtitles?.map((track: SubtitleTrack) => ({
-      url: track.url,
-      label: track.label,
-      language: track.language,
-      mimeType: track.mimeType,
-    }));
   const omitInBand =
     hasInBandSubtitles && source === fallbackUrl && !input.allowExternalSubtitlesOnMaster;
-  const subtitles = omitInBand ? [] : formatSubtitles(rawSubtitles, input.subtitleLanguage);
+  const subtitles = omitInBand
+    ? []
+    : formatSubtitles(input.subtitles ?? delivery?.subtitles, input.subtitleLanguage);
   const preview: PreviewInput | undefined = endless
     ? undefined
     : (input.preview ??

@@ -7,8 +7,9 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { bcbitsImage, reusePageFetch, runBandcamp, target, type Target } from "./bandcamp";
-import { label, ProviderError, providerItemId, withProviderItem } from "./http";
+import { bcbitsImage, mapAlbumTracks, runBandcamp, target, type Target } from "./bandcamp";
+import { catalogueTransport, label, ProviderError, providerItemId, withProviderItem } from "./http";
+import { reuseDocumentFetch } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
 /** A release on a fan's list, with how many tracks Bandcamp says it streams. */
@@ -105,7 +106,10 @@ export function createBandcampFans(request?: typeof fetch) {
   const lane = lanes(albumLanes);
 
   async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
-    const pageFetch = reusePageFetch(fan.url, request);
+    const pageFetch = reuseDocumentFetch(
+      request ?? catalogueTransport.fetch,
+      (url) => url.href === fan.url,
+    );
     const { info, page } = await runBandcamp(
       Effect.gen(function* () {
         const info = yield* Bandcamp.get(fan.url);
@@ -182,41 +186,7 @@ export function createBandcampFans(request?: typeof fetch) {
       if (info.type !== "collection") return;
       const image = album.thumbnail ?? bcbitsImage(info.images?.[0]?.url);
       const albumArtist = album.subtitle ?? label(info.creator?.name) ?? label(info.subtitle);
-      const seen = new Set<string>();
-      const tracks: ProviderItem[] = [];
-      for (const entry of info.items ?? []) {
-        if (entry.type !== "media" || entry.streamable === false) continue;
-        let track: Target;
-        try {
-          track = target(entry.url);
-        } catch {
-          continue;
-        }
-        const title = label(entry.title);
-        if (!title || track.kind !== "track" || track.host !== source.host || seen.has(track.url))
-          continue;
-        seen.add(track.url);
-        const artist = label(entry.creator?.name) ?? albumArtist;
-        tracks.push({
-          id: providerItemId("bandcamp", track.url),
-          provider: "bandcamp",
-          kind: "media",
-          title,
-          url: track.url,
-          ...(artist
-            ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
-            : {}),
-          ...(image ? { thumbnail: image } : {}),
-          ...(typeof entry.durationSec === "number" &&
-          Number.isFinite(entry.durationSec) &&
-          entry.durationSec >= 0 &&
-          entry.durationSec <= Number.MAX_SAFE_INTEGER
-            ? { duration: entry.durationSec }
-            : {}),
-          collection: { title: album.title, url: source.url, index: tracks.length },
-        });
-        if (tracks.length >= maxTracks) break;
-      }
+      const tracks = mapAlbumTracks(source, info.items, album.title, image, albumArtist);
       if (!tracks.length) return;
       return [album.url, tracks];
     } catch (error) {

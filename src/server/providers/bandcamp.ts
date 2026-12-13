@@ -1,14 +1,8 @@
+import type { SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import {
-  catalogueTransport,
-  label,
-  ProviderError,
-  providerItemId,
-  readProviderText,
-  withProviderItem,
-} from "./http";
+import { label, ProviderError, providerItemId, withProviderItem } from "./http";
 import { runSource } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
@@ -16,12 +10,19 @@ export type Target = { url: string; kind: "track" | "album"; host: string };
 const maxTracks = 500;
 const maxSearchResults = 50;
 const albumTime = 30_000;
-const maxPageBytes = 4 * 1024 * 1024;
-const invalidCatalog = () => new ProviderError("Bandcamp returned invalid catalog information.");
+const invalidCatalogMessage = "Bandcamp returned invalid catalog information.";
+const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
 const noStream = () =>
   new ProviderError(
     "This Bandcamp track has no supported public audio stream. Account-only playback is not supported.",
   );
+const validDuration = (value: number | undefined) =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= 0 &&
+  value <= Number.MAX_SAFE_INTEGER
+    ? value
+    : undefined;
 
 export function target(value: unknown): Target {
   const invalid = () =>
@@ -66,61 +67,48 @@ export function runBandcamp<A>(
   signal?: AbortSignal,
   request?: typeof fetch,
 ) {
-  return runSource(operation, signal, request).catch((error) => {
-    signal?.throwIfAborted();
-    if (
-      error instanceof ProviderError &&
-      error.message === "The provider changed this page or it is unavailable."
-    )
-      throw invalidCatalog();
-    throw error;
-  });
+  return runSource(operation, signal, request, invalidCatalogMessage);
 }
 
-// Reuse one bounded GET within a single call when two Kit operations read the same page.
-export function reusePageFetch(url: string, request?: typeof fetch): typeof fetch {
-  const upstream = request ?? catalogueTransport.fetch;
-  let cached:
-    | Promise<{
-        status: number;
-        statusText: string;
-        headers: [string, string][];
-        body: string | null;
-      }>
-    | undefined;
-  const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const href = input instanceof Request ? input.url : String(input);
-    const method = (
-      init?.method ?? (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    if (method !== "GET" || href !== url) return upstream(input, init);
-    if (!cached) {
-      cached = upstream(input, init).then(async (response) => {
-        const headers = [...response.headers.entries()];
-        if (!response.ok || !response.body) {
-          await response.body?.cancel().catch(() => {});
-          return { status: response.status, statusText: response.statusText, headers, body: null };
-        }
-        const body = await readProviderText(
-          response,
-          maxPageBytes,
-          init?.signal ?? AbortSignal.timeout(12_000),
-          new ProviderError("The provider returned too much data."),
-        );
-        return { status: response.status, statusText: response.statusText, headers, body };
-      });
-      cached.catch(() => {});
+export function mapAlbumTracks(
+  source: Target,
+  entries: readonly SourceItem[] | undefined,
+  albumTitle: string,
+  image: string | undefined,
+  albumArtist: string | undefined,
+): ProviderItem[] {
+  const seen = new Set<string>();
+  const items: ProviderItem[] = [];
+  for (const entry of entries ?? []) {
+    if (entry.type !== "media" || entry.streamable === false) continue;
+    let track: Target;
+    try {
+      track = target(entry.url);
+    } catch {
+      continue;
     }
-    const entry = await cached;
-    const response = new Response(entry.body, {
-      status: entry.status,
-      statusText: entry.statusText,
-      headers: entry.headers,
+    const trackTitle = label(entry.title);
+    if (!trackTitle || track.kind !== "track" || track.host !== source.host || seen.has(track.url))
+      continue;
+    seen.add(track.url);
+    const trackArtist = label(entry.creator?.name) ?? albumArtist;
+    const duration = validDuration(entry.durationSec);
+    items.push({
+      id: providerItemId("bandcamp", track.url),
+      provider: "bandcamp",
+      kind: "media",
+      title: trackTitle,
+      url: track.url,
+      ...(trackArtist
+        ? { creator: { title: trackArtist, url: `https://${source.host}/` }, subtitle: trackArtist }
+        : {}),
+      ...(image ? { thumbnail: image } : {}),
+      ...(duration !== undefined ? { duration } : {}),
+      collection: { title: albumTitle, url: source.url, index: items.length },
     });
-    Object.defineProperty(response, "url", { value: url });
-    return response;
-  };
-  return Object.assign(fetcher, { preconnect: () => {} });
+    if (items.length >= maxTracks) break;
+  }
+  return items;
 }
 
 export function createBandcampCatalog(request?: typeof fetch) {
@@ -187,49 +175,7 @@ export function createBandcampCatalog(request?: typeof fetch) {
     const image = bcbitsImage(info.images?.[0]?.url);
     const subtitle = label(info.creator?.name) ?? label(info.subtitle);
     const description = label(info.description, 2000);
-    const seen = new Set<string>();
-    const items: ProviderItem[] = [];
-    for (const entry of info.items ?? []) {
-      if (entry.type !== "media" || entry.streamable === false) continue;
-      let track: Target;
-      try {
-        track = target(entry.url);
-      } catch {
-        continue;
-      }
-      const trackTitle = label(entry.title);
-      if (
-        !trackTitle ||
-        track.kind !== "track" ||
-        track.host !== source.host ||
-        seen.has(track.url)
-      )
-        continue;
-      seen.add(track.url);
-      const trackArtist = label(entry.creator?.name) ?? subtitle;
-      items.push({
-        id: providerItemId("bandcamp", track.url),
-        provider: "bandcamp",
-        kind: "media",
-        title: trackTitle,
-        url: track.url,
-        ...(trackArtist
-          ? {
-              creator: { title: trackArtist, url: `https://${source.host}/` },
-              subtitle: trackArtist,
-            }
-          : {}),
-        ...(image ? { thumbnail: image } : {}),
-        ...(typeof entry.durationSec === "number" &&
-        Number.isFinite(entry.durationSec) &&
-        entry.durationSec >= 0 &&
-        entry.durationSec <= Number.MAX_SAFE_INTEGER
-          ? { duration: entry.durationSec }
-          : {}),
-        collection: { title, url: source.url, index: items.length },
-      });
-      if (items.length >= maxTracks) break;
-    }
+    const items = mapAlbumTracks(source, info.items, title, image, subtitle);
     if (!items.length) throw new ProviderError("This Bandcamp album has no public tracks.");
     const count = items.length;
     return withProviderItem("bandcamp", source.url, "collection", {
@@ -258,6 +204,7 @@ export function createBandcampCatalog(request?: typeof fetch) {
     const image = bcbitsImage(resolved.images?.[0]?.url);
     const artist = label(resolved.creator?.name);
     const description = label(resolved.description, 1_000);
+    const duration = validDuration(resolved.durationSec);
     const item: ProviderItem = {
       id: providerItemId("bandcamp", source.url),
       provider: "bandcamp",
@@ -269,12 +216,7 @@ export function createBandcampCatalog(request?: typeof fetch) {
         : {}),
       ...(image ? { thumbnail: image } : {}),
       ...(description ? { description } : {}),
-      ...(typeof resolved.durationSec === "number" &&
-      Number.isFinite(resolved.durationSec) &&
-      resolved.durationSec >= 0 &&
-      resolved.durationSec <= Number.MAX_SAFE_INTEGER
-        ? { duration: resolved.durationSec }
-        : {}),
+      ...(duration !== undefined ? { duration } : {}),
     };
     return { title: item.title, item, items: [item] };
   }

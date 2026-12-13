@@ -1,7 +1,7 @@
 import { parseHlsManifest, type MediaDelivery, type StreamFormat } from "@avoid.quest/sources";
 import { getMedia } from "@avoid.quest/sources/youtube-direct";
 import { browseYouTube, youtubeClient, youtubeThumbnail } from "./providers/youtube";
-import { fetchHlsMaster, runKitEffect } from "./kit-video-transport";
+import { fetchHlsMaster, RESOLVE_TIMEOUT_MS, runKitEffect } from "./kit-video-transport";
 import {
   buildKitWebMedia,
   buildQualityLabels,
@@ -9,6 +9,7 @@ import {
   normalizeQuality,
   pickForChoice,
   sanitizeMetadata,
+  sourceMetadata,
   type VideoDeliveryOptions,
 } from "./kit-video-media";
 import { ExtractionError } from "./media-errors";
@@ -55,13 +56,10 @@ export async function selectYouTubeMedia(
   options: Options,
 ): Promise<WebMediaSource> {
   const { item } = delivery;
-  const metadata = {
-    title: item?.title,
+  const metadata = sourceMetadata(item, {
     thumbnail: youtubeThumbnail(item),
-    duration: item?.durationSec,
     endless: delivery.live ?? false,
-    creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
-  };
+  });
   const base = { ...options, extractor: "youtube", metadata };
   const choice = normalizeQuality(options.quality);
   const hls = delivery.video?.find((row) => row.protocol === "hls");
@@ -98,7 +96,7 @@ export async function selectYouTubeMedia(
     const sizes = variants.map((v) => ({
       url: v.url,
       height: Math.min(v.resolution!.height, v.resolution!.width),
-      width: v.resolution!.width,
+      width: Math.max(v.resolution!.height, v.resolution!.width),
       fps: v.frameRate ?? 0,
       bandwidth: v.bandwidth,
     }));
@@ -173,7 +171,7 @@ export async function resolveYouTube(url: string, options: Options) {
   const { value } = await runKitEffect(
     getMedia(client, url),
     options.signal,
-    25000,
+    RESOLVE_TIMEOUT_MS,
     options.fetch,
     options.fetch,
   );

@@ -293,7 +293,7 @@ async function pageStream(
         return {
           source,
           publicNetwork: true,
-          audioOnly: type.startsWith("audio/"),
+          audioOnly: /^audio\//i.test(type),
           hls: /mpegurl/i.test(type),
         };
       }

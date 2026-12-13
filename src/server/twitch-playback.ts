@@ -2,7 +2,7 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { Effect, Option } from "effect";
 import { ExtractionError, UnavailableError } from "./media-errors";
-import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
+import { buildKitWebMedia, mediaUrl, sanitizeMetadata, sourceMetadata } from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
@@ -68,13 +68,7 @@ function createTwitchFetch(request: typeof fetch, target: TwitchTarget): typeof 
 }
 
 const twitchItemMetadata = (item: SourceItem | undefined, fallbackTitle?: string) =>
-  sanitizeMetadata({
-    title: item?.title ?? fallbackTitle,
-    thumbnail: item?.images?.[0]?.url,
-    duration: item?.durationSec,
-    creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
-    endless: false,
-  });
+  sourceMetadata(item, { title: item?.title ?? fallbackTitle, endless: false });
 
 export async function resolveTwitch(
   source: string,

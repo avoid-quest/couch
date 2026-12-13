@@ -12,6 +12,7 @@ import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/provid
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
+import { boundedBytes, GuideError } from "../iptv-feeds";
 import {
   catalogueTransport,
   readProviderText,
@@ -118,10 +119,81 @@ export async function catalogueFetch(
   }
 }
 
+// Reuse one bounded GET within a single resolution when two sequential Kit operations read the same page.
+export function reuseDocumentFetch(
+  upstream: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+  match: (url: URL) => boolean,
+  options?: { maxBytes?: number; normalizeUrl?: (url: URL) => URL },
+): typeof fetch {
+  const maxBytes = options?.maxBytes ?? 4 * 1024 * 1024;
+  const normalizeUrl = options?.normalizeUrl;
+  type Entry = {
+    status: number;
+    statusText: string;
+    headers: [string, string][];
+    body: Uint8Array<ArrayBuffer> | null;
+    url: string;
+  };
+  let cached: { key: string; promise: Promise<Entry> } | undefined;
+  const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const method = (
+      init?.method ?? (input instanceof Request ? input.method : "GET")
+    ).toUpperCase();
+    const raw = new URL(input instanceof Request ? input.url : String(input));
+    const parsed = normalizeUrl ? normalizeUrl(raw) : raw;
+    if (method !== "GET" || !match(parsed)) return upstream(input, init);
+    const key = parsed.href;
+    if (cached?.key !== key) {
+      const promise = upstream(input, init).then(async (response): Promise<Entry> => {
+        const headers = [...response.headers.entries()];
+        const url = response.url || key;
+        if (!response.ok || !response.body) {
+          await response.body?.cancel().catch(() => {});
+          return {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+            body: null,
+            url,
+          };
+        }
+        const signal = init?.signal ?? AbortSignal.timeout(12_000);
+        const bytes = await boundedBytes(response, maxBytes, signal).catch((error) => {
+          signal.throwIfAborted();
+          if (error instanceof GuideError && error.status === 413)
+            throw new ProviderError("The provider returned too much data.");
+          throw error;
+        });
+        return {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+          body: new Uint8Array(bytes),
+          url,
+        };
+      });
+      promise.catch(() => {
+        if (cached?.promise === promise) cached = undefined;
+      });
+      cached = { key, promise };
+    }
+    const entry = await cached.promise;
+    const response = new Response(entry.body, {
+      status: entry.status,
+      statusText: entry.statusText,
+      headers: entry.headers,
+    });
+    Object.defineProperty(response, "url", { value: entry.url });
+    return response;
+  };
+  return Object.assign(fetcher, { preconnect: () => {} });
+}
+
 export async function runSource<A>(
   effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
   signal?: AbortSignal,
   request: typeof fetch = catalogueTransport.fetch,
+  schemaDriftMessage = "The provider changed this page or it is unavailable.",
 ): Promise<A> {
   signal?.throwIfAborted();
   const result = await runSourceEffect(
@@ -150,7 +222,7 @@ export async function runSource<A>(
       );
     }
     case "SchemaDrift":
-      throw new ProviderError("The provider changed this page or it is unavailable.");
+      throw new ProviderError(schemaDriftMessage);
     default:
       throw new ProviderError("The provider did not load this page. Try again shortly.");
   }

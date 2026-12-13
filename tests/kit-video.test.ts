@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { inspectKitVideo, resolveKitVideo } from "../src/server/kit-video";
+import { ExtractionError } from "../src/server/media-errors";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -86,4 +87,40 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
   });
   // Reuses the captured HLS master bytes for HLS image-track preview discovery.
   expect(media!.preview).toEqual({ kind: "hls", url: liveStream, text: hls });
+});
+
+test("video-delivery stops reading a chunked oversized HLS playlist early", async () => {
+  const page = "https://animesaturn.ro/one-piece-sub-ita-episode-1180/";
+  const collection = "https://animesaturn.ro/anime/one-piece/";
+  const live =
+    "https://animesaturn.ro/wp-content/themes/animestream-child/player/?source=animesaturn_live&url=%2Fepisode%2Fone-piece-PmTvj%2Fep-1180";
+  const liveStream =
+    "https://srv30.sake.streampeaker.org/_t/1792273767/token/DDL/ANIME/OnePiece/1180/playlist.m3u8";
+  const html = `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">One Piece Sub ITA</span></a><h1 class="entry-title">One Piece Episode 1180</h1><iframe src="${live.replaceAll("&", "&amp;")}"></iframe></article>`;
+  let cancelled = false;
+  let sent = 0;
+  await expect(
+    resolveKitVideo(page, {
+      fetch: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === page) return new Response(html);
+        if (url === live)
+          return new Response(`<script>var src = ${JSON.stringify(liveStream)};</script>`);
+        if (url !== liveStream) throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              if (++sent > 12) controller.close();
+              else controller.enqueue(new Uint8Array(64 * 1024));
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+        );
+      }) as typeof fetch,
+    }),
+  ).rejects.toBeInstanceOf(ExtractionError);
+  expect(cancelled).toBe(true);
+  expect(sent).toBeLessThan(12);
 });

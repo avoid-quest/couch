@@ -714,5 +714,3 @@ export async function streamingCommunityList(
     );
   return { title: context.name, items };
 }
-
-// Bundled into Core; the only directory this extraction can load.

@@ -1,4 +1,9 @@
-import { runSourceEffect, SourceRequestConfig, type SourceError } from "@avoid.quest/sources";
+import {
+  PlaybackUnavailable,
+  runSourceEffect,
+  SourceRequestConfig,
+  type SourceError,
+} from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import type { HttpClient } from "effect/http";
 import { boundedBytes, GuideError } from "./iptv-feeds";
@@ -21,8 +26,33 @@ export const isCleanHttps = (url: URL) =>
   url.protocol === "https:" && !url.port && !url.username && !url.password;
 
 export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
-const PLAYLIST_TOO_LARGE = "The website returned too much playlist data.";
+export const PLAYLIST_TOO_LARGE = "The website returned too much playlist data.";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+// Read an HLS master once with the manifest size bound and return a fresh Response for Kit.
+export async function captureBoundedManifest(
+  response: Response,
+  source: string,
+  signal: AbortSignal,
+): Promise<{ text: string; response: Response }> {
+  const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
+    signal.throwIfAborted();
+    if (!(error instanceof GuideError && error.status === 413)) throw error;
+    throw new PlaybackUnavailable({
+      source,
+      reason: "playlist-too-large",
+      message: error.message,
+    });
+  });
+  const text = new TextDecoder().decode(bytes);
+  const copy = new Response(text, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+  if (response.url) Object.defineProperty(copy, "url", { value: response.url });
+  return { text, response: copy };
+}
 
 function mapSourceError(error: SourceError, timedOut: boolean): ExtractionError {
   if (timedOut) return new ExtractionError("The website took too long to respond. Try again.");
