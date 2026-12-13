@@ -16,17 +16,19 @@ import {
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const TWITCH_MEDIA_HOST_RE =
-  /^(?:[a-z\d-]+\.)*(?:twitch\.tv|ttvnw\.net|jtvnw\.net|twitchcdn\.net|cloudfront\.net)$/i;
+  /^(?:[a-z\d-]+\.)*(?:twitch\.tv|ttvnw\.net|jtvnw\.net|twitchcdn\.net)$/i;
 type TwitchTarget =
   | { kind: "channel"; login: string; canonicalUrl: string }
-  | { kind: "video" | "clip"; canonicalUrl: string };
+  | { kind: "video"; id: string; canonicalUrl: string }
+  | { kind: "clip"; canonicalUrl: string };
 
 function parseTwitchTarget(source: string): TwitchTarget {
   const parsed = new URL(source);
   if (parsed.port) throw new ExtractionError("Open a specific Twitch channel, video or clip.");
   const ref = Twitch.parseUrl(source);
-  if (ref?.kind === "video" || ref?.kind === "clip")
-    return { kind: ref.kind, canonicalUrl: ref.canonicalUrl };
+  if (ref?.kind === "video" && ref.id)
+    return { kind: ref.kind, id: ref.id, canonicalUrl: ref.canonicalUrl };
+  if (ref?.kind === "clip") return { kind: ref.kind, canonicalUrl: ref.canonicalUrl };
   if (ref?.kind === "channel" && ref.id && parsed.pathname.split("/").filter(Boolean).length === 1)
     return { kind: "channel", login: ref.id, canonicalUrl: ref.canonicalUrl };
   throw new ExtractionError("Open a specific Twitch channel, video or clip.");
@@ -35,7 +37,7 @@ function parseTwitchTarget(source: string): TwitchTarget {
 const isTwitchStreamUrl = (url: URL) =>
   isCleanHttps(url) && TWITCH_MEDIA_HOST_RE.test(url.hostname);
 
-function createTwitchFetch(request: typeof fetch): typeof fetch {
+function createTwitchFetch(request: typeof fetch, target: TwitchTarget): typeof fetch {
   return createGuardedFetch(request, {
     maxRedirects: 3,
     allow: (url, method, hop) => {
@@ -47,6 +49,16 @@ function createTwitchFetch(request: typeof fetch): typeof fetch {
       if (method !== "GET") return false;
       if (url.origin === "https://usher.ttvnw.net")
         return /^\/(?:api\/channel\/hls\/|vod\/)/.test(url.pathname);
+      // Twitch rotates CloudFront distributions for VOD seek previews. Only the
+      // selected recording's storyboard index needs a request outside Twitch.
+      if (
+        target.kind === "video" &&
+        hop === 0 &&
+        /^d[a-z0-9]+\.cloudfront\.net$/.test(url.hostname)
+      )
+        return (
+          url.pathname.endsWith(`/storyboards/${target.id}-info.json`) && !url.search && !url.hash
+        );
       return TWITCH_MEDIA_HOST_RE.test(url.hostname);
     },
     sanitizeHeaders: (url, headers) => {
@@ -70,7 +82,7 @@ export async function resolveTwitch(
   request: typeof fetch,
 ): Promise<WebMediaSource> {
   const target = parseTwitchTarget(source);
-  const guarded = createTwitchFetch(request);
+  const guarded = createTwitchFetch(request, target);
   const effect = Effect.gen(function* () {
     if (target.kind === "channel") {
       const [status, delivery] = yield* Effect.all(
@@ -159,7 +171,7 @@ export async function inspectTwitch(
   request: typeof fetch,
 ): Promise<WebMediaMetadata> {
   const target = parseTwitchTarget(source);
-  const guarded = createTwitchFetch(request);
+  const guarded = createTwitchFetch(request, target);
   if (target.kind === "channel") {
     const { value: status } = await runKitEffect(
       Twitch.getLiveStatus(target.login),

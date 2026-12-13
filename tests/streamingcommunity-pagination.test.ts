@@ -71,7 +71,8 @@ test("text search still sends query and cursor", async () => {
 });
 
 test("a saved archive preserves filters on the current origin and pages independently", async () => {
-  const url = "https://streamingcommunityz.pictures/it/archive?type=tv&year=2020";
+  const url =
+    "https://streamingcommunityz.pictures/it/archive?type=tv&year=2020&score=7&country%5B%5D=11&country%5B%5D=14";
   const origin = "https://streamingcommunityz.place";
   let requested: URL | undefined;
   const page = await streamingCommunityBrowse(
@@ -84,11 +85,14 @@ test("a saved archive preserves filters on the current origin and pages independ
     }) as typeof fetch,
   );
   expect(requested?.origin).toBe(origin);
-  expect(Object.fromEntries(requested!.searchParams)).toEqual({
-    type: "tv",
-    year: "2020",
-    page: "2",
-  });
+  expect([...requested!.searchParams]).toEqual([
+    ["type", "tv"],
+    ["year", "2020"],
+    ["score", "7"],
+    ["country[]", "11"],
+    ["country[]", "14"],
+    ["page", "2"],
+  ]);
   expect(page.item?.url).toBe(url);
 });
 

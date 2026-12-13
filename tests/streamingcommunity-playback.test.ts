@@ -82,6 +82,33 @@ describe("StreamingCommunity playback and inspect", () => {
     });
   });
 
+  test("a chunked oversized playlist stops the read before the upstream finishes", async () => {
+    let cancelled = false;
+    const request = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === watchPage) return new Response(watchHtml);
+      if (url === iframePage) return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+      if (url === VIX_EMBED) return new Response(vixHtml);
+      if (url !== masterUrl) throw new Error("Unexpected origin");
+      let sent = 0;
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (++sent > 12) controller.close();
+            else controller.enqueue(new Uint8Array(64 * 1024));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      );
+    }) as typeof fetch;
+    await expect(
+      resolveKitVideo(watchPage, { streamingCommunityOrigin: SC_ORIGIN, fetch: request }),
+    ).rejects.toBeInstanceOf(ExtractionError);
+    expect(cancelled).toBe(true);
+  });
+
   test("rejects series title URLs on resolve and inspect without contacting VixCloud", async () => {
     const seriesHtml = inertiaHtml("Titles/Title", {
       title: {
@@ -187,7 +214,9 @@ describe("StreamingCommunity playback and inspect", () => {
           }) as typeof fetch,
         }),
       ).rejects.toBeInstanceOf(ExtractionError);
-      expect(requested.every((url) => !url.includes("evil.example"))).toBe(true);
+      expect(requested.filter((url) => ![watchPage, iframePage, VIX_EMBED].includes(url))).toEqual(
+        [],
+      );
     }
   });
 });

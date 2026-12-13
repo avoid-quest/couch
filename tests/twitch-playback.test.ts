@@ -117,7 +117,7 @@ describe("Twitch playback and inspect", () => {
                     title: "Match Replay",
                     lengthSeconds: 3600,
                     seekPreviewsURL:
-                      "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/info.json",
+                      "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/123456-info.json",
                   }
                 : null,
               videoPlaybackAccessToken: exists
@@ -181,7 +181,7 @@ describe("Twitch playback and inspect", () => {
         expect(headers.get("client-id")).toBeNull();
         return new Response(master, { status: usherStatus });
       }
-      if (url === "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/info.json") {
+      if (url === "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/123456-info.json") {
         expect(headers.get("client-id")).toBeNull();
         return Response.json(storyboards);
       }
@@ -357,7 +357,11 @@ describe("Twitch playback and inspect", () => {
       resolveKitVideo("https://clips.twitch.tv/GreatPlaySlug", {
         fetch: twitchFixture({
           clipQualities: [
-            { quality: "1080", frameRate: 60, sourceURL: "https://evil.example/clip.mp4" },
+            {
+              quality: "1080",
+              frameRate: 60,
+              sourceURL: "https://d123456789xyz.cloudfront.net/clip.mp4",
+            },
           ],
         }).fetch,
       }),

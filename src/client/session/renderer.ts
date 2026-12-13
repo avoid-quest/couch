@@ -70,6 +70,14 @@ const split = () => audio.hasAttribute("src");
 // A station, or a stream with no end (hls.js reports a live window as endless, liveDurationInfinity).
 const live = () => !!loading?.radio || !!mpegts || video.duration === Infinity;
 const waiting = () => (stalled && !video.paused) || heldForAudio;
+// Both the relay and signed subtitle routes carry the upstream URL. A label
+// can differ for the same file, and one language can have several editions.
+const subtitleSource = (path: string) => {
+  const url = new URL(path, location.href);
+  return url.origin === location.origin && /^\/api\/(relay|subtitles)\//.test(url.pathname)
+    ? url.searchParams.get("url")
+    : null;
+};
 const external = () =>
   Array.from(video.textTracks).filter(
     (track) =>
@@ -584,6 +592,13 @@ const playlist = async (command: NonNullable<typeof loading>, nativeFallback = t
         decoder.audioTracks.findIndex((track) => matchesLanguage(track.lang, audioLanguage));
       if (audioTrack >= 0 && audioTrack < decoder.audioTracks.length)
         decoder.audioTrack = audioTrack;
+      if (command.subtitles?.length && decoder.subtitleTracks.length) {
+        const embedded = new Set(decoder.subtitleTracks.map((track) => subtitleSource(track.url)));
+        for (const element of video.querySelectorAll("track")) {
+          const source = element.dataset.src && subtitleSource(element.dataset.src);
+          if (source && embedded.has(source)) element.remove();
+        }
+      }
       selectSubtitle(preferredSubtitle(command));
     });
     // Start at the best rendition a master offers (Core caps it at the chosen quality) and step down

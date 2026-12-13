@@ -413,22 +413,24 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     const soundOnly = input.output?.picture === false && input.output.sound;
     let audio: StreamFormat | undefined;
     if (soundOnly || !playableVideo.length) {
+      let invalidAudio: unknown;
       for (const format of delivery?.audio ?? []) {
         if (
           (format.protocol !== "progressive" && format.protocol !== "hls") ||
           format.videoOnly ||
           format.height ||
-          format.url === fallbackUrl ||
+          (playableVideo.length > 0 && format.url === fallbackUrl) ||
           (audio && (audio.bitrate ?? 0) >= (format.bitrate ?? 0))
         )
           continue;
         try {
           source = mediaUrl(format.url);
           audio = format;
-        } catch {
-          // A broken optional audio rendition must not displace a playable stream.
+        } catch (error) {
+          invalidAudio = error;
         }
       }
+      if (!audio && !playableVideo.length && invalidAudio) throw invalidAudio;
     }
     if (audio) {
       hls = audio.protocol === "hls" ? true : undefined;

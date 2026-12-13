@@ -24,6 +24,18 @@ describe("direct video delivery", () => {
     );
   });
 
+  test("an audio-only item needs at least one usable rendition", () => {
+    const url = "https://media.example/episode";
+    const invalid = { url: "file:///untrusted", protocol: "progressive" } as const;
+    const valid = { url: "https://media.example/audio.mp3", protocol: "progressive" } as const;
+    const direct = { url, headers: {}, metadata: {}, subtitles: [] };
+    const delivery = { source: "twitch", url, audio: [invalid] };
+    expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(/HTTP or HTTPS/);
+    expect(
+      resolveVideoDelivery({ ...direct, delivery: { ...delivery, audio: [invalid, valid] } }),
+    ).toMatchObject({ source: valid.url, audioOnly: true });
+  });
+
   test("ranks landscape 1080p ahead of portrait 720x1280 for Best quality", () => {
     const masterUrl = "https://ployan.me/hls/test/master.m3u8";
     const media = resolveVideoDelivery(

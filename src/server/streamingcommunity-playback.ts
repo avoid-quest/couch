@@ -1,6 +1,7 @@
 import { InvalidInput } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
+import { boundedBytes } from "./iptv-feeds";
 import { sourceItem } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
@@ -38,7 +39,7 @@ export async function resolveStreamingCommunity(
   const scOptions = { servers: [origin], trackers: [] as const };
   let embed: URL | undefined;
   let document: { url: string; response: Response } | undefined;
-  let manifest: { url: string; response: Response } | undefined;
+  let manifest: { url: string; text: string } | undefined;
 
   const guarded = createGuardedFetch(request, {
     maxRedirects: 0,
@@ -82,15 +83,15 @@ export async function resolveStreamingCommunity(
       response.ok
     )
       document = { url: parsed.href, response: response.clone() };
-    if (
-      method === "GET" &&
-      response.ok &&
-      embed &&
-      isVixCloudMasterPlaylist(parsed, embed) &&
-      !(Number(response.headers.get("content-length")) > MAX_HLS_MANIFEST_BYTES)
-    ) {
-      void manifest?.response.body?.cancel().catch(() => {});
-      manifest = { url: parsed.href, response: response.clone() };
+    if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
+      // Read once, bounding chunked responses before passing the same playlist to Kit.
+      const bytes = await boundedBytes(
+        response,
+        MAX_HLS_MANIFEST_BYTES,
+        init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
+      );
+      manifest = { url: parsed.href, text: new TextDecoder().decode(bytes) };
+      return new Response(manifest.text, response);
     }
     return response;
   }) as typeof fetch;
@@ -120,22 +121,12 @@ export async function resolveStreamingCommunity(
     if (!isVixCloudMasterPlaylist(streamUrl, embed))
       throw new ExtractionError("The direct stream is unavailable.");
 
-    let manifestText: string | undefined;
-    if (manifest?.url === streamUrl.href) {
-      const saved = manifest;
-      manifest = undefined;
-      const text = await saved.response.text().catch(() => undefined);
-      if (text !== undefined && Buffer.byteLength(text) <= MAX_HLS_MANIFEST_BYTES)
-        manifestText = text;
-    }
     const mapped = sourceItem("streamingcommunity", item);
     return buildKitWebMedia({
       extractor: "streamingcommunity",
       url: streamUrl.href,
       delivery,
-      ...(manifestText !== undefined
-        ? { manifest: { url: streamUrl.href, text: manifestText } }
-        : {}),
+      manifest: manifest?.url === streamUrl.href ? manifest : undefined,
       metadata: {
         title: mapped.title,
         ...(mapped.thumbnail ? { thumbnail: mapped.thumbnail } : {}),
@@ -150,7 +141,6 @@ export async function resolveStreamingCommunity(
     });
   } finally {
     void document?.response.body?.cancel().catch(() => {});
-    void manifest?.response.body?.cancel().catch(() => {});
   }
 }
 

@@ -472,8 +472,9 @@ const cataloguePath =
   /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/;
 const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/;
 const allowedParameter = /^[a-z_[\]]{1,20}$/;
-// Only catalogue filters may follow a saved archive to a replacement domain.
-const archiveFilter = /^(?:g|type|year|country|genre|sort|order)(?:\[\])?$/;
+// The site's archive form has two multi-selects. Only public filters follow domain moves.
+const archiveFilter =
+  /^(?:g|search|sort|order|type|year|score|views|service|quality|age|(?:country|genre)(?:\[\])?)$/;
 
 function catalogueTarget(value: string, cursor?: string): URL {
   let url: URL;
@@ -500,23 +501,12 @@ function catalogueTarget(value: string, cursor?: string): URL {
   for (const [key, entry] of url.searchParams.entries()) {
     if (archive && !archiveFilter.test(key)) continue;
     if (key === "page" || !allowedParameter.test(key) || key.length + entry.length > 300) continue;
-    query.set(key, entry);
+    if (archive && key.endsWith("[]")) query.append(key, entry);
+    else query.set(key, entry);
   }
   if (page > 1) query.set("page", String(page));
   url.search = query.size ? `?${query}` : "";
   return url;
-}
-
-// Kit canonicalizes catalogue links to search and genre parameters. A saved
-// archive also needs its filters, but only on the current catalogue origin.
-function archiveFetch(request: typeof fetch, target: URL, origin: string): typeof fetch {
-  if (!target.pathname.endsWith("/archive") || !target.search) return request;
-  return (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    if (url.origin !== origin || url.pathname !== target.pathname) return request(input, init);
-    url.search = target.search;
-    return request(input instanceof Request ? new Request(url, input) : url.href, init);
-  };
 }
 
 export async function streamingCommunityBrowse(
@@ -540,12 +530,24 @@ export async function streamingCommunityBrowse(
     if (target.pathname.endsWith("/search") && !search)
       throw new ProviderError("Enter a search term.", 400);
     const options = { servers: [origin], locale, cursor: request.cursor };
+    // Kit keeps the genre and page. Restore the other archive filters only
+    // for the original path on the current catalogue origin.
+    let requestPage = fetchPage;
+    if (request.url && target.pathname.endsWith("/archive") && target.search) {
+      requestPage = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (url.origin !== origin || url.pathname !== target.pathname)
+          return fetchPage(input, init);
+        url.search = target.search;
+        return fetchPage(input instanceof Request ? new Request(url, input) : url.href, init);
+      };
+    }
     const data = await runSource(
       search && !request.url
         ? StreamingCommunity.search(search, options)
         : StreamingCommunity.list(target.href, options),
       signal,
-      request.url ? archiveFetch(fetchPage, target, origin) : fetchPage,
+      requestPage,
     );
     const genre = clean(target.searchParams.get("g"), 100);
     const result = {
