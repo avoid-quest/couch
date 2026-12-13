@@ -1,9 +1,4 @@
-import {
-  runSourceEffect,
-  SchemaDrift,
-  SourceRequestConfig,
-  type MediaDelivery,
-} from "@avoid.quest/sources";
+import { SchemaDrift, type MediaDelivery } from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import { ExtractionError } from "./media-errors";
 import { dedupeSubtitleTitles } from "./kit-video-media";
@@ -18,9 +13,9 @@ import { ProviderError } from "./providers/http";
 import {
   catalogueFetch,
   animeTracker,
+  executeSourceEffect,
   reuseDocumentFetch,
   sourceItem,
-  sourceSession,
 } from "./providers/source";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
@@ -177,22 +172,15 @@ export function videoResolver(site: VideoSite) {
       site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : undefined,
     );
     try {
-      const result = await runSourceEffect(
-        Effect.all([title, delivery]).pipe(
-          Effect.provideService(SourceRequestConfig, {
-            ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
-            cacheTtlMs: 0,
-            maxRedirects: 0,
-            timeoutMs: 12_000,
-          }),
-          Effect.result,
-        ),
-        {
-          signal: cancellation,
-          cache: sourceSession(request).cache,
-          fetch: pageFetch,
+      const result = await executeSourceEffect(Effect.all([title, delivery]), {
+        signal: cancellation,
+        cacheKey: request,
+        fetch: pageFetch,
+        config: {
+          ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
+          maxRedirects: 0,
         },
-      );
+      });
       signal?.throwIfAborted();
       if (deadline.aborted)
         throw new ExtractionError("The website took too long to respond. Try again.");
@@ -215,10 +203,22 @@ export function videoResolver(site: VideoSite) {
       const { title: name, thumbnail, duration } = sourceItem(site, valueItem);
       const stream = media.primary;
       if (!stream) throw new ExtractionError("No direct stream is available.");
+      const allowedStream = (raw: string) => {
+        try {
+          return allowed(new URL(raw), "stream");
+        } catch {
+          return false;
+        }
+      };
       // A progressive stream is returned without a manifest request. Check
-      // its destination here as well as checking player requests above.
-      if (!allowed(new URL(stream.url), "stream"))
+      // every stream candidate against the host allowlist, not just primary.
+      if (!allowedStream(stream.url))
         throw new ExtractionError("The direct stream is unavailable.");
+      const safeDelivery: MediaDelivery = {
+        ...media,
+        ...(media.video ? { video: media.video.filter((f) => allowedStream(f.url)) } : {}),
+        ...(media.audio ? { audio: media.audio.filter((f) => allowedStream(f.url)) } : {}),
+      };
       const subtitles = dedupeSubtitleTitles(
         (media.subtitles ?? []).slice(0, 16).map((track) => ({
           source: track.url,
@@ -236,7 +236,7 @@ export function videoResolver(site: VideoSite) {
         },
         subtitles,
         preview: preview ?? previewFromStoryboard(media.previews, duration),
-        delivery: media,
+        delivery: safeDelivery,
         ...(stream.protocol === "hls" && manifest?.url === stream.url ? { manifest } : {}),
       };
     } catch (error) {
@@ -247,3 +247,7 @@ export function videoResolver(site: VideoSite) {
     }
   };
 }
+
+export const resolveMovies123Link = videoResolver("movies123");
+export const resolveAnimeUnityLink = videoResolver("animeunity");
+export const resolveAnimeSaturnLink = videoResolver("animesaturn");

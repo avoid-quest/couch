@@ -4,9 +4,7 @@ import type { HistoryItem } from "../shared/viewing";
 import type { QueueEntry } from "../shared/protocol";
 import type { Store } from "./store";
 import { streamingCommunityList, streamingCommunityWatchContext } from "./streamingcommunity";
-import { movies123Title } from "./providers/movies123";
-import { animeSaturnTitle } from "./providers/animesaturn";
-import { animeUnityTitle } from "./providers/animeunity";
+import { animeSaturnTitle, animeUnityTitle, movies123Title } from "./providers/video";
 import { archiveEpisode } from "./providers/archives";
 import { browseSpotify } from "./providers/spotify";
 

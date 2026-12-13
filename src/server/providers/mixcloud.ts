@@ -25,7 +25,7 @@ function mix(row: Media): ProviderItem {
  * One page of mixes from a list path (`/<user>/cloudcasts/`, `/<user>/playlists/<slug>/cloudcasts/`), each placed
  * in `collection` by its position in the whole list.
  */
-export async function mixcloudMixes(
+async function mixcloudMixes(
   path: string,
   offset: number,
   limit: number,

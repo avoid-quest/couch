@@ -1,14 +1,9 @@
-import {
-  PlaybackUnavailable,
-  runSourceEffect,
-  SourceRequestConfig,
-  type SourceError,
-} from "@avoid.quest/sources";
-import { Effect, Result } from "effect";
+import { PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
+import { type Effect, Result } from "effect";
 import type { HttpClient } from "effect/http";
-import { boundedBytes, GuideError } from "./iptv-feeds";
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
-import { sourceSession } from "./providers/source";
+import { readProviderText } from "./providers/http";
+import { executeSourceEffect } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError, UnavailableError } from "./media-errors";
 
@@ -35,20 +30,24 @@ export async function captureBoundedManifest(
   source: string,
   signal: AbortSignal,
 ): Promise<{ text: string; response: Response }> {
-  const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
-    signal.throwIfAborted();
-    if (!(error instanceof GuideError && error.status === 413)) throw error;
-    throw new PlaybackUnavailable({
+  const text = await readProviderText(
+    response,
+    MAX_HLS_MANIFEST_BYTES,
+    signal,
+    new PlaybackUnavailable({
       source,
       reason: "playlist-too-large",
-      message: error.message,
-    });
-  });
-  const text = new TextDecoder().decode(bytes);
+      message: PLAYLIST_TOO_LARGE,
+    }),
+    new Error("The server returned an empty response."),
+  );
+  const headers = new Headers(response.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
   const copy = new Response(text, {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers,
+    headers,
   });
   if (response.url) Object.defineProperty(copy, "url", { value: response.url });
   return { text, response: copy };
@@ -112,13 +111,11 @@ export async function runKitEffect<A>(
 ): Promise<{ value: A; cancellation: AbortSignal }> {
   const deadline = AbortSignal.timeout(timeoutMs);
   const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const outcome = await runSourceEffect(
-    effect.pipe(
-      Effect.provideService(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 12_000 }),
-      Effect.result,
-    ),
-    { signal: cancellation, cache: sourceSession(cacheKey).cache, fetch: fetchImpl },
-  ).catch((error: unknown) => {
+  const outcome = await executeSourceEffect(effect, {
+    signal: cancellation,
+    cacheKey,
+    fetch: fetchImpl,
+  }).catch((error: unknown) => {
     signal?.throwIfAborted();
     if (deadline.aborted)
       throw new ExtractionError("The website took too long to respond. Try again.");
@@ -226,15 +223,17 @@ export async function fetchHlsMaster(
       );
     throw new ExtractionError("The website did not load this stream. Try again shortly.");
   }
-  const bytes = await boundedBytes(response, MAX_HLS_MANIFEST_BYTES, signal).catch((error) => {
+  const text = await readProviderText(
+    response,
+    MAX_HLS_MANIFEST_BYTES,
+    signal,
+    new ExtractionError(PLAYLIST_TOO_LARGE),
+    new ExtractionError("The website did not load this stream. Try again shortly."),
+  ).catch((error) => {
     signal.throwIfAborted();
-    throw new ExtractionError(
-      error instanceof GuideError && error.status === 413
-        ? PLAYLIST_TOO_LARGE
-        : "The website did not load this stream. Try again shortly.",
-    );
+    if (error instanceof ExtractionError) throw error;
+    throw new ExtractionError("The website did not load this stream. Try again shortly.");
   });
-  const text = new TextDecoder().decode(bytes);
   if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text))
     throw new ExtractionError("The website returned an invalid HLS playlist.");
   rejectHlsDrm(text);

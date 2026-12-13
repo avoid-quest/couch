@@ -9,7 +9,7 @@ import {
   animeSaturnTitle,
   browseAnimeSaturn,
   loadAnimeSaturnList,
-} from "../src/server/providers/animesaturn";
+} from "../src/server/providers/video";
 
 const origin = animesaturnOrigin;
 const titleUrl = `${origin}/anime/one-piece/`;

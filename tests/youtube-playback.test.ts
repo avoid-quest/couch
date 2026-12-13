@@ -158,3 +158,126 @@ test("a login requirement is reported without invoking an extractor or sending a
   await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(UnavailableError);
   expect(requests).toBe(2);
 });
+
+test("a refused audio stream tries a second compatible audio before HLS and falls back to muxed when all audio fails", async () => {
+  const aac: StreamFormat = {
+    url: "https://cdn.googlevideo.com/audio-aac",
+    codec: "mp4a.40.2",
+    protocol: "progressive",
+  };
+  const muxed: StreamFormat = {
+    url: "https://cdn.googlevideo.com/muxed-360",
+    codec: "avc1.42001E",
+    protocol: "progressive",
+    width: 640,
+    height: 360,
+    fps: 30,
+    videoOnly: false,
+  };
+
+  // 1. Valid picture + refused first audio + valid second audio + refused HLS master recovers without re-probing picture.
+  const calls1: string[] = [];
+  const recovered = await selectYouTubeMedia(
+    {
+      ...delivery,
+      video: [picture(1920, 1080), master],
+      audio: [audio, aac],
+    },
+    {
+      ...options,
+      fetch: Object.assign(
+        async (input: RequestInfo | URL) => {
+          const target = String(input);
+          calls1.push(target);
+          if (target === audio.url || target === master.url)
+            return new Response(null, { status: 403 });
+          return new Response("x", { status: 206 });
+        },
+        { preconnect: () => {} },
+      ),
+    },
+  );
+  expect(recovered.source).toEndWith("/vp9-1920x1080-30");
+  expect(recovered.audioSource).toBe(aac.url);
+  expect(calls1).toEqual(["https://cdn.googlevideo.com/vp9-1920x1080-30", audio.url, aac.url]);
+
+  // 2. When every separate audio candidate is refused and there is no HLS master, fall back to muxed video+audio.
+  const calls2: string[] = [];
+  const muxedFallback = await selectYouTubeMedia(
+    {
+      ...delivery,
+      video: [picture(1920, 1080), muxed],
+      audio: [audio, aac],
+    },
+    {
+      ...options,
+      fetch: Object.assign(
+        async (input: RequestInfo | URL) => {
+          const target = String(input);
+          calls2.push(target);
+          if (target === audio.url || target === aac.url)
+            return new Response(null, { status: 403 });
+          return new Response("x", { status: 206 });
+        },
+        { preconnect: () => {} },
+      ),
+    },
+  );
+  expect(muxedFallback.source).toBe(muxed.url);
+  expect(muxedFallback.audioSource).toBeUndefined();
+  expect(calls2).toEqual([
+    "https://cdn.googlevideo.com/vp9-1920x1080-30",
+    audio.url,
+    aac.url,
+    muxed.url,
+  ]);
+
+  // 3. Refused HLS master falls through to an alternate picture (VP9) and to muxed H.264 on WebKit.
+  const calls3: string[] = [];
+  const afterRefusedHls = await selectYouTubeMedia(
+    {
+      ...delivery,
+      video: [picture(1920, 1080), picture(1280, 720), master],
+      audio: [audio],
+    },
+    {
+      ...options,
+      fetch: Object.assign(
+        async (input: RequestInfo | URL) => {
+          const target = String(input);
+          calls3.push(target);
+          if (target.includes("1080") || target === master.url)
+            return new Response(null, { status: 403 });
+          return new Response("x", { status: 206 });
+        },
+        { preconnect: () => {} },
+      ),
+    },
+  );
+  expect(afterRefusedHls.source).toEndWith("/vp9-1280x720-30");
+  expect(calls3).toContain(master.url);
+
+  const webkitCalls: string[] = [];
+  const webkitMuxed = await selectYouTubeMedia(
+    {
+      ...delivery,
+      video: [muxed, master],
+      audio: [aac],
+    },
+    {
+      ...options,
+      vp9: false,
+      fetch: Object.assign(
+        async (input: RequestInfo | URL) => {
+          const target = String(input);
+          webkitCalls.push(target);
+          if (target === master.url) return new Response(null, { status: 403 });
+          return new Response("x", { status: 206 });
+        },
+        { preconnect: () => {} },
+      ),
+    },
+  );
+  expect(webkitMuxed.source).toBe(muxed.url);
+  expect(webkitCalls).toEqual([master.url, muxed.url]);
+});

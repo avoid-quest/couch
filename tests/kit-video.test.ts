@@ -123,3 +123,107 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
   expect(cancelled).toBe(true);
   expect(sent).toBeLessThan(12);
 });
+
+test("sound-only HLS keeps cross-origin audio renditions behind the master when headers include signed or custom credentials", async () => {
+  const { buildKitWebMedia } = await import("../src/server/kit-video-media");
+  const masterUrl = "https://vixcloud.cc/playlist/42?token=0123456789abcdef&expires=1797414560";
+  const crossOriginAudio = "https://cdn-audio.example/track/audio.m3u8";
+  const master = [
+    "#EXTM3U",
+    `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Italian",DEFAULT=YES,URI="${crossOriginAudio}"`,
+    '#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,AUDIO="aud"',
+    "video-720.m3u8",
+  ].join("\n");
+  for (const headers of [
+    { Referer: "https://vixcloud.cc/embed/42?token=secret", Authorization: "Bearer tok" },
+    { "X-Api-Key": "secret-key", "X-Auth-Token": "tok-123" },
+  ]) {
+    const media = buildKitWebMedia({
+      extractor: "streamingcommunity",
+      url: masterUrl,
+      manifest: { url: masterUrl, text: master },
+      headers,
+      output: { sound: true, picture: false },
+    });
+    expect(media.source).toBe(masterUrl);
+  }
+
+  // Progressive cross-origin selection applies Core's cross-origin allowlist directly.
+  const crossProg = buildKitWebMedia({
+    extractor: "other",
+    url: "https://origin-a.example/page",
+    delivery: {
+      source: "other",
+      url: "https://origin-a.example/page",
+      primary: {
+        url: "https://origin-a.example/page",
+        protocol: "progressive",
+        requiredHeaders: {
+          Referer: "https://origin-a.example/secret?token=1",
+          Authorization: "Bearer tok",
+          Cookie: "sid=1",
+          "X-Api-Key": "secret-key",
+          "X-Auth-Token": "tok-123",
+          "User-Agent": "CouchTest/1.0",
+        },
+      },
+      audio: [{ url: "https://cdn-b.example/audio.mp3", protocol: "progressive" }],
+    },
+    output: { sound: true, picture: false },
+  });
+  expect(crossProg.source).toBe("https://cdn-b.example/audio.mp3");
+  expect(crossProg.headers?.referer).toBe("https://origin-a.example/");
+  expect(crossProg.headers?.["user-agent"]).toBe("CouchTest/1.0");
+  expect(crossProg.headers?.authorization).toBeUndefined();
+  expect(crossProg.headers?.cookie).toBeUndefined();
+  expect(crossProg.headers?.["x-api-key"]).toBeUndefined();
+  expect(crossProg.headers?.["x-auth-token"]).toBeUndefined();
+});
+
+test("video-delivery filters disallowed hosts out of secondary stream candidates", async () => {
+  const { videoResolver } = await import("../src/server/video-delivery");
+  const page = "https://animesaturn.ro/sample-sub-ita-episode-2/";
+  const collection = "https://animesaturn.ro/anime/sample/";
+  const player =
+    "https://animesaturn.ro/wp-content/themes/animestream-child/player/?source=animesaturn_live&url=%2Fepisode%2Fsample-AbC%2Fep-2";
+  const masterUrl =
+    "https://srv30.sake.streampeaker.org/_t/1792273767/token/DDL/ANIME/Sample/2/playlist.m3u8";
+  const allowedVariant =
+    "https://srv30.sake.streampeaker.org/_t/1792273767/token/DDL/ANIME/Sample/2/720p/playlist.m3u8";
+  const smuggledVariant = "https://evil-cdn.example/1080p/playlist.m3u8";
+  const master = [
+    "#EXTM3U",
+    '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,CODECS="avc1.64001f,mp4a.40.2"',
+    "./720p/playlist.m3u8",
+    '#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
+    smuggledVariant,
+  ].join("\n");
+  const resolve = videoResolver("animesaturn");
+  const result = await resolve(
+    page,
+    undefined,
+    Object.assign(
+      async (input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === page)
+          return new Response(
+            `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
+            { headers: { "content-type": "text/html" } },
+          );
+        if (url === player)
+          return new Response(`<script>var src = ${JSON.stringify(masterUrl)};</script>`, {
+            headers: { "content-type": "text/html" },
+          });
+        if (url === masterUrl)
+          return new Response(master, {
+            headers: { "content-type": "application/vnd.apple.mpegurl" },
+          });
+        return new Response("not found", { status: 404 });
+      },
+      { preconnect: () => {} },
+    ) as typeof fetch,
+  );
+  expect(result.url).toBe(masterUrl);
+  expect(result.delivery?.video?.map((f) => f.url)).toContain(allowedVariant);
+  expect(result.delivery?.video?.map((f) => f.url)).not.toContain(smuggledVariant);
+});

@@ -2,7 +2,7 @@ import { UnavailableError } from "./media-errors";
 import { mediaCreator } from "./media-creator";
 import { publicFetch } from "./public-network";
 import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
-import { MAX_HLS_MANIFEST_BYTES } from "./kit-video-transport";
+import { fetchHlsMaster, MAX_HLS_MANIFEST_BYTES } from "./kit-video-transport";
 import { resolveWithYtDlp, runYtDlp, type YtDlpOptions } from "./yt-dlp";
 import { logMediaResolution } from "./media-diagnostics";
 import { storyboardPreview } from "./playback-preview";
@@ -10,6 +10,7 @@ import { vttPreview } from "./preview-manifest";
 import { hlsPreview } from "./hls-preview";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 import {
+  buildKitWebMedia,
   formatSubtitles,
   mediaUrl,
   normalizeQuality,
@@ -270,7 +271,8 @@ export function videoQualities(
   return labels;
 }
 
-type Options = YtDlpOptions & VideoDeliveryOptions & { fetch: typeof fetch; vp9: boolean };
+type Options = YtDlpOptions &
+  VideoDeliveryOptions & { fetch: typeof fetch; vp9: boolean; pageSignal?: AbortSignal };
 
 async function pageStream(
   source: string,
@@ -348,12 +350,46 @@ async function pageStream(
 }
 
 export async function resolveOtherSite(source: string, options: Options): Promise<WebMediaSource> {
-  const stream = await pageStream(source, options);
+  const pageSignal = options.pageSignal ?? options.signal;
+  const stream = await pageStream(source, { fetch: options.fetch, signal: pageSignal });
   if (stream && "youtube" in stream)
     return resolveYouTube(stream.youtube, {
       ...options,
-      signal: options.signal ?? AbortSignal.timeout(30_000),
+      signal: pageSignal ?? AbortSignal.timeout(30_000),
     });
+  if (stream?.hls) {
+    const manifestSignal = AbortSignal.any([
+      ...(pageSignal ? [pageSignal] : []),
+      AbortSignal.timeout(6000),
+    ]);
+    const guarded = ((input: RequestInfo | URL, init?: RequestInit) =>
+      options.fetch(input, { ...init, credentials: "omit", redirect: "error" })) as typeof fetch;
+    const manifest = await fetchHlsMaster(
+      stream.source,
+      stream.headers ?? {},
+      guarded,
+      manifestSignal,
+      false,
+    ).catch((error) => {
+      pageSignal?.throwIfAborted();
+      if (error instanceof UnavailableError) throw error;
+      return undefined;
+    });
+    if (manifest) {
+      const built = buildKitWebMedia({
+        extractor: "other",
+        url: stream.source,
+        manifest,
+        headers: stream.headers,
+        metadata: stream.metadata,
+        quality: options.quality,
+        subtitleLanguage: options.subtitleLanguage,
+        playbackId: options.playbackId,
+        output: options.output,
+      });
+      return stream.audioOnly && !built.audioOnly ? { ...built, audioOnly: true } : built;
+    }
+  }
   if (stream) return stream;
   const { signal, subtitleLanguage = "", playbackId, output } = options;
   const selectedQuality = normalizeQuality(options.quality);

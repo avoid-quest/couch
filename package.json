@@ -39,7 +39,7 @@
   "devDependencies": {
     "@avoid.quest/audio": "0.1.1-beta.10",
     "@avoid.quest/config": "0.1.0-beta.1",
-    "@avoid.quest/sources": "0.1.1-beta.20",
+    "@avoid.quest/sources": "0.1.1-beta.21",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@effect/tsgo": "0.74.2",
@@ -72,7 +72,6 @@
     "electron": "^45.1.0",
     "electron-builder": "^26.18.0",
     "electron-updater": "^6.8.11",
-    "fast-xml-parser": "^5.11.2",
     "fflate": "^0.8.3",
     "hls.js": "^1.7.4",
     "htmlparser2": "^12.0.0",

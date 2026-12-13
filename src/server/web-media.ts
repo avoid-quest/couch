@@ -2,6 +2,9 @@ import { catalogueTransport } from "./providers/http";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
+import { Radio } from "@avoid.quest/sources/radio";
+import { SourceRequestConfig } from "@avoid.quest/sources";
+import { Effect, Result } from "effect";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
 import { INSPECT_TIMEOUT_MS, RESOLVE_TIMEOUT_MS, runKitEffect } from "./kit-video-transport";
 import { buildKitWebMedia, mediaUrl, normalizeQuality, sourceMetadata } from "./kit-video-media";
@@ -9,17 +12,13 @@ import { resolveYouTube, inspectYouTube } from "./youtube-playback";
 import { ExtractionError } from "./media-errors";
 import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
 import type { PreviewInput } from "./preview-manifest";
-import { providerForUrl } from "../shared/providers";
+import { providerForUrl, publicProviderMediaUrl } from "../shared/providers";
 import { isMovies123Host } from "../shared/movies123";
-
-import { movies123Title } from "./providers/movies123";
 import { isAnimeSaturnHost } from "../shared/animesaturn";
 import { isAnimeUnityHost } from "../shared/animeunity";
-
-import { animeSaturnTitle } from "./providers/animesaturn";
-import { animeUnityTitle } from "./providers/animeunity";
-import { isArchiveHost } from "../shared/archives";
-import { archiveEpisode, resolveArchiveLink } from "./providers/archives";
+import { animeSaturnTitle, animeUnityTitle, movies123Title } from "./providers/video";
+import { archiveLink, isArchiveHost } from "../shared/archives";
+import { archiveEpisode } from "./providers/archives";
 import type { SelectedChannels } from "./source-preparation";
 import type { CollectionLink } from "../shared/media";
 import { browseSpotify, matchSpotifyTrack } from "./providers/spotify";
@@ -123,15 +122,62 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
       fetch: request,
     };
     const host = new URL(source).hostname;
-    const direct = isArchiveHost(host)
-      ? await resolveArchiveLink(source, cancellation)
-      : host === "open.spotify.com"
-        ? await spotifyMatch(source, cancellation)
-        : undefined;
+    const archive = archiveLink(source);
+    const direct =
+      host === "open.spotify.com" ? await spotifyMatch(source, cancellation) : undefined;
     const target = mediaUrl(direct?.url ?? source);
     const music = musicProvider(target);
     let media: WebMediaSource;
-    if (music) {
+    if (archive) {
+      if (archive.shape !== "atom") throw new ExtractionError("Choose an episode before playing.");
+      const { value: resolved } = await runKitEffect(
+        Effect.gen(function* () {
+          const item = yield* Radio.get(archive.url);
+          const mediaResult = yield* Effect.result(Radio.getMedia(archive.url));
+          if (Result.isSuccess(mediaResult)) {
+            return { kind: "direct" as const, item, delivery: mediaResult.success };
+          }
+          const youtubeUrl =
+            item.type === "media" &&
+            mediaResult.failure._tag === "PlaybackUnavailable" &&
+            (mediaResult.failure.reason === "unsupported-recording" ||
+              mediaResult.failure.reason === "no-recording")
+              ? item.copies
+                  ?.map((copy) =>
+                    providerForUrl(copy) === "youtube" ? publicProviderMediaUrl(copy) : undefined,
+                  )
+                  .find((candidate): candidate is string => candidate !== undefined)
+              : undefined;
+          if (youtubeUrl) return { kind: "youtube" as const, item, youtubeUrl };
+          return yield* mediaResult.failure;
+        }).pipe(
+          Effect.updateService(SourceRequestConfig, (config) => ({
+            ...config,
+            cacheTtlMs: 30_000,
+          })),
+        ),
+        cancellation,
+        RESOLVE_TIMEOUT_MS,
+        request,
+        request,
+      );
+      if (resolved.kind === "youtube") {
+        media = await resolveYouTube(resolved.youtubeUrl, settings);
+        media.metadata = { ...media.metadata, ...sourceMetadata(resolved.item) };
+      } else {
+        if (!resolved.delivery.primary) {
+          throw new ExtractionError("The episode has no playable recording.");
+        }
+        media = buildKitWebMedia({
+          ...settings,
+          extractor: resolved.delivery.source,
+          url: resolved.delivery.primary.url,
+          delivery: { ...resolved.delivery, audio: undefined },
+          metadata: sourceMetadata(resolved.item),
+        });
+        media.audioOnly = true;
+      }
+    } else if (music) {
       const { value } = await runKitEffect(
         music.getMedia(target),
         cancellation,
@@ -157,7 +203,12 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
         (await resolveKitVideo(target, settings)) ??
         (await (
           await import("./other-sites")
-        ).resolveOtherSite(target, { ...settings, signal, timeoutMs: options.timeoutMs }));
+        ).resolveOtherSite(target, {
+          ...settings,
+          signal,
+          pageSignal: cancellation,
+          timeoutMs: options.timeoutMs,
+        }));
     }
     if (direct) media.metadata = { ...media.metadata, ...direct.metadata };
     signal?.throwIfAborted();

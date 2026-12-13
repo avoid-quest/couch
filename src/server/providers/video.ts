@@ -25,7 +25,7 @@ const videoSites = {
 };
 export type VideoSite = keyof typeof videoSites;
 
-export function videoCatalogue(provider: VideoSite) {
+function videoCatalogue(provider: VideoSite) {
   const { source, page, chunk, options } = videoSites[provider];
   const title = async (url: string, signal?: AbortSignal, request = catalogueTransport.fetch) => {
     const target = page(url);
@@ -133,3 +133,19 @@ export function videoEffects(provider: VideoSite, url: string, subtitleLanguage:
     delivery: source.getMedia(url, { ...options, subtitleLanguage }),
   };
 }
+
+export const {
+  title: movies123Title,
+  browse: browseMovies123,
+  load: loadMovies123List,
+} = videoCatalogue("movies123");
+export const {
+  title: animeSaturnTitle,
+  browse: browseAnimeSaturn,
+  load: loadAnimeSaturnList,
+} = videoCatalogue("animesaturn");
+export const {
+  title: animeUnityTitle,
+  browse: browseAnimeUnity,
+  load: loadAnimeUnityList,
+} = videoCatalogue("animeunity");

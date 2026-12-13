@@ -313,3 +313,70 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
   expect(loaded.items).toHaveLength(60);
   expect(loaded.items[59]?.collection?.index).toBe(59);
 });
+
+test("SoundCloud playlists paginate without eager hydration, skip empty sparse pages, and keep consistent collection indices", async () => {
+  // 1. Large 600-track playlist hydrates only the requested slice on browse and stops at 500 on queue load.
+  const largeSetUrl = "https://soundcloud.com/arsiderprod/sets/huge-playlist";
+  let batchCalls = 0;
+  let maxRequestedId = 0;
+  const largeFetcher = mockSoundCloud((url) => {
+    if (url.pathname === "/resolve" && url.searchParams.get("url") === largeSetUrl) {
+      return Response.json({
+        id: 9001,
+        kind: "playlist",
+        title: "Huge Set",
+        permalink_url: largeSetUrl,
+        track_count: 600,
+        tracks: Array.from({ length: 600 }, (_, i) => ({ id: 2000 + i })),
+      });
+    }
+    if (url.pathname === "/tracks") {
+      batchCalls++;
+      const ids = (url.searchParams.get("ids") ?? "").split(",").map(Number);
+      for (const id of ids) maxRequestedId = Math.max(maxRequestedId, id);
+      return Response.json(ids.map((id) => apiTrack(id - 2000, { id })));
+    }
+    return new Response("Not found", { status: 404 });
+  });
+  const largeBrowse = await createSoundCloudBrowser(largeFetcher)({ url: largeSetUrl });
+  expect(largeBrowse.items).toHaveLength(24);
+  expect(largeBrowse.count).toBe(600);
+  expect(largeBrowse.nextCursor).toBe("24");
+  expect(batchCalls).toBe(1);
+  batchCalls = 0;
+  const largeLoaded = await createSoundCloudListLoader(largeFetcher)(largeSetUrl);
+  expect(largeLoaded.items).toHaveLength(500);
+  expect(batchCalls).toBe(10);
+  expect(maxRequestedId).toBe(2499);
+
+  // 2. Sparse playlists preserve original slot indices across browse and queue load and skip empty leading pages.
+  const sparseSetUrl = "https://soundcloud.com/arsiderprod/sets/sparse-playlist";
+  const missingIds = new Set(Array.from({ length: 24 }, (_, i) => 5000 + i));
+  const sparseFetcher = mockSoundCloud((url) => {
+    if (url.pathname === "/resolve" && url.searchParams.get("url") === sparseSetUrl) {
+      return Response.json({
+        id: 9002,
+        kind: "playlist",
+        title: "Sparse Set",
+        permalink_url: sparseSetUrl,
+        track_count: 30,
+        tracks: Array.from({ length: 30 }, (_, i) => ({ id: 5000 + i })),
+      });
+    }
+    if (url.pathname === "/tracks") {
+      const ids = (url.searchParams.get("ids") ?? "")
+        .split(",")
+        .map(Number)
+        .filter((id) => !missingIds.has(id));
+      return Response.json(ids.map((id) => apiTrack(id - 5000, { id })));
+    }
+    return new Response("Not found", { status: 404 });
+  });
+  const sparseFirst = await createSoundCloudBrowser(sparseFetcher)({ url: sparseSetUrl });
+  const sparseLoaded = await createSoundCloudListLoader(sparseFetcher)(sparseSetUrl);
+  expect(sparseFirst.items.map((item) => item.collection?.index)).toEqual([24, 25, 26, 27, 28, 29]);
+  expect(sparseLoaded.items.map((item) => item.collection?.index)).toEqual([
+    24, 25, 26, 27, 28, 29,
+  ]);
+  expect(sparseFirst.nextCursor).toBeUndefined();
+});

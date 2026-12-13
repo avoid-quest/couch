@@ -5,8 +5,8 @@ import {
   animeUnityTitle,
   browseAnimeUnity,
   loadAnimeUnityList,
-} from "../src/server/providers/animeunity";
-import { resolveAnimeUnityLink } from "../src/server/animeunity";
+} from "../src/server/providers/video";
+import { resolveAnimeUnityLink } from "../src/server/video-delivery";
 import { createProviders } from "../src/server/providers";
 import { createForLater } from "../src/server/for-later";
 import { providerItemId } from "../src/server/providers/http";

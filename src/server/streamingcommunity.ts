@@ -1,4 +1,5 @@
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
+import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
 import { runSource, sourceItem } from "./providers/source";
 import { publicFetch } from "./public-network";
 import type {
@@ -12,9 +13,14 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
-import { ProviderError, providerItemId, withProviderItem } from "./providers/http";
+import { ProviderError, readProviderText, withProviderItem } from "./providers/http";
+
 const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";
+const locale = "it";
+const maximumPageBytes = 2 * 1024 * 1024;
+const userAgent =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 // Links keep working when the site moves: the same path is played from the current origin.
 export function streamingCommunityLink(
@@ -49,6 +55,46 @@ let checked = { origin: "", at: 0 };
 // A pending check belongs to its Core's store and lifetime, never another Core's startup.
 const healing = new WeakMap<object, Promise<string>>();
 
+const object = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const array = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => object(row)) : [];
+const integer = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+const clean = (value: unknown, limit = 300) =>
+  typeof value === "string"
+    ? value
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .trim()
+        .slice(0, limit)
+    : "";
+const unavailable = () => new ProviderError(SC_MOVED, 502);
+const changed = () => new ProviderError(SC_MOVED, 502);
+const needsOrigin = () =>
+  new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
+
+function hasInertiaPage(html: string): boolean {
+  const match = /data-page="([^"]+)"/.exec(html);
+  if (!match) return false;
+  try {
+    const decoded = match[1]!.replace(/&(?:quot|apos|lt|gt|amp|#0?39|#x27);/g, (entity) =>
+      entity === "&quot;"
+        ? '"'
+        : entity === "&lt;"
+          ? "<"
+          : entity === "&gt;"
+            ? ">"
+            : entity === "&amp;"
+              ? "&"
+              : "'",
+    );
+    const page: unknown = JSON.parse(decoded);
+    return object(page) && typeof page.component === "string" && object(page.props);
+  } catch {
+    return false;
+  }
+}
+
 async function servingOrigin(
   origin: string,
   signal: AbortSignal | undefined,
@@ -68,7 +114,7 @@ async function servingOrigin(
     if (
       response.ok &&
       validStreamingCommunityOrigin(current) &&
-      parseInertiaPage(await response.text())
+      hasInertiaPage(await response.text())
     ) {
       requestSignal.throwIfAborted();
       return current;
@@ -134,140 +180,92 @@ export async function healStreamingCommunityOrigin(
   return check;
 }
 
-// Catalogue client over StreamingCommunity's Inertia web pages. Metadata only:
-// playback resolves separately through Kit.
-const locale = "it";
+const activeOriginFor = (origin: string) =>
+  checked.origin && validStreamingCommunityOrigin(checked.origin) ? checked.origin : origin;
 
-const maximumPageBytes = 2 * 1024 * 1024;
-const userAgent =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const array = (value: unknown): Record<string, unknown>[] =>
-  Array.isArray(value)
-    ? value
-        .map((row) => (object(row) ? row : null))
-        .filter((row): row is Record<string, unknown> => !!row)
-    : [];
-const integer = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
-const clean = (value: unknown, limit = 300) =>
-  typeof value === "string"
-    ? value
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
-        .trim()
-        .slice(0, limit)
-    : "";
-const unavailable = () => new ProviderError(SC_MOVED, 502);
-const changed = () => new ProviderError(SC_MOVED, 502);
-const needsOrigin = () =>
-  new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
-const pad = (value: number) => String(value).padStart(2, "0");
-
-function decodeEntities(value: string): string {
-  return value.replace(/&(?:quot|apos|lt|gt|amp|#0?39|#x27);/g, (entity) =>
-    entity === "&quot;"
-      ? '"'
-      : entity === "&lt;"
-        ? "<"
-        : entity === "&gt;"
-          ? ">"
-          : entity === "&amp;"
-            ? "&"
-            : "'",
-  );
+function rewriteOrigin(url: string, targetOrigin: string): string {
+  const parsed = new URL(url);
+  return parsed.origin === targetOrigin ? url : targetOrigin + parsed.pathname + parsed.search;
 }
 
-type InertiaPage = { component: string; props: Record<string, unknown> };
-
-function parseInertiaPage(html: string): InertiaPage {
-  const match = /data-page="([^"]+)"/.exec(html);
-  if (!match) throw changed();
-  let page: unknown;
-  try {
-    page = JSON.parse(decodeEntities(match[1]!));
-  } catch {
-    throw changed();
-  }
-  if (!object(page) || typeof page.component !== "string" || !object(page.props)) throw changed();
-  return { component: page.component, props: page.props };
+function rewriteItemOrigin(item: ProviderItem, targetOrigin: string): ProviderItem {
+  const url = rewriteOrigin(item.url, targetOrigin);
+  return {
+    ...item,
+    url,
+    ...(item.collection
+      ? {
+          collection: {
+            ...item.collection,
+            url: rewriteOrigin(item.collection.url, targetOrigin),
+            ...(item.collection.parent
+              ? {
+                  parent: {
+                    ...item.collection.parent,
+                    url: rewriteOrigin(item.collection.parent.url, targetOrigin),
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }
 
-async function streamingCommunityBody(
-  url: URL,
-  init: RequestInit,
-  signal: AbortSignal | undefined,
-  request: typeof fetch,
-): Promise<string> {
-  // Pages captured on an earlier address load from the current one.
-  if (checked.origin && url.origin !== checked.origin)
-    url = new URL(url.pathname + url.search, checked.origin);
-  let response: Response;
-  try {
-    response = await request(url, {
-      credentials: "omit",
-      redirect: "error",
-      signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]),
-      ...init,
-      headers: { "User-Agent": userAgent, Accept: "text/html, application/json", ...init.headers },
+function mapSeasonCollection(season: Collection, publicOrigin: string): ProviderPage {
+  const seasonUrl = rewriteOrigin(season.url, publicOrigin);
+  const parent = season.parent?.title
+    ? { title: season.parent.title, url: rewriteOrigin(season.parent.url, publicOrigin) }
+    : undefined;
+  const items = (season.items ?? []).map((entry) => {
+    const mapped = rewriteItemOrigin(sourceItem("streamingcommunity", entry), publicOrigin);
+    return {
+      ...mapped,
+      collection: {
+        title: season.title,
+        url: seasonUrl,
+        ...(parent ? { parent } : {}),
+      },
+    };
+  });
+  return {
+    title: season.title,
+    ...(parent ? { parent } : {}),
+    ...(season.images?.[0]?.url ? { thumbnail: season.images[0].url } : {}),
+    ...(season.description ? { description: season.description } : {}),
+    ...(season.subtitle ? { subtitle: season.subtitle } : {}),
+    items,
+  };
+}
+
+function mapTitleOrSeason(resolved: SourceItem, publicOrigin: string): ProviderPage {
+  if (resolved.type === "media") {
+    const movie = rewriteItemOrigin(sourceItem("streamingcommunity", resolved), publicOrigin);
+    return withProviderItem("streamingcommunity", movie.url, "media", {
+      title: movie.title,
+      items: [movie],
     });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw unavailable();
   }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ProviderError(
-      response.status === 404
-        ? "StreamingCommunity does not have this page."
-        : "StreamingCommunity didn't load this page. Check its site address in Settings → Sources.",
-      response.status === 404 ? 404 : 502,
+  if (resolved.kind === "season") {
+    const page = mapSeasonCollection(resolved, publicOrigin);
+    return withProviderItem(
+      "streamingcommunity",
+      rewriteOrigin(resolved.url, publicOrigin),
+      "collection",
+      page,
     );
   }
-  const reader = response.body?.getReader();
-  if (!reader) throw unavailable();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > maximumPageBytes)
-        throw new ProviderError("StreamingCommunity returned too much data.", 502);
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-function translated(row: Record<string, unknown>, key: string, limit = 2000): string {
-  const entries = array(row.translations).filter((entry) => entry.key === key);
-  return (
-    clean(entries.find((entry) => entry.locale === locale)?.value, limit) ||
-    clean(entries[0]?.value, limit)
+  const baseUrl = rewriteOrigin(resolved.url, publicOrigin);
+  const items = (resolved.items ?? []).map((entry) =>
+    rewriteItemOrigin(sourceItem("streamingcommunity", entry), publicOrigin),
   );
-}
-
-function cdnUrl(props: Record<string, unknown>, origin: string): string {
-  const cdn = clean(props.cdn_url, 2048);
-  if (cdn.startsWith("https://") && !/[\u0000-\u001f\u007f]/.test(cdn)) return cdn;
-  return `https://cdn.${new URL(origin).hostname}`;
-}
-
-function posterUrl(row: Record<string, unknown>, cdn: string): string | undefined {
-  const image =
-    array(row.images).find((entry) => entry.type === "poster") ??
-    array(row.images).find((entry) => entry.type === "cover");
-  const filename = clean(image?.filename, 200);
-  return /^[\w-]+\.[a-z0-9]{2,5}$/i.test(filename) ? `${cdn}/images/${filename}` : undefined;
-}
-
-function titleUrl(id: number, slug: string, origin: string) {
-  return `${origin}/${locale}/titles/${id}-${slug}`;
+  return withProviderItem("streamingcommunity", baseUrl, "collection", {
+    title: resolved.title,
+    ...(resolved.images?.[0]?.url ? { thumbnail: resolved.images[0].url } : {}),
+    ...(resolved.description ? { description: resolved.description } : {}),
+    ...(resolved.subtitle ? { subtitle: resolved.subtitle } : {}),
+    items,
+  });
 }
 
 export async function streamingCommunityWatchContext(
@@ -293,179 +291,24 @@ export async function streamingCommunityWatchContext(
     (url.search && !/^\?e=\d+$/.test(url.search))
   )
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
-  const page = parseInertiaPage(await streamingCommunityBody(url, {}, signal, fetchPage));
-  signal?.throwIfAborted();
-  const title = object(page.props.title) ? page.props.title : undefined;
-  const id = integer(title?.id),
-    slug = clean(title?.slug, 200);
-  const name = translated(title ?? {}, "name", 200) || clean(title?.name, 200);
-  if (
-    page.component !== "Titles/Watch" ||
-    id !== Number(match[1]) ||
-    !/^[\w-]+$/.test(slug) ||
-    !name
-  )
-    throw changed();
-  const canonical = titleUrl(id!, slug, url.origin);
-  // A series watch link can omit ?e=; the page still names its selected episode.
-  const episode = object(page.props.episode) ? page.props.episode : undefined;
-  const episodeId = integer(episode?.id);
-  if (!url.search && !episodeId) return { title: name, titleUrl: canonical };
-  const season = object(episode?.season) ? integer(episode.season.number) : undefined;
-  if (!episodeId || (url.search && episodeId !== Number(url.searchParams.get("e"))) || !season)
-    throw changed();
-  return {
-    title: name,
-    titleUrl: canonical,
-    seasonUrl: `${canonical}/season-${season}`,
-    episodeId,
-  };
-}
-
-type TitleContext = {
-  cdn: string;
-  id: number;
-  name: string;
-  base: string;
-  watch: string;
-  poster?: string;
-  plot?: string;
-  seasons: number[];
-  quality?: string;
-  year?: string;
-  runtime?: number;
-};
-
-function titleContext(page: InertiaPage, origin: string): TitleContext {
-  if (page.component !== "Titles/Title") throw changed();
-  const title = object(page.props.title) ? page.props.title : undefined;
-  const id = integer(title?.id);
-  const slug = clean(title?.slug, 200);
-  const name = translated(title ?? {}, "name") || clean(title?.name, 200);
-  if (!title || !id || !slug || !name) throw changed();
-  const poster = posterUrl(title, cdnUrl(page.props, origin));
-  const plot = translated(title, "plot") || clean(title.plot, 2000);
-  const quality = clean(title.quality, 20);
-  const year = clean(title.release_date, 10).slice(0, 4);
-  const runtime =
-    typeof title.runtime === "number" && title.runtime > 0 && title.runtime < 1440
-      ? title.runtime
-      : undefined;
-  return {
-    cdn: cdnUrl(page.props, origin),
-    id,
-    name,
-    base: titleUrl(id, slug, origin),
-    watch: `${origin}/${locale}/watch/${id}`,
-    poster,
-    ...(plot ? { plot } : {}),
-    ...(quality ? { quality } : {}),
-    ...(year ? { year } : {}),
-    ...(runtime ? { runtime } : {}),
-    seasons: array(title.seasons)
-      .map((row) => integer(row.number))
-      .filter((season): season is number => !!season)
-      .sort((a, b) => a - b),
-  };
-}
-
-function subtitleFor(context: TitleContext, series = false) {
-  return [context.year, context.quality, series ? "Series" : "Film"].filter(Boolean).join(" · ");
-}
-
-function movieItem(context: TitleContext): ProviderItem {
-  return {
-    id: providerItemId("streamingcommunity", context.base),
-    provider: "streamingcommunity",
-    kind: "media",
-    title: context.name,
-    url: context.base,
-    ...(context.poster ? { thumbnail: context.poster } : {}),
-    ...(context.plot ? { description: context.plot } : {}),
-    subtitle: subtitleFor(context),
-    ...(context.runtime ? { duration: context.runtime * 60 } : {}),
-  };
-}
-
-function episodeItem(
-  context: TitleContext,
-  seasonNumber: number,
-  row: Record<string, unknown>,
-): ProviderItem | undefined {
-  const episodeId = integer(row.id);
-  const number = integer(row.number);
-  if (!episodeId || !number) return;
-  const url = `${context.watch}?e=${episodeId}`;
-  const name = translated(row, "name", 200) || clean(row.name, 200);
-  const description = translated(row, "plot") || clean(row.plot, 2000);
-  const image = posterUrl(row, context.cdn) ?? context.poster;
-  const minutes = integer(row.duration);
-  return {
-    id: providerItemId("streamingcommunity", url),
-    provider: "streamingcommunity",
-    kind: "media",
-    title: `S${pad(seasonNumber)}E${pad(number)}${name ? ` · ${name}` : ""}`,
-    url,
-    subtitle: context.name,
-    collection: {
-      title: `Season ${seasonNumber}`,
-      url: `${context.base}/season-${seasonNumber}`,
-      parent: { title: context.name, url: context.base },
-    },
-    ...(description ? { description } : {}),
-    ...(image ? { thumbnail: image } : {}),
-    ...(minutes && minutes < 1440 ? { duration: minutes * 60 } : {}),
-  };
-}
-
-function seasonPageItems(page: InertiaPage, origin: string, season: number): ProviderPage {
-  const context = titleContext(page, origin);
-  const loaded = object(page.props.loadedSeason) ? page.props.loadedSeason : undefined;
-  const number = integer(loaded?.number) ?? season;
-  const items = array(loaded?.episodes)
-    .sort((a, b) => (integer(a.number) ?? 0) - (integer(b.number) ?? 0))
-    .map((row) => episodeItem(context, number, row))
-    .filter((item): item is ProviderItem => !!item);
-  return {
-    title: `Season ${number}`,
-    parent: { title: context.name, url: context.base },
-    thumbnail: posterUrl(loaded ?? {}, cdnUrl(page.props, origin)) ?? context.poster,
-    description: translated(loaded ?? {}, "plot") || clean(loaded?.plot, 2000) || context.plot,
-    subtitle: subtitleFor(context, true),
-    items,
-  };
-}
-
-function titlePageItems(page: InertiaPage, origin: string): ProviderPage {
-  const context = titleContext(page, origin);
-  if (!context.seasons.length) return { title: context.name, items: [movieItem(context)] };
-  const seasons = array((page.props.title as Record<string, unknown>).seasons);
-  const items = context.seasons
-    .toSorted((a, b) => a - b)
-    .map((season) => {
-      const detail = seasons.find((row) => row.number === season) ?? {};
-      const description = translated(detail, "plot") || clean(detail.plot, 2000);
-      const thumbnail = posterUrl(detail, cdnUrl(page.props, origin)) ?? context.poster;
-      const episodes = integer(detail.episodes_count);
-      const url = `${context.base}/season-${season}`;
-      return {
-        id: providerItemId("streamingcommunity", url),
-        provider: "streamingcommunity" as const,
-        kind: "collection" as const,
-        title: `Season ${season}`,
-        url,
-        ...(thumbnail ? { thumbnail } : {}),
-        ...(description ? { description } : {}),
-        subtitle: [context.name, episodes && `${episodes} episodes`].filter(Boolean).join(" · "),
-      };
-    });
-  return {
-    title: context.name,
-    thumbnail: context.poster,
-    description: context.plot,
-    subtitle: subtitleFor(context, true),
-    items,
-  };
+  const resolved = await runSource(
+    StreamingCommunity.get(url.href, { servers: [activeOriginFor(url.origin)], locale }),
+    signal,
+    fetchPage,
+    SC_MOVED,
+  );
+  if (resolved.type !== "media") throw changed();
+  if (resolved.kind === "movie") {
+    const titleUrl = resolved.parent?.url ? rewriteOrigin(resolved.parent.url, url.origin) : "";
+    if (!titleUrl) throw changed();
+    return { title: resolved.title, titleUrl };
+  }
+  const episodeId = integer(Number(new URL(resolved.url).searchParams.get("e")));
+  const seasonUrl = resolved.parent?.url ? rewriteOrigin(resolved.parent.url, url.origin) : "";
+  const titleUrl = seasonUrl.replace(/\/season-\d+$/, "");
+  const title = resolved.subtitle || resolved.title;
+  if (!episodeId || !seasonUrl || titleUrl === seasonUrl || !title) throw changed();
+  return { title, titleUrl, seasonUrl, episodeId };
 }
 
 const cataloguePath =
@@ -520,8 +363,6 @@ export async function streamingCommunityBrowse(
   const query = request.url ? undefined : clean(request.query, 200);
   if (!request.url && request.query !== undefined && !query)
     throw new ProviderError("Search StreamingCommunity with some text.", 400);
-  // Kit reads archive and search pages. Couch keeps the requested origin in
-  // public links and builds the season hierarchy for Play all and resume.
   if (!request.url || listPath.test(URL.parse(request.url)?.pathname ?? "")) {
     const target = catalogueTarget(request.url ?? `${origin}/${locale}/archive`, request.cursor);
     const search = target.pathname.endsWith("/search")
@@ -530,24 +371,13 @@ export async function streamingCommunityBrowse(
     if (target.pathname.endsWith("/search") && !search)
       throw new ProviderError("Enter a search term.", 400);
     const options = { servers: [origin], locale, cursor: request.cursor };
-    // Kit keeps the genre and page. Restore the other archive filters only
-    // for the original path on the current catalogue origin.
-    let requestPage = fetchPage;
-    if (request.url && target.pathname.endsWith("/archive") && target.search) {
-      requestPage = (input, init) => {
-        const url = new URL(input instanceof Request ? input.url : input);
-        if (url.origin !== origin || url.pathname !== target.pathname)
-          return fetchPage(input, init);
-        url.search = target.search;
-        return fetchPage(input instanceof Request ? new Request(url, input) : url.href, init);
-      };
-    }
     const data = await runSource(
       search && !request.url
         ? StreamingCommunity.search(search, options)
         : StreamingCommunity.list(target.href, options),
       signal,
-      requestPage,
+      fetchPage,
+      SC_MOVED,
     );
     const genre = clean(target.searchParams.get("g"), 100);
     const result = {
@@ -571,7 +401,7 @@ export async function streamingCommunityBrowse(
     );
     const item = context.episodeId
       ? page.items.find(
-          (item) => new URL(item.url).searchParams.get("e") === String(context.episodeId),
+          (entry) => new URL(entry.url).searchParams.get("e") === String(context.episodeId),
         )
       : page.item;
     if (!item || item.kind !== "media")
@@ -587,21 +417,13 @@ export async function streamingCommunityBrowse(
     };
   }
   const target = catalogueTarget(request.url, request.cursor);
-  const page = parseInertiaPage(await streamingCommunityBody(target, {}, signal, fetchPage));
-  if (page.component === "Titles/Title") {
-    const season = /\/season-(\d{1,3})$/.exec(target.pathname);
-    const context = titleContext(page, origin);
-    const result = season
-      ? seasonPageItems(page, origin, Number(season[1]))
-      : titlePageItems(page, origin);
-    return withProviderItem(
-      "streamingcommunity",
-      season ? `${context.base}/season-${Number(season[1])}` : context.base,
-      context.seasons.length || season ? "collection" : "media",
-      result,
-    );
-  }
-  throw changed();
+  const resolved = await runSource(
+    StreamingCommunity.get(target.href, { servers: [origin], locale }),
+    signal,
+    fetchPage,
+    SC_MOVED,
+  );
+  return mapTitleOrSeason(resolved, origin);
 }
 
 export async function streamingCommunityPreview(
@@ -614,12 +436,46 @@ export async function streamingCommunityPreview(
   if (!Number.isSafeInteger(id) || id <= 0 || id > 99999999)
     throw new ProviderError("Choose a StreamingCommunity title.", 400);
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
-  const body = await streamingCommunityBody(
-    new URL(`${origin}/api/titles/preview/${id}`),
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
-    signal,
-    fetchPage,
-  );
+  const targetOrigin = activeOriginFor(origin);
+  const requestSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]);
+  let response: Response;
+  try {
+    response = await fetchPage(new URL(`${targetOrigin}/api/titles/preview/${id}`), {
+      method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      signal: requestSignal,
+      headers: {
+        "User-Agent": userAgent,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw unavailable();
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new ProviderError(
+      response.status === 404
+        ? "StreamingCommunity does not have this page."
+        : "StreamingCommunity didn't load this page. Check its site address in Settings → Sources.",
+      response.status === 404 ? 404 : 502,
+    );
+  }
+  const body = await readProviderText(
+    response,
+    maximumPageBytes,
+    requestSignal,
+    new ProviderError("StreamingCommunity returned too much data.", 502),
+    unavailable(),
+  ).catch((error) => {
+    signal?.throwIfAborted();
+    if (error instanceof ProviderError) throw error;
+    throw unavailable();
+  });
   let data: unknown;
   try {
     data = JSON.parse(body);
@@ -639,7 +495,13 @@ export async function streamingCommunityPreview(
       ? data.runtime
       : undefined;
   const seasonsCount = kind === "series" ? integer(data.seasons_count) : undefined;
-  const thumbnail = posterUrl(data, `https://cdn.${new URL(origin).hostname}`);
+  const poster =
+    array(data.images).find((entry) => entry.type === "poster") ??
+    array(data.images).find((entry) => entry.type === "cover");
+  const filename = clean(poster?.filename, 200);
+  const thumbnail = /^[\w-]+\.[a-z0-9]{2,5}$/i.test(filename)
+    ? `https://cdn.${new URL(origin).hostname}/images/${filename}`
+    : undefined;
   return {
     id,
     kind,
@@ -683,24 +545,32 @@ export async function streamingCommunityList(
     (!season && !title)
   )
     throw new ProviderError("Choose a StreamingCommunity film, series or season to save.", 400);
-  const page = parseInertiaPage(
-    await streamingCommunityBody(catalogueTarget(url.href), {}, signal, fetchPage),
+  const server = activeOriginFor(url.origin);
+  const resolved = await runSource(
+    StreamingCommunity.get(catalogueTarget(url.href).href, { servers: [server], locale }),
+    signal,
+    fetchPage,
+    SC_MOVED,
   );
-  if (season) return seasonPageItems(page, url.origin, Number(season[2]));
-  const context = titleContext(page, url.origin);
-  if (!context.seasons.length) return { title: context.name, items: [movieItem(context)] };
-  const items: ProviderItem[] = [];
-  for (const number of context.seasons) {
-    signal?.throwIfAborted();
-    const seasonPage = parseInertiaPage(
-      await streamingCommunityBody(
-        catalogueTarget(`${context.base}/season-${number}`),
-        {},
-        signal,
-        fetchPage,
-      ),
+  if (resolved.type === "media") {
+    const movie = rewriteItemOrigin(
+      sourceItem("streamingcommunity", resolved as Media),
+      url.origin,
     );
-    items.push(...seasonPageItems(seasonPage, url.origin, number).items);
+    return { title: movie.title, items: [movie] };
+  }
+  if (season || resolved.kind === "season") return mapSeasonCollection(resolved, url.origin);
+  const items: ProviderItem[] = [];
+  for (const entry of resolved.items ?? []) {
+    signal?.throwIfAborted();
+    const seasonResolved = await runSource(
+      StreamingCommunity.get(entry.url, { servers: [server], locale }),
+      signal,
+      fetchPage,
+      SC_MOVED,
+    );
+    if (seasonResolved.type === "collection")
+      items.push(...mapSeasonCollection(seasonResolved, url.origin).items);
     if (items.length > 500)
       throw new ProviderError(
         "This series has more than 500 episodes. Save one season at a time instead.",
@@ -712,5 +582,5 @@ export async function streamingCommunityList(
       "This series has no playable episodes. Open it in StreamingCommunity to check availability.",
       404,
     );
-  return { title: context.name, items };
+  return { title: resolved.title, items };
 }

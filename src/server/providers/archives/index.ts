@@ -1,39 +1,29 @@
-import { archiveLink, archiveStationNames, type ArchiveStation } from "../../../shared/archives";
+import { Radio, type BrandId } from "@avoid.quest/sources/radio";
+import { SourceRequestConfig } from "@avoid.quest/sources";
+import { Effect } from "effect";
+import {
+  archiveLink,
+  archiveStationNames,
+  type ArchiveLink,
+  type ArchiveStation,
+} from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
-import type { WebMediaMetadata } from "../../web-media";
-import { ProviderError, withProviderItem } from "../http";
-import { searchAlhara } from "./alhara";
-import { blackout } from "./blackout";
-import { cashmere } from "./cashmere";
-import { hkcr } from "./hkcr";
-import { ipr } from "./ipr";
-import { lyl } from "./lyl";
-import { nts } from "./nts";
-import { resonance } from "./resonance";
-import { maxList, type Station } from "./station";
-import { sygma } from "./sygma";
+import { catalogueTransport, ProviderError, withProviderItem } from "../http";
+import { runSource, sourceItem } from "../source";
 
-const stations: Record<ArchiveStation, Station> = {
-  lyl,
-  nts,
-  cashmere,
-  sygma,
-  hkcr,
-  ipr,
-  blackout,
-  resonance,
-};
+const maxList = 500;
 // Every station answers a search on its own: one that is slow or failing is named, and the others still show.
 const searchTimeout = 3_000;
-const searchers: {
-  name: string;
-  search: (query: string, signal: AbortSignal) => Promise<ProviderItem[]>;
-}[] = [
-  ...(Object.keys(stations) as ArchiveStation[]).map((id) => ({
-    name: archiveStationNames[id],
-    search: (query: string, signal: AbortSignal) => stations[id].search(query, signal),
-  })),
-  { name: "Radio Alhara", search: searchAlhara },
+const archiveBrands: readonly { id: BrandId; name: string }[] = [
+  { id: "lyl", name: archiveStationNames.lyl },
+  { id: "nts", name: archiveStationNames.nts },
+  { id: "cashmere", name: archiveStationNames.cashmere },
+  { id: "sygma", name: archiveStationNames.sygma },
+  { id: "hkcr", name: archiveStationNames.hkcr },
+  { id: "ipr", name: archiveStationNames.ipr },
+  { id: "blackout", name: archiveStationNames.blackout },
+  { id: "resonance-extra", name: archiveStationNames.resonance },
+  { id: "alhara", name: "Radio Alhara" },
 ];
 
 function stationLink(url: string) {
@@ -42,20 +32,32 @@ function stationLink(url: string) {
   return link;
 }
 
-async function searchArchives(query: string, signal?: AbortSignal) {
+// A list's requests, however many pages it takes, share one deadline, and so do an episode's.
+const deadline = (signal?: AbortSignal) =>
+  AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
+
+const archiveStationForBrand = (station: ArchiveStation): BrandId =>
+  station === "resonance" ? "resonance-extra" : station;
+
+async function searchArchives(
+  query: string,
+  signal?: AbortSignal,
+  request: typeof fetch = catalogueTransport.fetch,
+) {
   const answers = await Promise.allSettled(
-    searchers.map(({ search }) =>
-      search(
-        query,
+    archiveBrands.map(({ id }) =>
+      runSource(
+        Radio.search(query, { brands: [id], limit: 12 }),
         AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(searchTimeout)]),
-      ),
+        request,
+      ).then((page) => page.items.map((row) => sourceItem("archives", row))),
     ),
   );
   signal?.throwIfAborted();
-  const failed = searchers
+  const failed = archiveBrands
     .filter((_, index) => answers[index]!.status === "rejected")
     .map(({ name }) => name);
-  if (failed.length === searchers.length)
+  if (failed.length === archiveBrands.length)
     throw new ProviderError("No radio archive answered. Try again shortly.");
   const lists = answers.map((answer) => (answer.status === "fulfilled" ? answer.value : []));
   // Each station ranks its own results; their best ones come first, in turn.
@@ -73,19 +75,60 @@ async function searchArchives(query: string, signal?: AbortSignal) {
   };
 }
 
-// A list's requests, however many pages it takes, share one deadline, and so do an episode's.
-const deadline = (signal?: AbortSignal) =>
-  AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
+async function listArchivePage(
+  link: ArchiveLink,
+  cursor: string | undefined,
+  signal: AbortSignal,
+  request: typeof fetch = catalogueTransport.fetch,
+): Promise<ProviderPage> {
+  const page = await runSource(
+    Radio.list(link.url, cursor ? { cursor } : undefined).pipe(
+      Effect.updateService(SourceRequestConfig, (config) => ({
+        ...config,
+        cacheTtlMs: 30_000,
+        timeoutMs: 25_000,
+      })),
+    ),
+    signal,
+    request,
+  );
+  const title =
+    link.style ??
+    page.items[0]?.parent?.title ??
+    archiveStationNames[link.station] ??
+    archiveStationForBrand(link.station);
+  const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
+  const items = page.items.map((entry, position) => {
+    const row = sourceItem("archives", entry);
+    const index =
+      !link.style &&
+      typeof entry.parent?.index === "number" &&
+      Number.isInteger(entry.parent.index) &&
+      entry.parent.index >= 0
+        ? entry.parent.index
+        : offset + position;
+    return { ...row, collection: { title, url: link.url, index } };
+  });
+  return {
+    title,
+    items,
+    ...(page.total !== undefined ? { count: page.total } : {}),
+    ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+  };
+}
 
 export async function browseArchives(
   request: BrowseRequest,
   cancellation?: AbortSignal,
+  fetchPage: typeof fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
   const signal = deadline(cancellation);
   if (!request.url) {
     const query = request.query?.trim() ?? "";
     if (request.cursor) throw new ProviderError("Invalid archive page. Start a new search.", 400);
-    return query ? searchArchives(query, signal) : { title: "Radio archives", items: [] };
+    return query
+      ? searchArchives(query, signal, fetchPage)
+      : { title: "Radio archives", items: [] };
   }
   const link = stationLink(request.url);
   if (link.shape === "playlist")
@@ -93,10 +136,11 @@ export async function browseArchives(
       "archives",
       link.url,
       "collection",
-      await stations[link.station].list(link, request.cursor, signal),
+      await listArchivePage(link, request.cursor, signal, fetchPage),
     );
   if (request.cursor) throw new ProviderError("Invalid archive page. Open the episode again.", 400);
-  const { item } = await stations[link.station].resolve(link, signal);
+  const entry = await runSource(Radio.get(link.url), signal, fetchPage);
+  const item = sourceItem("archives", entry);
   return withProviderItem("archives", link.url, "media", {
     title: item.title,
     subtitle: item.subtitle,
@@ -111,15 +155,15 @@ export async function browseArchives(
 export async function loadArchiveList(
   url: string,
   cancellation?: AbortSignal,
+  fetchPage: typeof fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
   const signal = deadline(cancellation);
   const link = stationLink(url);
   if (link.shape !== "playlist") throw new ProviderError("Choose a show to play all of it.", 400);
-  const station = stations[link.station];
-  const first = await station.list(link, undefined, signal);
+  const first = await listArchivePage(link, undefined, signal, fetchPage);
   const items = [...first.items];
   for (let cursor = first.nextCursor; cursor && items.length < maxList;) {
-    const page = await station.list(link, cursor, signal);
+    const page = await listArchivePage(link, cursor, signal, fetchPage);
     items.push(...page.items);
     cursor = page.items.length ? page.nextCursor : undefined;
   }
@@ -129,43 +173,13 @@ export async function loadArchiveList(
 }
 
 /** An episode as its station describes it, placed in its show (the show is where Autoplay continues). */
-export async function archiveEpisode(url: string, signal: AbortSignal): Promise<ProviderItem> {
+export async function archiveEpisode(
+  url: string,
+  signal: AbortSignal,
+  fetchPage: typeof fetch = catalogueTransport.fetch,
+): Promise<ProviderItem> {
   const link = stationLink(url);
   if (link.shape !== "atom") throw new ProviderError("Choose an episode.", 400);
-  const { item } = await stations[link.station].resolve(link, signal);
+  const item = sourceItem("archives", await runSource(Radio.get(link.url), signal, fetchPage));
   return item.creator ? { ...item, collection: { ...item.creator } } : item;
-}
-
-/**
- * What plays an episode page: the station's own file, else its SoundCloud or Mixcloud copy, which Kit then
- * opens. The queue keeps the station's page.
- */
-export async function resolveArchiveLink(
-  value: string,
-  signal?: AbortSignal,
-): Promise<{
-  url: string;
-  headers: Record<string, string>;
-  metadata: WebMediaMetadata;
-  subtitles: [];
-}> {
-  const link = stationLink(value);
-  if (link.shape !== "atom") throw new ProviderError("Choose an episode before playing.", 400);
-  const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(25_000)]);
-  const { item, recording } = await stations[link.station].resolve(link, cancellation);
-  if (!recording)
-    throw new ProviderError(
-      `${archiveStationNames[link.station]} has no recording of this episode.`,
-      404,
-    );
-  return {
-    url: recording,
-    headers: {},
-    subtitles: [],
-    metadata: {
-      title: item.title,
-      ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-      ...(item.creator ? { creator: item.creator } : {}),
-    },
-  };
 }

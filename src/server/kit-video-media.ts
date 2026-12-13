@@ -11,6 +11,7 @@ import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shar
 import { hlsPreview } from "./hls-preview";
 import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
 import { previewFromStoryboard, type PreviewInput } from "./preview-manifest";
+import { stripCrossOriginHeaders } from "./public-network";
 import type { SelectedChannels } from "./source-preparation";
 import { sourceSubtitle } from "./subtitles";
 import type { VideoDeliveryResult } from "./video-delivery";
@@ -292,6 +293,7 @@ function selectHlsFromMaster(
   master: HlsMasterPlaylist,
   choice: QualityChoice,
   output: SelectedChannels | undefined,
+  hasOriginHeaders: boolean,
 ) {
   const videoVariants = master.variants.filter((variant) => !isAudioOnlyVariant(variant));
   const audioVariants = master.variants
@@ -334,9 +336,14 @@ function selectHlsFromMaster(
       const singleAudioUrl = audioVariants[0]?.url ?? audioUris[0]?.url;
       if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
         try {
-          source = mediaUrl(singleAudioUrl);
-          hlsMaxHeight = undefined;
-          inBandSubtitles = false;
+          const audioUrl = mediaUrl(singleAudioUrl);
+          // Keep cross-origin audio renditions behind the master whenever the master carries
+          // origin-scoped headers so Core's source preparation preserves credential isolation.
+          if (!hasOriginHeaders || new URL(audioUrl).origin === new URL(masterUrl).origin) {
+            source = audioUrl;
+            hlsMaxHeight = undefined;
+            inBandSubtitles = false;
+          }
         } catch {
           /* Fall back to the master playlist when a variant URI is malformed. */
         }
@@ -365,6 +372,16 @@ export type BuildKitMediaInput = VideoDeliveryOptions & {
   allowExternalSubtitlesOnMaster?: boolean;
 };
 
+function hasCrossOriginRestrictedHeaders(headers: Record<string, string>): boolean {
+  const original = new Headers(headers);
+  const sanitized = new Headers(headers);
+  stripCrossOriginHeaders(sanitized);
+  for (const [name, value] of original.entries()) {
+    if (sanitized.get(name) !== value) return true;
+  }
+  return false;
+}
+
 export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   const choice = normalizeQuality(input.quality);
   const { delivery } = input;
@@ -392,12 +409,26 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   let videoQualities: VideoQualityLabels | undefined;
   let hasInBandSubtitles = false;
 
+  let headers: Record<string, string> = {};
+  try {
+    headers = sanitizeHeaders({ ...primary?.requiredHeaders, ...input.headers });
+  } catch {
+    /* Invalid optional headers only cost a relay its extra headers. */
+  }
+  const hasOriginHeaders = hasCrossOriginRestrictedHeaders(headers);
+
   if (isHls) {
     const parsed = input.manifest
       ? parseHlsManifest(input.manifest.text, input.manifest.url)
       : undefined;
     if (parsed?.kind === "master") {
-      const selected = selectHlsFromMaster(fallbackUrl, parsed, choice, input.output);
+      const selected = selectHlsFromMaster(
+        fallbackUrl,
+        parsed,
+        choice,
+        input.output,
+        hasOriginHeaders,
+      );
       ({ source, hlsMaxHeight, audioOnly, videoQualities, hasInBandSubtitles } = selected);
     } else if (!parsed && delivery?.video?.length) {
       const candidates = candidatesFromFormats(delivery.video, "hls");
@@ -443,11 +474,10 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     if (candidates.length) videoQualities = buildQualityLabels(candidates, false);
   }
 
-  let headers: Record<string, string> = {};
-  try {
-    headers = sanitizeHeaders({ ...primary?.requiredHeaders, ...input.headers });
-  } catch {
-    /* Invalid optional headers only cost a relay its extra headers. */
+  if (hasOriginHeaders && new URL(source).origin !== new URL(fallbackUrl).origin) {
+    const stripped = new Headers(headers);
+    stripCrossOriginHeaders(stripped);
+    headers = Object.fromEntries(stripped.entries());
   }
 
   const omitInBand =

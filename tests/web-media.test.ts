@@ -302,3 +302,56 @@ test("plain audio pages use the Kit stream scanner without a helper", async () =
     publicNetwork: true,
   });
 });
+
+test("HTML-discovered HLS masters honor quality selection and generic resolution honors its combined deadline", async () => {
+  const master = [
+    "#EXTM3U",
+    "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080",
+    "1080p.m3u8",
+    "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=854x480",
+    "480p.m3u8",
+  ].join("\n");
+  const fetchHls = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.endsWith("/watch"))
+        return new Response('<title>Live Event</title><video src="/hls/master.m3u8"></video>', {
+          headers: { "Content-Type": "text/html" },
+        });
+      if (target.endsWith("/hls/master.m3u8"))
+        return new Response(master, {
+          headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+        });
+      return new Response("not found", { status: 404 });
+    },
+    { preconnect: () => {} },
+  );
+  const hlsMedia = await createWebMediaResolver({ fetch: fetchHls })(
+    "https://media.example/watch",
+    undefined,
+    "480p",
+  );
+  expect(hlsMedia.hls).toBe(true);
+  expect(hlsMedia.hlsMaxHeight).toBe(480);
+  expect(hlsMedia.videoQualities?.["480p"]).toBe("Up to 480p");
+  expect(hlsMedia.metadata?.title).toBe("Live Event");
+
+  // Configured timeoutMs cancels slow page fetches instead of ignoring the combined deadline.
+  let aborted = false;
+  const slowFetch = Object.assign(
+    async (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        const onAbort = () => {
+          aborted = true;
+          reject(init?.signal?.reason ?? new DOMException("Aborted", "AbortError"));
+        };
+        if (init?.signal?.aborted) onAbort();
+        else init?.signal?.addEventListener("abort", onAbort, { once: true });
+      }),
+    { preconnect: () => {} },
+  );
+  await expect(
+    createWebMediaResolver({ fetch: slowFetch, timeoutMs: 25 })("https://slow.example/page"),
+  ).rejects.toThrow();
+  expect(aborted).toBe(true);
+});

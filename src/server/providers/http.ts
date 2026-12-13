@@ -55,18 +55,19 @@ export function withProviderItem(
   };
 }
 
-export async function readProviderText(
+export async function readProviderBytes(
   response: Response,
   maximum: number,
   signal: AbortSignal,
-  invalid: Error,
-): Promise<string> {
+  tooLarge: Error,
+  empty: Error = tooLarge,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (Number(response.headers.get("Content-Length")) > maximum) {
     await response.body?.cancel().catch(() => {});
-    throw invalid;
+    throw tooLarge;
   }
   const reader = response.body?.getReader();
-  if (!reader) throw invalid;
+  if (!reader) throw empty;
   const chunks: Uint8Array[] = [];
   let size = 0;
   const abort = () => {
@@ -80,15 +81,33 @@ export async function readProviderText(
       signal.throwIfAborted();
       if (done) break;
       size += value.length;
-      if (size > maximum) throw invalid;
+      if (size > maximum) throw tooLarge;
       chunks.push(value);
     }
-    return Buffer.concat(chunks).toString("utf8");
+    const merged = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return merged;
   } finally {
     signal.removeEventListener("abort", abort);
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export async function readProviderText(
+  response: Response,
+  maximum: number,
+  signal: AbortSignal,
+  tooLarge: Error,
+  empty: Error = tooLarge,
+): Promise<string> {
+  return new TextDecoder().decode(
+    await readProviderBytes(response, maximum, signal, tooLarge, empty),
+  );
 }
 
 export async function providerJson(
@@ -100,7 +119,7 @@ export async function providerJson(
 }
 
 /** A provider's JSON and the headers it came with (WordPress counts a collection's pages in one). */
-export async function providerJsonResponse(
+async function providerJsonResponse(
   url: string,
   init: RequestInit = {},
   request: typeof fetch = globalThis.fetch,

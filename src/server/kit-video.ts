@@ -2,12 +2,14 @@ import { isAnimeSaturnHost } from "../shared/animesaturn";
 import { isAnimeUnityHost } from "../shared/animeunity";
 import { isMovies123Host } from "../shared/movies123";
 import { providerForUrl } from "../shared/providers";
-import { resolveAnimeSaturnLink } from "./animesaturn";
-import { resolveAnimeUnityLink } from "./animeunity";
 import { mediaUrl, normalizeQuality, resolveVideoDelivery } from "./kit-video-media";
 import type { KitVideoOptions, KitInspectOptions } from "./kit-video-transport";
-import { resolveMovies123Link } from "./movies123";
 import { publicFetch } from "./public-network";
+import {
+  resolveAnimeSaturnLink,
+  resolveAnimeUnityLink,
+  resolveMovies123Link,
+} from "./video-delivery";
 import { inspectRaiPlay, resolveRaiPlay } from "./raiplay-playback";
 import { streamingCommunityLink } from "./streamingcommunity";
 import {

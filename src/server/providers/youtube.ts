@@ -137,7 +137,10 @@ export function youtubeClient(
         signal,
         new ProviderError("YouTube returned too much data."),
       );
-      return new Response(body, { status: response.status, headers: response.headers });
+      const headers = new Headers(response.headers);
+      headers.delete("content-encoding");
+      headers.delete("content-length");
+      return new Response(body, { status: response.status, headers });
     },
   });
 }

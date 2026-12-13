@@ -12,9 +12,9 @@ import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/provid
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { boundedBytes, GuideError } from "../iptv-feeds";
 import {
   catalogueTransport,
+  readProviderBytes,
   readProviderText,
   object,
   label,
@@ -32,7 +32,7 @@ const sessions = new WeakMap<
     fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   }
 >();
-export function sourceSession(request: typeof fetch) {
+function sourceSession(request: typeof fetch) {
   let session = sessions.get(request);
   if (!session) {
     session = {
@@ -136,6 +136,8 @@ export function reuseDocumentFetch(
   };
   let cached: { key: string; promise: Promise<Entry> } | undefined;
   const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    callerSignal?.throwIfAborted();
     const method = (
       init?.method ?? (input instanceof Request ? input.method : "GET")
     ).toUpperCase();
@@ -145,7 +147,9 @@ export function reuseDocumentFetch(
     const key = parsed.href;
     if (cached?.key !== key) {
       const promise = upstream(input, init).then(async (response): Promise<Entry> => {
-        const headers = [...response.headers.entries()];
+        const headers = [...response.headers.entries()].filter(
+          ([name]) => name !== "content-encoding" && name !== "content-length",
+        );
         const url = response.url || key;
         if (!response.ok || !response.body) {
           if (!response.ok && cached?.promise === promise) cached = undefined;
@@ -158,18 +162,18 @@ export function reuseDocumentFetch(
             url,
           };
         }
-        const signal = init?.signal ?? AbortSignal.timeout(12_000);
-        const bytes = await boundedBytes(response, maxBytes, signal).catch((error) => {
-          signal.throwIfAborted();
-          if (error instanceof GuideError && error.status === 413)
-            throw new ProviderError("The provider returned too much data.");
-          throw error;
-        });
+        const signal = callerSignal ?? AbortSignal.timeout(12_000);
+        const body = await readProviderBytes(
+          response,
+          maxBytes,
+          signal,
+          new ProviderError("The provider returned too much data."),
+        );
         return {
           status: response.status,
           statusText: response.statusText,
           headers,
-          body: new Uint8Array(bytes),
+          body,
           url,
         };
       });
@@ -179,6 +183,7 @@ export function reuseDocumentFetch(
       cached = { key, promise };
     }
     const entry = await cached.promise;
+    callerSignal?.throwIfAborted();
     const response = new Response(entry.body, {
       status: entry.status,
       statusText: entry.statusText,
@@ -190,6 +195,38 @@ export function reuseDocumentFetch(
   return Object.assign(fetcher, { preconnect: () => {} });
 }
 
+export function executeSourceEffect<A>(
+  effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
+  options: {
+    signal?: AbortSignal;
+    cacheKey: typeof fetch;
+    fetch?: typeof fetch;
+    config?: Partial<{
+      cacheTtlMs: number;
+      maxBytes: number;
+      maxRedirects: number;
+      timeoutMs: number;
+    }>;
+  },
+) {
+  const session = sourceSession(options.cacheKey);
+  return runSourceEffect(
+    effect.pipe(
+      Effect.provideService(SourceRequestConfig, {
+        cacheTtlMs: 0,
+        timeoutMs: 12_000,
+        ...options.config,
+      }),
+      Effect.result,
+    ),
+    {
+      cache: session.cache,
+      fetch: options.fetch ?? session.fetch,
+      signal: options.signal,
+    },
+  );
+}
+
 export async function runSource<A>(
   effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
   signal?: AbortSignal,
@@ -197,19 +234,12 @@ export async function runSource<A>(
   schemaDriftMessage = "The provider changed this page or it is unavailable.",
 ): Promise<A> {
   signal?.throwIfAborted();
-  const result = await runSourceEffect(
-    effect.pipe(
-      Effect.provideService(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 12_000 }),
-      Effect.result,
-    ),
-    {
-      ...sourceSession(request),
-      signal,
+  const result = await executeSourceEffect(effect, { signal, cacheKey: request }).catch(
+    (error: unknown) => {
+      signal?.throwIfAborted();
+      throw error;
     },
-  ).catch((error: unknown) => {
-    signal?.throwIfAborted();
-    throw error;
-  });
+  );
   signal?.throwIfAborted();
   if (Result.isSuccess(result)) return result.success;
   switch (result.failure._tag) {

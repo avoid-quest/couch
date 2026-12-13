@@ -65,9 +65,10 @@ export async function selectYouTubeMedia(
   const hls = delivery.video?.find((row) => row.protocol === "hls");
   const soundOnly = options.output?.picture === false && options.output.sound;
   const pictureOnly = options.output?.picture && !options.output.sound;
-  const audio = delivery.audio?.find(
+  const audios = (delivery.audio ?? []).filter(
     (row) => row.protocol === "progressive" && (options.vp9 || /^(mp4a|aac)/.test(row.codec ?? "")),
   );
+  const audio = audios[0];
   const formats = (delivery.video ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
@@ -125,14 +126,30 @@ export async function selectYouTubeMedia(
   }
 
   const sizes = candidates(formats);
-  if (hls && (delivery.live || ((!soundOnly || !audio) && (!options.vp9 || !sizes.length))))
-    return fromHls(hls);
+  let triedHls = false;
+  let hlsError: unknown;
+  if (hls && (delivery.live || ((!soundOnly || !audio) && (!options.vp9 || !sizes.length)))) {
+    if (delivery.live || !sizes.length) return fromHls(hls);
+    triedHls = true;
+    try {
+      return await fromHls(hls);
+    } catch (error) {
+      options.signal.throwIfAborted();
+      if (!(error instanceof ExtractionError)) throw error;
+      hlsError = error;
+    }
+  }
   // A signed URL may already be refused. Probe the selected pair together,
-  // then try the independent HLS master or one alternate file.
+  // then try one alternate compatible audio, the independent HLS master,
+  // or one alternate video / muxed stream.
   let remaining = sizes;
-  let sound = audio;
+  let audioIndex = 0;
+  let sound = audios[audioIndex];
   let checkedSound = false;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  let checkedVideo: string | undefined;
+  let videoRetries = 0;
+  const maxAudioCandidates = Math.min(audios.length, 2);
+  for (;;) {
     const chosen = remaining.length ? pickForChoice(remaining, choice) : undefined;
     const available = remaining.filter((s) => s.height === chosen?.height && s.fps === chosen?.fps);
     const video = available.map((row) => row.format);
@@ -142,10 +159,11 @@ export async function selectYouTubeMedia(
         : (video.find((row) => /^vp0?9/.test(row.codec ?? "")) ?? video[0]);
     if (!primary) break;
     const source = mediaUrl(primary.url);
+    const primaryWasSound = primary === sound;
     const audioSource =
       primary.videoOnly && !pictureOnly && sound ? mediaUrl(sound.url) : undefined;
     const [valid, soundOk]: [boolean, boolean] = await Promise.all([
-      probe(source, options),
+      checkedVideo === source || probe(source, options),
       !audioSource || checkedSound || probe(audioSource, options),
     ]);
     if (valid && soundOk) {
@@ -156,13 +174,36 @@ export async function selectYouTubeMedia(
       });
       return { ...media, audioSource, videoQualities: buildQualityLabels(remaining, false) };
     }
-    if (hls) return fromHls(hls);
-    checkedSound = soundOk;
-    if (!soundOk || primary === sound) sound = undefined;
+    const audioFailed = !soundOk || (primaryWasSound && !valid);
+    const canTryNextAudio = audioFailed && audioIndex + 1 < maxAudioCandidates;
+    if (valid && !primaryWasSound) checkedVideo = source;
+    if (audioSource && soundOk) checkedSound = true;
+    if (canTryNextAudio && (valid || primaryWasSound)) {
+      sound = audios[++audioIndex];
+      checkedSound = false;
+      continue;
+    }
+    if (hls && !triedHls) {
+      triedHls = true;
+      try {
+        return await fromHls(hls);
+      } catch (error) {
+        options.signal.throwIfAborted();
+        if (!(error instanceof ExtractionError)) throw error;
+        hlsError = error;
+      }
+    }
+    if (audioFailed) {
+      sound = audioIndex + 1 < maxAudioCandidates ? audios[++audioIndex] : undefined;
+      checkedSound = false;
+    }
+    if (!valid && !primaryWasSound && ++videoRetries > 1) break;
     remaining = remaining.filter(
-      (row) => row.url !== source && (sound || pictureOnly || !row.format.videoOnly),
+      (row) => (valid || row.url !== source) && (sound || pictureOnly || !row.format.videoOnly),
     );
+    if (!valid && !primaryWasSound && !remaining.length) break;
   }
+  if (hlsError) throw hlsError;
   throw new ExtractionError("YouTube offers no compatible media format.");
 }
 
