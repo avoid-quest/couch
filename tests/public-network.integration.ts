@@ -21,6 +21,7 @@ import type { AddressInfo } from "node:net";
 import { isSourceError } from "@avoid.quest/sources";
 import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
 import { runtime } from "../src/server/runtime";
+import { publicSite } from "./public-site.fixture";
 
 test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
@@ -312,6 +313,14 @@ test("public fetch preserves the original URL host and streams its response", as
     "media.public.test:8443",
   );
   assert.equal(calls[0]?.options.lookup, publicLookup);
+});
+
+test("public fetch reaches a public host on a port the Fetch spec calls bad", async (t) => {
+  publicSite(t, "radio.public.test", (request, response) => response.end(request.url));
+  const response = await publicFetch("http://radio.public.test:6666/stream");
+  assert.equal(response.status, 200);
+  assert.equal(response.url, "http://radio.public.test:6666/stream");
+  assert.equal(await response.text(), "/stream");
 });
 
 test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {

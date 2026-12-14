@@ -1,7 +1,9 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { isPublicHost, publicSocketLookup } from "@avoid.quest/sources/node";
 import type { LookupAddress } from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
-import { Agent, fetch } from "undici";
+import { Readable } from "node:stream";
+import { Agent, interceptors, request as send } from "undici";
 
 export class PublicNetworkError extends TypeError {
   readonly code = "ERR_NON_PUBLIC_ADDRESS";
@@ -34,7 +36,7 @@ function checkedHost(hostname: string): string {
 }
 
 // Kit's lookup on every connection undici opens; Node skips it for IP literals, so each hop is checked below.
-const dispatcher = new Agent({ connect: { lookup: publicLookup } });
+const agent = new Agent({ connect: { lookup: publicLookup } });
 
 // Internal evidence for the final hop; never expose it as response headers to a Device.
 const sentHeaders = new WeakMap<object, Record<string, string>>();
@@ -95,44 +97,44 @@ export async function publicFetch(input: RequestInfo | URL, init?: RequestInit):
     body = request.body;
   const headers = new Headers(request.headers);
   headers.delete("host");
-  // Avoid compressed media unless a server insists; undici decodes such responses and asks
-  // for identity itself on a Range request.
-  if (!headers.has("range")) headers.set("accept-encoding", "identity");
+  // Avoid compressed media unless a server insists; the dispatcher below decodes such responses.
+  headers.set("accept-encoding", "identity");
+  // undici's request API, unlike its fetch, reaches the ports the Fetch spec calls bad, such as 6666.
+  // Composed on use: Bun, which runs the unit tests, ships its own undici without compose.
+  const dispatcher = agent.compose(interceptors.decompress({ skipErrorResponses: false }));
   // undici follows redirects without a per-hop hook, so Couch follows them to apply its rules to each hop.
   for (let redirects = 0; ; redirects++) {
-    const response = (await fetch(url, {
+    const answer = await send(url, {
+      dispatcher,
       method,
       headers,
-      body,
+      body: body && Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
       signal: request.signal,
-      redirect: "manual",
-      dispatcher,
-      ...(body ? { duplex: "half" } : {}),
-    }).catch((error: unknown) => {
-      // undici wraps a connection failure in "fetch failed"; callers get the failure itself.
-      throw error instanceof TypeError && error.cause instanceof Error ? error.cause : error;
-    })) as unknown as Response;
+    });
+    const response = new Response(
+      [204, 205, 304].includes(answer.statusCode)
+        ? null
+        : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
+      {
+        status: answer.statusCode,
+        statusText: answer.statusText,
+        headers: Object.entries(answer.headers).flatMap(([name, value]) =>
+          [value ?? []].flat().map((item): [string, string] => [name, item]),
+        ),
+      },
+    );
     const location = response.headers.get("location");
     if (
       ![301, 302, 303, 307, 308].includes(response.status) ||
       !location ||
       request.redirect === "manual"
     ) {
-      const result = response.headers.has("content-encoding")
-        ? new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers: [...response.headers].filter(
-              ([name]) => name !== "content-encoding" && name !== "content-length",
-            ),
-          })
-        : response;
-      Object.defineProperties(result, {
+      Object.defineProperties(response, {
         url: { value: url.href },
         redirected: { value: redirects > 0 },
       });
-      sentHeaders.set(result, Object.fromEntries(headers));
-      return result;
+      sentHeaders.set(response, Object.fromEntries(headers));
+      return response;
     }
     await response.body?.cancel();
     if (request.redirect === "error" || redirects === 20)
