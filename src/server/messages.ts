@@ -6,8 +6,9 @@ export class StatusError extends Error {
   constructor(
     message: string,
     readonly status = 400,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 export const ADMIN_ONLY = "Only an admin can do this.";

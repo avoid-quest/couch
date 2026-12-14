@@ -6,8 +6,6 @@ import net, { type LookupFunction } from "node:net";
 import tls from "node:tls";
 import { once } from "node:events";
 import { Readable } from "node:stream";
-import { Effect } from "effect";
-import { FetchHttpClient } from "effect/http";
 import {
   lookupPublic,
   publicFetch,
@@ -21,8 +19,7 @@ import { createPreviewImages, playbackPreviewResponse } from "../src/server/play
 import { hlsPreview } from "../src/server/hls-preview";
 import type { AddressInfo } from "node:net";
 import { isSourceError } from "@avoid.quest/sources";
-import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
-import { runtime } from "../src/server/runtime";
+import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
 
 test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
@@ -107,16 +104,17 @@ test("Kit's sources leave Core's runtime through Kit's pinned client, which neve
   );
   const port = (server.address() as AddressInfo).port;
   t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
-  for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "private.test"])
+  for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "private.test"]) {
+    const radio = createRadio({ databasePath: ":memory:", servers: [`http://${host}:${port}`] });
+    t.after(() => radio.close());
     await assert.rejects(
-      () =>
-        runtime.runPromise(
-          RadioBrowser.RadioBrowser.use((directory) =>
-            directory.search("jazz", { servers: [`http://${host}:${port}`] }),
-          ),
-        ),
-      (error: unknown) => isSourceError(error) && /non-public/i.test(String(error.details)),
+      radio.search({ q: "jazz" }),
+      (error: unknown) =>
+        error instanceof RadioError &&
+        isSourceError(error.cause) &&
+        /non-public/i.test(String(error.cause.details)),
     );
+  }
   assert.equal(hits, 0);
 });
 
@@ -127,12 +125,16 @@ test("Kit's sources send no trace headers to a third party through Core's runtim
     response.end("[]");
   });
   t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
-  const search = RadioBrowser.RadioBrowser.use((directory) =>
-    directory.search("jazz", { servers: ["http://directory.public.test"] }),
-  );
-  // Kit's pinned client, then the fetch a player's host rules bring.
-  await runtime.runPromise(search);
-  await runtime.runPromise(Effect.provideService(search, FetchHttpClient.Fetch, publicFetch));
+  // Kit's pinned client, then a fetch the radio's caller brings.
+  for (const fetch of [undefined, publicFetch]) {
+    const radio = createRadio({
+      databasePath: ":memory:",
+      servers: ["http://directory.public.test"],
+      ...(fetch ? { fetch } : {}),
+    });
+    t.after(() => radio.close());
+    await radio.search({ q: "jazz" });
+  }
   assert.equal(received.length, 2);
   for (const headers of received)
     for (const name of ["b3", "traceparent", "tracestate"])

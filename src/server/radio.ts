@@ -128,10 +128,12 @@ export function createRadio({
   onChange?: () => void;
 }) {
   const request = given ?? globalThis.fetch;
-  const unavailable = () =>
+  // The directory's own error stays as the cause, so a refusal can be told from an outage.
+  const unavailable = (cause: unknown) =>
     new RadioError(
       "Radio Browser is unavailable. Try again shortly. Your saved stations are still available.",
       503,
+      { cause },
     );
   const radioBrowser = <A>(
     read: (directory: RadioBrowser.RadioBrowser["Service"]) => Effect.Effect<A, SourceError>,
@@ -441,8 +443,8 @@ export function createRadio({
         )
           .then(
             (page) => uniqueStations(page.items.map(directoryStation)),
-            () => {
-              throw unavailable();
+            (error: unknown) => {
+              throw unavailable(error);
             },
           )
           .then((stations) => {
@@ -471,7 +473,7 @@ export function createRadio({
         directoryStation,
         (error: unknown) => {
           if (isSourceError(error) && error._tag === "NotFound") return null;
-          throw unavailable();
+          throw unavailable(error);
         },
       );
       if (current?.id !== id)
@@ -496,8 +498,8 @@ export function createRadio({
         directory.searchByStreamUrl(url, mirrorOptions),
       ).then(
         (page) => page.items.map(directoryStation).find((station) => station?.url === url),
-        () => {
-          throw unavailable();
+        (error: unknown) => {
+          throw unavailable(error);
         },
       );
       if (!current)
