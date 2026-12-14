@@ -1,3 +1,4 @@
+// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { mediaAddress } from "./media-diagnostics";
 import { reportPlaybackFailure } from "./sentry";
 

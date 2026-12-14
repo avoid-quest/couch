@@ -1,18 +1,20 @@
 import type { SourceItem } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { Effect, Option } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata, sourceMetadata } from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
   fetchHlsMaster,
-  runKitEffect,
+  playbackFailure,
   INSPECT_TIMEOUT_MS,
   RESOLVE_TIMEOUT_MS,
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
+import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const TWITCH_MEDIA_HOST_RE =
@@ -37,8 +39,8 @@ function parseTwitchTarget(source: string): TwitchTarget {
 const isTwitchStreamUrl = (url: URL) =>
   isCleanHttps(url) && TWITCH_MEDIA_HOST_RE.test(url.hostname);
 
-function createTwitchFetch(request: typeof fetch, target: TwitchTarget): typeof fetch {
-  return createGuardedFetch(request, {
+function createTwitchFetch(target: TwitchTarget): typeof fetch {
+  return createGuardedFetch({
     maxRedirects: 3,
     allow: (url, method, hop) => {
       if (!isCleanHttps(url)) return false;
@@ -73,16 +75,16 @@ const twitchItemMetadata = (item: SourceItem | undefined, fallbackTitle?: string
 export async function resolveTwitch(
   source: string,
   options: KitVideoOptions,
-  request: typeof fetch,
 ): Promise<WebMediaSource> {
   const target = parseTwitchTarget(source);
-  const guarded = createTwitchFetch(request, target);
+  const guarded = createTwitchFetch(target);
   const effect = Effect.gen(function* () {
+    const twitch = yield* Twitch.Twitch;
     if (target.kind === "channel") {
       const [status, delivery] = yield* Effect.all(
         [
-          Twitch.getLiveStatus(target.login).pipe(Effect.option),
-          Twitch.getMedia(target.canonicalUrl),
+          twitch.getLiveStatus(target.login).pipe(Effect.option),
+          twitch.getMedia(target.canonicalUrl),
         ],
         { concurrency: 2 },
       );
@@ -100,19 +102,19 @@ export async function resolveTwitch(
       };
     }
     const [item, delivery] = yield* Effect.all(
-      [Twitch.get(target.canonicalUrl).pipe(Effect.option), Twitch.getMedia(target.canonicalUrl)],
+      [twitch.get(target.canonicalUrl).pipe(Effect.option), twitch.getMedia(target.canonicalUrl)],
       { concurrency: 2 },
     );
     return { delivery, metadata: twitchItemMetadata(Option.getOrUndefined(item), delivery.title) };
   });
-  const { value, cancellation } = await runKitEffect(
-    effect,
-    options.signal,
-    RESOLVE_TIMEOUT_MS,
-    request,
-    guarded,
-  );
-  const { delivery, metadata } = value;
+  // The player data and the stream's playlist share one deadline.
+  const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
+  const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
+  const { delivery, metadata } = await runtime
+    .runPromise(effect.pipe(Effect.provideService(FetchHttpClient.Fetch, guarded)), {
+      signal: cancellation,
+    })
+    .catch(playbackFailure(options.signal, deadline));
   const primary = delivery.primary;
   if (!primary) throw new UnavailableError("This video is unavailable or was removed.");
   let primaryUrl: URL;
@@ -162,34 +164,31 @@ export async function resolveTwitch(
 export async function inspectTwitch(
   source: string,
   options: KitInspectOptions,
-  request: typeof fetch,
 ): Promise<WebMediaMetadata> {
   const target = parseTwitchTarget(source);
-  const guarded = createTwitchFetch(request, target);
-  if (target.kind === "channel") {
-    const { value: status } = await runKitEffect(
-      Twitch.getLiveStatus(target.login),
-      options.signal,
-      INSPECT_TIMEOUT_MS,
-      request,
-      guarded,
+  const read = Effect.gen(function* () {
+    const twitch = yield* Twitch.Twitch;
+    if (target.kind !== "channel")
+      return twitchItemMetadata(yield* twitch.get(target.canonicalUrl));
+    const status = yield* twitch.getLiveStatus(target.login);
+    return (
+      status &&
+      sanitizeMetadata({
+        title: status.title || status.channelName,
+        thumbnail: status.images?.[0]?.url,
+        creator: status.channelUrl
+          ? { title: status.channelName ?? target.login, url: status.channelUrl }
+          : undefined,
+        endless: status.isLive,
+      })
     );
-    if (!status) throw new UnavailableError("This video is unavailable or was removed.");
-    return sanitizeMetadata({
-      title: status.title || status.channelName,
-      thumbnail: status.images?.[0]?.url,
-      creator: status.channelUrl
-        ? { title: status.channelName ?? target.login, url: status.channelUrl }
-        : undefined,
-      endless: status.isLive,
-    });
-  }
-  const { value } = await runKitEffect(
-    Twitch.get(target.canonicalUrl),
-    options.signal,
-    INSPECT_TIMEOUT_MS,
-    request,
-    guarded,
+  }).pipe(
+    Effect.timeout(INSPECT_TIMEOUT_MS),
+    Effect.provideService(FetchHttpClient.Fetch, createTwitchFetch(target)),
   );
-  return twitchItemMetadata(value);
+  const metadata = await runtime
+    .runPromise(read, { signal: options.signal })
+    .catch(playbackFailure(options.signal));
+  if (!metadata) throw new UnavailableError("This video is unavailable or was removed.");
+  return metadata;
 }

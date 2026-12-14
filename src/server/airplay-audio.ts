@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 // UxPlay forwards each AirPlay session's decoded sound as L16 RTP (RFC 3551: 16-bit
 // big-endian PCM, here 44.1 kHz stereo) and Couch's -artp pipeline frames every packet
 // with a 16-bit length (rtpstreampay, RFC 4571) on a private pipe. This turns that into

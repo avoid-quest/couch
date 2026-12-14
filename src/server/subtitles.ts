@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import type { ExternalSubtitle, PlayerState } from "../shared/protocol";

@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { providerForUrl, providerMediaPage, providerNames } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
 import type { HistoryItem, HistorySelection, WatchingProfile } from "../shared/viewing";

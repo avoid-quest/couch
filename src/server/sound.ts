@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import type { DeviceIdentity } from "../shared/devices";
 import type { SoundState, SoundTest } from "../shared/sound";
 import { ControllerError, settingField } from "./devices";

@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 // Core asks Main to switch TV mode over the parent port. Main saves the choice,
 // replies, then restarts the app, which restarts Core.
 export function createNativeTvMode(send?: (requestId: string, enabled: boolean) => void) {

@@ -1,3 +1,5 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { Database } from "../sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -69,8 +71,6 @@ const adapters = (
   spotify: browseSpotify,
 });
 const providerIds = new Set(Object.keys(adapters(async () => "")));
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
   if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value))
@@ -117,7 +117,7 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
 
 function savedItem(value: unknown): ProviderItem {
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     !providerIds.has(String(value.provider)) ||
     !["media", "collection", "channel"].includes(String(value.kind)) ||
     typeof value.title !== "string" ||
@@ -390,7 +390,7 @@ export function createProviders({
             throw new ProviderError("Invalid JSON body.", 400);
           });
           authorize();
-          if (!object(body)) throw new ProviderError("Send a JSON object.", 400);
+          if (!Predicate.isObject(body)) throw new ProviderError("Send a JSON object.", 400);
           const item = savedItem(body.item);
           if (closed) throw new ProviderError("The provider catalog is closing.", 503);
           if (
@@ -414,7 +414,7 @@ export function createProviders({
             throw new ProviderError("Invalid JSON body.", 400);
           });
           authorize();
-          const order = object(body) && Array.isArray(body.order) ? body.order : null;
+          const order = Predicate.isObject(body) && Array.isArray(body.order) ? body.order : null;
           const ids = order?.every((id): id is string => typeof id === "string" && id.length <= 100)
             ? order
             : null;

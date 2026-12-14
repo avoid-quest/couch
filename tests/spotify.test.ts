@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
-import { createSpotifyCatalog } from "../src/server/providers/spotify";
+import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
+import { catalogueTransport } from "../src/server/providers/http";
 import spotifyArtist from "./fixtures/spotify-artist.json";
 import spotifySearch from "./fixtures/spotify-search.json";
+
+// Spotify answers from the given site from here on.
+const createSpotifyCatalog = (
+  site: typeof fetch,
+  ...youtube: Parameters<typeof spotifyCatalog>
+) => ((catalogueTransport.fetch = site), spotifyCatalog(...youtube));
+
 const spotifyPage = (entity: unknown) =>
   new Response(
     `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({

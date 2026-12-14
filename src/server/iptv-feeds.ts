@@ -1,9 +1,10 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { parseXmltv, parseXmltvTime } from "@avoid.quest/sources/iptv";
 import { parseM3u } from "@avoid.quest/sources";
 import { createHash } from "node:crypto";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { radioLabels } from "../shared/radio";
-import { readProviderBytes } from "./providers/http";
+import { readProviderBytes, retryAfter } from "./providers/http";
 
 export const guideLimits = {
   playlistBytes: 2 * 1024 * 1024,
@@ -32,8 +33,6 @@ const guideId = (...parts: string[]) =>
   createHash("sha256")
     .update(JSON.stringify(["couch:iptv:v1", ...parts]))
     .digest("hex");
-export const record = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 export function guideText(value: unknown, max: number, optional = false): string {
   if (value === undefined && optional) return "";
   if (
@@ -109,17 +108,10 @@ export async function guideFetch(
     }
     if (!response.ok) {
       await response.body?.cancel();
-      const retry = response.headers.get("retry-after");
-      const delay =
-        retry && /^\d+$/.test(retry)
-          ? Number(retry) * 1000
-          : retry
-            ? Date.parse(retry) - Date.now()
-            : NaN;
       throw new GuideError(
         `The source returned HTTP ${response.status}.`,
         502,
-        Number.isFinite(delay) ? Math.max(30_000, Math.min(15 * 60_000, delay)) : undefined,
+        retryAfter(response.headers.get("retry-after"), Date.now()),
       );
     }
     return { url, bytes: await boundedBytes(response, maximum, signal) };

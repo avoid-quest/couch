@@ -1,3 +1,5 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import type { PlaybackActor } from "../shared/protocol";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
@@ -14,7 +16,6 @@ import {
   liveHlsPlaylist,
   parseGuideChannels,
   parseGuidePrograms,
-  record,
   type PrivateChannel,
 } from "./iptv-feeds";
 import { ADMIN_ONLY } from "./messages";
@@ -298,7 +299,7 @@ export function createGuide({
     } catch {
       throw new GuideError("Send a JSON object.");
     }
-    if (!record(value)) throw new GuideError("Send a JSON object.");
+    if (!Predicate.isObject(value)) throw new GuideError("Send a JSON object.");
     return value;
   }
 

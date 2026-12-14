@@ -46,9 +46,10 @@ test("RaiPlay search can continue when videos outnumber programmes", async () =>
       }),
     { preconnect: () => {} },
   );
-  const result = await browseRaiPlay({ query: "show", cursor: "0:24" }, undefined, request);
+  catalogueTransport.fetch = request;
+  const result = await browseRaiPlay({ query: "show", cursor: "0:24" });
   expect(result.items.map((item) => item.title)).toEqual(["Video 25"]);
-  await expect(browseRaiPlay({ url: season, cursor: "0:24" }, undefined, request)).rejects.toThrow(
+  await expect(browseRaiPlay({ url: season, cursor: "0:24" })).rejects.toThrow(
     "Invalid RaiPlay page",
   );
 });
@@ -64,7 +65,10 @@ test("RaiPlay queue expansion rejects a 501st episode even on the final page", a
     }),
   );
   try {
-    await expect(createRaiPlayProgrammeLoader()(season)).rejects.toThrow("more than 500 episodes");
+    // Another season: Core's RaiPlay session still holds the first test's for 30 s.
+    await expect(
+      createRaiPlayProgrammeLoader()(`${programme}/ContentSet-ef01.json`),
+    ).rejects.toThrow("more than 500 episodes");
     expect(request).toHaveBeenCalledTimes(1);
   } finally {
     request.mockRestore();

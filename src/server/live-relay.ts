@@ -1,3 +1,4 @@
+// @effect-diagnostics globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import type { LanNetwork } from "./lan-listener";

@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { spawn } from "node:child_process";
 import type { RadioRecognitionEntry } from "../shared/radio-recognition";
 import type { PlaybackActor } from "../shared/protocol";

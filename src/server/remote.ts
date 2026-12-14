@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { isRemoteField, remoteFields, type RemoteTextField } from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";
 

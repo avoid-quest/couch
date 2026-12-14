@@ -1,3 +1,4 @@
+// @effect-diagnostics globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { spawn, type ChildProcess } from "node:child_process";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";

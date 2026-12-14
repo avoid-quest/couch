@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";

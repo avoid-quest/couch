@@ -3,7 +3,8 @@ import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
 import { Innertube, Log } from "youtubei.js";
 import { catalogueTransport } from "./http";
-import { runSource, sourceItem } from "./source";
+import { runtime } from "../runtime";
+import { providerFailure, sourceItem } from "./source";
 import {
   isYouTubePlaylistUrl,
   providerPageSize as pageSize,
@@ -116,16 +117,13 @@ function target(value: string): Target {
 // Keep SDK diagnostics out of the application log. They can contain private search text.
 Log.setLevel(Log.Level.NONE);
 
-export function youtubeClient(
-  signal: AbortSignal,
-  request: typeof fetch = catalogueTransport.fetch,
-) {
+export function youtubeClient(signal: AbortSignal) {
   return Innertube.create({
     generate_session_locally: true,
     retrieve_player: false,
     retrieve_innertube_config: false,
     fetch: async (input, init) => {
-      const response = await request(input, {
+      const response = await catalogueTransport.fetch(input, {
         ...init,
         signal,
         redirect: "error",
@@ -154,7 +152,9 @@ async function read(
   const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
   const client = await youtubeClient(cancellation);
   const input = source.kind === "search" ? { query: source.query } : source.url;
-  return runSource(browse(client, input, { cursor: String(offset), limit }), cancellation);
+  return runtime
+    .runPromise(browse(client, input, { cursor: String(offset), limit }), { signal: cancellation })
+    .catch(providerFailure(cancellation));
 }
 
 async function channelPage(

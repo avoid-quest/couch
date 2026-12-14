@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Identity } from "@sonn-audio/node-sendspin";
 import {
   defaultLiveAudioSettings,

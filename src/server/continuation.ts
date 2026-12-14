@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off -- Core module in plain Node code, outside the Effect runtime.
 import type { QueueEntry } from "../shared/protocol";
 import { movies123PageUrl } from "../shared/movies123";
 import { isYouTubePlaylistUrl, providerForUrl, publicProviderMediaUrl } from "../shared/providers";

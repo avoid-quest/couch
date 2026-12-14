@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { animeUnityOrigin, animeUnityPageUrl, isAnimeUnityHost } from "../src/shared/animeunity";
-import {
-  animeUnityTitle,
-  browseAnimeUnity,
-  loadAnimeUnityList,
-} from "../src/server/providers/video";
-import { resolveAnimeUnityLink } from "../src/server/video-delivery";
+import { animeUnityTitle, browseAnimeUnity, loadAnimeUnityList } from "./kit-video.fixture";
+import { resolveAnimeUnityLink } from "./kit-video.fixture";
 import { createProviders } from "../src/server/providers";
 import { createForLater } from "../src/server/for-later";
 import { providerItemId } from "../src/server/providers/http";
@@ -222,18 +218,21 @@ test("a domain redirect heals browsing, search pagination and saved title reques
 });
 
 test("a dead origin recovers from the tracker's AnimeUnity entry only after validating the catalogue", async () => {
+  // Core's AnimeUnity session still follows the origin the previous test healed to: it is dead here too.
+  const recovered = "https://www.animeunity.zone";
   const calls: Call[] = [];
   const request = recoveryFixture((call) => {
-    if (new URL(call.url).origin === transport) throw new TypeError("getaddrinfo ENOTFOUND");
+    if ([transport, moved].includes(new URL(call.url).origin))
+      throw new TypeError("getaddrinfo ENOTFOUND");
     if (call.url === tracker)
-      return new Response(JSON.stringify({ animeunity: { full_url: `${moved}/` } }));
-    assert.equal(new URL(call.url).origin, moved);
+      return new Response(JSON.stringify({ animeunity: { full_url: `${recovered}/` } }));
+    assert.equal(new URL(call.url).origin, recovered);
     return new Response(archiveHtml([row]));
   }, calls);
   assert.equal((await browseAnimeUnity({ query: "naruto" }, undefined, request)).items.length, 1);
   assert.equal((await browseAnimeUnity({}, undefined, request)).items.length, 1);
   assert.equal(calls.filter((call) => call.url === tracker).length, 1);
-  assert.ok(calls.some((call) => call.url === `${moved}/archivio?title=naruto`));
+  assert.ok(calls.some((call) => call.url === `${recovered}/archivio?title=naruto`));
 });
 
 test("invalid redirects and tracker addresses are never fetched", async () => {

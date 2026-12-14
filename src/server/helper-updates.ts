@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import type { HelperUpdate, HelperUpdates } from "../shared/helper-updates";
 import { readHelperStatus } from "./helper-status";
 import { helpersToUpdate, updateHelper, type Helper } from "./helpers";

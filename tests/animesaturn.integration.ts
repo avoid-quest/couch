@@ -5,11 +5,7 @@ import {
   animesaturnOrigin,
   isAnimeSaturnHost,
 } from "../src/shared/animesaturn";
-import {
-  animeSaturnTitle,
-  browseAnimeSaturn,
-  loadAnimeSaturnList,
-} from "../src/server/providers/video";
+import { animeSaturnTitle, browseAnimeSaturn, loadAnimeSaturnList } from "./kit-video.fixture";
 
 const origin = animesaturnOrigin;
 const titleUrl = `${origin}/anime/one-piece/`;

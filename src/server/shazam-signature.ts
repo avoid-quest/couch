@@ -24,7 +24,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 import { generateShazamSignature as signature } from "@avoid.quest/audio/recognize";
-import { Effect } from "effect";
+import { runtime } from "./runtime";
 
 /** PCM16LE, mono, 16 kHz only. FFmpeg owns decoding and resampling before this boundary. */
 export async function generateShazamSignature(
@@ -34,6 +34,6 @@ export async function generateShazamSignature(
   signal?.throwIfAborted();
   if (!pcm.length || pcm.length % 2 || pcm.length > 12 * 16000 * 2)
     throw new RangeError("Expected at most 12 seconds of mono 16 kHz PCM16LE audio.");
-  const { uri, sampleMs, peakCount } = await Effect.runPromise(signature(pcm), { signal });
+  const { uri, sampleMs, peakCount } = await runtime.runPromise(signature(pcm), { signal });
   return { uri, samplems: sampleMs, peakCount };
 }

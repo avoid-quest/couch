@@ -1,7 +1,8 @@
 # Architecture
 
 Couch is one Electron app. **Core** (`src/server`, Node) owns the Playbacks,
-authorization and persistent state (`couch.sqlite`). The client (`src/client`,
+authorization and persistent state (`couch.sqlite`). It runs Kit's sources on
+one Effect runtime (`src/server/runtime.ts`), disposed when Core shuts down. The client (`src/client`,
 React) is the same UI on the TV, the desktop window and phone browsers. A remote
 never resolves private playback URLs or becomes another playback authority.
 

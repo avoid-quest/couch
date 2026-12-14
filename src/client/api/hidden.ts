@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {

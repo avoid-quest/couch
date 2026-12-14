@@ -4,7 +4,8 @@ import { completeScope } from "../src/client/search-palette";
 import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
 import { scopedHits, topRank } from "../src/client/sections/find/search-hits";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
-import { fold, searchWords } from "../src/shared/search-text";
+import { searchWords } from "@avoid.quest/sources";
+import { fold } from "../src/shared/search-text";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");

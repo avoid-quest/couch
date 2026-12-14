@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
 import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 import { readCaptureRatePreference, readNativeInputBufferPreference } from "../audio-settings";
 import {

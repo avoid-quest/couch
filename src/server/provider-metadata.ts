@@ -1,4 +1,4 @@
-import { publicFetch } from "./public-network";
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
 import type { QueueEntry } from "../shared/protocol";
@@ -50,7 +50,6 @@ export function providerMetadata(
 export async function resolveProviderMetadata(
   url: string,
   signal: AbortSignal,
-  fetchPage: typeof fetch = publicFetch,
 ): Promise<ProviderMetadata> {
   const provider = providerForUrl(url);
   const title =
@@ -61,18 +60,14 @@ export async function resolveProviderMetadata(
         : provider === "animeunity"
           ? animeUnityTitle
           : undefined;
-  if (title) return providerMetadata((await title(url, signal, fetchPage)).item);
+  if (title) return providerMetadata((await title(url, signal)).item);
   if (provider === "archives") return providerMetadata(await archiveEpisode(url, signal));
   if (provider === "spotify") return providerMetadata((await browseSpotify({ url }, signal)).item);
   if (providerForUrl(url) !== "streamingcommunity") return {};
   const context = /\/titles\/\d+-[\w-]+$/.test(new URL(url).pathname)
     ? { titleUrl: url, seasonUrl: undefined, episodeId: undefined }
-    : await streamingCommunityWatchContext(url, signal, fetchPage);
-  const page = await streamingCommunityList(
-    context.seasonUrl ?? context.titleUrl,
-    signal,
-    fetchPage,
-  );
+    : await streamingCommunityWatchContext(url, signal);
+  const page = await streamingCommunityList(context.seasonUrl ?? context.titleUrl, signal);
   const item = page.items.find((item) =>
     context.episodeId !== undefined
       ? new URL(item.url).searchParams.get("e") === String(context.episodeId)

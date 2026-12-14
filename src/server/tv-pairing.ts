@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { defaultDeviceName, isDeviceId } from "../shared/devices";
 import { ControllerError, deviceName } from "./devices";

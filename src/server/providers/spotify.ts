@@ -1,13 +1,13 @@
 import { Spotify } from "@avoid.quest/sources/spotify";
-import { runSource, sourceItem } from "./source";
+import { runtime } from "../runtime";
+import { providerFailure, sourceItem } from "./source";
 import {
   spotifyLink,
   type BrowseRequest,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { searchWords } from "../../shared/search-text";
-import { publicFetch } from "../public-network";
+import { searchWords } from "@avoid.quest/sources";
 import { label, ProviderError, withProviderItem } from "./http";
 import { browseYouTube } from "./youtube";
 
@@ -58,12 +58,10 @@ const sameRow = (a: ProviderItem, b: ProviderItem) =>
     a.subtitle === b.subtitle &&
     Math.abs((a.duration ?? 0) - (b.duration ?? 0)) <= 5);
 
-export function createSpotifyCatalog(
-  request: typeof fetch = publicFetch,
-  searchYouTube: typeof browseYouTube = browseYouTube,
-) {
+export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = browseYouTube) {
   async function spotifyTrack(url: string, signal?: AbortSignal) {
-    const value = await runSource(Spotify.get(url), signal, request);
+    const read = Spotify.Spotify.use((spotify) => spotify.get(url));
+    const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (value.kind !== "track") throw changed();
     const item = sourceItem("spotify", value);
     const artists = label(value.creator?.name);
@@ -74,7 +72,8 @@ export function createSpotifyCatalog(
   /** What open.spotify.com's search shows a logged-out visitor, in its order: the top result, songs, artists, albums, playlists. */
   async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
     try {
-      const results = await runSource(Spotify.search(query), signal, request);
+      const read = Spotify.Spotify.use((spotify) => spotify.search(query));
+      const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
       const items = results.items
         .map((value) => {
           const item = sourceItem("spotify", value);
@@ -110,7 +109,8 @@ export function createSpotifyCatalog(
       const { item } = await spotifyTrack(link.url, signal);
       return { title: item.title, item, items: [item] };
     }
-    const list = await runSource(Spotify.get(link.url), signal, request);
+    const read = Spotify.Spotify.use((spotify) => spotify.get(link.url));
+    const list = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (list.type !== "collection") throw changed();
     const { title, thumbnail, subtitle } = sourceItem("spotify", list);
     const items = (list.items ?? []).slice(0, 500).map((value, index) => {

@@ -1,9 +1,9 @@
+import { Predicate } from "effect";
 import type { RadioProgrammeDetails } from "../shared/radio";
 import { radioHttpUrl } from "./radio-playlists";
+import { retryAfter } from "./providers/http";
 
 const endpoint = "https://radio.avoid.quest/api/radio-metadata";
-const object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 
 async function readResponse(response: Response): Promise<unknown> {
   if (!response.body) return null;
@@ -32,7 +32,8 @@ function programme(
   streamUrl: string,
   now: number,
 ): RadioProgrammeDetails | null {
-  if (!object(value) || value.ok !== true || !object(value.data)) return null;
+  if (!Predicate.isObject(value) || value.ok !== true || !Predicate.isObject(value.data))
+    return null;
   const data = value.data;
   if (
     radioHttpUrl(data.streamUrl) !== streamUrl ||
@@ -149,18 +150,8 @@ export function createRadioMetadata({
             .find((value) => /^radio_session_id=[A-Za-z0-9_-]{1,200}$/.test(value));
           if (sessionCookie) cookie = sessionCookie;
           if (response.status === 429) {
-            const retry = response.headers.get("retry-after");
-            const retryMs =
-              retry && /^\d+$/.test(retry)
-                ? Number(retry) * 1000
-                : retry
-                  ? Date.parse(retry) - now()
-                  : 60_000;
             limitedUntil =
-              now() +
-              (Number.isFinite(retryMs)
-                ? Math.max(30_000, Math.min(15 * 60_000, retryMs))
-                : 60_000);
+              now() + (retryAfter(response.headers.get("retry-after"), now()) ?? 60_000);
             result.retryAt = limitedUntil;
           }
           if (!response.ok) await response.body?.cancel();

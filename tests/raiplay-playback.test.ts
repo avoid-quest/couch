@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "../src/server/kit-video";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 
 describe("RaiPlay playback and inspect", () => {

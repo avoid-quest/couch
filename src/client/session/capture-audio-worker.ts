@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
 // Upload clock exchange and sample serialization run off the UI thread.
 // AudioData carries an explicit source-realm performance.timeOrigin across this seam.
 type Frame = {

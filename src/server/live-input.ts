@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { timingSafeEqual } from "node:crypto";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "../shared/live-input";
 import type { Action, PlaybackCommand, ServerMessage } from "../shared/protocol";

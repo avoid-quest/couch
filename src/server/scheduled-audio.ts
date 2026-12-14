@@ -1,3 +1,4 @@
+// @effect-diagnostics globalConsole:off globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { stripCrossOriginHeaders } from "./public-network";
 import type { IncomingMessage } from "node:http";

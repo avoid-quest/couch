@@ -1,3 +1,4 @@
+// @effect-diagnostics globalConsole:off -- Core module in plain Node code, outside the Effect runtime.
 import { createSocket } from "node:dgram";
 import { crc32 } from "node:zlib";
 import type { LanNetwork } from "./lan-listener";

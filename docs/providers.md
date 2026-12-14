@@ -5,7 +5,9 @@ owns the network boundary, chooses the streams each Device can play and keeps
 saved links stable across provider moves. Only canonical public page URLs go
 into Saved. Player URLs and credentials stay in Core.
 
-Couch supplies Kit with a DNS-pinned fetch and a session shared across requests.
+Core runs Kit's sources on one Effect runtime (`src/server/runtime.ts`) over
+its DNS-pinned fetch. Each source keeps one session (client IDs, tokens,
+mirrors) for Core's lifetime; responses are cached only where Couch asks.
 Catalogue and player reads have bounded bodies and timeouts. A 25-second player
 budget covers sequential title, embed and playlist reads within the 30-second
 playback deadline. Anonymous sessions such as AnimeUnity's paging cookie stay

@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
 import { isTvPresentation } from "./session/presentation";
 import { flushSync } from "react-dom";
 import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";

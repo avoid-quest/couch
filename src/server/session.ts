@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { UnavailableError } from "./media-errors";
 import type {
   Action,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "../src/server/kit-video";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -198,31 +198,28 @@ test("video-delivery filters disallowed hosts out of secondary stream candidates
     '#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
     smuggledVariant,
   ].join("\n");
-  const resolve = videoResolver("animesaturn");
-  const result = await resolve(
-    page,
-    undefined,
-    Object.assign(
-      async (input: RequestInfo | URL) => {
-        const url = input instanceof Request ? input.url : String(input);
-        if (url === page)
-          return new Response(
-            `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
-            { headers: { "content-type": "text/html" } },
-          );
-        if (url === player)
-          return new Response(`<script>var src = ${JSON.stringify(masterUrl)};</script>`, {
-            headers: { "content-type": "text/html" },
-          });
-        if (url === masterUrl)
-          return new Response(master, {
-            headers: { "content-type": "application/vnd.apple.mpegurl" },
-          });
-        return new Response("not found", { status: 404 });
-      },
-      { preconnect: () => {} },
-    ) as typeof fetch,
-  );
+  const { catalogueTransport } = await import("../src/server/providers/http");
+  catalogueTransport.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === page)
+        return new Response(
+          `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
+          { headers: { "content-type": "text/html" } },
+        );
+      if (url === player)
+        return new Response(`<script>var src = ${JSON.stringify(masterUrl)};</script>`, {
+          headers: { "content-type": "text/html" },
+        });
+      if (url === masterUrl)
+        return new Response(master, {
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      return new Response("not found", { status: 404 });
+    },
+    { preconnect: () => {} },
+  ) as typeof fetch;
+  const result = await videoResolver("animesaturn")(page);
   expect(result.url).toBe(masterUrl);
   expect(result.delivery?.video?.map((f) => f.url)).toContain(allowedVariant);
   expect(result.delivery?.video?.map((f) => f.url)).not.toContain(smuggledVariant);

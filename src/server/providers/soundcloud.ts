@@ -1,4 +1,4 @@
-import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import type { SourceItem } from "@avoid.quest/sources";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
 import {
@@ -8,8 +8,9 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
+import { runtime } from "../runtime";
 import { label, ProviderError, withProviderItem } from "./http";
-import { runSource, sourceItem } from "./source";
+import { providerFailure, sourceItem, withPageCache } from "./source";
 
 const pageSize = 24;
 const maxOffset = 2400;
@@ -83,20 +84,6 @@ function parseCursor(
   throw invalidPage();
 }
 
-function runSoundCloud<A>(
-  operation: Parameters<typeof runSource<A>>[0],
-  signal?: AbortSignal,
-  request?: typeof fetch,
-) {
-  return runSource(operation, signal, request, invalidCatalogMessage);
-}
-
-function withListCache<A>(operation: Parameters<typeof runSource<A>>[0]) {
-  return operation.pipe(
-    Effect.updateService(SourceRequestConfig, (config) => ({ ...config, cacheTtlMs: 30_000 })),
-  );
-}
-
 function withCollectionIndex(
   rows: readonly ProviderItem[],
   title: string,
@@ -140,7 +127,9 @@ const collectProfileTracks = Effect.fnUntraced(function* (
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
-    const part = yield* SoundCloud.list(list, { filter: "all", limit, cursor });
+    const part = yield* SoundCloud.SoundCloud.use((soundcloud) =>
+      soundcloud.list(list, { filter: "all", limit, cursor }),
+    );
     for (const entry of part.items) {
       const row = trackRow(entry);
       if (row) collected.push(row);
@@ -160,178 +149,169 @@ function mapListMeta(entity: Extract<SourceItem, { type: "collection" }>) {
   };
 }
 
-export function createSoundCloudBrowser(request?: typeof fetch) {
-  return async function browseSoundCloud(
-    browse: BrowseRequest,
-    signal?: AbortSignal,
-  ): Promise<ProviderPage> {
-    signal?.throwIfAborted();
-    if (
-      browse.query !== undefined &&
-      (typeof browse.query !== "string" ||
-        browse.query.length > 200 ||
-        /[\u0000-\u001f\u007f]/.test(browse.query))
-    )
-      throw new ProviderError("Enter a SoundCloud search of at most 200 characters.", 400);
-    const query = browse.query?.trim() ?? "";
-    const link = browse.url ?? (/^https?:\/\//i.test(query) ? query : undefined);
-    const url = link === undefined ? undefined : trackUrl(link);
-    const list = link === undefined || url ? undefined : soundCloudListUrl(link);
-    const isProfile = list !== undefined && !/\/sets\//.test(new URL(list).pathname);
-    const { offset, token } = parseCursor(browse.cursor, isProfile);
-    if (link !== undefined && !url && !list)
-      throw new ProviderError("Enter a public SoundCloud track, set or profile link.", 400);
+export async function browseSoundCloud(
+  browse: BrowseRequest,
+  signal?: AbortSignal,
+): Promise<ProviderPage> {
+  signal?.throwIfAborted();
+  if (
+    browse.query !== undefined &&
+    (typeof browse.query !== "string" ||
+      browse.query.length > 200 ||
+      /[\u0000-\u001f\u007f]/.test(browse.query))
+  )
+    throw new ProviderError("Enter a SoundCloud search of at most 200 characters.", 400);
+  const query = browse.query?.trim() ?? "";
+  const link = browse.url ?? (/^https?:\/\//i.test(query) ? query : undefined);
+  const url = link === undefined ? undefined : trackUrl(link);
+  const list = link === undefined || url ? undefined : soundCloudListUrl(link);
+  const isProfile = list !== undefined && !/\/sets\//.test(new URL(list).pathname);
+  const { offset, token } = parseCursor(browse.cursor, isProfile);
+  if (link !== undefined && !url && !list)
+    throw new ProviderError("Enter a public SoundCloud track, set or profile link.", 400);
 
-    if (list) {
-      const page = await runSoundCloud(
-        withListCache(
-          Effect.gen(function* () {
-            const entity = yield* SoundCloud.get(list, { includeItems: false });
-            if (entity.type !== "collection") return null;
-            const meta = mapListMeta(entity);
-            if (entity.kind === "playlist") {
-              let currentOffset = offset;
-              let items: ProviderItem[] = [];
-              let nextCursor: string | undefined;
-              let total: number | undefined;
-              for (let hop = 0; hop < maxEmptyHops; hop++) {
-                const part = yield* SoundCloud.list(list, {
-                  limit: pageSize,
-                  cursor: currentOffset > 0 ? String(currentOffset) : undefined,
-                });
-                total = part.total;
-                items = playlistTrackRows(part.items, meta.title, list, currentOffset);
-                const nextOffset = part.nextCursor ? Number(part.nextCursor) : undefined;
-                nextCursor =
-                  nextOffset !== undefined &&
-                  Number.isInteger(nextOffset) &&
-                  nextOffset >= 0 &&
-                  nextOffset <= maxOffset &&
-                  nextOffset % pageSize === 0
-                    ? String(nextOffset)
-                    : undefined;
-                if (items.length > 0 || !nextCursor) break;
-                currentOffset = nextOffset!;
-              }
-              const count =
-                typeof entity.count === "number" && entity.count >= 0
-                  ? entity.count
-                  : (total ?? items.length);
-              return { ...meta, count, items, nextCursor };
-            }
-            if (token !== undefined || offset === 0) {
-              const { collected, cursor } = yield* collectProfileTracks(
-                list,
-                maxEmptyHops,
-                1,
-                pageSize,
-                token,
-              );
-              const items = withCollectionIndex(collected, meta.title, list, offset);
-              const nextCursor =
-                cursor && offset + pageSize <= maxOffset
-                  ? `${offset + pageSize}/${cursor}`
-                  : undefined;
-              return { ...meta, items, nextCursor };
-            }
-            const maxHops = Math.ceil((offset + pageSize) / listPage) + maxEmptyHops;
-            const { collected, cursor } = yield* collectProfileTracks(
-              list,
-              maxHops,
-              offset + pageSize + 1,
-            );
-            const items = withCollectionIndex(
-              collected.slice(offset, offset + pageSize),
-              meta.title,
-              list,
-              offset,
-            );
-            const hasMore = collected.length > offset + pageSize || Boolean(cursor);
-            const nextCursor =
-              hasMore && offset + pageSize <= maxOffset ? String(offset + pageSize) : undefined;
-            return { ...meta, items, nextCursor };
-          }),
-        ),
-        signal,
-        request,
+  if (list) {
+    const read = Effect.gen(function* () {
+      const soundcloud = yield* SoundCloud.SoundCloud;
+      const entity = yield* soundcloud.get(list, { includeItems: false });
+      if (entity.type !== "collection") return null;
+      const meta = mapListMeta(entity);
+      if (entity.kind === "playlist") {
+        let currentOffset = offset;
+        let items: ProviderItem[] = [];
+        let nextCursor: string | undefined;
+        let total: number | undefined;
+        for (let hop = 0; hop < maxEmptyHops; hop++) {
+          const part = yield* soundcloud.list(list, {
+            limit: pageSize,
+            cursor: currentOffset > 0 ? String(currentOffset) : undefined,
+          });
+          total = part.total;
+          items = playlistTrackRows(part.items, meta.title, list, currentOffset);
+          const nextOffset = part.nextCursor ? Number(part.nextCursor) : undefined;
+          nextCursor =
+            nextOffset !== undefined &&
+            Number.isInteger(nextOffset) &&
+            nextOffset >= 0 &&
+            nextOffset <= maxOffset &&
+            nextOffset % pageSize === 0
+              ? String(nextOffset)
+              : undefined;
+          if (items.length > 0 || !nextCursor) break;
+          currentOffset = nextOffset!;
+        }
+        const count =
+          typeof entity.count === "number" && entity.count >= 0
+            ? entity.count
+            : (total ?? items.length);
+        return { ...meta, count, items, nextCursor };
+      }
+      if (token !== undefined || offset === 0) {
+        const { collected, cursor } = yield* collectProfileTracks(
+          list,
+          maxEmptyHops,
+          1,
+          pageSize,
+          token,
+        );
+        const items = withCollectionIndex(collected, meta.title, list, offset);
+        const nextCursor =
+          cursor && offset + pageSize <= maxOffset ? `${offset + pageSize}/${cursor}` : undefined;
+        return { ...meta, items, nextCursor };
+      }
+      const maxHops = Math.ceil((offset + pageSize) / listPage) + maxEmptyHops;
+      const { collected, cursor } = yield* collectProfileTracks(
+        list,
+        maxHops,
+        offset + pageSize + 1,
       );
-      if (!page) throw invalidCatalog();
-      return withProviderItem("soundcloud", list, "collection", page);
-    }
+      const items = withCollectionIndex(
+        collected.slice(offset, offset + pageSize),
+        meta.title,
+        list,
+        offset,
+      );
+      const hasMore = collected.length > offset + pageSize || Boolean(cursor);
+      const nextCursor =
+        hasMore && offset + pageSize <= maxOffset ? String(offset + pageSize) : undefined;
+      return { ...meta, items, nextCursor };
+    }).pipe(withPageCache);
+    const page = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal, invalidCatalogMessage));
+    if (!page) throw invalidCatalog();
+    return withProviderItem("soundcloud", list, "collection", page);
+  }
 
-    if (offset && (url || !query)) throw invalidPage();
-    if (!url && !query) return { title: "SoundCloud", items: [] };
+  if (offset && (url || !query)) throw invalidPage();
+  if (!url && !query) return { title: "SoundCloud", items: [] };
 
-    if (url) {
-      const track = await runSoundCloud(SoundCloud.get(url), signal, request);
-      const row = trackRow(track);
-      if (!row || row.url !== url)
-        throw new ProviderError("SoundCloud returned invalid track information.");
-      return { title: row.title, item: row, items: [row] };
-    }
+  if (url) {
+    const read = SoundCloud.SoundCloud.use((soundcloud) => soundcloud.get(url));
+    const track = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal, invalidCatalogMessage));
+    const row = trackRow(track);
+    if (!row || row.url !== url)
+      throw new ProviderError("SoundCloud returned invalid track information.");
+    return { title: row.title, item: row, items: [row] };
+  }
 
-    const page = await runSoundCloud(
-      SoundCloud.search(query, { limit: pageSize, cursor: browse.cursor }),
-      signal,
-      request,
-    );
-    const items = page.items.flatMap((entry) => trackRow(entry) ?? []);
-    return {
-      title: "SoundCloud",
-      items,
-      nextCursor: offset < maxOffset ? page.nextCursor : undefined,
-    };
+  const read = SoundCloud.SoundCloud.use((soundcloud) =>
+    soundcloud.search(query, { limit: pageSize, cursor: browse.cursor }),
+  );
+  const page = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, invalidCatalogMessage));
+  const items = page.items.flatMap((entry) => trackRow(entry) ?? []);
+  return {
+    title: "SoundCloud",
+    items,
+    nextCursor: offset < maxOffset ? page.nextCursor : undefined,
   };
 }
 
 /** A set's or profile's tracks to queue: the first 500 (Couch's queue limit) of a longer list. */
-export function createSoundCloudListLoader(request?: typeof fetch) {
-  return async (url: string, signal?: AbortSignal): Promise<ProviderPage> => {
-    const list = soundCloudListUrl(url);
-    if (!list)
-      throw new ProviderError("Choose a SoundCloud set or profile link to queue its tracks.", 400);
-    const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(listTime)]);
-    const result = await runSoundCloud(
-      withListCache(
-        Effect.gen(function* () {
-          const entity = yield* SoundCloud.get(list, { includeItems: false });
-          if (entity.type !== "collection") return null;
-          const title = label(entity.title) ?? "SoundCloud";
-          if (entity.kind === "playlist") {
-            const collected: ProviderItem[] = [];
-            let cursor: string | undefined;
-            let total: number | undefined;
-            for (let hop = 0; hop < maxLoadHops && collected.length < maxList; hop++) {
-              const start = cursor ? Number(cursor) : 0;
-              const part = yield* SoundCloud.list(list, {
-                limit: Math.min(listPage, maxList - collected.length),
-                cursor,
-              });
-              if (part.total !== undefined) total = part.total;
-              collected.push(...playlistTrackRows(part.items, title, list, start));
-              cursor = part.nextCursor;
-              if (!cursor) break;
-            }
-            const items = collected.slice(0, maxList);
-            const count =
-              typeof entity.count === "number" && entity.count >= 0
-                ? entity.count
-                : (total ?? items.length);
-            return { title, count, items };
-          }
-          const { collected } = yield* collectProfileTracks(list, maxLoadHops, maxList);
-          const items = withCollectionIndex(collected.slice(0, maxList), title, list, 0);
-          return { title, count: items.length, items };
-        }),
-      ),
-      deadline,
-      request,
-    );
-    if (!result) throw invalidCatalog();
-    if (!result.items.length) throw new ProviderError("This SoundCloud list has no public tracks.");
-    return result;
-  };
+export async function loadSoundCloudList(url: string, signal?: AbortSignal): Promise<ProviderPage> {
+  const list = soundCloudListUrl(url);
+  if (!list)
+    throw new ProviderError("Choose a SoundCloud set or profile link to queue its tracks.", 400);
+  const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(listTime)]);
+  const read = Effect.gen(function* () {
+    const soundcloud = yield* SoundCloud.SoundCloud;
+    const entity = yield* soundcloud.get(list, { includeItems: false });
+    if (entity.type !== "collection") return null;
+    const title = label(entity.title) ?? "SoundCloud";
+    if (entity.kind === "playlist") {
+      const collected: ProviderItem[] = [];
+      let cursor: string | undefined;
+      let total: number | undefined;
+      for (let hop = 0; hop < maxLoadHops && collected.length < maxList; hop++) {
+        const start = cursor ? Number(cursor) : 0;
+        const part = yield* soundcloud.list(list, {
+          limit: Math.min(listPage, maxList - collected.length),
+          cursor,
+        });
+        if (part.total !== undefined) total = part.total;
+        collected.push(...playlistTrackRows(part.items, title, list, start));
+        cursor = part.nextCursor;
+        if (!cursor) break;
+      }
+      const items = collected.slice(0, maxList);
+      const count =
+        typeof entity.count === "number" && entity.count >= 0
+          ? entity.count
+          : (total ?? items.length);
+      return { title, count, items };
+    }
+    const { collected } = yield* collectProfileTracks(list, maxLoadHops, maxList);
+    const items = withCollectionIndex(collected.slice(0, maxList), title, list, 0);
+    return { title, count: items.length, items };
+  }).pipe(withPageCache);
+  const result = await runtime
+    .runPromise(read, { signal: deadline })
+    .catch(providerFailure(deadline, invalidCatalogMessage));
+  if (!result) throw invalidCatalog();
+  if (!result.items.length) throw new ProviderError("This SoundCloud list has no public tracks.");
+  return result;
 }
-
-export const browseSoundCloud = createSoundCloudBrowser();
-export const loadSoundCloudList = createSoundCloudListLoader();

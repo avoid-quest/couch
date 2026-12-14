@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
-import {
-  createSoundCloudBrowser,
-  createSoundCloudListLoader,
-} from "../src/server/providers/soundcloud";
+import { browseSoundCloud, loadSoundCloudList } from "../src/server/providers/soundcloud";
+import { catalogueTransport } from "../src/server/providers/http";
+
+// SoundCloud answers from the given site from here on.
+const onSite =
+  <F>(read: F) =>
+  (site: typeof fetch) => ((catalogueTransport.fetch = site), read);
+const createSoundCloudBrowser = onSite(browseSoundCloud);
+const createSoundCloudListLoader = onSite(loadSoundCloudList);
 
 const HOME_URL = "https://soundcloud.com/";
 const BUNDLE_URL = "https://a-v2.sndcdn.com/assets/app.js";

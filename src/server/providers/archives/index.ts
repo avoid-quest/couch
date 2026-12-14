@@ -3,8 +3,9 @@ import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import { archiveLink, archiveStationNames, type ArchiveLink } from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
-import { catalogueTransport, ProviderError, withProviderItem } from "../http";
-import { runSource, sourceItem } from "../source";
+import { runtime } from "../../runtime";
+import { ProviderError, withProviderItem } from "../http";
+import { providerFailure, sourceItem } from "../source";
 
 const maxList = 500;
 // Every station answers a search on its own: one that is slow or failing is named, and the others still show.
@@ -31,19 +32,21 @@ function stationLink(url: string) {
 const deadline = (signal?: AbortSignal) =>
   AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
 
-async function searchArchives(
-  query: string,
-  signal?: AbortSignal,
-  request: typeof fetch = catalogueTransport.fetch,
-) {
+async function searchArchives(query: string, signal?: AbortSignal) {
   const answers = await Promise.allSettled(
-    archiveBrands.map(({ id }) =>
-      runSource(
-        Radio.search(query, { brands: [id], limit: 12 }),
-        AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(searchTimeout)]),
-        request,
-      ).then((page) => page.items.map((row) => sourceItem("archives", row))),
-    ),
+    archiveBrands.map(({ id }) => {
+      const station = AbortSignal.any([
+        ...(signal ? [signal] : []),
+        AbortSignal.timeout(searchTimeout),
+      ]);
+      return runtime
+        .runPromise(
+          Radio.Radio.use((radio) => radio.search(query, { brands: [id], limit: 12 })),
+          { signal: station },
+        )
+        .catch(providerFailure(station))
+        .then((page) => page.items.map((row) => sourceItem("archives", row)));
+    }),
   );
   signal?.throwIfAborted();
   const failed = archiveBrands
@@ -71,19 +74,17 @@ async function listArchivePage(
   link: ArchiveLink,
   cursor: string | undefined,
   signal: AbortSignal,
-  request: typeof fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
-  const page = await runSource(
-    Radio.list(link.url, cursor ? { cursor } : undefined).pipe(
-      Effect.updateService(SourceRequestConfig, (config) => ({
-        ...config,
-        cacheTtlMs: 30_000,
-        timeoutMs: 25_000,
-      })),
-    ),
-    signal,
-    request,
+  const read = Radio.Radio.use((radio) =>
+    radio.list(link.url, cursor ? { cursor } : undefined),
+  ).pipe(
+    Effect.updateService(SourceRequestConfig, (config) => ({
+      ...config,
+      cacheTtlMs: 30_000,
+      timeoutMs: 25_000,
+    })),
   );
+  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const title = link.style ?? page.items[0]?.parent?.title ?? archiveStationNames[link.station];
   const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
   const items = page.items.map((entry, position) => {
@@ -108,15 +109,12 @@ async function listArchivePage(
 export async function browseArchives(
   request: BrowseRequest,
   cancellation?: AbortSignal,
-  fetchPage: typeof fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
   const signal = deadline(cancellation);
   if (!request.url) {
     const query = request.query?.trim() ?? "";
     if (request.cursor) throw new ProviderError("Invalid archive page. Start a new search.", 400);
-    return query
-      ? searchArchives(query, signal, fetchPage)
-      : { title: "Radio archives", items: [] };
+    return query ? searchArchives(query, signal) : { title: "Radio archives", items: [] };
   }
   const link = stationLink(request.url);
   if (link.shape === "playlist")
@@ -124,10 +122,11 @@ export async function browseArchives(
       "archives",
       link.url,
       "collection",
-      await listArchivePage(link, request.cursor, signal, fetchPage),
+      await listArchivePage(link, request.cursor, signal),
     );
   if (request.cursor) throw new ProviderError("Invalid archive page. Open the episode again.", 400);
-  const entry = await runSource(Radio.get(link.url), signal, fetchPage);
+  const read = Radio.Radio.use((radio) => radio.get(link.url));
+  const entry = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const item = sourceItem("archives", entry);
   return withProviderItem("archives", link.url, "media", {
     title: item.title,
@@ -143,15 +142,14 @@ export async function browseArchives(
 export async function loadArchiveList(
   url: string,
   cancellation?: AbortSignal,
-  fetchPage: typeof fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
   const signal = deadline(cancellation);
   const link = stationLink(url);
   if (link.shape !== "playlist") throw new ProviderError("Choose a show to play all of it.", 400);
-  const first = await listArchivePage(link, undefined, signal, fetchPage);
+  const first = await listArchivePage(link, undefined, signal);
   const items = [...first.items];
   for (let cursor = first.nextCursor; cursor && items.length < maxList;) {
-    const page = await listArchivePage(link, cursor, signal, fetchPage);
+    const page = await listArchivePage(link, cursor, signal);
     items.push(...page.items);
     cursor = page.items.length ? page.nextCursor : undefined;
   }
@@ -161,13 +159,11 @@ export async function loadArchiveList(
 }
 
 /** An episode as its station describes it, placed in its show (the show is where Autoplay continues). */
-export async function archiveEpisode(
-  url: string,
-  signal: AbortSignal,
-  fetchPage: typeof fetch = catalogueTransport.fetch,
-): Promise<ProviderItem> {
+export async function archiveEpisode(url: string, signal: AbortSignal): Promise<ProviderItem> {
   const link = stationLink(url);
   if (link.shape !== "atom") throw new ProviderError("Choose an episode.", 400);
-  const item = sourceItem("archives", await runSource(Radio.get(link.url), signal, fetchPage));
+  const read = Radio.Radio.use((radio) => radio.get(link.url));
+  const entry = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const item = sourceItem("archives", entry);
   return item.creator ? { ...item, collection: { ...item.creator } } : item;
 }

@@ -1,5 +1,5 @@
 import { linkTarget, providerForUrl } from "../shared/providers";
-import { searchWords } from "../shared/search-text";
+import { searchWords } from "@avoid.quest/sources";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
 // A page's address as copies name it: host without www, path decoded, no query or trailing slash, except a YouTube watch

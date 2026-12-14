@@ -1,3 +1,4 @@
+// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { lookup } from "node:dns/promises";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 

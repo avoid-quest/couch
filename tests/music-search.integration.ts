@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createProviders } from "../src/server/providers";
-import { createSoundCloudBrowser } from "../src/server/providers/soundcloud";
+import { browseSoundCloud } from "../src/server/providers/soundcloud";
+import { catalogueTransport } from "../src/server/providers/http";
 
 test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;
@@ -24,7 +25,7 @@ test("SoundCloud details reuse fresh search metadata without resolving again", a
       ],
     },
   };
-  const soundcloud = createSoundCloudBrowser((async (input: RequestInfo | URL) => {
+  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.href === "https://soundcloud.com/")
       return new Response(
@@ -40,10 +41,10 @@ test("SoundCloud details reuse fresh search metadata without resolving again", a
         return Response.json(track);
     }
     return new Response("Not found", { status: 404 });
-  }) as typeof fetch);
+  }) as typeof fetch;
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: { soundcloud } as Parameters<typeof createProviders>[0]["browse"],
+    browse: { soundcloud: browseSoundCloud } as Parameters<typeof createProviders>[0]["browse"],
   });
   const details = () =>
     providers.handle(

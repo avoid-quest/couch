@@ -1,3 +1,4 @@
+// @effect-diagnostics cryptoRandomUUID:off globalConsole:off nodeBuiltinImport:off -- Core's Node entrypoint, which starts the hub and handles process signals.
 import { setCoreReporting } from "./server/sentry";
 import { logger } from "@sentry/node";
 import { linuxBluetooth } from "./server/bluetooth-linux";
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { helpersCommand, startHelpers } from "./server/helpers";
 import { createHelperUpdates } from "./server/helper-updates";
 import { createHub } from "./server/hub";
+import { runtime } from "./server/runtime";
 import { liveTurnFromEnvironment } from "./server/live-ice";
 import type { AppMessage, CoreMessage } from "./shared/protocol";
 import { buildInfo } from "./server/build-info";
@@ -121,6 +123,8 @@ async function close() {
   try {
     await hub.close();
   } finally {
+    // Ends the kit sources' requests and caches once nothing in Core can start one.
+    await runtime.dispose();
     process.exit(0);
   }
 }

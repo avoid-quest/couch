@@ -4,7 +4,6 @@ import { isMovies123Host } from "../shared/movies123";
 import { providerForUrl } from "../shared/providers";
 import { mediaUrl, normalizeQuality, resolveVideoDelivery } from "./kit-video-media";
 import type { KitVideoOptions, KitInspectOptions } from "./kit-video-transport";
-import { publicFetch } from "./public-network";
 import {
   resolveAnimeSaturnLink,
   resolveAnimeUnityLink,
@@ -26,7 +25,6 @@ export async function resolveKitVideo(
   options.signal?.throwIfAborted();
   const source = mediaUrl(url);
   normalizeQuality(options.quality);
-  const request = options.fetch ?? publicFetch;
   const host = new URL(source).hostname;
 
   const resolve = isMovies123Host(host)
@@ -37,16 +35,16 @@ export async function resolveKitVideo(
         ? resolveAnimeUnityLink
         : undefined;
   if (resolve) {
-    const direct = await resolve(source, options.signal, request, options.subtitleLanguage);
+    const direct = await resolve(source, options.signal, options.subtitleLanguage);
     return resolveVideoDelivery(direct, options);
   }
 
   const scTarget = streamingCommunityLink(source, options.streamingCommunityOrigin);
-  if (scTarget) return resolveStreamingCommunity(scTarget, options, request);
+  if (scTarget) return resolveStreamingCommunity(scTarget, options);
 
   const provider = providerForUrl(source);
-  if (provider === "twitch") return resolveTwitch(source, options, request);
-  if (provider === "raiplay") return resolveRaiPlay(source, options, request);
+  if (provider === "twitch") return resolveTwitch(source, options);
+  if (provider === "raiplay") return resolveRaiPlay(source, options);
   return undefined;
 }
 
@@ -56,13 +54,12 @@ export async function inspectKitVideo(
 ): Promise<WebMediaMetadata | undefined> {
   options.signal?.throwIfAborted();
   const source = mediaUrl(url);
-  const request = options.fetch ?? publicFetch;
 
   const scTarget = streamingCommunityLink(source, options.streamingCommunityOrigin);
-  if (scTarget) return inspectStreamingCommunity(scTarget, options, request);
+  if (scTarget) return inspectStreamingCommunity(scTarget, options);
 
   const provider = providerForUrl(source);
-  if (provider === "twitch") return inspectTwitch(source, options, request);
-  if (provider === "raiplay") return inspectRaiPlay(source, options, request);
+  if (provider === "twitch") return inspectTwitch(source, options);
+  if (provider === "raiplay") return inspectRaiPlay(source, options);
   return undefined;
 }

@@ -31,7 +31,8 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
         response = Promise.withResolvers<Response>();
       const localFetch = globalThis.fetch;
       t.mock.method(catalogueTransport, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input) === "https://www.raiplay.it/programmi/authority.json") {
+        // One programme per case: Core's RaiPlay session keeps a programme's pages for 30 s.
+        if (String(input) === `https://www.raiplay.it/programmi/authority-${change}.json`) {
           entered.resolve();
           return response.promise;
         }
@@ -42,7 +43,7 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
           type: "enqueueProvider",
           provider: "raiplay",
           shape: "playlist",
-          url: "https://www.raiplay.it/programmi/authority",
+          url: `https://www.raiplay.it/programmi/authority-${change}`,
           playNow: false,
           ...(change === "explicit" ? { playNow: true, deviceId: other.id } : {}),
         },
