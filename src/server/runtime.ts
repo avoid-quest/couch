@@ -5,6 +5,7 @@ import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Movies123 } from "@avoid.quest/sources/movies123";
 import { Radio } from "@avoid.quest/sources/radio";
+import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
 import { RaiPlay } from "@avoid.quest/sources/raiplay";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Spotify } from "@avoid.quest/sources/spotify";
@@ -18,7 +19,8 @@ import { catalogueTransport } from "./providers/http";
 const publicNetwork = Layer.succeed(
   FetchHttpClient.Fetch,
   Object.assign(
-    (input: RequestInfo | URL, init?: RequestInit) => catalogueTransport.fetch(input, init),
+    (input: RequestInfo | URL, init?: RequestInit) =>
+      catalogueTransport.fetch(input instanceof URL ? input.href : input, init),
     {
       preconnect: (): void => undefined,
     },
@@ -38,6 +40,7 @@ export const runtime = ManagedRuntime.make(
     Mixcloud.layer,
     Movies123.layer,
     Radio.layer,
+    RadioBrowser.layer,
     RaiPlay.layer,
     SoundCloud.layer,
     Spotify.layer,

@@ -1,5 +1,9 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { Predicate, Random } from "effect";
+import type { SourceError } from "@avoid.quest/sources";
+import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
+import { Effect, Predicate, Random } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { isSourceError } from "./providers/source";
 import { runtime } from "./runtime";
 import { openDatabase } from "./sqlite";
 import { Resolver } from "node:dns/promises";
@@ -115,6 +119,28 @@ function providerStation(value: unknown): RadioStation | null {
   }
 }
 
+// Kit's Radio Browser station in Couch's shape; its ID stays the bare, lowercased stationuuid.
+function directoryStation({ station: value }: RadioBrowserMedia): RadioStation | null {
+  try {
+    return station({
+      id: value.stationUuid,
+      tags: radioLabels(value.tags).slice(0, 100),
+      name: value.name.slice(0, 200),
+      url: value.streamUrl,
+      homepage: httpUrl(value.homepage),
+      countryCode: /^[A-Z]{2}$/.test(value.countryCode) ? value.countryCode : "",
+      codec: value.codec.slice(0, 40),
+      bitrate: value.bitrate,
+    });
+  } catch {
+    return null;
+  }
+}
+
+const uniqueStations = (stations: (RadioStation | null)[]) => [
+  ...new Map(stations.filter((value) => value !== null).map((value) => [value.id, value])).values(),
+];
+
 // Radio Browser documents SRV discovery as an alternative to A + reverse DNS.
 // https://api.radio-browser.info/
 async function discoverServers() {
@@ -131,15 +157,33 @@ async function discoverServers() {
 
 export function createRadio({
   databasePath,
-  fetch: request = globalThis.fetch,
-  discover = discoverServers,
+  fetch: given,
+  servers: mirrors,
   onChange = () => {},
 }: {
   databasePath: string;
   fetch?: typeof globalThis.fetch;
-  discover?: () => Promise<string[]>;
+  /** Radio Browser mirrors; discovered when unset. */
+  servers?: string[];
   onChange?: () => void;
 }) {
+  const request = given ?? globalThis.fetch;
+  const unavailable = () => {
+    directory = undefined;
+    return new RadioError(
+      "Radio Browser is unavailable. Try again shortly. Your saved stations are still available.",
+      503,
+    );
+  };
+  const radioBrowser = <A>(
+    read: (directory: RadioBrowser.RadioBrowser["Service"]) => Effect.Effect<A, SourceError>,
+  ) => {
+    const effect = RadioBrowser.RadioBrowser.use(read);
+    return runtime.runPromise(
+      given ? Effect.provideService(effect, FetchHttpClient.Fetch, given) : effect,
+    );
+  };
+  const mirrorOptions = mirrors ? { servers: mirrors } : {};
   const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
     "CREATE TABLE IF NOT EXISTS radio_favorites (id TEXT PRIMARY KEY, station TEXT NOT NULL)",
@@ -309,7 +353,7 @@ export function createRadio({
 
   async function servers() {
     if (directory && directory.expires > Date.now()) return directory.servers;
-    discovery ??= discover()
+    discovery ??= (mirrors ? Promise.resolve(mirrors) : discoverServers())
       .then((result) => {
         if (!result.length) throw new Error("No radio directory servers available.");
         directory = { servers: result, expires: Date.now() + 30 * 60_000 };
@@ -351,11 +395,7 @@ export function createRadio({
     } catch {
       /* Discovery failures use the same recoverable directory error. */
     }
-    directory = undefined;
-    throw new RadioError(
-      "Radio Browser is unavailable. Try again shortly. Your saved stations are still available.",
-      503,
-    );
+    throw unavailable();
   }
 
   async function stationGuide(
@@ -483,7 +523,24 @@ export function createRadio({
       if (cached && cached.expires > Date.now()) return cached.stations;
       let result = pending.get(key);
       if (!result) {
-        result = directoryStations(`search?${query}`)
+        // Kit's search needs a name or a country; the directory's front page is read directly.
+        result = (
+          q || countrycode
+            ? radioBrowser((directory) =>
+                directory.search(q, {
+                  ...(countrycode ? { countryCode: countrycode } : {}),
+                  httpsOnly: false,
+                  limit: 50,
+                  ...mirrorOptions,
+                }),
+              ).then(
+                (page) => uniqueStations(page.items.map(directoryStation)),
+                () => {
+                  throw unavailable();
+                },
+              )
+            : directoryStations(`search?${query}`)
+        )
           .then((stations) => {
             if (cache.size >= 50) cache.delete(cache.keys().next().value!);
             cache.set(key, { stations, expires: Date.now() + 5 * 60_000 });
@@ -506,10 +563,14 @@ export function createRadio({
         const found = expires > Date.now() && stations.find((station) => station.id === id);
         if (found) return found;
       }
-      const current = (await directoryStations(`byuuid/${id}`)).find(
-        (station) => station.id === id,
+      const current = await radioBrowser((directory) => directory.get(id, mirrorOptions)).then(
+        directoryStation,
+        (error: unknown) => {
+          if (isSourceError(error) && error._tag === "NotFound") return null;
+          throw unavailable();
+        },
       );
-      if (!current)
+      if (current?.id !== id)
         throw new RadioError("Radio station not found. Refresh its playlist or add it again.", 404);
       return current;
     },

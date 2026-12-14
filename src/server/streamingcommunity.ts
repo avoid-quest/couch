@@ -1,5 +1,6 @@
 // @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime. Its one line prints from the origin check's promise; couch.log keeps Core's stderr as printed (app/main.ts).
-import { Predicate } from "effect";
+import { Effect, Predicate } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
 import { runtime } from "./runtime";
@@ -53,13 +54,6 @@ export function streamingCommunityLink(
   return origin + url.pathname + url.search;
 }
 
-// Pages that publish the site's current address, read only when the stored origin stops
-// serving it: the telegra.ph page StreamingCommunity sends its users to, and the tracker
-// VibraVid (AstraeLabs) keeps for its downloader. A candidate is kept only if it serves the site.
-const addressPages = [
-  "https://telegra.ph/Link-Aggiornato-StreamingCommunity-09-29",
-  "https://domains-tracker.server66.workers.dev/get",
-];
 let checked = { origin: "", at: 0 };
 // A pending check belongs to its Core's store and lifetime, never another Core's startup.
 const healing = new WeakMap<object, Promise<string>>();
@@ -79,62 +73,9 @@ const changed = () => new ProviderError(SC_MOVED, 502);
 const needsOrigin = () =>
   new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
 
-function hasInertiaPage(html: string): boolean {
-  const match = /data-page="([^"]+)"/.exec(html);
-  if (!match) return false;
-  try {
-    const decoded = match[1]!.replace(/&(?:quot|apos|lt|gt|amp|#0?39|#x27);/g, (entity) =>
-      entity === "&quot;"
-        ? '"'
-        : entity === "&lt;"
-          ? "<"
-          : entity === "&gt;"
-            ? ">"
-            : entity === "&amp;"
-              ? "&"
-              : "'",
-    );
-    const page: unknown = JSON.parse(decoded);
-    return (
-      Predicate.isObject(page) &&
-      typeof page.component === "string" &&
-      Predicate.isObject(page.props)
-    );
-  } catch {
-    return false;
-  }
-}
-
-async function servingOrigin(
-  origin: string,
-  signal: AbortSignal | undefined,
-  request: typeof fetch,
-): Promise<string | undefined> {
-  try {
-    const requestSignal = withDeadline(signal, 10_000);
-    const response = await request(origin, {
-      headers: { "User-Agent": userAgent },
-      signal: requestSignal,
-    });
-    requestSignal.throwIfAborted();
-    const current = new URL(response.url).origin;
-    if (
-      response.ok &&
-      validStreamingCommunityOrigin(current) &&
-      hasInertiaPage(await response.text())
-    ) {
-      requestSignal.throwIfAborted();
-      return current;
-    }
-    await response.body?.cancel();
-  } catch {
-    signal?.throwIfAborted(); /* Not serving the site. */
-  }
-}
-
-// The stored origin, healed: a moved site is followed through its redirect, and a dead one is
-// replaced by the first published address that serves the site. A saved origin that still
-// serves the site is kept. Each origin is checked at most every ten minutes.
+// The stored origin, healed by Kit: a moved site is followed through its redirect, and a dead one
+// is replaced by the first address its trackers publish that serves the site. A saved origin that
+// still serves the site is kept. Each origin is checked at most every ten minutes.
 export async function healStreamingCommunityOrigin(
   store: { streamingCommunityOrigin(): string; saveStreamingCommunityOrigin(origin: string): void },
   signal?: AbortSignal,
@@ -142,44 +83,31 @@ export async function healStreamingCommunityOrigin(
 ): Promise<string> {
   signal?.throwIfAborted();
   const stored = store.streamingCommunityOrigin();
-  if (checked.origin === stored && Date.now() - checked.at < 600_000)
-    return Promise.resolve(stored);
+  if (checked.origin === stored && Date.now() - checked.at < 600_000) return stored;
   const pending = healing.get(store);
   if (pending) return pending;
-  const check = (async () => {
-    let found = await servingOrigin(stored, signal, request);
-    for (const page of addressPages) {
-      if (found) break;
+  const origin = StreamingCommunity.StreamingCommunity.use((site) =>
+    site.origin({ servers: [stored] }),
+  );
+  const check = runtime
+    .runPromise(Effect.provideService(origin, FetchHttpClient.Fetch, request), { signal })
+    .then(
+      (found) => (validStreamingCommunityOrigin(found) ? found : stored),
+      () => stored,
+    )
+    .then((found) => {
+      // Neither SQLite nor the completed-origin cache outlives Core.
       signal?.throwIfAborted();
-      const requestSignal = withDeadline(signal, 10_000);
-      const text = await request(page, {
-        headers: { "User-Agent": userAgent },
-        signal: requestSignal,
-      }).then(
-        (response) => response.text(),
-        () => "",
-      );
-      signal?.throwIfAborted();
-      if (requestSignal.aborted) continue;
-      for (const candidate of new Set(text.toLowerCase().match(/https:\/\/[a-z0-9.-]+/g))) {
-        if (
-          validStreamingCommunityOrigin(candidate) &&
-          (found = await servingOrigin(candidate, signal, request))
-        )
-          break;
+      if (found !== stored) {
+        store.saveStreamingCommunityOrigin(found);
+        console.error(`Couch: StreamingCommunity moved from ${stored} to ${found}.`);
       }
-    }
-    // A fetch/body reader can ignore abort. Neither SQLite nor the completed-origin cache outlives Core.
-    signal?.throwIfAborted();
-    if (found && found !== stored) {
-      store.saveStreamingCommunityOrigin(found);
-      console.error(`Couch: StreamingCommunity moved from ${stored} to ${found}.`);
-    }
-    checked = { origin: found ?? stored, at: Date.now() };
-    return checked.origin;
-  })().finally(() => {
-    healing.delete(store);
-  });
+      checked = { origin: found, at: Date.now() };
+      return found;
+    })
+    .finally(() => {
+      healing.delete(store);
+    });
   healing.set(store, check);
   return check;
 }
