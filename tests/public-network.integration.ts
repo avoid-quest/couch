@@ -323,6 +323,25 @@ test("public fetch reaches a public host on a port the Fetch spec calls bad", as
   assert.equal(await response.text(), "/stream");
 });
 
+test(
+  "a HEAD response has a null body and releases its connection",
+  // Under Node's 5 s keep-alive timeout, so only Core's side can close the connection in time.
+  { timeout: 2_000 },
+  async (t) => {
+    let released: Promise<unknown> | undefined;
+    publicSite(t, "head.public.test", (request, response) => {
+      response.shouldKeepAlive = true;
+      released = once(request.socket, "close");
+      response.writeHead(200, { "Content-Length": "5" });
+      response.end();
+    });
+    const head = await publicFetch("http://head.public.test/stream", { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.body, null);
+    await released;
+  },
+);
+
 test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
   for (const phase of ["manifest", "image"])
     for (const destination of [

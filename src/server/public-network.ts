@@ -111,10 +111,11 @@ export async function publicFetch(input: RequestInfo | URL, init?: RequestInit):
       body: body && Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
       signal: request.signal,
     });
+    const empty = method === "HEAD" || [204, 205, 304].includes(answer.statusCode);
+    // Dumping a body no caller sees frees its connection.
+    if (empty) void answer.body.dump();
     const response = new Response(
-      [204, 205, 304].includes(answer.statusCode)
-        ? null
-        : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
+      empty ? null : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
       {
         status: answer.statusCode,
         statusText: answer.statusText,
