@@ -77,5 +77,5 @@ export const runtime = ManagedRuntime.make(
     Spotify.layer,
     StreamingCommunity.layer,
     Twitch.layer,
-  ).pipe(Layer.provideMerge(requests), Layer.provide(network)),
+  ).pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
 );

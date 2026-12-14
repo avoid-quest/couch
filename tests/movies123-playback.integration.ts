@@ -64,6 +64,8 @@ for (const series of [false, true])
       request,
     );
     assert.equal(calls.length, 4);
+    // get() and getMedia() share one GET of the title page.
+    assert.equal(calls.filter((call) => call.url === calls[0]!.url).length, 1);
     assert.equal(
       calls[0]!.url,
       (series ? season : movie).replace("ww8.", "ww9."),

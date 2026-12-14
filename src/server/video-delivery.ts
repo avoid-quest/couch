@@ -4,7 +4,10 @@ import {
   SourceRequestConfig,
   type MediaDelivery,
 } from "@avoid.quest/sources";
-import { Effect } from "effect";
+import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
+import { AnimeUnity } from "@avoid.quest/sources/animeunity";
+import { Movies123 } from "@avoid.quest/sources/movies123";
+import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError } from "./media-errors";
 import { dedupeSubtitleTitles } from "./kit-video-media";
@@ -16,7 +19,7 @@ import {
 } from "./kit-video-transport";
 import { videoEffects, type VideoSite } from "./providers/video";
 import { ProviderError } from "./providers/http";
-import { catalogueFetch, animeTracker, reuseDocumentFetch, sourceItem } from "./providers/source";
+import { catalogueFetch, animeTracker, sourceItem, withPageCache } from "./providers/source";
 import { runtime } from "./runtime";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
@@ -131,8 +134,8 @@ export function videoResolver(site: VideoSite) {
     const isHlsManifestUrl = (parsed: URL) =>
       parsed.pathname.endsWith(".m3u8") ||
       (site === "animeunity" && /^\/playlist\/[1-9]\d*$/.test(parsed.pathname));
-    const pageFetch = reuseDocumentFetch(
-      async (input, init) => {
+    const pageFetch = Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
         const method = (
           init?.method ?? (input instanceof Request ? input.method : "GET")
@@ -166,18 +169,23 @@ export function videoResolver(site: VideoSite) {
         }
         return response;
       },
-      (parsed) => parsed.pathname === page.pathname,
-      site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : undefined,
+      { preconnect: () => {} },
     );
     const [valueItem, media] = await runtime
       .runPromise(
         videoEffects(site, page.href, subtitleLanguage).pipe(
-          Effect.provideService(FetchHttpClient.Fetch, pageFetch),
+          withPageCache,
           Effect.updateService(SourceRequestConfig, (config) => ({
             ...config,
             ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
             maxRedirects: 0,
           })),
+          // Its own sessions (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434):
+          // the page read serves get() and getMedia() and no other call, so every request passes the policy.
+          Effect.provide(
+            Layer.fresh(Layer.mergeAll(AnimeUnity.layer, AnimeSaturn.layer, Movies123.layer)),
+          ),
+          Effect.provideService(FetchHttpClient.Fetch, pageFetch),
         ),
         { signal: cancellation },
       )

@@ -448,6 +448,8 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
   assert.deepEqual(media.subtitles, []);
   assert.ok(calls.some((call) => call.url === embed));
   assert.ok(!calls.some((call) => call.url.endsWith("/preview.vtt")));
+  // get() and getMedia() share one GET of the episode page.
+  assert.equal(calls.filter((call) => call.url.startsWith(`${transport}/anime/`)).length, 1);
 });
 
 test("playback follows the Vixcloud domain published by AnimeUnity and pins the playlist to it", async () => {

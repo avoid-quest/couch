@@ -40,8 +40,10 @@ describe("StreamingCommunity playback and inspect", () => {
   const vixHtml = `<script>window.masterPlaylist = { params: { 'token': '${VIX_TOKEN}', 'expires': '${VIX_EXPIRES}' }, url: 'https://vixcloud.cc/playlist/803748' }; window.canPlayFHD = true; window.thumbnailsUrl = '${VIX_THUMB_VTT}';</script>`;
 
   test("resolves watch URL and strips cross-origin VTT Referer", async () => {
+    const seen: string[] = [];
     const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      seen.push(url);
       const referer = new Headers(init?.headers).get("referer");
       if (url === watchPage) return new Response(watchHtml);
       if (url === iframePage) return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
@@ -62,6 +64,8 @@ describe("StreamingCommunity playback and inspect", () => {
       fetch: fetchImpl,
     });
     expect(media!.source).toBe(masterUrl);
+    // get() and getMedia() share one GET of the watch page.
+    expect(seen.filter((url) => url === watchPage)).toHaveLength(1);
     expect(media!.hls).toBe(true);
     expect(media!.hlsMaxHeight).toBe(480);
     expect(media!.videoQualities).toEqual({

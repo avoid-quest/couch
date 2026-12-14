@@ -4,13 +4,7 @@ import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/provid
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import {
-  catalogueTransport,
-  label,
-  ProviderError,
-  providerItemId,
-  readProviderBytes,
-} from "./http";
+import { catalogueTransport, label, ProviderError, providerItemId } from "./http";
 
 export const animeTracker = "https://domains-tracker.server66.workers.dev/get";
 // Only a public GET may follow a provider domain move. Keep the requested
@@ -56,82 +50,6 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
     url.pathname = original.pathname;
     url.search = original.search;
   }
-}
-
-// Reuse one bounded GET within a single resolution when two sequential Kit operations read the same page.
-export function reuseDocumentFetch(
-  upstream: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
-  match: (url: URL) => boolean,
-  options?: { maxBytes?: number; normalizeUrl?: (url: URL) => URL },
-): typeof fetch {
-  const maxBytes = options?.maxBytes ?? 4 * 1024 * 1024;
-  const normalizeUrl = options?.normalizeUrl;
-  type Entry = {
-    status: number;
-    statusText: string;
-    headers: [string, string][];
-    body: Uint8Array<ArrayBuffer> | null;
-    url: string;
-  };
-  let cached: { key: string; promise: Promise<Entry> } | undefined;
-  const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-    callerSignal?.throwIfAborted();
-    const method = (
-      init?.method ?? (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    const raw = new URL(input instanceof Request ? input.url : String(input));
-    const parsed = normalizeUrl ? normalizeUrl(raw) : raw;
-    if (method !== "GET" || !match(parsed)) return upstream(input, init);
-    const key = parsed.href;
-    if (cached?.key !== key) {
-      const promise = upstream(input, init).then(async (response): Promise<Entry> => {
-        const headers = [...response.headers.entries()].filter(
-          ([name]) => name !== "content-encoding" && name !== "content-length",
-        );
-        const url = response.url || key;
-        if (!response.ok || !response.body) {
-          if (!response.ok && cached?.promise === promise) cached = undefined;
-          await response.body?.cancel().catch(() => {});
-          return {
-            status: response.status,
-            statusText: response.statusText,
-            headers,
-            body: null,
-            url,
-          };
-        }
-        const signal = callerSignal ?? AbortSignal.timeout(12_000);
-        const body = await readProviderBytes(
-          response,
-          maxBytes,
-          signal,
-          new ProviderError("The provider returned too much data."),
-        );
-        return {
-          status: response.status,
-          statusText: response.statusText,
-          headers,
-          body,
-          url,
-        };
-      });
-      promise.catch(() => {
-        if (cached?.promise === promise) cached = undefined;
-      });
-      cached = { key, promise };
-    }
-    const entry = await cached.promise;
-    callerSignal?.throwIfAborted();
-    const response = new Response(entry.body, {
-      status: entry.status,
-      statusText: entry.statusText,
-      headers: entry.headers,
-    });
-    Object.defineProperty(response, "url", { value: entry.url });
-    return response;
-  };
-  return Object.assign(fetcher, { preconnect: () => {} });
 }
 
 // Paging through a list reads its pages again: they come from the source's cache for 30 s.
