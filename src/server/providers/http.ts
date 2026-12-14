@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
@@ -61,8 +60,13 @@ export const withDeadline = (signal: AbortSignal | undefined, ms: number) =>
  * `Retry-After: 1` from refetching a guide on every look; 15 min is how long a guide that loaded is kept.
  */
 export function retryAfter(header: string | null, now: number): number | undefined {
-  const delay = parseRetryAfterMs(header, now);
-  return delay === undefined ? undefined : Math.max(30_000, Math.min(15 * 60_000, delay));
+  const delay =
+    header && /^\d+$/.test(header)
+      ? Number(header) * 1000
+      : header
+        ? Date.parse(header) - now
+        : NaN;
+  return Number.isFinite(delay) ? Math.max(30_000, Math.min(15 * 60_000, delay)) : undefined;
 }
 
 export async function readProviderBytes(
