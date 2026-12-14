@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -166,7 +166,7 @@ export function createForLater({
             )
               throw new ControllerError("Choose an item to save.");
             entry = {
-              id: randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               title: reference.title.trim().slice(0, 300),
               source: `web:${reference.url}`,
               ...(reference.thumbnail ? { thumbnail: reference.thumbnail } : {}),
@@ -184,7 +184,7 @@ export function createForLater({
             )
               throw new ControllerError("Choose a queue item to save.");
             const found = await lookup(reference as Extract<ForLaterReference, { kind: "queue" }>);
-            entry = capturePlaylistEntries([{ ...found, id: randomUUID() }])[0]!;
+            entry = capturePlaylistEntries([{ ...found, id: SecureRandom.uuidV4Unsafe() }])[0]!;
           }
           authorize();
           const result = db.transaction(() => {
@@ -283,7 +283,7 @@ export function createForLater({
           get(id); // Another controller may have removed it while the source was checked.
           // Reserved only now, so a source that fails moves no output.
           enqueue(
-            { ...entry, id: randomUUID() },
+            { ...entry, id: SecureRandom.uuidV4Unsafe() },
             mode === "play" ? reservePlay(playedBy) : undefined,
             authorize,
             playedBy,
@@ -300,7 +300,7 @@ export function createForLater({
             )
             .get(id);
           if (!row) return null;
-          const token = randomUUID();
+          const token = SecureRandom.uuidV4Unsafe();
           db.query("DELETE FROM for_later WHERE id = ?").run(id);
           db.query("INSERT INTO for_later_undo VALUES (?, ?, ?)").run(
             token,

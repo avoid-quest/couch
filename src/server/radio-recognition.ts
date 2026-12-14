@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { spawn } from "node:child_process";
 import type { RadioRecognitionEntry } from "../shared/radio-recognition";
 import type { PlaybackActor } from "../shared/protocol";
@@ -257,7 +257,7 @@ export function createRadioRecognition({
         signal.throwIfAborted();
         authorize();
         const entry: RadioRecognitionEntry = {
-          id: randomUUID(),
+          id: SecureRandom.uuidV4Unsafe(),
           track,
           sampledAt,
           station: { id, name: title },

@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
 import type { PlaybackActor } from "../shared/protocol";
 import { Database } from "./sqlite";
@@ -444,7 +444,7 @@ export function createGuide({
           if (sources().length >= guideLimits.sources)
             throw new GuideError("Keep at most eight guide sources.", 409);
           const source = {
-            id: randomUUID(),
+            id: SecureRandom.uuidV4Unsafe(),
             name: guideText(value.name, 100),
             playlistUrl: guideUrl(value.playlistUrl),
             guideUrl:

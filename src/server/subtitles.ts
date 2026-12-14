@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { extname } from "node:path";
 import type { ExternalSubtitle, PlayerState } from "../shared/protocol";
 import { ControllerError } from "./devices";
@@ -102,7 +103,7 @@ export function createSubtitles(
             { error: "The playing item changed. Choose a subtitle for the current item." },
             409,
           );
-        const path = `/api/subtitles/${randomUUID()}.vtt`;
+        const path = `/api/subtitles/${SecureRandom.uuidV4Unsafe()}.vtt`;
         files.set(path, { playbackId, text: webVtt(content, extension !== ".vtt") });
         attach(playbackId, { source: path, title: name });
         return json({ ok: true });

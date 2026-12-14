@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import type { BluetoothAction, BluetoothOperation, BluetoothState } from "../shared/bluetooth";
@@ -124,7 +124,7 @@ export function linuxBluetooth() {
       } else if (action.op !== "read") {
         if (operation?.status === "running")
           throw new Error("Stop the current Bluetooth operation first.");
-        const id = action.token ?? randomUUID();
+        const id = action.token ?? SecureRandom.uuidV4Unsafe();
         const controller = new AbortController();
         owner = action.owner;
         abort = controller;

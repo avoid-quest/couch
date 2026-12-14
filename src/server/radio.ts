@@ -1,6 +1,6 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomInt } from "node:crypto";
-import { Predicate } from "effect";
+import { Predicate, Random } from "effect";
+import { runtime } from "./runtime";
 import { Database } from "./sqlite";
 import { Resolver } from "node:dns/promises";
 import { mkdirSync } from "node:fs";
@@ -135,11 +135,7 @@ async function discoverServers() {
       (record) =>
         `https://${record.name.replace(/\.$/, "")}${record.port === 443 ? "" : `:${record.port}`}`,
     );
-  for (let index = servers.length - 1; index > 0; index--) {
-    const other = randomInt(index + 1);
-    [servers[index], servers[other]] = [servers[other]!, servers[index]!];
-  }
-  return [...new Set(servers)];
+  return [...new Set(await runtime.runPromise(Random.shuffle(servers)))];
 }
 
 export function createRadio({

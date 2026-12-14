@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "../shared/random-uuid";
+import { SecureRandom } from "effect/crypto";
 import { providerForUrl, providerMediaPage, providerNames } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
 import type { HistoryItem, HistorySelection, WatchingProfile } from "../shared/viewing";
@@ -119,7 +119,7 @@ export function createCatalog({ radio, viewing }: Services) {
     }
   >();
   const rememberProgress = (rows: ProgressRows, expected: ProgressRows = []) => {
-    const undoToken = randomUUID();
+    const undoToken = SecureRandom.uuidV4Unsafe();
     const expiresAt = Date.now() + 6_000;
     const timer = setTimeout(() => progressUndo.delete(undoToken), 6_000);
     timer.unref?.();

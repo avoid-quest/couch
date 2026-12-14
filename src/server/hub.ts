@@ -25,7 +25,8 @@ import {
   type Upgrade,
 } from "./http";
 import { createFrontend } from "./frontend";
-import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { hostname as machineName, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { isIP } from "node:net";
@@ -201,7 +202,7 @@ type SocketData = {
 };
 const providerListEntries = (page: ProviderPage, quality?: VideoQuality): QueueEntry[] =>
   page.items.map((item) => ({
-    id: randomUUID(),
+    id: SecureRandom.uuidV4Unsafe(),
     title: item.title,
     source: `web:${item.url}`,
     ...providerMetadata(item),
@@ -687,7 +688,7 @@ export async function createHub(options: HubOptions) {
           playback.session.command({
             type: "enqueue",
             entry: {
-              id: randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               title: source.name,
               source: `live:${id}`,
               endless: true,
@@ -2292,7 +2293,7 @@ export async function createHub(options: HubOptions) {
     if (playback.groupPreparation) playback.groupPreparation.transport.paused = true;
     playback.session.wait(`${nameOf(deviceId)} is offline.`);
   };
-  const createPlayback = (id: string = randomUUID()) => {
+  const createPlayback = (id: string = SecureRandom.uuidV4Unsafe()) => {
     const saved = store.playback(id);
     const playback = {
       id,
@@ -3743,7 +3744,7 @@ export async function createHub(options: HubOptions) {
           {
             type: "enqueue",
             entry: {
-              id: randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               title: channel.name,
               source: `iptv:${channel.id}`,
               endless: true,
@@ -4003,7 +4004,7 @@ export async function createHub(options: HubOptions) {
       case "enqueueProvider":
         prepare =
           action.shape === "atom"
-            ? () => web({ ...action, entryId: randomUUID() })
+            ? () => web({ ...action, entryId: SecureRandom.uuidV4Unsafe() })
             : () => list(action.provider, action.url, action.quality, action.playNow);
         break;
       case "enqueueRadio":
@@ -4152,7 +4153,10 @@ export async function createHub(options: HubOptions) {
         }
       } else {
         if (intent !== undefined) {
-          const entries = prepared.entries.map((entry) => ({ ...entry, id: randomUUID() }));
+          const entries = prepared.entries.map((entry) => ({
+            ...entry,
+            id: SecureRandom.uuidV4Unsafe(),
+          }));
           session.playNewEntries(entries.slice(0, 1), {
             intent,
             fromStart: true,
@@ -5558,7 +5562,7 @@ export async function createHub(options: HubOptions) {
                   {
                     type: "enqueue",
                     entry: {
-                      id: randomUUID(),
+                      id: SecureRandom.uuidV4Unsafe(),
                       title: source.name,
                       source: `live:${source.id}`,
                       endless: true,

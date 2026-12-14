@@ -1,4 +1,4 @@
-import { randomUUID } from "../shared/random-uuid";
+import { SecureRandom } from "effect/crypto";
 import { isTvPresentation } from "./session/presentation";
 import { flushSync } from "react-dom";
 import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
@@ -40,7 +40,7 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
     else if (focused?.element !== input.element || focused.field.kind !== input.kind)
       focused = {
         element: input.element,
-        field: { kind: input.kind, token: randomUUID(), value: input.element.value },
+        field: { kind: input.kind, token: SecureRandom.uuidV4Unsafe(), value: input.element.value },
       };
     else focused.field = { ...focused.field, value: input.element.value };
     const field = focused?.field ?? null,

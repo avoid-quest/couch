@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
@@ -329,7 +329,7 @@ export function createPlaylists({
               throw new PlaylistError("You can save up to 100 playlists.");
             uniqueName(name);
             const saved: Row = {
-              id: randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               name,
               revision: 1,
               updatedAt: Date.now(),
@@ -418,7 +418,7 @@ export function createPlaylists({
           requireRevision(row, input.revision);
           if (request.method === "DELETE") {
             fields(input, ["revision"]);
-            const token = randomUUID();
+            const token = SecureRandom.uuidV4Unsafe();
             db.query("DELETE FROM saved_playlist_undo WHERE expiresAt <= ?").run(Date.now());
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
             db.query("INSERT INTO saved_playlist_undo VALUES (?, ?, ?)").run(

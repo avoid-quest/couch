@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants } from "node:fs";
@@ -165,7 +165,7 @@ export function createAirPlay(options: {
     options.changed();
   };
   const begin = (first: RtpPacket) => {
-    const id = randomUUID(),
+    const id = SecureRandom.uuidV4Unsafe(),
       ingress = createAudioIngress();
     ingress.place(first);
     const timed = ingress.timed();

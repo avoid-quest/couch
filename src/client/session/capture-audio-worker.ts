@@ -1,6 +1,6 @@
 // Upload clock exchange and sample serialization run off the UI thread.
 // AudioData carries an explicit source-realm performance.timeOrigin across this seam.
-import { randomUUID } from "../../shared/random-uuid";
+import { SecureRandom } from "effect/crypto";
 type Frame = {
   timestamp: number;
   sampleRate: number;
@@ -121,7 +121,9 @@ self.onmessage = async (event) => {
         best = { rttUs, offsetUs: Math.round(sample.serverUs - (now + clientUs) / 2) };
     }
     if (best.rttUs > 100_000) throw new Error("The capture connection is too slow to synchronize.");
-    connection.send(JSON.stringify({ type: "start", generation: randomUUID(), ...best }));
+    connection.send(
+      JSON.stringify({ type: "start", generation: SecureRandom.uuidV4Unsafe(), ...best }),
+    );
     connection.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
