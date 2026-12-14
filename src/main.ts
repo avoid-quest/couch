@@ -1,4 +1,5 @@
-// @effect-diagnostics cryptoRandomUUID:off globalConsole:off nodeBuiltinImport:off -- Core's Node entrypoint, which starts the hub and handles process signals.
+// @effect-diagnostics globalConsole:off nodeBuiltinImport:off -- Core's Node entrypoint, which starts the hub and handles process signals. It prints --version, --helpers and the pairing lines before any Effect runtime starts; operators and scripts/live-dev.sh read them as console prints them.
+import { randomUUID } from "node:crypto";
 import { setCoreReporting } from "./server/sentry";
 import { logger } from "@sentry/node";
 import { linuxBluetooth } from "./server/bluetooth-linux";
@@ -93,7 +94,7 @@ const hub = await createHub({
     ),
   airplayExecutable:
     process.env.COUCH_AIRPLAY_PATH ?? join(import.meta.dirname, "airplay", "uxplay"),
-  hostToken: process.env.COUCH_HOST_TOKEN ?? crypto.randomUUID(),
+  hostToken: process.env.COUCH_HOST_TOKEN ?? randomUUID(),
   advertisedUrls: process.env.COUCH_ADVERTISE_URLS?.split(",")
     .map((value) => value.trim())
     .filter(Boolean),

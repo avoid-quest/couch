@@ -1,4 +1,4 @@
-// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
+import { randomUUID } from "../../shared/random-uuid";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
@@ -40,7 +40,7 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
   const hide = useCallback(
     async (item: HiddenCandidate) => {
       const pending: HiddenRule = {
-        id: `pending-${crypto.randomUUID()}`,
+        id: `pending-${randomUUID()}`,
         kind: "item",
         value: hiddenItemKey(item),
         label: item.title,

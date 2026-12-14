@@ -1,4 +1,5 @@
-// @effect-diagnostics cryptoRandomUUID:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { randomUUID } from "node:crypto";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -68,7 +69,7 @@ export function createHidden({
                 `Couch can hide ${limit} things. Remove one before hiding more.`,
               );
             const added: HiddenRule = {
-              id: crypto.randomUUID(),
+              id: randomUUID(),
               kind,
               value,
               label,

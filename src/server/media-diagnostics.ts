@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its media lines print from Core's Node request and resolver callbacks; couch.log keeps Core's stdout as printed (app/main.ts).
 import { Predicate } from "effect";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";

@@ -1,4 +1,5 @@
-// @effect-diagnostics cryptoRandomUUID:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { randomUUID } from "../shared/random-uuid";
 import {
   isUpdateState,
   validateUpdateAction,
@@ -27,7 +28,7 @@ export function createNativeUpdates(send?: (requestId: string, action: UpdateAct
       if (!send)
         return Promise.reject(new Error("Updates are available in the installed Couch app."));
       return new Promise((resolve, reject) => {
-        const id = crypto.randomUUID();
+        const id = randomUUID();
         const timer = setTimeout(() => {
           pending.delete(id);
           reject(new Error("Couch's updater didn't respond. Try again."));

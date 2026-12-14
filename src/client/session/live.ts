@@ -1,4 +1,4 @@
-// @effect-diagnostics cryptoRandomUUID:off -- Browser code outside the Effect runtime.
+import { randomUUID } from "../../shared/random-uuid";
 import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 import { readCaptureRatePreference, readNativeInputBufferPreference } from "../audio-settings";
 import {
@@ -693,7 +693,7 @@ export function createLiveSession(options: {
         selection.intent === "live" && selection.kind === "microphone"
           ? captureSampleRate(readCaptureRatePreference())
           : undefined;
-      const sourceId = crypto.randomUUID();
+      const sourceId = randomUUID();
       const nativeAudioId =
         selection.intent === "live" && selection.kind === "microphone" && couchApp?.liveAudio
           ? sourceId

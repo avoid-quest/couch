@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime. Its one line prints from the origin check's promise; couch.log keeps Core's stderr as printed (app/main.ts).
 import { Predicate } from "effect";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import type { Collection, Media, SourceItem } from "@avoid.quest/sources";

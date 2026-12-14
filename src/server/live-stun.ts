@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalConsole:off -- Core module in plain Node code: its one line prints from the STUN socket's Node error callback, outside an Effect runtime; couch.log keeps Core's stderr as printed (app/main.ts).
 import { createSocket } from "node:dgram";
 import { crc32 } from "node:zlib";
 import type { LanNetwork } from "./lan-listener";

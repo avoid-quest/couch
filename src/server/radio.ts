@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalRandom:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
 import { Database } from "./sqlite";
 import { Resolver } from "node:dns/promises";
@@ -134,8 +134,9 @@ async function discoverServers() {
       (record) =>
         `https://${record.name.replace(/\.$/, "")}${record.port === 443 ? "" : `:${record.port}`}`,
     );
+  const draws = crypto.getRandomValues(new Uint32Array(servers.length));
   for (let index = servers.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
+    const other = draws[index]! % (index + 1);
     [servers[index], servers[other]] = [servers[other]!, servers[index]!];
   }
   return [...new Set(servers)];

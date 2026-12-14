@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime. Its player error lines print from player and worker callbacks; couch.log keeps Core's stdout as printed (app/main.ts).
 import { mediaAddress } from "./media-diagnostics";
 import { reportPlaybackFailure } from "./sentry";
 

@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { isPublicHost } from "@avoid.quest/sources/node";
+import { isPublicHost } from "@avoid.quest/sources";
 import dns, { type LookupAddress, type LookupOptions } from "node:dns";
 import http from "node:http";
 import https from "node:https";

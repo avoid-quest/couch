@@ -1,4 +1,5 @@
-// @effect-diagnostics cryptoRandomUUID:off globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { randomUUID } from "../shared/random-uuid";
 import { isInterfaceSize, type TvAppearance } from "../shared/appearance";
 import type { DeviceIdentity } from "../shared/devices";
 import { ControllerError, settingField } from "./devices";
@@ -70,7 +71,7 @@ export function createAppearance(store: Store, publish: (appearance: TvAppearanc
             cancel();
           } else {
             clearTimeout(timer);
-            preview = { size: value, id: crypto.randomUUID(), expiresAt: Date.now() + 20_000 };
+            preview = { size: value, id: randomUUID(), expiresAt: Date.now() + 20_000 };
             timer = setTimeout(cancel, 20_000);
             publish(state());
           }

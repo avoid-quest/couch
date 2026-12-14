@@ -1,4 +1,5 @@
-// @effect-diagnostics cryptoRandomUUID:off globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { randomUUID } from "../shared/random-uuid";
 import type { DeviceIdentity } from "../shared/devices";
 import type { SoundState, SoundTest } from "../shared/sound";
 import { ControllerError, settingField } from "./devices";
@@ -112,7 +113,7 @@ export function createSound(options: Options) {
               409,
             );
           const child = backend.start(sink.id);
-          const id = crypto.randomUUID();
+          const id = randomUUID();
           test = {
             id,
             output: sink.id,
