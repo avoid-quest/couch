@@ -16,15 +16,8 @@ import {
   target,
   type Target,
 } from "./bandcamp";
-import {
-  catalogueTransport,
-  label,
-  ProviderError,
-  providerItemId,
-  withDeadline,
-  withProviderItem,
-} from "./http";
-import { providerFailure, reuseDocumentFetch } from "./source";
+import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
+import { catalogueFetch, providerFailure, reuseDocumentFetch } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
 /** A release on a fan's list, with how many tracks Bandcamp says it streams. */
@@ -121,10 +114,7 @@ const lane = lanes(albumLanes);
 
 async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   // The fan's page answers both reads.
-  const pageFetch = reuseDocumentFetch(
-    (input, init) => catalogueTransport.fetch(input, init),
-    (url) => url.href === fan.url,
-  );
+  const pageFetch = reuseDocumentFetch(catalogueFetch, (url) => url.href === fan.url);
   const read = Effect.gen(function* () {
     const bandcamp = yield* Bandcamp.Bandcamp;
     const info = yield* bandcamp.get(fan.url);

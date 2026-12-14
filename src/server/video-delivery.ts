@@ -15,8 +15,8 @@ import {
   RESOLVE_TIMEOUT_MS,
 } from "./kit-video-transport";
 import { videoEffects, type VideoSite } from "./providers/video";
-import { catalogueTransport, ProviderError } from "./providers/http";
-import { animeTracker, reuseDocumentFetch, sourceItem } from "./providers/source";
+import { ProviderError } from "./providers/http";
+import { catalogueFetch, animeTracker, reuseDocumentFetch, sourceItem } from "./providers/source";
 import { runtime } from "./runtime";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
@@ -153,7 +153,7 @@ export function videoResolver(site: VideoSite) {
         if (lookup && !playerAvailable)
           throw new SchemaDrift({ source: site, message: "Invalid player response." });
         if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
-        const response = await catalogueTransport.fetch(input, init);
+        const response = await catalogueFetch(input, init);
         if (lookup) playerAvailable = response.status === 404 || response.status === 410;
         if (method === "GET" && response.ok && isHlsManifestUrl(parsed)) {
           const captured = await captureBoundedManifest(
