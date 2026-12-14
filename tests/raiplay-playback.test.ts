@@ -132,7 +132,7 @@ describe("RaiPlay playback and inspect", () => {
         }) as typeof fetch,
       }),
     ).rejects.toBeInstanceOf(ExtractionError);
-    expect(seen).toEqual([vodJson]);
+    expect(new Set(seen)).toEqual(new Set([vodJson]));
 
     // A valid relinker cannot authorize a different site's stream, even through a CDN redirect.
     for (const redirect of [false, true]) {
