@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -279,7 +280,7 @@ export function createSoundRouting(options: Options) {
       });
     },
     async profile(value: unknown, authorize: () => void) {
-      if (!value || typeof value !== "object" || !("card" in value) || !("profile" in value))
+      if (!Predicate.isObjectOrArray(value) || !("card" in value) || !("profile" in value))
         throw new ControllerError("Choose an available audio output profile.", 400);
       await mutate(async () => {
         const inventory = await backend.inventory();

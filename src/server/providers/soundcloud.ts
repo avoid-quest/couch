@@ -9,7 +9,7 @@ import {
   type ProviderPage,
 } from "../../shared/providers";
 import { runtime } from "../runtime";
-import { label, ProviderError, withProviderItem } from "./http";
+import { label, ProviderError, withDeadline, withProviderItem } from "./http";
 import { providerFailure, sourceItem, withPageCache } from "./source";
 
 const pageSize = 24;
@@ -276,7 +276,7 @@ export async function loadSoundCloudList(url: string, signal?: AbortSignal): Pro
   const list = soundCloudListUrl(url);
   if (!list)
     throw new ProviderError("Choose a SoundCloud set or profile link to queue its tracks.", 400);
-  const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(listTime)]);
+  const deadline = withDeadline(signal, listTime);
   const read = Effect.gen(function* () {
     const soundcloud = yield* SoundCloud.SoundCloud;
     const entity = yield* soundcloud.get(list, { includeItems: false });

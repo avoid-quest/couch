@@ -2,7 +2,7 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
 import { Innertube, Log } from "youtubei.js";
-import { catalogueTransport } from "./http";
+import { catalogueTransport, withDeadline } from "./http";
 import { runtime } from "../runtime";
 import { providerFailure, sourceItem } from "./source";
 import {
@@ -149,7 +149,7 @@ async function read(
   limit: number,
   signal?: AbortSignal,
 ): Promise<DirectPage> {
-  const cancellation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
+  const cancellation = withDeadline(signal, 30_000);
   const client = await youtubeClient(cancellation);
   const input = source.kind === "search" ? { query: source.query } : source.url;
   return runtime

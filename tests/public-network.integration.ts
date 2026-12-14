@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import dns from "node:dns";
 import http from "node:http";
-import https from "node:https";
+import net, { type LookupFunction } from "node:net";
+import tls from "node:tls";
 import { once } from "node:events";
-import { PassThrough, Readable } from "node:stream";
+import { Readable } from "node:stream";
 import {
-  connectPublic,
-  isPublicAddress,
   lookupPublic,
   publicFetch,
   publicLookup,
@@ -19,54 +18,9 @@ import { createPreviewResolver, vttPreview } from "../src/server/preview-manifes
 import { createPreviewImages, playbackPreviewResponse } from "../src/server/playback-preview";
 import { hlsPreview } from "../src/server/hls-preview";
 import type { AddressInfo } from "node:net";
-
-test("only public IPv4 and global IPv6 addresses pass", () => {
-  for (const address of [
-    "8.8.8.8",
-    "1.1.1.1",
-    "93.184.216.34",
-    "2001:4860:4860::8888",
-    "2606:4700:4700::1111",
-  ])
-    assert.equal(isPublicAddress(address), true, address);
-  for (const address of [
-    "",
-    "example.com",
-    "0.0.0.0",
-    "10.1.2.3",
-    "100.64.0.1",
-    "127.0.0.1",
-    "169.254.169.254",
-    "172.16.0.1",
-    "192.0.0.1",
-    "192.0.2.1",
-    "192.88.99.1",
-    "192.168.1.1",
-    "198.18.0.1",
-    "198.51.100.1",
-    "203.0.113.1",
-    "224.0.0.1",
-    "240.0.0.1",
-    "255.255.255.255",
-    "::",
-    "::1",
-    "::ffff:127.0.0.1",
-    "::ffff:7f00:1",
-    "::ffff:8.8.8.8",
-    "64:ff9b::a00:1",
-    "64:ff9b:1::1",
-    "100::1",
-    "2001::1",
-    "2001:db8::1",
-    "2002:7f00:1::",
-    "3fff::1",
-    "fc00::1",
-    "fe80::1",
-    "ff02::1",
-    "2606:4700::1%lo",
-  ])
-    assert.equal(isPublicAddress(address), false, address);
-});
+import { isSourceError } from "@avoid.quest/sources";
+import { createRadio, RadioError } from "../src/server/radio";
+import { publicSite } from "./public-site.fixture";
 
 test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
@@ -74,19 +28,11 @@ test("lookup returns the exact checked answers and rejects mixed or empty DNS re
     { address: "2606:4700:4700::1111", family: 6 },
   ];
   let calls = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => {
-      calls++;
-      assert.equal(options.all, true);
-      callback(null, answers);
-    },
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, options: dns.LookupOptions) => {
+    calls++;
+    assert.equal(options.all, true);
+    return answers;
+  });
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
   const all = await new Promise((resolve, reject) =>
@@ -123,18 +69,10 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   );
   const port = (server.address() as AddressInfo).port;
   let lookups = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => {
-      lookups++;
-      callback(null, [{ address: "127.0.0.1", family: 4 }]);
-    },
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => {
+    lookups++;
+    return [{ address: "127.0.0.1", family: 4 }];
+  });
   for (const host of [
     "127.0.0.1",
     "127.1",
@@ -147,10 +85,60 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   ])
     await assert.rejects(() => publicFetch(`http://${host}:${port}/`), PublicNetworkError);
   assert.equal(lookups, 1);
-  assert.throws(() => connectPublic("127.0.0.1", port), PublicNetworkError);
-  const socket = connectPublic("private.test", port);
-  await assert.rejects(() => once(socket, "connect"), PublicNetworkError);
   assert.equal(hits, 0);
+});
+
+test("Kit's sources leave Core's runtime through Kit's pinned client, which never reaches a private target", async (t) => {
+  let hits = 0;
+  const server = http.createServer((_request, response) => {
+    hits++;
+    response.end("[]");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(
+    () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+  );
+  const port = (server.address() as AddressInfo).port;
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
+  for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "private.test"]) {
+    const radio = createRadio({ databasePath: ":memory:", servers: [`http://${host}:${port}`] });
+    t.after(() => radio.close());
+    await assert.rejects(
+      radio.search({ q: "jazz" }),
+      (error: unknown) =>
+        error instanceof RadioError &&
+        isSourceError(error.cause) &&
+        /non-public/i.test(String(error.cause.details)),
+    );
+  }
+  assert.equal(hits, 0);
+});
+
+test("Kit's sources send no trace headers to a third party through Core's runtime", async (t) => {
+  const received: http.IncomingHttpHeaders[] = [];
+  publicSite(t, "directory.public.test", (request, response) => {
+    received.push(request.headers);
+    response.end("[]");
+  });
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  // Kit's pinned client, then a fetch the radio's caller brings.
+  for (const fetch of [undefined, publicFetch]) {
+    const radio = createRadio({
+      databasePath: ":memory:",
+      servers: ["http://directory.public.test"],
+      ...(fetch ? { fetch } : {}),
+    });
+    t.after(() => radio.close());
+    await radio.search({ q: "jazz" });
+  }
+  assert.equal(received.length, 2);
+  for (const headers of received)
+    for (const name of ["b3", "traceparent", "tracestate"])
+      assert.equal(headers[name], undefined, name);
 });
 
 test("public HLS relay rejects signed private variants, keys and segments before sentinel contact", async (t) => {
@@ -262,73 +250,70 @@ type Spec = {
 };
 type Call = {
   url: URL;
-  options: http.RequestOptions;
+  options: { method: string; headers: http.IncomingHttpHeaders; lookup: unknown };
   upload: string;
-  response?: http.IncomingMessage;
+  response?: http.ServerResponse;
 };
 
 // Exercise socket lookup and HTTP streaming without allowing private test peers
-// through the production guard. Only the HTTP transport is replaced here.
+// through the production guard: every connection undici opens resolves through
+// the production lookup, then reaches this local site instead of the address.
 function transport(t: TestContext, route: (call: Call) => Spec) {
   const calls: Call[] = [];
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => callback(null, [{ address: "93.184.216.34", family: 4 }]),
-  );
-  const request = (
-    url: URL,
-    options: http.RequestOptions,
-    callback: (response: http.IncomingMessage) => void,
-  ) => {
-    const call: Call = { url, options, upload: "" };
+  const protocols = new Map<number, string>();
+  let lookup: unknown;
+  const server = http.createServer((request, response) => {
+    const protocol = protocols.get(request.socket.remotePort!) ?? "http:";
+    const call: Call = {
+      url: new URL(`${protocol}//${request.headers.host}${request.url}`),
+      options: { method: request.method!, headers: request.headers, lookup },
+      upload: "",
+    };
     calls.push(call);
-    const stream = new PassThrough({ autoDestroy: false });
-    stream.on("data", (chunk) => {
+    request.on("data", (chunk) => {
       call.upload += chunk.toString();
     });
-    const abort = () => stream.destroy(Object.assign(new Error("Aborted"), { name: "AbortError" }));
-    options.signal?.addEventListener("abort", abort, { once: true });
-    stream.once("close", () => {
-      options.signal?.removeEventListener("abort", abort);
-      call.response?.destroy();
+    request.on("end", () => {
+      const spec = route(call);
+      call.response = response;
+      // Each test site answers once per connection, so no pooled socket outlives it.
+      response.shouldKeepAlive = false;
+      response.writeHead(spec.status ?? 200, "OK", spec.headers ?? {});
+      if (spec.body instanceof Readable) spec.body.pipe(response);
+      else response.end(spec.body ?? "");
     });
-    stream.once("finish", () =>
-      options.lookup!(url.hostname, { all: false }, (error, address) => {
-        if (error) {
-          stream.destroy(error);
-          return;
-        }
-        assert.equal(address, "93.184.216.34");
-        const spec = route(call);
-        const response = (
-          spec.body instanceof Readable
-            ? spec.body
-            : Readable.from([
-                typeof spec.body === "string"
-                  ? Buffer.from(spec.body)
-                  : (spec.body ?? Buffer.alloc(0)),
-              ])
-        ) as http.IncomingMessage;
-        Object.defineProperty(response, "socket", { value: { remoteAddress: "93.184.216.34" } });
-        response.statusCode = spec.status ?? 200;
-        response.statusMessage = "OK";
-        response.rawHeaders = Object.entries(spec.headers ?? {}).flat();
-        response.headers = Object.fromEntries(
-          Object.entries(spec.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
-        );
-        call.response = response;
-        callback(response);
+  });
+  server.listen(0, "127.0.0.1");
+  const listening = once(server, "listening");
+  t.after(
+    () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
       }),
-    );
-    return stream as unknown as http.ClientRequest;
+  );
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  const connect = (protocol: string) => (options: { host: string; lookup: LookupFunction }) => {
+    const socket = new net.Socket();
+    lookup = options.lookup;
+    // Node calls the lookup only for a name, never for an IP literal.
+    const resolve: LookupFunction = net.isIP(options.host)
+      ? (host, _options, callback) => callback(null, "93.184.216.34", net.isIP(host))
+      : options.lookup;
+    resolve(options.host, { all: false }, (error, address) => {
+      if (error) return void socket.destroy(error);
+      assert.equal(address, "93.184.216.34");
+      void listening.then(() =>
+        socket.connect((server.address() as AddressInfo).port, "127.0.0.1", () => {
+          protocols.set(socket.localPort!, protocol);
+          if (protocol === "https:") socket.emit("secureConnect");
+        }),
+      );
+    });
+    return socket;
   };
-  t.mock.method(http, "request", request);
-  t.mock.method(https, "request", request);
+  t.mock.method(net, "connect", connect("http:"));
+  t.mock.method(tls, "connect", connect("https:"));
   return calls;
 }
 
@@ -351,8 +336,50 @@ test("public fetch preserves the original URL host and streams its response", as
     "media.public.test:8443",
   );
   assert.equal(calls[0]?.options.lookup, publicLookup);
-  assert.notEqual(calls[0]?.options.agent, https.globalAgent);
 });
+
+test("public fetch reaches a public host on a port the Fetch spec calls bad", async (t) => {
+  publicSite(t, "radio.public.test", (request, response) => response.end(request.url));
+  const response = await publicFetch("http://radio.public.test:6666/stream");
+  assert.equal(response.status, 200);
+  assert.equal(response.url, "http://radio.public.test:6666/stream");
+  assert.equal(await response.text(), "/stream");
+});
+
+test(
+  "a HEAD response has a null body and releases its connection",
+  // Under Node's 5 s keep-alive timeout, so only Core's side can close the connection in time.
+  { timeout: 2_000 },
+  async (t) => {
+    let released: Promise<unknown> | undefined;
+    publicSite(t, "head.public.test", (request, response) => {
+      response.shouldKeepAlive = true;
+      released = once(request.socket, "close");
+      response.writeHead(200, { "Content-Length": "5" });
+      response.end();
+    });
+    const head = await publicFetch("http://head.public.test/stream", { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.body, null);
+    await released;
+  },
+);
+
+test(
+  "a status the Fetch API can't represent is refused and releases its connection",
+  // The site never ends its body, so only Core's side can close the connection.
+  { timeout: 2_000 },
+  async (t) => {
+    let released: Promise<unknown> | undefined;
+    publicSite(t, "odd.public.test", (request, response) => {
+      released = once(request.socket, "close");
+      response.writeHead(600, "Odd");
+      response.write("partial");
+    });
+    await assert.rejects(publicFetch("http://odd.public.test/stream"), RangeError);
+    await released;
+  },
+);
 
 test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
   for (const phase of ["manifest", "image"])
@@ -366,18 +393,9 @@ test("preview manifests and their image children retain DNS and redirect public-
           ? { body: "WEBVTT\n\n00:00.000 --> 00:01.000\nimage.jpg\n" }
           : { status: 302, headers: { Location: destination } },
       );
-      t.mock.method(
-        dns,
-        "lookup",
-        (
-          host: string,
-          _options: dns.LookupOptions,
-          callback: (error: null, rows: dns.LookupAddress[]) => void,
-        ) =>
-          callback(null, [
-            { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
-          ]),
-      );
+      t.mock.method(dns.promises, "lookup", async (host: string, _options: dns.LookupOptions) => [
+        { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
+      ]);
       const source = vttPreview("https://public.test/preview.vtt")!;
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`,
@@ -423,18 +441,9 @@ test("every HLS preview hop retains public DNS and redirect checks, without play
           };
         return { status: 302, headers: { Location: destination } };
       });
-      t.mock.method(
-        dns,
-        "lookup",
-        (
-          host: string,
-          _options: dns.LookupOptions,
-          callback: (error: null, rows: dns.LookupAddress[]) => void,
-        ) =>
-          callback(null, [
-            { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
-          ]),
-      );
+      t.mock.method(dns.promises, "lookup", async (host: string, _options: dns.LookupOptions) => [
+        { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
+      ]);
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`,
       );
@@ -464,7 +473,6 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
     const calls = transport(t, () => ({ status: 302, headers: { Location: destination } }));
     await assert.rejects(() => publicFetch("https://public.test/master.m3u8"));
     assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.response?.destroyed, true);
     t.mock.restoreAll();
   }
   const calls = transport(t, () => ({
@@ -472,19 +480,12 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
     headers: { Location: "https://rebound.test/child.m3u8" },
   }));
   let lookups = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => callback(null, [{ address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 }]),
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => [
+    { address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 },
+  ]);
   await assert.rejects(() => publicFetch("https://public.test/master.m3u8"), PublicNetworkError);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.equal(lookups, 2);
-  assert.equal(calls[1]?.response, undefined);
 });
 
 test("public redirects strip credentials, change POST to GET, and expose the final URL", async (t) => {
@@ -523,7 +524,9 @@ test("public redirects strip credentials, change POST to GET, and expose the fin
   assert.equal(headers["user-agent"], "Couch fixture");
   assert.equal(headers.range, "bytes=0-10");
   assert.equal(headers["content-type"], undefined);
-  assert.deepEqual(publicResponseContext(response), { ipFamily: 4, headers });
+  const sent = publicResponseContext(response)!.headers;
+  for (const [name, value] of Object.entries(sent)) assert.equal(headers[name], value, name);
+  assert.equal(sent.referer, "https://provider.test/");
   assert.equal(response.headers.has("connectionIpFamily"), false);
 });
 

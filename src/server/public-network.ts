@@ -1,11 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { isPublicHost } from "@avoid.quest/sources";
-import dns, { type LookupAddress, type LookupOptions } from "node:dns";
-import http from "node:http";
-import https from "node:https";
-import { connect, isIP, type LookupFunction, type Socket } from "node:net";
+import { isPublicHost, publicSocketLookup } from "@avoid.quest/sources/node";
+import type { LookupAddress } from "node:dns";
+import { isIP, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
-import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { Agent, interceptors, request as send } from "undici";
 
 export class PublicNetworkError extends TypeError {
   readonly code = "ERR_NON_PUBLIC_ADDRESS";
@@ -14,66 +12,38 @@ export class PublicNetworkError extends TypeError {
   }
 }
 
-// Kit's public unicast ranges (IANA special-purpose registries) decide which answers Couch connects to.
-export const isPublicAddress = (address: string) => isIP(address) !== 0 && isPublicHost(address);
-
-export async function lookupPublic(
-  hostname: string,
-  options: LookupOptions = {},
-): Promise<LookupAddress[]> {
-  const family = isIP(hostname);
-  const addresses = family
-    ? [{ address: hostname, family }]
-    : await new Promise<LookupAddress[]>((resolve, reject) => {
-        dns.lookup(hostname, { ...options, all: true }, (error, addresses) =>
-          error ? reject(error) : resolve(addresses),
-        );
-      });
-  if (
-    !addresses.length ||
-    addresses.some((row) => isIP(row.address) !== row.family || !isPublicAddress(row.address))
-  )
-    throw new PublicNetworkError();
-  return addresses;
-}
-
-// Node calls this at socket creation. It connects to these exact checked answers;
-// there is no separate preflight lookup that can race a later DNS resolution.
-export const publicLookup: LookupFunction = (hostname, options, callback) => {
-  void lookupPublic(hostname, options).then(
-    (addresses) =>
-      callback(
-        null,
-        options.all ? addresses : addresses[0]!.address,
-        options.all ? undefined : addresses[0]!.family,
-      ),
-    (error) => callback(error, "", 4),
+// Kit's lookup, which Node calls at socket creation: it connects to exactly the answers Kit
+// checked, so no separate preflight can race a later DNS resolution. Its refusal keeps Couch's words.
+export const publicLookup: LookupFunction = (hostname, options, callback) =>
+  publicSocketLookup(hostname, options, (error, address, family) =>
+    error
+      ? callback(error.code === "ERR_NON_PUBLIC_ADDRESS" ? new PublicNetworkError() : error, "", 4)
+      : callback(null, address, family),
   );
-};
+
+export const lookupPublic = (hostname: string) =>
+  new Promise<LookupAddress[]>((resolve, reject) =>
+    publicLookup(hostname, { all: true }, (error, addresses) =>
+      error ? reject(error) : resolve(addresses as LookupAddress[]),
+    ),
+  );
 
 function checkedHost(hostname: string): string {
   const host = hostname.replace(/^\[|\]$/g, "");
   // Node bypasses its lookup callback for IP literals.
-  if (!host || (isIP(host) && !isPublicAddress(host))) throw new PublicNetworkError();
+  if (!host || (isIP(host) && !isPublicHost(host))) throw new PublicNetworkError();
   return host;
 }
 
-export function connectPublic(hostname: string, port: number, signal?: AbortSignal): Socket {
-  return connect({ host: checkedHost(hostname), port, lookup: publicLookup, signal });
-}
-
-// Separate pools ensure a guarded request cannot reuse a socket opened elsewhere.
-const agents = {
-  "http:": new http.Agent({ keepAlive: true, lookup: publicLookup }),
-  "https:": new https.Agent({ keepAlive: true, lookup: publicLookup }),
-};
+// Kit's lookup on every connection undici opens; Node skips it for IP literals, so each hop is checked below.
+const agent = new Agent({ connect: { lookup: publicLookup } });
 
 // Internal evidence for the final hop; never expose it as response headers to a Device.
-const responseContexts = new WeakMap<
-  Response,
-  { ipFamily: number; headers: Record<string, string> }
->();
-export const publicResponseContext = (response: Response) => responseContexts.get(response);
+const sentHeaders = new WeakMap<object, Record<string, string>>();
+export const publicResponseContext = (response: Response) => {
+  const headers = sentHeaders.get(response);
+  return headers && { headers };
+};
 
 function target(value: string | URL): URL {
   let url: URL;
@@ -86,93 +56,6 @@ function target(value: string | URL): URL {
     throw new TypeError("Use an HTTP or HTTPS URL without credentials.");
   checkedHost(url.hostname);
   return url;
-}
-
-function send(
-  url: URL,
-  method: string,
-  headers: Headers,
-  body: ReadableStream<Uint8Array> | null,
-  signal: AbortSignal,
-): Promise<http.IncomingMessage> {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const request = (url.protocol === "https:" ? https : http).request(
-      url,
-      {
-        method,
-        headers: Object.fromEntries(headers),
-        signal,
-        lookup: publicLookup,
-        agent: agents[url.protocol as keyof typeof agents],
-      },
-      resolve,
-    );
-    request.once("error", reject);
-    request.once("upgrade", (_response, socket) => {
-      socket.destroy();
-      reject(new TypeError("HTTP upgrades are not supported."));
-    });
-    if (!body) request.end();
-    else {
-      const upload = Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]);
-      upload.once("error", (error) => request.destroy(error));
-      request.once("close", () => upload.destroy());
-      upload.pipe(request);
-    }
-  });
-}
-
-function response(
-  incoming: http.IncomingMessage,
-  url: URL,
-  method: string,
-  redirected: boolean,
-): Response {
-  const headers = new Headers();
-  for (let index = 0; index < incoming.rawHeaders.length; index += 2)
-    headers.append(incoming.rawHeaders[index]!, incoming.rawHeaders[index + 1]!);
-  const empty = method === "HEAD" || [204, 205, 304].includes(incoming.statusCode!);
-  let body: Readable = incoming;
-  if (!empty) {
-    const encoding = headers.get("content-encoding")?.toLowerCase();
-    const decoder =
-      encoding === "gzip"
-        ? createGunzip()
-        : encoding === "deflate"
-          ? createInflate()
-          : encoding === "br"
-            ? createBrotliDecompress()
-            : undefined;
-    if (decoder) {
-      incoming.once("error", (error) => decoder.destroy(error));
-      decoder.once("close", () => incoming.destroy());
-      body = incoming.pipe(decoder);
-      headers.delete("content-encoding");
-      headers.delete("content-length");
-    }
-  } else incoming.resume();
-  try {
-    const stream = empty
-      ? null
-      : (Readable.toWeb(body, {
-          strategy: { highWaterMark: 64 * 1024, size: (chunk: Uint8Array) => chunk.byteLength },
-        }) as ReadableStream<Uint8Array>);
-    const result = new Response(stream, {
-      status: incoming.statusCode,
-      statusText: incoming.statusMessage,
-      headers,
-    });
-    Object.defineProperties(result, {
-      url: { value: url.href },
-      redirected: { value: redirected },
-    });
-    return result;
-  } catch (error) {
-    body.destroy();
-    incoming.destroy();
-    throw error;
-  }
 }
 
 // Extractors can supply custom credentials, so an auth-header denylist is not
@@ -213,21 +96,55 @@ export async function publicFetch(input: RequestInfo | URL, init?: RequestInit):
   let method = request.method,
     body = request.body;
   const headers = new Headers(request.headers);
-  // Avoid compressed media unless a server insists; decode such responses above.
+  headers.delete("host");
+  // Avoid compressed media unless a server insists; the dispatcher below decodes such responses.
   headers.set("accept-encoding", "identity");
+  // undici's request API, unlike its fetch, reaches the ports the Fetch spec calls bad, such as 6666.
+  // Composed on use: Bun, which runs the unit tests, ships its own undici without compose.
+  const dispatcher = agent.compose(interceptors.decompress({ skipErrorResponses: false }));
+  // undici follows redirects without a per-hop hook, so Couch follows them to apply its rules to each hop.
   for (let redirects = 0; ; redirects++) {
-    request.signal.throwIfAborted();
-    headers.set("host", url.host);
-    const incoming = await send(url, method, headers, body, request.signal);
-    const status = incoming.statusCode!,
-      location = incoming.headers.location;
-    if (![301, 302, 303, 307, 308].includes(status) || !location || request.redirect === "manual") {
-      const ipFamily = isIP(incoming.socket.remoteAddress ?? "");
-      const result = response(incoming, url, method, redirects > 0);
-      responseContexts.set(result, { ipFamily, headers: Object.fromEntries(headers) });
-      return result;
+    const answer = await send(url, {
+      dispatcher,
+      method,
+      headers,
+      body: body && Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
+      signal: request.signal,
+    });
+    const empty = method === "HEAD" || [204, 205, 304].includes(answer.statusCode);
+    // Dumping a body no caller sees frees its connection.
+    if (empty) void answer.body.dump();
+    let response: Response;
+    try {
+      response = new Response(
+        empty ? null : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
+        {
+          status: answer.statusCode,
+          statusText: answer.statusText,
+          headers: Object.entries(answer.headers).flatMap(([name, value]) =>
+            [value ?? []].flat().map((item): [string, string] => [name, item]),
+          ),
+        },
+      );
+    } catch (error) {
+      // A status Fetch can't represent (600, say) throws here; destroying the body frees its connection.
+      answer.body.destroy();
+      throw error;
     }
-    incoming.destroy();
+    const location = response.headers.get("location");
+    if (
+      ![301, 302, 303, 307, 308].includes(response.status) ||
+      !location ||
+      request.redirect === "manual"
+    ) {
+      Object.defineProperties(response, {
+        url: { value: url.href },
+        redirected: { value: redirects > 0 },
+      });
+      sentHeaders.set(response, Object.fromEntries(headers));
+      return response;
+    }
+    await response.body?.cancel();
     if (request.redirect === "error" || redirects === 20)
       throw new TypeError("The website redirected this request.");
     const next = target(new URL(location, url));
@@ -240,8 +157,8 @@ export async function publicFetch(input: RequestInfo | URL, init?: RequestInit):
       next.protocol = "https:";
     if (next.origin !== url.origin) stripCrossOriginHeaders(headers);
     if (
-      (status === 303 && method !== "HEAD") ||
-      ([301, 302].includes(status) && method === "POST")
+      (response.status === 303 && method !== "HEAD") ||
+      ([301, 302].includes(response.status) && method === "POST")
     ) {
       method = "GET";
       body = null;

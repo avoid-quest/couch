@@ -2,9 +2,8 @@
 import { SecureRandom } from "effect/crypto";
 import type { DeviceIdentity } from "../shared/devices";
 import type { SoundState, SoundTest } from "../shared/sound";
-import { ControllerError, settingField } from "./devices";
+import { ControllerError, json, requireAdministrator, settingField } from "./devices";
 import { pulseSound, SoundError, type SoundProcess } from "./sound-pulse";
-import { ADMIN_ONLY } from "./messages";
 import type { createSoundRouting } from "./sound-routing";
 
 type Options = {
@@ -41,12 +40,8 @@ export function createSound(options: Options) {
   });
   return {
     async handle(request: Request, identity: () => DeviceIdentity | null) {
-      const json = (body: unknown, status = 200) =>
-        Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
       const authorize = () => {
-        const caller = identity();
-        if (!caller) throw new ControllerError("Pair this device first.", 401);
-        if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
+        requireAdministrator(identity);
         if (closed) throw new ControllerError("The audio session is closing.", 503);
       };
       try {

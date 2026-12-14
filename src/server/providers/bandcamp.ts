@@ -3,7 +3,7 @@ import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
 import { runtime } from "../runtime";
-import { label, ProviderError, providerItemId, withProviderItem } from "./http";
+import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
 import { providerFailure } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
@@ -146,10 +146,7 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
 
 export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Promise<ProviderPage> {
   signal?.throwIfAborted();
-  const cancellation = AbortSignal.any([
-    ...(signal ? [signal] : []),
-    AbortSignal.timeout(albumTime),
-  ]);
+  const cancellation = withDeadline(signal, albumTime);
   const source = target(url);
   if (source.kind !== "album")
     throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);

@@ -3,16 +3,9 @@ import { createHash } from "node:crypto";
 import type { HistoryItem } from "../shared/viewing";
 import type { PlaybackActor, PlayerState, QueueEntry } from "../shared/protocol";
 import type { Store } from "./store";
+import { StatusError } from "./messages";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class ViewingError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
+export class ViewingError extends StatusError {}
 
 export function playbackMediaId(entry: QueueEntry): string | null {
   if (entry.endless || entry.kind === "radio" || /^(radio|iptv):/.test(entry.source)) return null;

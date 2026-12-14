@@ -1,6 +1,5 @@
 // @effect-diagnostics globalDate:off -- Shared with the browser; plain code outside the Effect runtime.
 import { searchWords } from "@avoid.quest/sources";
-import { fold } from "./search-text";
 
 export interface RadioStation {
   id: string;
@@ -169,7 +168,7 @@ export function radioMatches(
   query: string,
   show?: RadioProgrammeDetails | null,
 ) {
-  const text = fold(
+  const text = searchWords(
     [
       station.name,
       station.groupTitle,
@@ -180,7 +179,7 @@ export function radioMatches(
     ]
       .filter(Boolean)
       .join(" "),
-  );
+  ).join(" ");
   // Every word somewhere, in any order: "ale dj" finds DJ Alé's show.
   return searchWords(query).every((word) => text.includes(word));
 }

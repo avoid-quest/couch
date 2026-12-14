@@ -8,11 +8,10 @@ import {
 import type { LiveRelay } from "../shared/live-relay";
 import { streamingCommunityOrigin } from "../shared/streamingcommunity";
 import { setupSteps, type SetupStep } from "../shared/setup";
-import { Database } from "./sqlite";
+import { openDatabase } from "./sqlite";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { Hex } from "effect/encoding";
 import type {
   PlaybackPreferences,
   ProfilePlaybackPreferences,
@@ -52,10 +51,8 @@ function profileName(value: unknown) {
 }
 
 export function openStore(path: string, remoteControlEnabled = false) {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   // Main may save the name at the same time (app/device-name.ts).
-  const db = new Database(path, { timeout: 5_000 });
-  db.exec("PRAGMA journal_mode = WAL");
+  const db = openDatabase(path, { timeout: 5_000 });
   db.exec(`
     CREATE TABLE IF NOT EXISTS session (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -341,7 +338,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     address[0] = (address[0]! & 0xfc) | 0x02;
     db.query("INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)").run(
       airPlayCode(),
-      [...address].map((byte) => byte.toString(16).padStart(2, "0")).join(":"),
+      Hex.encode(address).replace(/..(?!$)/g, "$&:"),
     );
     // A four-digit code from before AirPlay used a password is too short to be one.
     db.query("UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14").run(

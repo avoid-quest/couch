@@ -1,4 +1,16 @@
 // Server messages that reach the app UI. Copy rules: docs/design.md#copy.
+
+/** A message for the UI with the HTTP status Core answers it with. Each module throws its own subclass. */
+// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
+export class StatusError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 export const ADMIN_ONLY = "Only an admin can do this.";
 export const NO_LONGER_ADMIN = "You're no longer an admin.";
 export const CHANGED_ELSEWHERE = "Someone else changed this. Refresh and try again.";

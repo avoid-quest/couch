@@ -1,5 +1,5 @@
 import { parseRaiPlayUrl, RaiPlay, type RaiPlayRef } from "@avoid.quest/sources/raiplay";
-import { Effect, Option } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
@@ -13,7 +13,7 @@ import {
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
-import { reuseDocumentFetch } from "./providers/source";
+import { withPageCache } from "./providers/source";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
@@ -60,8 +60,6 @@ export async function resolveRaiPlay(
   options: KitVideoOptions,
 ): Promise<WebMediaSource> {
   const ref = parseRaiPlayTarget(source);
-  const jsonPath =
-    ref.kind === "channel" ? `/dirette/${ref.slug}.json` : ref.path.replace(/\.html$/i, ".json");
   let relinkerReached = false;
   const allowed = (url: URL) =>
     isCleanHttps(url) &&
@@ -78,8 +76,8 @@ export async function resolveRaiPlay(
       }
     },
   });
-  const fetchWithReuse = reuseDocumentFetch(
-    async (input, init) => {
+  const marking = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await guarded(input, init);
       const method = (
         init?.method ?? (input instanceof Request ? input.method : "GET")
@@ -94,8 +92,7 @@ export async function resolveRaiPlay(
         relinkerReached = true;
       return response;
     },
-    (url) => url.pathname === jsonPath && RAI_HOST_RE.test(url.hostname),
-    { normalizeUrl: upgradeRaiHttp },
+    { preconnect: () => {} },
   );
 
   // Sequential execution lets getMedia reuse the single item JSON GET fetched by get().
@@ -104,7 +101,13 @@ export async function resolveRaiPlay(
   const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
   const read = RaiPlay.RaiPlay.use((raiplay) =>
     Effect.all([raiplay.get(ref.url).pipe(Effect.option), raiplay.getMedia(ref.url)]),
-  ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse));
+  ).pipe(
+    withPageCache,
+    // Its own session (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434): the item
+    // JSON read serves get() and getMedia() and no other call, so every request passes these host rules.
+    Effect.provide(Layer.fresh(RaiPlay.layer)),
+    Effect.provideService(FetchHttpClient.Fetch, marking),
+  );
   const [maybeItem, delivery] = await runtime
     .runPromise(read, { signal: cancellation })
     .catch(playbackFailure(options.signal, deadline));

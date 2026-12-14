@@ -1,10 +1,8 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
-import { Database } from "./sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { openDatabase } from "./sqlite";
 import type { HiddenRule } from "../shared/hidden";
-import { ControllerError, settingField } from "./devices";
+import { ControllerError, settingField, failure } from "./devices";
 
 const limit = 1000;
 const text = (value: unknown, max: number) =>
@@ -20,10 +18,7 @@ export function createHidden({
   databasePath: string;
   onChange: () => void;
 }) {
-  if (databasePath !== ":memory:")
-    mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  const db = new Database(databasePath);
-  db.exec("PRAGMA journal_mode = WAL");
+  const db = openDatabase(databasePath);
   db.exec(
     "CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('item', 'word')), value TEXT NOT NULL, label TEXT NOT NULL, createdAt INTEGER NOT NULL, UNIQUE (kind, value))",
   );
@@ -90,13 +85,7 @@ export function createHidden({
         if (db.query("DELETE FROM hidden WHERE id = ?").run(match[1]!).changes) onChange();
         return Response.json({ ok: true });
       } catch (error) {
-        return Response.json(
-          {
-            error:
-              error instanceof ControllerError ? error.message : "Couldn't change what's hidden.",
-          },
-          { status: error instanceof ControllerError ? error.status : 500 },
-        );
+        return failure(error, "Couldn't change what's hidden.");
       }
     },
     close() {

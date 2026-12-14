@@ -1,6 +1,7 @@
+import { Predicate } from "effect";
 import type { DeviceIdentity } from "../shared/devices";
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
-import { ControllerError, settingField } from "./devices";
+import { ControllerError, json, settingField, errorAnswer } from "./devices";
 import { ADMIN_ONLY } from "./messages";
 
 export async function bluetoothSettings(
@@ -8,8 +9,6 @@ export async function bluetoothSettings(
   identity: () => DeviceIdentity | null,
   invoke?: (action: BluetoothAction) => Promise<BluetoothState>,
 ) {
-  const json = (body: unknown, status = 200) =>
-    Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
   const authorize = () => {
     const caller = identity();
     if (!caller) throw new ControllerError("Pair this device first.", 401);
@@ -28,7 +27,7 @@ export async function bluetoothSettings(
     else if (path === "/api/bluetooth" && request.method === "POST") {
       const value = await settingField(request, "action");
       authorize();
-      if (!value || typeof value !== "object" || !("op" in value))
+      if (!Predicate.isObjectOrArray(value) || !("op" in value))
         throw new ControllerError("Choose a Bluetooth action.", 400);
       const input = value as Record<string, unknown>;
       if (
@@ -62,9 +61,6 @@ export async function bluetoothSettings(
     }
     return json(result);
   } catch (error) {
-    return json(
-      { error: error instanceof Error ? error.message : "Bluetooth did not answer." },
-      error instanceof ControllerError ? error.status : 503,
-    );
+    return errorAnswer(error, "Bluetooth did not answer.", 503);
   }
 }

@@ -2,12 +2,9 @@
 import { SecureRandom } from "effect/crypto";
 import { isInterfaceSize, type TvAppearance } from "../shared/appearance";
 import type { DeviceIdentity } from "../shared/devices";
-import { ControllerError, settingField } from "./devices";
+import { ControllerError, json, settingField, failure } from "./devices";
 import type { Store } from "./store";
 import { ADMIN_ONLY, STORAGE_ERROR } from "./messages";
-
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export function createAppearance(store: Store, publish: (appearance: TvAppearance) => void) {
   let preview: { size: TvAppearance["size"]; id: string; expiresAt: number } | null = null;
@@ -82,12 +79,7 @@ export function createAppearance(store: Store, publish: (appearance: TvAppearanc
         }
         return json(state());
       } catch (error) {
-        return json(
-          {
-            error: error instanceof ControllerError ? error.message : STORAGE_ERROR("TV text size"),
-          },
-          error instanceof ControllerError ? error.status : 500,
-        );
+        return failure(error, STORAGE_ERROR("TV text size"));
       }
     },
     close() {

@@ -132,6 +132,36 @@ export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
 export const searchError = (reason: unknown) =>
   reason instanceof Error ? reason.message : "Didn't respond.";
+/**
+ * One action at a time from a result list, for this connection: a reconnect or another Core ends what was started, and
+ * a failure that outlives it isn't reported. `lifetime` is the connection's, unset while offline.
+ */
+export function useSearchAction(
+  props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
+) {
+  const [busy, setBusy] = useState(false);
+  const lifetime = useRef<AbortController | null>(null);
+  // Debounced summaries can still call online actions after a disconnect.
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = props.connected ? controller : null;
+    setBusy(false);
+    return () => controller.abort();
+  }, [props.origin, props.token, props.connected]);
+  async function action(failure: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
+    if (busy || !props.connected || !lifetime.current || lifetime.current.signal.aborted) return;
+    const signal = lifetime.current.signal;
+    setBusy(true);
+    try {
+      await work(signal);
+    } catch (reason) {
+      if (!signal.aborted) failed(failure, reason);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+  return { busy, lifetime, action };
+}
 export function collectionLabel(item: ProviderItem): SearchHit["collection"] {
   if (item.kind === "media") return;
   if (item.kind === "channel") return "Channel";
@@ -303,8 +333,7 @@ function OnlineResults(props: Props) {
   });
   const savedWeb = (item: ProviderItem) =>
     later.data?.items.find((entry) => entry.url === item.url);
-  const [busy, setBusy] = useState(false);
-  const lifetime = useRef<AbortController | null>(null);
+  const { busy, lifetime, action } = useSearchAction(props);
   // Only presentation state is retained locally. Query owns pages, requests,
   // errors and retries, so changing a query or connection retires its reads.
   const music = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(provider);
@@ -312,13 +341,6 @@ function OnlineResults(props: Props) {
     kind: music ? "Music" : item.kind !== "media" ? "Channels" : item.live ? "Stream" : "Video",
     duration: item.duration,
   });
-  // Debounced summaries can still call online actions after a disconnect.
-  useEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = props.connected ? controller : null;
-    setBusy(false);
-    return () => controller.abort();
-  }, [props.origin, props.token, props.connected]);
   async function more() {
     if (!page || fetching || !props.connected) return;
     if (visible < shown.length) {
@@ -329,18 +351,6 @@ function OnlineResults(props: Props) {
     const signal = lifetime.current?.signal;
     const result = await browse.fetchNextPage({ cancelRefetch: false });
     if (!signal?.aborted && !result.isError) setVisible((value) => value + 6);
-  }
-  async function action(failure: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
-    if (busy || !props.connected || !lifetime.current || lifetime.current.signal.aborted) return;
-    const signal = lifetime.current.signal;
-    setBusy(true);
-    try {
-      await work(signal);
-    } catch (reason) {
-      if (!signal.aborted) failed(failure, reason);
-    } finally {
-      if (!signal.aborted) setBusy(false);
-    }
   }
   function play(
     item: ProviderItem,

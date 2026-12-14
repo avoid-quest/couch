@@ -54,6 +54,7 @@ test("HD extraction reads public literals, validates HLS and preserves page meta
       return manifest;
     }, requests),
   );
+  // get() and getMedia() share one GET of the episode page.
   assert.deepEqual(requests, [page, live, liveStream]);
   assert.equal(result.url, liveStream);
   assert.deepEqual(result.metadata, { title: "One Piece Sub ITA Episode 1180", thumbnail: image });

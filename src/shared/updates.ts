@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 // Couch's native update contract, shared by Main, Core and remote renderers.
 // "latest" is Stable, matching electron-updater's feed name.
 const channels = ["latest", "preview"] as const;
@@ -70,8 +71,7 @@ const isTime = (value: unknown) => typeof value === "number" && Number.isFinite(
 const isRelease = (value: unknown) => value === null || isUpdateVersion(value);
 
 export function validateUpdateAction(action: unknown): asserts action is UpdateAction {
-  if (!action || typeof action !== "object" || Array.isArray(action) || !("op" in action))
-    throw new Error("Invalid update action.");
+  if (!Predicate.isObject(action) || !("op" in action)) throw new Error("Invalid update action.");
   if (action.op === "read" || action.op === "check") return;
   if (action.op === "channel") {
     if (!("channel" in action) || !isUpdateChannel(action.channel))
@@ -85,7 +85,7 @@ export function validateUpdateAction(action: unknown): asserts action is UpdateA
 }
 
 function isUpdateOutcome(value: unknown): value is UpdateOutcome {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (!Predicate.isObject(value)) return false;
   const last = value as UpdateOutcome;
   return (
     isRelease(last.version) &&
@@ -97,7 +97,7 @@ function isUpdateOutcome(value: unknown): value is UpdateOutcome {
 }
 
 export function isUpdateState(value: unknown): value is UpdateState {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (!Predicate.isObject(value)) return false;
   const state = value as UpdateState;
   return (
     isUpdateVersion(state.version) &&
@@ -112,9 +112,7 @@ export function isUpdateState(value: unknown): value is UpdateState {
         state.progress <= 100)) &&
     (state.checkedAt === null || isTime(state.checkedAt)) &&
     (state.automatic === undefined ||
-      (state.automatic !== null &&
-        typeof state.automatic === "object" &&
-        !Array.isArray(state.automatic) &&
+      (Predicate.isObject(state.automatic) &&
         typeof state.automatic.installed === "boolean" &&
         (state.automatic.active === undefined || typeof state.automatic.active === "boolean") &&
         (state.automatic.last === null || isUpdateOutcome(state.automatic.last))))

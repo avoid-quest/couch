@@ -92,6 +92,11 @@ test("Web playback selection and safe extraction errors", async (t) => {
     lookups++;
     throw new Error("Offline test forbids DNS");
   });
+  t.mock.method(dns.promises, "lookup", async (host: string) => {
+    if (isIP(host)) return [{ address: host, family: isIP(host) }];
+    lookups++;
+    throw new Error("Offline test forbids DNS");
+  });
   t.mock.method(
     cp,
     "execFile",

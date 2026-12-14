@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { UnavailableError } from "./media-errors";
 import { mediaCreator } from "./media-creator";
 import { publicFetch } from "./public-network";
@@ -20,15 +21,13 @@ import {
   sizeLabel,
   type VideoDeliveryOptions,
 } from "./kit-video-media";
-import { catalogueTransport, htmlLabel, readProviderText } from "./providers/http";
+import { catalogueTransport, htmlLabel, readProviderText, withDeadline } from "./providers/http";
 import { inspectYouTube, resolveYouTube } from "./youtube-playback";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { Parser } from "htmlparser2";
 import { extractStreamsFromHtml } from "@avoid.quest/sources";
 
 type Metadata = Record<string, unknown>;
-const object = (value: unknown): value is Metadata =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function selectedSource(info: Metadata): string {
   if (info.has_drm === true)
@@ -48,7 +47,7 @@ function parseInfo(output: string): Metadata {
   } catch {
     throw new Error("yt-dlp returned invalid media information. Update yt-dlp and try again.");
   }
-  if (!object(info)) throw new Error("yt-dlp returned invalid media information.");
+  if (!Predicate.isObject(info)) throw new Error("yt-dlp returned invalid media information.");
   if (info._type === "playlist" || info._type === "multi_video" || info.entries !== undefined)
     throw new Error("Open a specific video or track. Webpage playlists are not supported yet.");
   return info;
@@ -72,10 +71,10 @@ function publicMetadata(info: Metadata): WebMediaMetadata {
 // yt-dlp drops the formats it sees are DRM, but Vimeo's FairPlay keys show only in its media playlists.
 async function rejectDrm(info: Metadata, signal?: AbortSignal) {
   const stream = (Array.isArray(info.requested_formats) ? info.requested_formats : [info]).find(
-    (stream) => object(stream) && String(stream.protocol).startsWith("m3u8"),
+    (stream) => Predicate.isObject(stream) && String(stream.protocol).startsWith("m3u8"),
   );
   if (!stream) return;
-  const timeout = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(5000)]);
+  const timeout = withDeadline(signal, 5000);
   const playlist = await publicFetch(mediaUrl(stream.url), { signal: timeout })
     .then((response) =>
       readProviderText(response, MAX_HLS_MANIFEST_BYTES, timeout, new Error("Playlist too large.")),
@@ -93,7 +92,7 @@ export function parseMedia(info: Metadata, subtitleLanguage: string): WebMediaSo
     !Array.isArray(selected) ||
     !selected.length ||
     selected.length > 2 ||
-    !selected.every(object)
+    !selected.every(Predicate.isObject)
   )
     throw new Error("The website returned an unsupported combination of media streams.");
   let source: string;
@@ -172,7 +171,8 @@ export function parseMedia(info: Metadata, subtitleLanguage: string): WebMediaSo
       : (storyboardPreview(info) ??
         vttPreview(
           (Array.isArray(info.thumbnails) ? info.thumbnails : []).find(
-            (t) => object(t) && typeof t.url === "string" && /\.vtt(?:[?#]|$)/i.test(t.url),
+            (t) =>
+              Predicate.isObject(t) && typeof t.url === "string" && /\.vtt(?:[?#]|$)/i.test(t.url),
           )?.url,
         ) ??
         hls);
@@ -190,10 +190,10 @@ export function parseMedia(info: Metadata, subtitleLanguage: string): WebMediaSo
 }
 
 function sourceSubtitles(info: Metadata, preferred: string): ExternalSubtitle[] {
-  if (!object(info.requested_subtitles)) return [];
+  if (!Predicate.isObject(info.requested_subtitles)) return [];
   const tracks = Object.entries(info.requested_subtitles).flatMap(([language, subtitle]) => {
     if (
-      !object(subtitle) ||
+      !Predicate.isObject(subtitle) ||
       typeof subtitle.url !== "string" ||
       !["vtt", "srt"].includes(String(subtitle.ext)) ||
       String(subtitle.protocol).startsWith("m3u8")
@@ -225,7 +225,7 @@ export function videoQualities(
   info: Metadata,
   current: Exclude<VideoQuality, "auto">,
 ): VideoQualityLabels | undefined {
-  const all = (Array.isArray(info.formats) ? info.formats : []).filter(object);
+  const all = (Array.isArray(info.formats) ? info.formats : []).filter(Predicate.isObject);
   const sound = all.some((format) => format.vcodec === "none" && format.acodec !== "none");
   const formats = all.flatMap((format) => {
     const protocol = String(format.protocol);
@@ -263,7 +263,7 @@ export function videoQualities(
     labels[choice] = sizeLabel(size, fps);
   }
   const selected = (Array.isArray(info.requested_formats) ? info.requested_formats : [info]).find(
-    (stream): stream is Metadata => object(stream) && stream.vcodec !== "none",
+    (stream): stream is Metadata => Predicate.isObject(stream) && stream.vcodec !== "none",
   );
   const size = selected && formatSize(selected);
   if (selected && size) labels[current] = sizeLabel(size, Number(selected.fps) || 0);
@@ -277,10 +277,7 @@ async function pageStream(
   source: string,
   options: Pick<Options, "signal">,
 ): Promise<WebMediaSource | { youtube: string } | undefined> {
-  const signal = AbortSignal.any([
-    ...(options.signal ? [options.signal] : []),
-    AbortSignal.timeout(6000),
-  ]);
+  const signal = withDeadline(options.signal, 6000);
   try {
     const response = await catalogueTransport.fetch(source, {
       signal,
@@ -357,10 +354,7 @@ export async function resolveOtherSite(source: string, options: Options): Promis
       signal: pageSignal ?? AbortSignal.timeout(30_000),
     });
   if (stream?.hls) {
-    const manifestSignal = AbortSignal.any([
-      ...(pageSignal ? [pageSignal] : []),
-      AbortSignal.timeout(6000),
-    ]);
+    const manifestSignal = withDeadline(pageSignal, 6000);
     const guarded = ((input: RequestInfo | URL, init?: RequestInit) =>
       catalogueTransport.fetch(input, {
         ...init,
@@ -436,7 +430,9 @@ export async function resolveOtherSite(source: string, options: Options): Promis
         media.audioOnly =
           (Array.isArray(info.formats) &&
             info.formats.length > 0 &&
-            info.formats.every((format) => object(format) && format.vcodec === "none")) ||
+            info.formats.every(
+              (format) => Predicate.isObject(format) && format.vcodec === "none",
+            )) ||
           undefined;
       media.publicNetwork = true;
       const labels = media.audioOnly ? undefined : videoQualities(info, selectedQuality);
@@ -448,7 +444,9 @@ export async function resolveOtherSite(source: string, options: Options): Promis
             )
           : labels;
       try {
-        media.headers = sanitizeHeaders(object(info.http_headers) ? info.http_headers : undefined);
+        media.headers = sanitizeHeaders(
+          Predicate.isObject(info.http_headers) ? info.http_headers : undefined,
+        );
       } catch {
         /* Invalid headers only cost a relay its extra headers. */
       }
@@ -463,7 +461,7 @@ export async function resolveOtherSite(source: string, options: Options): Promis
         String(info.protocol).startsWith("m3u8")
       ) {
         const response = await publicFetch(media.source, {
-          signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(5000)]),
+          signal: withDeadline(signal, 5000),
         }).catch(() => null);
         await response?.body?.cancel();
         if (response?.status === 403) media.source = mediaUrl(info.manifest_url);

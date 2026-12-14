@@ -1,9 +1,7 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
-import { Database } from "./sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { openDatabase } from "./sqlite";
 import type {
   PlaylistLoadMode,
   PlaylistSource,
@@ -13,7 +11,7 @@ import type {
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { ControllerError } from "./devices";
 import { ProviderError } from "./providers/http";
-import { CHANGED_ELSEWHERE, QUEUE_FULL } from "./messages";
+import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 
 type Options = {
   databasePath: string;
@@ -31,15 +29,7 @@ type Options = {
 };
 type Row = Omit<SavedPlaylist, "entries" | "source"> & { entries: string; source: string | null };
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-class PlaylistError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
+class PlaylistError extends StatusError {}
 
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
@@ -229,10 +219,7 @@ export function createPlaylists({
   loadQueue,
   resolveSource,
 }: Options) {
-  if (databasePath !== ":memory:")
-    mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  const db = new Database(databasePath);
-  db.exec("PRAGMA journal_mode = WAL");
+  const db = openDatabase(databasePath);
   db.exec(`CREATE TABLE IF NOT EXISTS saved_playlists (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
     revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL, entries TEXT NOT NULL, source TEXT

@@ -1,8 +1,8 @@
 import { InvalidInput } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { reuseDocumentFetch, sourceItem } from "./providers/source";
+import { sourceItem, withPageCache } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
@@ -63,8 +63,8 @@ export async function resolveStreamingCommunity(
     },
   });
 
-  const fetchWithReuse = reuseDocumentFetch(
-    async (input, init) => {
+  const capturing = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = (
         init?.method ?? (input instanceof Request ? input.method : "GET")
       ).toUpperCase();
@@ -81,7 +81,7 @@ export async function resolveStreamingCommunity(
       }
       return response;
     },
-    (url) => url.origin === origin && /\/(?:titles|watch)\//.test(url.pathname),
+    { preconnect: () => {} },
   );
 
   const read = Effect.gen(function* () {
@@ -97,7 +97,11 @@ export async function resolveStreamingCommunity(
     return [item, yield* site.getMedia(target, scOptions)] as const;
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
-    Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse),
+    withPageCache,
+    // Its own session (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434): the page
+    // read serves get() and getMedia() and no other call, so every request passes these host rules.
+    Effect.provide(Layer.fresh(StreamingCommunity.layer)),
+    Effect.provideService(FetchHttpClient.Fetch, capturing),
   );
   const [item, delivery] = await runtime
     .runPromise(read, { signal: options.signal })

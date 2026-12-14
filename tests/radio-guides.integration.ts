@@ -40,7 +40,7 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
   let radio = createRadio({
     databasePath: join(scratch, "couch.sqlite"),
     fetch: request,
-    discover: async () => ["https://fixture.api.radio-browser.info"],
+    servers: ["https://fixture.api.radio-browser.info"],
   });
   try {
     const first = await radio.addPlaylist({

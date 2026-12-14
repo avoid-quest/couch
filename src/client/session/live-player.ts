@@ -1,6 +1,6 @@
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
-import type { LossSecond } from "./live-buffer";
+import { median, type LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/audio/sync";
 
@@ -46,9 +46,6 @@ const settleMs = 1000;
 // The SDK's volume curve and ramp (scheduler.js perceptualGain, VOLUME_RAMP_TIME_CONSTANT_SEC).
 const gainOf = (volume: number, muted: boolean) => (muted ? 0 : (volume / 100) ** 1.5);
 const volumeRampSec = 0.015;
-
-const median = (values: number[]) =>
-  values.length ? [...values].sort((a, b) => a - b)[values.length >> 1] : undefined;
 
 // Where the context's clock stands against performance.now() (context seconds minus performance
 // seconds at the same heard instant), and how far the render clock runs ahead of what's heard.

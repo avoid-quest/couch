@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off globalFetch:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { boundedBytes } from "./iptv-feeds";
@@ -113,20 +114,6 @@ const variantsOf = (text: string, base: string) => {
       : [];
   });
 };
-// A media playlist's segment, init file and key addresses, in order.
-const segmentsOf = (text: string, base: string) =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .flatMap((line) => {
-      const uri =
-        line && !line.startsWith("#")
-          ? line
-          : /^#EXT-X-(?:MAP|KEY):/.test(line)
-            ? /[:,]URI="([^"]+)"/.exec(line)?.[1]
-            : undefined;
-      return uri ? [URL.parse(uri, base)?.href ?? uri] : [];
-    });
 
 const playlistType = (type: string | null, url: string) =>
   /mpegurl/i.test(type ?? "") || /\.m3u8$/i.test(new URL(url).pathname);
@@ -469,8 +456,8 @@ export function createPassThrough(
         if (playlistAge(answer.text) !== Infinity || variantsOf(answer.text, answer.url).length)
           continue;
         const next = await read(aliases.get(url) ?? url);
-        const from = segmentsOf(answer.text, answer.url),
-          to = next?.text === undefined ? [] : segmentsOf(next.text, next.url);
+        const from = parseHlsManifest(answer.text, answer.url).resources,
+          to = next?.text === undefined ? [] : parseHlsManifest(next.text, next.url).resources;
         for (const segment of from) finished.add(segment);
         if (from.length === to.length)
           from.forEach((segment, index) => {
@@ -487,7 +474,11 @@ export function createPassThrough(
       const now = renewedAddress(relay.playbackId, trigger);
       const endless = now === trigger && segment && !finished.has(trigger);
       renewal.stale = endless
-        ? new Set([...old.values()].flatMap((answer) => segmentsOf(answer.text, answer.url)))
+        ? new Set(
+            [...old.values()].flatMap(
+              (answer) => parseHlsManifest(answer.text, answer.url).resources,
+            ),
+          )
         : undefined;
       if (!endless && (now === trigger || (linkExpiry(now) ?? Infinity) - Date.now() < renewAhead))
         renewal.spent = true;
@@ -813,7 +804,6 @@ export function createPassThrough(
           routeAgeSeconds: Math.round((Date.now() - relay.createdAt) / 1000),
           ...mediaAddress(url),
           responseHost: mediaAddress(response?.url || url).host,
-          connectionIpFamily: context?.ipFamily ?? null,
           range:
             sentRange === null
               ? null

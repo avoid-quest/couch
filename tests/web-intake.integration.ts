@@ -1,3 +1,5 @@
+import { publicSite } from "./public-site.fixture";
+import { syncBuiltinESMExports } from "node:module";
 import { youtubeFixture } from "./youtube.fixture";
 import { test, type TestContext } from "node:test";
 import { executableName, nodeExecutables } from "./executable.fixture";
@@ -5,8 +7,6 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import https from "node:https";
-import { syncBuiltinESMExports } from "node:module";
 import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { helper, startHelpers } from "../src/server/helpers";
@@ -51,15 +51,11 @@ async function fixture(t: TestContext) {
     throw new Error("Offline fixture");
   });
   let upstreamRequests = 0;
-  const request = https.request;
-  t.mock.method(https, "request", (...args: Parameters<typeof https.request>) => {
-    if (String(args[0]).startsWith("https://cdn.googlevideo.com/")) {
-      upstreamRequests++;
-      throw new Error("The receiver has not requested media yet");
-    }
-    return request(...args);
+  // The receiver has not requested media yet: Core's one probe reaches no media.
+  publicSite(t, "cdn.googlevideo.com", (request) => {
+    upstreamRequests++;
+    request.socket.destroy();
   });
-  syncBuiltinESMExports();
   for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
     writeFileSync(
       join(bin, executableName(name!)),

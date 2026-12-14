@@ -1,30 +1,9 @@
 import { Predicate } from "effect";
 import type { RadioProgrammeDetails } from "../shared/radio";
 import { radioHttpUrl } from "./radio-playlists";
-import { retryAfter } from "./providers/http";
+import { readProviderText, retryAfter } from "./providers/http";
 
 const endpoint = "https://radio.avoid.quest/api/radio-metadata";
-
-async function readResponse(response: Response): Promise<unknown> {
-  if (!response.body) return null;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      size += value.length;
-      if (size > 64 * 1024) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 function programme(
   value: unknown,
@@ -131,13 +110,12 @@ export function createRadioMetadata({
       const work = (async () => {
         let result: Result = { programme: null, retryAt: now() + 60_000 };
         try {
+          const deadline = AbortSignal.any(
+            [signal, AbortSignal.timeout(10_000)].filter((value): value is AbortSignal => !!value),
+          );
           const response = await request(`${endpoint}?${new URLSearchParams({ stationId })}`, {
             redirect: "error",
-            signal: AbortSignal.any(
-              [signal, AbortSignal.timeout(10_000)].filter(
-                (value): value is AbortSignal => !!value,
-              ),
-            ),
+            signal: deadline,
             headers: {
               Accept: "application/json",
               "User-Agent": "Couch/0.1",
@@ -156,7 +134,8 @@ export function createRadioMetadata({
           }
           if (!response.ok) await response.body?.cancel();
           else {
-            const current = programme(await readResponse(response), stationId, streamUrl, now());
+            const text = await readProviderText(response, 64 * 1024, deadline, new Error());
+            const current = programme(JSON.parse(text), stationId, streamUrl, now());
             if (current) result = { programme: current, retryAt: current.expiresAt };
           }
         } catch {

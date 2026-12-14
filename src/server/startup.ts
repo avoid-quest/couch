@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import type { DeviceIdentity } from "../shared/devices";
 import type { StartupState } from "../shared/startup";
-import { ControllerError, settingField } from "./devices";
+import { ControllerError, json, settingField, errorAnswer } from "./devices";
 import { ADMIN_ONLY } from "./messages";
 
 const help =
@@ -118,8 +118,6 @@ export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backe
   let pending = false;
   return {
     async handle(request: Request, identity: () => DeviceIdentity | null) {
-      const json = (value: unknown, status = 200) =>
-        Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
       const authorize = () => {
         if (!["host", "administrator"].includes(identity()?.authority ?? ""))
           throw new ControllerError(ADMIN_ONLY, 403);
@@ -158,10 +156,7 @@ export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backe
           applies: "next-session",
         } satisfies StartupState);
       } catch (error) {
-        return json(
-          { error: error instanceof Error ? error.message : `TV startup is unavailable. ${help}` },
-          error instanceof ControllerError ? error.status : 503,
-        );
+        return errorAnswer(error, `TV startup is unavailable. ${help}`, 503);
       }
     },
   };
