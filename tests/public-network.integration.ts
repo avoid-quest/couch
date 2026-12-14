@@ -6,6 +6,8 @@ import net, { type LookupFunction } from "node:net";
 import tls from "node:tls";
 import { once } from "node:events";
 import { Readable } from "node:stream";
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import {
   lookupPublic,
   publicFetch,
@@ -116,6 +118,25 @@ test("Kit's sources leave Core's runtime through Kit's pinned client, which neve
       (error: unknown) => isSourceError(error) && /non-public/i.test(String(error.details)),
     );
   assert.equal(hits, 0);
+});
+
+test("Kit's sources send no trace headers to a third party through Core's runtime", async (t) => {
+  const received: http.IncomingHttpHeaders[] = [];
+  publicSite(t, "directory.public.test", (request, response) => {
+    received.push(request.headers);
+    response.end("[]");
+  });
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  const search = RadioBrowser.RadioBrowser.use((directory) =>
+    directory.search("jazz", { servers: ["http://directory.public.test"] }),
+  );
+  // Kit's pinned client, then the fetch a player's host rules bring.
+  await runtime.runPromise(search);
+  await runtime.runPromise(Effect.provideService(search, FetchHttpClient.Fetch, publicFetch));
+  assert.equal(received.length, 2);
+  for (const headers of received)
+    for (const name of ["b3", "traceparent", "tracestate"])
+      assert.equal(headers[name], undefined, name);
 });
 
 test("public HLS relay rejects signed private variants, keys and segments before sentinel contact", async (t) => {
