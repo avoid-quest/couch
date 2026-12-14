@@ -12,12 +12,17 @@ import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { catalogueFetch } from "./providers/source";
+import { catalogueTransport } from "./providers/http";
 
 // Every source leaves through Core's public network boundary (catalogueTransport, which tests replace).
 const publicNetwork = Layer.succeed(
   FetchHttpClient.Fetch,
-  Object.assign(catalogueFetch, { preconnect: (): void => undefined }),
+  Object.assign(
+    (input: RequestInfo | URL, init?: RequestInit) => catalogueTransport.fetch(input, init),
+    {
+      preconnect: (): void => undefined,
+    },
+  ),
 );
 
 // Couch owns page and live-state expiry, so a source reuses only protocol state (client IDs, tokens, mirrors) unless a

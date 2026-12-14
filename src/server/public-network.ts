@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { isPublicHost } from "@avoid.quest/sources";
-import dns, { type LookupAddress, type LookupOptions } from "node:dns";
+import { isPublicHost, publicSocketLookup } from "@avoid.quest/sources/node";
+import type { LookupAddress } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -14,47 +14,26 @@ export class PublicNetworkError extends TypeError {
   }
 }
 
-// Kit's public unicast ranges (IANA special-purpose registries) decide which answers Couch connects to.
-export const isPublicAddress = (address: string) => isIP(address) !== 0 && isPublicHost(address);
-
-export async function lookupPublic(
-  hostname: string,
-  options: LookupOptions = {},
-): Promise<LookupAddress[]> {
-  const family = isIP(hostname);
-  const addresses = family
-    ? [{ address: hostname, family }]
-    : await new Promise<LookupAddress[]>((resolve, reject) => {
-        dns.lookup(hostname, { ...options, all: true }, (error, addresses) =>
-          error ? reject(error) : resolve(addresses),
-        );
-      });
-  if (
-    !addresses.length ||
-    addresses.some((row) => isIP(row.address) !== row.family || !isPublicAddress(row.address))
-  )
-    throw new PublicNetworkError();
-  return addresses;
-}
-
-// Node calls this at socket creation. It connects to these exact checked answers;
-// there is no separate preflight lookup that can race a later DNS resolution.
-export const publicLookup: LookupFunction = (hostname, options, callback) => {
-  void lookupPublic(hostname, options).then(
-    (addresses) =>
-      callback(
-        null,
-        options.all ? addresses : addresses[0]!.address,
-        options.all ? undefined : addresses[0]!.family,
-      ),
-    (error) => callback(error, "", 4),
+// Kit's lookup, which Node calls at socket creation: it connects to exactly the answers Kit
+// checked, so no separate preflight can race a later DNS resolution. Its refusal keeps Couch's words.
+export const publicLookup: LookupFunction = (hostname, options, callback) =>
+  publicSocketLookup(hostname, options, (error, address, family) =>
+    error
+      ? callback(error.code === "ERR_NON_PUBLIC_ADDRESS" ? new PublicNetworkError() : error, "", 4)
+      : callback(null, address, family),
   );
-};
+
+export const lookupPublic = (hostname: string) =>
+  new Promise<LookupAddress[]>((resolve, reject) =>
+    publicLookup(hostname, { all: true }, (error, addresses) =>
+      error ? reject(error) : resolve(addresses as LookupAddress[]),
+    ),
+  );
 
 function checkedHost(hostname: string): string {
   const host = hostname.replace(/^\[|\]$/g, "");
   // Node bypasses its lookup callback for IP literals.
-  if (!host || (isIP(host) && !isPublicAddress(host))) throw new PublicNetworkError();
+  if (!host || (isIP(host) && !isPublicHost(host))) throw new PublicNetworkError();
   return host;
 }
 

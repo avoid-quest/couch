@@ -1,85 +1,12 @@
 import { isSourceError, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
-import { Effect, Predicate } from "effect";
+import { Effect } from "effect";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
-import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
+import { animeUnityPageUrl } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { catalogueTransport, readProviderText, label, ProviderError, providerItemId } from "./http";
+import { label, ProviderError, providerItemId } from "./http";
 
 export const animeTracker = "https://domains-tracker.server66.workers.dev/get";
-// Only a public GET may follow a provider domain move. Keep the requested
-// path and never replay a form, cookie or CSRF token to a new origin.
-export async function catalogueFetch(input: string | URL | Request, init?: RequestInit) {
-  const original = new URL(input instanceof Request ? input.url : input);
-  const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-  const move = isAnimeUnityHost(original.hostname) && method === "GET";
-  const options: RequestInit = {
-    ...init,
-    method,
-    credentials: "omit",
-    redirect: move ? "manual" : "error",
-  };
-  let url = original;
-  for (let hop = 0; ; hop++) {
-    const response = await catalogueTransport.fetch(
-      hop === 0 && input instanceof Request ? input : url.href,
-      options,
-    );
-    if (url.href === animeTracker && response.ok) {
-      const text = await readProviderText(
-        response,
-        1024 * 1024,
-        options.signal ?? AbortSignal.timeout(12000),
-        new ProviderError("Invalid domain tracker response."),
-      );
-      let data: unknown;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        throw new ProviderError("Invalid domain tracker response.");
-      }
-      const entry =
-        Predicate.isObject(data) && Predicate.isObject(data.animeunity)
-          ? data.animeunity.full_url
-          : undefined;
-      const next = typeof entry === "string" ? URL.parse(entry) : undefined;
-      if (
-        !next ||
-        next.href !== next.origin + "/" ||
-        !isAnimeUnityHost(next.hostname) ||
-        next.protocol !== "https:" ||
-        next.port
-      )
-        throw new ProviderError("Invalid catalogue origin.");
-      return new Response(next.href);
-    }
-    const location = response.headers.get("location");
-    if (!move || !location || ![301, 302, 303, 307, 308].includes(response.status)) {
-      if (url !== original && !response.url)
-        Object.defineProperty(response, "url", { value: url.href });
-      return response;
-    }
-    await response.body?.cancel();
-    const next = URL.parse(location, url);
-    if (
-      !next ||
-      hop >= 3 ||
-      next.protocol !== "https:" ||
-      next.port ||
-      next.username ||
-      next.password ||
-      !isAnimeUnityHost(next.hostname) ||
-      next.origin === url.origin ||
-      (next.href !== next.origin + "/" && next.pathname + next.search !== url.pathname + url.search)
-    )
-      throw new ProviderError("Invalid catalogue redirect.");
-    options.headers = {};
-    url = new URL(next.origin);
-    url.pathname = original.pathname;
-    url.search = original.search;
-  }
-}
-
 // Paging through a list reads its pages again: they come from the source's cache for 30 s.
 export const withPageCache = Effect.updateService(SourceRequestConfig, (config) => ({
   ...config,

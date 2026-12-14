@@ -6,7 +6,6 @@ import https from "node:https";
 import { once } from "node:events";
 import { PassThrough, Readable } from "node:stream";
 import {
-  isPublicAddress,
   lookupPublic,
   publicFetch,
   publicLookup,
@@ -19,73 +18,17 @@ import { createPreviewImages, playbackPreviewResponse } from "../src/server/play
 import { hlsPreview } from "../src/server/hls-preview";
 import type { AddressInfo } from "node:net";
 
-test("only public IPv4 and global IPv6 addresses pass", () => {
-  for (const address of [
-    "8.8.8.8",
-    "1.1.1.1",
-    "93.184.216.34",
-    "2001:4860:4860::8888",
-    "2606:4700:4700::1111",
-  ])
-    assert.equal(isPublicAddress(address), true, address);
-  for (const address of [
-    "",
-    "example.com",
-    "0.0.0.0",
-    "10.1.2.3",
-    "100.64.0.1",
-    "127.0.0.1",
-    "169.254.169.254",
-    "172.16.0.1",
-    "192.0.0.1",
-    "192.0.2.1",
-    "192.88.99.1",
-    "192.168.1.1",
-    "198.18.0.1",
-    "198.51.100.1",
-    "203.0.113.1",
-    "224.0.0.1",
-    "240.0.0.1",
-    "255.255.255.255",
-    "::",
-    "::1",
-    "::ffff:127.0.0.1",
-    "::ffff:7f00:1",
-    "::ffff:8.8.8.8",
-    "64:ff9b::a00:1",
-    "64:ff9b:1::1",
-    "100::1",
-    "2001::1",
-    "2001:db8::1",
-    "2002:7f00:1::",
-    "3fff::1",
-    "fc00::1",
-    "fe80::1",
-    "ff02::1",
-    "2606:4700::1%lo",
-  ])
-    assert.equal(isPublicAddress(address), false, address);
-});
-
 test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
     { address: "93.184.216.34", family: 4 },
     { address: "2606:4700:4700::1111", family: 6 },
   ];
   let calls = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => {
-      calls++;
-      assert.equal(options.all, true);
-      callback(null, answers);
-    },
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, options: dns.LookupOptions) => {
+    calls++;
+    assert.equal(options.all, true);
+    return answers;
+  });
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
   const all = await new Promise((resolve, reject) =>
@@ -122,18 +65,10 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   );
   const port = (server.address() as AddressInfo).port;
   let lookups = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => {
-      lookups++;
-      callback(null, [{ address: "127.0.0.1", family: 4 }]);
-    },
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => {
+    lookups++;
+    return [{ address: "127.0.0.1", family: 4 }];
+  });
   for (const host of [
     "127.0.0.1",
     "127.1",
@@ -267,15 +202,9 @@ type Call = {
 // through the production guard. Only the HTTP transport is replaced here.
 function transport(t: TestContext, route: (call: Call) => Spec) {
   const calls: Call[] = [];
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => callback(null, [{ address: "93.184.216.34", family: 4 }]),
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => [
+    { address: "93.184.216.34", family: 4 },
+  ]);
   const request = (
     url: URL,
     options: http.RequestOptions,
@@ -362,18 +291,9 @@ test("preview manifests and their image children retain DNS and redirect public-
           ? { body: "WEBVTT\n\n00:00.000 --> 00:01.000\nimage.jpg\n" }
           : { status: 302, headers: { Location: destination } },
       );
-      t.mock.method(
-        dns,
-        "lookup",
-        (
-          host: string,
-          _options: dns.LookupOptions,
-          callback: (error: null, rows: dns.LookupAddress[]) => void,
-        ) =>
-          callback(null, [
-            { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
-          ]),
-      );
+      t.mock.method(dns.promises, "lookup", async (host: string, _options: dns.LookupOptions) => [
+        { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
+      ]);
       const source = vttPreview("https://public.test/preview.vtt")!;
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`,
@@ -419,18 +339,9 @@ test("every HLS preview hop retains public DNS and redirect checks, without play
           };
         return { status: 302, headers: { Location: destination } };
       });
-      t.mock.method(
-        dns,
-        "lookup",
-        (
-          host: string,
-          _options: dns.LookupOptions,
-          callback: (error: null, rows: dns.LookupAddress[]) => void,
-        ) =>
-          callback(null, [
-            { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
-          ]),
-      );
+      t.mock.method(dns.promises, "lookup", async (host: string, _options: dns.LookupOptions) => [
+        { address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34", family: 4 },
+      ]);
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`,
       );
@@ -468,15 +379,9 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
     headers: { Location: "https://rebound.test/child.m3u8" },
   }));
   let lookups = 0;
-  t.mock.method(
-    dns,
-    "lookup",
-    (
-      _host: string,
-      _options: dns.LookupOptions,
-      callback: (error: null, rows: dns.LookupAddress[]) => void,
-    ) => callback(null, [{ address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 }]),
-  );
+  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => [
+    { address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 },
+  ]);
   await assert.rejects(() => publicFetch("https://public.test/master.m3u8"), PublicNetworkError);
   assert.equal(calls.length, 2);
   assert.equal(lookups, 2);
