@@ -1,5 +1,4 @@
 // @effect-diagnostics globalDate:off globalFetch:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { boundedBytes } from "./iptv-feeds";
@@ -114,8 +113,20 @@ const variantsOf = (text: string, base: string) => {
       : [];
   });
 };
-// A media playlist's addresses (segments, init files, keys), in order.
-const segmentsOf = (text: string, base: string) => parseHlsManifest(text, base).uris;
+// A media playlist's segment, init file and key addresses, in order.
+const segmentsOf = (text: string, base: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .flatMap((line) => {
+      const uri =
+        line && !line.startsWith("#")
+          ? line
+          : /^#EXT-X-(?:MAP|KEY):/.test(line)
+            ? /[:,]URI="([^"]+)"/.exec(line)?.[1]
+            : undefined;
+      return uri ? [URL.parse(uri, base)?.href ?? uri] : [];
+    });
 
 const playlistType = (type: string | null, url: string) =>
   /mpegurl/i.test(type ?? "") || /\.m3u8$/i.test(new URL(url).pathname);
