@@ -1,5 +1,6 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { randomUUID } from "node:crypto";
+import { Predicate } from "effect";
 import type { RecognizedSong } from "../shared/radio-recognition";
 import { generateShazamSignature } from "./shazam-signature";
 import { readProviderText } from "./providers/http";
@@ -17,11 +18,6 @@ const providerError = () =>
   );
 const audioError = () => new SongRecognitionError("Couldn't prepare audio for song recognition.");
 
-type RecordValue = Record<string, unknown>;
-const record = (value: unknown): RecordValue | undefined =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as RecordValue)
-    : undefined;
 const label = (value: unknown) =>
   typeof value === "string" && value.length <= 512 && value.trim() ? value.trim() : undefined;
 function httpsUrl(value: unknown, shazam = false) {
@@ -39,10 +35,9 @@ function httpsUrl(value: unknown, shazam = false) {
 }
 
 function parseSong(value: unknown): RecognizedSong | null {
-  const result = record(value);
-  if (!result || !Array.isArray(result.matches)) throw providerError();
-  if (!result.matches.length) return null;
-  const track = record(result.track),
+  if (!Predicate.isObject(value) || !Array.isArray(value.matches)) throw providerError();
+  if (!value.matches.length) return null;
+  const track = Predicate.isObject(value.track) ? value.track : undefined,
     title = label(track?.title);
   if (!track || !title) throw providerError();
   const song: RecognizedSong = { title, provider: "shazam" };
@@ -50,16 +45,16 @@ function parseSong(value: unknown): RecognizedSong | null {
   if (artist) song.artist = artist;
   if (Array.isArray(track.sections))
     for (const section of track.sections) {
-      const metadata = record(section)?.metadata;
+      const metadata = Predicate.isObject(section) ? section.metadata : undefined;
       if (!Array.isArray(metadata)) continue;
-      const album = metadata.map(record).find((item) => item?.title === "Album");
+      const album = metadata.filter(Predicate.isObject).find((item) => item.title === "Album");
       const text = label(album?.text);
       if (text) {
         song.album = text;
         break;
       }
     }
-  const images = record(track.images);
+  const images = Predicate.isObject(track.images) ? track.images : undefined;
   const artworkUrl = httpsUrl(images?.coverarthq) ?? httpsUrl(images?.coverart);
   const url = httpsUrl(track.url, true);
   if (artworkUrl) song.artworkUrl = artworkUrl;

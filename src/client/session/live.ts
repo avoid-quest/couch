@@ -1,4 +1,5 @@
 import { SecureRandom } from "effect/crypto";
+import { Hex } from "effect/encoding";
 import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 import { readCaptureRatePreference, readNativeInputBufferPreference } from "../audio-settings";
 import {
@@ -814,9 +815,7 @@ export function createLiveSession(options: {
           ...(selection.intent === "live" ? { metadata: selection.metadata } : {}),
           ...(audioFrames || nativeAudioId ? { audioDelivery: "pcm" as const } : {}),
         };
-        const uploadToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
+        const uploadToken = Hex.encode(crypto.getRandomValues(new Uint8Array(32)));
         const current: Publication = {
           captureFormat,
           nativeAudioId,

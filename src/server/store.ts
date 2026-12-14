@@ -11,6 +11,7 @@ import { setupSteps, type SetupStep } from "../shared/setup";
 import { openDatabase } from "./sqlite";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
+import { Hex } from "effect/encoding";
 import type {
   PlaybackPreferences,
   ProfilePlaybackPreferences,
@@ -337,7 +338,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     address[0] = (address[0]! & 0xfc) | 0x02;
     db.query("INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)").run(
       airPlayCode(),
-      [...address].map((byte) => byte.toString(16).padStart(2, "0")).join(":"),
+      Hex.encode(address).replace(/..(?!$)/g, "$&:"),
     );
     // A four-digit code from before AirPlay used a password is too short to be one.
     db.query("UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14").run(

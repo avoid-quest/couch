@@ -1,3 +1,4 @@
+import { Hex } from "effect/encoding";
 import { dismissPlaybackFeedback, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -55,9 +56,7 @@ const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
 
 // getRandomValues works in any context, secure or not.
 export function createId() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  return Hex.encode(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 export function useSession(
