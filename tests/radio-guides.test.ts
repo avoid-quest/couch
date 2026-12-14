@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { parseGuideChannels, parseGuidePrograms, xmltvTime } from "../src/server/iptv-feeds";
+import { parseGuideChannels, parseGuidePrograms } from "../src/server/iptv-feeds";
 import { readRadioSource } from "../src/server/radio-playlists";
 import { createRadioGuides } from "../src/server/radio-guides";
 import {
@@ -106,7 +106,6 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
     [],
   );
   expect(() => parseGuidePrograms('<!DOCTYPE tv [<!ENTITY x "bad">]><tv/>', [])).toThrow("DTD");
-  expect(xmltvTime("20261025013000")).toBe(Date.parse("2026-10-25T01:30:00Z"));
 });
 
 test("schedule precedence, enrichment matching, freshness, gaps and next entries share one rule", () => {

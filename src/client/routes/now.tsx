@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readPlayerSearch } from "../session/player-control";
-import { NowPage } from "../sections/now/NowPage";
+import { PlayerPage } from "../sections/now/PlayerPage";
 
 export const Route = createFileRoute("/now")({
   validateSearch: readPlayerSearch,
@@ -11,7 +11,7 @@ function NowRoute() {
   const { queue } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
-    <NowPage
+    <PlayerPage
       queueOpen={queue === true}
       onQueueOpenChange={(open) =>
         void navigate({

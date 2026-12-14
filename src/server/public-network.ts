@@ -3,7 +3,7 @@ import { isPublicHost } from "@avoid.quest/sources";
 import dns, { type LookupAddress, type LookupOptions } from "node:dns";
 import http from "node:http";
 import https from "node:https";
-import { connect, isIP, type LookupFunction, type Socket } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
@@ -56,10 +56,6 @@ function checkedHost(hostname: string): string {
   // Node bypasses its lookup callback for IP literals.
   if (!host || (isIP(host) && !isPublicAddress(host))) throw new PublicNetworkError();
   return host;
-}
-
-export function connectPublic(hostname: string, port: number, signal?: AbortSignal): Socket {
-  return connect({ host: checkedHost(hostname), port, lookup: publicLookup, signal });
 }
 
 // Separate pools ensure a guarded request cannot reuse a socket opened elsewhere.

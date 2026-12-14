@@ -8,7 +8,7 @@ import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { animeUnitySiteOrigin, animeUnityPageUrl } from "../../shared/animeunity";
 import { movies123PageUrl, movies123SiteOrigin } from "../../shared/movies123";
 import { runtime } from "../runtime";
-import { ProviderError } from "./http";
+import { ProviderError, withDeadline } from "./http";
 import { animeTracker, providerFailure, sourceItem, sourcePage } from "./source";
 
 export type VideoSite = "animeunity" | "animesaturn" | "movies123";
@@ -108,10 +108,7 @@ function videoCatalogue(provider: VideoSite) {
 
   async function load(url: string, signal?: AbortSignal): Promise<ProviderPage> {
     if (!page(url)) throw new ProviderError(`Choose a ${source.name} title to queue.`, 400);
-    const cancellation = AbortSignal.any([
-      ...(signal ? [signal] : []),
-      AbortSignal.timeout(30_000),
-    ]);
+    const cancellation = withDeadline(signal, 30_000);
     const result = await browse({ url }, cancellation);
     if ((result.count ?? 0) > 500)
       throw new ProviderError(

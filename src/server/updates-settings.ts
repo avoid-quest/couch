@@ -9,8 +9,7 @@ import {
 import type { ReleaseHistory } from "../shared/releases";
 import type { HelperUpdates } from "../shared/helper-updates";
 import { isDeviceId, type DeviceIdentity } from "../shared/devices";
-import { ControllerError, settingField } from "./devices";
-import { ADMIN_ONLY } from "./messages";
+import { ControllerError, json, requireAdministrator, settingField } from "./devices";
 
 type Services = {
   helpers?: { read(): Promise<HelperUpdates>; check(): Promise<HelperUpdates> };
@@ -25,13 +24,7 @@ export async function updateSettings(
   targets: () => UpdateTarget[] = () => [],
   services: Services = {},
 ) {
-  const json = (value: unknown, status = 200) =>
-    Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
-  const authorize = () => {
-    const caller = identity();
-    if (!caller) throw new ControllerError("Pair this device first.", 401);
-    if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
-  };
+  const authorize = () => requireAdministrator(identity);
   try {
     const url = new URL(request.url),
       path = url.pathname;

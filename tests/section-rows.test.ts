@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
-import { defaultHomeRows, readHomeRows } from "../src/client/sections/home/home-rows";
+import { defaultHomeRows } from "../src/client/sections/home/home-rows";
+import { readSectionRows } from "../src/client/sections/section-rows";
 const saved = (value: unknown) => ({ getItem: () => JSON.stringify(value) });
+const readHomeRows = (storage: ReturnType<typeof saved>) =>
+  readSectionRows("couch.home-rows", defaultHomeRows, storage);
 
 test("reload keeps saved visibility and order, with newly introduced sections appended", () => {
   const rows = [

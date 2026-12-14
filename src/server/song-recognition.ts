@@ -2,14 +2,12 @@
 import { randomUUID } from "node:crypto";
 import type { RecognizedSong } from "../shared/radio-recognition";
 import { generateShazamSignature } from "./shazam-signature";
+import { readProviderText } from "./providers/http";
+import { StatusError } from "./messages";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class SongRecognitionError extends Error {
-  constructor(
-    message: string,
-    readonly status = 502,
-  ) {
-    super(message);
+export class SongRecognitionError extends StatusError {
+  constructor(message: string, status = 502) {
+    super(message, status);
   }
 }
 
@@ -70,30 +68,7 @@ function parseSong(value: unknown): RecognizedSong | null {
 }
 
 async function readJson(response: Response, signal: AbortSignal): Promise<unknown> {
-  const reader = response.body?.getReader();
-  if (!reader) throw providerError();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const abort = () => {
-    void reader.cancel(signal.reason).catch(() => {});
-  };
-  signal.addEventListener("abort", abort, { once: true });
-  try {
-    while (true) {
-      signal.throwIfAborted();
-      const chunk = await reader.read();
-      signal.throwIfAborted();
-      if (chunk.done) break;
-      size += chunk.value.length;
-      if (size > 512 * 1024) throw providerError();
-      chunks.push(chunk.value);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } finally {
-    signal.removeEventListener("abort", abort);
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
+  return JSON.parse(await readProviderText(response, 512 * 1024, signal, providerError()));
 }
 
 /** Shazam's unofficial protocol, using only the locally generated fingerprint.

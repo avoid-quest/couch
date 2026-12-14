@@ -8,7 +8,6 @@ import type { CollectionLink, MediaCollection } from "../shared/media";
 import { readFrom } from "../shared/page-paths";
 import { archiveLink } from "../shared/archives";
 
-export const collectionPageSize = providerPageSize;
 export function readCollectionSearch(search: Record<string, unknown>) {
   const url = typeof search.url === "string" && search.url.length <= 4096 ? search.url : undefined;
   const provider =
@@ -93,7 +92,7 @@ function remotePageSize(provider: ProviderId, url: string) {
   // NTS is the only station whose shows page upstream, 12 episodes at a time.
   if (provider === "archives") return archiveLink(url)?.station === "nts" ? 12 : undefined;
   return ["youtube", "raiplay", "mixcloud", "soundcloud"].includes(provider)
-    ? collectionPageSize
+    ? providerPageSize
     : undefined;
 }
 
@@ -112,14 +111,14 @@ export function collectionPagination(
   nextCursor?: string,
 ) {
   const remote = cursors.length > 0 || !!nextCursor;
-  const pages = remote ? undefined : Math.max(1, Math.ceil(count / collectionPageSize));
+  const pages = remote ? undefined : Math.max(1, Math.ceil(count / providerPageSize));
   const page = remote ? cursors.length + 1 : Math.min(requested, pages!);
   return {
     remote,
     page,
     pages,
-    start: remote ? 0 : (page - 1) * collectionPageSize,
-    end: remote ? count : Math.min(page * collectionPageSize, count),
+    start: remote ? 0 : (page - 1) * providerPageSize,
+    end: remote ? count : Math.min(page * providerPageSize, count),
     previous: remote ? cursors.length > 0 : page > 1,
     next: remote ? !!nextCursor : page < pages!,
   };

@@ -92,7 +92,14 @@ import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
-import { ControllerError, createDevices, settingField } from "./devices";
+import {
+  ControllerError,
+  createDevices,
+  json,
+  settingField,
+  failure,
+  errorAnswer,
+} from "./devices";
 import { createTvPairing } from "./tv-pairing";
 import type { DeviceIdentity } from "../shared/devices";
 import { defaultDeviceSharing, type DeviceSharing } from "../shared/device-sharing";
@@ -150,8 +157,6 @@ type HubOptions = {
   streamingCommunityFetch?: typeof fetch;
 };
 
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const validOriginDomain = (domain: string) =>
   domain.length <= 253 &&
   !isIP(domain) &&
@@ -4257,12 +4262,7 @@ export async function createHub(options: HubOptions) {
       try {
         return await handle(body as Record<string, unknown>, respond);
       } catch (error) {
-        return respond(
-          {
-            error: error instanceof ControllerError ? error.message : STORAGE_ERROR("this device"),
-          },
-          error instanceof ControllerError ? error.status : 500,
-        );
+        return cors(request, failure(error, STORAGE_ERROR("this device")));
       }
     };
   const routes: Record<string, (request: Request) => Response | Promise<Response>> = {
@@ -4407,18 +4407,7 @@ export async function createHub(options: HubOptions) {
         await localRelay.setEnabled(enabled);
         return cors(request, json(localRelay.state()));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError
-                  ? error.message
-                  : "Couldn't save the local relay setting.",
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, "Couldn't save the local relay setting."));
       }
     }
     if (
@@ -4464,18 +4453,7 @@ export async function createHub(options: HubOptions) {
         stillAdministrator();
         return cors(request, json(airplay.state()));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError
-                  ? error.message
-                  : "Couldn't save the AirPlay setting.",
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, "Couldn't save the AirPlay setting."));
       }
     }
     if (url.pathname === "/api/settings/live-relay") {
@@ -4494,16 +4472,7 @@ export async function createHub(options: HubOptions) {
         publishIce();
         return cors(request, json(relaySettings()));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError ? error.message : "Couldn't save the live relay.",
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, "Couldn't save the live relay."));
       }
     }
     if (upload) {
@@ -4561,18 +4530,7 @@ export async function createHub(options: HubOptions) {
         broadcast();
         return cors(request, json(store.liveAudioSettings()));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError
-                  ? error.message
-                  : "Couldn't save the audio settings.",
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, "Couldn't save the audio settings."));
       }
     }
     if (url.pathname === "/api/settings/sharing") {
@@ -4621,13 +4579,7 @@ export async function createHub(options: HubOptions) {
         invalidate("devices");
         return cors(request, json({ enabled }));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            { error: error instanceof Error ? error.message : "Couldn't save Share on network." },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, errorAnswer(error, "Couldn't save Share on network."));
       }
     }
     if (url.pathname === "/api/settings/http") {
@@ -4655,13 +4607,7 @@ export async function createHub(options: HubOptions) {
         invalidate("devices");
         return cors(request, json({ enabled }));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            { error: error instanceof Error ? error.message : "Couldn't save HTTP connections." },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, errorAnswer(error, "Couldn't save HTTP connections."));
       }
     }
     if (url.pathname === "/api/settings/tv-mode") {
@@ -4683,13 +4629,7 @@ export async function createHub(options: HubOptions) {
         await options.nativeTvMode(enabled);
         return cors(request, json({ enabled }));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            { error: error instanceof Error ? error.message : "Couldn't change TV mode." },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, errorAnswer(error, "Couldn't change TV mode."));
       }
     }
     if (url.pathname === "/api/settings/origin-domain") {
@@ -4732,18 +4672,7 @@ export async function createHub(options: HubOptions) {
         await lan?.refresh().catch(() => {});
         return cors(request, json(originSettings()));
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError
-                  ? error.message
-                  : "Couldn't save the network address.",
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, "Couldn't save the network address."));
       }
     }
     // Who may see the pairing code may approve a TV: the host or an admin.
@@ -4761,16 +4690,7 @@ export async function createHub(options: HubOptions) {
           ),
         );
       } catch (error) {
-        return cors(
-          request,
-          json(
-            {
-              error:
-                error instanceof ControllerError ? error.message : STORAGE_ERROR("this device"),
-            },
-            error instanceof ControllerError ? error.status : 500,
-          ),
-        );
+        return cors(request, failure(error, STORAGE_ERROR("this device")));
       }
     }
     if (url.pathname === "/api/build" && request.method === "GET")

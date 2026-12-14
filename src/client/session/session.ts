@@ -239,10 +239,12 @@ export function useSession(
           return;
         }
         if (authenticate && credentials) {
-          const asset = buildKey(loadedBuild);
-          if (asset) {
-            const response = await fetch(`${origin}/api/build`, {
-              headers: { Authorization: `Bearer ${credentials.token}` },
+          const { token } = credentials;
+          // A paired read: a refused pairing pairs again, and a rejected Device says so.
+          const read = async (path: string, init?: RequestInit) => {
+            const response = await fetch(`${origin}${path}`, {
+              ...init,
+              headers: { Authorization: `Bearer ${token}` },
               signal,
             });
             if (disposed) return;
@@ -255,8 +257,13 @@ export function useSession(
               return;
             }
             if (!response.ok) throw new Error("Server unavailable");
-            const current = buildKey(await response.json());
-            if (disposed) return;
+            return response.json();
+          };
+          const asset = buildKey(loadedBuild);
+          if (asset) {
+            const build = await read("/api/build");
+            if (build === undefined || disposed) return;
+            const current = buildKey(build);
             if (current !== asset) {
               setStatus("build-mismatch");
               try {
@@ -276,40 +283,13 @@ export function useSession(
               /* Storage is optional after the build matches. */
             }
           }
-          const response = await fetch(`${origin}/api/devices/me`, {
-            headers: { Authorization: `Bearer ${credentials.token}` },
-            signal,
-          });
-          if (disposed) return;
-          if (response.status === 401) {
-            pairingRequired();
-            return;
-          }
-          if (response.status === 403) {
-            setStatus("connection-rejected");
-            return;
-          }
-          if (!response.ok) throw new Error("Server unavailable");
-          const caller = (await response.json()) as DeviceIdentity;
-          if (disposed) return;
+          const caller = await read("/api/devices/me");
+          if (caller === undefined || disposed) return;
           setIdentity(caller);
           setCredentialRejected(false);
-          const ice = await fetch(`${origin}/api/live/ice-servers`, {
-            headers: { Authorization: `Bearer ${credentials.token}` },
-            signal,
-            redirect: "error",
-          });
-          if (disposed) return;
-          if (ice.status === 401) {
-            pairingRequired();
-            return;
-          }
-          if (ice.status === 403) {
-            setStatus("connection-rejected");
-            return;
-          }
-          if (!ice.ok) throw new Error("Server unavailable");
-          iceServers = (await ice.json()) as RTCIceServer[];
+          const ice = await read("/api/live/ice-servers", { redirect: "error" });
+          if (ice === undefined || disposed) return;
+          iceServers = ice;
         }
       } catch {
         if (!disposed) {

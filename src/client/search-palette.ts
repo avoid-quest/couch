@@ -1,4 +1,4 @@
-import { fold } from "../shared/search-text";
+import { searchWords } from "@avoid.quest/sources";
 import { canReturn, searchRelevance, type SearchKind, type SearchRouteState } from "./search";
 
 /** What a search is narrowed to before it runs: the results page's kind and source, or none. */
@@ -43,7 +43,9 @@ const scopes: Scope[] = [
   { source: "Shared sources", label: "Shared sources", words: ["shared"] },
 ];
 
-const squash = (value: string) => fold(value).replace(/[^\p{L}\p{N}]+/gu, "");
+const squash = (value: string) => searchWords(value).join("");
+/** Text as search compares it: case and accents folded, so "dj ale" finds "DJ Alé". Sources get the text as typed. */
+const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 /** The scopes the typed text names, best first: an exact name or short form, then those it starts. Two letters at least. */
 function matchScopes(text: string): Scope[] {
   const typed = squash(text);

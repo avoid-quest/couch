@@ -17,9 +17,10 @@ import {
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
 import {
+  readProviderText,
   ProviderError,
   providerItemId,
-  readProviderText,
+  withDeadline,
   withProviderItem,
 } from "./providers/http";
 
@@ -110,10 +111,7 @@ async function servingOrigin(
   request: typeof fetch,
 ): Promise<string | undefined> {
   try {
-    const requestSignal = AbortSignal.any([
-      ...(signal ? [signal] : []),
-      AbortSignal.timeout(10_000),
-    ]);
+    const requestSignal = withDeadline(signal, 10_000);
     const response = await request(origin, {
       headers: { "User-Agent": userAgent },
       signal: requestSignal,
@@ -153,10 +151,7 @@ export async function healStreamingCommunityOrigin(
     for (const page of addressPages) {
       if (found) break;
       signal?.throwIfAborted();
-      const requestSignal = AbortSignal.any([
-        ...(signal ? [signal] : []),
-        AbortSignal.timeout(10_000),
-      ]);
+      const requestSignal = withDeadline(signal, 10_000);
       const text = await request(page, {
         headers: { "User-Agent": userAgent },
         signal: requestSignal,
@@ -442,7 +437,7 @@ export async function streamingCommunityPreview(
     throw new ProviderError("Choose a StreamingCommunity title.", 400);
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
   const targetOrigin = activeOriginFor(origin);
-  const requestSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]);
+  const requestSignal = withDeadline(signal, 15_000);
   let response: Response;
   try {
     response = await fetchPage(new URL(`${targetOrigin}/api/titles/preview/${id}`), {

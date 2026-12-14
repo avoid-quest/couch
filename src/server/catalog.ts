@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { providerForUrl, providerMediaPage, providerNames } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
@@ -9,6 +10,7 @@ import { RadioError, type createRadio } from "./radio";
 import { playbackMediaId, ViewingError } from "./progress";
 import type { ProgressSnapshot, Store } from "./store";
 import { ControllerError } from "./devices";
+import { StatusError } from "./messages";
 
 type Services = {
   radio: Pick<
@@ -55,15 +57,7 @@ export type Viewing = {
 
 const progressIdentity = /^media:[a-f0-9]{64}$/;
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-class RequestError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
+class RequestError extends StatusError {}
 
 function methodNotAllowed(methods: string) {
   return Response.json(
@@ -81,9 +75,8 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   const value: unknown = await request.json().catch(() => {
     throw new RequestError("Invalid JSON body.");
   });
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new RequestError("Send a JSON object.");
-  return value as Record<string, unknown>;
+  if (!Predicate.isObject(value)) throw new RequestError("Send a JSON object.");
+  return value;
 }
 
 function queryText(params: URLSearchParams, key: string, maximum: number) {

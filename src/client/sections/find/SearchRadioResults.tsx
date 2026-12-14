@@ -1,5 +1,5 @@
 import { browserActions } from "@/original-page";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import {
@@ -16,10 +16,10 @@ import { createId } from "../../session/session";
 import {
   readSearch,
   searchError,
+  useSearchAction,
   type SearchPlaybackProps,
   type SearchHit,
 } from "./SearchOnlineResults";
-import { failed } from "@/toasts";
 
 type Props = SearchPlaybackProps & {
   query: string;
@@ -38,8 +38,7 @@ export function SearchRadioResults(props: Props) {
 function RadioResults(props: Props) {
   const client = useQueryClient();
   const navigation = useDetailNavigation();
-  const [busy, setBusy] = useState(false);
-  const lifetime = useRef<AbortController | null>(null);
+  const { busy, action } = useSearchAction(props);
   const title = props.source;
   const directory = title === "Radio directory",
     avoid = title === "avoid radio";
@@ -68,13 +67,6 @@ function RadioResults(props: Props) {
   const loading = props.connected && search.isPending;
   const error = search.error ? searchError(search.error) : (search.data?.error ?? "");
   const saveError = kept.error ? searchError(kept.error) : "";
-  // Debounced summaries can still call online actions after a disconnect.
-  useEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = props.connected ? controller : null;
-    setBusy(false);
-    return () => controller.abort();
-  }, [props.origin, props.token, props.connected]);
 
   async function retry() {
     await client.invalidateQueries({
@@ -85,18 +77,6 @@ function RadioResults(props: Props) {
     await client
       .fetchQuery({ ...radioSearchQuery(props, title, props.query, avoid), staleTime: 0 })
       .catch(() => {});
-  }
-  async function action(failure: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
-    if (busy || !props.connected || !lifetime.current || lifetime.current.signal.aborted) return;
-    const signal = lifetime.current.signal;
-    setBusy(true);
-    try {
-      await work(signal);
-    } catch (reason) {
-      if (!signal.aborted) failed(failure, reason);
-    } finally {
-      if (!signal.aborted) setBusy(false);
-    }
   }
   function play(station: RadioStation, playNow: boolean, deviceId?: string) {
     const on = deviceId ? { deviceId } : {};

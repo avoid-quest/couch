@@ -6,7 +6,7 @@ import { defaultStringifySearch, useLocation, useNavigate } from "@tanstack/reac
 import { offline, TRY_AGAIN } from "@/copy";
 import { apiSend } from "@/api/client";
 import { iptvGuideQuery, iptvLogoQuery } from "@/api/iptv";
-import { collectionPageSize } from "@/collection-pagination";
+import { providerPageSize } from "../../../shared/providers";
 import { BrowsePagination } from "@/components/BrowsePagination";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -115,7 +115,7 @@ export function LiveTvPage() {
   // Core accepts at most eight sources of 5,000 channels each.
   const guide = useQuery({
     ...iptvGuideQuery(credentials, {
-      offset: Math.min((requested - 1) * collectionPageSize, 40_000),
+      offset: Math.min((requested - 1) * providerPageSize, 40_000),
       group,
       q: queryFilter,
     }),
@@ -124,9 +124,9 @@ export function LiveTvPage() {
     refetchInterval: 60_000,
   });
   const updating = filter.trim() !== queryFilter || guide.isPlaceholderData;
-  const channels = guide.data?.channels.slice(0, collectionPageSize) ?? [];
+  const channels = guide.data?.channels.slice(0, providerPageSize) ?? [];
   const total = guide.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / collectionPageSize));
+  const pages = Math.max(1, Math.ceil(total / providerPageSize));
   useEffect(() => {
     if (guide.data && !updating && requested > pages)
       void navigate({

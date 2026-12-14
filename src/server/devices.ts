@@ -2,17 +2,10 @@
 import { randomInt } from "node:crypto";
 import { normalizeDeviceName, type Device, type DeviceIdentity } from "../shared/devices";
 import type { Store } from "./store";
-import { ADMIN_ONLY } from "./messages";
+import { ADMIN_ONLY, StatusError } from "./messages";
+import { readProviderBytes } from "./providers/http";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class ControllerError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
+export class ControllerError extends StatusError {}
 
 export function deviceName(value: unknown) {
   try {
@@ -22,8 +15,29 @@ export function deviceName(value: unknown) {
   }
 }
 
-const json = (body: unknown, status = 200) =>
+export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** A failed request's answer: a ControllerError's own words and status, else `fallback` as a 500. */
+export const failure = (error: unknown, fallback: string) =>
+  error instanceof ControllerError
+    ? json({ error: error.message }, error.status)
+    : json({ error: fallback }, 500);
+
+/** A failed step's answer in its own words (a helper's or the system's), with a ControllerError's status. */
+export const errorAnswer = (error: unknown, fallback: string, status = 500) =>
+  json(
+    { error: error instanceof Error ? error.message : fallback },
+    error instanceof ControllerError ? error.status : status,
+  );
+
+/** The paired caller, refused unless it may change Couch's settings. */
+export function requireAdministrator(identity: () => DeviceIdentity | null) {
+  const caller = identity();
+  if (!caller) throw new ControllerError("Pair this device first.", 401);
+  if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
+  return caller;
+}
 const methods = (allow: string) =>
   new Response(null, { status: 405, headers: { Allow: allow, "Cache-Control": "no-store" } });
 
@@ -34,30 +48,20 @@ export async function settingField(request: Request, field: string) {
     throw new ControllerError("Send a JSON object.", 415);
   if (Number(request.headers.get("Content-Length")) > 8192)
     throw new ControllerError("The request is too large.", 413);
-  const reader = request.body?.getReader();
-  if (!reader) throw new ControllerError("Send a JSON object.");
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > 8192) {
-        await reader.cancel();
-        throw new ControllerError("The request is too large.", 413);
-      }
-      chunks.push(value);
-    }
-  } catch (error) {
-    if (error instanceof ControllerError) throw error;
-    throw new ControllerError("Couldn't read the request.");
-  } finally {
-    reader.releaseLock();
-  }
+  const bytes = await readProviderBytes(
+    new Response(request.body),
+    8192,
+    request.signal,
+    new ControllerError("The request is too large.", 413),
+    new ControllerError("Send a JSON object."),
+  ).catch((error) => {
+    throw error instanceof ControllerError
+      ? error
+      : new ControllerError("Couldn't read the request.");
+  });
   let value: unknown;
   try {
-    value = JSON.parse(Buffer.concat(chunks).toString());
+    value = JSON.parse(Buffer.from(bytes).toString());
   } catch {
     throw new ControllerError("Invalid JSON body.");
   }
@@ -105,11 +109,7 @@ export function createDevices({
         if (!caller) throw new ControllerError("Pair this device first.", 401);
         return caller;
       };
-      const administrator = () => {
-        const caller = requireIdentity();
-        if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
-        return caller;
-      };
+      const administrator = () => requireAdministrator(identity);
       try {
         const caller = requireIdentity();
         const path = new URL(request.url).pathname;
@@ -212,15 +212,7 @@ export function createDevices({
         }
         return json({ error: "Not found." }, 404);
       } catch (error) {
-        return json(
-          {
-            error:
-              error instanceof ControllerError
-                ? error.message
-                : "Couldn't update devices. Try again.",
-          },
-          error instanceof ControllerError ? error.status : 500,
-        );
+        return failure(error, "Couldn't update devices. Try again.");
       }
     },
   };

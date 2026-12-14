@@ -1,16 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { publicFetch } from "../public-network";
+import { StatusError } from "../messages";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown across Core’s Promise boundary
-export class ProviderError extends Error {
-  constructor(
-    message: string,
-    readonly status = 502,
-  ) {
-    super(message);
+export class ProviderError extends StatusError {
+  constructor(message: string, status = 502) {
+    super(message, status);
   }
 }
 
@@ -54,18 +52,17 @@ export function withProviderItem(
   };
 }
 
+/** The caller's signal, or none, ending after `ms` at the latest. */
+export const withDeadline = (signal: AbortSignal | undefined, ms: number) =>
+  AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ms)]);
+
 /**
  * The wait a server's Retry-After asks for, held between 30 s and 15 min; undefined when it gives none. 30 s keeps a
  * `Retry-After: 1` from refetching a guide on every look; 15 min is how long a guide that loaded is kept.
  */
 export function retryAfter(header: string | null, now: number): number | undefined {
-  const delay =
-    header && /^\d+$/.test(header)
-      ? Number(header) * 1000
-      : header
-        ? Date.parse(header) - now
-        : NaN;
-  return Number.isFinite(delay) ? Math.max(30_000, Math.min(15 * 60_000, delay)) : undefined;
+  const delay = parseRetryAfterMs(header, now);
+  return delay === undefined ? undefined : Math.max(30_000, Math.min(15 * 60_000, delay));
 }
 
 export async function readProviderBytes(

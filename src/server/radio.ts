@@ -1,10 +1,8 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate, Random } from "effect";
 import { runtime } from "./runtime";
-import { Database } from "./sqlite";
+import { openDatabase } from "./sqlite";
 import { Resolver } from "node:dns/promises";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 import {
   avoidRadioPlaylistId,
   avoidRadioPlaylistUrl,
@@ -21,18 +19,11 @@ import { createRadioGuides } from "./radio-guides";
 import { guideUrl } from "./iptv-feeds";
 import { createRadioMetadata } from "./radio-metadata";
 import { radioHttpUrl as httpUrl, radioId, readRadioSource } from "./radio-playlists";
+import { StatusError } from "./messages";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class RadioError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-  }
-}
+export class RadioError extends StatusError {}
 
 function station(value: unknown): RadioStation {
   if (
@@ -149,10 +140,7 @@ export function createRadio({
   discover?: () => Promise<string[]>;
   onChange?: () => void;
 }) {
-  if (databasePath !== ":memory:")
-    mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  const db = new Database(databasePath);
-  db.exec("PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL;");
+  const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
     "CREATE TABLE IF NOT EXISTS radio_favorites (id TEXT PRIMARY KEY, station TEXT NOT NULL)",
   );
@@ -208,6 +196,25 @@ export function createRadio({
     "SELECT p.id, p.name, p.url, p.updated_at AS updatedAt, p.error, p.guide_url AS guideUrl, p.discovered_guide_url AS discoveredGuideUrl, (SELECT COUNT(*) FROM radio_playlist_stations s WHERE s.source_id = p.id) AS stationCount FROM radio_playlists p";
   const getPlaylist = (id: string) =>
     db.query<RadioPlaylist, [string]>(`${playlistSelect} WHERE p.id = ?`).get(id);
+  const listed = (id: string) =>
+    db
+      .query<{ station: string }, [string]>(
+        "SELECT station FROM radio_playlist_stations WHERE id = ?",
+      )
+      .get(id);
+  // A station a playlist lists, else a saved one.
+  const known = (id: string) =>
+    listed(id) ??
+    db
+      .query<{ station: string }, [string]>("SELECT station FROM radio_favorites WHERE id = ?")
+      .get(id);
+  const sourceStations = (id: string) =>
+    db
+      .query<{ station: string }, [string]>(
+        "SELECT station FROM radio_playlist_stations WHERE source_id = ? ORDER BY position",
+      )
+      .all(id)
+      .map((row) => station(JSON.parse(row.station)));
   const requirePlaylist = (id: string) => {
     assertOpen();
     if (!uuid.test(id)) throw new RadioError("Invalid radio playlist ID.");
@@ -295,12 +302,7 @@ export function createRadio({
         playlist = getPlaylist(avoidRadioPlaylistId)!;
       }
     }
-    const stations = db
-      .query<{ station: string }, [string]>(
-        "SELECT station FROM radio_playlist_stations WHERE source_id = ? ORDER BY position",
-      )
-      .all(avoidRadioPlaylistId)
-      .map((row) => station(JSON.parse(row.station)));
+    const stations = sourceStations(avoidRadioPlaylistId);
     const { url: _url, guideUrl: _guide, discoveredGuideUrl: _discovered, ...summary } = playlist;
     return { playlist: summary, stations };
   }
@@ -355,14 +357,6 @@ export function createRadio({
       503,
     );
   }
-
-  const sourceStations = (id: string) =>
-    db
-      .query<{ station: string }, [string]>(
-        "SELECT station FROM radio_playlist_stations WHERE source_id = ? ORDER BY position",
-      )
-      .all(id)
-      .map((row) => station(JSON.parse(row.station)));
 
   async function stationGuide(
     current: RadioStation,
@@ -433,21 +427,13 @@ export function createRadio({
     metadata: {
       async get(id: string, streamUrl: string, signal?: AbortSignal, at?: number) {
         if (closed || signal?.aborted) return { programme: null, retryAt: Date.now() + 60_000 };
-        const row = db
-          .query<{ station: string }, [string]>(
-            "SELECT station FROM radio_playlist_stations WHERE id = ?",
-          )
-          .get(id);
+        const row = listed(id);
         if (!row) return { programme: null, retryAt: Date.now() + 60_000 };
         const current = station(JSON.parse(row.station));
         if (current.url !== streamUrl) return { programme: null, retryAt: Date.now() + 60_000 };
         const { guide, retryAt } = await stationGuide(current, signal);
         if (closed || signal?.aborted) return { programme: null, retryAt: Date.now() + 60_000 };
-        const latest = db
-          .query<{ station: string }, [string]>(
-            "SELECT station FROM radio_playlist_stations WHERE id = ?",
-          )
-          .get(id);
+        const latest = listed(id);
         if (!latest || station(JSON.parse(latest.station)).url !== streamUrl)
           return { programme: null, retryAt: Date.now() + 60_000 };
         const programme = radioNow(guide, current.id, at),
@@ -514,15 +500,7 @@ export function createRadio({
       assertOpen();
       if (!uuid.test(id)) throw new RadioError("Invalid radio station ID.");
       id = id.toLowerCase();
-      const row =
-        db
-          .query<{ station: string }, [string]>(
-            "SELECT station FROM radio_playlist_stations WHERE id = ?",
-          )
-          .get(id) ??
-        db
-          .query<{ station: string }, [string]>("SELECT station FROM radio_favorites WHERE id = ?")
-          .get(id);
+      const row = known(id);
       if (row) return station(JSON.parse(row.station));
       for (const { stations, expires } of [...cache.values()].reverse()) {
         const found = expires > Date.now() && stations.find((station) => station.id === id);
@@ -572,11 +550,7 @@ export function createRadio({
     saveFavorite(value: unknown) {
       assertOpen();
       let favorite = station(value);
-      const current = db
-        .query<{ station: string }, [string]>(
-          "SELECT station FROM radio_playlist_stations WHERE id = ?",
-        )
-        .get(favorite.id);
+      const current = listed(favorite.id);
       if (current) favorite = station(JSON.parse(current.station));
       db.query(
         "INSERT INTO radio_favorites (id, station, position) VALUES (?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM radio_favorites)) ON CONFLICT(id) DO UPDATE SET station = excluded.station",
@@ -681,38 +655,21 @@ export function createRadio({
       if (typeof q !== "string" || q.length > 100)
         throw new RadioError("Use a station name of up to 100 characters.");
       const query = q.trim().toLocaleLowerCase();
-      return db
-        .query<{ station: string }, [string]>(
-          "SELECT station FROM radio_playlist_stations WHERE source_id = ? ORDER BY position",
-        )
-        .all(playlist.id)
-        .map((row) => station(JSON.parse(row.station)))
-        .filter((station) => !query || radioMatches(station, query));
+      return sourceStations(playlist.id).filter(
+        (station) => !query || radioMatches(station, query),
+      );
     },
     programmeStation(source: string): { id: string; streamUrl: string } | null {
       assertOpen();
       if (!source.startsWith("radio:")) return null;
-      const row = db
-        .query<{ station: string }, [string]>(
-          "SELECT station FROM radio_playlist_stations WHERE id = ?",
-        )
-        .get(source.slice(6));
+      const row = listed(source.slice(6));
       const current = row ? station(JSON.parse(row.station)) : null;
       return current ? { id: current.id, streamUrl: current.url } : null;
     },
     getPlayable(id: string): { source: string; title: string; metadata?: { thumbnail: string } } {
       assertOpen();
       if (!uuid.test(id)) throw new RadioError("Invalid radio station ID.");
-      id = id.toLowerCase();
-      const row =
-        db
-          .query<{ station: string }, [string]>(
-            "SELECT station FROM radio_playlist_stations WHERE id = ?",
-          )
-          .get(id) ??
-        db
-          .query<{ station: string }, [string]>("SELECT station FROM radio_favorites WHERE id = ?")
-          .get(id);
+      const row = known(id.toLowerCase());
       if (!row)
         throw new RadioError("Radio station not found. Refresh its playlist or add it again.", 404);
       const current = station(JSON.parse(row.station));

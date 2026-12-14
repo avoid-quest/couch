@@ -1,20 +1,13 @@
 import type { DeviceIdentity } from "../shared/devices";
 import type { DisplayAction, DisplayState } from "../shared/display";
-import { ControllerError, settingField } from "./devices";
-import { ADMIN_ONLY } from "./messages";
+import { ControllerError, json, requireAdministrator, settingField, errorAnswer } from "./devices";
 
 export async function displaySettings(
   request: Request,
   identity: () => DeviceIdentity | null,
   invoke?: (action: DisplayAction) => Promise<DisplayState>,
 ) {
-  const json = (value: unknown, status = 200) =>
-    Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
-  const authorize = () => {
-    const caller = identity();
-    if (!caller) throw new ControllerError("Pair this device first.", 401);
-    if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
-  };
+  const authorize = () => requireAdministrator(identity);
   try {
     authorize();
     const path = new URL(request.url).pathname;
@@ -36,9 +29,6 @@ export async function displaySettings(
     if (!invoke) return json({ error: "Only on Couch for Linux TVs." }, 503);
     return json(await invoke(action));
   } catch (error) {
-    return json(
-      { error: error instanceof Error ? error.message : "Display selection failed." },
-      error instanceof ControllerError ? error.status : 503,
-    );
+    return errorAnswer(error, "Display selection failed.", 503);
   }
 }

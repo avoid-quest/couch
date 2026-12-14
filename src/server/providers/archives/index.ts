@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { archiveLink, archiveStationNames, type ArchiveLink } from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
 import { runtime } from "../../runtime";
-import { ProviderError, withProviderItem } from "../http";
+import { ProviderError, withDeadline, withProviderItem } from "../http";
 import { providerFailure, sourceItem } from "../source";
 
 const maxList = 500;
@@ -29,16 +29,12 @@ function stationLink(url: string) {
 }
 
 // A list's requests, however many pages it takes, share one deadline, and so do an episode's.
-const deadline = (signal?: AbortSignal) =>
-  AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]);
+const deadline = (signal?: AbortSignal) => withDeadline(signal, 30_000);
 
 async function searchArchives(query: string, signal?: AbortSignal) {
   const answers = await Promise.allSettled(
     archiveBrands.map(({ id }) => {
-      const station = AbortSignal.any([
-        ...(signal ? [signal] : []),
-        AbortSignal.timeout(searchTimeout),
-      ]);
+      const station = withDeadline(signal, searchTimeout);
       return runtime
         .runPromise(
           Radio.Radio.use((radio) => radio.search(query, { brands: [id], limit: 12 })),

@@ -6,7 +6,7 @@ import { providerFailure, sourceItem, sourcePage } from "./source";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
 import type { MediaCollection } from "../../shared/media";
 import { mixcloudLink } from "../../shared/mixcloud";
-import { label, ProviderError, withProviderItem } from "./http";
+import { label, ProviderError, withDeadline, withProviderItem } from "./http";
 
 const pageSize = 24;
 // The API's largest page, used to expand a whole list for queueing.
@@ -142,7 +142,7 @@ export async function loadMixcloudList(url: string, signal?: AbortSignal): Promi
   const page = mixcloudLink(url);
   if (page?.kind !== "user" && page?.kind !== "playlist")
     throw new ProviderError("Enter a Mixcloud user or playlist link.", 400);
-  const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(listTime)]);
+  const deadline = withDeadline(signal, listTime);
   const read = Effect.gen(function* () {
     const { title } = yield* Mixcloud.Mixcloud.use((mixcloud) => mixcloud.get(page.url));
     const items: ProviderItem[] = [];

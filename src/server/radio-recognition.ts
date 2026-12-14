@@ -3,8 +3,8 @@ import { SecureRandom } from "effect/crypto";
 import { spawn } from "node:child_process";
 import type { RadioRecognitionEntry } from "../shared/radio-recognition";
 import type { PlaybackActor } from "../shared/protocol";
-import { Database } from "./sqlite";
-import { ControllerError } from "./devices";
+import { openDatabase } from "./sqlite";
+import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { RadioError } from "./radio";
@@ -172,8 +172,7 @@ export function createRadioRecognition({
   sample?: (source: string, signal: AbortSignal) => Promise<RadioSample>;
   recognize?: typeof recognizeSong;
 }) {
-  const db = new Database(databasePath);
-  db.exec("PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL;");
+  const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
     "CREATE TABLE IF NOT EXISTS radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
   );
@@ -188,8 +187,6 @@ export function createRadioRecognition({
     ): Promise<Response> {
       let acquired = false;
       const signal = AbortSignal.any([request.signal, shutdown, AbortSignal.timeout(45_000)]);
-      const respond = (body: unknown, status = 200) =>
-        Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
       try {
         authorize();
         if (new URL(request.url).pathname === "/api/radio/recognitions") {
@@ -201,7 +198,7 @@ export function createRadioRecognition({
             )
             .all()
             .map((row) => JSON.parse(row.entry) as RadioRecognitionEntry);
-          return respond({ items });
+          return json({ items });
         }
         if (request.method !== "POST")
           return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -242,7 +239,7 @@ export function createRadioRecognition({
         const requester = { ...requestedBy };
         signal.throwIfAborted();
         if (busy)
-          return respond({ error: "A song is already being identified. Try again shortly." }, 429);
+          return json({ error: "A song is already being identified. Try again shortly." }, 429);
         busy = acquired = true;
         const { pcm, sampledAt } = await sample(source, signal);
         signal.throwIfAborted();
@@ -270,7 +267,7 @@ export function createRadioRecognition({
           JSON.stringify(entry),
         );
         onChange();
-        return respond(entry);
+        return json(entry);
       } catch (caught) {
         let error = caught;
         try {
@@ -283,9 +280,9 @@ export function createRadioRecognition({
           error instanceof RadioError ||
           error instanceof SongRecognitionError
         )
-          return respond({ error: error.message }, error.status);
+          return json({ error: error.message }, error.status);
         if (signal.aborted)
-          return respond(
+          return json(
             {
               error:
                 signal.reason?.name === "TimeoutError"
@@ -294,7 +291,7 @@ export function createRadioRecognition({
             },
             signal.reason?.name === "TimeoutError" ? 504 : 499,
           );
-        return respond({ error: "Couldn't identify this song. Try again." }, 502);
+        return json({ error: "Couldn't identify this song. Try again." }, 502);
       } finally {
         if (acquired) busy = false;
       }

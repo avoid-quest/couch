@@ -324,7 +324,7 @@ const viewTitles: Record<View, string> = {
   chapters: "Chapters",
   audioDelay: "Audio delay",
 };
-const row = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
+export const playbackMenuRow = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
 
 /**
  * The gear's menu, as YouTube's: a small menu above the gear over the picture, each row its setting and current value,
@@ -564,7 +564,7 @@ export function PlaybackMenu({
               key={item.view}
               data-view={item.view}
               variant="ghost"
-              className={row}
+              className={playbackMenuRow}
               onClick={() => {
                 opener.current = item.view;
                 setView(item.view);
@@ -581,5 +581,3 @@ export function PlaybackMenu({
     </PopoverContent>
   );
 }
-
-export const playbackMenuRow = row;

@@ -33,8 +33,6 @@ export const defaultHomeRows: HomeRow[] = [
   ...boardRows.map((id) => ({ id, shown: id !== "upNext" })),
   ...readSectionRows("couch.discover-rows", sourceRows),
 ];
-export const readHomeRows = (storage?: Pick<Storage, "getItem">) =>
-  readSectionRows("couch.home-rows", defaultHomeRows, storage);
 export const useHomeRows = () => useSectionRows("couch.home-rows", defaultHomeRows);
 
 /** Items in the order Home first showed them: known ones keep their place, new ones follow in their own order. */

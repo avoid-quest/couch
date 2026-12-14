@@ -1,14 +1,15 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
-import { Database } from "../sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import type { BrowseRequest, ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
-import { ProviderError, providerItemId } from "./http";
+import { openDatabase } from "../sqlite";
 import {
-  isStreamingCommunityHost,
-  streamingCommunityOrigin as defaultStreamingCommunityOrigin,
-} from "../../shared/streamingcommunity";
+  providerForUrl,
+  type BrowseRequest,
+  type ProviderId,
+  type ProviderItem,
+  type ProviderPage,
+} from "../../shared/providers";
+import { ProviderError, providerItemId } from "./http";
+import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import {
   streamingCommunityBrowse,
   streamingCommunityList,
@@ -81,30 +82,18 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
   } catch {
     throw new ProviderError("Invalid provider URL.", 400);
   }
-  const domains: Partial<Record<ProviderId, string[]>> = {
-    youtube: ["youtube.com", "youtu.be"],
-    twitch: ["twitch.tv"],
-    raiplay: ["raiplay.it"],
-    bandcamp: ["bandcamp.com"],
-    soundcloud: ["soundcloud.com"],
-    spotify: ["open.spotify.com"],
-  };
   const hostAllowed = (candidate: ProviderId) =>
-    candidate === "streamingcommunity"
-      ? isStreamingCommunityHost(url.hostname)
-      : candidate === "movies123"
-        ? !!movies123PageUrl(url.href)
-        : candidate === "animesaturn"
-          ? !!animeSaturnPageUrl(url.href)
-          : candidate === "animeunity"
-            ? !!animeUnityPageUrl(url.href)
-            : candidate === "mixcloud"
-              ? !!mixcloudLink(url.href)
-              : candidate === "archives"
-                ? !!archiveLink(url.href)
-                : domains[candidate]!.some(
-                    (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`),
-                  );
+    candidate === "movies123"
+      ? !!movies123PageUrl(url.href)
+      : candidate === "animesaturn"
+        ? !!animeSaturnPageUrl(url.href)
+        : candidate === "animeunity"
+          ? !!animeUnityPageUrl(url.href)
+          : candidate === "mixcloud"
+            ? !!mixcloudLink(url.href)
+            : candidate === "archives"
+              ? !!archiveLink(url.href)
+              : providerForUrl(url.href) === candidate;
   if (
     !["http:", "https:"].includes(url.protocol) ||
     url.username ||
@@ -215,10 +204,7 @@ export function createProviders({
   browse?: Record<ProviderId, Adapter>;
   liveChannels?: typeof liveTwitchChannels;
 }) {
-  if (databasePath !== ":memory:")
-    mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  const db = new Database(databasePath);
-  db.exec("PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL;");
+  const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
     "CREATE TABLE IF NOT EXISTS provider_favorites (id TEXT PRIMARY KEY, item TEXT NOT NULL)",
   );

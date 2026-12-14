@@ -16,7 +16,7 @@ import {
   target,
   type Target,
 } from "./bandcamp";
-import { label, ProviderError, providerItemId, withProviderItem } from "./http";
+import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
 import { catalogueFetch, providerFailure, reuseDocumentFetch } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
@@ -234,7 +234,7 @@ export async function startBandcampFan(
 ): Promise<ProviderPage & { more?: Promise<FanListRest> }> {
   const fan = bandcampFanUrl(url);
   if (!fan) throw new ProviderError("Enter a Bandcamp fan's collection or wishlist link.", 400);
-  const deadline = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(loadTime)]);
+  const deadline = withDeadline(signal, loadTime);
   const first = await firstPage(fan, loadCount, deadline);
   const head = headOf(first.releases);
   const headRead = readAlbums(albumsOf(head), deadline, signal, true);

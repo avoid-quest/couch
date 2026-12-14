@@ -1,10 +1,11 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import { parseXmltv, parseXmltvTime } from "@avoid.quest/sources/iptv";
+import { parseXmltv } from "@avoid.quest/sources/iptv";
 import { parseM3u } from "@avoid.quest/sources";
 import { createHash } from "node:crypto";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { radioLabels } from "../shared/radio";
 import { readProviderBytes, retryAfter } from "./providers/http";
+import { StatusError } from "./messages";
 
 export const guideLimits = {
   playlistBytes: 2 * 1024 * 1024,
@@ -16,14 +17,13 @@ export const guideLimits = {
   sources: 8,
 };
 export type PrivateChannel = GuideChannel & { streamUrl: string; logoUrl: string | null };
-// @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class GuideError extends Error {
+export class GuideError extends StatusError {
   constructor(
     message: string,
-    readonly status = 400,
+    status = 400,
     readonly retryMs?: number,
   ) {
-    super(message);
+    super(message, status);
   }
 }
 const fail = (message: string): never => {
@@ -277,13 +277,6 @@ export function parseGuideChannels(
     ];
   });
   return { channels, skipped: { headers, duplicates: parsed.length - channels.length } };
-}
-
-// XMLTV permits reduced precision and named zones. This supported subset requires
-// minute precision and a numeric offset, Z/UTC/GMT, or its specified UTC default.
-export function xmltvTime(value: unknown): number {
-  const time = typeof value === "string" ? parseXmltvTime(value) : undefined;
-  return time ?? fail("XMLTV contains an invalid calendar time or timezone offset.");
 }
 
 export function parseGuidePrograms(

@@ -70,7 +70,7 @@ function duration(seconds: number) {
   return `${hours ? `${hours}:` : ""}${String(minutes).padStart(hours ? 2 : 1, "0")}:${String(value % 60).padStart(2, "0")}`;
 }
 
-function knownLength(entry: QueueEntry): number | null {
+export function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);

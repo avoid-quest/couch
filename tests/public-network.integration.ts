@@ -6,7 +6,6 @@ import https from "node:https";
 import { once } from "node:events";
 import { PassThrough, Readable } from "node:stream";
 import {
-  connectPublic,
   isPublicAddress,
   lookupPublic,
   publicFetch,
@@ -147,9 +146,6 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   ])
     await assert.rejects(() => publicFetch(`http://${host}:${port}/`), PublicNetworkError);
   assert.equal(lookups, 1);
-  assert.throws(() => connectPublic("127.0.0.1", port), PublicNetworkError);
-  const socket = connectPublic("private.test", port);
-  await assert.rejects(() => once(socket, "connect"), PublicNetworkError);
   assert.equal(hits, 0);
 });
 

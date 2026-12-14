@@ -5,7 +5,6 @@ import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults"
 import { scopedHits, topRank } from "../src/client/sections/find/search-hits";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { searchWords } from "@avoid.quest/sources";
-import { fold } from "../src/shared/search-text";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");
@@ -54,7 +53,6 @@ test("radio relevance includes metadata omitted from its caption, without matchi
 });
 
 test("case and accents fold, so a plain query finds an accented title", () => {
-  expect(fold("DJ Alé")).toBe("dj ale");
   expect(searchWords("Ghettology #3 – DJ ALÉ")).toEqual(["ghettology", "3", "dj", "ale"]);
   expect(searchRelevance("dj ale").strong({ title: "DJ Alé" })).toBe(true);
   expect(searchRelevance("DJ alé").strong({ title: "dj ale live" })).toBe(true);

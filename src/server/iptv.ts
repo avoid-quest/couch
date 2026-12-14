@@ -1,11 +1,11 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
+import { parseHlsManifest } from "@avoid.quest/sources";
 import type { PlaybackActor } from "../shared/protocol";
-import { Database } from "./sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { openDatabase } from "./sqlite";
 import type { DeviceIdentity } from "../shared/devices";
+import { json } from "./devices";
 import type { GuideChannel, GuidePage, GuideProgram, GuideSource } from "../shared/iptv";
 import {
   boundedBytes,
@@ -73,9 +73,9 @@ async function transport(
 // Chromium decodes, so it plays in mpv only when every variant needs MPEG-2 video, AC-3 or
 // E-AC-3 without AAC beside it, or HEVC when the Linux host is requested.
 export function mpvPlaylist(text: string, hevc = linux) {
-  const variants = [...text.matchAll(/^#EXT-X-STREAM-INF:(.*)$/gm)].map((match) =>
-    /(?:^|,)CODECS="([^"]*)"/.exec(match[1]!)?.[1]?.toLowerCase(),
-  );
+  const manifest = parseHlsManifest(text);
+  const variants =
+    manifest.kind === "master" ? manifest.variants.map(({ codecs }) => codecs?.toLowerCase()) : [];
   return (
     variants.length > 0 &&
     variants.every(
@@ -90,8 +90,6 @@ export function mpvPlaylist(text: string, hevc = linux) {
 
 type Definition = { id: string; name: string; playlistUrl: string; guideUrl: string };
 type Identity = () => DeviceIdentity | null;
-const json = (value: unknown, status = 200) =>
-  Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 const methods = (allow: string) => new Response(null, { status: 405, headers: { Allow: allow } });
 const publicChannel = ({
   streamUrl: _stream,
@@ -117,10 +115,7 @@ export function createGuide({
     playedBy?: PlaybackActor,
   ) => void;
 }) {
-  if (databasePath !== ":memory:")
-    mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  const db = new Database(databasePath);
-  db.exec("PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL;");
+  const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(`
     CREATE TABLE IF NOT EXISTS iptv_sources (id TEXT PRIMARY KEY, name TEXT NOT NULL, playlist_url TEXT NOT NULL, guide_url TEXT NOT NULL, updated_at INTEGER, error TEXT);
     CREATE TABLE IF NOT EXISTS iptv_channels (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, position INTEGER NOT NULL, data TEXT NOT NULL);

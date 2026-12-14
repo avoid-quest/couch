@@ -204,7 +204,7 @@ const forgetSeconds = 16 * 60;
 const hourSeconds = 3600;
 
 const lostIn = (seconds: LossSecond[]) => seconds.reduce((sum, second) => sum + second.lost, 0);
-const median = (values: number[]) =>
+export const median = (values: number[]) =>
   values.length ? [...values].sort((a, b) => a - b)[values.length >> 1] : undefined;
 // Separate spells (a clean second between them), the longest run of lossy seconds, and how late
 // the spells that lie apart were (two clean seconds or more between them), each as late as its

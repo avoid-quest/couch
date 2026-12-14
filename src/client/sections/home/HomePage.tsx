@@ -25,7 +25,7 @@ import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import type { MenuAction } from "@/components/RowMenu";
 import { failed } from "@/toasts";
-import { QueuePanel, entryShape } from "@/sections/now/QueuePanel";
+import { QueuePanel, entryShape, knownLength } from "@/sections/now/QueuePanel";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
@@ -74,10 +74,6 @@ export type HistoryPlayback = (
 // A shelf scrolls, so it holds more than fits; a board's list holds its first few. Their headings open the rest.
 const shelfLength = 12;
 const boardLength = 4;
-const knownLength = (entry: QueueEntry) =>
-  entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
-    ? null
-    : Math.max(0, entry.duration);
 const recentCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return {

@@ -1,4 +1,12 @@
-import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
+// @effect-diagnostics nodeBuiltinImport:off -- Core opens its SQLite files synchronously, before any Effect runtime.
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import {
+  DatabaseSync,
+  type DatabaseSyncOptions,
+  type SQLInputValue,
+  type StatementSync,
+} from "node:sqlite";
 
 // node:sqlite plus the two conveniences Couch's queries rely on: cached
 // statements whose get() returns null when no row matches, and transactions
@@ -35,4 +43,12 @@ export class Database extends DatabaseSync {
       };
     return Object.assign(run("BEGIN"), { immediate: run("BEGIN IMMEDIATE") });
   }
+}
+
+/** A Couch database file in WAL mode, its directory created private to this user. */
+export function openDatabase(path: string, options: DatabaseSyncOptions = {}) {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const db = new Database(path, options);
+  db.exec("PRAGMA journal_mode = WAL");
+  return db;
 }

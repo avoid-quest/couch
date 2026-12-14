@@ -1,4 +1,5 @@
 // @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its one line prints from the status write's promise callback; couch.log keeps Core's stderr as printed (app/main.ts).
+import { Predicate } from "effect";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -45,8 +46,6 @@ export type HelperHold = {
 
 const empty = (): HelperStatus => ({ schema: 1, selected: {}, managed: {} });
 const helpers: Helper[] = ["yt-dlp", "ffmpeg", "mpv"];
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 async function readJson(file: string): Promise<unknown> {
@@ -91,12 +90,12 @@ export async function writeJson(file: string, value: unknown) {
 export async function readStatus(directory: string): Promise<HelperStatus> {
   const value = await readJson(join(directory, "status.json"));
   const status = empty();
-  if (!isRecord(value) || value.schema !== 1) return status;
+  if (!Predicate.isObject(value) || value.schema !== 1) return status;
   const { selected, managed } = value;
   for (const name of helpers) {
-    const choice = isRecord(selected) ? selected[name] : null;
+    const choice = Predicate.isObject(selected) ? selected[name] : null;
     if (
-      isRecord(choice) &&
+      Predicate.isObject(choice) &&
       (choice.origin === "system" || choice.origin === "managed" || choice.origin === "bundled") &&
       typeof choice.version === "string" &&
       typeof choice.path === "string" &&
@@ -112,18 +111,18 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
         latest: text(choice.latest),
         held: choice.held,
       };
-    const copies = isRecord(managed) ? managed[name] : null;
-    if (isRecord(copies))
+    const copies = Predicate.isObject(managed) ? managed[name] : null;
+    if (Predicate.isObject(copies))
       status.managed[name] = Object.fromEntries(
         Object.entries(copies).flatMap(([version, copy]): Array<[string, ManagedCopy]> =>
-          isRecord(copy)
+          Predicate.isObject(copy)
             ? [
                 [
                   version,
                   {
                     sha256: text(copy.sha256),
                     installedAt: text(copy.installedAt),
-                    worked: isRecord(copy.worked)
+                    worked: Predicate.isObject(copy.worked)
                       ? Object.fromEntries(
                           Object.entries(copy.worked).filter(
                             (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -142,7 +141,7 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
 
 export async function readHold(directory: string): Promise<HelperHold | null> {
   const hold = await readJson(join(directory, "hold.json"));
-  if (!isRecord(hold) || hold.schema !== 1 || hold.helper !== "yt-dlp") return null;
+  if (!Predicate.isObject(hold) || hold.schema !== 1 || hold.helper !== "yt-dlp") return null;
   const { version, since, until } = hold;
   return typeof version === "string" &&
     typeof since === "string" &&
@@ -180,7 +179,7 @@ export async function pinned(directory: string) {
     if (entry.endsWith(".tmp")) continue;
     const value = await readJson(join(pins, entry));
     if (
-      isRecord(value) &&
+      Predicate.isObject(value) &&
       typeof value.version === "string" &&
       typeof value.until === "string" &&
       Date.parse(value.until) > Date.now()
