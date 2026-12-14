@@ -1,5 +1,5 @@
-import { SourceErrorSchema, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
-import { Effect, Predicate, Schema } from "effect";
+import { isSourceError, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import { Effect, Predicate } from "effect";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
@@ -162,8 +162,6 @@ export function reuseDocumentFetch(
   };
   return Object.assign(fetcher, { preconnect: () => {} });
 }
-
-export const isSourceError = Schema.is(SourceErrorSchema);
 
 // Paging through a list reads its pages again: they come from the source's cache for 30 s.
 export const withPageCache = Effect.updateService(SourceRequestConfig, (config) => ({

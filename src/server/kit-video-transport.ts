@@ -1,8 +1,7 @@
-import { PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
+import { isSourceError, PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
 import { Cause } from "effect";
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
 import { catalogueTransport, readProviderText } from "./providers/http";
-import { isSourceError } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError, UnavailableError } from "./media-errors";
 
