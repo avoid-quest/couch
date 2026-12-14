@@ -18,6 +18,9 @@ import { createPreviewResolver, vttPreview } from "../src/server/preview-manifes
 import { createPreviewImages, playbackPreviewResponse } from "../src/server/playback-preview";
 import { hlsPreview } from "../src/server/hls-preview";
 import type { AddressInfo } from "node:net";
+import { isSourceError } from "@avoid.quest/sources";
+import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
+import { runtime } from "../src/server/runtime";
 
 test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
@@ -82,6 +85,35 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   ])
     await assert.rejects(() => publicFetch(`http://${host}:${port}/`), PublicNetworkError);
   assert.equal(lookups, 1);
+  assert.equal(hits, 0);
+});
+
+test("Kit's sources leave Core's runtime through Kit's pinned client, which never reaches a private target", async (t) => {
+  let hits = 0;
+  const server = http.createServer((_request, response) => {
+    hits++;
+    response.end("[]");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(
+    () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+  );
+  const port = (server.address() as AddressInfo).port;
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
+  for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "private.test"])
+    await assert.rejects(
+      () =>
+        runtime.runPromise(
+          RadioBrowser.RadioBrowser.use((directory) =>
+            directory.search("jazz", { servers: [`http://${host}:${port}`] }),
+          ),
+        ),
+      (error: unknown) => isSourceError(error) && /non-public/i.test(String(error.details)),
+    );
   assert.equal(hits, 0);
 });
 

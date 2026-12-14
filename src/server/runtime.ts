@@ -11,14 +11,51 @@ import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Spotify } from "@avoid.quest/sources/spotify";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Twitch } from "@avoid.quest/sources/twitch";
-import { Layer, ManagedRuntime } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { NodePinnedHttpLayer } from "@avoid.quest/sources/node-http";
+import { Context, Effect, Layer, ManagedRuntime } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
+import { isAnimeUnityHost } from "../shared/animeunity";
+import { catalogueTransport } from "./providers/http";
 import { catalogueFetch } from "./providers/source";
+import { publicFetch } from "./public-network";
 
-// Every source leaves through Core's public network boundary (catalogueTransport, which tests replace).
-const publicNetwork = Layer.succeed(
-  FetchHttpClient.Fetch,
-  Object.assign(catalogueFetch, { preconnect: (): void => undefined }),
+const catalogue = Object.assign(catalogueFetch, { preconnect: (): void => undefined });
+
+// Sources reach the internet through Kit's pinned client: undici connecting only to public addresses, and
+// following no redirect (catalogueFetch's rule). Effect's fetch client serves a call that brings its own
+// fetch (a player's host rules; Context.d.ts:1079 "does not resolve default values") and, through
+// catalogueFetch, AnimeUnity's pages, whose domain move keeps the path, and every call while a test has put
+// its own site in catalogueTransport.
+const network = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.gen(function* () {
+    const fetched = yield* Effect.provide(
+      Effect.service(HttpClient.HttpClient),
+      FetchHttpClient.layer,
+    );
+    // Built on first use, for the life of the runtime: Bun, which runs the unit tests, ships its own undici
+    // without the interceptors Kit composes.
+    const scope = yield* Effect.scope;
+    const pinned = yield* Effect.cached(
+      Effect.map(Layer.buildWithScope(NodePinnedHttpLayer, scope), (context) =>
+        Context.get(context, HttpClient.HttpClient),
+      ),
+    );
+    return HttpClient.transform(fetched, (response, request) =>
+      Effect.contextWith((context) =>
+        Context.getOrUndefined(context, FetchHttpClient.Fetch)
+          ? response
+          : catalogueTransport.fetch !== publicFetch ||
+              isAnimeUnityHost(URL.parse(request.url)?.hostname ?? "")
+            ? Effect.provideService(response, FetchHttpClient.Fetch, catalogue)
+            : Effect.flatMap(pinned, (client) =>
+                Effect.provideService(client.execute(request), FetchHttpClient.RequestInit, {
+                  redirect: "error",
+                }),
+              ),
+      ),
+    );
+  }),
 );
 
 // Couch owns page and live-state expiry, so a source reuses only protocol state (client IDs, tokens, mirrors) unless a
@@ -40,9 +77,5 @@ export const runtime = ManagedRuntime.make(
     Spotify.layer,
     StreamingCommunity.layer,
     Twitch.layer,
-  ).pipe(
-    Layer.provideMerge(requests),
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(publicNetwork),
-  ),
+  ).pipe(Layer.provideMerge(requests), Layer.provide(network)),
 );
