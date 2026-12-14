@@ -21,7 +21,7 @@ const publicNetwork = Layer.succeed(
 );
 
 // Couch owns page and live-state expiry, so a source reuses only protocol state (client IDs, tokens, mirrors) unless a
-// call asks for a cache.
+// call asks for a cache. 12 s fits a read of two requests (a token, then a search) in the client's 30 s browse.
 const requests = Layer.succeed(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 12_000 });
 
 /** Core's one Effect runtime: the kit sources it plays and browses, for the life of the process. */

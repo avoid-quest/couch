@@ -54,7 +54,10 @@ export function withProviderItem(
   };
 }
 
-/** The wait a server's Retry-After asks for, held between 30 s and 15 min; undefined when it gives none. */
+/**
+ * The wait a server's Retry-After asks for, held between 30 s and 15 min; undefined when it gives none. 30 s keeps a
+ * `Retry-After: 1` from refetching a guide on every look; 15 min is how long a guide that loaded is kept.
+ */
 export function retryAfter(header: string | null, now: number): number | undefined {
   const delay =
     header && /^\d+$/.test(header)
