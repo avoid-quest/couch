@@ -1,4 +1,5 @@
 // @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its couch.log lines print from Node request, socket and promise callbacks; couch.log keeps Core's stdout and stderr as printed (app/main.ts).
+import { Predicate } from "effect";
 import { createLocalRelay } from "./live-relay";
 import { parseLiveRelay } from "./live-ice";
 import {
@@ -4257,7 +4258,7 @@ export async function createHub(options: HubOptions) {
       }
       if (!store.remoteControlEnabled())
         return respond({ error: REMOTES_OFF(store.installationName()) }, 503);
-      if (typeof body !== "object" || body === null)
+      if (!Predicate.isObjectOrArray(body))
         return respond({ error: "Invalid pairing request." }, 400);
       try {
         return await handle(body as Record<string, unknown>, respond);

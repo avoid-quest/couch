@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { DeviceIdentity } from "../shared/devices";
 import type { RadioPlaylistSummary } from "../shared/radio";
 import { ControllerError, requireAdministrator } from "./devices";
@@ -77,9 +78,7 @@ export function createRadioSettings(
           });
           authorize();
           if (
-            !value ||
-            typeof value !== "object" ||
-            Array.isArray(value) ||
+            !Predicate.isObject(value) ||
             Object.keys(value).some(
               (key) => key !== "name" && key !== "url" && key !== "guideUrl",
             ) ||

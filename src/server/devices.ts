@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { randomInt } from "node:crypto";
 import { normalizeDeviceName, type Device, type DeviceIdentity } from "../shared/devices";
 import type { Store } from "./store";
@@ -66,15 +67,9 @@ export async function settingField(request: Request, field: string) {
   } catch {
     throw new ControllerError("Invalid JSON body.");
   }
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).length !== 1 ||
-    !(field in value)
-  )
+  if (!Predicate.isObject(value) || Object.keys(value).length !== 1 || !(field in value))
     throw new ControllerError(`Send only ${field}.`);
-  return (value as Record<string, unknown>)[field];
+  return value[field];
 }
 
 export function createDevices({

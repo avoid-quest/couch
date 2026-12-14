@@ -343,9 +343,7 @@ export function createCatalog({ radio, viewing }: Services) {
             const value = changes.selection as Record<string, unknown> | null;
             if (
               !url ||
-              !value ||
-              typeof value !== "object" ||
-              Array.isArray(value) ||
+              !Predicate.isObject(value) ||
               Object.keys(value).some((key) => !["collection", "quality"].includes(key)) ||
               !validProviderCollection(value.collection, providerForUrl(url)) ||
               (value.quality !== undefined &&

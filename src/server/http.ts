@@ -1,4 +1,5 @@
 // @effect-diagnostics globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { createServer, STATUS_CODES, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import {
@@ -174,8 +175,7 @@ export async function serve<T>({
       const result = await fetch(toRequest(message), (data) => {
         upgraded = true;
         if (
-          typeof data === "object" &&
-          data !== null &&
+          Predicate.isObjectOrArray(data) &&
           "rawUpgrade" in data &&
           typeof data.rawUpgrade === "function"
         ) {

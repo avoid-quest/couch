@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import {
   maxCollectionIndex,
   providerPageSize,
@@ -47,8 +48,7 @@ export function readCollectionSearch(search: Record<string, unknown>) {
       : 1;
   const filter = typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
   const validLink = (link: unknown): link is CollectionLink =>
-    !!link &&
-    typeof link === "object" &&
+    Predicate.isObjectOrArray(link) &&
     "title" in link &&
     typeof link.title === "string" &&
     link.title.length > 0 &&

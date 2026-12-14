@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 // One Playback's dynamics, before device volume. Units match the controls; engines convert at their edge.
 export const compressorParameters = {
   threshold: { label: "Threshold", unit: "dB", min: -60, max: 0, step: 1 },
@@ -20,7 +21,7 @@ export const defaultCompressor: Readonly<CompressorSettings> = Object.freeze({
 });
 
 export function isCompressorPatch(value: unknown): value is Partial<CompressorSettings> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (!Predicate.isObject(value)) return false;
   const entries = Object.entries(value);
   return (
     entries.length > 0 &&

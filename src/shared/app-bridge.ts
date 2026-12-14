@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { InterfaceSize } from "./appearance";
 import type { ConnectionInfo, PlayerState } from "./protocol";
 import type { DeviceSharing } from "./device-sharing";
@@ -40,8 +41,7 @@ export function isTrayStatus(value: unknown): value is TrayStatus {
   const status = value as TrayStatus;
   const label = (text: unknown) => typeof text === "string" && text.length <= trayLabelLength;
   return (
-    !!value &&
-    typeof value === "object" &&
+    Predicate.isObjectOrArray(value) &&
     label(status.couch) &&
     label(status.connection) &&
     typeof status.network === "boolean" &&

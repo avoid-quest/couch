@@ -1,9 +1,10 @@
+import { Predicate } from "effect";
 import { ControllerError } from "./devices";
 import type { LiveRelay } from "../shared/live-relay";
 
 export function parseLiveRelay(value: unknown): LiveRelay | null {
   if (value === null) return null;
-  if (typeof value !== "object" || !value)
+  if (!Predicate.isObjectOrArray(value))
     throw new ControllerError("Enter a TURN address, username and password.");
   const { urls, username, credential } = value as Partial<LiveRelay>;
   if (

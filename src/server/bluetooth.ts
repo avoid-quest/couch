@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { DeviceIdentity } from "../shared/devices";
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
 import { ControllerError, json, settingField, errorAnswer } from "./devices";
@@ -26,7 +27,7 @@ export async function bluetoothSettings(
     else if (path === "/api/bluetooth" && request.method === "POST") {
       const value = await settingField(request, "action");
       authorize();
-      if (!value || typeof value !== "object" || !("op" in value))
+      if (!Predicate.isObjectOrArray(value) || !("op" in value))
         throw new ControllerError("Choose a Bluetooth action.", 400);
       const input = value as Record<string, unknown>;
       if (

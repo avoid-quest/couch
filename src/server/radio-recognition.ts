@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { spawn } from "node:child_process";
 import type { RadioRecognitionEntry } from "../shared/radio-recognition";
@@ -211,12 +212,7 @@ export function createRadioRecognition({
           throw new RadioError("Invalid JSON body.");
         });
         authorize();
-        if (
-          !body ||
-          typeof body !== "object" ||
-          Array.isArray(body) ||
-          Object.keys(body).length !== 1
-        )
+        if (!Predicate.isObject(body) || Object.keys(body).length !== 1)
           throw new RadioError("Choose a radio station to identify.");
         let target: { stationId: string } | { playbackId: string };
         if (
