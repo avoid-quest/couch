@@ -120,6 +120,7 @@ test("a favorite saved with main's station ID is still found, played and matched
     radio.saveFavorite(saved);
     assert.deepEqual(radio.favorites(), [saved]);
     assert.deepEqual(await radio.getStation(id.toUpperCase()), saved);
+    assert.equal(radio.getPlayable(id.toUpperCase()).source, saved.url);
     assert.deepEqual(lookups, []);
     const [found] = await radio.search({ q: "Saved", countrycode: "it" });
     assert.equal(found?.id, id);
