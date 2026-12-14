@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { isPublicHost, publicSocketLookup } from "@avoid.quest/sources/node";
 import type { LookupAddress } from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
