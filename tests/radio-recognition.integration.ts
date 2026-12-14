@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
-import { Resolver } from "node:dns/promises";
+import dns from "node:dns";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
@@ -20,9 +20,8 @@ for (const privatePlayback of [true, false]) {
   test(`Core rejects recognition of ${privatePlayback ? "a private Playback" : "a forged radio URL"} before sampling`, async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    t.mock.method(Resolver.prototype, "resolveSrv", async () => [
-      { name: "fixture.api.radio-browser.info", port: 443, weight: 0, priority: 0 },
-    ]);
+    // Radio Browser's mirrors answer from a private address, which Kit's pinned client refuses.
+    t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
     const phone = await f.connect();
     const tv = await f.connect(f.devices[2]!);
     const receiver = privatePlayback ? tv : phone;

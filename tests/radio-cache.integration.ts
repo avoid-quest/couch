@@ -133,3 +133,22 @@ test("a favorite saved with main's station ID is still found, played and matched
     radio.close();
   }
 });
+
+test("a silent Radio Browser mirror is given up after main's 3 s", async () => {
+  const radio = createRadio({
+    databasePath: ":memory:",
+    servers: ["https://silent.api.radio-browser.info"],
+    fetch: (_input, init) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+      ),
+  });
+  try {
+    const start = Date.now();
+    await assert.rejects(radio.search({ q: "jazz" }), { status: 503 });
+    const elapsed = Date.now() - start;
+    assert.ok(elapsed >= 2_900 && elapsed < 5_000, `${elapsed} ms`);
+  } finally {
+    radio.close();
+  }
+});
