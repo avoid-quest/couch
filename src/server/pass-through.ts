@@ -813,7 +813,6 @@ export function createPassThrough(
           routeAgeSeconds: Math.round((Date.now() - relay.createdAt) / 1000),
           ...mediaAddress(url),
           responseHost: mediaAddress(response?.url || url).host,
-          connectionIpFamily: context?.ipFamily ?? null,
           range:
             sentRange === null
               ? null

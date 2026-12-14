@@ -1,8 +1,7 @@
 // Real Hub/Session with direct HLS; only upstream HTTP is a deterministic fixture.
+import { publicSite } from "./public-site.fixture";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import https from "node:https";
-import { PassThrough, Readable } from "node:stream";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,33 +53,12 @@ for (const mode of ["vod", "live", "absent"])
       Object.defineProperty(response, "url", { value: url.replace("/original/", "/redirected/") });
       return response;
     });
-    const nativeRequest = https.request;
-    t.mock.method(
-      https,
-      "request",
-      (
-        url: URL,
-        options: import("node:http").RequestOptions,
-        callback: (response: import("node:http").IncomingMessage) => void,
-      ) => {
-        if (url.hostname !== "source.example") return nativeRequest(url, options, callback);
-        preview.push(url.href);
-        assert.equal((options.headers as Record<string, string>)["user-agent"], "Couch");
-        assert.equal((options.headers as Record<string, string>).authorization, undefined);
-        const request = new PassThrough({ autoDestroy: false });
-        request.once("finish", () => {
-          const response = Readable.from([
-            Buffer.from(images),
-          ]) as import("node:http").IncomingMessage;
-          response.statusCode = 200;
-          response.rawHeaders = [];
-          response.headers = {};
-          Object.defineProperty(response, "socket", { value: { remoteAddress: "93.184.216.34" } });
-          callback(response);
-        });
-        return request;
-      },
-    );
+    publicSite(t, "source.example", (request, response) => {
+      preview.push(`https://source.example${request.url}`);
+      assert.equal(request.headers["user-agent"], "Couch");
+      assert.equal(request.headers.authorization, undefined);
+      response.end(Buffer.from(images));
+    });
     const hub = await createHub({
       databasePath,
       hostToken: "h".repeat(64),

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseGuideChannels, parseGuidePrograms } from "../src/server/iptv-feeds";
+import { guideFetch, parseGuideChannels, parseGuidePrograms } from "../src/server/iptv-feeds";
 
 test("a channel list keeps playable channels and counts those needing headers or repeating a tvg-id", () => {
   const list = [
@@ -40,4 +40,42 @@ test("optional malformed categories do not discard radio or television programme
       { id: "station", tvgId: "one" },
     ]),
   ).toThrow("text fields");
+});
+
+test("a discovered guide stays on its playlist's origin and stops after three redirects", async () => {
+  const signal = new AbortController().signal;
+  const moved = (location: string) =>
+    (async () =>
+      new Response(null, { status: 302, headers: { Location: location } })) as typeof fetch;
+  await expect(
+    guideFetch(
+      "https://tv.example/guide.xml",
+      1024,
+      moved("https://other.example/guide.xml"),
+      signal,
+      "https://tv.example",
+    ),
+  ).rejects.toThrow(
+    "Discovered guides must stay on the playlist origin. Set an explicit guide URL for another host.",
+  );
+  await expect(
+    guideFetch(
+      "https://tv.example/guide.xml",
+      1024,
+      moved("/again.xml"),
+      signal,
+      "https://tv.example",
+    ),
+  ).rejects.toThrow("The source redirected too many times.");
+  const { url } = await guideFetch(
+    "https://tv.example/guide.xml",
+    1024,
+    (async (input: RequestInfo | URL) =>
+      String(input).endsWith("/guide.xml")
+        ? new Response(null, { status: 301, headers: { Location: "/epg.xml" } })
+        : new Response("<tv></tv>")) as typeof fetch,
+    signal,
+    "https://tv.example",
+  );
+  expect(url).toBe("https://tv.example/epg.xml");
 });

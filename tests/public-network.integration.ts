@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import dns from "node:dns";
 import http from "node:http";
-import https from "node:https";
+import net, { type LookupFunction } from "node:net";
+import tls from "node:tls";
 import { once } from "node:events";
-import { PassThrough, Readable } from "node:stream";
+import { Readable } from "node:stream";
 import {
   lookupPublic,
   publicFetch,
@@ -193,67 +194,70 @@ type Spec = {
 };
 type Call = {
   url: URL;
-  options: http.RequestOptions;
+  options: { method: string; headers: http.IncomingHttpHeaders; lookup: unknown };
   upload: string;
-  response?: http.IncomingMessage;
+  response?: http.ServerResponse;
 };
 
 // Exercise socket lookup and HTTP streaming without allowing private test peers
-// through the production guard. Only the HTTP transport is replaced here.
+// through the production guard: every connection undici opens resolves through
+// the production lookup, then reaches this local site instead of the address.
 function transport(t: TestContext, route: (call: Call) => Spec) {
   const calls: Call[] = [];
-  t.mock.method(dns.promises, "lookup", async (_host: string, _options: dns.LookupOptions) => [
-    { address: "93.184.216.34", family: 4 },
-  ]);
-  const request = (
-    url: URL,
-    options: http.RequestOptions,
-    callback: (response: http.IncomingMessage) => void,
-  ) => {
-    const call: Call = { url, options, upload: "" };
+  const protocols = new Map<number, string>();
+  let lookup: unknown;
+  const server = http.createServer((request, response) => {
+    const protocol = protocols.get(request.socket.remotePort!) ?? "http:";
+    const call: Call = {
+      url: new URL(`${protocol}//${request.headers.host}${request.url}`),
+      options: { method: request.method!, headers: request.headers, lookup },
+      upload: "",
+    };
     calls.push(call);
-    const stream = new PassThrough({ autoDestroy: false });
-    stream.on("data", (chunk) => {
+    request.on("data", (chunk) => {
       call.upload += chunk.toString();
     });
-    const abort = () => stream.destroy(Object.assign(new Error("Aborted"), { name: "AbortError" }));
-    options.signal?.addEventListener("abort", abort, { once: true });
-    stream.once("close", () => {
-      options.signal?.removeEventListener("abort", abort);
-      call.response?.destroy();
+    request.on("end", () => {
+      const spec = route(call);
+      call.response = response;
+      // Each test site answers once per connection, so no pooled socket outlives it.
+      response.shouldKeepAlive = false;
+      response.writeHead(spec.status ?? 200, "OK", spec.headers ?? {});
+      if (spec.body instanceof Readable) spec.body.pipe(response);
+      else response.end(spec.body ?? "");
     });
-    stream.once("finish", () =>
-      options.lookup!(url.hostname, { all: false }, (error, address) => {
-        if (error) {
-          stream.destroy(error);
-          return;
-        }
-        assert.equal(address, "93.184.216.34");
-        const spec = route(call);
-        const response = (
-          spec.body instanceof Readable
-            ? spec.body
-            : Readable.from([
-                typeof spec.body === "string"
-                  ? Buffer.from(spec.body)
-                  : (spec.body ?? Buffer.alloc(0)),
-              ])
-        ) as http.IncomingMessage;
-        Object.defineProperty(response, "socket", { value: { remoteAddress: "93.184.216.34" } });
-        response.statusCode = spec.status ?? 200;
-        response.statusMessage = "OK";
-        response.rawHeaders = Object.entries(spec.headers ?? {}).flat();
-        response.headers = Object.fromEntries(
-          Object.entries(spec.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
-        );
-        call.response = response;
-        callback(response);
+  });
+  server.listen(0, "127.0.0.1");
+  const listening = once(server, "listening");
+  t.after(
+    () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
       }),
-    );
-    return stream as unknown as http.ClientRequest;
+  );
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  const connect = (protocol: string) => (options: { host: string; lookup: LookupFunction }) => {
+    const socket = new net.Socket();
+    lookup = options.lookup;
+    // Node calls the lookup only for a name, never for an IP literal.
+    const resolve: LookupFunction = net.isIP(options.host)
+      ? (host, _options, callback) => callback(null, "93.184.216.34", net.isIP(host))
+      : options.lookup;
+    resolve(options.host, { all: false }, (error, address) => {
+      if (error) return void socket.destroy(error);
+      assert.equal(address, "93.184.216.34");
+      void listening.then(() =>
+        socket.connect((server.address() as AddressInfo).port, "127.0.0.1", () => {
+          protocols.set(socket.localPort!, protocol);
+          if (protocol === "https:") socket.emit("secureConnect");
+        }),
+      );
+    });
+    return socket;
   };
-  t.mock.method(http, "request", request);
-  t.mock.method(https, "request", request);
+  t.mock.method(net, "connect", connect("http:"));
+  t.mock.method(tls, "connect", connect("https:"));
   return calls;
 }
 
@@ -276,7 +280,6 @@ test("public fetch preserves the original URL host and streams its response", as
     "media.public.test:8443",
   );
   assert.equal(calls[0]?.options.lookup, publicLookup);
-  assert.notEqual(calls[0]?.options.agent, https.globalAgent);
 });
 
 test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
@@ -371,7 +374,6 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
     const calls = transport(t, () => ({ status: 302, headers: { Location: destination } }));
     await assert.rejects(() => publicFetch("https://public.test/master.m3u8"));
     assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.response?.destroyed, true);
     t.mock.restoreAll();
   }
   const calls = transport(t, () => ({
@@ -383,9 +385,8 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
     { address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 },
   ]);
   await assert.rejects(() => publicFetch("https://public.test/master.m3u8"), PublicNetworkError);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.equal(lookups, 2);
-  assert.equal(calls[1]?.response, undefined);
 });
 
 test("public redirects strip credentials, change POST to GET, and expose the final URL", async (t) => {
@@ -424,7 +425,9 @@ test("public redirects strip credentials, change POST to GET, and expose the fin
   assert.equal(headers["user-agent"], "Couch fixture");
   assert.equal(headers.range, "bytes=0-10");
   assert.equal(headers["content-type"], undefined);
-  assert.deepEqual(publicResponseContext(response), { ipFamily: 4, headers });
+  const sent = publicResponseContext(response)!.headers;
+  for (const [name, value] of Object.entries(sent)) assert.equal(headers[name], value, name);
+  assert.equal(sent.referer, "https://provider.test/");
   assert.equal(response.headers.has("connectionIpFamily"), false);
 });
 
