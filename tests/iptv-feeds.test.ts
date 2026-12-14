@@ -42,7 +42,7 @@ test("optional malformed categories do not discard radio or television programme
   ).toThrow("text fields");
 });
 
-test("a discovered guide stays on its playlist's origin and stops after three redirects", async () => {
+test("a discovered guide stays on its playlist's origin and a redirect loop stops", async () => {
   const signal = new AbortController().signal;
   const moved = (location: string) =>
     (async () =>

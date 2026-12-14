@@ -114,16 +114,23 @@ export async function publicFetch(input: RequestInfo | URL, init?: RequestInit):
     const empty = method === "HEAD" || [204, 205, 304].includes(answer.statusCode);
     // Dumping a body no caller sees frees its connection.
     if (empty) void answer.body.dump();
-    const response = new Response(
-      empty ? null : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
-      {
-        status: answer.statusCode,
-        statusText: answer.statusText,
-        headers: Object.entries(answer.headers).flatMap(([name, value]) =>
-          [value ?? []].flat().map((item): [string, string] => [name, item]),
-        ),
-      },
-    );
+    let response: Response;
+    try {
+      response = new Response(
+        empty ? null : (Readable.toWeb(answer.body) as ReadableStream<Uint8Array>),
+        {
+          status: answer.statusCode,
+          statusText: answer.statusText,
+          headers: Object.entries(answer.headers).flatMap(([name, value]) =>
+            [value ?? []].flat().map((item): [string, string] => [name, item]),
+          ),
+        },
+      );
+    } catch (error) {
+      // A status Fetch can't represent (600, say) throws here; destroying the body frees its connection.
+      answer.body.destroy();
+      throw error;
+    }
     const location = response.headers.get("location");
     if (
       ![301, 302, 303, 307, 308].includes(response.status) ||

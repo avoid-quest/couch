@@ -21,11 +21,8 @@ import { publicFetch } from "./public-network";
 
 const catalogue = Object.assign(catalogueFetch, { preconnect: (): void => undefined });
 
-// Sources reach the internet through Kit's pinned client: undici connecting only to public addresses, and
-// following no redirect (catalogueFetch's rule). Effect's fetch client serves a call that brings its own
-// fetch (a player's host rules; Context.d.ts:1079 "does not resolve default values") and, through
-// catalogueFetch, AnimeUnity's pages, whose domain move keeps the path, and every call while a test has put
-// its own site in catalogueTransport.
+// Sources use Kit's pinned client: public addresses only, no redirects. Effect's fetch client keeps the calls that
+// need their own rules: a player's host rules, AnimeUnity's same-path domain move (catalogueFetch) and a test's site.
 const network = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

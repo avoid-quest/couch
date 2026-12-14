@@ -365,6 +365,22 @@ test(
   },
 );
 
+test(
+  "a status the Fetch API can't represent is refused and releases its connection",
+  // The site never ends its body, so only Core's side can close the connection.
+  { timeout: 2_000 },
+  async (t) => {
+    let released: Promise<unknown> | undefined;
+    publicSite(t, "odd.public.test", (request, response) => {
+      released = once(request.socket, "close");
+      response.writeHead(600, "Odd");
+      response.write("partial");
+    });
+    await assert.rejects(publicFetch("http://odd.public.test/stream"), RangeError);
+    await released;
+  },
+);
+
 test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
   for (const phase of ["manifest", "image"])
     for (const destination of [
