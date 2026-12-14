@@ -1,3 +1,6 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
+import { Predicate } from "effect";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -40,8 +43,6 @@ class PlaylistError extends Error {
 
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
-const object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 const methods = (allow: string) =>
   Response.json({ error: "Method not allowed." }, { status: 405, headers: { Allow: allow } });
 const columns = "id, name, revision, updatedAt, source, entries";
@@ -82,7 +83,7 @@ async function body(request: Request) {
   } catch {
     throw new PlaylistError("Invalid JSON body.");
   }
-  if (!object(value)) throw new PlaylistError("Send a JSON object.");
+  if (!Predicate.isObject(value)) throw new PlaylistError("Send a JSON object.");
   return value;
 }
 
@@ -113,7 +114,7 @@ function originalSource(value: unknown): value is string {
 
 function playlistSource(value: unknown): PlaylistSource {
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     !sourceProviders.includes(String(value.provider)) ||
     typeof value.url !== "string" ||
     !value.url ||
@@ -328,7 +329,7 @@ export function createPlaylists({
               throw new PlaylistError("You can save up to 100 playlists.");
             uniqueName(name);
             const saved: Row = {
-              id: crypto.randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               name,
               revision: 1,
               updatedAt: Date.now(),
@@ -417,7 +418,7 @@ export function createPlaylists({
           requireRevision(row, input.revision);
           if (request.method === "DELETE") {
             fields(input, ["revision"]);
-            const token = crypto.randomUUID();
+            const token = SecureRandom.uuidV4Unsafe();
             db.query("DELETE FROM saved_playlist_undo WHERE expiresAt <= ?").run(Date.now());
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
             db.query("INSERT INTO saved_playlist_undo VALUES (?, ?, ?)").run(

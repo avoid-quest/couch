@@ -1,3 +1,5 @@
+// @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its media lines print from Core's Node request and resolver callbacks; couch.log keeps Core's stdout as printed (app/main.ts).
+import { Predicate } from "effect";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 
@@ -7,8 +9,6 @@ const fingerprint = (value: string | null) =>
   value ? createHmac("sha256", key).update(value).digest("hex").slice(0, 12) : null;
 const label = (value: unknown) =>
   typeof value === "string" && /^[\w.+-]{1,64}$/.test(value) ? value : null;
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const googlevideoClients = new Set([
   "WEB",
   "WEB_EMBEDDED_PLAYER",
@@ -51,7 +51,7 @@ export function mediaAddress(source: string) {
 }
 
 export function mediaHeaders(value: unknown) {
-  const entries = object(value)
+  const entries = Predicate.isObject(value)
     ? Object.entries(value)
         .filter((pair): pair is [string, string] => typeof pair[1] === "string")
         .map(([name, field]) => [name.toLowerCase(), field])
@@ -98,7 +98,7 @@ export function logMediaResolution(
     availability: label(info.availability),
     forwardedHeaders: mediaHeaders(headers),
     streams: selected
-      .filter(object)
+      .filter(Predicate.isObject)
       .slice(0, 2)
       .map((stream) => ({
         format: label(stream.format_id),

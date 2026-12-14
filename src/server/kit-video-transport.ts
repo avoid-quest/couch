@@ -1,19 +1,13 @@
-import { PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
-import { type Effect, Result } from "effect";
-import type { HttpClient } from "effect/http";
+import { isSourceError, PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
+import { Cause } from "effect";
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
-import { readProviderText } from "./providers/http";
-import { executeSourceEffect } from "./providers/source";
+import { catalogueTransport, readProviderText } from "./providers/http";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError, UnavailableError } from "./media-errors";
 
 export type KitVideoOptions = KitInspectOptions & VideoDeliveryOptions;
 
-export type KitInspectOptions = {
-  signal?: AbortSignal;
-  streamingCommunityOrigin?: string;
-  fetch?: typeof fetch;
-};
+export type KitInspectOptions = { signal?: AbortSignal; streamingCommunityOrigin?: string };
 
 export const RESOLVE_TIMEOUT_MS = 25_000;
 export const INSPECT_TIMEOUT_MS = 15_000;
@@ -53,8 +47,7 @@ export async function captureBoundedManifest(
   return { text, response: copy };
 }
 
-function mapSourceError(error: SourceError, timedOut: boolean): ExtractionError {
-  if (timedOut) return new ExtractionError("The website took too long to respond. Try again.");
+function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
     case "NotFound":
       return new UnavailableError("This video is unavailable or was removed.");
@@ -102,29 +95,15 @@ function mapSourceError(error: SourceError, timedOut: boolean): ExtractionError 
   }
 }
 
-export async function runKitEffect<A>(
-  effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
-  signal: AbortSignal | undefined,
-  timeoutMs: number,
-  cacheKey: typeof fetch,
-  fetchImpl: typeof fetch,
-): Promise<{ value: A; cancellation: AbortSignal }> {
-  const deadline = AbortSignal.timeout(timeoutMs);
-  const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const outcome = await executeSourceEffect(effect, {
-    signal: cancellation,
-    cacheKey,
-    fetch: fetchImpl,
-  }).catch((error: unknown) => {
+/** Playback's words for a failed read; a cancelled call keeps its signal's reason. */
+export const playbackFailure =
+  (signal: AbortSignal | undefined, deadline?: AbortSignal) =>
+  (error: unknown): never => {
     signal?.throwIfAborted();
-    if (deadline.aborted)
+    if (deadline?.aborted || Cause.isTimeoutError(error))
       throw new ExtractionError("The website took too long to respond. Try again.");
-    throw error;
-  });
-  signal?.throwIfAborted();
-  if (Result.isFailure(outcome)) throw mapSourceError(outcome.failure, deadline.aborted);
-  return { value: outcome.success, cancellation };
-}
+    throw isSourceError(error) ? mapSourceError(error) : error;
+  };
 
 export type GuardedFetchOptions = {
   allow: (url: URL, method: string, hop: number) => boolean;
@@ -135,10 +114,7 @@ export type GuardedFetchOptions = {
 };
 
 // Enforce each provider's host/path allowlist and strip cross-origin headers on every redirect hop.
-export function createGuardedFetch(
-  request: typeof fetch,
-  options: GuardedFetchOptions,
-): typeof fetch {
+export function createGuardedFetch(options: GuardedFetchOptions): typeof fetch {
   const maxRedirects = options.maxRedirects ?? 0;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const rawUrl = input instanceof Request ? input.url : String(input);
@@ -154,7 +130,7 @@ export function createGuardedFetch(
       options.sanitizeHeaders?.(current, headers);
       if (options.defaultUserAgent && !headers.has("user-agent"))
         headers.set("user-agent", options.defaultUserAgent);
-      const response = await request(current.href, {
+      const response = await catalogueTransport.fetch(current.href, {
         ...init,
         method,
         headers,

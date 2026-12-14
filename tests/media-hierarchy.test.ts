@@ -3,6 +3,7 @@ import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
 import { browseRaiPlay } from "../src/server/providers/raiplay";
 import { providerMetadata } from "../src/server/provider-metadata";
 import { parseCommand } from "../src/server/validation";
+import { catalogueTransport } from "../src/server/providers/http";
 
 test("a season and its episodes retain separate series and season destinations", async () => {
   const origin = "https://streamingcommunityz.pictures";
@@ -14,16 +15,11 @@ test("a season and its episodes retain separate series and season destinations",
       loadedSeason: { number: 2, episodes: [{ id: 10, number: 1, name: "First episode" }] },
     },
   };
-  const fetchPage = (async () =>
+  catalogueTransport.fetch = (async () =>
     new Response(
       `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`,
     )) as typeof fetch;
-  const page = await streamingCommunityBrowse(
-    { url: `${series}/season-2` },
-    origin,
-    undefined,
-    fetchPage,
-  );
+  const page = await streamingCommunityBrowse({ url: `${series}/season-2` }, origin);
   expect(page.parent).toEqual({ title: "The show", url: series });
   expect(page.item?.collection).toEqual(page.parent);
   expect(providerMetadata(page.items[0]).collection).toEqual({
@@ -39,9 +35,9 @@ test("a directly opened RaiPlay episode links to its programme", async () => {
     { program_name: "The show", program_url: "/programmi/the-show" },
     { program_info: { name: "The show", weblink: "/programmi/the-show" } },
   ]) {
-    const fetchPage = (async () =>
+    catalogueTransport.fetch = (async () =>
       Response.json({ name: "Episode", video: {}, ...metadata })) as typeof fetch;
-    const page = await browseRaiPlay({ url: video }, undefined, fetchPage);
+    const page = await browseRaiPlay({ url: video });
     expect(page.item?.collection).toEqual({
       title: "The show",
       url: "https://www.raiplay.it/programmi/the-show",
@@ -56,9 +52,9 @@ test("a RaiPlay episode found by search links to its programme", async () => {
     path_id: "/video/2026/09/episode.json",
     parent_path_id: "https://www.raiplay.it/programmi/the-show.json",
   };
-  const fetchPage = (async () =>
+  catalogueTransport.fetch = (async () =>
     Response.json({ agg: { titoli: { cards: [] }, video: { cards: [card] } } })) as typeof fetch;
-  const page = await browseRaiPlay({ query: "the show" }, undefined, fetchPage);
+  const page = await browseRaiPlay({ query: "the show" });
   expect(page.items[0]?.collection).toEqual({
     title: "The show",
     url: "https://www.raiplay.it/programmi/the-show",
@@ -66,7 +62,7 @@ test("a RaiPlay episode found by search links to its programme", async () => {
 });
 
 test("a RaiPlay programme names a set once, and its episodes by their programme without the season label", async () => {
-  const programme = (async () =>
+  catalogueTransport.fetch = (async () =>
     Response.json({
       name: "Blob",
       blocks: [
@@ -83,13 +79,9 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
         },
       ],
     })) as typeof fetch;
-  const page = await browseRaiPlay(
-    { url: "https://www.raiplay.it/programmi/blob" },
-    undefined,
-    programme,
-  );
+  const page = await browseRaiPlay({ url: "https://www.raiplay.it/programmi/blob" });
   expect(page.items.map((item) => item.title)).toEqual(["Puntate", "Blob 9", "Blob 9 - Clip"]);
-  const set = (async () =>
+  catalogueTransport.fetch = (async () =>
     Response.json({
       name: "Puntate",
       items: [
@@ -109,11 +101,9 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
         { name: "Il ritorno", subtitle: "St 1 Ep 1 - Blob", path_id: "/video/2021/09/blob.json" },
       ],
     })) as typeof fetch;
-  const episodes = await browseRaiPlay(
-    { url: "https://www.raiplay.it/programmi/blob/ContentSet-1a.json" },
-    undefined,
-    set,
-  );
+  const episodes = await browseRaiPlay({
+    url: "https://www.raiplay.it/programmi/blob/ContentSet-1a.json",
+  });
   expect(episodes.items[0]).toMatchObject({ subtitle: "Blob", duration: 695 });
   expect(episodes.items.map((item) => item.subtitle)).toEqual(["Blob", "Blob", "Blob", "Blob"]);
 });
@@ -160,7 +150,7 @@ test("playback accepts only bounded parent links from the same provider", () => 
 test("a StreamingCommunity watch link without an episode query opens the site's selected episode", async () => {
   const origin = "https://streamingcommunityz.pictures";
   const title = { id: 42, slug: "the-show", name: "The show", seasons: [{ number: 2 }] };
-  const fetchPage = (async (input: string | URL | Request) => {
+  catalogueTransport.fetch = (async (input: string | URL | Request) => {
     const watch = String(input).includes("/watch/");
     const data = {
       component: watch ? "Titles/Watch" : "Titles/Title",
@@ -177,12 +167,7 @@ test("a StreamingCommunity watch link without an episode query opens the site's 
       `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`,
     );
   }) as typeof fetch;
-  const page = await streamingCommunityBrowse(
-    { url: `${origin}/it/watch/42` },
-    origin,
-    undefined,
-    fetchPage,
-  );
+  const page = await streamingCommunityBrowse({ url: `${origin}/it/watch/42` }, origin);
   expect(page.item?.url).toBe(`${origin}/it/watch/42?e=10`);
   expect(page.item?.title).toBe("S02E01 · First episode");
   expect(page.item?.collection).toEqual({

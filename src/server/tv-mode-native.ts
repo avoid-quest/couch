@@ -1,3 +1,6 @@
+// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
+
 // Core asks Main to switch TV mode over the parent port. Main saves the choice,
 // replies, then restarts the app, which restarts Core.
 export function createNativeTvMode(send?: (requestId: string, enabled: boolean) => void) {
@@ -9,7 +12,7 @@ export function createNativeTvMode(send?: (requestId: string, enabled: boolean) 
     request(enabled: boolean): Promise<void> {
       if (!send) return Promise.reject(new Error("TV mode needs the Couch app."));
       return new Promise((resolve, reject) => {
-        const id = crypto.randomUUID();
+        const id = SecureRandom.uuidV4Unsafe();
         const timer = setTimeout(() => {
           pending.delete(id);
           reject(new Error("The Couch app didn't respond. Try again."));

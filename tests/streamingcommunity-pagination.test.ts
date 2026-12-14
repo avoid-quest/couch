@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
+import { catalogueTransport } from "../src/server/providers/http";
 
 function catalog(total?: number) {
   return (async (input: RequestInfo | URL) => {
@@ -22,19 +23,12 @@ function catalog(total?: number) {
 }
 
 test("root catalog advances to its cursor and returns to page one", async () => {
-  const fetchPage = catalog(120);
-  const first = await streamingCommunityBrowse({}, undefined, undefined, fetchPage);
-  const second = await streamingCommunityBrowse(
-    { cursor: first.nextCursor },
-    undefined,
-    undefined,
-    fetchPage,
-  );
+  catalogueTransport.fetch = catalog(120);
+  const first = await streamingCommunityBrowse({});
+  const second = await streamingCommunityBrowse({ cursor: first.nextCursor });
   expect(first.items[0]?.title).toBe("Title 1");
   expect(second.items[0]?.title).toBe("Title 61");
-  expect(
-    (await streamingCommunityBrowse({ cursor: "1" }, undefined, undefined, fetchPage)).items,
-  ).toEqual(first.items);
+  expect((await streamingCommunityBrowse({ cursor: "1" })).items).toEqual(first.items);
 });
 
 for (const [total, page, next] of [
@@ -43,28 +37,22 @@ for (const [total, page, next] of [
   [undefined, 2, "3"],
 ] as const) {
   test(`catalog total ${total}, page ${page} has next cursor ${next}`, async () => {
-    const result = await streamingCommunityBrowse(
-      { url: "https://streamingcommunityz.pictures/it/archive", cursor: String(page) },
-      undefined,
-      undefined,
-      catalog(total),
-    );
+    catalogueTransport.fetch = catalog(total);
+    const result = await streamingCommunityBrowse({
+      url: "https://streamingcommunityz.pictures/it/archive",
+      cursor: String(page),
+    });
     expect(result.nextCursor).toBe(next);
   });
 }
 
 test("text search still sends query and cursor", async () => {
   let target: URL | undefined;
-  const fetchPage = (async (input: RequestInfo | URL) => {
+  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
     target = new URL(String(input));
     return catalog(121)(input);
   }) as typeof fetch;
-  const page = await streamingCommunityBrowse(
-    { query: "Breaking Bad", cursor: "2" },
-    undefined,
-    undefined,
-    fetchPage,
-  );
+  const page = await streamingCommunityBrowse({ query: "Breaking Bad", cursor: "2" });
   expect(target?.pathname).toBe("/it/search");
   expect(target?.searchParams.get("q")).toBe("Breaking Bad");
   expect(page.items[0]?.title).toBe("Title 61");
@@ -75,14 +63,13 @@ test("a saved archive preserves filters on the current origin and pages independ
     "https://streamingcommunityz.pictures/it/archive?type=tv&year=2020&score=7&country%5B%5D=11&country%5B%5D=14";
   const origin = "https://streamingcommunityz.place";
   let requested: URL | undefined;
+  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
+    requested = new URL(String(input));
+    return catalog(121)(input);
+  }) as typeof fetch;
   const page = await streamingCommunityBrowse(
     { url: url + "&page=9&token=private", cursor: "2" },
     origin,
-    undefined,
-    (async (input: RequestInfo | URL) => {
-      requested = new URL(String(input));
-      return catalog(121)(input);
-    }) as typeof fetch,
   );
   expect(requested?.origin).toBe(origin);
   const expected = new URL(url).searchParams;
@@ -93,15 +80,14 @@ test("a saved archive preserves filters on the current origin and pages independ
 
 test("a pasted search stays saveable and loads the requested page once", async () => {
   const calls: string[] = [];
-  const page = await streamingCommunityBrowse(
-    { url: "https://streamingcommunityz.pictures/it/search?q=Test&g=drama", cursor: "2" },
-    undefined,
-    undefined,
-    (async (input: RequestInfo | URL) => {
-      calls.push(String(input));
-      return catalog(121)(input);
-    }) as typeof fetch,
-  );
+  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
+    calls.push(String(input));
+    return catalog(121)(input);
+  }) as typeof fetch;
+  const page = await streamingCommunityBrowse({
+    url: "https://streamingcommunityz.pictures/it/search?q=Test&g=drama",
+    cursor: "2",
+  });
   expect(calls).toHaveLength(1);
   expect(Object.fromEntries(new URL(calls[0]!).searchParams)).toEqual({
     q: "Test",

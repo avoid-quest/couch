@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";

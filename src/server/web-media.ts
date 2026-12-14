@@ -1,12 +1,14 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { catalogueTransport } from "./providers/http";
+import { withPageCache } from "./providers/source";
+import { runtime } from "./runtime";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Radio } from "@avoid.quest/sources/radio";
-import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
-import { INSPECT_TIMEOUT_MS, RESOLVE_TIMEOUT_MS, runKitEffect } from "./kit-video-transport";
+import { INSPECT_TIMEOUT_MS, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
 import { buildKitWebMedia, mediaUrl, normalizeQuality, sourceMetadata } from "./kit-video-media";
 import { resolveYouTube, inspectYouTube } from "./youtube-playback";
 import { ExtractionError } from "./media-errors";
@@ -81,18 +83,21 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
   return { url, headers: {}, metadata, subtitles: [] };
 }
 
-function musicProvider(url: string) {
+// The music sites whose one stream plays as it is.
+type Music = Bandcamp.Bandcamp | SoundCloud.SoundCloud | Mixcloud.Mixcloud;
+type MusicSite = Pick<Bandcamp.Bandcamp["Service"], "get" | "getMedia">;
+function musicProvider(url: string): Effect.Effect<MusicSite, never, Music> | undefined {
   switch (providerForUrl(url)) {
     case "bandcamp":
-      return Bandcamp;
+      return Effect.service(Bandcamp.Bandcamp);
     case "soundcloud":
-      return SoundCloud;
+      return Effect.service(SoundCloud.SoundCloud);
     case "mixcloud":
-      return Mixcloud;
+      return Effect.service(Mixcloud.Mixcloud);
   }
 }
 
-export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutMs?: number } = {}) {
+export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
   // vp9: the Device plays VP9 (Chromium; #644 ticket 1). Other engines get H.264 and AAC, which every browser plays.
   return async function resolveWebMedia(
     url: string,
@@ -108,7 +113,6 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
 
     signal?.throwIfAborted();
     normalizeQuality(quality);
-    const request = options.fetch ?? catalogueTransport.fetch;
     const deadline = AbortSignal.timeout(options.timeoutMs ?? 30_000);
     const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const settings = {
@@ -119,7 +123,6 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
       subtitleLanguage,
       playbackId,
       output,
-      fetch: request,
     };
     const host = new URL(source).hostname;
     const archive = archiveLink(source);
@@ -130,37 +133,30 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
     let media: WebMediaSource;
     if (archive) {
       if (archive.shape !== "atom") throw new ExtractionError("Choose an episode before playing.");
-      const { value: resolved } = await runKitEffect(
-        Effect.gen(function* () {
-          const item = yield* Radio.get(archive.url);
-          const mediaResult = yield* Effect.result(Radio.getMedia(archive.url));
-          if (Result.isSuccess(mediaResult)) {
-            return { kind: "direct" as const, item, delivery: mediaResult.success };
-          }
-          const youtubeUrl =
-            item.type === "media" &&
-            mediaResult.failure._tag === "PlaybackUnavailable" &&
-            (mediaResult.failure.reason === "unsupported-recording" ||
-              mediaResult.failure.reason === "no-recording")
-              ? item.copies
-                  ?.map((copy) =>
-                    providerForUrl(copy) === "youtube" ? publicProviderMediaUrl(copy) : undefined,
-                  )
-                  .find((candidate): candidate is string => candidate !== undefined)
-              : undefined;
-          if (youtubeUrl) return { kind: "youtube" as const, item, youtubeUrl };
-          return yield* mediaResult.failure;
-        }).pipe(
-          Effect.updateService(SourceRequestConfig, (config) => ({
-            ...config,
-            cacheTtlMs: 30_000,
-          })),
-        ),
-        cancellation,
-        RESOLVE_TIMEOUT_MS,
-        request,
-        request,
-      );
+      const read = Effect.gen(function* () {
+        const radio = yield* Radio.Radio;
+        const item = yield* radio.get(archive.url);
+        const mediaResult = yield* Effect.result(radio.getMedia(archive.url));
+        if (Result.isSuccess(mediaResult)) {
+          return { kind: "direct" as const, item, delivery: mediaResult.success };
+        }
+        const youtubeUrl =
+          item.type === "media" &&
+          mediaResult.failure._tag === "PlaybackUnavailable" &&
+          (mediaResult.failure.reason === "unsupported-recording" ||
+            mediaResult.failure.reason === "no-recording")
+            ? item.copies
+                ?.map((copy) =>
+                  providerForUrl(copy) === "youtube" ? publicProviderMediaUrl(copy) : undefined,
+                )
+                .find((candidate): candidate is string => candidate !== undefined)
+            : undefined;
+        if (youtubeUrl) return { kind: "youtube" as const, item, youtubeUrl };
+        return yield* mediaResult.failure;
+      }).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS), withPageCache);
+      const resolved = await runtime
+        .runPromise(read, { signal: cancellation })
+        .catch(playbackFailure(cancellation));
       if (resolved.kind === "youtube") {
         media = await resolveYouTube(resolved.youtubeUrl, settings);
         media.metadata = { ...media.metadata, ...sourceMetadata(resolved.item) };
@@ -178,13 +174,12 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
         media.audioOnly = true;
       }
     } else if (music) {
-      const { value } = await runKitEffect(
-        music.getMedia(target),
-        cancellation,
-        RESOLVE_TIMEOUT_MS,
-        request,
-        request,
+      const read = Effect.flatMap(music, (source) => source.getMedia(target)).pipe(
+        Effect.timeout(RESOLVE_TIMEOUT_MS),
       );
+      const value = await runtime
+        .runPromise(read, { signal: cancellation })
+        .catch(playbackFailure(cancellation));
       if (!value.primary) throw new ExtractionError("The track has no playable stream.");
       media = buildKitWebMedia({
         ...settings,
@@ -237,7 +232,7 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
     // and providers do not establish transport expiry.
     if (
       host.endsWith(".bandcamp.com") &&
-      music === Bandcamp &&
+      providerForUrl(target) === "bandcamp" &&
       !media.audioSource &&
       !media.metadata?.endless &&
       transport.protocol === "https:" &&
@@ -251,13 +246,15 @@ export function createWebMediaResolver(options: { fetch?: typeof fetch; timeoutM
         recover: async (cancellation) => {
           if (Date.now() < at) return null;
           cancellation.throwIfAborted();
-          const response = await request(media.source, {
-            headers: { ...media.headers, Range: "bytes=0-0" },
-            redirect: "error",
-            signal: AbortSignal.any([cancellation, AbortSignal.timeout(5000)]),
-          }).catch(() => {
-            throw new Error("Couldn't confirm the stream expired. Play it again.");
-          });
+          const response = await catalogueTransport
+            .fetch(media.source, {
+              headers: { ...media.headers, Range: "bytes=0-0" },
+              redirect: "error",
+              signal: AbortSignal.any([cancellation, AbortSignal.timeout(5000)]),
+            })
+            .catch(() => {
+              throw new Error("Couldn't confirm the stream expired. Play it again.");
+            });
           await response.body?.cancel();
           cancellation.throwIfAborted();
           if (response.status !== 410) return null;
@@ -320,13 +317,10 @@ export async function inspectWebMedia(
 
   const music = musicProvider(source);
   if (music) {
-    const { value } = await runKitEffect(
-      music.get(source),
-      signal,
-      INSPECT_TIMEOUT_MS,
-      catalogueTransport.fetch,
-      catalogueTransport.fetch,
+    const read = Effect.flatMap(music, (site) => site.get(source)).pipe(
+      Effect.timeout(INSPECT_TIMEOUT_MS),
     );
+    const value = await runtime.runPromise(read, { signal }).catch(playbackFailure(signal));
     return sourceMetadata(value);
   }
   if (providerForUrl(source) === "youtube") return inspectYouTube(source, signal);

@@ -5,7 +5,7 @@ import { createProviders } from "../src/server/providers/index";
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import { providerJson } from "../src/server/providers/http";
+import { readProviderText } from "../src/server/providers/http";
 
 test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
@@ -68,10 +68,7 @@ test("a provider fetch timeout gets safe copy", async () => {
     databasePath: ":memory:",
     browse: {
       youtube: async () => {
-        await providerJson("https://private.example/catalog", {}, (async () => {
-          throw new DOMException("https://private.example/?token=PRIVATE", "TimeoutError");
-        }) as typeof fetch);
-        return { items: [] };
+        throw new DOMException("https://private.example/?token=PRIVATE", "TimeoutError");
       },
     } as Parameters<typeof createProviders>[0]["browse"],
   });
@@ -89,22 +86,26 @@ test("a provider fetch timeout gets safe copy", async () => {
 });
 
 for (const declared of [false, true])
-  test(`provider JSON bounds a ${declared ? "declared" : "chunked"} response and cancels its body`, async () => {
+  test(`a provider read bounds a ${declared ? "declared" : "chunked"} response and cancels its body`, async () => {
     let cancelled = false;
-    const request = (async () =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.enqueue(new Uint8Array(4 * 1024 * 1024 + 1));
-          },
-          cancel() {
-            cancelled = true;
-          },
-        }),
-        { headers: declared ? { "Content-Length": "9999999" } : {} },
-      )) as typeof fetch;
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(4 * 1024 * 1024 + 1));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+      { headers: declared ? { "Content-Length": "9999999" } : {} },
+    );
     await assert.rejects(
-      providerJson("https://provider.example/catalog", {}, request),
+      readProviderText(
+        response,
+        4 * 1024 * 1024,
+        AbortSignal.timeout(12_000),
+        new Error("The provider returned too much data."),
+      ),
       /The provider returned too much data\./,
     );
     assert.equal(cancelled, true);

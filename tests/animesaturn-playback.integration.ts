@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveAnimeSaturnLink } from "../src/server/video-delivery";
+import { resolveAnimeSaturnLink } from "./kit-video.fixture";
 
 import { animesaturnOrigin } from "../src/shared/animesaturn";
 

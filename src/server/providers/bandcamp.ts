@@ -2,15 +2,16 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
+import { runtime } from "../runtime";
 import { label, ProviderError, providerItemId, withProviderItem } from "./http";
-import { runSource } from "./source";
+import { providerFailure } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
 
 const maxTracks = 500;
 const maxSearchResults = 50;
 const albumTime = 30_000;
-const invalidCatalogMessage = "Bandcamp returned invalid catalog information.";
+export const invalidCatalogMessage = "Bandcamp returned invalid catalog information.";
 const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
 const noStream = () =>
   new ProviderError(
@@ -62,14 +63,6 @@ export function bcbitsImage(value: unknown): string | undefined {
   if (match) return `https://${match[1]!.toLowerCase()}${match[2]}`;
 }
 
-export function runBandcamp<A>(
-  operation: Parameters<typeof runSource<A>>[0],
-  signal?: AbortSignal,
-  request?: typeof fetch,
-) {
-  return runSource(operation, signal, request, invalidCatalogMessage);
-}
-
 export function mapAlbumTracks(
   source: Target,
   entries: readonly SourceItem[] | undefined,
@@ -111,140 +104,136 @@ export function mapAlbumTracks(
   return items;
 }
 
-export function createBandcampCatalog(request?: typeof fetch) {
-  async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
-    if (query.length > 200)
-      throw new ProviderError("Enter a Bandcamp search of at most 200 characters.", 400);
-    const unavailable = new ProviderError("Bandcamp search is unavailable. Try again shortly.");
-    const results = await runBandcamp(Bandcamp.search(query), signal, request).catch((error) => {
-      signal?.throwIfAborted();
-      if (error instanceof ProviderError) throw unavailable;
-      throw error;
-    });
-    const seen = new Set<string>();
-    const items: ProviderItem[] = [];
-    for (const entry of results.items) {
-      if (entry.kind !== "album" && entry.kind !== "track") continue;
-      let source: Target;
-      try {
-        source = target(entry.url);
-      } catch {
-        continue;
-      }
-      const title = label(entry.title);
-      if (!title || seen.has(source.url) || source.kind !== entry.kind) continue;
-      seen.add(source.url);
-      const artist =
-        label(entry.creator?.name) ?? (entry.kind === "album" ? label(entry.subtitle) : undefined);
-      const image = bcbitsImage(entry.images?.[0]?.url);
-      items.push({
-        id: providerItemId("bandcamp", source.url),
-        provider: "bandcamp",
-        kind: source.kind === "album" ? "collection" : "media",
-        title,
-        url: source.url,
-        ...(artist
-          ? { subtitle: artist, creator: { title: artist, url: `https://${source.host}/` } }
-          : {}),
-        ...(image ? { thumbnail: image } : {}),
-      });
-      if (items.length >= maxSearchResults) break;
+async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
+  if (query.length > 200)
+    throw new ProviderError("Enter a Bandcamp search of at most 200 characters.", 400);
+  const unavailable = new ProviderError("Bandcamp search is unavailable. Try again shortly.");
+  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.search(query)).pipe(
+    Effect.mapError(() => unavailable),
+  );
+  const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const seen = new Set<string>();
+  const items: ProviderItem[] = [];
+  for (const entry of results.items) {
+    if (entry.kind !== "album" && entry.kind !== "track") continue;
+    let source: Target;
+    try {
+      source = target(entry.url);
+    } catch {
+      continue;
     }
-    return { title: "Bandcamp", items };
-  }
-
-  async function album(url: string, signal?: AbortSignal): Promise<ProviderPage> {
-    signal?.throwIfAborted();
-    const cancellation = AbortSignal.any([
-      ...(signal ? [signal] : []),
-      AbortSignal.timeout(albumTime),
-    ]);
-    const source = target(url);
-    if (source.kind !== "album")
-      throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);
-    const info = await runBandcamp(Bandcamp.get(source.url), cancellation, request);
-    if (
-      info.type !== "collection" ||
-      info.kind !== "album" ||
-      (info.count !== undefined && info.count !== info.items?.length) ||
-      !sameTarget(info.url, source)
-    )
-      throw invalidCatalog();
-    const title = label(info.title);
-    if (!title) throw invalidCatalog();
-    const image = bcbitsImage(info.images?.[0]?.url);
-    const subtitle = label(info.creator?.name) ?? label(info.subtitle);
-    const description = label(info.description, 2000);
-    const items = mapAlbumTracks(source, info.items, title, image, subtitle);
-    if (!items.length) throw new ProviderError("This Bandcamp album has no public tracks.");
-    const count = items.length;
-    return withProviderItem("bandcamp", source.url, "collection", {
-      title,
-      count,
-      thumbnail: image,
-      subtitle,
-      description,
-      items,
-    });
-  }
-
-  async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage> {
-    const delivery = await runBandcamp(
-      Bandcamp.getMedia(source.url).pipe(
-        Effect.catchTags({ PlaybackUnavailable: () => Effect.succeed(null) }),
-      ),
-      signal,
-      request,
-    );
-    if (!delivery) throw noStream();
-    const resolved = delivery.item;
-    if (!resolved || !sameTarget(resolved.url, source)) throw invalidCatalog();
-    const title = label(resolved.title);
-    if (!title) throw invalidCatalog();
-    const image = bcbitsImage(resolved.images?.[0]?.url);
-    const artist = label(resolved.creator?.name);
-    const description = label(resolved.description, 1_000);
-    const duration = validDuration(resolved.durationSec);
-    const item: ProviderItem = {
+    const title = label(entry.title);
+    if (!title || seen.has(source.url) || source.kind !== entry.kind) continue;
+    seen.add(source.url);
+    const artist =
+      label(entry.creator?.name) ?? (entry.kind === "album" ? label(entry.subtitle) : undefined);
+    const image = bcbitsImage(entry.images?.[0]?.url);
+    items.push({
       id: providerItemId("bandcamp", source.url),
       provider: "bandcamp",
-      kind: "media",
+      kind: source.kind === "album" ? "collection" : "media",
       title,
       url: source.url,
       ...(artist
-        ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
+        ? { subtitle: artist, creator: { title: artist, url: `https://${source.host}/` } }
         : {}),
       ...(image ? { thumbnail: image } : {}),
-      ...(description ? { description } : {}),
-      ...(duration !== undefined ? { duration } : {}),
-    };
-    return { title: item.title, item, items: [item] };
+    });
+    if (items.length >= maxSearchResults) break;
   }
-
-  async function browse(request: BrowseRequest, signal?: AbortSignal): Promise<ProviderPage> {
-    signal?.throwIfAborted();
-    if (request.cursor !== undefined)
-      throw new ProviderError("Start a new Bandcamp search or open an album link.", 400);
-    if (
-      request.query !== undefined &&
-      (typeof request.query !== "string" ||
-        request.query.length > 2_048 ||
-        /[\u0000-\u001f\u007f]/.test(request.query))
-    )
-      throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
-    if (request.url !== undefined && typeof request.url !== "string")
-      throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
-    const value = request.url || request.query?.trim();
-    if (!value) return { title: "Bandcamp", items: [] };
-    if (!request.url && !/^https?:\/\//i.test(value)) return search(value, signal);
-    const source = target(value);
-    if (source.kind === "album") return album(source.url, signal);
-    return track(source, signal);
-  }
-
-  return { browse, album };
+  return { title: "Bandcamp", items };
 }
 
-const catalog = createBandcampCatalog();
-export const browseBandcamp = catalog.browse;
-export const loadBandcampAlbum = catalog.album;
+export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Promise<ProviderPage> {
+  signal?.throwIfAborted();
+  const cancellation = AbortSignal.any([
+    ...(signal ? [signal] : []),
+    AbortSignal.timeout(albumTime),
+  ]);
+  const source = target(url);
+  if (source.kind !== "album")
+    throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);
+  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.get(source.url));
+  const info = await runtime
+    .runPromise(read, { signal: cancellation })
+    .catch(providerFailure(cancellation, invalidCatalogMessage));
+  if (
+    info.type !== "collection" ||
+    info.kind !== "album" ||
+    (info.count !== undefined && info.count !== info.items?.length) ||
+    !sameTarget(info.url, source)
+  )
+    throw invalidCatalog();
+  const title = label(info.title);
+  if (!title) throw invalidCatalog();
+  const image = bcbitsImage(info.images?.[0]?.url);
+  const subtitle = label(info.creator?.name) ?? label(info.subtitle);
+  const description = label(info.description, 2000);
+  const items = mapAlbumTracks(source, info.items, title, image, subtitle);
+  if (!items.length) throw new ProviderError("This Bandcamp album has no public tracks.");
+  const count = items.length;
+  return withProviderItem("bandcamp", source.url, "collection", {
+    title,
+    count,
+    thumbnail: image,
+    subtitle,
+    description,
+    items,
+  });
+}
+
+async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage> {
+  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.getMedia(source.url)).pipe(
+    Effect.catchTags({ PlaybackUnavailable: () => Effect.succeed(null) }),
+  );
+  const delivery = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, invalidCatalogMessage));
+  if (!delivery) throw noStream();
+  const resolved = delivery.item;
+  if (!resolved || !sameTarget(resolved.url, source)) throw invalidCatalog();
+  const title = label(resolved.title);
+  if (!title) throw invalidCatalog();
+  const image = bcbitsImage(resolved.images?.[0]?.url);
+  const artist = label(resolved.creator?.name);
+  const description = label(resolved.description, 1_000);
+  const duration = validDuration(resolved.durationSec);
+  const item: ProviderItem = {
+    id: providerItemId("bandcamp", source.url),
+    provider: "bandcamp",
+    kind: "media",
+    title,
+    url: source.url,
+    ...(artist
+      ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
+      : {}),
+    ...(image ? { thumbnail: image } : {}),
+    ...(description ? { description } : {}),
+    ...(duration !== undefined ? { duration } : {}),
+  };
+  return { title: item.title, item, items: [item] };
+}
+
+export async function browseBandcamp(
+  request: BrowseRequest,
+  signal?: AbortSignal,
+): Promise<ProviderPage> {
+  signal?.throwIfAborted();
+  if (request.cursor !== undefined)
+    throw new ProviderError("Start a new Bandcamp search or open an album link.", 400);
+  if (
+    request.query !== undefined &&
+    (typeof request.query !== "string" ||
+      request.query.length > 2_048 ||
+      /[\u0000-\u001f\u007f]/.test(request.query))
+  )
+    throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
+  if (request.url !== undefined && typeof request.url !== "string")
+    throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
+  const value = request.url || request.query?.trim();
+  if (!value) return { title: "Bandcamp", items: [] };
+  if (!request.url && !/^https?:\/\//i.test(value)) return search(value, signal);
+  const source = target(value);
+  if (source.kind === "album") return loadBandcampAlbum(source.url, signal);
+  return track(source, signal);
+}

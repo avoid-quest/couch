@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { browseMovies123, loadMovies123List, movies123Title } from "../src/server/providers/video";
+import { browseMovies123, loadMovies123List, movies123Title } from "./kit-video.fixture";
 import { movies123PageUrl } from "../src/shared/movies123";
 import { providerForUrl, publicProviderMediaUrl } from "../src/shared/providers";
 import { createContinuationResolver } from "../src/server/continuation";

@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
@@ -14,8 +15,6 @@ export class ProviderError extends Error {
 }
 
 /** A JSON object a site returned, as opposed to an array, null or a scalar. */
-export const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 /** A site's text on one line, without control characters, at most `limit` long. */
 export const label = (value: unknown, limit = 200) =>
   typeof value === "string"
@@ -53,6 +52,20 @@ export function withProviderItem(
       ...(page.parent ? { collection: page.parent } : {}),
     },
   };
+}
+
+/**
+ * The wait a server's Retry-After asks for, held between 30 s and 15 min; undefined when it gives none. 30 s keeps a
+ * `Retry-After: 1` from refetching a guide on every look; 15 min is how long a guide that loaded is kept.
+ */
+export function retryAfter(header: string | null, now: number): number | undefined {
+  const delay =
+    header && /^\d+$/.test(header)
+      ? Number(header) * 1000
+      : header
+        ? Date.parse(header) - now
+        : NaN;
+  return Number.isFinite(delay) ? Math.max(30_000, Math.min(15 * 60_000, delay)) : undefined;
 }
 
 export async function readProviderBytes(
@@ -108,43 +121,6 @@ export async function readProviderText(
   return new TextDecoder().decode(
     await readProviderBytes(response, maximum, signal, tooLarge, empty),
   );
-}
-
-export async function providerJson(
-  url: string,
-  init: RequestInit = {},
-  request: typeof fetch = globalThis.fetch,
-): Promise<unknown> {
-  return (await providerJsonResponse(url, init, request)).value;
-}
-
-/** A provider's JSON and the headers it came with (WordPress counts a collection's pages in one). */
-async function providerJsonResponse(
-  url: string,
-  init: RequestInit = {},
-  request: typeof fetch = globalThis.fetch,
-): Promise<{ value: unknown; headers: Headers }> {
-  const signal = AbortSignal.any([
-    ...(init.signal ? [init.signal] : []),
-    AbortSignal.timeout(12_000),
-  ]);
-  const response = await request(url, { ...init, signal, redirect: "error" });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ProviderError(`The provider returned HTTP ${response.status}. Try again shortly.`);
-  }
-  if (!response.body) throw new ProviderError("The provider returned no data.");
-  const text = await readProviderText(
-    response,
-    4 * 1024 * 1024,
-    signal,
-    new ProviderError("The provider returned too much data."),
-  );
-  try {
-    return { value: JSON.parse(text), headers: response.headers };
-  } catch {
-    throw new ProviderError("The provider returned invalid data.");
-  }
 }
 
 // Only text and attributes from the site's public catalogue are read. Scripts,

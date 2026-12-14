@@ -20,7 +20,7 @@ import {
   sizeLabel,
   type VideoDeliveryOptions,
 } from "./kit-video-media";
-import { htmlLabel, readProviderText } from "./providers/http";
+import { catalogueTransport, htmlLabel, readProviderText } from "./providers/http";
 import { inspectYouTube, resolveYouTube } from "./youtube-playback";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { Parser } from "htmlparser2";
@@ -271,19 +271,18 @@ export function videoQualities(
   return labels;
 }
 
-type Options = YtDlpOptions &
-  VideoDeliveryOptions & { fetch: typeof fetch; vp9: boolean; pageSignal?: AbortSignal };
+type Options = YtDlpOptions & VideoDeliveryOptions & { vp9: boolean; pageSignal?: AbortSignal };
 
 async function pageStream(
   source: string,
-  options: Pick<Options, "fetch" | "signal">,
+  options: Pick<Options, "signal">,
 ): Promise<WebMediaSource | { youtube: string } | undefined> {
   const signal = AbortSignal.any([
     ...(options.signal ? [options.signal] : []),
     AbortSignal.timeout(6000),
   ]);
   try {
-    const response = await options.fetch(source, {
+    const response = await catalogueTransport.fetch(source, {
       signal,
       credentials: "omit",
       redirect: "error",
@@ -351,7 +350,7 @@ async function pageStream(
 
 export async function resolveOtherSite(source: string, options: Options): Promise<WebMediaSource> {
   const pageSignal = options.pageSignal ?? options.signal;
-  const stream = await pageStream(source, { fetch: options.fetch, signal: pageSignal });
+  const stream = await pageStream(source, { signal: pageSignal });
   if (stream && "youtube" in stream)
     return resolveYouTube(stream.youtube, {
       ...options,
@@ -363,7 +362,11 @@ export async function resolveOtherSite(source: string, options: Options): Promis
       AbortSignal.timeout(6000),
     ]);
     const guarded = ((input: RequestInfo | URL, init?: RequestInit) =>
-      options.fetch(input, { ...init, credentials: "omit", redirect: "error" })) as typeof fetch;
+      catalogueTransport.fetch(input, {
+        ...init,
+        credentials: "omit",
+        redirect: "error",
+      })) as typeof fetch;
     const manifest = await fetchHlsMaster(
       stream.source,
       stream.headers ?? {},
@@ -470,12 +473,8 @@ export async function resolveOtherSite(source: string, options: Options): Promis
     },
   );
 }
-export async function inspectOtherSite(
-  source: string,
-  signal?: AbortSignal,
-  request: typeof fetch = publicFetch,
-) {
-  const page = await pageStream(source, { fetch: request, signal });
+export async function inspectOtherSite(source: string, signal?: AbortSignal) {
+  const page = await pageStream(source, { signal });
   if (page && "youtube" in page) return inspectYouTube(page.youtube, signal);
   if (page) return page.metadata ?? {};
   return publicMetadata(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { test } from "node:test";
-import { resolveMovies123Link } from "../src/server/video-delivery";
+import { resolveMovies123Link } from "./kit-video.fixture";
 import { ExtractionError } from "../src/server/media-errors";
 import { ProviderError } from "../src/server/providers/http";
 

@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import * as network from "../src/server/public-network";
 import { createWebMediaResolver } from "../src/server/web-media";
+import { catalogueTransport } from "../src/server/providers/http";
 import { inspectOtherSite, parseMedia, videoQualities } from "../src/server/other-sites";
 import * as extractor from "../src/server/yt-dlp";
 import { videoQualityOffers } from "../src/client/video-quality";
@@ -294,8 +295,9 @@ test("plain audio pages use the Kit stream scanner without a helper", async () =
     { preconnect: () => {} },
   );
   const url = "https://media.example/episode";
-  const media = await createWebMediaResolver({ fetch })(url);
-  expect(await inspectOtherSite(url, undefined, fetch)).toEqual({ title: "Concert & Interview" });
+  catalogueTransport.fetch = fetch;
+  const media = await createWebMediaResolver()(url);
+  expect(await inspectOtherSite(url)).toEqual({ title: "Concert & Interview" });
   expect(media).toMatchObject({
     source: "https://media.example/shows/file.mp3?edition=2",
     audioOnly: true,
@@ -326,11 +328,8 @@ test("HTML-discovered HLS masters honor quality selection", async () => {
     },
     { preconnect: () => {} },
   );
-  const hlsMedia = await createWebMediaResolver({ fetch: fetchHls })(
-    "https://media.example/watch",
-    undefined,
-    "480p",
-  );
+  catalogueTransport.fetch = fetchHls;
+  const hlsMedia = await createWebMediaResolver()("https://media.example/watch", undefined, "480p");
   expect(hlsMedia.hls).toBe(true);
   expect(hlsMedia.hlsMaxHeight).toBe(480);
   expect(hlsMedia.videoQualities?.["480p"]).toBe("Up to 480p");
@@ -351,8 +350,9 @@ test("generic web media resolution honors its configured timeoutMs deadline", as
       }),
     { preconnect: () => {} },
   );
+  catalogueTransport.fetch = slowFetch;
   await expect(
-    createWebMediaResolver({ fetch: slowFetch, timeoutMs: 25 })("https://slow.example/page"),
+    createWebMediaResolver({ timeoutMs: 25 })("https://slow.example/page"),
   ).rejects.toThrow();
   expect(aborted).toBe(true);
 });

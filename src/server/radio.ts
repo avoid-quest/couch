@@ -1,3 +1,6 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate, Random } from "effect";
+import { runtime } from "./runtime";
 import { Database } from "./sqlite";
 import { Resolver } from "node:dns/promises";
 import { mkdirSync } from "node:fs";
@@ -20,8 +23,6 @@ import { createRadioMetadata } from "./radio-metadata";
 import { radioHttpUrl as httpUrl, radioId, readRadioSource } from "./radio-playlists";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class RadioError extends Error {
@@ -35,7 +36,7 @@ export class RadioError extends Error {
 
 function station(value: unknown): RadioStation {
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     typeof value.id !== "string" ||
     !uuid.test(value.id) ||
     typeof value.name !== "string" ||
@@ -100,7 +101,7 @@ function station(value: unknown): RadioStation {
 }
 
 function providerStation(value: unknown): RadioStation | null {
-  if (!object(value)) return null;
+  if (!Predicate.isObject(value)) return null;
   try {
     return station({
       id: value.stationuuid,
@@ -134,11 +135,7 @@ async function discoverServers() {
       (record) =>
         `https://${record.name.replace(/\.$/, "")}${record.port === 443 ? "" : `:${record.port}`}`,
     );
-  for (let index = servers.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [servers[index], servers[other]] = [servers[other]!, servers[index]!];
-  }
-  return [...new Set(servers)];
+  return [...new Set(await runtime.runPromise(Random.shuffle(servers)))];
 }
 
 export function createRadio({

@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { createHash } from "node:crypto";
 import type { RadioStation } from "../shared/radio";
 import { guideFetch, guideLimits, guideUrl, parseChannelPlaylist } from "./iptv-feeds";

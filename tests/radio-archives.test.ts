@@ -383,10 +383,11 @@ test("a pasted episode continues through its show, however the link was spelled"
   ]);
 });
 
+// Each show is its own: Core's radio session keeps a show's pages for 30 s.
 test("a WordPress show of exactly 100 episodes ends on its full page", async () => {
   const asked = serve((url) => {
     if (url.pathname.endsWith("/podcastfilter"))
-      return Response.json([{ id: 8162, name: "arsider" }]);
+      return Response.json([{ id: 8163, name: "full-page" }]);
     if (url.pathname.endsWith("/shows")) return Response.json([{ title: "ARSIDER" }]);
     if (url.searchParams.get("page") === "1")
       return Response.json(
@@ -399,7 +400,7 @@ test("a WordPress show of exactly 100 episodes ends on its full page", async () 
     // WordPress rejects a page past its last.
     return Response.json({ code: "rest_post_invalid_page_number" }, { status: 400 });
   });
-  const page = await loadArchiveList("https://radioblackout.org/shows/arsider/");
+  const page = await loadArchiveList("https://radioblackout.org/shows/full-page/");
   expect(page.items).toHaveLength(100);
   expect(asked.some((url) => url.includes("page=2"))).toBe(false);
 });
@@ -407,7 +408,7 @@ test("a WordPress show of exactly 100 episodes ends on its full page", async () 
 test("a WordPress show longer than 500 episodes counts them all, though it keeps its first 500", async () => {
   serve((url) => {
     if (url.pathname.endsWith("/podcastfilter"))
-      return Response.json([{ id: 8162, name: "arsider" }]);
+      return Response.json([{ id: 8164, name: "long-show" }]);
     if (url.pathname.endsWith("/shows")) return Response.json([{ title: "ARSIDER" }]);
     const page = Number(url.searchParams.get("page"));
     return Response.json(
@@ -418,7 +419,7 @@ test("a WordPress show longer than 500 episodes counts them all, though it keeps
       { headers: { "X-WP-Total": "612", "X-WP-TotalPages": "7" } },
     );
   });
-  const page = await loadArchiveList("https://radioblackout.org/shows/arsider/");
+  const page = await loadArchiveList("https://radioblackout.org/shows/long-show/");
   expect(page.count).toBe(612);
   expect(page.items).toHaveLength(500);
 });

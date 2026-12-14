@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type {
   LiveFailedMessage,
   LiveSignalMessage,
@@ -21,10 +22,8 @@ const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
 const number = (value: unknown, max: number): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const liveMetadata = (value: unknown) =>
-  object(value) &&
+  Predicate.isObject(value) &&
   Object.entries(value).every(
     ([key, text]) =>
       ["title", "description"].includes(key) &&
@@ -53,7 +52,7 @@ const httpUrl = (value: unknown): value is string => {
   }
 };
 const collectionLink = (value: unknown, provider: unknown) =>
-  object(value) &&
+  Predicate.isObject(value) &&
   httpUrl(value.url) &&
   providerForUrl(value.url) === provider &&
   typeof value.title === "string" &&
@@ -65,7 +64,7 @@ export const validProviderCollection = (
   value: unknown,
   provider: unknown,
 ): value is MediaCollection =>
-  object(value) &&
+  Predicate.isObject(value) &&
   collectionLink(value, provider) &&
   (value.parent === undefined || collectionLink(value.parent, provider)) &&
   (value.index === undefined ||
@@ -73,7 +72,7 @@ export const validProviderCollection = (
 
 function validEntry(value: unknown): value is QueueEntry {
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     value.liveSourceId !== undefined ||
     !id(value.id) ||
     typeof value.title !== "string" ||
@@ -94,7 +93,7 @@ function validEntry(value: unknown): value is QueueEntry {
 }
 
 function validAction(value: unknown): value is Action {
-  if (!object(value)) return false;
+  if (!Predicate.isObject(value)) return false;
   switch (value.type) {
     case "publishLive":
       return (
@@ -229,7 +228,7 @@ function validAction(value: unknown): value is Action {
     case "preferences":
       return (
         id(value.profileId) &&
-        object(value.preferences) &&
+        Predicate.isObject(value.preferences) &&
         Object.keys(value.preferences).some((key) =>
           ["audioLanguage", "subtitleLanguage", "subtitles", "speed", "autoplay"].includes(key),
         ) &&
@@ -312,13 +311,18 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
   } catch {
     return null;
   }
-  if (!object(value) || value.type !== "liveSignal" || !id(value.peerId) || !object(value.signal))
+  if (
+    !Predicate.isObject(value) ||
+    value.type !== "liveSignal" ||
+    !id(value.peerId) ||
+    !Predicate.isObject(value.signal)
+  )
     return null;
   const { description, candidate } = value.signal;
   if ((description === undefined) === (candidate === undefined)) return null;
   if (
     description !== undefined &&
-    (!object(description) ||
+    (!Predicate.isObject(description) ||
       typeof description.type !== "string" ||
       !["offer", "answer"].includes(description.type) ||
       typeof description.sdp !== "string" ||
@@ -328,7 +332,7 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
   if (
     candidate !== undefined &&
     candidate !== null &&
-    (!object(candidate) ||
+    (!Predicate.isObject(candidate) ||
       typeof candidate.candidate !== "string" ||
       candidate.candidate.length > 4096 ||
       (candidate.sdpMid !== undefined &&
@@ -380,7 +384,7 @@ export function parseLiveFailed(message: string): LiveFailedMessage | null {
     return null;
   }
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     value.type !== "liveFailed" ||
     !id(value.peerId) ||
     typeof value.error !== "string"
@@ -397,7 +401,7 @@ export function parseLiveUploadFailed(message: string): LiveUploadFailedMessage 
     return null;
   }
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     value.type !== "liveUploadFailed" ||
     !id(value.sourceId) ||
     !id(value.uploadId) ||
@@ -420,7 +424,7 @@ export function parseBehind(message: string): BehindMessage | null {
     return null;
   }
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     value.type !== "behind" ||
     typeof value.picture !== "boolean" ||
     typeof value.sound !== "boolean"
@@ -433,7 +437,7 @@ const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const playerStatuses = ["idle", "loading", "playing", "paused", "ended", "error"];
 const mediaTrack = (value: unknown): value is MediaTrack =>
-  object(value) &&
+  Predicate.isObject(value) &&
   id(value.id) &&
   Number.isInteger(value.index) &&
   ["video", "audio", "subtitle"].includes(value.kind as string) &&
@@ -448,7 +452,8 @@ export function parsePlayer(message: string): PlayerState | null {
   } catch {
     return null;
   }
-  if (!object(value) || value.type !== "player" || !object(value.state)) return null;
+  if (!Predicate.isObject(value) || value.type !== "player" || !Predicate.isObject(value.state))
+    return null;
   const {
     playbackId,
     status,
@@ -480,7 +485,7 @@ export function parsePlayer(message: string): PlayerState | null {
     tracks.length > 64 ||
     !tracks.every(mediaTrack) ||
     (timeline !== undefined &&
-      (!object(timeline) ||
+      (!Predicate.isObject(timeline) ||
         !["hls", "media", "unavailable"].includes(String(timeline.mapping)) ||
         (timeline.error !== undefined && typeof timeline.error !== "string")))
   )
@@ -526,7 +531,7 @@ export function parseCommand(message: string): ClientMessage {
     throw new Error("Invalid JSON command.");
   }
   if (
-    !object(value) ||
+    !Predicate.isObject(value) ||
     value.type !== "command" ||
     !id(value.requestId) ||
     !validAction(value.action) ||

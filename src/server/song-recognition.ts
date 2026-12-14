@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { randomUUID } from "node:crypto";
 import type { RecognizedSong } from "../shared/radio-recognition";
 import { generateShazamSignature } from "./shazam-signature";

@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 import { readCaptureRatePreference, readNativeInputBufferPreference } from "../audio-settings";
 import {
@@ -692,7 +693,7 @@ export function createLiveSession(options: {
         selection.intent === "live" && selection.kind === "microphone"
           ? captureSampleRate(readCaptureRatePreference())
           : undefined;
-      const sourceId = crypto.randomUUID();
+      const sourceId = SecureRandom.uuidV4Unsafe();
       const nativeAudioId =
         selection.intent === "live" && selection.kind === "microphone" && couchApp?.liveAudio
           ? sourceId

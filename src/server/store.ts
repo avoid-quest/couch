@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Identity } from "@sonn-audio/node-sendspin";
 import {
   defaultLiveAudioSettings,
@@ -9,6 +10,7 @@ import { streamingCommunityOrigin } from "../shared/streamingcommunity";
 import { setupSteps, type SetupStep } from "../shared/setup";
 import { Database } from "./sqlite";
 import { createHash, randomBytes, randomInt } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
@@ -130,7 +132,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       for (const [index, device] of devices.entries())
         db.query("INSERT INTO devices_named VALUES (?, ?, ?, 'controller', NULL, NULL)").run(
           device.token_hash,
-          crypto.randomUUID(),
+          SecureRandom.uuidV4Unsafe(),
           `Remote ${index + 1}`,
         );
       db.exec("DROP TABLE devices; ALTER TABLE devices_named RENAME TO devices;");
@@ -173,7 +175,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .get();
       if (legacy && legacy.queue !== "[]")
         db.query("INSERT INTO playback VALUES (?, ?, ?, ?)").run(
-          crypto.randomUUID(),
+          SecureRandom.uuidV4Unsafe(),
           legacy.queue,
           legacy.cursor,
           legacy.context,
@@ -205,7 +207,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
   db.exec(
     `UPDATE playback SET queue = replace(queue, '"live":true', '"endless":true') WHERE queue LIKE '%"live":true%'`,
   );
-  db.query("INSERT OR IGNORE INTO installation_identity VALUES (1, ?)").run(crypto.randomUUID());
+  db.query("INSERT OR IGNORE INTO installation_identity VALUES (1, ?)").run(
+    SecureRandom.uuidV4Unsafe(),
+  );
   db.query("INSERT OR IGNORE INTO installation_sharing VALUES (1, ?)").run(
     Number(remoteControlEnabled),
   );
@@ -679,7 +683,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
               .get()!.count >= 20
           )
             throw new ViewingError("You can create up to 20 watching profiles.");
-          const profile = { id: crypto.randomUUID(), name };
+          const profile = { id: SecureRandom.uuidV4Unsafe(), name };
           db.query("INSERT INTO watching_profiles (id, name) VALUES (?, ?)").run(
             profile.id,
             profile.name,
@@ -1011,7 +1015,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       if (id === installation().deviceId)
         throw new ControllerError("This device already runs this Couch.", 409);
       const label = name === undefined || name === "" ? defaultDeviceName(id) : deviceName(name);
-      const token = crypto.randomUUID() + crypto.randomUUID();
+      const token = SecureRandom.uuidV4Unsafe() + SecureRandom.uuidV4Unsafe();
       const now = Date.now();
       db.transaction(() => {
         if (pairedDevice(id))

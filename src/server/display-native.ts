@@ -1,3 +1,5 @@
+// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
 import type { DisplayAction, DisplayState } from "../shared/display";
 
 export function createNativeDisplay(send?: (requestId: string, action: DisplayAction) => void) {
@@ -19,7 +21,7 @@ export function createNativeDisplay(send?: (requestId: string, action: DisplayAc
       if (!send) return Promise.reject(new Error("Only on Couch for Linux TVs."));
       if (pending) return Promise.reject(new Error("A display request is pending. Try again."));
       return new Promise((resolve, reject) => {
-        const id = crypto.randomUUID();
+        const id = SecureRandom.uuidV4Unsafe();
         pending = {
           id,
           resolve,

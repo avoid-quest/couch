@@ -1,18 +1,20 @@
 import { parseRaiPlayUrl, RaiPlay, type RaiPlayRef } from "@avoid.quest/sources/raiplay";
 import { Effect, Option } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
   fetchHlsMaster,
-  runKitEffect,
+  playbackFailure,
   INSPECT_TIMEOUT_MS,
   RESOLVE_TIMEOUT_MS,
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
 import { reuseDocumentFetch } from "./providers/source";
+import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const RAI_HOST_RE = /^(?:[a-z\d-]+\.)*(?:raiplay\.it|rai\.it|rai\.tv)$/i;
@@ -56,7 +58,6 @@ function upgradeRaiHttp(url: URL): URL {
 export async function resolveRaiPlay(
   source: string,
   options: KitVideoOptions,
-  request: typeof fetch,
 ): Promise<WebMediaSource> {
   const ref = parseRaiPlayTarget(source);
   const jsonPath =
@@ -65,7 +66,7 @@ export async function resolveRaiPlay(
   const allowed = (url: URL) =>
     isCleanHttps(url) &&
     (RAI_HOST_RE.test(url.hostname) || (relinkerReached && RAI_CDN_RE.test(url.hostname)));
-  const guarded = createGuardedFetch(request, {
+  const guarded = createGuardedFetch({
     maxRedirects: 5,
     transformUrl: upgradeRaiHttp,
     // RaiPlay's mediapolis preview VTT endpoint answers 403 when User-Agent is omitted.
@@ -98,14 +99,15 @@ export async function resolveRaiPlay(
   );
 
   // Sequential execution lets getMedia reuse the single item JSON GET fetched by get().
-  const { value, cancellation } = await runKitEffect(
-    Effect.all([RaiPlay.get(ref.url).pipe(Effect.option), RaiPlay.getMedia(ref.url)]),
-    options.signal,
-    RESOLVE_TIMEOUT_MS,
-    request,
-    fetchWithReuse,
-  );
-  const [maybeItem, delivery] = value;
+  // The player data and the stream's playlist share one deadline.
+  const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
+  const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
+  const read = RaiPlay.RaiPlay.use((raiplay) =>
+    Effect.all([raiplay.get(ref.url).pipe(Effect.option), raiplay.getMedia(ref.url)]),
+  ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse));
+  const [maybeItem, delivery] = await runtime
+    .runPromise(read, { signal: cancellation })
+    .catch(playbackFailure(options.signal, deadline));
   const item = Option.getOrUndefined(maybeItem);
   const primary = delivery.primary;
   if (!primary) throw new UnavailableError("This video is unavailable or was removed.");
@@ -143,10 +145,9 @@ export async function resolveRaiPlay(
 export async function inspectRaiPlay(
   source: string,
   options: KitInspectOptions,
-  request: typeof fetch,
 ): Promise<WebMediaMetadata> {
   const ref = parseRaiPlayTarget(source);
-  const guarded = createGuardedFetch(request, {
+  const guarded = createGuardedFetch({
     maxRedirects: 0,
     defaultUserAgent: "Couch",
     allow: (url, method) =>
@@ -154,13 +155,13 @@ export async function inspectRaiPlay(
       isCleanHttps(url) &&
       ["raiplay.it", "www.raiplay.it"].includes(url.hostname.toLowerCase()),
   });
-  const { value: item } = await runKitEffect(
-    RaiPlay.get(ref.url),
-    options.signal,
-    INSPECT_TIMEOUT_MS,
-    request,
-    guarded,
+  const read = RaiPlay.RaiPlay.use((raiplay) => raiplay.get(ref.url)).pipe(
+    Effect.timeout(INSPECT_TIMEOUT_MS),
+    Effect.provideService(FetchHttpClient.Fetch, guarded),
   );
+  const item = await runtime
+    .runPromise(read, { signal: options.signal })
+    .catch(playbackFailure(options.signal));
   const endless = ref.kind === "channel" || item.live === true;
   return sanitizeMetadata({
     title: item.title,

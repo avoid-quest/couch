@@ -1,3 +1,5 @@
+// @effect-diagnostics globalConsole:off nodeBuiltinImport:off -- Core's Node entrypoint, which starts the hub and handles process signals. It prints --version, --helpers and the pairing lines before any Effect runtime starts; operators and scripts/live-dev.sh read them as console prints them.
+import { SecureRandom } from "effect/crypto";
 import { setCoreReporting } from "./server/sentry";
 import { logger } from "@sentry/node";
 import { linuxBluetooth } from "./server/bluetooth-linux";
@@ -9,6 +11,7 @@ import { join } from "node:path";
 import { helpersCommand, startHelpers } from "./server/helpers";
 import { createHelperUpdates } from "./server/helper-updates";
 import { createHub } from "./server/hub";
+import { runtime } from "./server/runtime";
 import { liveTurnFromEnvironment } from "./server/live-ice";
 import type { AppMessage, CoreMessage } from "./shared/protocol";
 import { buildInfo } from "./server/build-info";
@@ -91,7 +94,7 @@ const hub = await createHub({
     ),
   airplayExecutable:
     process.env.COUCH_AIRPLAY_PATH ?? join(import.meta.dirname, "airplay", "uxplay"),
-  hostToken: process.env.COUCH_HOST_TOKEN ?? crypto.randomUUID(),
+  hostToken: process.env.COUCH_HOST_TOKEN ?? SecureRandom.uuidV4Unsafe(),
   advertisedUrls: process.env.COUCH_ADVERTISE_URLS?.split(",")
     .map((value) => value.trim())
     .filter(Boolean),
@@ -121,6 +124,8 @@ async function close() {
   try {
     await hub.close();
   } finally {
+    // Ends the kit sources' requests and caches once nothing in Core can start one.
+    await runtime.dispose();
     process.exit(0);
   }
 }

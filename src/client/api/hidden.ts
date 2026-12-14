@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
@@ -39,7 +40,7 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
   const hide = useCallback(
     async (item: HiddenCandidate) => {
       const pending: HiddenRule = {
-        id: `pending-${crypto.randomUUID()}`,
+        id: `pending-${SecureRandom.uuidV4Unsafe()}`,
         kind: "item",
         value: hiddenItemKey(item),
         label: item.title,

@@ -1,3 +1,4 @@
+// @effect-diagnostics globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { parentPort, workerData } from "node:worker_threads";
 import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";

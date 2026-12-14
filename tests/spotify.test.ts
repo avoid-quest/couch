@@ -1,7 +1,18 @@
 import { expect, test } from "bun:test";
-import { createSpotifyCatalog } from "../src/server/providers/spotify";
+import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
+import { catalogueTransport } from "../src/server/providers/http";
 import spotifyArtist from "./fixtures/spotify-artist.json";
 import spotifySearch from "./fixtures/spotify-search.json";
+
+// Spotify answers from the given site from here on.
+const createSpotifyCatalog = (
+  site: typeof fetch,
+  ...youtube: Parameters<typeof spotifyCatalog>
+) => {
+  catalogueTransport.fetch = site;
+  return spotifyCatalog(...youtube);
+};
+
 const spotifyPage = (entity: unknown) =>
   new Response(
     `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
@@ -281,7 +292,11 @@ test("Spotify search reads the web player's results with its anonymous token, to
   const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({ query: "x" });
   expect(twins.items.filter(({ title }) => title === "depressione serio ♾️💔")).toHaveLength(2);
   // A second search keeps the token until it expires.
-  await catalog.browse({ query: "tanto tempo" });
+  await createSpotifyCatalog(web.request).browse({ query: "tanto tempo" });
+  const second = web.calls.at(-1)!;
+  expect(await new Request(second.url, second.init).json()).toMatchObject({
+    variables: { searchTerm: "tanto tempo" },
+  });
   expect(web.calls.filter(({ url }) => url.pathname.startsWith("/embed/"))).toHaveLength(1);
 });
 

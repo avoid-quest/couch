@@ -1,3 +1,5 @@
+// @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
 import { UnavailableError } from "./media-errors";
 import type {
   Action,
@@ -546,7 +548,7 @@ export function createSession(
     state.player = {
       ...state.player,
       lasting: undefined,
-      playbackId: crypto.randomUUID(),
+      playbackId: SecureRandom.uuidV4Unsafe(),
       status: "error",
       nowPlaying: null,
       error: message,
@@ -566,7 +568,7 @@ export function createSession(
     state.player = {
       ...state.player,
       lasting: undefined,
-      playbackId: crypto.randomUUID(),
+      playbackId: SecureRandom.uuidV4Unsafe(),
       status: "error",
       error: "Canceled. Play it again.",
     };
@@ -583,7 +585,7 @@ export function createSession(
     qualityResolution?.abort();
     const controller = (resolution = new AbortController());
     const intent = playIntent;
-    const playbackId = crypto.randomUUID();
+    const playbackId = SecureRandom.uuidV4Unsafe();
     if (pendingSeek?.playbackId === previous.playbackId)
       pendingSeek = { ...pendingSeek, playbackId };
     state.webRetry = { paused: recovery.paused };
@@ -693,7 +695,7 @@ export function createSession(
     state.player = {
       ...state.player,
       lasting: undefined,
-      playbackId: crypto.randomUUID(),
+      playbackId: SecureRandom.uuidV4Unsafe(),
       status: state.radioRetry?.retryAt != null ? "loading" : "error",
       nowPlaying: null,
       seekable: false,
@@ -782,7 +784,7 @@ export function createSession(
     resolution?.abort();
     qualityResolution?.abort();
     resolution = new AbortController();
-    const playbackId = crypto.randomUUID();
+    const playbackId = SecureRandom.uuidV4Unsafe();
     subtitleWarning = null;
     audioSelection = undefined;
     pendingAudioSelection = false;
@@ -939,7 +941,7 @@ export function createSession(
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
     const intent = playIntent;
     const previousId = state.player.playbackId;
-    const playbackId = crypto.randomUUID();
+    const playbackId = SecureRandom.uuidV4Unsafe();
     const current = () =>
       admitted() &&
       !signal.aborted &&
@@ -1215,7 +1217,7 @@ export function createSession(
         state.player = {
           ...state.player,
           lasting: undefined,
-          playbackId: crypto.randomUUID(),
+          playbackId: SecureRandom.uuidV4Unsafe(),
           status: "error",
           nowPlaying: null,
           error,
@@ -1370,7 +1372,7 @@ export function createSession(
       target?: string,
     ) {
       const activity = (state.activity = {
-        id: crypto.randomUUID(),
+        id: SecureRandom.uuidV4Unsafe(),
         actor,
         text,
         kind,
@@ -1459,7 +1461,7 @@ export function createSession(
         throw new Error(QUEUE_FULL);
       const added = entries.map((entry) => ({
         ...entry,
-        id: crypto.randomUUID(),
+        id: SecureRandom.uuidV4Unsafe(),
         ...(playedBy ? { addedBy: { ...playedBy } } : {}),
       }));
       if (mode === "play") {
@@ -1575,7 +1577,7 @@ export function createSession(
           ? existing
           : {
               ...saved,
-              id: crypto.randomUUID(),
+              id: SecureRandom.uuidV4Unsafe(),
               ...(selection
                 ? {
                     collection: selection.collection,
@@ -1622,7 +1624,7 @@ export function createSession(
           if (index === -1) throw new Error("That queue entry no longer exists.");
           const entry = state.queue[index]!;
           saveQueue(state.queue.filter((entry) => entry.id !== action.entryId));
-          const token = crypto.randomUUID();
+          const token = SecureRandom.uuidV4Unsafe();
           const expiresAt = Date.now() + 6_000;
           const timer = setTimeout(() => removedEntries.delete(token), 6_000);
           timer.unref?.();
@@ -1644,7 +1646,7 @@ export function createSession(
           const entries = state.queue.slice(index);
           if (!entries.length) break;
           saveQueue(state.queue.slice(0, index));
-          const token = crypto.randomUUID();
+          const token = SecureRandom.uuidV4Unsafe();
           const timer = setTimeout(() => removedEntries.delete(token), 6_000);
           timer.unref?.();
           removedEntries.set(token, {

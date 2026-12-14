@@ -1,3 +1,5 @@
+// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
 import { isRemoteField, remoteFields, type RemoteTextField } from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";
 
@@ -68,7 +70,7 @@ export function createTvRemote<Socket>({
           new Error(`Use at most ${focused.maxLength} characters for ${focused.label}.`),
         );
       return new Promise<void>((resolve, reject) => {
-        const requestId = crypto.randomUUID();
+        const requestId = SecureRandom.uuidV4Unsafe();
         const finish = (error?: string) => {
           clearTimeout(timer);
           requests.delete(requestId);

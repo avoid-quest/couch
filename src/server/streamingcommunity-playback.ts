@@ -1,6 +1,7 @@
 import { InvalidInput } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { reuseDocumentFetch, sourceItem } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
@@ -9,12 +10,13 @@ import {
   captureBoundedManifest,
   createGuardedFetch,
   isCleanHttps,
-  runKitEffect,
+  playbackFailure,
   INSPECT_TIMEOUT_MS,
   RESOLVE_TIMEOUT_MS,
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
+import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const VIX_EMBED_HOST_RE = /^vix(?:cloud|src)\.[a-z]{2,63}$/i;
@@ -32,14 +34,13 @@ const isVixCloudMasterPlaylist = (url: URL, embed: URL) =>
 export async function resolveStreamingCommunity(
   target: string,
   options: KitVideoOptions,
-  request: typeof fetch,
 ): Promise<WebMediaSource> {
   const origin = new URL(target).origin;
   const scOptions = { servers: [origin], trackers: [] as const };
   let embed: URL | undefined;
   let manifest: { url: string; text: string } | undefined;
 
-  const guarded = createGuardedFetch(request, {
+  const guarded = createGuardedFetch({
     maxRedirects: 0,
     allow: (url, method) => {
       if (method !== "GET" || !isCleanHttps(url) || url.hash) return false;
@@ -83,24 +84,24 @@ export async function resolveStreamingCommunity(
     (url) => url.origin === origin && /\/(?:titles|watch)\//.test(url.pathname),
   );
 
-  const { value } = await runKitEffect(
-    Effect.gen(function* () {
-      const item = yield* StreamingCommunity.get(target, scOptions);
-      if (item.type === "collection") {
-        return yield* new InvalidInput({
-          input: target,
-          message: "Series links are not playable without an episode.",
-          source: "streamingcommunity",
-        });
-      }
-      return [item, yield* StreamingCommunity.getMedia(target, scOptions)] as const;
-    }),
-    options.signal,
-    RESOLVE_TIMEOUT_MS,
-    request,
-    fetchWithReuse,
+  const read = Effect.gen(function* () {
+    const site = yield* StreamingCommunity.StreamingCommunity;
+    const item = yield* site.get(target, scOptions);
+    if (item.type === "collection") {
+      return yield* new InvalidInput({
+        input: target,
+        message: "Series links are not playable without an episode.",
+        source: "streamingcommunity",
+      });
+    }
+    return [item, yield* site.getMedia(target, scOptions)] as const;
+  }).pipe(
+    Effect.timeout(RESOLVE_TIMEOUT_MS),
+    Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse),
   );
-  const [item, delivery] = value;
+  const [item, delivery] = await runtime
+    .runPromise(read, { signal: options.signal })
+    .catch(playbackFailure(options.signal));
   const primary = delivery.primary;
   if (!primary || !embed) throw new ExtractionError("The direct stream is unavailable.");
   const streamUrl = new URL(mediaUrl(primary.url));
@@ -130,21 +131,19 @@ export async function resolveStreamingCommunity(
 export async function inspectStreamingCommunity(
   target: string,
   options: KitInspectOptions,
-  request: typeof fetch,
 ): Promise<WebMediaMetadata> {
   const origin = new URL(target).origin;
-  const guarded = createGuardedFetch(request, {
+  const guarded = createGuardedFetch({
     maxRedirects: 0,
     allow: (url, method) =>
       method === "GET" && isCleanHttps(url) && !url.hash && url.origin === origin,
   });
-  const { value: item } = await runKitEffect(
-    StreamingCommunity.get(target, { servers: [origin], trackers: [] }),
-    options.signal,
-    INSPECT_TIMEOUT_MS,
-    request,
-    guarded,
-  );
+  const read = StreamingCommunity.StreamingCommunity.use((site) =>
+    site.get(target, { servers: [origin], trackers: [] }),
+  ).pipe(Effect.timeout(INSPECT_TIMEOUT_MS), Effect.provideService(FetchHttpClient.Fetch, guarded));
+  const item = await runtime
+    .runPromise(read, { signal: options.signal })
+    .catch(playbackFailure(options.signal));
   if (item.type === "collection") {
     throw new ExtractionError(
       "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported.",

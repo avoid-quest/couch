@@ -1,6 +1,9 @@
+// @effect-diagnostics globalConsole:off globalDate:off -- Core module in plain Node code, outside the Effect runtime. Its one line prints from the origin check's promise; couch.log keeps Core's stderr as printed (app/main.ts).
+import { Predicate } from "effect";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
-import { runSource, sourceItem } from "./providers/source";
+import { runtime } from "./runtime";
+import { providerFailure, sourceItem } from "./providers/source";
 import { publicFetch } from "./public-network";
 import type {
   BrowseRequest,
@@ -60,10 +63,7 @@ let checked = { origin: "", at: 0 };
 // A pending check belongs to its Core's store and lifetime, never another Core's startup.
 const healing = new WeakMap<object, Promise<string>>();
 
-const object = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const array = (value: unknown): Record<string, unknown>[] =>
-  Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => object(row)) : [];
+const array = (value: unknown) => (Array.isArray(value) ? value.filter(Predicate.isObject) : []);
 const integer = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 const clean = (value: unknown, limit = 300) =>
@@ -94,7 +94,11 @@ function hasInertiaPage(html: string): boolean {
               : "'",
     );
     const page: unknown = JSON.parse(decoded);
-    return object(page) && typeof page.component === "string" && object(page.props);
+    return (
+      Predicate.isObject(page) &&
+      typeof page.component === "string" &&
+      Predicate.isObject(page.props)
+    );
   } catch {
     return false;
   }
@@ -277,7 +281,6 @@ function mapTitleOrSeason(resolved: SourceItem, publicOrigin: string): ProviderP
 export async function streamingCommunityWatchContext(
   value: string,
   signal?: AbortSignal,
-  fetchPage: typeof fetch = publicFetch,
 ): Promise<{ title: string; titleUrl: string; seasonUrl?: string; episodeId?: number }> {
   signal?.throwIfAborted();
   let url: URL;
@@ -297,12 +300,12 @@ export async function streamingCommunityWatchContext(
     (url.search && !/^\?e=\d+$/.test(url.search))
   )
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
-  const resolved = await runSource(
-    StreamingCommunity.get(url.href, { servers: [activeOriginFor(url.origin)], locale }),
-    signal,
-    fetchPage,
-    SC_MOVED,
+  const read = StreamingCommunity.StreamingCommunity.use((site) =>
+    site.get(url.href, { servers: [activeOriginFor(url.origin)], locale }),
   );
+  const resolved = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, SC_MOVED));
   if (resolved.type !== "media") throw changed();
   if (resolved.kind === "movie") {
     const titleUrl = resolved.parent?.url ? rewriteOrigin(resolved.parent.url, url.origin) : "";
@@ -362,7 +365,6 @@ export async function streamingCommunityBrowse(
   request: BrowseRequest,
   origin = streamingCommunityOrigin,
   signal?: AbortSignal,
-  fetchPage: typeof fetch = publicFetch,
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
@@ -377,14 +379,12 @@ export async function streamingCommunityBrowse(
     if (target.pathname.endsWith("/search") && !search)
       throw new ProviderError("Enter a search term.", 400);
     const options = { servers: [origin], locale, cursor: request.cursor };
-    const data = await runSource(
-      search && !request.url
-        ? StreamingCommunity.search(search, options)
-        : StreamingCommunity.list(target.href, options),
-      signal,
-      fetchPage,
-      SC_MOVED,
+    const read = StreamingCommunity.StreamingCommunity.use((site) =>
+      search && !request.url ? site.search(search, options) : site.list(target.href, options),
     );
+    const data = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal, SC_MOVED));
     const genre = clean(target.searchParams.get("g"), 100);
     const result = {
       title: search ? search : genre ? `Genre: ${genre}` : "Catalogue",
@@ -398,12 +398,11 @@ export async function streamingCommunityBrowse(
       : result;
   }
   if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/.test(request.url)) {
-    const context = await streamingCommunityWatchContext(request.url, signal, fetchPage);
+    const context = await streamingCommunityWatchContext(request.url, signal);
     const page = await streamingCommunityBrowse(
       { url: context.seasonUrl ?? context.titleUrl },
       origin,
       signal,
-      fetchPage,
     );
     const item = context.episodeId
       ? page.items.find(
@@ -423,12 +422,12 @@ export async function streamingCommunityBrowse(
     };
   }
   const target = catalogueTarget(request.url, request.cursor);
-  const resolved = await runSource(
-    StreamingCommunity.get(target.href, { servers: [origin], locale }),
-    signal,
-    fetchPage,
-    SC_MOVED,
+  const read = StreamingCommunity.StreamingCommunity.use((site) =>
+    site.get(target.href, { servers: [origin], locale }),
   );
+  const resolved = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, SC_MOVED));
   return mapTitleOrSeason(resolved, origin);
 }
 
@@ -489,12 +488,12 @@ export async function streamingCommunityPreview(
     throw changed();
   }
   const kind =
-    object(data) && data.type === "movie"
+    Predicate.isObject(data) && data.type === "movie"
       ? "movie"
-      : object(data) && data.type === "tv"
+      : Predicate.isObject(data) && data.type === "tv"
         ? "series"
         : undefined;
-  if (!kind || !object(data) || integer(data.id) !== id) throw changed();
+  if (!kind || !Predicate.isObject(data) || integer(data.id) !== id) throw changed();
   const year = clean(data.release_date ?? data.last_air_date, 10).slice(0, 4);
   const runtime =
     typeof data.runtime === "number" && data.runtime > 0 && data.runtime < 1440
@@ -529,7 +528,6 @@ export async function streamingCommunityPreview(
 export async function streamingCommunityList(
   value: string,
   signal?: AbortSignal,
-  fetchPage: typeof fetch = publicFetch,
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   let url: URL;
@@ -552,12 +550,12 @@ export async function streamingCommunityList(
   )
     throw new ProviderError("Choose a StreamingCommunity film, series or season to save.", 400);
   const server = activeOriginFor(url.origin);
-  const resolved = await runSource(
-    StreamingCommunity.get(catalogueTarget(url.href).href, { servers: [server], locale }),
-    signal,
-    fetchPage,
-    SC_MOVED,
+  const read = StreamingCommunity.StreamingCommunity.use((site) =>
+    site.get(catalogueTarget(url.href).href, { servers: [server], locale }),
   );
+  const resolved = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal, SC_MOVED));
   if (resolved.type === "media") {
     const movie = rewriteItemOrigin(
       sourceItem("streamingcommunity", resolved as Media),
@@ -569,12 +567,12 @@ export async function streamingCommunityList(
   const items: ProviderItem[] = [];
   for (const entry of resolved.items ?? []) {
     signal?.throwIfAborted();
-    const seasonResolved = await runSource(
-      StreamingCommunity.get(entry.url, { servers: [server], locale }),
-      signal,
-      fetchPage,
-      SC_MOVED,
+    const read = StreamingCommunity.StreamingCommunity.use((site) =>
+      site.get(entry.url, { servers: [server], locale }),
     );
+    const seasonResolved = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal, SC_MOVED));
     if (seasonResolved.type === "collection")
       items.push(...mapSeasonCollection(seasonResolved, url.origin).items);
     if (items.length > 500)

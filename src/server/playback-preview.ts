@@ -1,9 +1,11 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
+import { Predicate } from "effect";
 import type { PlaybackPreview } from "../shared/playback-preview";
 import { PNG } from "image-size/types/png";
 import { JPG } from "image-size/types/jpg";
 import { WEBP } from "image-size/types/webp";
 import { createArtworkCache } from "./artwork";
-import { boundedBytes, guideUrl, record } from "./iptv-feeds";
+import { boundedBytes, guideUrl } from "./iptv-feeds";
 import { publicFetch } from "./public-network";
 import { createPreviewResolver, type PreviewInput } from "./preview-manifest";
 
@@ -42,7 +44,7 @@ export function storyboardPreview(
   let best: PreviewSource | undefined,
     distance = Infinity;
   for (const format of info.formats) {
-    if (!record(format) || format.protocol !== "mhtml") continue;
+    if (!Predicate.isObject(format) || format.protocol !== "mhtml") continue;
     const { width, height, columns, rows, fps, fragments } = format;
     if (
       !positiveInteger(width) ||
@@ -83,7 +85,7 @@ export function storyboardPreview(
     try {
       let expiresAt: number | undefined;
       const images = fragments.map((fragment) => {
-        if (!record(fragment)) throw new Error();
+        if (!Predicate.isObject(fragment)) throw new Error();
         const url = new URL(guideUrl(fragment.url));
         // publicFetch validates actual DNS and every redirect. No playback headers
         // or credentials are inherited by these independently supplied pictures.

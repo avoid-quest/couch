@@ -144,9 +144,11 @@ test("Web playback selection and safe extraction errors", async (t) => {
   const { runYtDlp } = await import("../src/server/yt-dlp");
   startHelpers(root);
   await Promise.all([helper("yt-dlp"), helper("ffmpeg")]);
-  const resolve = createWebMediaResolver({
-    fetch: Object.assign(async () => new Response(null, { status: 404 }), { preconnect: () => {} }),
+  const { catalogueTransport } = await import("../src/server/providers/http");
+  catalogueTransport.fetch = Object.assign(async () => new Response(null, { status: 404 }), {
+    preconnect: () => {},
   });
+  const resolve = createWebMediaResolver();
   const select = (
     formats: Format[],
     quality: VideoQuality = "auto",

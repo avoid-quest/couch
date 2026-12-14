@@ -1,8 +1,19 @@
 import { expect, test } from "bun:test";
 import type { MediaDelivery, StreamFormat } from "@avoid.quest/sources";
-import { selectYouTubeMedia } from "../src/server/youtube-playback";
+import { selectYouTubeMedia as select } from "../src/server/youtube-playback";
 import { createWebMediaResolver } from "../src/server/web-media";
+import { catalogueTransport } from "../src/server/providers/http";
 import { UnavailableError } from "../src/server/media-errors";
+
+// YouTube's streams answer from the test's site, through Core's transport seam.
+type Site = { fetch: typeof fetch };
+const selectYouTubeMedia = (
+  delivery: MediaDelivery,
+  { fetch, ...options }: Parameters<typeof select>[1] & Site,
+) => {
+  catalogueTransport.fetch = fetch;
+  return select(delivery, options);
+};
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
 const picture = (width: number, height: number, codec = "vp9", fps = 30): StreamFormat => ({
@@ -137,23 +148,22 @@ test("a refused picture falls back once and reuses the successful audio probe", 
 
 test("a login requirement is reported without invoking an extractor or sending a media request", async () => {
   let requests = 0;
-  const resolve = createWebMediaResolver({
-    fetch: Object.assign(
-      async (input: RequestInfo | URL) => {
-        if (String(input) === "https://news.example/article")
-          return new Response(
-            '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
-            { headers: { "content-type": "text/html" } },
-          );
-        requests++;
-        return Response.json({
-          playabilityStatus: { status: "LOGIN_REQUIRED" },
-          videoDetails: { videoId: "abcdefghijk", title: "A recording" },
-        });
-      },
-      { preconnect: () => {} },
-    ),
-  });
+  catalogueTransport.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      if (String(input) === "https://news.example/article")
+        return new Response(
+          '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
+          { headers: { "content-type": "text/html" } },
+        );
+      requests++;
+      return Response.json({
+        playabilityStatus: { status: "LOGIN_REQUIRED" },
+        videoDetails: { videoId: "abcdefghijk", title: "A recording" },
+      });
+    },
+    { preconnect: () => {} },
+  );
+  const resolve = createWebMediaResolver();
   await expect(resolve(url)).rejects.toBeInstanceOf(UnavailableError);
   await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(UnavailableError);
   expect(requests).toBe(2);

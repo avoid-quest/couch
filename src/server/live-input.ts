@@ -1,4 +1,6 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { timingSafeEqual } from "node:crypto";
+import { SecureRandom } from "effect/crypto";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "../shared/live-input";
 import type { Action, PlaybackCommand, ServerMessage } from "../shared/protocol";
 import type { Forwarder } from "./live-forward";
@@ -231,7 +233,7 @@ export function createLiveInputs<Socket>(options: {
     upload(sourceId: string, upload: boolean) {
       const publication = sources.get(sourceId);
       if (!publication || !!publication.uploadId === upload) return;
-      publication.uploadId = upload ? crypto.randomUUID() : undefined;
+      publication.uploadId = upload ? SecureRandom.uuidV4Unsafe() : undefined;
       announce(sourceId);
     },
     end(socket: Socket, sourceId: string) {
@@ -285,7 +287,7 @@ export function createLiveInputs<Socket>(options: {
             continue;
           }
           const peer: Peer<Socket> = {
-            peerId: crypto.randomUUID(),
+            peerId: SecureRandom.uuidV4Unsafe(),
             deviceId: receiver.deviceId,
             picture: receiver.picture,
             sound: receiver.sound,
@@ -313,7 +315,7 @@ export function createLiveInputs<Socket>(options: {
           }
           if (peer.forwarded) {
             if (!publication.uplink) {
-              publication.uplink = crypto.randomUUID();
+              publication.uplink = SecureRandom.uuidV4Unsafe();
               options.forwarder!.uplink(
                 publication.uplink,
                 sourceId,

@@ -1,3 +1,4 @@
+// @effect-diagnostics globalConsole:off globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its lines print from Sendspin socket and AirPlay timing callbacks; couch.log keeps Core's stdout and stderr as printed (app/main.ts).
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { stripCrossOriginHeaders } from "./public-network";
 import type { IncomingMessage } from "node:http";

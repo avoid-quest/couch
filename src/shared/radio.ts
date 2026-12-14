@@ -1,4 +1,6 @@
-import { fold, searchWords } from "./search-text";
+// @effect-diagnostics globalDate:off -- Shared with the browser; plain code outside the Effect runtime.
+import { searchWords } from "@avoid.quest/sources";
+import { fold } from "./search-text";
 
 export interface RadioStation {
   id: string;

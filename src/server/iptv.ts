@@ -1,3 +1,6 @@
+// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
+import { SecureRandom } from "effect/crypto";
+import { Predicate } from "effect";
 import type { PlaybackActor } from "../shared/protocol";
 import { Database } from "./sqlite";
 import { mkdirSync } from "node:fs";
@@ -14,7 +17,6 @@ import {
   liveHlsPlaylist,
   parseGuideChannels,
   parseGuidePrograms,
-  record,
   type PrivateChannel,
 } from "./iptv-feeds";
 import { ADMIN_ONLY } from "./messages";
@@ -298,7 +300,7 @@ export function createGuide({
     } catch {
       throw new GuideError("Send a JSON object.");
     }
-    if (!record(value)) throw new GuideError("Send a JSON object.");
+    if (!Predicate.isObject(value)) throw new GuideError("Send a JSON object.");
     return value;
   }
 
@@ -442,7 +444,7 @@ export function createGuide({
           if (sources().length >= guideLimits.sources)
             throw new GuideError("Keep at most eight guide sources.", 409);
           const source = {
-            id: crypto.randomUUID(),
+            id: SecureRandom.uuidV4Unsafe(),
             name: guideText(value.name, 100),
             playlistUrl: guideUrl(value.playlistUrl),
             guideUrl:

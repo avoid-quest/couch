@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { parsePreviewVtt as readCues, type PreviewStoryboard } from "@avoid.quest/sources";
 import type { PreviewSource } from "./playback-preview";
 import { boundedBytes, guideUrl } from "./iptv-feeds";

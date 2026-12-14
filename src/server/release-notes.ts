@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { compareUpdateVersions, type ReleaseHistory, type ReleaseNotes } from "../shared/releases";
 import { isUpdateVersion, type UpdateChannel } from "../shared/updates";
 

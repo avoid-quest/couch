@@ -1,13 +1,5 @@
-import {
-  createSourceCache,
-  type SourceCacheShape,
-  runSourceEffect,
-  SourceRequestConfig,
-  type SourceError,
-  type SourceItem,
-} from "@avoid.quest/sources";
-import { Effect, Result } from "effect";
-import type { HttpClient } from "effect/http";
+import { isSourceError, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import { Effect, Predicate } from "effect";
 import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
@@ -16,42 +8,15 @@ import {
   catalogueTransport,
   readProviderBytes,
   readProviderText,
-  object,
   label,
   ProviderError,
   providerItemId,
 } from "./http";
 
-// One public session for Core. Couch owns page and live-state expiry. Kit can
-// still reuse protocol state such as client IDs across requests.
-// Kit scopes cached responses to the fetch function as well as the cache.
-const sessions = new WeakMap<
-  typeof fetch,
-  {
-    cache: SourceCacheShape;
-    fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
-  }
->();
-function sourceSession(request: typeof fetch) {
-  let session = sessions.get(request);
-  if (!session) {
-    session = {
-      cache: createSourceCache(),
-      fetch: (input, init) => catalogueFetch(request, input, init),
-    };
-    sessions.set(request, session);
-  }
-  return session;
-}
-
 export const animeTracker = "https://domains-tracker.server66.workers.dev/get";
 // Only a public GET may follow a provider domain move. Keep the requested
 // path and never replay a form, cookie or CSRF token to a new origin.
-export async function catalogueFetch(
-  request: typeof fetch,
-  input: string | URL | Request,
-  init?: RequestInit,
-) {
+export async function catalogueFetch(input: string | URL | Request, init?: RequestInit) {
   const original = new URL(input instanceof Request ? input.url : input);
   const method = init?.method ?? (input instanceof Request ? input.method : "GET");
   const move = isAnimeUnityHost(original.hostname) && method === "GET";
@@ -63,7 +28,7 @@ export async function catalogueFetch(
   };
   let url = original;
   for (let hop = 0; ; hop++) {
-    const response = await request(
+    const response = await catalogueTransport.fetch(
       hop === 0 && input instanceof Request ? input : url.href,
       options,
     );
@@ -80,7 +45,10 @@ export async function catalogueFetch(
       } catch {
         throw new ProviderError("Invalid domain tracker response.");
       }
-      const entry = object(data) && object(data.animeunity) ? data.animeunity.full_url : undefined;
+      const entry =
+        Predicate.isObject(data) && Predicate.isObject(data.animeunity)
+          ? data.animeunity.full_url
+          : undefined;
       const next = typeof entry === "string" ? URL.parse(entry) : undefined;
       if (
         !next ||
@@ -195,73 +163,38 @@ export function reuseDocumentFetch(
   return Object.assign(fetcher, { preconnect: () => {} });
 }
 
-export function executeSourceEffect<A>(
-  effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
-  options: {
-    signal?: AbortSignal;
-    cacheKey: typeof fetch;
-    fetch?: typeof fetch;
-    config?: Partial<{
-      cacheTtlMs: number;
-      maxBytes: number;
-      maxRedirects: number;
-      timeoutMs: number;
-    }>;
-  },
-) {
-  const session = sourceSession(options.cacheKey);
-  return runSourceEffect(
-    effect.pipe(
-      Effect.provideService(SourceRequestConfig, {
-        cacheTtlMs: 0,
-        timeoutMs: 12_000,
-        ...options.config,
-      }),
-      Effect.result,
-    ),
-    {
-      cache: session.cache,
-      fetch: options.fetch ?? session.fetch,
-      signal: options.signal,
-    },
-  );
-}
+// Paging through a list reads its pages again: they come from the source's cache for 30 s.
+export const withPageCache = Effect.updateService(SourceRequestConfig, (config) => ({
+  ...config,
+  cacheTtlMs: 30_000,
+}));
 
-export async function runSource<A>(
-  effect: Effect.Effect<A, SourceError, HttpClient.HttpClient>,
-  signal?: AbortSignal,
-  request: typeof fetch = catalogueTransport.fetch,
-  schemaDriftMessage = "The provider changed this page or it is unavailable.",
-): Promise<A> {
-  signal?.throwIfAborted();
-  const result = await executeSourceEffect(effect, { signal, cacheKey: request }).catch(
-    (error: unknown) => {
-      signal?.throwIfAborted();
-      throw error;
-    },
-  );
-  signal?.throwIfAborted();
-  if (Result.isSuccess(result)) return result.success;
-  switch (result.failure._tag) {
-    case "InvalidInput":
-      throw new ProviderError("Invalid provider URL or search.", 400);
-    case "NotFound":
-      throw new ProviderError("The provider does not have this episode or page.", 404);
-    case "RateLimited": {
-      const ms = result.failure.retryAfterMs;
-      throw new ProviderError(
-        ms
-          ? `The provider is busy. Try again in ${Math.max(1, Math.ceil(ms / 1000))} s.`
-          : "The provider is busy. Try again shortly.",
-        429,
-      );
+/** The catalogue's words for a source's failure; a cancelled call keeps its signal's reason. */
+export const providerFailure =
+  (signal?: AbortSignal, drift = "The provider changed this page or it is unavailable.") =>
+  (error: unknown): never => {
+    signal?.throwIfAborted();
+    if (!isSourceError(error)) throw error;
+    switch (error._tag) {
+      case "InvalidInput":
+        throw new ProviderError("Invalid provider URL or search.", 400);
+      case "NotFound":
+        throw new ProviderError("The provider does not have this episode or page.", 404);
+      case "RateLimited": {
+        const ms = error.retryAfterMs;
+        throw new ProviderError(
+          ms
+            ? `The provider is busy. Try again in ${Math.max(1, Math.ceil(ms / 1000))} s.`
+            : "The provider is busy. Try again shortly.",
+          429,
+        );
+      }
+      case "SchemaDrift":
+        throw new ProviderError(drift);
+      default:
+        throw new ProviderError("The provider did not load this page. Try again shortly.");
     }
-    case "SchemaDrift":
-      throw new ProviderError(schemaDriftMessage);
-    default:
-      throw new ProviderError("The provider did not load this page. Try again shortly.");
-  }
-}
+  };
 
 // Persist the public page used by existing favorites, never a backend's local ID
 // (Twitch reuses these across resources) or an expiring media address.

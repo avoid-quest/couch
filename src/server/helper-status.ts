@@ -1,3 +1,4 @@
+// @effect-diagnostics globalConsole:off globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its one line prints from the status write's promise callback; couch.log keeps Core's stderr as printed (app/main.ts).
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";

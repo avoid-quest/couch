@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import type { QueueEntry } from "../shared/protocol";
 import { movies123PageUrl } from "../shared/movies123";
 import { isYouTubePlaylistUrl, providerForUrl, publicProviderMediaUrl } from "../shared/providers";
@@ -99,7 +100,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
           ? []
           : [
               {
-                id: crypto.randomUUID(),
+                id: SecureRandom.uuidV4Unsafe(),
                 source: `web:${item.url}`,
                 ...providerMetadata(item),
                 title: item.title,

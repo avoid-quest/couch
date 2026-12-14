@@ -1,5 +1,11 @@
-import { SchemaDrift, type MediaDelivery } from "@avoid.quest/sources";
-import { Effect, Result } from "effect";
+import {
+  isSourceError,
+  SchemaDrift,
+  SourceRequestConfig,
+  type MediaDelivery,
+} from "@avoid.quest/sources";
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { ExtractionError } from "./media-errors";
 import { dedupeSubtitleTitles } from "./kit-video-media";
 import {
@@ -10,17 +16,11 @@ import {
 } from "./kit-video-transport";
 import { videoEffects, type VideoSite } from "./providers/video";
 import { ProviderError } from "./providers/http";
-import {
-  catalogueFetch,
-  animeTracker,
-  executeSourceEffect,
-  reuseDocumentFetch,
-  sourceItem,
-} from "./providers/source";
+import { catalogueFetch, animeTracker, reuseDocumentFetch, sourceItem } from "./providers/source";
+import { runtime } from "./runtime";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
 import { movies123PageUrl, movies123SiteOrigin } from "../shared/movies123";
-import { publicFetch } from "./public-network";
 import type { ExternalSubtitle } from "../shared/protocol";
 import type { WebMediaMetadata } from "./web-media";
 import { previewFromStoryboard, vttPreview, type PreviewInput } from "./preview-manifest";
@@ -99,7 +99,6 @@ export function videoResolver(site: VideoSite) {
   return async function resolve(
     value: string,
     signal?: AbortSignal,
-    request: typeof fetch = publicFetch,
     subtitleLanguage = "",
   ): Promise<VideoDeliveryResult> {
     signal?.throwIfAborted();
@@ -123,7 +122,6 @@ export function videoResolver(site: VideoSite) {
       );
     const allowed = playerPolicy(site, page);
     let playerAvailable = true;
-    const { title, delivery } = videoEffects(site, page.href, subtitleLanguage);
     // The title, embed and playlist share the original player deadline.
     const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
     const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
@@ -155,7 +153,7 @@ export function videoResolver(site: VideoSite) {
         if (lookup && !playerAvailable)
           throw new SchemaDrift({ source: site, message: "Invalid player response." });
         if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
-        const response = await catalogueFetch(request, input, init);
+        const response = await catalogueFetch(input, init);
         if (lookup) playerAvailable = response.status === 404 || response.status === 410;
         if (method === "GET" && response.ok && isHlsManifestUrl(parsed)) {
           const captured = await captureBoundedManifest(
@@ -171,80 +169,73 @@ export function videoResolver(site: VideoSite) {
       (parsed) => parsed.pathname === page.pathname,
       site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : undefined,
     );
-    try {
-      const result = await executeSourceEffect(Effect.all([title, delivery]), {
-        signal: cancellation,
-        cacheKey: request,
-        fetch: pageFetch,
-        config: {
-          ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
-          maxRedirects: 0,
-        },
-      });
-      signal?.throwIfAborted();
-      if (deadline.aborted)
-        throw new ExtractionError("The website took too long to respond. Try again.");
-      if (Result.isFailure(result)) {
-        if (
-          result.failure._tag === "PlaybackUnavailable" &&
-          result.failure.reason === "playlist-too-large"
-        )
+    const [valueItem, media] = await runtime
+      .runPromise(
+        videoEffects(site, page.href, subtitleLanguage).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, pageFetch),
+          Effect.updateService(SourceRequestConfig, (config) => ({
+            ...config,
+            ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
+            maxRedirects: 0,
+          })),
+        ),
+        { signal: cancellation },
+      )
+      .catch((error: unknown) => {
+        signal?.throwIfAborted();
+        if (deadline.aborted)
+          throw new ExtractionError("The website took too long to respond. Try again.");
+        if (!isSourceError(error)) throw error;
+        if (error._tag === "PlaybackUnavailable" && error.reason === "playlist-too-large")
           throw new ExtractionError(PLAYLIST_TOO_LARGE);
-        if (result.failure._tag === "NetworkError" || result.failure._tag === "Upstream")
+        if (error._tag === "NetworkError" || error._tag === "Upstream")
           throw new ExtractionError("The website did not respond. Try again shortly.");
-        if (result.failure._tag === "NotFound") throw new ProviderError("Title not found.", 404);
+        if (error._tag === "NotFound") throw new ProviderError("Title not found.", 404);
+        // These sites list other sources for the same title.
         throw new ExtractionError(
           site === "animeunity"
             ? "AnimeUnity changed its player or the direct stream is unavailable."
             : "The direct stream is unavailable. Try another source.",
         );
+      });
+    const { title: name, thumbnail, duration } = sourceItem(site, valueItem);
+    const stream = media.primary;
+    if (!stream) throw new ExtractionError("No direct stream is available.");
+    const allowedStream = (raw: string) => {
+      try {
+        return allowed(new URL(raw), "stream");
+      } catch {
+        return false;
       }
-      const [valueItem, media] = result.success;
-      const { title: name, thumbnail, duration } = sourceItem(site, valueItem);
-      const stream = media.primary;
-      if (!stream) throw new ExtractionError("No direct stream is available.");
-      const allowedStream = (raw: string) => {
-        try {
-          return allowed(new URL(raw), "stream");
-        } catch {
-          return false;
-        }
-      };
-      // A progressive stream is returned without a manifest request. Check
-      // every stream candidate against the host allowlist, not just primary.
-      if (!allowedStream(stream.url))
-        throw new ExtractionError("The direct stream is unavailable.");
-      const safeDelivery: MediaDelivery = {
-        ...media,
-        ...(media.video ? { video: media.video.filter((f) => allowedStream(f.url)) } : {}),
-        ...(media.audio ? { audio: media.audio.filter((f) => allowedStream(f.url)) } : {}),
-      };
-      const subtitles = dedupeSubtitleTitles(
-        (media.subtitles ?? []).slice(0, 16).map((track) => ({
-          source: track.url,
-          title: track.label ?? track.language ?? "Subtitles",
-          language: track.language,
-        })),
-      );
-      return {
-        url: stream.url,
-        headers: { ...stream.requiredHeaders },
-        metadata: {
-          title: name,
-          ...(thumbnail ? { thumbnail } : {}),
-          ...(duration ? { duration } : {}),
-        },
-        subtitles,
-        preview: preview ?? previewFromStoryboard(media.previews, duration),
-        delivery: safeDelivery,
-        ...(stream.protocol === "hls" && manifest?.url === stream.url ? { manifest } : {}),
-      };
-    } catch (error) {
-      signal?.throwIfAborted();
-      if (deadline.aborted)
-        throw new ExtractionError("The website took too long to respond. Try again.");
-      throw error;
-    }
+    };
+    // A progressive stream is returned without a manifest request. Check
+    // every stream candidate against the host allowlist, not just primary.
+    if (!allowedStream(stream.url)) throw new ExtractionError("The direct stream is unavailable.");
+    const safeDelivery: MediaDelivery = {
+      ...media,
+      ...(media.video ? { video: media.video.filter((f) => allowedStream(f.url)) } : {}),
+      ...(media.audio ? { audio: media.audio.filter((f) => allowedStream(f.url)) } : {}),
+    };
+    const subtitles = dedupeSubtitleTitles(
+      (media.subtitles ?? []).slice(0, 16).map((track) => ({
+        source: track.url,
+        title: track.label ?? track.language ?? "Subtitles",
+        language: track.language,
+      })),
+    );
+    return {
+      url: stream.url,
+      headers: { ...stream.requiredHeaders },
+      metadata: {
+        title: name,
+        ...(thumbnail ? { thumbnail } : {}),
+        ...(duration ? { duration } : {}),
+      },
+      subtitles,
+      preview: preview ?? previewFromStoryboard(media.previews, duration),
+      delivery: safeDelivery,
+      ...(stream.protocol === "hls" && manifest?.url === stream.url ? { manifest } : {}),
+    };
   };
 }
 

@@ -1,10 +1,11 @@
 import { RaiPlay, parseRaiPlayUrl } from "@avoid.quest/sources/raiplay";
 import { Effect } from "effect";
-import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import type { SourceItem } from "@avoid.quest/sources";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
 import { raiPlaySeason } from "../../shared/providers";
-import { catalogueTransport, ProviderError, withProviderItem } from "./http";
-import { runSource, sourceItem } from "./source";
+import { runtime } from "../runtime";
+import { ProviderError, withProviderItem } from "./http";
+import { providerFailure, sourceItem, withPageCache } from "./source";
 
 function row(value: SourceItem) {
   const item = sourceItem("raiplay", value);
@@ -16,7 +17,6 @@ function row(value: SourceItem) {
 export async function browseRaiPlay(
   request: BrowseRequest,
   signal?: AbortSignal,
-  fetch = catalogueTransport.fetch,
 ): Promise<ProviderPage> {
   const query = request.query?.trim().replace(/\s+/g, " ");
   const { cursor } = request;
@@ -29,13 +29,11 @@ export async function browseRaiPlay(
   if (!query && request.url && !target)
     throw new ProviderError("Use a RaiPlay catalog or video URL.", 400);
   if (target && !query && !cursor && target.kind !== "guide" && target.kind !== "live-directory") {
-    const value = await runSource(
-      RaiPlay.get(target.url).pipe(
-        Effect.updateService(SourceRequestConfig, (config) => ({ ...config, cacheTtlMs: 30_000 })),
-      ),
-      signal,
-      fetch,
-    );
+    const value = await runtime
+      .runPromise(RaiPlay.RaiPlay.use((raiplay) => raiplay.get(target.url)).pipe(withPageCache), {
+        signal,
+      })
+      .catch(providerFailure(signal));
     const item = row(value);
     const items = value.type === "media" ? [item] : (value.items ?? []).map(row);
     const count = value.type === "collection" ? value.count : undefined;
@@ -50,11 +48,10 @@ export async function browseRaiPlay(
       parent: item.collection,
     };
   }
-  const result = await runSource(
-    query ? RaiPlay.search(query, { cursor }) : RaiPlay.list(target?.url, { cursor }),
-    signal,
-    fetch,
+  const read = RaiPlay.RaiPlay.use((raiplay) =>
+    query ? raiplay.search(query, { cursor }) : raiplay.list(target?.url, { cursor }),
   );
+  const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const items = result.items.map(row);
   const title = query
     ? `RaiPlay: ${query}`
@@ -74,7 +71,7 @@ const readProgramme = Effect.fn("Couch.readProgramme")(function* (url: string) {
   const entries: SourceItem[] = [];
   let cursor: string | undefined;
   do {
-    const page = yield* RaiPlay.list(url, { cursor, limit: 100 });
+    const page = yield* RaiPlay.RaiPlay.use((raiplay) => raiplay.list(url, { cursor, limit: 100 }));
     if ((page.total ?? 0) > 500) return undefined;
     entries.push(...page.items);
     cursor = page.nextCursor;
@@ -83,12 +80,9 @@ const readProgramme = Effect.fn("Couch.readProgramme")(function* (url: string) {
 });
 async function programmePage({ url }: BrowseRequest, signal?: AbortSignal): Promise<ProviderPage> {
   if (!url) throw new ProviderError("Choose a programme.", 400);
-  const entries = await runSource(
-    readProgramme(url).pipe(
-      Effect.updateService(SourceRequestConfig, (config) => ({ ...config, cacheTtlMs: 30_000 })),
-    ),
-    signal,
-  );
+  const entries = await runtime
+    .runPromise(readProgramme(url).pipe(withPageCache), { signal })
+    .catch(providerFailure(signal));
   if (!entries)
     throw new ProviderError(
       "This RaiPlay programme has more than 500 episodes. Save individual episodes instead.",

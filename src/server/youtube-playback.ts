@@ -1,7 +1,10 @@
 import { parseHlsManifest, type MediaDelivery, type StreamFormat } from "@avoid.quest/sources";
 import { getMedia } from "@avoid.quest/sources/youtube-direct";
 import { browseYouTube, youtubeClient, youtubeThumbnail } from "./providers/youtube";
-import { fetchHlsMaster, RESOLVE_TIMEOUT_MS, runKitEffect } from "./kit-video-transport";
+import { Effect } from "effect";
+import { catalogueTransport } from "./providers/http";
+import { fetchHlsMaster, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
+import { runtime } from "./runtime";
 import {
   buildKitWebMedia,
   buildQualityLabels,
@@ -15,7 +18,7 @@ import {
 import { ExtractionError } from "./media-errors";
 import type { WebMediaSource } from "./web-media";
 
-type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean; fetch: typeof fetch };
+type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean };
 
 function candidates(formats: readonly StreamFormat[]) {
   return formats.flatMap((f) =>
@@ -37,7 +40,7 @@ function candidates(formats: readonly StreamFormat[]) {
 async function probe(url: string, options: Options) {
   let response: Response;
   try {
-    response = await options.fetch(url, {
+    response = await catalogueTransport.fetch(url, {
       headers: { Range: "bytes=0-0" },
       signal: options.signal,
     });
@@ -79,7 +82,13 @@ export async function selectYouTubeMedia(
   // paired with its variant instead of letting the master pick a dub.
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
-    const manifest = await fetchHlsMaster(url, {}, options.fetch, options.signal, !!delivery.live);
+    const manifest = await fetchHlsMaster(
+      url,
+      {},
+      catalogueTransport.fetch,
+      options.signal,
+      !!delivery.live,
+    );
     const parsed = parseHlsManifest(manifest.text, manifest.url);
     const media = buildKitWebMedia({
       ...base,
@@ -214,15 +223,13 @@ export async function selectYouTubeMedia(
 }
 
 export async function resolveYouTube(url: string, options: Options) {
-  const client = await youtubeClient(options.signal, options.fetch);
-  const { value } = await runKitEffect(
-    getMedia(client, url),
-    options.signal,
-    RESOLVE_TIMEOUT_MS,
-    options.fetch,
-    options.fetch,
-  );
-  return selectYouTubeMedia(value, options);
+  const client = await youtubeClient(options.signal);
+  const delivery = await runtime
+    .runPromise(getMedia(client, url).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS)), {
+      signal: options.signal,
+    })
+    .catch(playbackFailure(options.signal));
+  return selectYouTubeMedia(delivery, options);
 }
 
 export async function inspectYouTube(source: string, signal?: AbortSignal) {
