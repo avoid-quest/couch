@@ -429,7 +429,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
   };
   catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
     const url = requestUrl(input);
-    if (url === "https://bandcamp.com/spares")
+    if (url === "https://bandcamp.com/fan")
       return new Response(`<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`);
     if (url === FAN_API_URL) {
       return Response.json({
@@ -460,7 +460,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
     );
   }) as typeof fetch;
 
-  const page = await startBandcampFan("https://bandcamp.com/spares");
+  const page = await startBandcampFan("https://bandcamp.com/fan");
   expect(page.items).toHaveLength(4);
   const more = await page.more;
   expect(more?.items).toHaveLength(496);

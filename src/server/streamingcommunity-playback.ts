@@ -2,7 +2,7 @@ import { InvalidInput } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { sourceItem, withPageCache } from "./providers/source";
+import { reuseDocumentFetch, sourceItem } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
@@ -63,23 +63,26 @@ export async function resolveStreamingCommunity(
     },
   });
 
-  const capturingManifest = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const method = (
-      init?.method ?? (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    const parsed = new URL(input instanceof Request ? input.url : String(input));
-    const response = await guarded(input, init);
-    if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
-      const captured = await captureBoundedManifest(
-        response,
-        "streamingcommunity",
-        init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
-      );
-      manifest = { url: parsed.href, text: captured.text };
-      return captured.response;
-    }
-    return response;
-  }) as typeof fetch;
+  const fetchWithReuse = reuseDocumentFetch(
+    async (input, init) => {
+      const method = (
+        init?.method ?? (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+      const parsed = new URL(input instanceof Request ? input.url : String(input));
+      const response = await guarded(input, init);
+      if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
+        const captured = await captureBoundedManifest(
+          response,
+          "streamingcommunity",
+          init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
+        );
+        manifest = { url: parsed.href, text: captured.text };
+        return captured.response;
+      }
+      return response;
+    },
+    (url) => url.origin === origin && /\/(?:titles|watch)\//.test(url.pathname),
+  );
 
   const read = Effect.gen(function* () {
     const site = yield* StreamingCommunity.StreamingCommunity;
@@ -94,8 +97,7 @@ export async function resolveStreamingCommunity(
     return [item, yield* site.getMedia(target, scOptions)] as const;
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
-    Effect.provideService(FetchHttpClient.Fetch, capturingManifest),
-    withPageCache,
+    Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse),
   );
   const [item, delivery] = await runtime
     .runPromise(read, { signal: options.signal })

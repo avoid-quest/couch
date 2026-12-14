@@ -16,7 +16,7 @@ import {
 } from "./kit-video-transport";
 import { videoEffects, type VideoSite } from "./providers/video";
 import { catalogueTransport, ProviderError } from "./providers/http";
-import { animeTracker, sourceItem, withPageCache } from "./providers/source";
+import { animeTracker, reuseDocumentFetch, sourceItem } from "./providers/source";
 import { runtime } from "./runtime";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
@@ -131,41 +131,48 @@ export function videoResolver(site: VideoSite) {
     const isHlsManifestUrl = (parsed: URL) =>
       parsed.pathname.endsWith(".m3u8") ||
       (site === "animeunity" && /^\/playlist\/[1-9]\d*$/.test(parsed.pathname));
-    const pageFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : String(input);
-      const method = (
-        init?.method ?? (input instanceof Request ? input.method : "GET")
-      ).toUpperCase();
-      const parsed = new URL(url);
-      if (!allowed(parsed, "request"))
-        throw new SchemaDrift({ source: site, message: "Unexpected video host." });
-      // Defer optional thumbnail manifests to the first seek. A slow
-      // preview must never consume the remaining player deadline.
-      if (site === "animeunity" && method === "GET" && parsed.pathname.endsWith(".vtt")) {
-        preview = vttPreview(url);
-        return new Response(null, { status: 204 });
-      }
-      // Try the advertised alternate only after a missing direct server
-      // or an unavailable playlist. Never follow malformed player data.
-      const player = site === "movies123" && parsed.hostname === "ployan.me";
-      const lookup = player && parsed.pathname.startsWith("/get/");
-      if (lookup && !playerAvailable)
-        throw new SchemaDrift({ source: site, message: "Invalid player response." });
-      if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
-      const response = await catalogueTransport.fetch(input, init);
-      if (lookup) playerAvailable = response.status === 404 || response.status === 410;
-      if (method === "GET" && response.ok && isHlsManifestUrl(parsed)) {
-        const captured = await captureBoundedManifest(response, site, init?.signal ?? cancellation);
-        manifest = { url, text: captured.text };
-        return captured.response;
-      }
-      return response;
-    }) as typeof fetch;
+    const pageFetch = reuseDocumentFetch(
+      async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          init?.method ?? (input instanceof Request ? input.method : "GET")
+        ).toUpperCase();
+        const parsed = new URL(url);
+        if (!allowed(parsed, "request"))
+          throw new SchemaDrift({ source: site, message: "Unexpected video host." });
+        // Defer optional thumbnail manifests to the first seek. A slow
+        // preview must never consume the remaining player deadline.
+        if (site === "animeunity" && method === "GET" && parsed.pathname.endsWith(".vtt")) {
+          preview = vttPreview(url);
+          return new Response(null, { status: 204 });
+        }
+        // Try the advertised alternate only after a missing direct server
+        // or an unavailable playlist. Never follow malformed player data.
+        const player = site === "movies123" && parsed.hostname === "ployan.me";
+        const lookup = player && parsed.pathname.startsWith("/get/");
+        if (lookup && !playerAvailable)
+          throw new SchemaDrift({ source: site, message: "Invalid player response." });
+        if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
+        const response = await catalogueTransport.fetch(input, init);
+        if (lookup) playerAvailable = response.status === 404 || response.status === 410;
+        if (method === "GET" && response.ok && isHlsManifestUrl(parsed)) {
+          const captured = await captureBoundedManifest(
+            response,
+            site,
+            init?.signal ?? cancellation,
+          );
+          manifest = { url, text: captured.text };
+          return captured.response;
+        }
+        return response;
+      },
+      (parsed) => parsed.pathname === page.pathname,
+      site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : undefined,
+    );
     const [valueItem, media] = await runtime
       .runPromise(
         videoEffects(site, page.href, subtitleLanguage).pipe(
           Effect.provideService(FetchHttpClient.Fetch, pageFetch),
-          withPageCache,
           Effect.updateService(SourceRequestConfig, (config) => ({
             ...config,
             ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),

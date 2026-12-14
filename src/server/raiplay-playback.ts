@@ -13,7 +13,7 @@ import {
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
-import { withPageCache } from "./providers/source";
+import { reuseDocumentFetch } from "./providers/source";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
@@ -60,6 +60,8 @@ export async function resolveRaiPlay(
   options: KitVideoOptions,
 ): Promise<WebMediaSource> {
   const ref = parseRaiPlayTarget(source);
+  const jsonPath =
+    ref.kind === "channel" ? `/dirette/${ref.slug}.json` : ref.path.replace(/\.html$/i, ".json");
   let relinkerReached = false;
   const allowed = (url: URL) =>
     isCleanHttps(url) &&
@@ -76,28 +78,33 @@ export async function resolveRaiPlay(
       }
     },
   });
-  const throughRelinker = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const response = await guarded(input, init);
-    const method = (
-      init?.method ?? (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    const parsed = upgradeRaiHttp(new URL(input instanceof Request ? input.url : String(input)));
-    if (
-      method === "GET" &&
-      response.ok &&
-      RAI_HOST_RE.test(parsed.hostname) &&
-      parsed.pathname.includes("/relinker/")
-    )
-      relinkerReached = true;
-    return response;
-  }) as typeof fetch;
+  const fetchWithReuse = reuseDocumentFetch(
+    async (input, init) => {
+      const response = await guarded(input, init);
+      const method = (
+        init?.method ?? (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+      const parsed = upgradeRaiHttp(new URL(input instanceof Request ? input.url : String(input)));
+      if (
+        method === "GET" &&
+        response.ok &&
+        RAI_HOST_RE.test(parsed.hostname) &&
+        parsed.pathname.includes("/relinker/")
+      )
+        relinkerReached = true;
+      return response;
+    },
+    (url) => url.pathname === jsonPath && RAI_HOST_RE.test(url.hostname),
+    { normalizeUrl: upgradeRaiHttp },
+  );
 
+  // Sequential execution lets getMedia reuse the single item JSON GET fetched by get().
   // The player data and the stream's playlist share one deadline.
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
   const read = RaiPlay.RaiPlay.use((raiplay) =>
     Effect.all([raiplay.get(ref.url).pipe(Effect.option), raiplay.getMedia(ref.url)]),
-  ).pipe(Effect.provideService(FetchHttpClient.Fetch, throughRelinker), withPageCache);
+  ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetchWithReuse));
   const [maybeItem, delivery] = await runtime
     .runPromise(read, { signal: cancellation })
     .catch(playbackFailure(options.signal, deadline));

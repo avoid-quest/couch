@@ -1,9 +1,8 @@
 // @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
-import type { SourceError } from "@avoid.quest/sources";
+import { isSourceError, type SourceError } from "@avoid.quest/sources";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
 import { Effect, Predicate, Random } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { isSourceError } from "./providers/source";
 import { runtime } from "./runtime";
 import { openDatabase } from "./sqlite";
 import { Resolver } from "node:dns/promises";

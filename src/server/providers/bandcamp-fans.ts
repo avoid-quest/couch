@@ -1,6 +1,7 @@
 import type { SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import {
   bandcampFanUrl,
   providerPageSize,
@@ -15,8 +16,15 @@ import {
   target,
   type Target,
 } from "./bandcamp";
-import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
-import { providerFailure, withPageCache } from "./source";
+import {
+  catalogueTransport,
+  label,
+  ProviderError,
+  providerItemId,
+  withDeadline,
+  withProviderItem,
+} from "./http";
+import { providerFailure, reuseDocumentFetch } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
 /** A release on a fan's list, with how many tracks Bandcamp says it streams. */
@@ -113,12 +121,16 @@ const lane = lanes(albumLanes);
 
 async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   // The fan's page answers both reads.
+  const pageFetch = reuseDocumentFetch(
+    (input, init) => catalogueTransport.fetch(input, init),
+    (url) => url.href === fan.url,
+  );
   const read = Effect.gen(function* () {
     const bandcamp = yield* Bandcamp.Bandcamp;
     const info = yield* bandcamp.get(fan.url);
     const page = yield* bandcamp.list(fan.url, { limit });
     return { info, page };
-  }).pipe(withPageCache, Effect.mapError(unavailable));
+  }).pipe(Effect.provideService(FetchHttpClient.Fetch, pageFetch), Effect.mapError(unavailable));
   const { info, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   return {
     title: label(info.title) ?? `${fan.fan}'s ${fan.list}`,
