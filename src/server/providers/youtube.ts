@@ -1,8 +1,6 @@
-import type { SourceItem } from "@avoid.quest/sources";
-import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
-import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
-import { Innertube, Log } from "youtubei.js";
-import { catalogueTransport, withDeadline } from "./http";
+import type { Page, SourceItem } from "@avoid.quest/sources";
+import { parseYouTubeUrl, YouTube } from "@avoid.quest/sources/youtube";
+import { withDeadline } from "./http";
 import { runtime } from "../runtime";
 import { providerFailure, sourceItem } from "./source";
 import {
@@ -11,7 +9,7 @@ import {
   youtubeMaxOffset as maxOffset,
 } from "../../shared/providers";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import { label, ProviderError, providerItemId, readProviderText, withProviderItem } from "./http";
+import { label, ProviderError, withProviderItem } from "./http";
 
 const hosts = new Set([
   "youtube.com",
@@ -114,75 +112,24 @@ function target(value: string): Target {
   throw invalid();
 }
 
-// Keep SDK diagnostics out of the application log. They can contain private search text.
-Log.setLevel(Log.Level.NONE);
-
-export function youtubeClient(signal: AbortSignal) {
-  return Innertube.create({
-    generate_session_locally: true,
-    retrieve_player: false,
-    retrieve_innertube_config: false,
-    fetch: async (input, init) => {
-      const response = await catalogueTransport.fetch(input, {
-        ...init,
-        signal,
-        redirect: "error",
-        credentials: "omit",
-      });
-      const body = await readProviderText(
-        response,
-        8 * 1024 * 1024,
-        signal,
-        new ProviderError("YouTube returned too much data."),
-      );
-      const headers = new Headers(response.headers);
-      headers.delete("content-encoding");
-      headers.delete("content-length");
-      return new Response(body, { status: response.status, headers });
-    },
-  });
-}
-
 async function read(
   source: Target,
   offset: number,
   limit: number,
   signal?: AbortSignal,
-): Promise<DirectPage> {
+): Promise<Page<SourceItem>> {
   const cancellation = withDeadline(signal, 30_000);
-  const client = await youtubeClient(cancellation);
-  const input = source.kind === "search" ? { query: source.query } : source.url;
+  const options = { cursor: String(offset), limit };
   return runtime
-    .runPromise(browse(client, input, { cursor: String(offset), limit }), { signal: cancellation })
+    .runPromise(
+      YouTube.YouTube.use((youtube) =>
+        source.kind === "search"
+          ? youtube.search(source.query, options)
+          : youtube.list(source.url, options),
+      ),
+      { signal: cancellation },
+    )
     .catch(providerFailure(cancellation));
-}
-
-async function channelPage(
-  source: Target,
-  load: typeof read,
-  signal?: AbortSignal,
-): Promise<ProviderPage> {
-  const { collection } = await load(source, 0, 1, signal).catch((): DirectPage => {
-    signal?.throwIfAborted();
-    return { items: [] };
-  });
-  const url = collection?.kind === "channel" ? collection.url : source.url;
-  return withProviderItem("youtube", url, "channel", {
-    title: youtubeChannelTitle(url, label(collection?.title)),
-    thumbnail: youtubeThumbnail(collection),
-    items: [
-      ["videos", "Videos"],
-      ["playlists", "Playlists"],
-      ["shorts", "Shorts"],
-      ["streams", "Live streams"],
-    ].map(([tab, title]) => ({
-      id: providerItemId("youtube", `${url}/${tab}`),
-      provider: "youtube",
-      kind: "collection",
-      title: title!,
-      url: `${url}/${tab}`,
-    })),
-  });
 }
 
 export function createYouTubeBrowser(load = read) {
@@ -221,21 +168,28 @@ export function createYouTubeBrowser(load = read) {
             ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/, "@")}`
             : searchUrl(query)),
     );
-    if (source.kind === "channel") {
-      if (offset)
-        throw new ProviderError("Invalid YouTube page. Open a channel section first.", 400);
-      return channelPage(source, load, signal);
-    }
+    if (source.kind === "channel" && offset)
+      throw new ProviderError("Invalid YouTube page. Open a channel section first.", 400);
     if (source.kind === "media" && offset)
       throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
     const result = await load(source, offset, pageSize, signal);
     signal?.throwIfAborted();
     const parent = result.collection;
     const items = result.items.map(youtubeItem);
-    const title = source.kind === "search" ? source.query : label(parent?.title);
+    // A channel is saved under its canonical URL, whichever alias opened it.
+    const url = source.kind === "channel" && parent?.kind === "channel" ? parent.url : source.url;
+    const title =
+      source.kind === "search"
+        ? source.query
+        : source.kind === "channel"
+          ? youtubeChannelTitle(url, label(parent?.title))
+          : label(parent?.title);
     const page: ProviderPage = {
       title: title ?? (source.kind === "media" ? items[0]?.title : undefined) ?? "YouTube",
-      parent: parent?.kind === "channel" ? { title: parent.title, url: parent.url } : undefined,
+      parent:
+        parent?.kind === "channel" && source.kind !== "channel"
+          ? { title: parent.title, url: parent.url }
+          : undefined,
       thumbnail: youtubeThumbnail(parent),
       subtitle: label(parent?.subtitle),
       description: label(parent?.description, 2000),
@@ -243,9 +197,7 @@ export function createYouTubeBrowser(load = read) {
       items,
       nextCursor: offset < maxOffset ? result.nextCursor : undefined,
     };
-    return source.kind === "search"
-      ? page
-      : withProviderItem("youtube", source.url, source.kind, page);
+    return source.kind === "search" ? page : withProviderItem("youtube", url, source.kind, page);
   };
 }
 
@@ -261,11 +213,14 @@ export function createYouTubePlaylistLoader(load = read) {
       /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname);
     if (!isYouTubePlaylistUrl(source.url) && !section)
       throw new ProviderError("Choose a YouTube playlist or channel list link.", 400);
-    const { collection, items, total, unavailable } = await load(source, 0, 500, signal);
+    const { collection, items, total } = await load(source, 0, 500, signal);
     signal?.throwIfAborted();
     if (!section && collection?.url !== source.url)
       throw new ProviderError("YouTube returned a different playlist.");
-    if (unavailable || items.some((item) => item.type !== "media"))
+    // Kit keeps each entry's playlist position, so a gap is a video YouTube hides.
+    if (
+      items.some((item, index) => item.type !== "media" || (item.parent?.index ?? index) !== index)
+    )
       throw new ProviderError(
         "Some videos in this playlist are unavailable. Add the available videos individually.",
       );

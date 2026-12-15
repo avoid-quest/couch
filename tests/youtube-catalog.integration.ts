@@ -1,4 +1,4 @@
-import type { DirectPage } from "@avoid.quest/sources/youtube-direct";
+import type { Page, SourceItem } from "@avoid.quest/sources";
 import type { Media, Collection } from "@avoid.quest/sources";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -49,7 +49,7 @@ function playlistPage(
     url = playlist,
     offset = 0,
   }: { total?: number | null; url?: string; offset?: number } = {},
-): DirectPage {
+): Page<SourceItem> {
   const title = "Fixture playlist";
   return {
     collection: {
@@ -67,7 +67,7 @@ function playlistPage(
     })),
   };
 }
-const runner = (page: DirectPage) => async () => page;
+const runner = (page: Page<SourceItem>) => async () => page;
 const post = (path: string, body: unknown) =>
   new Request(`http://localhost${path}`, {
     method: "POST",
@@ -101,9 +101,21 @@ function forLater(providers: ReturnType<typeof createProviders>) {
   });
 }
 
+// Kit lists a channel's sections under its canonical URL.
+const sections = ["videos", "playlists", "shorts", "streams"].map((tab) => ({
+  id: `UC4eYXhJI4-7wSWc8UNRwD4A/${tab}`,
+  kind: "collection" as const,
+  type: "collection" as const,
+  source: "youtube",
+  title: tab,
+  url: `${channel}/${tab}`,
+}));
+
 test("channel aliases and search share one new favorite and canonical section links", async () => {
   const browse = createYouTubeBrowser(async (source) =>
-    source.kind === "search" ? { items: [channelItem] } : { items: [], collection: channelItem },
+    source.kind === "search"
+      ? { items: [channelItem] }
+      : { items: sections, collection: channelItem },
   );
   const providers = catalog(browse);
   try {
@@ -144,16 +156,17 @@ test("channel aliases and search share one new favorite and canonical section li
 });
 
 test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
-  for (const unavailable of [true, false]) {
-    const page = await createYouTubeBrowser(async () => {
-      if (unavailable) throw new Error("metadata unavailable");
-      return { items: [] };
-    })({ url: alias });
-    assert.equal(page.item?.url, alias);
-    assert.equal(page.item?.title, "@nprmusic");
-    assert.equal(page.item?.id, providerItemId("youtube", alias));
-    assert.ok(page.items.every((item) => item.url.startsWith(`${alias}/`)));
-  }
+  // Without the channel's metadata, kit lists its sections under the requested URL.
+  const fallback = sections.map((section) => ({
+    ...section,
+    url: section.url.replace(channel, alias),
+  }));
+  const page = await createYouTubeBrowser(async () => ({ items: fallback }))({ url: alias });
+  assert.equal(page.item?.url, alias);
+  assert.equal(page.item?.title, "@nprmusic");
+  assert.equal(page.item?.id, providerItemId("youtube", alias));
+  assert.equal(page.items.length, 4);
+  assert.ok(page.items.every((item) => item.url.startsWith(`${alias}/`)));
   const controller = new AbortController();
   await assert.rejects(
     createYouTubeBrowser(async () => {
@@ -416,7 +429,8 @@ test("complete playlist contexts preserve duplicate positions and continuation u
 test("list validation still rejects incomplete, unavailable, empty and mismatched playlists", async () => {
   for (const [raw, error] of [
     [playlistPage([video()], { total: 2 }), /incomplete/],
-    [{ ...playlistPage([video()]), unavailable: true }, /unavailable/],
+    // YouTube hid the first entry: the one it returned is at position 1.
+    [playlistPage([video()], { offset: 1, total: 2 }), /unavailable/],
     [{ ...playlistPage([video(), video()]), items: [video(), channelItem] }, /unavailable/],
     [playlistPage([]), /empty/],
     [playlistPage([video()], { url: `${playlist}X` }), /different playlist/],

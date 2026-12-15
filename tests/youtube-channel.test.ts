@@ -22,9 +22,20 @@ const video = (id: string, title: string) =>
     type: "media",
   }) as const;
 test("A channel's page, and a Save made there, name the channel rather than its ID", async () => {
-  const browse = createYouTubeBrowser(async (source, offset, limit) => {
-    expect([source.url, offset, limit]).toEqual([url, 0, 1]);
-    return { collection: { ...channel, images: [{ url: avatar }] }, items: [] };
+  const tabs = [
+    ["videos", "Videos"],
+    ["playlists", "Playlists"],
+  ].map(([path, title]) => ({
+    id: `${channel.id}/${path}`,
+    type: "collection" as const,
+    kind: "collection" as const,
+    source: "youtube",
+    title: title!,
+    url: `${url}/${path}`,
+  }));
+  const browse = createYouTubeBrowser(async (source, offset) => {
+    expect([source.url, offset]).toEqual([url, 0]);
+    return { collection: { ...channel, images: [{ url: avatar }] }, items: tabs };
   });
   const page = await browse({ url });
   expect([page.title, page.item?.title, page.item?.thumbnail]).toEqual([
@@ -32,11 +43,9 @@ test("A channel's page, and a Save made there, name the channel rather than its 
     "NPR Music",
     avatar,
   ]);
-  expect(page.items.map((item) => item.title)).toEqual([
-    "Videos",
-    "Playlists",
-    "Shorts",
-    "Live streams",
+  expect(page.items.map((item) => [item.title, item.kind, item.url])).toEqual([
+    ["Videos", "collection", `${url}/videos`],
+    ["Playlists", "collection", `${url}/playlists`],
   ]);
 });
 

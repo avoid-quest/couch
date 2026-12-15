@@ -11,6 +11,7 @@ import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Spotify } from "@avoid.quest/sources/spotify";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Twitch } from "@avoid.quest/sources/twitch";
+import * as YouTubeDirect from "@avoid.quest/sources/youtube-direct";
 import { NodePinnedHttpLayer } from "@avoid.quest/sources/node-http";
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -74,5 +75,6 @@ export const runtime = ManagedRuntime.make(
     Spotify.layer,
     StreamingCommunity.layer,
     Twitch.layer,
+    YouTubeDirect.layer,
   ).pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
 );
