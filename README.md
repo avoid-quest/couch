@@ -22,8 +22,9 @@ free and open source, one of the projects of [avoid.quest](https://avoid.quest).
 Each of these is a [story](docs/stories/README.md): a short scene, and what
 works today. Sources: YouTube, Twitch, RaiPlay, Bandcamp, SoundCloud, film and
 series catalogues, radio and Live TV playlists. Another link plays when it is a
-media file, or when its page's HTML has one audio or video tag or an embedded
-YouTube video ([what plays where](docs/usage.md#what-plays-where)).
+media file, or when its page's HTML has a single playable file in an audio or
+video tag, or an embedded YouTube video
+([what plays where](docs/usage.md#what-plays-where)).
 
 ## Install
 
