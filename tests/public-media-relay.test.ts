@@ -770,7 +770,7 @@ test("a failed renewal is tried once more; a spent one that's refused lets a lat
   const renewal: NonNullable<Parameters<typeof f.relay.prepare>[1]["renewal"]> = {
     current: { source: stale },
     renew: async () => {
-      if (runs++ === 0) throw new Error("yt-dlp timed out");
+      if (runs++ === 0) throw new Error("The website took too long to respond. Try again.");
       return { source: fresh };
     },
   };

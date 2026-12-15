@@ -111,14 +111,13 @@ async function report(scenario: Scenario = {}, json = true) {
       JSON.stringify({
         schema: 1,
         selected: {
-          "yt-dlp": {
+          mpv: {
             origin: "managed",
-            version: "2026.10.01",
-            path: "/opt/couch-helpers/yt-dlp",
+            version: "v0.40.0",
+            path: "/opt/couch-helpers/mpv",
             sha256: "a".repeat(64),
             verifiedAt: "2026-10-19T03:00:00Z",
-            latest: "2026.10.10",
-            held: true,
+            latest: "v0.41.0",
             token: "SECRET-HELPER",
           },
           ffmpeg: {
@@ -128,29 +127,14 @@ async function report(scenario: Scenario = {}, json = true) {
             sha256: null,
             verifiedAt: "2026-10-19T03:00:00Z",
             latest: null,
-            held: false,
           },
         },
         managed: {
-          "yt-dlp": {
-            "2026.10.01": {
-              sha256: "a".repeat(64),
-              installedAt: "2026-10-01T00:00:00Z",
-              worked: { youtube: "2026-10-18T20:00:00Z" },
-            },
-            "2026.10.10": { sha256: null, installedAt: null, worked: {} },
+          mpv: {
+            "v0.40.0": { sha256: "a".repeat(64), installedAt: "2026-10-01T00:00:00Z" },
+            "v0.41.0": { sha256: null, installedAt: null },
           },
         },
-      }),
-    );
-    file(
-      join(data, "helpers/hold.json"),
-      JSON.stringify({
-        schema: 1,
-        helper: "yt-dlp",
-        version: "2026.10.01",
-        since: new Date(now - 3_600_000).toISOString(),
-        until: new Date(now + 86_400_000).toISOString(),
       }),
     );
     mkdirSync(join(data, "logs"));
@@ -303,21 +287,18 @@ test(
       current: true,
     });
     const helpers = observed("helpers");
-    assert.deepEqual(helpers.selected["yt-dlp"], {
+    assert.deepEqual(helpers.selected.mpv, {
       origin: "managed",
-      version: "2026.10.01",
+      version: "v0.40.0",
       sha256: "a".repeat(64),
       verifiedAt: "2026-10-19T03:00:00.000Z",
-      latest: "2026.10.10",
-      held: true,
+      latest: "v0.41.0",
     });
     assert.equal(helpers.selected.ffmpeg.origin, "system");
-    assert.deepEqual(helpers.managed["yt-dlp"][0], {
-      version: "2026.10.01",
+    assert.deepEqual(helpers.managed.mpv[0], {
+      version: "v0.40.0",
       installedAt: "2026-10-01T00:00:00.000Z",
-      worked: { youtube: "2026-10-18T20:00:00.000Z" },
     });
-    assert.equal(helpers.hold.active, true);
     const update = observed("update");
     assert.equal(update.outcome, "rolled-back");
     assert.match(update.error, /updates\.example/);

@@ -1,20 +1,21 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { createHelperUpdates } from "../src/server/helper-updates";
-import { readHelperStatus, writeJson } from "../src/server/helper-status";
-import {
-  checkHelper,
-  helper,
-  helpersToUpdate,
-  startHelpers,
-  useHelper,
-  type Helper,
-} from "../src/server/helpers";
+import { readStatus } from "../src/server/helper-status";
+import { checkHelper, helper, startHelpers, useHelper, type Helper } from "../src/server/helpers";
 
 // Real executable probes and checksum-verified fixture downloads in a private PATH
 // and helper directory. Only release servers are mocked; no installed data is used.
@@ -60,28 +61,27 @@ function fixture(t: TestContext) {
   const system = (name: Helper, version: string) => executable(join(bin, name), version);
   const cached = (name: Helper, version: string, output = version) =>
     executable(join(helpers, name, version, name), output);
-  system("yt-dlp", "2026.08.01");
   system("ffmpeg", "ffmpeg version 7.0");
 
   const releases = new Map<Helper, { version: string; data: Uint8Array; sha256: string }>();
   const state = { requests: [] as string[], offline: false, downloadError: false };
-  const release = (name: Helper, version: string, failure?: "checksum" | "run") => {
-    const output = name === "ffmpeg" ? `ffmpeg version ${version}` : version.replace(/^v/, "");
-    const binary = strToU8(failure === "run" ? "#!/bin/sh\nexit 1\n" : program(output));
-    const data = zipSync({ [name]: binary });
-    releases.set(name, {
+  // Martin Riedl's latest FFmpeg build for Linux, served as a real zip with its SHA-256.
+  const release = (version: string, failure?: "checksum" | "run") => {
+    const binary = strToU8(
+      failure === "run" ? "#!/bin/sh\nexit 1\n" : program(`ffmpeg version ${version}`),
+    );
+    const data = zipSync({ ffmpeg: binary });
+    releases.set("ffmpeg", {
       version,
       data,
       sha256:
         failure === "checksum" ? "0".repeat(64) : createHash("sha256").update(data).digest("hex"),
     });
   };
-  release("yt-dlp", "2026.08.01");
   t.mock.method(globalThis, "fetch", async (url: string) => {
     state.requests.push(url);
     if (state.offline) throw new Error("Network unavailable");
-    const name: Helper = url.includes("ffmpeg") ? "ffmpeg" : "yt-dlp";
-    const build = releases.get(name);
+    const build = releases.get("ffmpeg");
     assert.ok(build, `Unexpected release request: ${url}`);
     if (url.endsWith(".sha256")) return new Response(build.sha256);
     if (url.includes("/redirect/latest/")) {
@@ -92,21 +92,12 @@ function fixture(t: TestContext) {
       Object.defineProperty(response, "url", { value: url });
       return response;
     }
-    if (url.endsWith("/releases/latest"))
-      return Response.json({
-        tag_name: build.version,
-        assets: ["yt-dlp_linux.zip", "yt-dlp_linux_aarch64.zip"].map((asset) => ({
-          name: asset,
-          browser_download_url: `https://github.com/yt-dlp/yt-dlp/releases/download/${build.version}/${asset}`,
-          digest: `sha256:${build.sha256}`,
-        })),
-      });
     if (state.downloadError) return new Response(null, { status: 503 });
     return new Response(build.data);
   });
   const start = async () => {
     startHelpers(helpers);
-    await Promise.all((["yt-dlp", "ffmpeg"] as const).map((name) => helper(name)));
+    await helper("ffmpeg");
     state.requests = [];
   };
   const check = async () => {
@@ -141,57 +132,13 @@ test(
 );
 
 test(
-  "a failed first use of an optional helper stays out of scheduled updates",
-  options,
-  async (t) => {
-    const f = fixture(t);
-    rmSync(join(f.bin, "yt-dlp"));
-    f.state.offline = true;
-    startHelpers(f.helpers);
-    await helper("ffmpeg");
-    await assert.rejects(helper("yt-dlp"), /couldn't download yt-dlp/);
-    assert.equal(f.state.requests.length, 1);
-    assert.deepEqual(await helpersToUpdate(f.helpers), ["ffmpeg"]);
-  },
-);
-
-test(
-  "manual checks honor an operator hold without checking or downloading yt-dlp",
-  options,
-  async (t) => {
-    const f = fixture(t);
-    f.cached("yt-dlp", "2026.07.01");
-    await f.start();
-    const hold = {
-      schema: 1,
-      helper: "yt-dlp",
-      version: "2026.07.01",
-      since: new Date().toISOString(),
-      until: new Date(Date.now() + 86_400_000).toISOString(),
-    };
-    await writeJson(join(f.helpers, "hold.json"), hold);
-    f.release("yt-dlp", "2026.09.01");
-    const [item] = await f.check();
-    assert.deepEqual(item, {
-      name: "yt-dlp",
-      version: "2026.07.01",
-      origin: "managed",
-      status: "held",
-      error: null,
-    });
-    assert.deepEqual(JSON.parse(readFileSync(join(f.helpers, "hold.json"), "utf8")), hold);
-    assert.deepEqual(f.state.requests, []);
-  },
-);
-
-test(
   "only manual checks refresh compatible managed FFmpeg, retaining copies in use",
   options,
   async (t) => {
     const f = fixture(t);
     rmSync(join(f.bin, "ffmpeg"));
     const older = f.cached("ffmpeg", "7.0", "ffmpeg version 7.0");
-    f.release("ffmpeg", "8.0");
+    f.release("8.0");
     await f.start();
     await checkHelper("ffmpeg");
     assert.deepEqual(f.state.requests, [], "startup and daily selection only check compatibility");
@@ -199,14 +146,14 @@ test(
     t.after(using.release);
     const items = await f.check();
     assert.deepEqual(
-      items.slice(1).map((item) => [item.version, item.status, item.origin]),
+      items.map((item) => [item.version, item.status, item.origin]),
       [["8.0", "updated", "managed"]],
     );
     assert.ok(existsSync(older), "an update keeps the executable a running extraction uses");
-    assert.ok((await readHelperStatus(f.helpers)).selected.ffmpeg?.sha256);
+    assert.ok((await readStatus(f.helpers)).selected.ffmpeg?.sha256);
     using.release();
     assert.deepEqual(
-      (await f.check()).slice(1).map((item) => item.status),
+      (await f.check()).map((item) => item.status),
       ["current"],
     );
     assert.equal(existsSync(older), false, "a later check prunes the released copy");
@@ -219,24 +166,26 @@ for (const failure of ["download", "checksum", "run"] as const)
     options,
     async (t) => {
       const f = fixture(t);
+      rmSync(join(f.bin, "ffmpeg"));
+      const working = f.cached("ffmpeg", "7.0", "ffmpeg version 7.0");
       await f.start();
-      f.release("yt-dlp", "2026.09.01", failure === "download" ? undefined : failure);
+      f.release("8.0", failure === "download" ? undefined : failure);
       f.state.downloadError = failure === "download";
       const [item] = await f.check();
       assert.equal(item?.status, "error");
-      assert.equal(item?.version, "2026.08.01");
-      assert.equal(item?.origin, "system");
+      assert.equal(item?.version, "7.0");
+      assert.equal(item?.origin, "managed");
       assert.match(
         item?.error ?? "",
         failure === "download" ? /503/ : failure === "checksum" ? /SHA-256/ : /doesn't run/,
       );
-      assert.equal(await helper("yt-dlp"), join(f.bin, "yt-dlp"));
-      assert.equal(existsSync(join(f.helpers, "yt-dlp", "2026.09.01", "yt-dlp")), false);
+      assert.equal(await helper("ffmpeg"), working);
+      assert.equal(existsSync(join(f.helpers, "ffmpeg", "8.0")), false);
       const passive = createHelperUpdates(f.helpers);
       const before = readFileSync(join(f.helpers, "status.json"), "utf8"),
         requests = f.state.requests.length;
       assert.equal(
-        (await passive.read()).items.find((item) => item.name === "yt-dlp")?.status,
+        (await passive.read()).items.find((item) => item.name === "ffmpeg")?.status,
         "error",
         "passive status does not call an older fallback current",
       );
@@ -250,19 +199,19 @@ test(
   options,
   async (t) => {
     const f = fixture(t);
-    f.cached("yt-dlp", "2026.09.01");
-    f.release("yt-dlp", "2026.09.01");
+    rmSync(join(f.bin, "ffmpeg"));
+    const cached = f.cached("ffmpeg", "9.0", "ffmpeg version 9.0");
     await f.start();
     f.state.offline = true;
     const [item] = await f.check();
     assert.deepEqual(item, {
-      name: "yt-dlp",
-      version: "2026.09.01",
+      name: "ffmpeg",
+      version: "9.0",
       origin: "managed",
       status: "error",
       error: "Network unavailable",
     });
-    assert.equal(await helper("yt-dlp"), join(f.helpers, "yt-dlp", "2026.09.01", "yt-dlp"));
+    assert.equal(await helper("ffmpeg"), cached);
   },
 );
 
@@ -270,7 +219,7 @@ test("newer managed copies are not downgraded to the offered release", options, 
   const f = fixture(t);
   rmSync(join(f.bin, "ffmpeg"));
   f.cached("ffmpeg", "9.0", "ffmpeg version 9.0");
-  f.release("ffmpeg", "8.0");
+  f.release("8.0");
   await f.start();
   const items = await f.check();
   assert.deepEqual(
@@ -300,6 +249,44 @@ test(
     assert.match(item?.error ?? "", /Install the mpv package/);
     assert.equal(readFileSync(mpv, "utf8"), program("mpv 0.34.0"));
     assert.equal(existsSync(join(f.helpers, "mpv")), false);
-    assert.ok(f.state.requests.every((url) => url.includes("yt-dlp")));
+    assert.deepEqual(
+      f.state.requests,
+      [],
+      "a compatible system FFmpeg and mpv need no release check",
+    );
+  },
+);
+
+test("an interrupted download or status write is discarded and repaired", options, async (t) => {
+  const f = fixture(t);
+  rmSync(join(f.bin, "ffmpeg"));
+  const kept = f.cached("ffmpeg", "7.0", "ffmpeg version 7.0");
+  f.cached("ffmpeg", "8.0.partial", "ffmpeg version 8.0");
+  writeFileSync(join(f.helpers, "status.json"), '{"schema":1,"selected":{"ffm');
+  await f.start();
+  assert.equal(await helper("ffmpeg"), kept);
+  assert.deepEqual(readdirSync(join(f.helpers, "ffmpeg")), ["7.0"]);
+  assert.equal((await readStatus(f.helpers)).selected.ffmpeg?.version, "7.0");
+});
+
+test(
+  "Couch removes what it kept for yt-dlp and never checks or downloads it",
+  options,
+  async (t) => {
+    const f = fixture(t);
+    const leftovers = ["yt-dlp", "hold.json", "pins"].map((entry) => join(f.helpers, entry));
+    mkdirSync(join(leftovers[0]!, "2026.09.01"), { recursive: true });
+    mkdirSync(leftovers[2]!, { recursive: true });
+    writeFileSync(leftovers[1]!, "{}");
+    startHelpers(f.helpers);
+    await helper("ffmpeg");
+    const items = await f.check();
+    assert.ok(items.some((item) => item.name === "ffmpeg"));
+    assert.ok(!items.some((item) => String(item.name) === "yt-dlp"), "the updater lists no yt-dlp");
+    const deadline = Date.now() + 5_000;
+    while (leftovers.some(existsSync) && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(leftovers.filter(existsSync), []);
+    assert.deepEqual(f.state.requests, [], "nothing is checked or downloaded");
   },
 );

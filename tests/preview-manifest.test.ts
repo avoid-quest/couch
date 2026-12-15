@@ -6,14 +6,8 @@ import {
   previewManifestLimit,
   vttPreview,
 } from "../src/server/preview-manifest";
-import {
-  playbackPreviewResponse,
-  createPreviewImages,
-  storyboardPreview,
-} from "../src/server/playback-preview";
+import { playbackPreviewResponse, createPreviewImages } from "../src/server/playback-preview";
 import { previewAt } from "../src/shared/playback-preview";
-import { parseMedia } from "../src/server/other-sites";
-import native from "./fixtures/twitch-storyboard.json";
 
 const base = "https://images.example/track/previews.vtt";
 const signal = () => new AbortController().signal;
@@ -23,29 +17,21 @@ const response = (body = sample) =>
   new Response(body, { headers: { "Content-Type": "application/octet-stream" } });
 const request = () => new Request("https://couch.test/api/playback-preview?playbackId=one");
 
-test("real 200-cell Twitch geometry and native intervals survive binary-MIME JPEG responses", async () => {
-  const info = {
-    duration: 25593,
-    formats: native.map((spec) => ({
-      protocol: "mhtml",
-      ...spec,
-      columns: spec.cols,
-      fps: spec.count / 25593,
-      couch_interval: spec.interval,
-      couch_frames: spec.count,
-      fragments: spec.images.map((url) => ({ url: `https://images.example/${url}` })),
-    })),
+test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async () => {
+  const source = {
+    metadata: {
+      kind: "grid" as const,
+      width: 160,
+      height: 90,
+      columns: 5,
+      rows: 40,
+      interval: 128,
+      duration: 25593,
+      frames: 200,
+      images: 1,
+    },
+    images: ["https://images.example/2911384262-low-0.jpg"],
   };
-  const source = storyboardPreview(info)!;
-  expect(source.metadata).toMatchObject({
-    kind: "grid",
-    width: 160,
-    height: 90,
-    rows: 40,
-    columns: 5,
-    frames: 200,
-    interval: 128,
-  });
   expect(previewAt(source.metadata, 25593)?.coords).toEqual({ x: 640, y: 3510 });
   const read = createPreviewImages(
     (async () =>
@@ -61,12 +47,6 @@ test("real 200-cell Twitch geometry and native intervals survive binary-MIME JPE
   );
   expect(result.status).toBe(200);
   expect(result.headers.get("content-type")).toBe("image/jpeg");
-  const old = storyboardPreview({
-    ...info,
-    duration: 11643,
-    formats: [{ ...info.formats[0], fps: 200 / 11643, couch_interval: 59 }],
-  })!;
-  expect(previewAt(old.metadata, 10000)?.coords).toEqual({ x: 640, y: 2970 }); // native frame 169, not derived frame 171
 });
 
 test("VTT preserves actual fractional ranges, relative URLs, full images, crops and gaps", () => {
@@ -113,19 +93,6 @@ test("invalid, overlapping, unbounded and non-image cue metadata fail locally", 
     `WEBVTT\n\n${"x".repeat(previewManifestLimit)}`,
   ])
     expect(parsePreviewVtt(body, base)).toBeUndefined();
-});
-
-test("only a declared thumbnail manifest on a recording offers a VTT preview", () => {
-  const media = {
-    source: "unused",
-    url: "https://media.example/video.mp4",
-    protocol: "https",
-    vcodec: "avc1",
-    duration: 1200,
-    thumbnails: [{ url: "https://images.example/main.jpg" }, { url: base }],
-  };
-  expect(parseMedia(media, "").preview).toEqual(vttPreview(base));
-  expect(parseMedia({ ...media, is_live: true }, "").preview).toBeUndefined();
 });
 
 test("lazy manifests deduplicate per source, use the final redirect base and never expose URLs", async () => {

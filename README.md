@@ -21,8 +21,9 @@ free and open source, one of the projects of [avoid.quest](https://avoid.quest).
 
 Each of these is a [story](docs/stories/README.md): a short scene, and what
 works today. Sources: YouTube, Twitch, RaiPlay, Bandcamp, SoundCloud, film and
-series catalogues, radio and Live TV playlists. Couch can also load yt-dlp
-on demand for other sites ([what plays where](docs/usage.md#what-plays-where)).
+series catalogues, radio and Live TV playlists. Another site plays when its page
+has one media file or an embedded YouTube video
+([what plays where](docs/usage.md#what-plays-where)).
 
 ## Install
 

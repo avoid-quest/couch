@@ -9,7 +9,8 @@ screen or sound.
 - **Online video and music** includes YouTube search, channels and playlists,
   Twitch, RaiPlay, public Bandcamp albums, tracks and fan collections,
   SoundCloud tracks, sets and profiles, and Mixcloud. These work directly
-  through Kit. Couch gets yt-dlp on demand for other sites that need it.
+  through Kit. Another site plays when its page has one media file or an
+  embedded YouTube video; any other link shows **This website isn't supported**.
 - **Spotify** search and track, album, playlist and artist links, each track
   played from its YouTube match. See [providers](providers.md).
 - **StreamingCommunity, 123MoviesFree, AnimeSaturn and AnimeUnity** catalogues.
@@ -42,8 +43,6 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 | 123MoviesFree | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
 | AnimeSaturn and AnimeUnity | Not verified | Not verified | Yes | Not verified | Not verified | Not verified |
 | Radio | Yes | Yes | Yes | Yes | Not tested | Yes |
-| Other yt-dlp sites (Dailymotion) | Yes | Yes | Yes | Yes | Not tested | Yes |
-| Vimeo | Depends on item | Not tested | Depends on item | Not tested | Not tested | Not tested |
 | Live TV, H.264 (HLS or MPEG-TS) | Yes | Not tested | Yes | Not tested | Not tested | Yes |
 | Live TV, MPEG-2, AC-3, E-AC-3 or MP2 | Yes, in its own window | Host only | Host only | Host only | Not tested | Host only |
 
