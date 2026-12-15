@@ -1,11 +1,10 @@
 // @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
-import { Predicate } from "effect";
 import type { PlaybackPreview } from "../shared/playback-preview";
 import { PNG } from "image-size/types/png";
 import { JPG } from "image-size/types/jpg";
 import { WEBP } from "image-size/types/webp";
 import { createArtworkCache } from "./artwork";
-import { boundedBytes, guideUrl } from "./iptv-feeds";
+import { boundedBytes } from "./iptv-feeds";
 import { publicFetch } from "./public-network";
 import { createPreviewResolver, type PreviewInput } from "./preview-manifest";
 
@@ -19,108 +18,6 @@ export const previewImageLimit = 2 * 1024 * 1024;
 const pixelLimit = 4_000_000;
 const positiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-
-// mhtml storyboards are an extractor capability, not a provider name. fps describes
-// all frames; fragment duration bookkeeping differs between YouTube and Twitch.
-export function storyboardPreview(
-  info: Record<string, unknown>,
-  now = Date.now(),
-): PreviewSource | undefined {
-  if (
-    info.is_live === true ||
-    info.live_status === "is_live" ||
-    !Array.isArray(info.formats) ||
-    info.formats.length > 4096
-  )
-    return;
-  const duration = info.duration;
-  if (
-    typeof duration !== "number" ||
-    !Number.isFinite(duration) ||
-    duration <= 0 ||
-    duration > 86400
-  )
-    return;
-  let best: PreviewSource | undefined,
-    distance = Infinity;
-  for (const format of info.formats) {
-    if (!Predicate.isObject(format) || format.protocol !== "mhtml") continue;
-    const { width, height, columns, rows, fps, fragments } = format;
-    if (
-      !positiveInteger(width) ||
-      width > 1024 ||
-      !positiveInteger(height) ||
-      height > 1024 ||
-      !positiveInteger(columns) ||
-      !positiveInteger(rows)
-    )
-      continue;
-    const cells = columns * rows;
-    if (
-      cells > 4000 ||
-      width * columns > 8192 ||
-      height * rows > 8192 ||
-      width * height * cells > pixelLimit ||
-      typeof fps !== "number" ||
-      !Number.isFinite(fps) ||
-      fps <= 0
-    )
-      continue;
-    const frames = format.couch_frames ?? Math.round(duration * fps),
-      interval = format.couch_interval ?? 1 / fps;
-    if (
-      !positiveInteger(frames) ||
-      frames > 4000 ||
-      typeof interval !== "number" ||
-      !Number.isFinite(interval) ||
-      interval <= 0 ||
-      interval > 86400 ||
-      (format.couch_frames === undefined && Math.abs(duration * fps - frames) > 0.001) ||
-      !Array.isArray(fragments) ||
-      fragments.length !== Math.ceil(frames / cells) ||
-      fragments.length > 128 ||
-      Math.abs(width - 160) >= distance
-    )
-      continue;
-    try {
-      let expiresAt: number | undefined;
-      const images = fragments.map((fragment) => {
-        if (!Predicate.isObject(fragment)) throw new Error();
-        const url = new URL(guideUrl(fragment.url));
-        // publicFetch validates actual DNS and every redirect. No playback headers
-        // or credentials are inherited by these independently supplied pictures.
-        const expiry = url.searchParams.get("expire");
-        if (expiry !== null) {
-          if (!/^\d+$/.test(expiry) || !Number.isSafeInteger(Number(expiry) * 1000))
-            throw new Error();
-          expiresAt = Math.min(expiresAt ?? Infinity, Number(expiry) * 1000);
-        }
-        return url.href;
-      });
-      if (expiresAt !== undefined && expiresAt <= now) continue;
-      best = {
-        metadata: {
-          kind: "grid",
-          width,
-          height,
-          columns,
-          rows,
-          interval,
-          duration: Math.min(duration, frames * interval),
-          frames,
-          images: images.length,
-        },
-        images,
-        ...(expiresAt === undefined ? {} : { expiresAt }),
-      };
-      distance = Math.abs(width - 160);
-      if (distance === 0) break;
-    } catch {
-      /* Invalid optional data never prevents playback. */
-    }
-  }
-  return best;
-}
 
 // Header inspection bounds decoded raster size without decoding it in Core.
 function dimensions(bytes: Uint8Array) {

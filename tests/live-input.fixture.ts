@@ -43,11 +43,14 @@ export async function liveFixture({
   media,
   extraDevices = 0,
   forwarding = false,
+  receiverQuery = "",
 }: {
   local?: boolean;
   media?: { ffmpeg: string; recording: Uint8Array };
   extraDevices?: number;
   forwarding?: boolean;
+  // Added to the receiver's socket address, such as "&vp9=1" for a Chromium receiver.
+  receiverQuery?: string;
 } = {}) {
   const fetchLocal = globalThis.fetch;
   const previousPath = process.env.PATH;
@@ -239,7 +242,7 @@ setInterval(() => {}, 1000);
       };
     }
     const publisher = await connect(0),
-      receiver = await connect(1);
+      receiver = await connect(1, receiverQuery);
     const uploadUrl = (sourceId: string, key: string, device = 0) =>
       `${hub.origin.replace("http:", "ws:")}/api/live/upload?${new URLSearchParams({ sourceId, key, token: device === -1 ? hostIdentity.token : identities[device]!.token })}`;
     const uploadToken = "1".repeat(64);

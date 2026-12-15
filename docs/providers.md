@@ -13,11 +13,14 @@ budget covers sequential title, embed and playlist reads within the 30-second
 playback deadline. Anonymous sessions such as AnimeUnity's paging cookie stay
 with their origin. No site-provided JavaScript runs in Core.
 
-For other sites Core looks for a single playable file in an HTML media tag
-or an embedded YouTube player. Embedded videos use the same Kit playback path.
-If the page needs a site-specific extractor, Core starts yt-dlp on demand.
-The integrated providers never fall back to it, including on errors or sign-in
-prompts. No Python provider plug-ins or JavaScript runtime are staged.
+A link to an audio or video file, or to an HLS playlist, plays as it is. For
+any other page Core needs exactly one player in its HTML: a single playable file
+in a media tag, or one embedded YouTube player and no media tag. Embedded videos
+use the same Kit playback path. Any
+other link fails with "This website isn't supported." A page that doesn't
+answer (no connection, the 6-second deadline, a 5xx or a 429) fails with the
+retryable "The website did not respond. Try again shortly." instead. Couch runs
+no site-specific extractor of its own.
 
 ## Public network boundary
 
@@ -28,8 +31,8 @@ radio sources keep LAN access.
 
 - Every DNS answer must be public, and the socket connects to those checked
   addresses; redirects repeat the check, keeping Host and SNI.
-- yt-dlp and FFmpeg go through an authenticated temporary loopback proxy that
-  applies the same check, so their own manifest fetches are constrained too.
+- FFmpeg goes through an authenticated temporary loopback proxy that applies the
+  same check, so its own manifest fetches are constrained too.
 - Core reads every playlist and rewrites its nested playlists through its
   signed relay. A file or segment goes to the Device at the provider's own
   HTTPS address when Core's pinned request, sent with the Device's Origin and

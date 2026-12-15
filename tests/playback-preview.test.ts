@@ -1,16 +1,30 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import fixture from "./fixtures/youtube-storyboard.json";
 import {
   createPreviewImages,
   playbackPreviewResponse,
   previewImageLimit,
-  storyboardPreview,
+  type PreviewSource,
 } from "../src/server/playback-preview";
 import { previewAt } from "../src/shared/playback-preview";
-import { parseMedia } from "../src/server/other-sites";
 
-const source = () => storyboardPreview(structuredClone(fixture))!;
+// A YouTube storyboard: six 5×5 sheets of 160×90 frames.
+const source = (): PreviewSource => ({
+  metadata: {
+    kind: "grid",
+    width: 160,
+    height: 90,
+    columns: 5,
+    rows: 5,
+    interval: 4.95,
+    duration: 693,
+    frames: 140,
+    images: 6,
+  },
+  images: [0, 1, 2, 3, 4, 5].map(
+    (sheet) => `https://i.ytimg.com/sb/vWLJeqLPfSU/storyboard3_L2/M${sheet}.jpg?sigh=fixture`,
+  ),
+});
 const request = (image?: string) =>
   new Request(
     `https://couch.test/api/playback-preview?playbackId=one${image === undefined ? "" : `&image=${image}`}`,
@@ -19,64 +33,10 @@ const paired = () => {};
 const sheet = readFileSync(new URL("./fixtures/preview-sheet.png", import.meta.url));
 const picture = () => new Response(sheet, { headers: { "content-type": "image/png" } });
 
-test("storyboards are a source capability; YouTube and Twitch partial sheets retain their frame timing", () => {
-  const preview = source().metadata;
-  expect(preview).toMatchObject({
-    kind: "grid",
-    width: 160,
-    height: 90,
-    columns: 5,
-    rows: 5,
-    interval: 4.95,
-    duration: 693,
-    images: 6,
-  });
+test("grid previews keep their frame timing across sheets and past the end", () => {
   expect(
-    [0, 123.74, 123.75, 618.75, 693, 1000].map((time) => previewAt(preview, time)?.image),
+    [0, 123.74, 123.75, 618.75, 693, 1000].map((time) => previewAt(source().metadata, time)?.image),
   ).toEqual([0, 0, 1, 5, 5, 5]);
-  const twitch = structuredClone(fixture);
-  twitch.extractor = "twitch:vod";
-  for (const format of twitch.formats)
-    for (const fragment of format.fragments) {
-      fragment.url = fragment.url.replace("i.ytimg.com", "static-cdn.jtvnw.net");
-      fragment.duration = twitch.duration / format.fragments.length;
-    }
-  expect(storyboardPreview(twitch)?.metadata).toEqual(preview);
-  const media = {
-    ...fixture,
-    url: "https://video.example/movie.mp4",
-    protocol: "https",
-    vcodec: "avc1",
-  };
-  // Selecting sound from a video does not discard its programme previews.
-  expect(parseMedia({ ...media, vcodec: "none" }, "").preview?.metadata).toEqual(preview);
-});
-
-test("missing, live, malformed and private metadata never prevents valid playback", () => {
-  for (const change of [{ formats: undefined }, { is_live: true }, { duration: NaN }])
-    expect(storyboardPreview({ ...fixture, ...change })).toBeUndefined();
-  for (const change of [{ width: -1 }, { columns: 1000 }, { fps: 0 }])
-    expect(
-      storyboardPreview({ ...fixture, formats: [{ ...fixture.formats[0], ...change }] }),
-    ).toBeUndefined();
-  for (const url of ["file:///tmp/private", "https://user:pass@images.example/x"]) {
-    const bad = structuredClone(fixture);
-    bad.formats[0]!.fragments[0]!.url = url;
-    expect(storyboardPreview(bad)).toBeUndefined();
-  }
-  const formats = [{ ...fixture.formats[0], width: { toString: null } }, ...fixture.formats];
-  expect(
-    parseMedia(
-      {
-        ...fixture,
-        formats,
-        url: "https://video.example/movie.mp4",
-        vcodec: "avc1",
-        protocol: "https",
-      },
-      "",
-    ).source,
-  ).toBe("https://video.example/movie.mp4");
 });
 
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {

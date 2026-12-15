@@ -5,8 +5,7 @@ import {
   hlsPreviewVod,
   parseHlsImages,
 } from "../src/server/hls-preview";
-import { createPreviewResolver, vttPreview } from "../src/server/preview-manifest";
-import { parseMedia } from "../src/server/other-sites";
+import { createPreviewResolver } from "../src/server/preview-manifest";
 import { previewAt } from "../src/shared/playback-preview";
 
 const base = "https://media.example/path/master.m3u8";
@@ -91,21 +90,6 @@ test("malformed timings, geometry and URLs cannot produce cues", () => {
     images.replace("one.jpg", "file:///private"),
   ])
     expect(parseHlsImages(body, track)).toBeUndefined();
-});
-
-test("web HLS uses the selected manifest and media without extraction work, behind richer previews", () => {
-  const info = {
-    url: "https://media.example/chosen.m3u8",
-    protocol: "m3u8_native",
-    manifest_url: base,
-    vcodec: "avc1",
-    http_headers: { Authorization: "private", Cookie: "private" },
-  };
-  expect(parseMedia(info, "").preview).toEqual(hlsPreview(base, undefined, { url: info.url }));
-  expect(
-    parseMedia({ ...info, thumbnails: [{ url: "https://images.example/track.vtt" }] }, "").preview,
-  ).toEqual(vttPreview("https://images.example/track.vtt"));
-  expect(parseMedia({ ...info, is_live: true }, "").preview).toBeUndefined();
 });
 
 test("lazy chains use relative final redirect bases, one track, no credentials, and share completed metadata", async () => {
