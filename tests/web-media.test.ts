@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { createWebMediaResolver } from "../src/server/web-media";
 import { catalogueTransport } from "../src/server/providers/http";
 import { inspectOtherSite } from "../src/server/other-sites";
-import { UnavailableError } from "../src/server/media-errors";
+import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import * as youtube from "../src/server/youtube-playback";
 import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
@@ -95,6 +95,35 @@ test("a link no source, YouTube or page scan plays says the website isn't suppor
   await expect(playing).rejects.toBeInstanceOf(UnavailableError);
   await expect(playing).rejects.toThrow(/^This website isn't supported\.$/);
   await expect(inspectOtherSite(url)).rejects.toThrow(/^This website isn't supported\.$/);
+});
+
+test("a page that doesn't answer this time can be tried again; a refused page can't", async () => {
+  const url = "https://media.example/show";
+  const answers = (fetch: () => Promise<Response>) => {
+    catalogueTransport.fetch = Object.assign(fetch, { preconnect: () => {} });
+    return createWebMediaResolver()(url).catch((error: unknown) => error);
+  };
+  for (const fetch of [
+    async () => new Response("down", { status: 503 }),
+    async () => new Response("slow down", { status: 429 }),
+    async () =>
+      Promise.reject(
+        Object.assign(new Error("connect ECONNREFUSED"), {
+          code: "ECONNREFUSED",
+        }),
+      ),
+    async () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError")),
+  ]) {
+    const error = await answers(fetch);
+    expect(error).toBeInstanceOf(ExtractionError);
+    expect(error).not.toBeInstanceOf(UnavailableError);
+    expect((error as Error).message).toBe("The website did not respond. Try again shortly.");
+  }
+  // publicFetch's own refusals, such as a redirect, are TypeErrors.
+  const refused = answers(async () =>
+    Promise.reject(new TypeError("The website redirected this request.")),
+  );
+  expect(await refused).toBeInstanceOf(UnavailableError);
 });
 
 test("HTML-discovered HLS masters honor quality selection", async () => {

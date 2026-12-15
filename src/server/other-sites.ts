@@ -1,4 +1,4 @@
-import { UnavailableError } from "./media-errors";
+import { ExtractionError, UnavailableError } from "./media-errors";
 import { fetchHlsMaster } from "./kit-video-transport";
 import type { WebMediaSource } from "./web-media";
 import { buildKitWebMedia, mediaUrl, type VideoDeliveryOptions } from "./kit-video-media";
@@ -10,6 +10,8 @@ import { extractStreamsFromHtml } from "@avoid.quest/sources";
 
 // A link no Kit source, YouTube or page scan plays. Trying again won't help, so it is lasting.
 const unsupported = () => new UnavailableError("This website isn't supported.");
+// The page didn't answer this time (no connection, the deadline, a server error), so trying again may play it.
+const unanswered = () => new ExtractionError("The website did not respond. Try again shortly.");
 
 type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean };
 
@@ -18,12 +20,18 @@ async function pageStream(
   caller: AbortSignal | undefined,
 ): Promise<WebMediaSource | { youtube: string } | undefined> {
   const signal = withDeadline(caller, 6000);
+  const tooLarge = new Error("Page too large.");
+  let read = false;
   try {
     const response = await catalogueTransport.fetch(source, {
       signal,
       credentials: "omit",
       redirect: "error",
     });
+    if (response.status >= 500 || response.status === 429) {
+      await response.body?.cancel();
+      throw unanswered();
+    }
     const type = response.headers.get("content-type") ?? "";
     if (!response.ok || !type.includes("text/html")) {
       await response.body?.cancel();
@@ -37,12 +45,8 @@ async function pageStream(
       }
       return;
     }
-    const html = await readProviderText(
-      response,
-      2 * 1024 * 1024,
-      signal,
-      new Error("Page too large."),
-    );
+    const html = await readProviderText(response, 2 * 1024 * 1024, signal, tooLarge);
+    read = true;
     // Only actual players count. Ignore trailers in social metadata, scripts and comments.
     const players: string[] = [];
     const embeds = new Set<string>();
@@ -79,9 +83,13 @@ async function pageStream(
       hls: candidate.protocol === "hls",
       ...(title ? { metadata: { title } } : {}),
     };
-  } catch {
+  } catch (error) {
     caller?.throwIfAborted();
-    return;
+    if (error instanceof ExtractionError) throw error;
+    // A page already read, a page too large, and publicFetch's refusals (a redirect, a non-public
+    // address, both TypeErrors) stay the same on another try.
+    if (read || error === tooLarge || error instanceof TypeError) return;
+    throw unanswered();
   }
 }
 
