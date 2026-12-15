@@ -14,8 +14,9 @@ playback deadline. Anonymous sessions such as AnimeUnity's paging cookie stay
 with their origin. No site-provided JavaScript runs in Core.
 
 A link to an audio or video file, or to an HLS playlist, plays as it is. For
-any other page Core looks for a single playable file in an HTML media tag or an
-embedded YouTube player. Embedded videos use the same Kit playback path. Any
+any other page Core needs exactly one player in its HTML: a single playable file
+in a media tag, or one embedded YouTube player and no media tag. Embedded videos
+use the same Kit playback path. Any
 other link fails with "This website isn't supported." A page that doesn't
 answer (no connection, the 6-second deadline, a 5xx or a 429) fails with the
 retryable "The website did not respond. Try again shortly." instead. Couch runs

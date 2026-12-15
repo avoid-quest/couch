@@ -10,8 +10,9 @@ screen or sound.
   Twitch, RaiPlay, public Bandcamp albums, tracks and fan collections,
   SoundCloud tracks, sets and profiles, and Mixcloud. These work directly
   through Kit. Another link plays when it is a media file, or when its page's
-  HTML has a single playable file in an audio or video tag, or an embedded
-  YouTube video. Any other link shows **This website isn't supported**. A
+  HTML has exactly one player: a single playable file in an audio or video tag,
+  or one embedded YouTube video. Any other link shows **This website isn't
+  supported**. A
   website that doesn't answer shows **The website did not respond. Try again
   shortly.** with **Try again**.
 - **Spotify** search and track, album, playlist and artist links, each track
