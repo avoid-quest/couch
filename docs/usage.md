@@ -9,8 +9,9 @@ screen or sound.
 - **Online video and music** includes YouTube search, channels and playlists,
   Twitch, RaiPlay, public Bandcamp albums, tracks and fan collections,
   SoundCloud tracks, sets and profiles, and Mixcloud. These work directly
-  through Kit. Another site plays when its page has one media file or an
-  embedded YouTube video; any other link shows **This website isn't supported**.
+  through Kit. Another link plays when it is a media file, or when its page's
+  HTML has one audio or video tag or an embedded YouTube video; any other link
+  shows **This website isn't supported**.
 - **Spotify** search and track, album, playlist and artist links, each track
   played from its YouTube match. See [providers](providers.md).
 - **StreamingCommunity, 123MoviesFree, AnimeSaturn and AnimeUnity** catalogues.

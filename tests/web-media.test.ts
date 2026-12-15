@@ -118,6 +118,7 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     expect(error).toBeInstanceOf(ExtractionError);
     expect(error).not.toBeInstanceOf(UnavailableError);
     expect((error as Error).message).toBe("The website did not respond. Try again shortly.");
+    await expect(inspectOtherSite(url)).rejects.not.toBeInstanceOf(UnavailableError);
   }
   // publicFetch's own refusals, such as a redirect, are TypeErrors.
   const refused = answers(async () =>

@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { mediaAddress, mediaHeaders } from "../src/server/media-diagnostics";
+import { expect, spyOn, test } from "bun:test";
+import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "../src/server/media-diagnostics";
 
 const source =
   "https://user:password@rr1.googlevideo.com/videoplayback?itag=303&c=TVHTML5&expire=1&ip=203.0.113.7&n=private-challenge&pot=private-token&sig=private-signature";
@@ -42,7 +42,17 @@ test("media diagnostics compare request context without logging secrets", () => 
     pot: true,
   });
   expect(context).toMatchObject({ agent: "Chrome", cookie: true, authorization: true });
-  const logged = JSON.stringify({ address, context });
+  const lines: string[] = [];
+  const log = spyOn(console, "log").mockImplementation((line: string) => {
+    lines.push(line);
+  });
+  try {
+    // As kit-video-media.ts logs a resolved stream.
+    logMediaDiagnostic("resolved", "attempt-id", { forwardedHeaders: context, streams: [address] });
+  } finally {
+    log.mockRestore();
+  }
+  expect(lines).toHaveLength(1);
   for (const secret of ["https://", "private-", "password", "203.0.113.7", "videoplayback", "sig="])
-    expect(logged).not.toContain(secret);
+    expect(lines[0]).not.toContain(secret);
 });

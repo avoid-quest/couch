@@ -270,6 +270,20 @@ test("an interrupted download or status write is discarded and repaired", option
 });
 
 test(
+  "a managed copy that no longer runs is discarded and replaced at startup",
+  options,
+  async (t) => {
+    const f = fixture(t);
+    rmSync(join(f.bin, "ffmpeg"));
+    writeFileSync(f.cached("ffmpeg", "9.0"), "#!/bin/sh\nexit 1\n");
+    f.release("8.0");
+    await f.start();
+    assert.equal(await helper("ffmpeg"), join(f.helpers, "ffmpeg", "8.0", "ffmpeg"));
+    assert.deepEqual(readdirSync(join(f.helpers, "ffmpeg")), ["8.0"]);
+  },
+);
+
+test(
   "Couch removes what it kept for yt-dlp and never checks or downloads it",
   options,
   async (t) => {
