@@ -127,6 +127,22 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
   expect(await refused).toBeInstanceOf(UnavailableError);
 });
 
+test("a direct HLS link plays whether its server names it by type or by path", async () => {
+  const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=854x480\n480p.m3u8";
+  for (const [url, type] of [
+    ["https://media.example/live/master", "application/vnd.apple.mpegurl"],
+    ["https://media.example/live/master.m3u8", "application/octet-stream"],
+  ]) {
+    catalogueTransport.fetch = Object.assign(
+      async () => new Response(master, { headers: { "Content-Type": type } }),
+      { preconnect: () => {} },
+    );
+    const media = await createWebMediaResolver()(url!);
+    expect(media.hls).toBe(true);
+    expect(media.source).toStartWith("https://media.example/live/");
+  }
+});
+
 test("HTML-discovered HLS masters honor quality selection", async () => {
   const master = [
     "#EXTM3U",

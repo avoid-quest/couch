@@ -85,10 +85,10 @@ export function youtubeFixture(
     get probes() {
       return probed.length;
     },
-    // Each picture or sound stream a resolution checked.
+    // Stream requests by kind, so a test can tell what a re-resolution asked for.
     pictures: () => probed.filter((path) => path !== "/audio.m4a"),
     sounds: () => probed.filter((path) => path === "/audio.m4a"),
-    // Picture streams answer 403 while on; sound keeps playing.
+    // For a screen that can't prepare its picture while the sound keeps playing.
     refusePicture(on: boolean) {
       refusePicture = on;
     },

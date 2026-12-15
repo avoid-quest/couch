@@ -33,16 +33,12 @@ async function pageStream(
       throw unanswered();
     }
     const type = response.headers.get("content-type") ?? "";
+    // An HLS playlist is named by its Content-Type or by a .m3u8 path (RFC 8216 §4).
+    const hls = /mpegurl/i.test(type) || /\.m3u8$/i.test(new URL(source).pathname);
     if (!response.ok || !type.includes("text/html")) {
       await response.body?.cancel();
-      if (response.ok && /^(?:audio|video)\//i.test(type)) {
-        return {
-          source,
-          publicNetwork: true,
-          audioOnly: /^audio\//i.test(type),
-          hls: /mpegurl/i.test(type),
-        };
-      }
+      if (response.ok && (hls || /^(?:audio|video)\//i.test(type)))
+        return { source, publicNetwork: true, audioOnly: /^audio\//i.test(type), hls };
       return;
     }
     const html = await readProviderText(response, 2 * 1024 * 1024, signal, tooLarge);
