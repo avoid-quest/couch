@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { liveFixture, until } from "./live-input.fixture";
+import { youtubeFixture } from "./youtube.fixture";
+import type { ServerMessage } from "../src/shared/protocol";
+
+async function fixture(t: TestContext) {
+  // Only YouTube's HTTP transport is a fixture. The receiver plays H.264, so the VP9 screen
+  // gets its own picture-only preparation.
+  const youtube = youtubeFixture(t, "Programme", 60, { separate: true });
+  const f = await liveFixture({ extraDevices: 1 });
+  t.after(async () => {
+    assert.deepEqual(
+      await f.close(),
+      { children: [], workers: [] },
+      "all owned children and workers retire before forced cleanup",
+    );
+  });
+  const other = await f.connect(2, "&audio=1"),
+    screen = await f.connect(3, "&video=1&vp9=1");
+  assert.equal(
+    (
+      await f.receiver.command({
+        type: "enqueueWeb",
+        entryId: "programme",
+        url: "https://www.youtube.com/watch?v=abcdefghijk",
+        playNow: true,
+      })
+    ).ok,
+    true,
+  );
+  await until(() => !!f.receiver.load());
+  f.receiver.report({ status: "playing", duration: 60 });
+  await f.speaker(1);
+  await f.speaker(2);
+  assert.equal(
+    (await f.receiver.command({ type: "output", deviceId: other.id, level: 80 })).ok,
+    true,
+  );
+  await until(
+    () => f.heard(1) > 0 && f.heard(2) > 0 && f.receiver.state.player.status === "playing",
+  );
+  return {
+    ...f,
+    screen,
+    other,
+    pictures: youtube.pictures,
+    fail: () => youtube.refusePicture(true),
+    recover: () => youtube.refusePicture(false),
+  };
+}
+
+const loads = (messages: ServerMessage[]) =>
+  messages.filter((message) => message.type === "player" && message.command.type === "load").length;
+
+test(
+  "a screen preparation failure stays on that output while healthy sound continues, and picture retry clears it",
+  { timeout: 20_000 },
+  async (t) => {
+    const f = await fixture(t),
+      before = f.heard(2);
+    f.fail();
+    assert.equal(
+      (await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: true })).ok,
+      true,
+    );
+    await until(
+      () => !!f.receiver.state.outputs?.find((output) => output.deviceId === f.screen.id)?.error,
+    );
+    assert.equal(
+      f.receiver.state.outputs!.find((output) => output.deviceId === f.screen.id)!.error,
+      "YouTube offers no compatible media format.",
+      "retain the resolver's public error rather than exposing raw extractor diagnostics",
+    );
+    assert.equal(f.receiver.state.player.error, null);
+    assert.equal(f.receiver.state.player.status, "playing");
+    await until(() => f.heard(2) > before);
+    assert.equal(
+      f.receiver.state.outputs!.find((output) => output.deviceId === f.other.id)!.error,
+      undefined,
+    );
+    const attempts = f.pictures().length;
+    assert.equal((await f.receiver.command({ type: "inSync", inSync: false })).ok, true);
+    assert.equal(
+      f.pictures().length,
+      attempts,
+      "unrelated reconciliation retains the actionable error instead of retrying silently",
+    );
+    f.recover();
+    assert.equal(
+      (await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: false })).ok,
+      true,
+    );
+    assert.equal(
+      f.receiver.state.outputs?.find((output) => output.deviceId === f.screen.id)?.error,
+      undefined,
+    );
+    assert.equal(
+      (await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: true })).ok,
+      true,
+    );
+    await until(() => loads(f.screen.messages) === 1);
+    assert.equal(
+      f.receiver.state.outputs?.find((output) => output.deviceId === f.screen.id)?.error,
+      undefined,
+    );
+  },
+);

@@ -1,12 +1,95 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import cp from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
+import { helper, startHelpers } from "../src/server/helpers";
+import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
+import { youtubeFixture } from "./youtube.fixture";
+
+// Replace only YouTube's HTTP transport (youtube.fixture.ts), retaining Hub, resolver selection,
+// source preparation, protected relay, Session and the actual scheduled worker. The receiver
+// plays VP9, so YouTube offers it a picture-only and a sound-only stream.
+async function webFixture(t: TestContext) {
+  const directory = mkdtempSync(join(tmpdir(), "couch-routing-web-"));
+  const youtube = youtubeFixture(t, "Separate tracks", 60, { separate: true });
+  const f = await liveFixture({ receiverQuery: "&vp9=1" });
+  // This ordinary-media decoder fixture reports a finite, seekable duration.
+  // liveFixture's default decoder deliberately has no duration for captures.
+  const decodeLog = join(directory, "decodes.jsonl");
+  writeFileSync(
+    f.executable,
+    `#!${process.execPath}
+const fs = require('node:fs');
+if (process.argv.includes('-version')) { console.log('ffmpeg version 7.0'); process.exit(0); }
+fs.appendFileSync(${JSON.stringify(decodeLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+process.stderr.write('Duration: 00:01:00.00\\n');
+setInterval(() => fs.writeSync(3, Buffer.alloc(19200)), 100);
+process.stdin.resume();
+`,
+    { mode: 0o755 },
+  );
+  startHelpers(join(directory, "helpers"));
+  await helper("ffmpeg");
+  return {
+    ...f,
+    youtube,
+    decodes: () =>
+      existsSync(decodeLog)
+        ? readFileSync(decodeLog, "utf8")
+            .split("\n")
+            .filter(Boolean)
+            .map((line) => JSON.parse(line) as string[])
+        : [],
+    close: async () => {
+      const forcedPlayback = await f.close();
+      rmSync(directory, { recursive: true, force: true });
+      assert.deepEqual(
+        forcedPlayback,
+        { children: [], workers: [] },
+        "playback children and workers must stop before forced cleanup",
+      );
+    },
+  };
+}
+
+const upstream = (source: string) => new URL(source).searchParams.get("url") ?? source;
+
+test("a broadcast saved while live seeks on two speakers after it becomes a recording", async (t) => {
+  const f = await webFixture(t);
+  try {
+    const store = openStore(f.databasePath);
+    store.playback("saved").saveQueue([
+      {
+        id: "broadcast",
+        title: "Broadcast",
+        source: "web:https://www.youtube.com/watch?v=abcdefghijk",
+        endless: true,
+      },
+    ]);
+    store.close();
+    await f.restart();
+    const receiver = await f.connect(1, "&video=1&audio=1&vp9=1");
+    const other = await f.connect(2, "&audio=1");
+    const play = await receiver.command({ type: "play", entryId: "broadcast" });
+    assert.ok(play.ok, play.error);
+    await until(() => !!receiver.load());
+    receiver.report({ duration: 60, seekable: true });
+    await until(() => receiver.state.player.status === "playing");
+    assert.equal(receiver.state.queue[0]?.endless, false);
+    await f.speaker(2);
+    const join = await receiver.command({ type: "output", deviceId: other.id, level: 50 });
+    assert.ok(join.ok, join.error);
+    await until(() => f.heard(2) > 0 && receiver.state.player.status === "playing");
+    assert.equal(receiver.state.controls?.seek, true);
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "private HLS keeps every sample when a shared programme loses a segment connection",
@@ -167,3 +250,174 @@ test(
     }
   },
 );
+
+test(
+  "a picture-only group re-resolves omitted audio when its first speaker joins",
+  { timeout: 15_000 },
+  async (t) => {
+    const f = await webFixture(t);
+    try {
+      await f.receiver.command({
+        type: "enqueue",
+        entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+        playNow: true,
+        deviceId: f.receiver.id,
+      });
+      await until(() => !!f.receiver.load());
+      f.receiver.report();
+      await until(() => f.receiver.state.player.status === "playing");
+      await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 });
+      await f.receiver.command({
+        type: "enqueue",
+        entry: {
+          id: "programme",
+          title: "Separate tracks",
+          source: "web:https://www.youtube.com/watch?v=abcdefghijk",
+        },
+        playNow: true,
+      });
+      await until(
+        () =>
+          f.receiver.load()?.playbackId === f.receiver.state.player.playbackId &&
+          f.receiver.state.currentEntryId === "programme",
+      );
+      f.receiver.report({ position: 13, duration: 60, seekable: true });
+      await until(() => f.receiver.state.player.position === 13);
+      const playbackId = f.receiver.state.player.playbackId!;
+      const other = await f.connect(2, "&video=1&audio=1");
+      await f.receiver.command({ type: "output", deviceId: other.id, picture: true });
+      await until(() => f.receiver.state.player.timeline?.mapping === "media");
+      assert.equal(
+        f.receiver.state.outputs?.some((output) => output.sound),
+        false,
+      );
+      const resolutions = f.youtube.runs.length,
+        sounds = f.youtube.sounds().length;
+      await f.speaker(2);
+      const joined = await f.receiver.command({ type: "output", deviceId: other.id, level: 80 });
+      assert.equal(joined.ok, true, joined.error ?? "");
+      await until(() => f.youtube.runs.length > resolutions);
+      // The new resolution asked for the sound the picture-only one left out.
+      await until(() => f.youtube.sounds().length > sounds);
+      await until(() => f.heard(2) > 0);
+      assert.equal(f.receiver.state.player.playbackId, playbackId);
+      assert.ok(f.receiver.state.player.position >= 13);
+      const paused = await f.receiver.command({ type: "pause", playbackId, paused: true });
+      assert.equal(paused.ok, true, paused.error ?? "");
+      await until(() => f.receiver.state.player.status === "paused");
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+for (const restored of ["sound", "picture"] as const)
+  test(
+    `restoring omitted ${restored} re-resolves separate tracks without losing programme state`,
+    { timeout: 15_000 },
+    async (t) => {
+      const f = await webFixture(t);
+      try {
+        await f.receiver.command({
+          type: "enqueue",
+          entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+          playNow: true,
+          deviceId: f.receiver.id,
+        });
+        await until(() => !!f.receiver.load());
+        f.receiver.report();
+        await until(() => f.receiver.state.player.status === "playing");
+        await f.receiver.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          ...(restored === "sound" ? { level: 0 } : { picture: false }),
+        });
+        await f.receiver.command({
+          type: "enqueue",
+          entry: {
+            id: "programme",
+            title: "Separate tracks",
+            source: "web:https://www.youtube.com/watch?v=abcdefghijk",
+          },
+          playNow: true,
+        });
+        await until(
+          () =>
+            f.receiver.load()?.playbackId === f.receiver.state.player.playbackId &&
+            f.receiver.state.currentEntryId === "programme",
+        );
+        const loaded = f.receiver.load()!,
+          playback = f.receiver.state.playback;
+        assert.equal(
+          upstream(loaded.source),
+          restored === "sound"
+            ? "https://cdn.googlevideo.com/video-only.mp4"
+            : "https://cdn.googlevideo.com/audio.m4a",
+        );
+        assert.equal(loaded.audioSource, undefined);
+        f.receiver.report({
+          status: "paused",
+          position: 13,
+          duration: 60,
+          seekable: true,
+          speed: 1.5,
+          subtitleDelay: 0.25,
+          tracks: [
+            {
+              id: "a0",
+              kind: "audio",
+              index: 0,
+              label: "English",
+              language: "en",
+              selected: false,
+            },
+            { id: "a1", kind: "audio", index: 1, label: "Italian", language: "it", selected: true },
+            {
+              id: "s0",
+              kind: "subtitle",
+              index: 0,
+              label: "English",
+              language: "en",
+              selected: true,
+            },
+          ],
+        });
+        await until(() => f.receiver.state.player.status === "paused");
+        await f.receiver.command({
+          type: "enqueue",
+          entry: { id: "next", title: "Next", source: `${f.hub.origin}/api/health` },
+        });
+        const queue = f.receiver.state.queue.map((entry) => entry.id),
+          resolutions = f.youtube.runs.length;
+        const result = await f.receiver.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          ...(restored === "sound" ? { level: 80 } : { picture: true }),
+        });
+        assert.equal(result.ok, true, result.error ?? "");
+        const fresh = f.receiver.load()!;
+        assert.equal(
+          f.youtube.runs.length,
+          resolutions + 1,
+          "a resolver cannot restore a channel it was never asked for",
+        );
+        assert.equal(upstream(fresh.source), "https://cdn.googlevideo.com/video-only.mp4");
+        assert.equal(upstream(fresh.audioSource!), "https://cdn.googlevideo.com/audio.m4a");
+        assert.deepEqual(fresh.output, { picture: true, sound: true });
+        assert.equal(fresh.playbackId, loaded.playbackId);
+        assert.equal(fresh.startPosition, 13);
+        assert.equal(fresh.paused, true);
+        assert.equal(fresh.preferences?.speed, 1.5);
+        assert.equal(fresh.audioTrack, 1);
+        assert.equal(fresh.subtitleTrack, 0);
+        assert.equal(fresh.subtitleDelay, 0.25);
+        assert.equal(f.receiver.state.playback, playback);
+        assert.deepEqual(
+          f.receiver.state.queue.map((entry) => entry.id),
+          queue,
+        );
+      } finally {
+        await f.close();
+      }
+    },
+  );
