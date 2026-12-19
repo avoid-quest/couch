@@ -313,6 +313,13 @@ const observeElements = () => {
       if (event === "waiting" || event === "playing") stalled = event === "waiting";
       if (event === "pause" || event === "ended") suspendCompression();
       else if (event === "playing") resumeCompression();
+      // A graph WebKit held back until the duration was known may start now.
+      if (
+        (event === "loadedmetadata" || event === "durationchange") &&
+        !processing &&
+        loading?.compressor
+      )
+        prepareCompression(loading.compressor);
       if (event !== "durationchange" && event !== "resize") follow(event !== "ratechange");
       send(event === "seeked");
     });
@@ -413,19 +420,21 @@ const suspendCompression = () => {
 /** Whether the player's element plays through Web Audio (the compressor's graph, kept until the item unloads). */
 export const throughWebAudio = () => !!processing;
 /** This Device would compress the sound it plays, but WebKit's element source would make HLS and live streams silent. */
-export const cantCompressHere = () =>
+export const cantCompressHere = (playback: string) =>
+  playback === playbackId &&
   !!loading &&
   !following &&
   !mediaStream &&
   !loading.liveSourceId &&
   loading.output?.sound !== false &&
   !canRouteThroughWebAudio({
-    live: live() || !!loading.mpegts,
+    // Until metadata arrives a pasted stream may turn out live (duration Infinity).
+    live: live() || !!loading.mpegts || Number.isNaN(video.duration),
     protocol: isPlaylist(loading) ? "hls" : undefined,
   });
 const prepareCompression = (settings: CompressorSettings) => {
-  if (mediaStream || loading?.liveSourceId || following) return;
-  if (!processing && settings.enabled && !cantCompressHere()) {
+  if (mediaStream || loading?.liveSourceId || following || loading?.output?.sound === false) return;
+  if (!processing && settings.enabled && playbackId && !cantCompressHere(playbackId)) {
     let context: AudioContext | undefined;
     try {
       // The default, asked for: on Android, relaxed sound makes contexts that ask for none "playback"

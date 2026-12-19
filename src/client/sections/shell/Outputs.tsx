@@ -371,7 +371,7 @@ function Mixer({
                   ? "This playback is private."
                   : state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId
                     ? "Unavailable for live sharing."
-                    : cantCompressHere()
+                    : cantCompressHere(state.player.playbackId)
                       ? "This browser can't compress this stream."
                       : undefined
             }

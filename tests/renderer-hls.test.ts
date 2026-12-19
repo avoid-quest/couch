@@ -386,6 +386,21 @@ test("Safari keeps a compressed HLS stream on native output, where Web Audio wou
   assert.equal(reports.at(-1).error, null);
 `));
 
+test("Safari compresses a pasted stream only once its duration shows it isn't live", () =>
+  check(`
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Macintosh AppleWebKit/605.1.15 Version/18.4 Safari/605.1.15" }, configurable: true });
+  video.duration = NaN;
+  load({ source: "https://couch.example/pasted.mp3", compressor: { enabled: true, threshold: -24, ratio: 4, attack: 10, release: 250, knee: 9, gain: 0 } });
+  await flush();
+  assert.equal(contexts.length, 0, "an unknown duration may still be live");
+  video.duration = Infinity;
+  video.dispatchEvent(new Event("durationchange"));
+  assert.equal(contexts.length, 0, "a live stream stays on native output");
+  video.duration = 300;
+  video.dispatchEvent(new Event("durationchange"));
+  assert.equal(contexts.length, 1, "a finite file is compressed once its duration is known");
+`));
+
 test("muted scheduled pictures do not load a redundant audio rendition", () =>
   check(`
   load({ source: "https://couch.example/movie.mp4", audioSource: "https://couch.example/audio.m4a", follow: { group: "g", pts: false }, output: { picture: true, sound: false }, preferences: { speed: 1.25 } });
