@@ -12,7 +12,7 @@ import {
   type LiveClock,
   type LiveMessage,
   type LiveStats,
-} from "@avoid.quest/audio/sync";
+} from "@avoid.quest/media/sync";
 
 // The Live player's feed, in its own Worker (live-feed-worker.ts): the SDK's SendspinCore keeps the
 // connection, its encryption, the clock sync and decoding, and each decoded chunk goes from here

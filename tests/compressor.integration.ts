@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveFixture, until } from "./live-input.fixture";
 import { openStore } from "../src/server/store";
-import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/audio/effects";
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

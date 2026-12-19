@@ -1,6 +1,6 @@
 # Shazam fingerprinting
 
-`src/server/shazam-signature.ts` uses `@avoid.quest/audio/recognize`, a narrow TypeScript port of the MIT-licensed [shazamio-core](https://github.com/shazamio/shazamio-core) fingerprinting implementation at commit [`d7608768ab274c1b149f0d9086b75db2e661b9bb`](https://github.com/shazamio/shazamio-core/tree/d7608768ab274c1b149f0d9086b75db2e661b9bb).
+`src/server/shazam-signature.ts` uses `@avoid.quest/media/recognize`, a narrow TypeScript port of the MIT-licensed [shazamio-core](https://github.com/shazamio/shazamio-core) fingerprinting implementation at commit [`d7608768ab274c1b149f0d9086b75db2e661b9bb`](https://github.com/shazamio/shazamio-core/tree/d7608768ab274c1b149f0d9086b75db2e661b9bb).
 
 The port follows `src/fingerprinting/algorithm.rs`, `signature_format.rs`, `communication.rs` and the exact rounded coefficients in `hanning.rs`. Its upstream MIT notice is retained in [LICENSE](LICENSE). Kit uses the MIT-licensed `fft.js` package for the FFT; no code was copied from the GPL TypeScript Shazam clients.
 

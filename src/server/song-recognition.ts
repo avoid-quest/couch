@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { Predicate } from "effect";
+import { AudioRecognizeError } from "@avoid.quest/media";
+import { lookupShazam } from "@avoid.quest/media/recognize";
+import { Schema } from "effect";
 import type { RecognizedSong } from "../shared/radio-recognition";
 import { generateShazamSignature } from "./shazam-signature";
-import { readProviderText } from "./providers/http";
 import { StatusError } from "./messages";
+import { runtime } from "./runtime";
 
 export class SongRecognitionError extends StatusError {
   constructor(message: string, status = 502) {
@@ -11,59 +12,12 @@ export class SongRecognitionError extends StatusError {
   }
 }
 
-const providerError = () =>
-  new SongRecognitionError(
-    "Couldn't identify this song. The recognition service may be unavailable; try again.",
-  );
 const audioError = () => new SongRecognitionError("Couldn't prepare audio for song recognition.");
-
-const label = (value: unknown) =>
-  typeof value === "string" && value.length <= 512 && value.trim() ? value.trim() : undefined;
-function httpsUrl(value: unknown, shazam = false) {
-  if (typeof value !== "string" || value.length > 2048) return;
-  try {
-    const url = new URL(value);
-    if (
-      url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      (!shazam || url.hostname === "shazam.com" || url.hostname.endsWith(".shazam.com"))
-    )
-      return url.href;
-  } catch {}
-}
-
-function parseSong(value: unknown): RecognizedSong | null {
-  if (!Predicate.isObject(value) || !Array.isArray(value.matches)) throw providerError();
-  if (!value.matches.length) return null;
-  const track = Predicate.isObject(value.track) ? value.track : undefined,
-    title = label(track?.title);
-  if (!track || !title) throw providerError();
-  const song: RecognizedSong = { title, provider: "shazam" };
-  const artist = label(track.subtitle);
-  if (artist) song.artist = artist;
-  if (Array.isArray(track.sections))
-    for (const section of track.sections) {
-      const metadata = Predicate.isObject(section) ? section.metadata : undefined;
-      if (!Array.isArray(metadata)) continue;
-      const album = metadata.filter(Predicate.isObject).find((item) => item.title === "Album");
-      const text = label(album?.text);
-      if (text) {
-        song.album = text;
-        break;
-      }
-    }
-  const images = Predicate.isObject(track.images) ? track.images : undefined;
-  const artworkUrl = httpsUrl(images?.coverarthq) ?? httpsUrl(images?.coverart);
-  const url = httpsUrl(track.url, true);
-  if (artworkUrl) song.artworkUrl = artworkUrl;
-  if (url) song.url = url;
-  return song;
-}
-
-async function readJson(response: Response, signal: AbortSignal): Promise<unknown> {
-  return JSON.parse(await readProviderText(response, 512 * 1024, signal, providerError()));
-}
+const isRecognizeError = Schema.is(AudioRecognizeError);
+const statuses: Partial<Record<AudioRecognizeError["code"], number>> = {
+  RATE_LIMITED: 503,
+  TIMEOUT: 504,
+};
 
 /** Shazam's unofficial protocol, using only the locally generated fingerprint.
  * Reference: MIT ShazamIO; see vendor/shazam-signature/README.md. */
@@ -80,45 +34,20 @@ export async function recognizeSong(
   if (!signature.peakCount) return null;
   // Fingerprinting yields to Core, so a device may have been revoked since sampling.
   beforeRequest();
-  const deadline = AbortSignal.timeout(20_000);
-  const cancellation = AbortSignal.any([signal, deadline]);
   try {
-    const first = randomUUID().toUpperCase(),
-      second = randomUUID().toUpperCase();
-    const response = await request(
-      `https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/${first}/${second}?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3`,
-      {
-        method: "POST",
-        redirect: "error",
-        signal: cancellation,
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "Accept-Language": "en-US",
-          "X-Shazam-Platform": "IPHONE",
-          "X-Shazam-AppVersion": "14.1.0",
-          "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 6.0.1; SM-G920F Build/MMB29K)",
-        },
-        body: JSON.stringify({
-          timezone: "UTC",
-          signature: { uri: signature.uri, samplems: signature.samplems },
-          timestamp: Date.now(),
-          context: {},
-          geolocation: {},
-        }),
-      },
+    return await runtime.runPromise(
+      lookupShazam(
+        { uri: signature.uri, sampleMs: signature.samplems },
+        { fetch: request, timeoutMs: 20_000 },
+      ),
+      { signal },
     );
-    if (!response.ok) {
-      await response.body?.cancel();
-      if (response.status === 429)
-        throw new SongRecognitionError("The recognition service is busy. Try again shortly.", 503);
-      throw providerError();
-    }
-    return parseSong(await readJson(response, cancellation));
   } catch (error) {
     signal.throwIfAborted();
-    if (deadline.aborted)
-      throw new SongRecognitionError("Song recognition took too long. Try again.", 504);
-    throw error instanceof SongRecognitionError ? error : providerError();
+    if (isRecognizeError(error))
+      throw new SongRecognitionError(error.message, statuses[error.code] ?? 502);
+    throw new SongRecognitionError(
+      "Couldn't identify this song. The recognition service may be unavailable; try again.",
+    );
   }
 }

@@ -27,7 +27,7 @@ import {
   DEFAULT_COMPRESSOR_SETTINGS,
   isCompressorPatch,
   type CompressorSettings,
-} from "@avoid.quest/audio/effects";
+} from "@avoid.quest/media/effects";
 import type { SavedSoundProfile } from "../shared/sound";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {

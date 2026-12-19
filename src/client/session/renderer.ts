@@ -1,5 +1,5 @@
-import { createCompressor, type CompressorSettings } from "@avoid.quest/audio/effects";
-import { canRouteThroughWebAudio, isHlsUrl } from "@avoid.quest/audio/playback";
+import { createCompressor, type CompressorSettings } from "@avoid.quest/media/effects";
+import { canRouteThroughWebAudio, isHlsUrl } from "@avoid.quest/media/playback";
 import type Hls from "hls.js";
 import type Mpegts from "mpegts.js";
 import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";

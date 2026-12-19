@@ -1,4 +1,4 @@
-import { createSilentWavBlob } from "@avoid.quest/audio/playback";
+import { createSilentWavBlob } from "@avoid.quest/media/playback";
 import { useContext, useEffect, useEffectEvent } from "react";
 import type { Action } from "../../shared/protocol";
 import { playbackCapabilities } from "@/components/PlaybackTransport";

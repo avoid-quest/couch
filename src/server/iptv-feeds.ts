@@ -1,5 +1,5 @@
 import { parseXmltv } from "@avoid.quest/sources/iptv";
-import { parseM3u } from "@avoid.quest/sources";
+import { fetchWithValidatedRedirectResult, parseM3u } from "@avoid.quest/sources";
 import { createHash } from "node:crypto";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { radioLabels } from "../shared/radio";
@@ -88,34 +88,49 @@ export async function guideFetch(
   signal: AbortSignal,
   origin?: string,
 ) {
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    url = guideUrl(url);
-    if (origin && new URL(url).origin !== origin)
-      fail(
-        "Discovered guides must stay on the playlist origin. Set an explicit guide URL for another host.",
-      );
-    signal.throwIfAborted();
-    const response = await request(url, {
-      signal,
-      redirect: "manual",
-      headers: { "User-Agent": "Couch/0.1" },
-    });
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      await response.body?.cancel();
-      url = guideUrl(response.headers.get("location"), url);
-      continue;
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new GuideError(
-        `The source returned HTTP ${response.status}.`,
-        502,
-        retryAfter(response.headers.get("retry-after"), Date.now()),
-      );
-    }
-    return { url, bytes: await boundedBytes(response, maximum, signal) };
+  const result = await fetchWithValidatedRedirectResult({
+    url,
+    maxRedirects: 3,
+    invalidUrlReason: "invalid-url",
+    init: { signal, headers: { "User-Agent": "Couch/0.1" } },
+    validateUrl: (next) => {
+      const checked = guideUrl(next);
+      if (origin && new URL(checked).origin !== origin)
+        fail(
+          "Discovered guides must stay on the playlist origin. Set an explicit guide URL for another host.",
+        );
+      return { ok: true, url: checked };
+    },
+    fetchImpl: async (next, init) => {
+      signal.throwIfAborted();
+      const response = await request(next, init);
+      if ([301, 302, 303, 307, 308].includes(response.status))
+        try {
+          // The raw Location, before URL parsing normalizes it.
+          guideUrl(response.headers.get("location"), next);
+        } catch (error) {
+          await response.body?.cancel();
+          throw error;
+        }
+      return response;
+    },
+  });
+  if (!result.ok)
+    throw result.failure.reason === "too-many-redirects"
+      ? new GuideError("The source redirected too many times.", 502)
+      : new GuideError(
+          "Use an HTTP or HTTPS URL without embedded credentials or playback headers.",
+        );
+  const { response, resolvedUrl } = result;
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new GuideError(
+      `The source returned HTTP ${response.status}.`,
+      502,
+      retryAfter(response.headers.get("retry-after"), Date.now()),
+    );
   }
-  throw new GuideError("The source redirected too many times.", 502);
+  return { url: resolvedUrl, bytes: await boundedBytes(response, maximum, signal) };
 }
 
 // A station must have a broadcast name. Generic playlists can infer one

@@ -11,7 +11,7 @@ import {
   DEFAULT_COMPRESSOR_SETTINGS,
   type CompressorParameter,
   type CompressorSettings,
-} from "@avoid.quest/audio/effects";
+} from "@avoid.quest/media/effects";
 import type { Action } from "../../shared/protocol";
 
 // The controls' names, in their order; kit gives the units and bounds.

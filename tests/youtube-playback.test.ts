@@ -147,15 +147,16 @@ test("a refused picture falls back once and reuses the successful audio probe", 
 });
 
 test("a login requirement is reported without invoking an extractor or sending a media request", async () => {
-  let requests = 0;
+  const seenUrls: string[] = [];
   catalogueTransport.fetch = Object.assign(
     async (input: RequestInfo | URL) => {
-      if (String(input) === "https://news.example/article")
+      const target = String(input);
+      if (target === "https://news.example/article")
         return new Response(
           '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
           { headers: { "content-type": "text/html" } },
         );
-      requests++;
+      seenUrls.push(target);
       return Response.json({
         playabilityStatus: { status: "LOGIN_REQUIRED" },
         videoDetails: { videoId: "abcdefghijk", title: "A recording" },
@@ -166,7 +167,8 @@ test("a login requirement is reported without invoking an extractor or sending a
   const resolve = createWebMediaResolver();
   await expect(resolve(url)).rejects.toBeInstanceOf(UnavailableError);
   await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(UnavailableError);
-  expect(requests).toBe(2);
+  expect(seenUrls.filter((target) => target.includes("youtubei/v1/player"))).toHaveLength(2);
+  expect(seenUrls.some((target) => target.includes("googlevideo.com"))).toBe(false);
 });
 
 test("a refused audio stream tries a second compatible audio before HLS and falls back to muxed when all audio fails", async () => {

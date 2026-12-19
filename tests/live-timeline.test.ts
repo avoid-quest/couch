@@ -5,7 +5,7 @@ import {
   contextFrame,
   noStats,
   pageClock,
-} from "@avoid.quest/audio/sync";
+} from "@avoid.quest/media/sync";
 
 const rate = 48_000;
 const chunkFrames = 240;

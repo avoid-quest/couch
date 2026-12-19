@@ -30,7 +30,7 @@ const check = (source: string, realPictureClock = false) => {
       } }));
     } else mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (_video, read) => { pictureRead = read; return () => { pictureRead = undefined; }; } }));
     const contexts = [], graphs = [];
-    mock.module("@avoid.quest/audio/effects", () => ({ createCompressor: () => {
+    mock.module("@avoid.quest/media/effects", () => ({ createCompressor: () => {
       const graph = { input: {}, output: { connect() {} }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
       graphs.push(graph); return graph;
     } }));
