@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useRef,
@@ -36,7 +38,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterInput } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
-import { cantCompressHere } from "@/session/renderer";
+import { cantCompressHere, cantRunFxHere } from "@/session/renderer";
 import { LiveParticipation, PlaybackVolume, toolPanel } from "@/components/PlaybackTransport";
 import { livePlayback } from "@/session/playback-controls";
 import { cn } from "@/lib/utils";
@@ -72,6 +74,10 @@ type Props = {
   run: (action: Action) => Promise<boolean>;
 };
 type Side = "popover" | "right" | "bottom";
+// FX's controls bring kit's openDAW catalog, which a page that never shows them doesn't load.
+const FxControls = lazy(() =>
+  import("@/components/FxControls").then(({ FxControls }) => ({ default: FxControls })),
+);
 
 // A desktop's pointer and width: there the panel hangs from its button, so the bar and the transport stay usable.
 const desktopQuery = "(min-width: 960px) and (pointer: fine)";
@@ -376,6 +382,31 @@ function Mixer({
                       : undefined
             }
           />
+        )}
+        {state.fx && state.player.playbackId && (
+          <Suspense fallback={null}>
+            <FxControls
+              key={state.playback}
+              settings={state.fx}
+              playbackId={state.player.playbackId}
+              run={run}
+              unavailable={
+                !connected
+                  ? "Reconnect to change FX."
+                  : !canCompress
+                    ? "This playback is private."
+                    : state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId
+                      ? "Unavailable for live sharing."
+                      : (state.playbacks?.find((playback) => playback.id === state.playback)
+                            ?.delivery ?? "direct") !== "direct"
+                        ? "FX plays only where a device plays this item by itself."
+                        : cantCompressHere(state.player.playbackId) ||
+                            cantRunFxHere(state.player.playbackId)
+                          ? "This browser can't run FX on this stream."
+                          : undefined
+              }
+            />
+          </Suspense>
         )}
         {playing.length > 0 && (
           <ul aria-label="Playing" className="grid">

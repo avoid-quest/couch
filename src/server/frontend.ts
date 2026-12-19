@@ -15,6 +15,14 @@ const types: Record<string, string> = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".txt": "text/plain;charset=utf-8",
+  ".wasm": "application/wasm",
+};
+// FX's openDAW engine shares memory with its audio worklet (SharedArrayBuffer), which only a cross-origin
+// isolated page has. Credentialless keeps cross-origin artwork and media loading without CORP headers;
+// workers need the same policy as the page that starts them.
+export const isolationHeaders = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "credentialless",
 };
 
 // Serves Vite's dist, which sits beside the Core bundle (build/core.mjs).
@@ -41,6 +49,7 @@ export function createFrontend(root = fileURLToPath(new URL("../dist", import.me
       headers: {
         "Content-Type": types[extname(file)] ?? "application/octet-stream",
         "Cache-Control": "no-cache",
+        ...isolationHeaders,
         ...(path === "/sw.js" ? { "Service-Worker-Allowed": "/" } : {}),
       },
     });
