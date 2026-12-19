@@ -61,7 +61,11 @@ function mapSourceError(error: SourceError): ExtractionError {
         return new UnavailableError(
           "This website requires an account or browser session. Website sign-in is not supported yet.",
         );
-      if (error.reason === "invalid-manifest" || error.reason === "missing-embed")
+      if (
+        error.reason === "invalid-manifest" ||
+        error.reason === "missing-embed" ||
+        error.reason === "js-challenge"
+      )
         return new ExtractionError("The website changed its player or this item is unavailable.");
       return new UnavailableError("This video is unavailable or was removed.");
     case "Blocked":
