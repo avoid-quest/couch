@@ -6,6 +6,14 @@ import {
   type SourceItem,
   type StreamFormat,
 } from "@avoid.quest/sources";
+import {
+  buildQualityLabels as qualityLabels,
+  dedupeSubtitleTitles,
+  hasHlsDrm,
+  pickQualityVariant,
+  sanitizeMediaHeaders,
+} from "@avoid.quest/media/hls";
+import { Result } from "effect";
 import type { CollectionLink } from "../shared/media";
 import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
 import { hlsPreview } from "./hls-preview";
@@ -37,8 +45,6 @@ type SubtitleInput = { url: string; label?: string; language?: string; mimeType?
 
 const QUALITY_CHOICES = ["best", "1080p", "720p", "480p"] as const;
 const MAX_SUBTITLES = 16;
-const HLS_DRM_RE =
-  /#EXT-X-(?:SESSION-)?KEY:.*?(?:URI="skd:\/\/|KEYFORMAT="com\.(?:apple\.streamingkeydelivery|microsoft\.playready)")/i;
 const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/i;
 const cleanText = (value: unknown, limit = 200) =>
   typeof value === "string"
@@ -70,32 +76,8 @@ export function normalizeQuality(quality: VideoQuality = "auto"): QualityChoice 
 }
 
 export function rejectHlsDrm(text: string): void {
-  if (HLS_DRM_RE.test(text))
+  if (hasHlsDrm(text))
     throw new UnavailableError("This item requires DRM playback, which is not supported.");
-}
-
-function sanitizeHeaders(value: Record<string, unknown> | undefined): Record<string, string> {
-  if (!value) return {};
-  const entries = Object.entries(value);
-  if (entries.length > 64) throw new Error("The website returned invalid media headers.");
-  const result: Record<string, string> = {};
-  let size = 0;
-  for (const [name, field] of entries) {
-    if (
-      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name) ||
-      typeof field !== "string" ||
-      /[\u0000-\u001f\u007f]/.test(field)
-    )
-      throw new Error("The website returned invalid media headers.");
-    size += Buffer.byteLength(name) + Buffer.byteLength(field);
-    if (size > 16 * 1024) throw new Error("The website returned too many media headers.");
-    const key = name.toLowerCase();
-    if (["host", "content-length", "transfer-encoding", "connection"].includes(key)) continue;
-    if (result[key] !== undefined && result[key] !== field)
-      throw new Error("The website returned conflicting media headers.");
-    result[key] = field;
-  }
-  return result;
 }
 
 function cleanCreator(creator: CollectionLink | undefined): CollectionLink | undefined {
@@ -145,17 +127,6 @@ export function sourceMetadata(
     creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
     ...overrides,
   });
-}
-
-export function dedupeSubtitleTitles<T extends { title: string }>(tracks: T[]): T[] {
-  const used = new Set<string>();
-  for (const track of tracks) {
-    const base = track.title;
-    let suffix = 1;
-    while (used.has(track.title)) track.title = `${base} ${++suffix}`;
-    used.add(track.title);
-  }
-  return tracks;
 }
 
 function languageName(code: string): string {
@@ -212,44 +183,16 @@ function formatSubtitles(
   return dedupeSubtitleTitles(ordered);
 }
 
-const sizeLabel = (height: number, fps: number) => `${height}p${fps > 30 ? Math.round(fps) : ""}`;
 const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
 
-export function pickForChoice(
-  candidates: readonly SizedCandidate[],
-  choice: QualityChoice,
-): SizedCandidate {
-  if (choice === "best") {
-    return candidates.toSorted((a, b) => {
-      const resA = a.width > 0 ? Math.min(a.width, a.height) : a.height;
-      const resB = b.width > 0 ? Math.min(b.width, b.height) : b.height;
-      return resB - resA || b.height - a.height || b.fps - a.fps || b.bandwidth - a.bandwidth;
-    })[0]!;
-  }
-  const cap = Number(choice.slice(0, -1));
-  const under = candidates.filter((candidate) => candidate.height <= cap);
-  if (under.length)
-    return under.toSorted(
-      (a, b) => b.height - a.height || b.fps - a.fps || b.bandwidth - a.bandwidth,
-    )[0]!;
-  return candidates.toSorted(
-    (a, b) => a.height - b.height || b.fps - a.fps || b.bandwidth - a.bandwidth,
-  )[0]!;
-}
+// Callers pass at least one candidate.
+export const pickForChoice = (candidates: readonly SizedCandidate[], choice: QualityChoice) =>
+  pickQualityVariant(candidates, choice)!;
 
-export function buildQualityLabels(
+export const buildQualityLabels = (
   candidates: readonly SizedCandidate[],
   cappedHls: boolean,
-): VideoQualityLabels | undefined {
-  if (!candidates.length) return undefined;
-  const labels: VideoQualityLabels = {};
-  for (const choice of QUALITY_CHOICES) {
-    const picked = pickForChoice(candidates, choice);
-    const name = sizeLabel(picked.height, picked.fps);
-    labels[choice] = cappedHls ? `Up to ${name}` : name;
-  }
-  return labels;
-}
+): VideoQualityLabels | undefined => qualityLabels(candidates, cappedHls, QUALITY_CHOICES);
 
 function isAudioOnlyVariant(variant: HlsVariantStream): boolean {
   if (variant.resolution) return false;
@@ -406,12 +349,9 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   let videoQualities: VideoQualityLabels | undefined;
   let hasInBandSubtitles = false;
 
-  let headers: Record<string, string> = {};
-  try {
-    headers = sanitizeHeaders({ ...primary?.requiredHeaders, ...input.headers });
-  } catch {
-    /* Invalid optional headers only cost a relay its extra headers. */
-  }
+  // Invalid optional headers only cost a relay its extra headers.
+  const sanitized = sanitizeMediaHeaders({ ...primary?.requiredHeaders, ...input.headers });
+  let headers: Record<string, string> = Result.isSuccess(sanitized) ? { ...sanitized.success } : {};
   const hasOriginHeaders = hasCrossOriginRestrictedHeaders(headers);
 
   if (isHls) {

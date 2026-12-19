@@ -1,3 +1,4 @@
+import { positionAt as anchorPositionAt } from "@avoid.quest/media/sync";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { PlaybackClock } from "../../shared/protocol";
 import { coreNow } from "../core-clock";
@@ -12,12 +13,8 @@ export const emptyPlaybackClock: PlaybackClock = {
 };
 export const PlaybackClockContext = createContext<PlaybackClock>(emptyPlaybackClock);
 
-/** Where the anchor says the Playback is now, never past its end. */
-export const positionAt = (clock: PlaybackClock, now = coreNow()) =>
-  Math.min(
-    clock.duration ?? Infinity,
-    clock.position + (Math.max(0, now - clock.at) / 1000) * clock.rate,
-  );
+/** Where the anchor says the Playback is now on Core's clock, never past its end. */
+export const positionAt = (clock: PlaybackClock, now = coreNow()) => anchorPositionAt(clock, now);
 
 /**
  * The Playback's position, moved on from Core's last anchor: once a second, or every frame for a

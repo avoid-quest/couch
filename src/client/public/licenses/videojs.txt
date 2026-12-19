@@ -1,4 +1,4 @@
-Video.js 10.2.0
+Video.js 10.10.0
 https://github.com/videojs/video.js
 
 @videojs/react, @videojs/core, @videojs/media, @videojs/store, @videojs/utils

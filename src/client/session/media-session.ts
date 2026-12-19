@@ -1,4 +1,4 @@
-import { createSilentWavBlob } from "@avoid.quest/media/playback";
+import { createNowPlayingHold } from "@avoid.quest/media/playback";
 import { useContext, useEffect, useEffectEvent } from "react";
 import type { Action } from "../../shared/protocol";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
@@ -26,25 +26,13 @@ const actions = [
 // sends it the media keys, only while one of its media elements holds sound. Synced sound and Live play through Web
 // Audio, which leaves Now Playing as soon as it pauses, and a device that only controls plays nothing, so a silent
 // element holds the page's place and follows Play and Pause.
-let silence: HTMLAudioElement | undefined;
-let silentSource: string | undefined;
+// At volume 0, unmuted, the element still counts as media for Now Playing but opens no audio stream, so the
+// computer can still sleep while a controller window holds it; without a source it leaves Now Playing.
+const nowPlaying = createNowPlayingHold();
 const holdNowPlaying = (hold: "playing" | "paused" | null) => {
-  if (typeof Audio === "undefined") return;
-  if (!hold) {
-    // Without a source the element leaves the page's media, and Now Playing with it.
-    if (silence?.src) {
-      silence.pause();
-      silence.removeAttribute("src");
-      silence.load();
-    }
-    return;
-  }
-  // At volume 0, unmuted, Chromium still counts the element as media for Now Playing but opens no audio stream, so
-  // the computer can still sleep while a controller window holds it.
-  silence ??= Object.assign(new Audio(), { loop: true, volume: 0 });
-  silence.src ||= silentSource ??= URL.createObjectURL(createSilentWavBlob());
-  if (hold === "playing") void silence.play().catch(() => {});
-  else silence.pause();
+  if (hold === "playing") nowPlaying.start();
+  else if (hold === "paused") nowPlaying.pause();
+  else nowPlaying.stop();
 };
 
 // Media Session feeds the system's media keys and Now Playing with the Playback this page plays or, in the desktop

@@ -1,22 +1,16 @@
 // Upload clock exchange and sample serialization run off the UI thread.
 // AudioData carries an explicit source-realm performance.timeOrigin across this seam.
+import {
+  createAudioDataSequencer,
+  interleaveAudioData,
+  isCaptureClockTimestamp,
+  rebaseAudioDataTimestamp,
+} from "@avoid.quest/media/capture";
 import { SecureRandom } from "effect/crypto";
-type Frame = {
-  timestamp: number;
-  sampleRate: number;
-  numberOfChannels: number;
-  numberOfFrames: number;
-  copyTo(destination: Float32Array, options: { planeIndex: number; format: string }): void;
-  close(): void;
-};
 let socket: WebSocket | undefined,
   stopped = false;
-let sequence = 0,
-  position = 0,
-  lastTimestamp: number | undefined,
-  lastFrames = 0,
-  rate = 0,
-  channels = 0;
+let sequence = 0;
+const sequencer = createAudioDataSequencer();
 const fail = (reason: unknown) => {
   if (!stopped)
     postMessage({
@@ -27,36 +21,29 @@ const fail = (reason: unknown) => {
 };
 self.onmessage = async (event) => {
   if (event.data.frame) {
-    const frame = event.data.frame as Frame;
+    const frame = event.data.frame as AudioData;
     try {
       if (stopped || socket?.readyState !== WebSocket.OPEN) return;
       const connection = socket;
-      const timestamp = frame.timestamp + (event.data.timeOrigin - performance.timeOrigin) * 1000;
-      const ageUs = performance.now() * 1000 - timestamp;
-      if (!Number.isFinite(ageUs) || ageUs < -50_000 || ageUs > 2_000_000)
+      const timestamp = rebaseAudioDataTimestamp(frame.timestamp, event.data.timeOrigin);
+      if (!isCaptureClockTimestamp(timestamp))
         throw new Error("Capture timestamps do not use this browser's monotonic clock.");
-      if (!rate) {
-        rate = frame.sampleRate;
-        channels = frame.numberOfChannels;
-      }
-      if (frame.sampleRate !== rate || frame.numberOfChannels !== channels)
-        throw new Error("The capture format changed. Start sharing again.");
-      if (lastTimestamp !== undefined) {
-        const gap = Math.round(((timestamp - lastTimestamp) * rate) / 1e6) - lastFrames;
-        if (gap < -Math.ceil(rate * 0.002) || gap > rate * 0.04)
-          throw new Error("The audio input's capture clock was interrupted.");
-        if (gap > Math.ceil(rate * 0.002)) position += gap; // Dropped processor frames keep their missing sample positions.
-      }
-      lastTimestamp = timestamp;
-      lastFrames = frame.numberOfFrames;
-      // Core plays stereo. AudioData names no channel layout, so a wider input (an interface's
-      // discrete channels, or surround in WAVE order) sends its first two: its front pair.
-      const sent = Math.min(channels, 2);
-      const planes = Array.from({ length: sent }, (_, channel) => {
-        const data = new Float32Array(frame.numberOfFrames);
-        frame.copyTo(data, { planeIndex: channel, format: "f32-planar" });
-        return data;
+      // Dropped processor frames keep their missing sample positions.
+      const step = sequencer.next({
+        timestamp,
+        sampleRate: frame.sampleRate,
+        numberOfChannels: frame.numberOfChannels,
+        numberOfFrames: frame.numberOfFrames,
       });
+      if (!step.ok)
+        throw new Error(
+          step.reason === "FORMAT_CHANGED"
+            ? "The capture format changed. Start sharing again."
+            : "The audio input's capture clock was interrupted.",
+        );
+      const rate = step.format.sampleRate;
+      // Core plays stereo: a wider input sends its first two channels, its front pair.
+      const { channels: sent, samples } = interleaveAudioData(frame, 2);
       for (let start = 0; start < frame.numberOfFrames; start += 4096) {
         const frames = Math.min(4096, frame.numberOfFrames - start),
           buffer = new ArrayBuffer(40 + frames * sent * 4),
@@ -67,16 +54,13 @@ self.onmessage = async (event) => {
         view.setUint16(6, 40, true);
         view.setUint32(8, rate, true);
         view.setUint32(12, sequence++, true);
-        view.setBigUint64(16, BigInt(position), true);
+        view.setBigUint64(16, BigInt(step.position + start), true);
         view.setBigInt64(24, BigInt(Math.round(timestamp + (start / rate) * 1e6)), true);
         view.setUint32(32, frames, true);
-        const pcm = new Float32Array(buffer, 40);
-        for (let f = 0; f < frames; f++)
-          for (let ch = 0; ch < sent; ch++) pcm[f * sent + ch] = planes[ch]![start + f]!;
+        new Float32Array(buffer, 40).set(samples.subarray(start * sent, (start + frames) * sent));
         if (connection.bufferedAmount + buffer.byteLength > 192_000)
           throw new Error("The connection cannot keep up with audio capture.");
         connection.send(buffer);
-        position += frames;
       }
       postMessage({ consumed: true });
     } catch (error) {
