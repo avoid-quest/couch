@@ -30,7 +30,7 @@ export async function browseRaiPlay(
     throw new ProviderError("Use a RaiPlay catalog or video URL.", 400);
   if (target && !query && !cursor && target.kind !== "guide" && target.kind !== "live-directory") {
     const value = await runtime
-      .runPromise(RaiPlay.RaiPlay.use((raiplay) => raiplay.get(target.url)).pipe(withPageCache), {
+      .runPromise(RaiPlay.get(target.url).pipe(withPageCache), {
         signal,
       })
       .catch(providerFailure(signal));
@@ -48,9 +48,7 @@ export async function browseRaiPlay(
       parent: item.collection,
     };
   }
-  const read = RaiPlay.RaiPlay.use((raiplay) =>
-    query ? raiplay.search(query, { cursor }) : raiplay.list(target?.url, { cursor }),
-  );
+  const read = query ? RaiPlay.search(query, { cursor }) : RaiPlay.list(target?.url, { cursor });
   const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const items = result.items.map(row);
   const title = query
@@ -71,7 +69,7 @@ const readProgramme = Effect.fn("Couch.readProgramme")(function* (url: string) {
   const entries: SourceItem[] = [];
   let cursor: string | undefined;
   do {
-    const page = yield* RaiPlay.RaiPlay.use((raiplay) => raiplay.list(url, { cursor, limit: 100 }));
+    const page = yield* RaiPlay.list(url, { cursor, limit: 100 });
     if ((page.total ?? 0) > 500) return undefined;
     entries.push(...page.items);
     cursor = page.nextCursor;

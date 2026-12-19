@@ -65,7 +65,9 @@ function mapSourceError(error: SourceError): ExtractionError {
     case "SchemaDrift":
       return new ExtractionError("The website changed its player or this item is unavailable.");
     case "Upstream":
-      if (error.maxBytes !== undefined) return new ExtractionError(PLAYLIST_TOO_LARGE);
+      // YouTube's capped answers are player data, not a playlist.
+      if (error.maxBytes !== undefined && error.source !== "youtube")
+        return new ExtractionError(PLAYLIST_TOO_LARGE);
       break;
   }
   return new ExtractionError("The website did not respond. Try again shortly.");

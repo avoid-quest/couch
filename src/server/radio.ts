@@ -1,4 +1,9 @@
-import { isSourceError, SourceRequestConfig, type SourceError } from "@avoid.quest/sources";
+import {
+  isSourceError,
+  SourceRequestConfig,
+  type SourceError,
+  type SourceServices,
+} from "@avoid.quest/sources";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
 import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -134,11 +139,9 @@ export function createRadio({
       503,
       { cause },
     );
-  const radioBrowser = <A>(
-    read: (directory: RadioBrowser.RadioBrowser["Service"]) => Effect.Effect<A, SourceError>,
-  ) => {
+  const radioBrowser = <A>(read: Effect.Effect<A, SourceError, SourceServices>) => {
     // main's limits: 3 s for each mirror (Kit tries the next within its 10 s), and its User-Agent.
-    const effect = RadioBrowser.RadioBrowser.use(read).pipe(
+    const effect = read.pipe(
       Effect.updateService(SourceRequestConfig, (config) => ({
         ...config,
         timeoutMs: 3_000,
@@ -432,8 +435,8 @@ export function createRadio({
       let result = pending.get(key);
       if (!result) {
         // An empty name reads the directory's front page: its most-clicked stations.
-        result = radioBrowser((directory) =>
-          directory.search(q, {
+        result = radioBrowser(
+          RadioBrowser.search(q, {
             ...(countrycode ? { countryCode: countrycode } : {}),
             httpsOnly: false,
             limit: 50,
@@ -468,7 +471,7 @@ export function createRadio({
         const found = expires > Date.now() && stations.find((station) => station.id === id);
         if (found) return found;
       }
-      const current = await radioBrowser((directory) => directory.get(id, mirrorOptions)).then(
+      const current = await radioBrowser(RadioBrowser.get(id, mirrorOptions)).then(
         directoryStation,
         (error: unknown) => {
           if (isSourceError(error) && error._tag === "NotFound") return null;
@@ -493,9 +496,7 @@ export function createRadio({
         const found = expires > Date.now() && stations.find((station) => station.url === url);
         if (found) return found;
       }
-      const current = await radioBrowser((directory) =>
-        directory.searchByStreamUrl(url, mirrorOptions),
-      ).then(
+      const current = await radioBrowser(RadioBrowser.searchByStreamUrl(url, mirrorOptions)).then(
         (page) => page.items.map(directoryStation).find((station) => station?.url === url),
         (error: unknown) => {
           throw unavailable(error);

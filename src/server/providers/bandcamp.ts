@@ -108,9 +108,7 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
   if (query.length > 200)
     throw new ProviderError("Enter a Bandcamp search of at most 200 characters.", 400);
   const unavailable = new ProviderError("Bandcamp search is unavailable. Try again shortly.");
-  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.search(query)).pipe(
-    Effect.mapError(() => unavailable),
-  );
+  const read = Bandcamp.search(query).pipe(Effect.mapError(() => unavailable));
   const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const seen = new Set<string>();
   const items: ProviderItem[] = [];
@@ -150,7 +148,7 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
   const source = target(url);
   if (source.kind !== "album")
     throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);
-  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.get(source.url));
+  const read = Bandcamp.get(source.url);
   const info = await runtime
     .runPromise(read, { signal: cancellation })
     .catch(providerFailure(cancellation, invalidCatalogMessage));
@@ -180,7 +178,7 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
 }
 
 async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage> {
-  const read = Bandcamp.Bandcamp.use((bandcamp) => bandcamp.getMedia(source.url)).pipe(
+  const read = Bandcamp.getMedia(source.url).pipe(
     Effect.catchTags({ PlaybackUnavailable: () => Effect.succeed(null) }),
   );
   const delivery = await runtime

@@ -83,16 +83,14 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
 }
 
 // The music sites whose one stream plays as it is.
-type Music = Bandcamp.Bandcamp | SoundCloud.SoundCloud | Mixcloud.Mixcloud;
-type MusicSite = Pick<Bandcamp.Bandcamp["Service"], "get" | "getMedia">;
-function musicProvider(url: string): Effect.Effect<MusicSite, never, Music> | undefined {
+function musicProvider(url: string) {
   switch (providerForUrl(url)) {
     case "bandcamp":
-      return Effect.service(Bandcamp.Bandcamp);
+      return Bandcamp;
     case "soundcloud":
-      return Effect.service(SoundCloud.SoundCloud);
+      return SoundCloud;
     case "mixcloud":
-      return Effect.service(Mixcloud.Mixcloud);
+      return Mixcloud;
   }
 }
 
@@ -133,9 +131,8 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     if (archive) {
       if (archive.shape !== "atom") throw new ExtractionError("Choose an episode before playing.");
       const read = Effect.gen(function* () {
-        const radio = yield* Radio.Radio;
-        const item = yield* radio.get(archive.url);
-        const mediaResult = yield* Effect.result(radio.getMedia(archive.url));
+        const item = yield* Radio.get(archive.url);
+        const mediaResult = yield* Effect.result(Radio.getMedia(archive.url));
         if (Result.isSuccess(mediaResult)) {
           return { kind: "direct" as const, item, delivery: mediaResult.success };
         }
@@ -173,9 +170,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         media.audioOnly = true;
       }
     } else if (music) {
-      const read = Effect.flatMap(music, (source) => source.getMedia(target)).pipe(
-        Effect.timeout(RESOLVE_TIMEOUT_MS),
-      );
+      const read = music.getMedia(target).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS));
       const value = await runtime
         .runPromise(read, { signal: cancellation })
         .catch(playbackFailure(cancellation));
@@ -316,9 +311,7 @@ export async function inspectWebMedia(
 
   const music = musicProvider(source);
   if (music) {
-    const read = Effect.flatMap(music, (site) => site.get(source)).pipe(
-      Effect.timeout(INSPECT_TIMEOUT_MS),
-    );
+    const read = music.get(source).pipe(Effect.timeout(INSPECT_TIMEOUT_MS));
     const value = await runtime.runPromise(read, { signal }).catch(playbackFailure(signal));
     return sourceMetadata(value);
   }

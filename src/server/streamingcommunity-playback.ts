@@ -1,6 +1,6 @@
-import { InvalidInput } from "@avoid.quest/sources";
+import { InvalidInput, Session } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { sourceItem, withPageCache } from "./providers/source";
 import { stripCrossOriginHeaders } from "./public-network";
@@ -62,8 +62,7 @@ export async function resolveStreamingCommunity(
   });
 
   const read = Effect.gen(function* () {
-    const site = yield* StreamingCommunity.StreamingCommunity;
-    const item = yield* site.get(target, scOptions);
+    const item = yield* StreamingCommunity.get(target, scOptions);
     if (item.type === "collection") {
       return yield* new InvalidInput({
         input: target,
@@ -71,13 +70,13 @@ export async function resolveStreamingCommunity(
         source: "streamingcommunity",
       });
     }
-    return [item, yield* site.getMedia(target, scOptions)] as const;
+    return [item, yield* StreamingCommunity.getMedia(target, scOptions)] as const;
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
     withPageCache,
-    // Its own session (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434): the page
-    // read serves get() and getMedia() and no other call, so every request passes these host rules.
-    Effect.provide(Layer.fresh(StreamingCommunity.layer)),
+    // Its own session: the page read
+    // serves get() and getMedia() and no other call, so every request passes these host rules.
+    Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, guarded),
   );
   const [item, delivery] = await runtime
@@ -119,9 +118,10 @@ export async function inspectStreamingCommunity(
     allow: (url, method) =>
       method === "GET" && isCleanHttps(url) && !url.hash && url.origin === origin,
   });
-  const read = StreamingCommunity.StreamingCommunity.use((site) =>
-    site.get(target, { servers: [origin], trackers: [] }),
-  ).pipe(Effect.timeout(INSPECT_TIMEOUT_MS), Effect.provideService(FetchHttpClient.Fetch, guarded));
+  const read = StreamingCommunity.get(target, { servers: [origin], trackers: [] }).pipe(
+    Effect.timeout(INSPECT_TIMEOUT_MS),
+    Effect.provideService(FetchHttpClient.Fetch, guarded),
+  );
   const item = await runtime
     .runPromise(read, { signal: options.signal })
     .catch(playbackFailure(options.signal));

@@ -85,9 +85,7 @@ export async function healStreamingCommunityOrigin(
   if (checked.origin === stored && Date.now() - checked.at < 600_000) return stored;
   const pending = healing.get(store);
   if (pending) return pending;
-  const origin = StreamingCommunity.StreamingCommunity.use((site) =>
-    site.origin({ servers: [stored] }),
-  );
+  const origin = StreamingCommunity.origin({ servers: [stored] });
   const check = runtime
     .runPromise(Effect.provideService(origin, FetchHttpClient.Fetch, request), { signal })
     .then(
@@ -222,9 +220,7 @@ export async function streamingCommunityWatchContext(
     (url.search && !/^\?e=\d+$/.test(url.search))
   )
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
-  const read = StreamingCommunity.StreamingCommunity.use((site) =>
-    site.get(url.href, { servers: [activeOriginFor(url.origin)], locale }),
-  );
+  const read = StreamingCommunity.get(url.href, { servers: [activeOriginFor(url.origin)], locale });
   const resolved = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
@@ -301,9 +297,10 @@ export async function streamingCommunityBrowse(
     if (target.pathname.endsWith("/search") && !search)
       throw new ProviderError("Enter a search term.", 400);
     const options = { servers: [origin], locale, cursor: request.cursor };
-    const read = StreamingCommunity.StreamingCommunity.use((site) =>
-      search && !request.url ? site.search(search, options) : site.list(target.href, options),
-    );
+    const read =
+      search && !request.url
+        ? StreamingCommunity.search(search, options)
+        : StreamingCommunity.list(target.href, options);
     const data = await runtime
       .runPromise(read, { signal })
       .catch(providerFailure(signal, SC_MOVED));
@@ -344,9 +341,7 @@ export async function streamingCommunityBrowse(
     };
   }
   const target = catalogueTarget(request.url, request.cursor);
-  const read = StreamingCommunity.StreamingCommunity.use((site) =>
-    site.get(target.href, { servers: [origin], locale }),
-  );
+  const read = StreamingCommunity.get(target.href, { servers: [origin], locale });
   const resolved = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
@@ -472,9 +467,10 @@ export async function streamingCommunityList(
   )
     throw new ProviderError("Choose a StreamingCommunity film, series or season to save.", 400);
   const server = activeOriginFor(url.origin);
-  const read = StreamingCommunity.StreamingCommunity.use((site) =>
-    site.get(catalogueTarget(url.href).href, { servers: [server], locale }),
-  );
+  const read = StreamingCommunity.get(catalogueTarget(url.href).href, {
+    servers: [server],
+    locale,
+  });
   const resolved = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
@@ -489,9 +485,7 @@ export async function streamingCommunityList(
   const items: ProviderItem[] = [];
   for (const entry of resolved.items ?? []) {
     signal?.throwIfAborted();
-    const read = StreamingCommunity.StreamingCommunity.use((site) =>
-      site.get(entry.url, { servers: [server], locale }),
-    );
+    const read = StreamingCommunity.get(entry.url, { servers: [server], locale });
     const seasonResolved = await runtime
       .runPromise(read, { signal })
       .catch(providerFailure(signal, SC_MOVED));

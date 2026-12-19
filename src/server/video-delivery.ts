@@ -1,13 +1,11 @@
 import {
   isSourceError,
   SchemaDrift,
+  Session,
   SourceRequestConfig,
   type MediaDelivery,
 } from "@avoid.quest/sources";
-import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
-import { AnimeUnity } from "@avoid.quest/sources/animeunity";
-import { Movies123 } from "@avoid.quest/sources/movies123";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError } from "./media-errors";
 import { dedupeSubtitleTitles } from "./kit-video-media";
@@ -165,11 +163,9 @@ export function videoResolver(site: VideoSite) {
             ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
             maxRedirects: 0,
           })),
-          // Its own sessions (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434):
+          // Its own session:
           // the page read serves get() and getMedia() and no other call, so every request passes the policy.
-          Effect.provide(
-            Layer.fresh(Layer.mergeAll(AnimeUnity.layer, AnimeSaturn.layer, Movies123.layer)),
-          ),
+          Effect.provide(Session.layer),
           Effect.provideService(FetchHttpClient.Fetch, pageFetch),
         ),
         { signal: cancellation },

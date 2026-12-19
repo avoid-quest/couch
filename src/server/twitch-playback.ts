@@ -79,12 +79,11 @@ export async function resolveTwitch(
   const target = parseTwitchTarget(source);
   const guarded = createTwitchFetch(target);
   const effect = Effect.gen(function* () {
-    const twitch = yield* Twitch.Twitch;
     if (target.kind === "channel") {
       const [status, delivery] = yield* Effect.all(
         [
-          twitch.getLiveStatus(target.login).pipe(Effect.option),
-          twitch.getMedia(target.canonicalUrl),
+          Twitch.getLiveStatus(target.login).pipe(Effect.option),
+          Twitch.getMedia(target.canonicalUrl),
         ],
         { concurrency: 2 },
       );
@@ -102,7 +101,7 @@ export async function resolveTwitch(
       };
     }
     const [item, delivery] = yield* Effect.all(
-      [twitch.get(target.canonicalUrl).pipe(Effect.option), twitch.getMedia(target.canonicalUrl)],
+      [Twitch.get(target.canonicalUrl).pipe(Effect.option), Twitch.getMedia(target.canonicalUrl)],
       { concurrency: 2 },
     );
     return { delivery, metadata: twitchItemMetadata(Option.getOrUndefined(item), delivery.title) };
@@ -167,10 +166,9 @@ export async function inspectTwitch(
 ): Promise<WebMediaMetadata> {
   const target = parseTwitchTarget(source);
   const read = Effect.gen(function* () {
-    const twitch = yield* Twitch.Twitch;
     if (target.kind !== "channel")
-      return twitchItemMetadata(yield* twitch.get(target.canonicalUrl));
-    const status = yield* twitch.getLiveStatus(target.login);
+      return twitchItemMetadata(yield* Twitch.get(target.canonicalUrl));
+    const status = yield* Twitch.getLiveStatus(target.login);
     return (
       status &&
       sanitizeMetadata({

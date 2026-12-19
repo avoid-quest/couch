@@ -1,5 +1,6 @@
+import { Session } from "@avoid.quest/sources";
 import { parseRaiPlayUrl, RaiPlay, type RaiPlayRef } from "@avoid.quest/sources/raiplay";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
@@ -99,13 +100,14 @@ export async function resolveRaiPlay(
   // The player data and the stream's playlist share one deadline.
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
-  const read = RaiPlay.RaiPlay.use((raiplay) =>
-    Effect.all([raiplay.get(ref.url).pipe(Effect.option), raiplay.getMedia(ref.url)]),
-  ).pipe(
+  const read = Effect.all([
+    RaiPlay.get(ref.url).pipe(Effect.option),
+    RaiPlay.getMedia(ref.url),
+  ]).pipe(
     withPageCache,
-    // Its own session (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434): the item
-    // JSON read serves get() and getMedia() and no other call, so every request passes these host rules.
-    Effect.provide(Layer.fresh(RaiPlay.layer)),
+    // Its own session: the item JSON
+    // read serves get() and getMedia() and no other call, so every request passes these host rules.
+    Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, marking),
   );
   const [maybeItem, delivery] = await runtime
@@ -158,7 +160,7 @@ export async function inspectRaiPlay(
       isCleanHttps(url) &&
       ["raiplay.it", "www.raiplay.it"].includes(url.hostname.toLowerCase()),
   });
-  const read = RaiPlay.RaiPlay.use((raiplay) => raiplay.get(ref.url)).pipe(
+  const read = RaiPlay.get(ref.url).pipe(
     Effect.timeout(INSPECT_TIMEOUT_MS),
     Effect.provideService(FetchHttpClient.Fetch, guarded),
   );

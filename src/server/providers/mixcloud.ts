@@ -34,8 +34,7 @@ const mixcloudMixes = Effect.fnUntraced(function* (
   collection: Omit<MediaCollection, "index">,
 ) {
   const target = new URL(path.replace(/cloudcasts\/$/, ""), "https://www.mixcloud.com");
-  const mixcloud = yield* Mixcloud.Mixcloud;
-  const page = yield* mixcloud.list(target.href, { cursor: String(offset), limit });
+  const page = yield* Mixcloud.list(target.href, { cursor: String(offset), limit });
   const items = page.items.map((row, index) => ({
     ...mix(row),
     collection: { ...collection, index: offset + index },
@@ -64,9 +63,7 @@ export async function browseMixcloud(
   if (!request.url) {
     const query = request.query?.trim() ?? "";
     if (!query) return { title: "Mixcloud", items: [] };
-    const read = Mixcloud.Mixcloud.use((mixcloud) =>
-      mixcloud.search(query, { cursor: request.cursor, limit: pageSize }),
-    );
+    const read = Mixcloud.search(query, { cursor: request.cursor, limit: pageSize });
     const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     return {
       title: "Mixcloud",
@@ -78,7 +75,7 @@ export async function browseMixcloud(
   if (!page) throw new ProviderError("Enter a Mixcloud mix, user or playlist link.", 400);
   if (page.kind === "mix") {
     if (offset) throw new ProviderError("Invalid Mixcloud page. Start again.", 400);
-    const read = Mixcloud.Mixcloud.use((mixcloud) => mixcloud.get(page.url));
+    const read = Mixcloud.get(page.url);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (value.type !== "media" || value.url !== page.url)
       throw new ProviderError("Mixcloud returned invalid mix information.");
@@ -86,12 +83,10 @@ export async function browseMixcloud(
     return { ...result, parent: result.item?.creator };
   }
   if (page.kind === "playlists") {
-    const read = Mixcloud.Mixcloud.use((mixcloud) =>
-      mixcloud.listPlaylists(new URL("../", page.url).href, {
-        limit: pageSize,
-        cursor: request.cursor,
-      }),
-    );
+    const read = Mixcloud.listPlaylists(new URL("../", page.url).href, {
+      limit: pageSize,
+      cursor: request.cursor,
+    });
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     return withProviderItem("mixcloud", page.url, "collection", {
       title: "Playlists",
@@ -101,12 +96,11 @@ export async function browseMixcloud(
   }
   // A user's page lists their uploads, and their playlists before the first upload.
   const read = Effect.gen(function* () {
-    const mixcloud = yield* Mixcloud.Mixcloud;
     const [about, lists] = yield* Effect.all(
       [
-        mixcloud.get(page.url),
+        Mixcloud.get(page.url),
         page.kind === "user" && !offset
-          ? mixcloud.listPlaylists(page.url, { limit: pageSize })
+          ? Mixcloud.listPlaylists(page.url, { limit: pageSize })
           : Effect.undefined,
       ],
       { concurrency: 2 },
@@ -144,7 +138,7 @@ export async function loadMixcloudList(url: string, signal?: AbortSignal): Promi
     throw new ProviderError("Enter a Mixcloud user or playlist link.", 400);
   const deadline = withDeadline(signal, listTime);
   const read = Effect.gen(function* () {
-    const { title } = yield* Mixcloud.Mixcloud.use((mixcloud) => mixcloud.get(page.url));
+    const { title } = yield* Mixcloud.get(page.url);
     const items: ProviderItem[] = [];
     for (let offset = 0; offset < maxList; offset += listPage) {
       const part = yield* mixcloudMixes(`${page.path}cloudcasts/`, offset, listPage, {

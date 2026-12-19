@@ -1,6 +1,11 @@
-import { parseHlsManifest, type MediaDelivery, type StreamFormat } from "@avoid.quest/sources";
-import { getMedia } from "@avoid.quest/sources/youtube-direct";
-import { browseYouTube, youtubeClient, youtubeThumbnail } from "./providers/youtube";
+import {
+  parseHlsManifest,
+  SourceRequestConfig,
+  type MediaDelivery,
+  type StreamFormat,
+} from "@avoid.quest/sources";
+import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
+import { browseYouTube, youtubeThumbnail } from "./providers/youtube";
 import { Effect } from "effect";
 import { catalogueTransport } from "./providers/http";
 import { fetchHlsMaster, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
@@ -223,11 +228,18 @@ export async function selectYouTubeMedia(
 }
 
 export async function resolveYouTube(url: string, options: Options) {
-  const client = await youtubeClient(options.signal);
   const delivery = await runtime
-    .runPromise(getMedia(client, url).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS)), {
-      signal: options.signal,
-    })
+    .runPromise(
+      YouTubeDirect.getMedia(url).pipe(
+        // YouTube's requests share playback's deadline, not Core's 12 s per request.
+        Effect.updateService(SourceRequestConfig, (config) => ({
+          ...config,
+          timeoutMs: RESOLVE_TIMEOUT_MS,
+        })),
+        Effect.timeout(RESOLVE_TIMEOUT_MS),
+      ),
+      { signal: options.signal },
+    )
     .catch(playbackFailure(options.signal));
   return selectYouTubeMedia(delivery, options);
 }

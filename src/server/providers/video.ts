@@ -1,7 +1,6 @@
 import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
 import { AnimeUnity } from "@avoid.quest/sources/animeunity";
 import { Movies123 } from "@avoid.quest/sources/movies123";
-import type { SourceMeta } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderPage } from "../../shared/providers";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
@@ -12,35 +11,21 @@ import { ProviderError, withDeadline } from "./http";
 import { animeTracker, providerFailure, sourceItem, sourcePage } from "./source";
 
 export type VideoSite = "animeunity" | "animesaturn" | "movies123";
-// The calls Couch makes on these sites; Movies123's signatures accept every site's options.
-type Site = Pick<Movies123.Movies123["Service"], "get" | "getMedia" | "list" | "search">;
-type Sites = AnimeUnity.AnimeUnity | AnimeSaturn.AnimeSaturn | Movies123.Movies123;
-type Catalogue = {
-  readonly source: Pick<SourceMeta, "name" | "parseUrl">;
-  readonly service: Effect.Effect<Site, never, Sites>;
-  readonly page: (value: string) => URL | undefined;
-  readonly chunk: number;
-  readonly options: { readonly servers?: readonly string[]; readonly trackers?: readonly string[] };
-};
-
-const videoSites: Record<VideoSite, Catalogue> = {
+const videoSites = {
   animeunity: {
     source: AnimeUnity,
-    service: Effect.service(AnimeUnity.AnimeUnity),
     page: animeUnityPageUrl,
     chunk: 120,
     options: { servers: [animeUnitySiteOrigin], trackers: [animeTracker] },
   },
   animesaturn: {
     source: AnimeSaturn,
-    service: Effect.service(AnimeSaturn.AnimeSaturn),
     page: animeSaturnPageUrl,
     chunk: 50,
     options: {},
   },
   movies123: {
     source: Movies123,
-    service: Effect.service(Movies123.Movies123),
     page: movies123PageUrl,
     chunk: 0,
     options: { servers: [movies123SiteOrigin] },
@@ -48,11 +33,11 @@ const videoSites: Record<VideoSite, Catalogue> = {
 };
 
 function videoCatalogue(provider: VideoSite) {
-  const { source, service, page, chunk, options } = videoSites[provider];
+  const { source, page, chunk, options } = videoSites[provider];
   const title = async (url: string, signal?: AbortSignal) => {
     const target = page(url);
     if (!target) throw new ProviderError(`Choose a ${source.name} title.`, 400);
-    const read = Effect.flatMap(service, (site) => site.get(target.href, options));
+    const read = source.get(target.href, options);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     return { item: sourceItem(provider, value) };
   };
@@ -67,9 +52,9 @@ function videoCatalogue(provider: VideoSite) {
       throw new ProviderError("Invalid catalogue cursor.", 400);
     if (!url || query) {
       const params = { ...options, cursor };
-      const read = Effect.flatMap(service, (site) =>
-        query ? site.search(query, params) : site.list(input.url || undefined, params),
-      );
+      const read = query
+        ? source.search(query, params)
+        : source.list(input.url || undefined, params);
       const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
       const section =
         provider === "movies123"
@@ -92,13 +77,13 @@ function videoCatalogue(provider: VideoSite) {
     )
       throw new ProviderError("Invalid episode page.", 400);
     if (cursor && Number(cursor) > start) {
-      const read = Effect.flatMap(service, (site) => site.list(url.href, { ...options, cursor }));
+      const read = source.list(url.href, { ...options, cursor });
       const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
       const items = result.items.map((row) => sourceItem(provider, row));
       const parent = items[0]?.collection;
       return { title: parent?.title, items, nextCursor: result.nextCursor };
     }
-    const read = Effect.flatMap(service, (site) => site.get(url.href, options));
+    const read = source.get(url.href, options);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     const result = sourcePage(provider, value);
     if (chunk && (result.count ?? 0) > chunk)
@@ -137,10 +122,11 @@ function videoCatalogue(provider: VideoSite) {
 }
 /** A title and its stream, read one after the other so the second reuses the first's page. */
 export function videoEffects(provider: VideoSite, url: string, subtitleLanguage: string) {
-  const { service, options } = videoSites[provider];
-  return Effect.flatMap(service, (site) =>
-    Effect.all([site.get(url, options), site.getMedia(url, { ...options, subtitleLanguage })]),
-  );
+  const { source, options } = videoSites[provider];
+  return Effect.all([
+    source.get(url, options),
+    source.getMedia(url, { ...options, subtitleLanguage }),
+  ]);
 }
 
 export const {

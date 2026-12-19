@@ -1,9 +1,9 @@
-import type { SourceItem } from "@avoid.quest/sources";
+import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
-import { browse, type DirectPage } from "@avoid.quest/sources/youtube-direct";
+import { type DirectPage, YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { runInNewContext } from "node:vm";
-import { Innertube, Log, Platform } from "youtubei.js";
-import { catalogueTransport, withDeadline } from "./http";
+import { Effect } from "effect";
+import { Log, Platform } from "youtubei.js";
 import { runtime } from "../runtime";
 import { providerFailure, sourceItem } from "./source";
 import {
@@ -12,7 +12,7 @@ import {
   youtubeMaxOffset as maxOffset,
 } from "../../shared/providers";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import { label, ProviderError, providerItemId, readProviderText, withProviderItem } from "./http";
+import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
 
 const hosts = new Set([
   "youtube.com",
@@ -130,32 +130,6 @@ Platform.shim.eval = (data) => {
   return typeof result === "object" && result !== null ? { ...result } : undefined;
 };
 
-export function youtubeClient(signal: AbortSignal) {
-  return Innertube.create({
-    generate_session_locally: true,
-    retrieve_player: false,
-    retrieve_innertube_config: false,
-    fetch: async (input, init) => {
-      const response = await catalogueTransport.fetch(input, {
-        ...init,
-        signal,
-        redirect: "error",
-        credentials: "omit",
-      });
-      const body = await readProviderText(
-        response,
-        8 * 1024 * 1024,
-        signal,
-        new ProviderError("YouTube returned too much data."),
-      );
-      const headers = new Headers(response.headers);
-      headers.delete("content-encoding");
-      headers.delete("content-length");
-      return new Response(body, { status: response.status, headers });
-    },
-  });
-}
-
 async function read(
   source: Target,
   offset: number,
@@ -163,10 +137,15 @@ async function read(
   signal?: AbortSignal,
 ): Promise<DirectPage> {
   const cancellation = withDeadline(signal, 30_000);
-  const client = await youtubeClient(cancellation);
   const input = source.kind === "search" ? { query: source.query } : source.url;
   return runtime
-    .runPromise(browse(client, input, { cursor: String(offset), limit }), { signal: cancellation })
+    .runPromise(
+      YouTubeDirect.browse(input, { cursor: String(offset), limit }).pipe(
+        // YouTube's requests share the read's 30 s deadline, not Core's 12 s per request.
+        Effect.updateService(SourceRequestConfig, (config) => ({ ...config, timeoutMs: 30_000 })),
+      ),
+      { signal: cancellation },
+    )
     .catch(providerFailure(cancellation));
 }
 
