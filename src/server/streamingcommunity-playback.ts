@@ -7,7 +7,6 @@ import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError } from "./media-errors";
 import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
 import {
-  captureBoundedManifest,
   createGuardedFetch,
   isCleanHttps,
   playbackFailure,
@@ -38,7 +37,6 @@ export async function resolveStreamingCommunity(
   const origin = new URL(target).origin;
   const scOptions = { servers: [origin], trackers: [] as const };
   let embed: URL | undefined;
-  let manifest: { url: string; text: string } | undefined;
 
   const guarded = createGuardedFetch({
     maxRedirects: 0,
@@ -63,27 +61,6 @@ export async function resolveStreamingCommunity(
     },
   });
 
-  const capturing = Object.assign(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = (
-        init?.method ?? (input instanceof Request ? input.method : "GET")
-      ).toUpperCase();
-      const parsed = new URL(input instanceof Request ? input.url : String(input));
-      const response = await guarded(input, init);
-      if (method === "GET" && response.ok && embed && isVixCloudMasterPlaylist(parsed, embed)) {
-        const captured = await captureBoundedManifest(
-          response,
-          "streamingcommunity",
-          init?.signal ?? options.signal ?? AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
-        );
-        manifest = { url: parsed.href, text: captured.text };
-        return captured.response;
-      }
-      return response;
-    },
-    { preconnect: () => {} },
-  );
-
   const read = Effect.gen(function* () {
     const site = yield* StreamingCommunity.StreamingCommunity;
     const item = yield* site.get(target, scOptions);
@@ -101,7 +78,7 @@ export async function resolveStreamingCommunity(
     // Its own session (Kit README.md:135; Layer.fresh "will not be shared", Layer.d.ts:3434): the page
     // read serves get() and getMedia() and no other call, so every request passes these host rules.
     Effect.provide(Layer.fresh(StreamingCommunity.layer)),
-    Effect.provideService(FetchHttpClient.Fetch, capturing),
+    Effect.provideService(FetchHttpClient.Fetch, guarded),
   );
   const [item, delivery] = await runtime
     .runPromise(read, { signal: options.signal })
@@ -117,7 +94,7 @@ export async function resolveStreamingCommunity(
     extractor: "streamingcommunity",
     url: streamUrl.href,
     delivery,
-    manifest: manifest?.url === streamUrl.href ? manifest : undefined,
+    manifest: delivery.manifest,
     metadata: {
       title: mapped.title,
       ...(mapped.thumbnail ? { thumbnail: mapped.thumbnail } : {}),
