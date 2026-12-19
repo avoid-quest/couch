@@ -1,4 +1,4 @@
-import { createLiveTimeline, type LiveMessage } from "@avoid.quest/audio/sync";
+import { createLiveTimeline, type LiveMessage } from "@avoid.quest/media/sync";
 
 // The Live player's audio thread (AudioWorkletGlobalScope), which TypeScript's DOM types don't cover.
 declare const sampleRate: number;

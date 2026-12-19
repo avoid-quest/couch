@@ -23,7 +23,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-import { generateShazamSignature as signature } from "@avoid.quest/audio/recognize";
+import { generateShazamSignature as signature } from "@avoid.quest/media/recognize";
 import { runtime } from "./runtime";
 
 /** PCM16LE, mono, 16 kHz only. FFmpeg owns decoding and resampling before this boundary. */

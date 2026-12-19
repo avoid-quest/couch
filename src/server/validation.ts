@@ -15,7 +15,7 @@ import type {
 import type { MediaCollection } from "../shared/media";
 import { maxCollectionIndex, providerForUrl, providerNames } from "../shared/providers";
 import { isDeviceSharing } from "../shared/device-sharing";
-import { isCompressorPatch } from "@avoid.quest/audio/effects";
+import { isCompressorPatch } from "@avoid.quest/media/effects";
 import { safePlaybackError } from "./playback-log";
 
 const id = (value: unknown): value is string =>

@@ -7,7 +7,7 @@ import type { TvAppearance } from "./appearance";
 import type { DeviceSharing } from "./device-sharing";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./live-input";
 import type { CaptureKind } from "./capture";
-import type { CompressorSettings } from "@avoid.quest/audio/effects";
+import type { CompressorSettings } from "@avoid.quest/media/effects";
 import type { RemoteTextField } from "./remote";
 import type { SetupStep } from "./setup";
 import type { SoundRouteState } from "./sound";

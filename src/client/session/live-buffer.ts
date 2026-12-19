@@ -59,7 +59,7 @@ export function declareLiveBuffer(
 
 // A listener that keeps losing chunks to its own lateness needs more than its output side: it asks
 // for a late step, and Core moves it that much later. Every second it adds what it received and
-// lost, and how late (@avoid.quest/audio/sync, or live-loss.ts for the SDK's player).
+// lost, and how late (@avoid.quest/media/sync, or live-loss.ts for the SDK's player).
 // - Loss recurs when the last ten seconds lost chunks in two separate spells, or in three seconds
 //   running, or when the last minute lost chunks in three separate spells. One stall doesn't step: a
 //   burst's late chunks are counted as they arrive, within two seconds, and
@@ -111,7 +111,7 @@ export function declareLiveBuffer(
 //   help could add in an hour, less the parts whose pauses fell in the hour before it (mostMs):
 //   130 ms at first. A step is taken before its pause, so without this a few large ones would each
 //   come before the pauses that bound them. It also keeps a step under the 200 ms at which the
-//   worklet places its sound again at once (@avoid.quest/audio/sync) instead of slewing. Steps in a
+//   worklet places its sound again at once (@avoid.quest/media/sync) instead of slewing. Steps in a
 //   listen's first hour add at most 130 ms together, and in any hour after at most 90 ms: so loss
 //   no step changes, running or not, however late, climbs no faster than with 10 ms steps that
 //   pause, and loss a step would cure waits at most 6.4 minutes. A step that helped, or 16 minutes

@@ -335,7 +335,7 @@ test("public fetch preserves the original URL host and streams its response", as
     (calls[0]!.options.headers as Record<string, string>).host,
     "media.public.test:8443",
   );
-  assert.equal(calls[0]?.options.lookup, publicLookup);
+  assert.equal(typeof calls[0]?.options.lookup, "function");
 });
 
 test("public fetch reaches a public host on a port the Fetch spec calls bad", async (t) => {

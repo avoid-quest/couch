@@ -70,7 +70,7 @@ wrong clock still shows the right time.
 - `LivePlayer` runs the SDK's `SendspinCore` in its own Worker
   (`live-feed.ts`), which hands each decoded chunk straight to an AudioWorklet
   (`live-worklet.ts`) through a `MessagePort`. The worklet uses the timeline
-  from `@avoid.quest/audio/sync`. Each chunk is due at its stamp on the synced
+  from `@avoid.quest/media/sync`. Each chunk is due at its stamp on the synced
   clock, less the Sync delay, mapped to the frame heard then. No chunk waits for the page's main thread, where renders
   and other work hold every message behind them for tens of ms. The page keeps
   the AudioContext, its output readings and volume, and sends the Worker where

@@ -1,4 +1,4 @@
-import { parseHlsManifest } from "@avoid.quest/sources";
+import { fetchWithValidatedRedirectResult, parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { boundedBytes } from "./iptv-feeds";
@@ -262,25 +262,23 @@ async function probePublic(
   const named = playlistType(null, url);
   // Core follows each redirect itself: publicFetch upgrades a googlevideo hop to http://, which
   // the Device would follow as it is and then block as mixed content. Every hop must be HTTPS.
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
-  let address: string | undefined = url,
-    response: Response | null = null;
-  for (let hops = 0; address?.startsWith("https:") && hops <= 20; hops++) {
-    response = await publicRequest(address, {
+  const result = await fetchWithValidatedRedirectResult({
+    url,
+    httpsOnly: true,
+    maxRedirects: 20,
+    invalidUrlReason: "invalid-url",
+    validateUrl: (next) => ({ ok: true, url: next }),
+    fetchImpl: publicRequest,
+    init: {
       headers: { origin: relay.target.origin, "user-agent": relay.target.userAgent },
-      signal: timeout,
-      redirect: "manual",
-    }).catch(() => null);
-    const location: string | null | undefined = response?.headers.get("location");
-    if (!response || ![301, 302, 303, 307, 308].includes(response.status) || !location) break;
-    await response.body?.cancel().catch(() => {});
-    address = URL.parse(location, address)?.href;
-    response = null;
-  }
-  if (!response?.ok || !address) {
-    await response?.body?.cancel().catch(() => {});
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    },
+  }).catch(() => null);
+  if (!result?.ok || !result.response.ok) {
+    if (result?.ok) await result.response.body?.cancel().catch(() => {});
     return { direct: false, playlist: named };
   }
+  const { response, resolvedUrl: address } = result;
   // A mislabelled playlist is found by its first bytes, as the relay does.
   const sniffed = await sniffPlaylist(response).catch(() => null);
   await sniffed?.response.body?.cancel().catch(() => {});

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { WebSocketServer } from "ws";
 import { AudioCodec, Identity, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 import { createSendspin } from "../src/server/sendspin";
-import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/audio/effects";
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import type { PlayerState } from "../src/shared/protocol";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
