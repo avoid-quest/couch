@@ -1,4 +1,3 @@
-// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 
 // Core asks Main to switch TV mode over the parent port. Main saves the choice,

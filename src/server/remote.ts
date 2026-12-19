@@ -1,4 +1,3 @@
-// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 import { isRemoteField, remoteFields, type RemoteTextField } from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";

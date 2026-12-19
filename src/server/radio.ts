@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { isSourceError, SourceRequestConfig, type SourceError } from "@avoid.quest/sources";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
 import { Effect, Predicate } from "effect";

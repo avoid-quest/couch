@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { connect, type Socket } from "node:net";

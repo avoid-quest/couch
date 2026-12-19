@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off globalFetch:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";

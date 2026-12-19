@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { boundedBytes } from "./iptv-feeds";
 import { publicFetch } from "./public-network";
 

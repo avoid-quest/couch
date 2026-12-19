@@ -1,4 +1,3 @@
-// @effect-diagnostics globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import type { PlayerState, RadioRetry } from "../shared/protocol";
 
 const delays = [1000, 2000, 4000];

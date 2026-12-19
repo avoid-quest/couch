@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 import { isInterfaceSize, type TvAppearance } from "../shared/appearance";
 import type { DeviceIdentity } from "../shared/devices";

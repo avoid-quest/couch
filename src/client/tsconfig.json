@@ -1,19 +1,4 @@
 {
   "extends": "../../tsconfig.json",
-  "compilerOptions": {
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        // Browser code: severities deep-merge with the root's; only these globals are allowed here.
-        "diagnosticSeverity": {
-          "globalDate": "off",
-          "globalConsole": "off",
-          "globalRandom": "off",
-          "globalTimers": "off",
-          "globalFetch": "off"
-        }
-      }
-    ]
-  },
   "include": [".", "../shared"]
 }

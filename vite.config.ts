@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Vite loads its config in Node.
 import { readFileSync, realpathSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";

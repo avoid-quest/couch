@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { catalogueTransport } from "./providers/http";
 import { withPageCache } from "./providers/source";
 import { runtime } from "./runtime";

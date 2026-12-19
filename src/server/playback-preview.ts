@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
 import type { PlaybackPreview } from "../shared/playback-preview";
 import { PNG } from "image-size/types/png";

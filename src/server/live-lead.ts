@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { liveStep, liveStepMs, risenNeed } from "../shared/live-need";
 
 type Wire = "opus" | "pcm";

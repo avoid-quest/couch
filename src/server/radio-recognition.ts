@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { spawn } from "node:child_process";
