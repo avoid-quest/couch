@@ -22,7 +22,7 @@ after(() => {
   Object.defineProperty(process, "arch", arch);
 });
 const { helper, startHelpers, updateHelper } = await import("../src/server/helpers");
-const { readHelperStatus } = await import("../src/server/helper-status");
+const { readStatus } = await import("../src/server/helper-status");
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
 
 const scenarios: Array<{
@@ -131,7 +131,7 @@ for (const scenario of scenarios)
     startHelpers(helpers);
     await helper("ffmpeg");
     assert.equal(
-      (await readHelperStatus(helpers)).selected.mpv,
+      (await readStatus(helpers)).selected.mpv,
       undefined,
       "startup does not require the optional native player",
     );

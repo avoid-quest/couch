@@ -190,14 +190,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     } else {
       media =
         (await resolveKitVideo(target, settings)) ??
-        (await (
-          await import("./other-sites")
-        ).resolveOtherSite(target, {
-          ...settings,
-          signal,
-          pageSignal: cancellation,
-          timeoutMs: options.timeoutMs,
-        }));
+        (await (await import("./other-sites")).resolveOtherSite(target, settings));
     }
     if (direct) media.metadata = { ...media.metadata, ...direct.metadata };
     signal?.throwIfAborted();

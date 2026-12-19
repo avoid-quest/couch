@@ -5,43 +5,29 @@ import { access, constants, mkdir, readdir, rename, rm, writeFile } from "node:f
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { unzipSync } from "fflate";
 import type { HelperUpdate } from "../shared/helper-updates";
-import {
-  activeHold,
-  pin,
-  pinned,
-  readHelperStatus,
-  readHold,
-  readStatus,
-  removeHold,
-  updateStatus,
-  writeJson,
-  type HelperHold,
-  type SelectedHelper,
-} from "./helper-status";
+import { readStatus, updateStatus, type SelectedHelper } from "./helper-status";
 
 // Core's media helpers. It uses the system's copy when it is recent enough.
 // Otherwise it downloads the official build into <data>/helpers/<name>/<version>,
-// checks its SHA-256 and that it runs. yt-dlp is kept at its latest release unless an
-// operator holds the previous copy (helpersCommand), and a helper that goes missing or
-// stops working is downloaded again. mpv is fetched only when a channel needs it
-// (#644 ticket 1); Linux has no official build, so it uses the system's.
-export type Helper = "yt-dlp" | "ffmpeg" | "mpv";
+// checks its SHA-256 and that it runs. A helper that goes missing or stops working is
+// downloaded again. mpv is fetched only when a channel needs it (#644 ticket 1); Linux
+// has no official build, so it uses the system's.
+export type Helper = "ffmpeg" | "mpv";
 type Release = { version: string; url: string; sha256: string };
 
 const names: Helper[] = ["ffmpeg"];
 const exe = process.platform === "win32" ? ".exe" : "";
-// Official builds per system: yt-dlp's own releases; for ffmpeg,
-// which publishes source only, Martin Riedl's builds on macOS and Linux and
-// BtbN's (linked from ffmpeg.org) on Windows.
+// Official builds per system: for ffmpeg, which publishes source only, Martin Riedl's
+// builds on macOS and Linux and BtbN's (linked from ffmpeg.org) on Windows; mpv's own releases.
 const assets = (
   {
-    "darwin-arm64": ["yt-dlp_macos.zip", "macos/arm64", "macos-14-arm"],
-    "darwin-x64": ["yt-dlp_macos.zip", "macos/amd64", "macos-15-intel"],
-    "linux-arm64": ["yt-dlp_linux_aarch64.zip", "linux/arm64", ""],
-    "linux-x64": ["yt-dlp_linux.zip", "linux/amd64", ""],
-    "win32-arm64": ["yt-dlp_win_arm64.zip", "winarm64", "aarch64-pc-windows-msvc"],
-    "win32-x64": ["yt-dlp_win.zip", "win64", "x86_64-pc-windows-msvc"],
-  } as Record<string, [string, string, string]>
+    "darwin-arm64": ["macos/arm64", "macos-14-arm"],
+    "darwin-x64": ["macos/amd64", "macos-15-intel"],
+    "linux-arm64": ["linux/arm64", ""],
+    "linux-x64": ["linux/amd64", ""],
+    "win32-arm64": ["winarm64", "aarch64-pc-windows-msvc"],
+    "win32-x64": ["win64", "x86_64-pc-windows-msvc"],
+  } as Record<string, [string, string]>
 )[`${process.platform}-${process.arch}`];
 
 async function get(url: string) {
@@ -79,8 +65,7 @@ async function github(
 
 async function latest(name: Helper): Promise<Release> {
   if (!assets) throw new Error(`Couch can't download ${name} for this system`);
-  const [ytDlp, ffmpeg, mpv] = assets;
-  if (name === "yt-dlp") return github("yt-dlp/yt-dlp", (asset) => asset === ytDlp);
+  const [ffmpeg, mpv] = assets;
   if (name === "mpv") {
     if (!mpv)
       throw new Error(
@@ -132,8 +117,7 @@ const tar = (file: string, directory: string) =>
     ),
   );
 
-function recentEnough(name: Helper, found: string, current?: string) {
-  if (name === "yt-dlp") return !current || found >= current;
+function recentEnough(name: Helper, found: string) {
   if (name === "mpv") return Number(/^mpv v?0\.(\d+)/.exec(found)?.[1] ?? 99) >= 35;
   return Number(/^ffmpeg version n?(\d+)\./.exec(found)?.[1]) >= 7;
 }
@@ -152,9 +136,9 @@ async function onPath(name: Helper) {
   return null;
 }
 
-// The executable is the one top-level file; yt-dlp keeps its libraries in _internal beside it.
-// mpv ships an app bundle on macOS and its DLLs beside mpv.exe on Windows.
-async function executable(directory: string, name?: Helper) {
+// The executable is the one top-level file. mpv ships an app bundle on macOS and its DLLs
+// beside mpv.exe on Windows.
+async function executable(directory: string, name: Helper) {
   if (name === "mpv") {
     const path = join(
       directory,
@@ -179,43 +163,14 @@ type Choice = Copy & {
   origin: SelectedHelper["origin"];
   sha256?: string;
   latest?: string;
-  held?: boolean;
   error?: string;
 };
 const newestFirst = (a: string, b: string) => b.localeCompare(a, "en", { numeric: true });
-
-// A yt-dlp copy being removed is first renamed to <version>.removing; see remove.
-const removing = ".removing";
-const unfinished = (entry: string) => entry.endsWith(".partial") || entry.endsWith(removing);
-
-// Whether `--helpers previous` is checking this yt-dlp version, or an operator holds it. The
-// command writes its hold before removing its pin, so reading pins first can't miss both.
-async function wanted(version: string) {
-  return (await pinned(root)).has(version) || activeHold(await readHold(root))?.version === version;
-}
+const unfinished = (entry: string) => entry.endsWith(".partial");
 
 async function remove(name: Helper, entry: string) {
   const directory = join(root, name, entry);
   if ([...inUse.keys()].some((path) => path.startsWith(directory + sep))) return false;
-  // `--helpers previous` pins a copy before its last look at it, so a yt-dlp copy is first set
-  // aside and put back if it is held or pinned by then. If Core stops in between, installed puts it back.
-  if (name === "yt-dlp" && !unfinished(entry)) {
-    const aside = directory + removing;
-    await rm(aside, { recursive: true, force: true }).catch(() => {});
-    if (
-      !(await rename(directory, aside).then(
-        () => true,
-        () => false,
-      ))
-    )
-      return !existsSync(directory);
-    if (await wanted(entry)) {
-      await rename(aside, directory).catch(() => {});
-      return false;
-    }
-    await rm(aside, { recursive: true, force: true }).catch(() => {});
-    return true;
-  }
   await rm(directory, { recursive: true, force: true }).catch(() => {});
   return true;
 }
@@ -224,13 +179,6 @@ async function remove(name: Helper, entry: string) {
 async function installed(name: Helper) {
   if (!root) return [];
   const directory = join(root, name);
-  const entries: string[] = await readdir(directory).catch(() => []);
-  // A verified copy Core was removing when it stopped goes back if it is held or being checked.
-  for (const entry of entries.filter((entry) => entry.endsWith(removing))) {
-    const version = entry.slice(0, -removing.length);
-    if (!entries.includes(version) && (await wanted(version)))
-      await rename(join(directory, entry), join(directory, version)).catch(() => {});
-  }
   const copies: Copy[] = [];
   for (const entry of (await readdir(directory).catch(() => [])).sort(newestFirst)) {
     const path = !unfinished(entry) && (await executable(join(directory, entry), name));
@@ -240,10 +188,8 @@ async function installed(name: Helper) {
   return copies;
 }
 
-async function verify(name: Helper, release: Release, path: string) {
-  const found = await version(name, path);
-  if (!found || (name === "yt-dlp" && found !== release.version))
-    throw new Error(`the downloaded ${name} doesn't run`);
+async function verify(name: Helper, path: string) {
+  if (!(await version(name, path))) throw new Error(`the downloaded ${name} doesn't run`);
   if (
     process.platform === "darwin" &&
     name === "ffmpeg" &&
@@ -284,7 +230,7 @@ async function install(name: Helper, release: Release) {
   }
   const path = await executable(partial, name);
   if (!path) throw new Error(`the ${name} download has no program`);
-  await verify(name, release, path);
+  await verify(name, path);
   if ([...inUse.keys()].some((path) => path.startsWith(target + sep)))
     throw new Error(
       `${name} ${release.version} is still in use. Try again after playback finishes.`,
@@ -299,27 +245,13 @@ async function install(name: Helper, release: Release) {
   };
 }
 
-// Records what was selected and removes the other copies, except yt-dlp's previous one: the
-// newest that played media, else the newest, which `--helpers previous` can choose.
+// Records what was selected and removes the other copies.
 async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
   // Before startHelpers (tests, one-off tools) there's no helper directory to record in or clean.
   if (!root) return choice;
-  // Copies in use now stay through this check: a run ending meanwhile may record that its copy
-  // worked only after the read below, while one that ended before has recorded it (helperWorked).
-  const busy = new Set(inUse.keys());
-  const { managed } = await readStatus(root);
-  const others = copies?.filter((copy) => copy.path !== choice.path) ?? [];
-  // A managed copy of the version PATH provides is no earlier copy `--helpers previous` could hold.
-  const earlier = others.filter((copy) => copy.version !== choice.version);
-  const previous =
-    name === "yt-dlp"
-      ? (earlier.find((copy) => Object.keys(managed[name]?.[copy.version]?.worked ?? {}).length) ??
-        earlier[0])
-      : undefined;
   const kept = new Set(choice.origin === "managed" ? [choice.version] : []);
-  for (const copy of others)
-    if (copy === previous || busy.has(copy.path) || !(await remove(name, copy.version)))
-      kept.add(copy.version);
+  for (const copy of copies ?? [])
+    if (copy.path !== choice.path && !(await remove(name, copy.version))) kept.add(copy.version);
   const now = new Date().toISOString();
   await updateStatus(root, (status) => {
     const copiesOf = (status.managed[name] ??= {});
@@ -327,7 +259,7 @@ async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
       for (const version of Object.keys(copiesOf)) if (!kept.has(version)) delete copiesOf[version];
     const copy =
       choice.origin === "managed"
-        ? (copiesOf[choice.version] ??= { sha256: null, installedAt: null, worked: {} })
+        ? (copiesOf[choice.version] ??= { sha256: null, installedAt: null })
         : null;
     if (copy && choice.sha256) Object.assign(copy, { sha256: choice.sha256, installedAt: now });
     status.selected[name] = {
@@ -337,52 +269,18 @@ async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
       sha256: copy?.sha256 ?? null,
       verifiedAt: now,
       latest: choice.latest ?? null,
-      held: !!choice.held,
     };
   });
   return choice;
 }
 
-// The yt-dlp hold the last check saw, so a run notices a new or ended one.
-let holdSeen: string | null = null;
-
 async function check(name: Helper, update = false): Promise<Choice> {
   let copies: Copy[] | null = null;
   const managed = async () => (copies ??= await installed(name));
-  if (name === "yt-dlp") {
-    const hold = activeHold(await readHold(root));
-    holdSeen = hold?.version ?? null;
-    // An operator's hold keeps that copy, without a release check, until it ends.
-    const held = hold && (await managed()).find((copy) => copy.version === hold.version);
-    if (held) return select(name, { ...held, origin: "managed", held: true }, copies);
-    if (hold)
-      console.error(
-        `Couch helpers: yt-dlp ${hold.version}, chosen until ${hold.until}, is no longer installed; using the latest`,
-      );
-  }
   const system = await onPath(name);
   const systemVersion = system && (await version(name, system));
-  // Only yt-dlp is kept current, so only its latest release matters up front.
-  let error: string | undefined;
-  const release = () =>
-    latest(name).catch((failure: Error) => {
-      error = failure.message;
-      return null;
-    });
-  let current = name === "yt-dlp" ? await release() : null;
-  // A failed release check must not prefer an older PATH copy over the cached one.
-  const offlineCopy = name === "yt-dlp" && !current ? (await managed())[0] : undefined;
-  if (
-    system &&
-    systemVersion &&
-    recentEnough(name, systemVersion, current?.version ?? offlineCopy?.version)
-  )
-    // Couch's own yt-dlp copies stay bounded, with their previous one, while PATH's is used.
-    return select(
-      name,
-      { origin: "system", path: system, version: systemVersion, latest: current?.version, error },
-      name === "yt-dlp" ? await managed() : copies,
-    );
+  if (system && systemVersion && recentEnough(name, systemVersion))
+    return select(name, { origin: "system", path: system, version: systemVersion }, copies);
   const copy = (await managed())[0];
   // Ask macOS for its product version, not Darwin's differently numbered kernel.
   // The official Intel mpv requires 15; older Macs can keep a compatible local copy.
@@ -403,7 +301,13 @@ async function check(name: Helper, update = false): Promise<Choice> {
   }
   // Manual checks also refresh managed builds. Compatible PATH copies stay with their
   // package manager, and startup/daily checks retain their compatibility-only policy.
-  if (update && name !== "yt-dlp") current = await release();
+  let error: string | undefined;
+  const current = update
+    ? await latest(name).catch((failure: Error) => {
+        error = failure.message;
+        return null;
+      })
+    : null;
   if (copy && (!current || newestFirst(copy.version, current.version) <= 0))
     return select(name, { ...copy, origin: "managed", latest: current?.version, error }, copies);
   try {
@@ -425,7 +329,7 @@ async function check(name: Helper, update = false): Promise<Choice> {
       `Couch helpers: couldn't download ${name}: ${(error as Error).message}${fallback ? `; using ${fallback.path}` : ""}`,
     );
     if (fallback) return select(name, fallback, copies);
-    if (update || (name === "mpv" && !assets?.[2])) throw error;
+    if (update || (name === "mpv" && !assets?.[1])) throw error;
     throw new Error(
       `Couch couldn't download ${name}. Check the internet connection and try again.`,
     );
@@ -468,9 +372,7 @@ export async function helpersToUpdate(directory: string): Promise<Helper[]> {
     needed ||
     (await onPath("mpv")) ||
     (await readdir(join(directory, "mpv")).catch(() => [])).some((entry) => !unfinished(entry));
-  const used = root && resolve(root) === resolve(directory) && chosen.has("yt-dlp");
-  const optional: Helper[] = used || selected["yt-dlp"] ? ["yt-dlp"] : [];
-  return [...optional, ...names, ...(mpv ? ["mpv" as const] : [])];
+  return [...names, ...(mpv ? ["mpv" as const] : [])];
 }
 
 export async function updateHelper(directory: string, name: Helper): Promise<HelperUpdate> {
@@ -499,21 +401,21 @@ export async function updateHelper(directory: string, name: Helper): Promise<Hel
     error,
     status: error
       ? "error"
-      : choice?.held
-        ? "held"
-        : name !== "yt-dlp" && (choice?.origin === "system" || choice?.origin === "bundled")
-          ? name === "mpv"
-            ? "system"
-            : "compatible"
-          : choice?.version !== before
-            ? "updated"
-            : "current",
+      : choice?.origin === "system" || choice?.origin === "bundled"
+        ? name === "mpv"
+          ? "system"
+          : "compatible"
+        : choice?.version !== before
+          ? "updated"
+          : "current",
   };
 }
 
-// Only optional sites need yt-dlp. Start checking for updates after its first use.
 export function startHelpers(directory: string) {
   root = directory;
+  // What Couch kept for yt-dlp, which it no longer uses.
+  for (const entry of ["yt-dlp", "hold.json", "pins"])
+    void rm(join(directory, entry), { recursive: true, force: true }).catch(() => {});
   // Martin Riedl's ffmpeg links a static OpenSSL that doesn't know where the system keeps its
   // certificates, so every https read failed ("certificate verify failed"). Point it there.
   const certificates = ["/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"].find((file) =>
@@ -522,22 +424,14 @@ export function startHelpers(directory: string) {
   if (certificates) process.env.SSL_CERT_FILE ??= certificates;
   const all = () => {
     for (const name of names) void checkHelper(name);
-    if (chosen.has("yt-dlp")) void checkHelper("yt-dlp");
   };
   all();
   setInterval(all, 24 * 60 * 60 * 1000).unref();
 }
 
 // The helper's path, repaired first if it has gone missing since the last check. Its copy
-// stays on disk until release(). yt-dlp is checked again when its hold starts or ends.
+// stays on disk until release().
 export async function useHelper(name: Helper) {
-  if (name === "yt-dlp") {
-    const hold = activeHold(await readHold(root))?.version ?? null;
-    if (hold !== holdSeen) {
-      holdSeen = hold;
-      void checkHelper(name);
-    }
-  }
   const use = (path: string) => {
     let released = false;
     inUse.set(path, (inUse.get(path) ?? 0) + 1);
@@ -568,108 +462,4 @@ export async function helper(name: Helper): Promise<string> {
   const { path, release } = await useHelper(name);
   release();
   return path;
-}
-
-const recorded = new Map<string, number>();
-
-// Evidence that a managed copy resolved playable media for a provider, recorded at most hourly;
-// it is written when this returns. System copies belong to their package manager, so Couch keeps
-// no evidence for them.
-export async function helperWorked(name: Helper, path: string, provider: string) {
-  const directory = join(root, name);
-  if (!path.startsWith(directory + sep)) return;
-  const key = `${path}\n${provider}`;
-  if (Date.now() - (recorded.get(key) ?? 0) < 60 * 60 * 1000) return;
-  recorded.set(key, Date.now());
-  const version = path.slice(directory.length + 1).split(sep)[0]!;
-  await updateStatus(root, (status) => {
-    const copy = status.managed[name]?.[version];
-    if (copy) copy.worked[provider] = new Date().toISOString();
-  });
-}
-
-// `core.mjs --helpers status | previous [days] | latest` with Core's COUCH_DATA_DIR. After a yt-dlp
-// update breaks a website, `previous` holds the earlier copy Couch kept for 1–30 days (7 by default),
-// across restarts and daily checks; `latest` ends the hold. Running Core applies either before its next yt-dlp run.
-// Commands aren't serialized: the last write to hold.json is what Core uses. Each reports its own
-// change as it last saw it, failing if it already sees another command's; one that overlaps after
-// that look can still replace it, which only `--helpers status`, read afterwards, shows.
-const overlapping =
-  "A --helpers command run at the same time can replace this; --helpers status shows the current hold.";
-
-export async function helpersCommand(directory: string, [command, days = "7"]: string[]) {
-  if (command === "status") return JSON.stringify(await readHelperStatus(directory), null, 2);
-  if (command === "latest") {
-    await removeHold(directory);
-    const since = await readHold(directory);
-    if (since)
-      throw new Error(
-        `Couch removed the hold, but a --helpers previous run at the same time has held yt-dlp ${since.version} since. --helpers status shows the current hold.`,
-      );
-    return `Couch returns to the latest yt-dlp from its next run. ${overlapping}`;
-  }
-  if (command !== "previous" || !/^([1-9]|[12]\d|30)$/.test(days))
-    throw new Error("Usage: --helpers status | previous [days: 1-30, default 7] | latest");
-  // Checking that the copy runs executes it: never as root on another account's files.
-  if (process.getuid?.() === 0)
-    throw new Error("Run this as the account Couch runs as, not as root.");
-  const { selected, managed } = await readStatus(directory);
-  const current = selected["yt-dlp"];
-  if (!current) throw new Error("Couch hasn't selected a yt-dlp yet.");
-  const worked = (version: string) =>
-    Object.keys(managed["yt-dlp"]?.[version]?.worked ?? {}).length > 0;
-  // A hold in force is renewed with its copy while that runs, whether or not Core has applied it yet,
-  // even if overlapping commands left it newer than what Core last selected. The other candidates
-  // follow: those that have worked first, then the newest.
-  const held = activeHold(await readHold(directory))?.version;
-  const earlier = (await readdir(join(directory, "yt-dlp")).catch(() => []))
-    .filter(
-      (entry) =>
-        !unfinished(entry) &&
-        (entry === held ||
-          newestFirst(entry, current.version) > 0 ||
-          (current.held && entry === current.version)),
-    )
-    .sort(
-      (a, b) =>
-        Number(b === held) - Number(a === held) ||
-        Number(worked(b)) - Number(worked(a)) ||
-        newestFirst(a, b),
-    );
-  for (const entry of earlier) {
-    const path = await executable(join(directory, "yt-dlp", entry));
-    if (!path) continue;
-    // Pinned from before this last look at the copy until its hold is written, so a running
-    // Core keeps it (remove) and the hold this reports names a copy that is still there.
-    // Nothing is written unless the copy passes, so a failure never undoes another command.
-    const unpin = await pin(directory, entry);
-    let hold: HelperHold;
-    try {
-      if (
-        (await version("yt-dlp", path)) !== entry ||
-        !(await access(path, constants.X_OK).then(
-          () => true,
-          () => false,
-        ))
-      )
-        continue;
-      const since = new Date();
-      hold = {
-        schema: 1,
-        helper: "yt-dlp",
-        version: entry,
-        since: since.toISOString(),
-        until: new Date(since.getTime() + Number(days) * 24 * 60 * 60 * 1000).toISOString(),
-      };
-      await writeJson(join(directory, "hold.json"), hold);
-    } finally {
-      await unpin();
-    }
-    if (JSON.stringify(await readHold(directory)) !== JSON.stringify(hold))
-      throw new Error(
-        `Couch held yt-dlp ${entry}, but a --helpers command run at the same time has changed the hold since. --helpers status shows the current hold.`,
-      );
-    return `Couch uses yt-dlp ${entry}${worked(entry) ? ", which worked before," : ""} from its next run until ${hold.until}, then the latest again. Return sooner with --helpers latest. ${overlapping}`;
-  }
-  throw new Error(`Couch keeps no earlier yt-dlp than ${current.version} that runs.`);
 }

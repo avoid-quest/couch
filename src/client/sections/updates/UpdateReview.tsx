@@ -29,7 +29,6 @@ const helperStatuses: Record<HelperUpdates["items"][number]["status"], string> =
   updated: "Updated",
   current: "Up to date",
   compatible: "Compatible",
-  held: "Kept for compatibility",
   system: "Managed by the system",
   error: "Update failed",
 };
@@ -57,7 +56,7 @@ function MediaTools() {
       description={helpers?.items
         .map((item) => {
           const version = mediaToolVersion(item);
-          return `${item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${["held", "system"].includes(item.status) ? ` (${helperStatuses[item.status].toLowerCase()})` : ""}`;
+          return `${item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${item.status === "system" ? ` (${helperStatuses.system.toLowerCase()})` : ""}`;
         })
         .join(", ")}
     >
@@ -71,13 +70,11 @@ function MediaTools() {
         {problem ||
           (checking
             ? "Checking…"
-            : helpers?.items.some((item) => item.status === "held")
-              ? "Kept for compatibility"
-              : helpers?.status === "done"
-                ? "Up to date"
-                : helpers?.items.length
-                  ? "Compatible"
-                  : "Not checked yet")}
+            : helpers?.status === "done"
+              ? "Up to date"
+              : helpers?.items.length
+                ? "Compatible"
+                : "Not checked yet")}
       </span>
     </SettingsRow>
   );

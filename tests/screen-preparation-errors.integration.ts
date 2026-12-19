@@ -1,37 +1,14 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { helper, startHelpers } from "../src/server/helpers";
 import { liveFixture, until } from "./live-input.fixture";
-import { executableName } from "./executable.fixture";
+import { youtubeFixture } from "./youtube.fixture";
 import type { ServerMessage } from "../src/shared/protocol";
 
 async function fixture(t: TestContext) {
-  const f = await liveFixture({ extraDevices: 1 }),
-    directory = dirname(f.executable);
-  const failure = join(directory, "fail-picture"),
-    runs = join(directory, "picture-runs.jsonl");
-
-  writeFileSync(
-    join(directory, executableName("yt-dlp")),
-    `#!${process.execPath}
-const fs = require('node:fs');
-if (process.argv.includes('--version')) { console.log('2026.10.21'); process.exit(0); }
-const format = process.argv[process.argv.indexOf('--format') + 1] || '';
-const picture = format.replace(/^\\(/, '').startsWith('bv[');
-const fail = picture && fs.existsSync(${JSON.stringify(failure)});
-fs.appendFileSync(${JSON.stringify(runs)}, JSON.stringify({picture}) + '\\n');
-if (fail) { console.error('Fixture screen preparation unavailable'); process.exit(1); }
-const video = {url:'https://media.invalid/picture.mp4',vcodec:'avc1.640028',acodec:'none',protocol:'https'};
-const audio = {url:'https://media.invalid/sound.m4a',vcodec:'none',acodec:'mp4a.40.2',protocol:'https'};
-const sound = format.replace(/^\\(/, '').startsWith('ba[');
-console.log(JSON.stringify({id:'fixture',title:'Programme',duration:60,formats:[video,audio],requested_formats:picture?[video]:sound?[audio]:[video,audio]}));
-`,
-    { mode: 0o755 },
-  );
-  startHelpers(join(directory, "helpers"));
-  await Promise.all([helper("yt-dlp"), helper("ffmpeg")]);
+  // Only YouTube's HTTP transport is a fixture. The receiver plays H.264, so the VP9 screen
+  // gets its own picture-only preparation.
+  const youtube = youtubeFixture(t, "Programme", 60, { separate: true });
+  const f = await liveFixture({ extraDevices: 1 });
   t.after(async () => {
     assert.deepEqual(
       await f.close(),
@@ -46,7 +23,7 @@ console.log(JSON.stringify({id:'fixture',title:'Programme',duration:60,formats:[
       await f.receiver.command({
         type: "enqueueWeb",
         entryId: "programme",
-        url: "https://media.invalid/watch?v=abcdefghijk",
+        url: "https://www.youtube.com/watch?v=abcdefghijk",
         playNow: true,
       })
     ).ok,
@@ -67,16 +44,9 @@ console.log(JSON.stringify({id:'fixture',title:'Programme',duration:60,formats:[
     ...f,
     screen,
     other,
-    pictures: () =>
-      existsSync(runs)
-        ? readFileSync(runs, "utf8")
-            .split("\n")
-            .filter(Boolean)
-            .map((line) => JSON.parse(line) as { picture: boolean })
-            .filter((run) => run.picture)
-        : [],
-    fail: () => writeFileSync(failure, ""),
-    recover: () => rmSync(failure, { force: true }),
+    pictures: youtube.pictures,
+    fail: () => youtube.refusePicture(true),
+    recover: () => youtube.refusePicture(false),
   };
 }
 
@@ -99,7 +69,7 @@ test(
     );
     assert.equal(
       f.receiver.state.outputs!.find((output) => output.deviceId === f.screen.id)!.error,
-      "Couldn't open this page. It may be unsupported.",
+      "YouTube offers no compatible media format.",
       "retain the resolver's public error rather than exposing raw extractor diagnostics",
     );
     assert.equal(f.receiver.state.player.error, null);

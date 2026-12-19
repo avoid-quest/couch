@@ -2,67 +2,22 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import cp from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 import { helper, startHelpers } from "../src/server/helpers";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
-import { executableName, nodeExecutables } from "./executable.fixture";
+import { youtubeFixture } from "./youtube.fixture";
 
-// Replace only the external extractor, retaining Hub, resolver selection, source
-// preparation, protected relay, Session and the actual scheduled worker.
+// Replace only YouTube's HTTP transport (youtube.fixture.ts), retaining Hub, resolver selection,
+// source preparation, protected relay, Session and the actual scheduled worker. The receiver
+// plays VP9, so YouTube offers it a picture-only and a sound-only stream.
 async function webFixture(t: TestContext) {
-  const directory = mkdtempSync(join(tmpdir(), "couch-routing-extractor-"));
-  const executables = nodeExecutables(directory);
-  const previousPath = process.env.PATH,
-    spawn = cp.spawn;
-  for (const [name, version] of [["yt-dlp", "2026.10.21"]]) {
-    writeFileSync(
-      join(directory, executableName(name!)),
-      `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
-      { mode: 0o755 },
-    );
-  }
-  const selections: string[] = [];
-  t.mock.method(cp, "spawn", (file: string, args: string[], options: cp.SpawnOptions) => {
-    if (!args.includes("--dump-single-json")) return spawn(file, args, options);
-    const selection = args[args.indexOf("--format") + 1]!;
-    selections.push(selection);
-    const video = {
-      url: "https://media.invalid/video-only.mp4",
-      vcodec: "avc1.640028",
-      acodec: "none",
-      protocol: "https",
-    };
-    const audio = {
-      url: "https://media.invalid/audio.m4a",
-      vcodec: "none",
-      acodec: "mp4a.40.2",
-      protocol: "https",
-    };
-    const requested = selection.replace(/^\(/, "");
-    const selected = requested.startsWith("ba[")
-      ? [audio]
-      : requested.startsWith("bv[")
-        ? [video]
-        : [video, audio];
-    const info = {
-      id: "fixture",
-      title: "Separate tracks",
-      duration: 60,
-      live_status: "was_live",
-      formats: [video, audio],
-      requested_formats: selected,
-    };
-    const output = `process.stdout.write(${JSON.stringify(JSON.stringify(info))});`;
-    return spawn(process.execPath, ["-e", output], options);
-  });
-  syncBuiltinESMExports();
-  process.env.PATH = `${directory}${delimiter}${previousPath ?? ""}`;
-  const f = await liveFixture();
+  const directory = mkdtempSync(join(tmpdir(), "couch-routing-web-"));
+  const youtube = youtubeFixture(t, "Separate tracks", 60, { separate: true });
+  const f = await liveFixture({ receiverQuery: "&vp9=1" });
   // This ordinary-media decoder fixture reports a finite, seekable duration.
   // liveFixture's default decoder deliberately has no duration for captures.
   const decodeLog = join(directory, "decodes.jsonl");
@@ -79,10 +34,10 @@ process.stdin.resume();
     { mode: 0o755 },
   );
   startHelpers(join(directory, "helpers"));
-  await Promise.all([helper("ffmpeg"), helper("yt-dlp")]);
+  await helper("ffmpeg");
   return {
     ...f,
-    selections,
+    youtube,
     decodes: () =>
       existsSync(decodeLog)
         ? readFileSync(decodeLog, "utf8")
@@ -92,20 +47,11 @@ process.stdin.resume();
         : [],
     close: async () => {
       const forcedPlayback = await f.close();
-      t.mock.restoreAll();
-      syncBuiltinESMExports();
-      const forcedExtractor = await executables.close();
-      process.env.PATH = previousPath;
       rmSync(directory, { recursive: true, force: true });
       assert.deepEqual(
         forcedPlayback,
         { children: [], workers: [] },
         "playback children and workers must stop before forced cleanup",
-      );
-      assert.deepEqual(
-        forcedExtractor,
-        { children: [], workers: [] },
-        "extractor fixture children must stop before forced cleanup",
       );
     },
   };
@@ -121,13 +67,13 @@ test("a broadcast saved while live seeks on two speakers after it becomes a reco
       {
         id: "broadcast",
         title: "Broadcast",
-        source: "web:https://media.invalid/watch?v=fixture",
+        source: "web:https://www.youtube.com/watch?v=abcdefghijk",
         endless: true,
       },
     ]);
     store.close();
     await f.restart();
-    const receiver = await f.connect(1, "&video=1&audio=1");
+    const receiver = await f.connect(1, "&video=1&audio=1&vp9=1");
     const other = await f.connect(2, "&audio=1");
     const play = await receiver.command({ type: "play", entryId: "broadcast" });
     assert.ok(play.ok, play.error);
@@ -326,7 +272,7 @@ test(
         entry: {
           id: "programme",
           title: "Separate tracks",
-          source: "web:https://media.invalid/watch?v=fixture",
+          source: "web:https://www.youtube.com/watch?v=abcdefghijk",
         },
         playNow: true,
       });
@@ -345,12 +291,14 @@ test(
         f.receiver.state.outputs?.some((output) => output.sound),
         false,
       );
-      const resolutions = f.selections.length;
+      const resolutions = f.youtube.runs.length,
+        sounds = f.youtube.sounds().length;
       await f.speaker(2);
       const joined = await f.receiver.command({ type: "output", deviceId: other.id, level: 80 });
       assert.equal(joined.ok, true, joined.error ?? "");
-      await until(() => f.selections.length > resolutions);
-      assert.match(f.selections.at(-1)!, /bv\*/);
+      await until(() => f.youtube.runs.length > resolutions);
+      // The new resolution asked for the sound the picture-only one left out.
+      await until(() => f.youtube.sounds().length > sounds);
       await until(() => f.heard(2) > 0);
       assert.equal(f.receiver.state.player.playbackId, playbackId);
       assert.ok(f.receiver.state.player.position >= 13);
@@ -389,7 +337,7 @@ for (const restored of ["sound", "picture"] as const)
           entry: {
             id: "programme",
             title: "Separate tracks",
-            source: "web:https://media.invalid/watch?v=fixture",
+            source: "web:https://www.youtube.com/watch?v=abcdefghijk",
           },
           playNow: true,
         });
@@ -403,8 +351,8 @@ for (const restored of ["sound", "picture"] as const)
         assert.equal(
           upstream(loaded.source),
           restored === "sound"
-            ? "https://media.invalid/video-only.mp4"
-            : "https://media.invalid/audio.m4a",
+            ? "https://cdn.googlevideo.com/video-only.mp4"
+            : "https://cdn.googlevideo.com/audio.m4a",
         );
         assert.equal(loaded.audioSource, undefined);
         f.receiver.report({
@@ -440,7 +388,7 @@ for (const restored of ["sound", "picture"] as const)
           entry: { id: "next", title: "Next", source: `${f.hub.origin}/api/health` },
         });
         const queue = f.receiver.state.queue.map((entry) => entry.id),
-          resolutions = f.selections.length;
+          resolutions = f.youtube.runs.length;
         const result = await f.receiver.command({
           type: "output",
           deviceId: f.receiver.id,
@@ -449,12 +397,12 @@ for (const restored of ["sound", "picture"] as const)
         assert.equal(result.ok, true, result.error ?? "");
         const fresh = f.receiver.load()!;
         assert.equal(
-          f.selections.length,
+          f.youtube.runs.length,
           resolutions + 1,
           "a resolver cannot restore a channel it was never asked for",
         );
-        assert.equal(upstream(fresh.source), "https://media.invalid/video-only.mp4");
-        assert.equal(upstream(fresh.audioSource!), "https://media.invalid/audio.m4a");
+        assert.equal(upstream(fresh.source), "https://cdn.googlevideo.com/video-only.mp4");
+        assert.equal(upstream(fresh.audioSource!), "https://cdn.googlevideo.com/audio.m4a");
         assert.deepEqual(fresh.output, { picture: true, sound: true });
         assert.equal(fresh.playbackId, loaded.playbackId);
         assert.equal(fresh.startPosition, 13);

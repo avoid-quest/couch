@@ -1,8 +1,8 @@
 export type HelperUpdate = {
-  name: "yt-dlp" | "ffmpeg" | "mpv";
+  name: "ffmpeg" | "mpv";
   version: string | null;
   origin: "system" | "managed" | "bundled" | null;
-  status: "checking" | "updated" | "current" | "compatible" | "held" | "system" | "error";
+  status: "checking" | "updated" | "current" | "compatible" | "system" | "error";
   error: string | null;
 };
 
