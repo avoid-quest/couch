@@ -52,9 +52,10 @@ export function CouchPlayer({ children, ...props }: Props & { children: ReactNod
 }
 
 /**
- * `useMediaAttach()` is Video.js's internal hook (`@internal` in `@videojs/react` 10.4.0): no public API attaches a
- * media that isn't one of its packaged components. This is the only place Couch uses it; check it at every Video.js
- * upgrade, which is why `@videojs/react` is pinned to an exact version.
+ * `useMediaAttach()` is Video.js's internal hook (still `@internal` in `@videojs/react` 10.10.0): no public API
+ * attaches a media that isn't one of its packaged components (`useAttachMedia` and `useMediaInstance` attach an element
+ * to an adapter or instantiate a media class, and are `@internal` too). This is the only place Couch uses it; check it
+ * at every Video.js upgrade, which is why `@videojs/react` is pinned to an exact version.
  */
 function AttachCouchMedia({ state, run }: Props) {
   const attach = useMediaAttach();
@@ -67,7 +68,7 @@ function AttachCouchMedia({ state, run }: Props) {
   // Live shows no timeline or Play button (PlaybackTransport), so nothing reads Video.js's state there. Attached, its
   // time feature reads the time every animation frame while it plays: a frame each, on the thread Live is heard from.
   const attachTransport = !!state && !livePlayback(state);
-  useLayoutEffect(() => media.update(source, run));
+  useLayoutEffect(() => media.sync(source, run));
   useLayoutEffect(() => {
     if (!attachTransport) return;
     attach?.(media);

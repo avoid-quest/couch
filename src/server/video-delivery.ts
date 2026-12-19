@@ -8,7 +8,7 @@ import {
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError } from "./media-errors";
-import { dedupeSubtitleTitles } from "./kit-video-media";
+import { dedupeSubtitleTitles } from "@avoid.quest/media/hls";
 import {
   MAX_HLS_MANIFEST_BYTES,
   PLAYLIST_TOO_LARGE,

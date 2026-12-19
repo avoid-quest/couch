@@ -1,3 +1,4 @@
+import { preferLiveVideoCodec as preferCodec } from "@avoid.quest/media/video";
 import type { LiveVideoFrameRate, LiveVideoQuality } from "../../shared/live-input";
 
 const pictureSize = (track: MediaStreamTrack, quality: LiveVideoQuality) => {
@@ -43,25 +44,29 @@ export async function preferLiveVideoCodec(
   frameRate: LiveVideoFrameRate,
 ) {
   if (!transceiver.setCodecPreferences || !navigator.mediaCapabilities?.encodingInfo) return;
-  const codecs = RTCRtpSender.getCapabilities("video")?.codecs ?? [];
   const size = pictureSize(transceiver.sender.track!, quality);
-  for (const codec of codecs.filter((codec) => codec.mimeType.toLowerCase() === "video/h264")) {
-    try {
+  // Unsupported queries keep the browser's codec order (the kit counts a rejection as not accepted).
+  let accepted = false;
+  const codecs = await preferCodec(RTCRtpSender.getCapabilities("video")?.codecs ?? [], {
+    accept: async (_codec, contentType) => {
       const info = await navigator.mediaCapabilities.encodingInfo({
         type: "webrtc",
         video: {
-          contentType: `${codec.mimeType}${codec.sdpFmtpLine ? `;${codec.sdpFmtpLine}` : ""}`,
+          contentType,
           ...size,
           bitrate: transceiver.sender.getParameters().encodings[0]?.maxBitrate ?? 8_000_000,
           framerate: frameRate,
         },
       });
-      if (info.supported && info.smooth && info.powerEfficient) {
-        transceiver.setCodecPreferences([codec, ...codecs.filter((other) => other !== codec)]);
-        return;
-      }
+      accepted = info.supported && info.smooth && info.powerEfficient;
+      return accepted;
+    },
+  });
+  if (accepted) {
+    try {
+      transceiver.setCodecPreferences(codecs);
     } catch {
-      /* Unsupported queries keep the browser's codec order. */
+      // Some browsers reject a probed codec order; retain browser defaults.
     }
   }
 }

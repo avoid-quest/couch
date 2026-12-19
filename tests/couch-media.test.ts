@@ -38,7 +38,7 @@ function harness(initial = source()) {
       ...patch,
       clock: { ...current.clock, position, at: Date.now() },
     };
-    media.update(current, run);
+    media.sync(current, run);
   };
   const reply = async (index: number, accepted = true) => {
     replies[index]!(accepted);

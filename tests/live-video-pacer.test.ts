@@ -37,7 +37,8 @@ test("the pacer presents a lone first frame at the next display tick and release
     cancelAnimationFrame() {},
     postMessage() {},
   };
-  runInNewContext(code, { self: scope });
+  // A worker has the stream classes; the kit checks what it is handed against them.
+  runInNewContext(code, { self: scope, ReadableStream, WritableStream });
   const running = scope.onmessage({ data: { readable: input, writable: output } });
   await new Promise<void>((resolve) => setImmediate(resolve));
   expect(writes).toEqual([]);

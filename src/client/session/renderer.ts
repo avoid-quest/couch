@@ -1,11 +1,12 @@
 import { createCompressor, type CompressorSettings } from "@avoid.quest/media/effects";
 import { canRouteThroughWebAudio, isHlsUrl } from "@avoid.quest/media/playback";
+import { bufferedEnd, playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import type Hls from "hls.js";
 import type Mpegts from "mpegts.js";
 import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";
 import { soundClock } from "./sendspin";
 import { localDeviceName } from "./device-id";
-import { bufferedEnd, setBuffered, setLocalMedia } from "./buffered";
+import { setBuffered, setLocalMedia } from "./buffered";
 import { setPictureMapping } from "./picture-mapping";
 import { reportBehind } from "./behind";
 
@@ -61,9 +62,7 @@ let reported = "";
 const blockedListeners = new Set<(blocked: boolean) => void>();
 
 // Chromium plays YouTube's VP9 (#644 ticket 1); other engines get H.264.
-export const playsVp9 =
-  /Chrome\//.test(navigator.userAgent) &&
-  video.canPlayType('video/webm; codecs="vp9"') === "probably";
+export const playsVp9 = probeVp9((type) => video.canPlayType(type));
 
 const split = () => audio.hasAttribute("src");
 // A station, or a stream with no end (hls.js reports a live window as endless, liveDurationInfinity).

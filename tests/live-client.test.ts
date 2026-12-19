@@ -245,8 +245,8 @@ test("receiver pacing cancels pending setup on Stop and falls back to the origin
     constructor() { generated.push(this); }
     stop() { this.readyState = "ended"; }
   };
-  globalThis.Worker = class {
-    constructor() { workers.push(this); }
+  globalThis.Worker = class extends EventTarget {
+    constructor() { super(); workers.push(this); }
     postMessage(message) { this.last = message; }
     terminate() { this.terminated = true; }
   };
@@ -260,9 +260,9 @@ test("receiver pacing cancels pending setup on Stop and falls back to the origin
   assert.equal(attachments[0].stream.getTracks().length, 0, "a late setup cannot attach to a retired playback");
   const next = track("video"), copy = track("video"); next.clone = () => copy;
   session.play(direct({ livePeerId: "next" })); peers[1].ontrack({ track: next });
-  workers[1].onmessage({ data: { ready: true } }); await flush();
+  workers[1].dispatchEvent(new MessageEvent("message", { data: { ready: true } })); await flush();
   assert.deepEqual(attachments[1].stream.getTracks(), [generated[1]]);
-  workers[1].onerror(); await flush(); advance(100);
+  workers[1].dispatchEvent(new Event("error")); await flush(); advance(100);
   assert.deepEqual(attachments[1].stream.getTracks(), [next], "a failed pacer restores the native WebRTC track");
   assert.equal(next.stopped, false);
   assert.equal(copy.stopped, true);
@@ -356,3 +356,38 @@ test("closing the desktop window ends this device's sharing, while its playback 
 `,
     desktop,
   ));
+
+test("a rejected setCodecPreferences call keeps browser defaults and still negotiates an offer", () =>
+  check(`
+  let codecCalls = 0;
+  navigator.mediaCapabilities = {
+    encodingInfo: async () => ({ supported: true, smooth: true, powerEfficient: true }),
+  };
+  const origAddTrack = RTCPeerConnection.prototype.addTrack;
+  RTCPeerConnection.prototype.addTrack = function (track) {
+    const sender = origAddTrack.call(this, track);
+    this.transceivers.at(-1).setCodecPreferences = () => {
+      codecCalls += 1;
+      throw new DOMException("unsupported codec preference", "InvalidAccessError");
+    };
+    return sender;
+  };
+  try {
+    const source = await session.start({ kind: "screen" });
+    session.receive({
+      type: "livePeers",
+      sourceId: source.id,
+      peers: [{ peerId: "remote", deviceId: "other", picture: true, sound: false }],
+    });
+    await flush();
+    assert.equal(codecCalls, 1, "setCodecPreferences ran and threw");
+    assert.notEqual(peers[0].connectionState, "closed");
+    assert.deepEqual(unreachable(), []);
+    assert.ok(
+      signals.some(entry => entry.signal?.description?.type === "offer"),
+      "offer still sent after setCodecPreferences throws",
+    );
+  } finally {
+    RTCPeerConnection.prototype.addTrack = origAddTrack;
+  }
+`));
