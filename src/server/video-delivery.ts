@@ -12,7 +12,6 @@ import { FetchHttpClient } from "effect/http";
 import { ExtractionError } from "./media-errors";
 import { dedupeSubtitleTitles } from "./kit-video-media";
 import {
-  captureBoundedManifest,
   MAX_HLS_MANIFEST_BYTES,
   PLAYLIST_TOO_LARGE,
   RESOLVE_TIMEOUT_MS,
@@ -129,11 +128,6 @@ export function videoResolver(site: VideoSite) {
     const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
     const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
     let preview: PreviewInput | undefined;
-    // Retain the already-fetched HLS master playlist so playback selection does not fetch it twice.
-    let manifest: { url: string; text: string } | undefined;
-    const isHlsManifestUrl = (parsed: URL) =>
-      parsed.pathname.endsWith(".m3u8") ||
-      (site === "animeunity" && /^\/playlist\/[1-9]\d*$/.test(parsed.pathname));
     const pageFetch = Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
@@ -158,15 +152,6 @@ export function videoResolver(site: VideoSite) {
         if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
         const response = await catalogueFetch(input, init);
         if (lookup) playerAvailable = response.status === 404 || response.status === 410;
-        if (method === "GET" && response.ok && isHlsManifestUrl(parsed)) {
-          const captured = await captureBoundedManifest(
-            response,
-            site,
-            init?.signal ?? cancellation,
-          );
-          manifest = { url, text: captured.text };
-          return captured.response;
-        }
         return response;
       },
       { preconnect: () => {} },
@@ -194,7 +179,7 @@ export function videoResolver(site: VideoSite) {
         if (deadline.aborted)
           throw new ExtractionError("The website took too long to respond. Try again.");
         if (!isSourceError(error)) throw error;
-        if (error._tag === "PlaybackUnavailable" && error.reason === "playlist-too-large")
+        if (error._tag === "Upstream" && error.maxBytes !== undefined)
           throw new ExtractionError(PLAYLIST_TOO_LARGE);
         if (error._tag === "NetworkError" || error._tag === "Upstream")
           throw new ExtractionError("The website did not respond. Try again shortly.");
@@ -242,7 +227,7 @@ export function videoResolver(site: VideoSite) {
       subtitles,
       preview: preview ?? previewFromStoryboard(media.previews, duration),
       delivery: safeDelivery,
-      ...(stream.protocol === "hls" && manifest?.url === stream.url ? { manifest } : {}),
+      manifest: media.manifest,
     };
   };
 }

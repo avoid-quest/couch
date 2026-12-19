@@ -1,4 +1,4 @@
-import { isSourceError, PlaybackUnavailable, type SourceError } from "@avoid.quest/sources";
+import { isSourceError, type SourceError } from "@avoid.quest/sources";
 import { Cause } from "effect";
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
 import { catalogueTransport, readProviderText } from "./providers/http";
@@ -18,41 +18,11 @@ export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
 export const PLAYLIST_TOO_LARGE = "The website returned too much playlist data.";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-// Read an HLS master once with the manifest size bound and return a fresh Response for Kit.
-export async function captureBoundedManifest(
-  response: Response,
-  source: string,
-  signal: AbortSignal,
-): Promise<{ text: string; response: Response }> {
-  const text = await readProviderText(
-    response,
-    MAX_HLS_MANIFEST_BYTES,
-    signal,
-    new PlaybackUnavailable({
-      source,
-      reason: "playlist-too-large",
-      message: PLAYLIST_TOO_LARGE,
-    }),
-    new Error("The server returned an empty response."),
-  );
-  const headers = new Headers(response.headers);
-  headers.delete("content-encoding");
-  headers.delete("content-length");
-  const copy = new Response(text, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-  if (response.url) Object.defineProperty(copy, "url", { value: response.url });
-  return { text, response: copy };
-}
-
 function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
     case "NotFound":
       return new UnavailableError("This video is unavailable or was removed.");
     case "PlaybackUnavailable":
-      if (error.reason === "playlist-too-large") return new ExtractionError(PLAYLIST_TOO_LARGE);
       if (error.reason === "offline")
         return new UnavailableError("This live stream is offline or has not started yet.");
       if (error.reason === "drm")
@@ -94,9 +64,11 @@ function mapSourceError(error: SourceError): ExtractionError {
       );
     case "SchemaDrift":
       return new ExtractionError("The website changed its player or this item is unavailable.");
-    default:
-      return new ExtractionError("The website did not respond. Try again shortly.");
+    case "Upstream":
+      if (error.maxBytes !== undefined) return new ExtractionError(PLAYLIST_TOO_LARGE);
+      break;
   }
+  return new ExtractionError("The website did not respond. Try again shortly.");
 }
 
 /** Playback's words for a failed read; a cancelled call keeps its signal's reason. */
