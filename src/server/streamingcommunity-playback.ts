@@ -74,7 +74,7 @@ export async function resolveStreamingCommunity(
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
     withPageCache,
-    // Its own session (Kit README.md:129; Session.layer builds a new one each time): the page read
+    // Its own session: the page read
     // serves get() and getMedia() and no other call, so every request passes these host rules.
     Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, guarded),

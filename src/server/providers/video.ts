@@ -1,7 +1,6 @@
 import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
 import { AnimeUnity } from "@avoid.quest/sources/animeunity";
 import { Movies123 } from "@avoid.quest/sources/movies123";
-import type { SourceMeta } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderPage } from "../../shared/providers";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
@@ -12,17 +11,7 @@ import { ProviderError, withDeadline } from "./http";
 import { animeTracker, providerFailure, sourceItem, sourcePage } from "./source";
 
 export type VideoSite = "animeunity" | "animesaturn" | "movies123";
-// The calls Couch makes on these sites; Movies123's signatures accept every site's options.
-type Site = Pick<SourceMeta, "name" | "parseUrl"> &
-  Pick<typeof Movies123, "get" | "getMedia" | "list" | "search">;
-type Catalogue = {
-  readonly source: Site;
-  readonly page: (value: string) => URL | undefined;
-  readonly chunk: number;
-  readonly options: { readonly servers?: readonly string[]; readonly trackers?: readonly string[] };
-};
-
-const videoSites: Record<VideoSite, Catalogue> = {
+const videoSites = {
   animeunity: {
     source: AnimeUnity,
     page: animeUnityPageUrl,

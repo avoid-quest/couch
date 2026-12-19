@@ -112,14 +112,12 @@ const releases = (entries: readonly SourceItem[]) =>
 const lane = lanes(albumLanes);
 
 async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
-  const read = Effect.gen(function* () {
-    const info = yield* Bandcamp.get(fan.url);
-    const page = yield* Bandcamp.list(fan.url, { limit });
-    return { info, page };
+  const read = Effect.all({
+    info: Bandcamp.get(fan.url),
+    page: Bandcamp.list(fan.url, { limit }),
   }).pipe(
     withPageCache,
-    // The fan's page answers both reads, in this call's own session (Kit README.md:129;
-    // Session.layer builds a new one each time).
+    // The fan's page answers both reads, in this call's own session.
     Effect.provide(Session.layer),
     Effect.mapError(unavailable),
   );

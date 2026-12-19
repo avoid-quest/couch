@@ -163,7 +163,7 @@ export function videoResolver(site: VideoSite) {
             ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
             maxRedirects: 0,
           })),
-          // Its own session (Kit README.md:129; Session.layer builds a new one each time):
+          // Its own session:
           // the page read serves get() and getMedia() and no other call, so every request passes the policy.
           Effect.provide(Session.layer),
           Effect.provideService(FetchHttpClient.Fetch, pageFetch),

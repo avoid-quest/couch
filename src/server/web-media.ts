@@ -83,8 +83,7 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
 }
 
 // The music sites whose one stream plays as it is.
-type MusicSite = Pick<typeof Bandcamp, "get" | "getMedia">;
-function musicProvider(url: string): MusicSite | undefined {
+function musicProvider(url: string) {
   switch (providerForUrl(url)) {
     case "bandcamp":
       return Bandcamp;

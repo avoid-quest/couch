@@ -4,7 +4,6 @@ import { type DirectPage, YouTubeDirect } from "@avoid.quest/sources/youtube-dir
 import { runInNewContext } from "node:vm";
 import { Effect } from "effect";
 import { Log, Platform } from "youtubei.js";
-import { withDeadline } from "./http";
 import { runtime } from "../runtime";
 import { providerFailure, sourceItem } from "./source";
 import {
@@ -13,7 +12,7 @@ import {
   youtubeMaxOffset as maxOffset,
 } from "../../shared/providers";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import { label, ProviderError, providerItemId, withProviderItem } from "./http";
+import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
 
 const hosts = new Set([
   "youtube.com",

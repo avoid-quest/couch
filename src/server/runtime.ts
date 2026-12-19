@@ -48,6 +48,4 @@ const network = Layer.effect(
 const requests = Layer.succeed(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 12_000 });
 
 /** Core's one Effect runtime: the kit sources it plays and browses, for the life of the process. */
-export const runtime = ManagedRuntime.make(
-  Session.layer.pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
-);
+export const runtime = ManagedRuntime.make(Layer.mergeAll(Session.layer, requests, network));
