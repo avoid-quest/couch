@@ -11,6 +11,7 @@ import { liveTitle } from "../../shared/live-input";
 import { deviceId } from "./device-id";
 import { couchApp } from "./native-context";
 import { throughWebAudio } from "./renderer";
+import { fxActive } from "../../shared/fx";
 
 const actions = [
   "play",
@@ -175,12 +176,13 @@ export function useMediaSession() {
         output.deviceId === deviceId() && (output.sound || (!!couchApp && output.picture)),
     );
   // An item this device hears by itself plays through the player's own element, which Chromium already shows; the
-  // compressor, like synced sound, plays it through Web Audio, and its graph keeps the element after it is turned off.
+  // compressor and FX, like synced sound, play it through Web Audio, and its graph keeps the element after it is turned off.
   const summary = state?.playbacks?.find((playback) => playback.id === state.playback);
   const ownElement =
     !listening &&
     summary?.delivery === "direct" &&
     !state?.compressor?.enabled &&
+    !fxActive(state?.fx) &&
     !throughWebAudio() &&
     !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.sound);
   const hold =

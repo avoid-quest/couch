@@ -26,5 +26,13 @@
   "ignoreIssues": {
     "src/client/components/ui/**": ["exports"]
   },
-  "ignoreDependencies": ["app-builder-lib"]
+  "ignoreDependencies": [
+    "app-builder-lib",
+    "@opendaw/lib-dom",
+    "@opendaw/lib-std",
+    "@opendaw/studio-adapters",
+    "@opendaw/studio-boxes",
+    "@opendaw/studio-core",
+    "@opendaw/studio-core-wasm"
+  ]
 }

@@ -8,6 +8,7 @@ import type { DeviceSharing } from "./device-sharing";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./live-input";
 import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+import type { FxSettings } from "./fx";
 import type { RemoteTextField } from "./remote";
 import type { SetupStep } from "./setup";
 import type { SoundRouteState } from "./sound";
@@ -205,6 +206,7 @@ export type SessionState = {
   // clients still set it; the one Volume folds it into Device levels.
   mixTrim?: number;
   compressor?: CompressorSettings;
+  fx?: FxSettings;
   outputs?: Output[];
   playbacks?: PlaybackSummary[];
   devices?: DeviceSummary[];
@@ -288,6 +290,7 @@ export type Action =
   // The controlled Playback's live inputs play in sync on its devices, buffered, or directly on each.
   | { type: "inSync"; inSync: boolean }
   | { type: "compressor"; playbackId: string; settings: Partial<CompressorSettings> }
+  | { type: "fx"; playbackId: string; settings: FxSettings }
   | { type: "sharing"; sharing: DeviceSharing }
   | { type: "askEveryDevice"; enabled: boolean }
   | { type: "control"; deviceId: string | null }
@@ -451,9 +454,17 @@ export type PlaybackCommand =
       liveOutput?: { picture: boolean; sound: boolean; volume: number };
       output?: { picture: boolean; sound: boolean };
       compressor?: CompressorSettings;
+      fx?: FxSettings;
     }
-  | { type: "follow"; playbackId: string; follow: Follow | null; compressor?: CompressorSettings }
+  | {
+      type: "follow";
+      playbackId: string;
+      follow: Follow | null;
+      compressor?: CompressorSettings;
+      fx?: FxSettings;
+    }
   | { type: "compressor"; playbackId: string; settings: CompressorSettings }
+  | { type: "fx"; playbackId: string; settings: FxSettings }
   | ({ type: "addSubtitle"; playbackId: string } & ExternalSubtitle)
   | { type: "pause"; playbackId: string; paused: boolean }
   | { type: "seek"; playbackId: string; position: number }

@@ -16,6 +16,7 @@ import type { MediaCollection } from "../shared/media";
 import { maxCollectionIndex, providerForUrl, providerNames } from "../shared/providers";
 import { isDeviceSharing } from "../shared/device-sharing";
 import { isCompressorPatch } from "@avoid.quest/media/effects";
+import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
 
 const id = (value: unknown): value is string =>
@@ -142,6 +143,8 @@ function validAction(value: unknown): value is Action {
       return typeof value.inSync === "boolean";
     case "compressor":
       return id(value.playbackId) && isCompressorPatch(value.settings);
+    case "fx":
+      return id(value.playbackId) && parseFxSettings(value.settings) !== undefined;
     case "control":
       return value.deviceId === null || id(value.deviceId);
     case "text":
@@ -547,6 +550,17 @@ export function parseCommand(message: string): ClientMessage {
       ...guard,
       action: { type: "videoQuality", playbackId, quality },
     };
+  }
+  if (value.action.type === "fx") {
+    // The settings Core keeps are rebuilt from the checked fields, never the message's own object.
+    const settings = parseFxSettings(value.action.settings);
+    if (settings)
+      return {
+        type: "command",
+        requestId: value.requestId,
+        ...guard,
+        action: { type: "fx", playbackId: value.action.playbackId, settings },
+      };
   }
   if (value.action.type === "navigate")
     return {

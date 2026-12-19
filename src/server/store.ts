@@ -29,6 +29,8 @@ import {
   type CompressorSettings,
 } from "@avoid.quest/media/effects";
 import type { SavedSoundProfile } from "../shared/sound";
+import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
+import { parseFxSettings } from "./fx";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   watched: number;
@@ -199,6 +201,13 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .some((column) => column.name === "inSync")
   )
     db.exec("ALTER TABLE playback ADD COLUMN inSync INTEGER NOT NULL DEFAULT 0");
+  if (
+    !db
+      .query<{ name: string }, []>("PRAGMA table_info(playback)")
+      .all()
+      .some((column) => column.name === "fx")
+  )
+    db.exec("ALTER TABLE playback ADD COLUMN fx TEXT");
   // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE playback SET queue = replace(queue, '"live":true', '"endless":true') WHERE queue LIKE '%"live":true%'`,
@@ -561,15 +570,16 @@ export function openStore(path: string, remoteControlEnabled = false) {
               continuation: string | null;
               mixTrim: number;
               compressor: string | null;
+              fx: string | null;
               inSync: number;
             },
             [string]
           >(
-            "SELECT queue, cursor, continuation, mixTrim, compressor, inSync FROM playback WHERE id = ?",
+            "SELECT queue, cursor, continuation, mixTrim, compressor, fx, inSync FROM playback WHERE id = ?",
           )
           .get(id);
       const save = (
-        column: "queue" | "cursor" | "continuation" | "mixTrim" | "compressor" | "inSync",
+        column: "queue" | "cursor" | "continuation" | "mixTrim" | "compressor" | "fx" | "inSync",
         value: string | number | null,
       ) => {
         db.query("INSERT OR IGNORE INTO playback (id, queue) VALUES (?, '[]')").run(id);
@@ -606,6 +616,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
         },
         saveCompressor(settings: CompressorSettings) {
           save("compressor", JSON.stringify(settings));
+        },
+        fx(): FxSettings {
+          try {
+            const value: unknown = JSON.parse(row()?.fx ?? "null");
+            return parseFxSettings(value) ?? DEFAULT_FX_SETTINGS;
+          } catch {
+            return DEFAULT_FX_SETTINGS;
+          }
+        },
+        saveFx(settings: FxSettings) {
+          save("fx", JSON.stringify(settings));
         },
         savePlaybackContinuation(context: PlaybackContinuation | null) {
           save("continuation", context ? JSON.stringify(context) : null);

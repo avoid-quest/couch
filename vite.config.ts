@@ -3,12 +3,20 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { openDawAssetsPlugin, openDawManualChunks } from "@avoid.quest/media/opendaw/vite";
 import { sentryDefines, uploadSourceMaps } from "./scripts/sentry.ts";
 import { frontendPaths } from "./src/shared/page-paths.ts";
+import { isolationHeaders } from "./src/server/frontend.ts";
 import { version } from "./package.json" with { type: "json" };
+
+// Development serves every file from Vite's own origin, so each may say same-origin only.
+export const devIsolationHeaders = {
+  ...isolationHeaders,
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
 
 // scripts/build.ts writes the release identity before the client build runs;
 // a standalone `vite build` falls back to an unsigned identity. Development
@@ -26,6 +34,18 @@ const fonts = [
   "node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
   "node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2",
 ];
+const devIsolation = {
+  name: "couch-dev-isolation",
+  apply: "serve",
+  enforce: "pre",
+  configureServer(server) {
+    server.middlewares.use((_request, response, next) => {
+      for (const [name, value] of Object.entries(devIsolationHeaders))
+        response.setHeader(name, value);
+      next();
+    });
+  },
+} satisfies Plugin;
 export default defineConfig(({ command }) => ({
   clearScreen: false,
   root: "src/client",
@@ -50,6 +70,11 @@ export default defineConfig(({ command }) => ({
         telemetry: false,
       }),
     tailwindcss(),
+    // Before openDAW's assets, which its plugin answers ahead of Vite's own headers: the page and the worklets and
+    // workers it starts all need cross-origin isolation for openDAW's shared memory.
+    devIsolation,
+    // Serves and emits openDAW's worklets and WASM at /opendaw, where FX's runtime loads them.
+    openDawAssetsPlugin(),
     {
       name: "couch-font-preload",
       apply: "serve",
@@ -98,6 +123,17 @@ export default defineConfig(({ command }) => ({
         ),
         navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         globPatterns: ["**/*.{js,css,html,png,svg,woff2}"],
+        // openDAW loads only when FX is on; its worklets and engine stay on the network.
+        globIgnores: [
+          "opendaw/**",
+          "assets/@opendaw/**",
+          "assets/vendor-opendaw-studio-*",
+          "assets/vendor-audio-*",
+          // The bridge that starts openDAW (session/opendaw-fx.ts) and anything else named for it.
+          "assets/opendaw-*",
+          "assets/*opendaw*",
+          "client/**",
+        ],
       },
     }),
   ],
@@ -117,6 +153,7 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 1420,
     strictPort: true,
+    headers: devIsolationHeaders,
     proxy: {
       "/api": {
         target: `http://127.0.0.1:${process.env.COUCH_PORT ?? 4100}`,
@@ -139,6 +176,16 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     rolldownOptions: {
       input: { main: "src/client/index.html", capture: "src/client/capture-audio.html" },
+      // Named so the service worker can leave openDAW's lazy chunks out of its precache. Vite's preload
+      // helper gets its own chunk first; inside openDAW's it would make every page load openDAW.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "preload-helper", test: /preload-helper/, priority: 2 },
+            { name: (id) => openDawManualChunks(id) ?? null, priority: 1 },
+          ],
+        },
+      },
     },
   },
 }));

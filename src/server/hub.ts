@@ -131,6 +131,7 @@ import { reportPlaybackFailure } from "./sentry";
 import { UnavailableError } from "./media-errors";
 import type { DisplayAction, DisplayState } from "../shared/display";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+import { fxActive, type FxSettings } from "../shared/fx";
 
 type HubOptions = {
   hostname?: string;
@@ -416,6 +417,9 @@ export async function createHub(options: HubOptions) {
     outputs: Output[];
     mixTrim: number;
     compressor: CompressorSettings;
+    fx: FxSettings;
+    // Counts FX edits as they arrive, so the newest wins even when an older one finishes preparing later.
+    fxEdits?: number;
     trimActor?: string;
     privateTrims: Map<string, number>;
     renderer: Socket<SocketData> | null;
@@ -1281,7 +1285,11 @@ export async function createHub(options: HubOptions) {
     }
     const sourceId = sourceOf(playback);
     if (command.type === "load")
-      command = { ...command, compressor: sourceId ? undefined : playback.compressor };
+      command = {
+        ...command,
+        compressor: sourceId ? undefined : playback.compressor,
+        fx: sourceId ? undefined : playback.fx,
+      };
     if (command.type === "stop" || (command.type === "load" && (!sourceId || grouped(playback))))
       live.closePlayback(playback.id);
     if (command.type === "stop") playback.loaded = undefined;
@@ -1749,12 +1757,16 @@ export async function createHub(options: HubOptions) {
       compressor: entry.liveSourceId ? undefined : playback.compressor,
     };
   };
+  // The compressor and FX play a browser's sound through Web Audio, which needs CORS-readable bytes.
+  const webAudio = (playback: Playback) => playback.compressor.enabled || fxActive(playback.fx);
+  const webAudioLoad = (load: Extract<PlaybackCommand, { type: "load" }> | undefined) =>
+    !!load?.compressor?.enabled || fxActive(load?.fx);
   // Prepare CORS-readable bytes without changing Direct into a Sendspin group.
   const directMedia = async (
     playback: Playback,
     tab: Socket<SocketData>,
     playbackId: string,
-    audioCors = playback.compressor.enabled,
+    audioCors = webAudio(playback),
     output = playback.outputs.find((output) => output.deviceId === deviceOf(tab)) ?? {
       picture: true,
       sound: true,
@@ -2305,6 +2317,7 @@ export async function createHub(options: HubOptions) {
       outputs: [],
       mixTrim: saved.mixTrim(),
       compressor: saved.compressor(),
+      fx: saved.fx(),
       inSync: saved.inSync(),
       privateTrims: new Map(),
       renderer: null,
@@ -2368,7 +2381,7 @@ export async function createHub(options: HubOptions) {
             headers,
             tab?.data.origin ? deviceTarget(tab, playbackId) : null,
             signal,
-            playback.compressor.enabled,
+            webAudio(playback),
           );
       // An endless stream's sound is the clock its pictures follow, so Core decodes it with no speaker too.
       const groupSound =
@@ -2756,7 +2769,7 @@ export async function createHub(options: HubOptions) {
       playback.resolved?.playbackId === playbackId
     ) {
       const generation = (playback.generation = (playback.generation ?? 0) + 1);
-      direct = await directMedia(playback, tab, playbackId, playback.compressor.enabled, next);
+      direct = await directMedia(playback, tab, playbackId, webAudio(playback), next);
       authorize();
       if (
         playback.generation !== generation ||
@@ -3285,6 +3298,7 @@ export async function createHub(options: HubOptions) {
               playback: playback?.id ?? null,
               mixTrim: playback?.mixTrim ?? 100,
               compressor: playback?.compressor,
+              fx: playback?.fx,
               controls: actions,
             },
           } satisfies ServerMessage),
@@ -5560,10 +5574,7 @@ export async function createHub(options: HubOptions) {
               renderer = target.renderer;
             const direct = !target.synced && mpvPlayback !== target;
             const media =
-              settings.enabled &&
-              direct &&
-              renderer &&
-              !browserLoads.get(renderer)?.compressor?.enabled
+              settings.enabled && direct && renderer && !webAudioLoad(browserLoads.get(renderer))
                 ? await compressionMedia(target, renderer, action.playbackId)
                 : undefined;
             permitted();
@@ -5584,6 +5595,42 @@ export async function createHub(options: HubOptions) {
             else
               sendPlayer(target, { type: "compressor", playbackId: action.playbackId, settings });
             broadcast();
+          } else if (action.type === "fx") {
+            const target = lookedAt(deviceId);
+            if (!target || stateOf(target).player.playbackId !== action.playbackId)
+              throw new Error("The playing item changed. Try again.");
+            const permitted = authorizePlayback(target, authorize, deviceId);
+            permitted();
+            if (sourceOf(target)) throw new Error("FX is unavailable for live sharing.");
+            // openDAW runs in the browser that plays the sound; Core's synced and mpv sound has no FX.
+            if (target.synced || mpvPlayback === target)
+              throw new Error("FX plays only where a device plays this item by itself.");
+            const edit = (target.fxEdits = (target.fxEdits ?? 0) + 1),
+              { settings } = action,
+              renderer = target.renderer;
+            const media =
+              fxActive(settings) && renderer && !webAudioLoad(browserLoads.get(renderer))
+                ? await compressionMedia(target, renderer, action.playbackId)
+                : undefined;
+            permitted();
+            if (
+              lookedAt(deviceId) !== target ||
+              stateOf(target).player.playbackId !== action.playbackId ||
+              renderer !== target.renderer ||
+              target.synced ||
+              mpvPlayback === target
+            )
+              throw new Error("Playback changed while preparing the audio. Try again.");
+            // A newer edit arrived while this one prepared CORS-readable media: it carries the latest settings
+            // and applies them itself, whichever finishes first, so this one steps aside instead of failing it.
+            if (target.fxEdits === edit) {
+              store.playback(target.id).saveFx(settings);
+              target.fx = settings;
+              if (target.loaded) target.loaded.fx = settings;
+              if (media) target.session.reload(media);
+              else sendPlayer(target, { type: "fx", playbackId: action.playbackId, settings });
+              broadcast();
+            }
           } else if (action.type === "inSync") {
             const target = lookedAt(deviceId);
             if (!target) throw new Error("Play something first.");

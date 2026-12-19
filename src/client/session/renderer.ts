@@ -9,6 +9,8 @@ import { localDeviceName } from "./device-id";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { setPictureMapping } from "./picture-mapping";
 import { reportBehind } from "./behind";
+import { canRunFx, createFxInsert } from "./opendaw-fx";
+import { fxActive, type FxSettings } from "../../shared/fx";
 
 // Every Device plays what its Core sends it (#644 ticket 6): the Device fetches the source
 // itself. URLs play in <video>; YouTube's separate audio in an <audio> that follows the
@@ -27,6 +29,9 @@ let audio = document.createElement("audio");
 let processing: {
   context: AudioContext;
   graph: ReturnType<typeof createCompressor>;
+  fx: ReturnType<typeof createFxInsert>;
+  // Last before the speakers, so muting silences FX's tails and volume never drives its dynamics.
+  level: GainNode;
   source: MediaElementAudioSourceNode;
 } | null = null;
 const holder = document.createElement("div");
@@ -60,6 +65,7 @@ let report: ((state: PlayerState) => void) | undefined;
 let reportedAt = 0;
 let reported = "";
 const blockedListeners = new Set<(blocked: boolean) => void>();
+const fxProblemListeners = new Set<(problem: string) => void>();
 
 // Chromium plays YouTube's VP9 (#644 ticket 1); other engines get H.264.
 export const playsVp9 = probeVp9((type) => video.canPlayType(type));
@@ -313,12 +319,8 @@ const observeElements = () => {
       if (event === "pause" || event === "ended") suspendCompression();
       else if (event === "playing") resumeCompression();
       // A graph WebKit held back until the duration was known may start now.
-      if (
-        (event === "loadedmetadata" || event === "durationchange") &&
-        !processing &&
-        loading?.compressor
-      )
-        prepareCompression(loading.compressor);
+      if ((event === "loadedmetadata" || event === "durationchange") && !processing && loading)
+        prepareProcessing(loading);
       if (event !== "durationchange" && event !== "resize") follow(event !== "ratechange");
       send(event === "seeked");
     });
@@ -377,8 +379,9 @@ const apply = () => {
   video.muted = split() || blocked || !!following || loading?.output?.sound === false || silent;
   audio.muted = blocked || !!following || loading?.output?.sound === false || silent;
   video.volume = audio.volume = processing ? 1 : volume;
-  processing?.graph.setVolume(blocked || following ? 0 : volume);
+  processing?.level.gain.setTargetAtTime(outputLevel(), processing.context.currentTime, 0.01);
 };
+const outputLevel = () => (blocked || following ? 0 : volume);
 // Creating a graph is opt-in; disabled playback retains the ordinary decoder/output path.
 const resumeCompression = () => {
   const current = processing;
@@ -416,7 +419,7 @@ const suspendCompression = () => {
     () => {},
   );
 };
-/** Whether the player's element plays through Web Audio (the compressor's graph, kept until the item unloads). */
+/** Whether the player's element plays through Web Audio (the compressor's and FX's graph, kept until the item unloads). */
 export const throughWebAudio = () => !!processing;
 /** This Device would compress the sound it plays, but WebKit's element source would make HLS and live streams silent. */
 export const cantCompressHere = (playback: string) =>
@@ -430,14 +433,25 @@ export const cantCompressHere = (playback: string) =>
     live: live() || !!loading.mpegts,
     protocol: isPlaylist(loading) ? "hls" : undefined,
   });
+/** This Device plays the item, but its page isn't isolated enough for openDAW. */
+export const cantRunFxHere = (playback: string) =>
+  playback === playbackId && !!loading && !canRunFx();
 // Until metadata arrives a pasted stream may turn out live (duration Infinity), which WebKit can't compress.
 const durationUnknownHere = () =>
   Number.isNaN(video.duration) && !canRouteThroughWebAudio({ live: true });
-const prepareCompression = (settings: CompressorSettings) => {
+// The compressor and FX share one graph: element → compressor → FX insert → volume → speakers.
+const prepareProcessing = ({
+  compressor,
+  fx,
+}: {
+  compressor?: CompressorSettings;
+  fx?: FxSettings;
+}) => {
   if (mediaStream || loading?.liveSourceId || following || loading?.output?.sound === false) return;
+  if (!compressor) return;
   if (
     !processing &&
-    settings.enabled &&
+    (compressor.enabled || fxActive(fx)) &&
     playbackId &&
     !cantCompressHere(playbackId) &&
     !durationUnknownHere()
@@ -447,18 +461,24 @@ const prepareCompression = (settings: CompressorSettings) => {
       // The default, asked for: on Android, relaxed sound makes contexts that ask for none "playback"
       // (sendspin.ts), whose longer buffers would put this sound behind the picture.
       context = new AudioContext({ latencyHint: "interactive" });
-      const graph = createCompressor(context, settings);
+      const graph = createCompressor(context, compressor);
       const source = context.createMediaElementSource(split() ? audio : video);
       source.connect(graph.input);
-      graph.output.connect(context.destination);
-      processing = { context, graph, source };
+      const level = context.createGain();
+      level.gain.value = outputLevel();
+      level.connect(context.destination);
+      const effects = createFxInsert(context, graph.output, level, (problem) => {
+        for (const listener of fxProblemListeners) listener(problem);
+      });
+      processing = { context, graph, fx: effects, level, source };
     } catch {
       void context?.close().catch(() => {});
-      fail("This browser couldn't start the compressor. Turn it off and try again.");
+      fail("This browser couldn't start the compressor or FX. Turn them off and try again.");
       return;
     }
   }
-  processing?.graph.set(settings);
+  processing?.graph.set(compressor);
+  if (fx) processing?.fx.update(fx);
   if (!video.paused) resumeCompression();
   else if (ready || loading?.paused) suspendCompression();
 };
@@ -500,7 +520,7 @@ const setFollow = (follow: Follow | null) => {
   if (follow?.timeline && follow.timeline.generation !== playbackId) ptsOffsets.clear();
   following = follow;
   if (follow) suspendCompression();
-  else if (loading?.compressor) prepareCompression(loading.compressor);
+  else if (loading) prepareProcessing(loading);
   apply();
   if (!follow) {
     video.playbackRate = video.defaultPlaybackRate;
@@ -712,7 +732,9 @@ const reset = () => {
   }
   if (processing) {
     processing.source.disconnect();
+    processing.fx.dispose();
     processing.graph.dispose();
+    processing.level.disconnect();
     void processing.context.close().catch(() => {});
     processing = null;
     // A media-element source cannot be detached back to native output. Replace the elements so
@@ -829,14 +851,13 @@ export function play(command: PlaybackCommand) {
         if (!source) continue;
         // The app allows googlevideo in CORS mode (app/main.ts); browsers fetch it without CORS.
         element.crossOrigin =
-          (command.compressor?.enabled && !command.liveSourceId) ||
+          ((command.compressor?.enabled || fxActive(command.fx)) && !command.liveSourceId) ||
           (window.couchApp && new URL(source).hostname.endsWith(".googlevideo.com"))
             ? "anonymous"
             : null;
         if (element !== video || (!useHls && !command.mpegts)) element.src = source;
       }
-      if (command.compressor && !command.follow && !command.liveSourceId)
-        prepareCompression(command.compressor);
+      if (!command.follow && !command.liveSourceId) prepareProcessing(command);
       apply();
       for (const subtitle of command.subtitles ?? [])
         addTrack(subtitle.source, subtitle.title, subtitle.language);
@@ -852,6 +873,7 @@ export function play(command: PlaybackCommand) {
       break;
     case "follow":
       if (loading && command.compressor) loading.compressor = command.compressor;
+      if (loading && command.fx) loading.fx = command.fx;
       setFollow(command.follow);
       // Scheduled audio owns all sound while this element follows picture.
       if (command.follow) {
@@ -880,7 +902,14 @@ export function play(command: PlaybackCommand) {
     case "compressor":
       if (!mediaStream && loading && !loading.liveSourceId) {
         loading.compressor = command.settings;
-        prepareCompression(command.settings);
+        prepareProcessing(loading);
+        apply();
+      }
+      break;
+    case "fx":
+      if (!mediaStream && loading && !loading.liveSourceId) {
+        loading.fx = command.settings;
+        prepareProcessing(loading);
         apply();
       }
       break;
@@ -983,6 +1012,13 @@ export function onBlocked(listener: (blocked: boolean) => void) {
   listener(blocked || !!unlockSound);
   return () => {
     blockedListeners.delete(listener);
+  };
+}
+// FX couldn't run in this browser; the sound plays on without it.
+export function onFxProblem(listener: (problem: string) => void) {
+  fxProblemListeners.add(listener);
+  return () => {
+    fxProblemListeners.delete(listener);
   };
 }
 export function hear() {

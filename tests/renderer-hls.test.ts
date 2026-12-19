@@ -29,15 +29,22 @@ const check = (source: string, realPictureClock = false) => {
         return () => { stop(); pictureRead = undefined; };
       } }));
     } else mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (_video, read) => { pictureRead = read; return () => { pictureRead = undefined; }; } }));
-    const contexts = [], graphs = [];
+    const contexts = [], graphs = [], inserts = [], gains = [];
     mock.module("@avoid.quest/media/effects", () => ({ createCompressor: () => {
       const graph = { input: {}, output: { connect() {} }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
       graphs.push(graph); return graph;
+    }, createInsertSwitch: (source, destination) => {
+      inserts.push({ source, destination });
+      return { connect() {}, disconnect() {}, switchTo() {}, dispose() {} };
     } }));
     globalThis.AudioContext = class {
       state = "suspended"; destination = {};
       constructor() { contexts.push(this); }
       createMediaElementSource(element) { return this.source = { element, connect() {}, disconnect() { this.disconnected = true; } }; }
+      createGain() {
+        const node = { gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect(target) { node.target = target; }, disconnect() { node.target = undefined; } };
+        gains.push(node); return node;
+      }
       resume() { this.state = "running"; return Promise.resolve(); }
       suspend() { this.state = "suspended"; return Promise.resolve(); }
       close() { this.state = "closed"; return Promise.resolve(); }
@@ -361,7 +368,14 @@ test("replacing compressed split audio disposes its graph and restores native me
   await flush();
   assert.equal(contexts[0].source.element, audio, "compression processes the selected audio rendition");
   play({ type: "volume", playbackId: "playback", volume: 40 });
-  assert.equal(graphs[0].level, .4);
+  // Volume sits after the compressor and FX: element → compressor → FX insert → volume → speakers.
+  assert.equal(graphs[0].level, undefined, "the compressor's output stays at unity");
+  assert.equal(inserts[0].source, graphs[0].output);
+  assert.equal(inserts[0].destination.target, contexts[0].destination);
+  assert.equal(inserts[0].destination.gain.value, .4);
+  play({ type: "volume", playbackId: "playback", volume: 0 });
+  assert.equal(inserts[0].destination.gain.value, 0, "muting silences what FX plays too");
+  play({ type: "volume", playbackId: "playback", volume: 40 });
   load({ playbackId: "replacement", source: "https://couch.example/next.mp4" });
   await flush();
   assert.equal(contexts[0].state, "closed");
