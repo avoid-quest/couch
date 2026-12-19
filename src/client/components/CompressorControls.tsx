@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
+import { AudioKnob } from "@avoid.quest/ui/audio-knob";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   COMPRESSOR_PARAMETERS,
@@ -111,17 +111,16 @@ export function CompressorControls({
               >
                 {label}
               </Label>
-              <Slider
-                aria-label={label}
-                aria-valuetext={`${display}${unit === ":1" ? unit : ` ${unit}`}`}
+              <AudioKnob
+                ariaLabel={label}
+                format={(knob) => `${knob}${unit === ":1" ? unit : ` ${unit}`}`}
                 min={min}
                 max={max}
                 step={step}
-                value={[display]}
+                value={display}
                 disabled={disabled}
-                onValueChange={(values) =>
-                  setDraft((current) => ({ ...current, [name]: String(values[0]!) }))
-                }
+                onChange={(knob) => setDraft((current) => ({ ...current, [name]: String(knob) }))}
+                className="justify-self-center"
               />
               <Input
                 id={`${id}-${name}`}
