@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { helper } from "./helpers";
-import { compressorFilter, type CompressorSettings } from "../shared/compressor";
+import type { CompressorSettings } from "@avoid.quest/audio/effects";
+import { compressorFilter } from "../shared/compressor";
 
 let nextSocketId = 0;
 

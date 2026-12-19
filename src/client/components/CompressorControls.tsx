@@ -7,14 +7,22 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
-  compressorParameters,
-  defaultCompressor,
+  COMPRESSOR_PARAMETERS,
+  DEFAULT_COMPRESSOR_SETTINGS,
   type CompressorParameter,
   type CompressorSettings,
-} from "../../shared/compressor";
+} from "@avoid.quest/audio/effects";
 import type { Action } from "../../shared/protocol";
 
-const parameters = Object.keys(compressorParameters) as CompressorParameter[];
+// The controls' names, in their order; kit gives the units and bounds.
+const parameters: readonly (readonly [CompressorParameter, string])[] = [
+  ["threshold", "Threshold"],
+  ["ratio", "Ratio"],
+  ["attack", "Attack"],
+  ["release", "Release"],
+  ["knee", "Knee"],
+  ["gain", "Output gain"],
+];
 
 export function CompressorControls({
   settings,
@@ -36,10 +44,10 @@ export function CompressorControls({
   const valid = (name: CompressorParameter) =>
     value(name).trim() !== "" &&
     Number.isFinite(Number(value(name))) &&
-    Number(value(name)) >= compressorParameters[name].min &&
-    Number(value(name)) <= compressorParameters[name].max;
-  const dirty = parameters.filter(
-    (name) => draft[name] !== undefined && Number(draft[name]) !== settings[name],
+    Number(value(name)) >= COMPRESSOR_PARAMETERS[name].min &&
+    Number(value(name)) <= COMPRESSOR_PARAMETERS[name].max;
+  const dirty = parameters.flatMap(([name]) =>
+    draft[name] !== undefined && Number(draft[name]) !== settings[name] ? [name] : [],
   );
   const disabled = !!unavailable || pending;
   const save = async (patch: Partial<CompressorSettings>, applied = false) => {
@@ -80,8 +88,8 @@ export function CompressorControls({
         </p>
       )}
       <CollapsibleContent className="grid gap-2 pb-2">
-        {parameters.map((name) => {
-          const { label, unit, min, max, step } = compressorParameters[name];
+        {parameters.map(([name, label]) => {
+          const { unit, min, max, step } = COMPRESSOR_PARAMETERS[name];
           const number = Number(value(name)),
             display = Number.isFinite(number)
               ? Math.max(min, Math.min(max, number))
@@ -142,7 +150,7 @@ export function CompressorControls({
             onClick={() =>
               setDraft(
                 Object.fromEntries(
-                  parameters.map((name) => [name, String(defaultCompressor[name])]),
+                  parameters.map(([name]) => [name, String(DEFAULT_COMPRESSOR_SETTINGS[name])]),
                 ),
               )
             }
@@ -150,7 +158,7 @@ export function CompressorControls({
             Reset to default
           </Button>
           <Button
-            disabled={disabled || !dirty.length || !parameters.every(valid)}
+            disabled={disabled || !dirty.length || !parameters.every(([name]) => valid(name))}
             onClick={() =>
               void save(Object.fromEntries(dirty.map((name) => [name, Number(value(name))])), true)
             }

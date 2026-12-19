@@ -5,7 +5,7 @@
     "": {
       "name": "couch",
       "devDependencies": {
-        "@avoid.quest/audio": "0.1.1-beta.11",
+        "@avoid.quest/audio": "0.1.1-beta.12",
         "@avoid.quest/config": "0.1.0-beta.3",
         "@avoid.quest/sources": "0.1.1-beta.26",
         "@dnd-kit/core": "^6.3.1",
@@ -124,7 +124,7 @@
 
     "@astrojs/underscore-redirects": ["@astrojs/underscore-redirects@1.0.4", "", {}, "sha512-sD3bn7i2yC+ocxlhCTshdg3gUM471Nag3wgyHilA+kpmufokvmUu1p5Mw5GT5Xp8SPC1Nlq0BJAgV/lslnWvRw=="],
 
-    "@avoid.quest/audio": ["@avoid.quest/audio@0.1.1-beta.11", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "effect": "^4.2.0", "hls.js": "^1.7.0" }, "optionalPeers": ["hls.js"] }, "sha512-D4JRg4/BQtKp4V6NATj/8aYRSG4dnbUJ1tGE900z9F9X6fce/M8OfFo3vzXsTu7OdiZ+yq9ber4a9XUJM3Mwmw=="],
+    "@avoid.quest/audio": ["@avoid.quest/audio@0.1.1-beta.12", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "effect": "^4.2.0", "hls.js": "^1.7.0" }, "optionalPeers": ["hls.js"] }, "sha512-tgidlBrPlpCtEDpSeHmrxrWDh1jqcN2d5gdyeBfgl/7R+VnxQAQuD1v67TbeEg/16rPTQSVO8wMRb3nIZrnAOw=="],
 
     "@avoid.quest/config": ["@avoid.quest/config@0.1.0-beta.3", "", { "dependencies": { "@oxlint/plugins": "^1.97.0", "@shadcn/lint": "^0.2.5", "ultracite": "^8.3.2" }, "peerDependencies": { "@effect/tsgo": ">=0.70.0", "oxfmt": ">=0.80.0", "oxlint": ">=1.94.0", "tsrs": ">=7.1.0-beta.tsrs2", "typescript": ">=7.0.0" }, "optionalPeers": ["@effect/tsgo", "oxfmt", "tsrs", "typescript"] }, "sha512-IekXYZbc/j1zQqh6xJdBWMz5AcHH02ZIKsACTdgvALJ85g4k6hHRVHiYybvXQDmaviS8DEGRq8yeG70ibtp0XA=="],
 

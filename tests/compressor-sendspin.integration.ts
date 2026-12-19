@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { WebSocketServer } from "ws";
 import { AudioCodec, Identity, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 import { createSendspin } from "../src/server/sendspin";
-import { defaultCompressor } from "../src/shared/compressor";
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/audio/effects";
 import type { PlayerState } from "../src/shared/protocol";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
@@ -121,7 +121,7 @@ test(
       type: "load",
       playbackId: "tone",
       source: `${origin}/tone.wav`,
-      compressor: { ...defaultCompressor, enabled: true },
+      compressor: { ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true },
     });
     await until(() => pcm.frames.length > 10 && opus.frames.length > 10);
     const rms = (channel: number) => {
@@ -171,7 +171,7 @@ test(
     group.send({
       type: "compressor",
       playbackId: "tone",
-      settings: { ...defaultCompressor, enabled: true, ratio: 1, gain: -6 },
+      settings: { ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true, ratio: 1, gain: -6 },
     });
     assert.equal(state?.status, "paused");
     group.send({ type: "pause", playbackId: "tone", paused: false });
@@ -181,7 +181,7 @@ test(
       "Paused settings were not applied on resume",
     );
     const clears = pcm.clears;
-    group.send({ type: "compressor", playbackId: "tone", settings: defaultCompressor });
+    group.send({ type: "compressor", playbackId: "tone", settings: DEFAULT_COMPRESSOR_SETTINGS });
     await until(() => pcm.clears > clears && pcm.frames.length > 10);
     assert.ok(
       Math.abs(rms(0) - 0.8 / Math.sqrt(2)) < 0.003,
@@ -193,7 +193,7 @@ test(
       playbackId: "live",
       source: `${origin}/tone.wav`,
       liveSourceId: "capture",
-      compressor: { ...defaultCompressor, enabled: true, threshold: -60 },
+      compressor: { ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true, threshold: -60 },
     });
     await until(
       () => pcm.clears > liveClears && pcm.frames.length > 10 && state?.playbackId === "live",

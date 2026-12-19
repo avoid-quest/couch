@@ -37,7 +37,7 @@
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run knip && bun run test"
   },
   "devDependencies": {
-    "@avoid.quest/audio": "0.1.1-beta.11",
+    "@avoid.quest/audio": "0.1.1-beta.12",
     "@avoid.quest/config": "0.1.0-beta.3",
     "@avoid.quest/sources": "0.1.1-beta.26",
     "@dnd-kit/core": "^6.3.1",

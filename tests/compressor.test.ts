@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { isCompressorPatch } from "../src/shared/compressor";
 import { parseCommand } from "../src/server/validation";
 
 test("compressor commands admit bounded partial edits and reject invalid DSP values", () => {
@@ -24,7 +23,6 @@ test("compressor commands admit bounded partial edits and reject invalid DSP val
     { detector: "peak" },
     { threshold: NaN },
   ]) {
-    expect(isCompressorPatch(settings)).toBe(false);
     expect(() => parseCommand(command(settings))).toThrow();
   }
 });

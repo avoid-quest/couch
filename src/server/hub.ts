@@ -130,7 +130,7 @@ import { logPlaybackError, safePlaybackError } from "./playback-log";
 import { reportPlaybackFailure } from "./sentry";
 import { UnavailableError } from "./media-errors";
 import type { DisplayAction, DisplayState } from "../shared/display";
-import type { CompressorSettings } from "../shared/compressor";
+import type { CompressorSettings } from "@avoid.quest/audio/effects";
 
 type HubOptions = {
   hostname?: string;

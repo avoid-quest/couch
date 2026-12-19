@@ -15,6 +15,8 @@ mock.module("../src/client/components/ui/sheet", () => ({
     return real.Sheet(props);
   },
 }));
+// The player builds media elements on import; this panel only asks it whether it can compress here.
+mock.module("../src/client/session/renderer", () => ({ cantCompressHere: () => false }));
 const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
