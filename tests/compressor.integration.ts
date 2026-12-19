@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveFixture, until } from "./live-input.fixture";
 import { openStore } from "../src/server/store";
-import { defaultCompressor } from "../src/shared/compressor";
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/audio/effects";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,7 +39,7 @@ test(
       await until(() => client.state.player.status === "paused");
       await client.command({ type: "volume", volume: 37 });
       const volume = client.state.player.volume;
-      assert.deepEqual(client.state.compressor, defaultCompressor);
+      assert.deepEqual(client.state.compressor, DEFAULT_COMPRESSOR_SETTINGS);
       assert.equal(
         (
           await client.command({
@@ -68,7 +68,7 @@ test(
         "an already prepared Direct graph changes without a source reload",
       );
       assert.deepEqual(client.state.compressor, {
-        ...defaultCompressor,
+        ...DEFAULT_COMPRESSOR_SETTINGS,
         enabled: true,
         threshold: -24,
         ratio: 4,
@@ -122,7 +122,7 @@ test("older queues migrate with compression off, and corrupt saved settings cann
     legacy.exec("ALTER TABLE playback DROP COLUMN compressor");
     legacy.close();
     const migrated = openStore(path);
-    assert.deepEqual(migrated.playback("old").compressor(), defaultCompressor);
+    assert.deepEqual(migrated.playback("old").compressor(), DEFAULT_COMPRESSOR_SETTINGS);
     assert.equal(migrated.playback("old").mixTrim(), 73);
     const editor = new DatabaseSync(path);
     for (const bad of [
@@ -131,10 +131,10 @@ test("older queues migrate with compression off, and corrupt saved settings cann
       '{"enabled":true,"unknown":1}',
     ]) {
       editor.prepare("UPDATE playback SET compressor = ? WHERE id = 'old'").run(bad);
-      assert.deepEqual(migrated.playback("old").compressor(), defaultCompressor);
+      assert.deepEqual(migrated.playback("old").compressor(), DEFAULT_COMPRESSOR_SETTINGS);
     }
-    migrated.playback("old").saveCompressor({ ...defaultCompressor, enabled: true });
-    assert.deepEqual(migrated.playback("unrelated").compressor(), defaultCompressor);
+    migrated.playback("old").saveCompressor({ ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true });
+    assert.deepEqual(migrated.playback("unrelated").compressor(), DEFAULT_COMPRESSOR_SETTINGS);
     editor.close();
     migrated.close();
   } finally {

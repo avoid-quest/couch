@@ -7,11 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
-  compressorParameters,
-  defaultCompressor,
+  DEFAULT_COMPRESSOR_SETTINGS,
   type CompressorParameter,
   type CompressorSettings,
-} from "../../shared/compressor";
+} from "@avoid.quest/audio/effects";
+import { compressorParameters } from "../../shared/compressor";
 import type { Action } from "../../shared/protocol";
 
 const parameters = Object.keys(compressorParameters) as CompressorParameter[];
@@ -142,7 +142,7 @@ export function CompressorControls({
             onClick={() =>
               setDraft(
                 Object.fromEntries(
-                  parameters.map((name) => [name, String(defaultCompressor[name])]),
+                  parameters.map((name) => [name, String(DEFAULT_COMPRESSOR_SETTINGS[name])]),
                 ),
               )
             }

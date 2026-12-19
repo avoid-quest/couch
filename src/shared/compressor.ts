@@ -1,38 +1,13 @@
-import { Predicate } from "effect";
-// One Playback's dynamics, before device volume. Units match the controls; engines convert at their edge.
+import { COMPRESSOR_PARAMETERS, type CompressorSettings } from "@avoid.quest/audio/effects";
+// The controls' names, in their order; kit gives the units and bounds.
 export const compressorParameters = {
-  threshold: { label: "Threshold", unit: "dB", min: -60, max: 0, step: 1 },
-  ratio: { label: "Ratio", unit: ":1", min: 1, max: 20, step: 0.1 },
-  attack: { label: "Attack", unit: "ms", min: 0.1, max: 1000, step: 0.1 },
-  release: { label: "Release", unit: "ms", min: 1, max: 1000, step: 1 },
-  knee: { label: "Knee", unit: "dB", min: 0, max: 18, step: 1 },
-  gain: { label: "Output gain", unit: "dB", min: -12, max: 12, step: 0.5 },
+  threshold: { label: "Threshold", ...COMPRESSOR_PARAMETERS.threshold },
+  ratio: { label: "Ratio", ...COMPRESSOR_PARAMETERS.ratio },
+  attack: { label: "Attack", ...COMPRESSOR_PARAMETERS.attack },
+  release: { label: "Release", ...COMPRESSOR_PARAMETERS.release },
+  knee: { label: "Knee", ...COMPRESSOR_PARAMETERS.knee },
+  gain: { label: "Output gain", ...COMPRESSOR_PARAMETERS.gain },
 } as const;
-export type CompressorParameter = keyof typeof compressorParameters;
-export type CompressorSettings = { enabled: boolean } & Record<CompressorParameter, number>;
-export const defaultCompressor: Readonly<CompressorSettings> = Object.freeze({
-  enabled: false,
-  threshold: -18,
-  ratio: 3,
-  attack: 10,
-  release: 250,
-  knee: 9,
-  gain: 0,
-});
-
-export function isCompressorPatch(value: unknown): value is Partial<CompressorSettings> {
-  if (!Predicate.isObject(value)) return false;
-  const entries = Object.entries(value);
-  return (
-    entries.length > 0 &&
-    entries.every(([key, value]) => {
-      if (key === "enabled") return typeof value === "boolean";
-      if (!Object.hasOwn(compressorParameters, key)) return false;
-      const { min, max } = compressorParameters[key as CompressorParameter];
-      return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
-    })
-  );
-}
 
 // FFmpeg and mpv share libavfilter. No lookahead/normalizer or additional process is needed.
 export function compressorFilter(settings: CompressorSettings): string {

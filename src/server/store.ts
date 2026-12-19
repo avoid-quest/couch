@@ -24,10 +24,10 @@ import { isInterfaceSize, type InterfaceSize } from "../shared/appearance";
 import { CHANGED_ELSEWHERE } from "./messages";
 import type { PlaybackContinuation } from "./continuation";
 import {
-  defaultCompressor,
+  DEFAULT_COMPRESSOR_SETTINGS,
   isCompressorPatch,
   type CompressorSettings,
-} from "../shared/compressor";
+} from "@avoid.quest/audio/effects";
 import type { SavedSoundProfile } from "../shared/sound";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
@@ -599,9 +599,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
         compressor(): CompressorSettings {
           try {
             const value: unknown = JSON.parse(row()?.compressor ?? "null");
-            return { ...defaultCompressor, ...(isCompressorPatch(value) ? value : {}) };
+            return { ...DEFAULT_COMPRESSOR_SETTINGS, ...(isCompressorPatch(value) ? value : {}) };
           } catch {
-            return { ...defaultCompressor };
+            return { ...DEFAULT_COMPRESSOR_SETTINGS };
           }
         },
         saveCompressor(settings: CompressorSettings) {

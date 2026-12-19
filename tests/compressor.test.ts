@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isCompressorPatch } from "../src/shared/compressor";
+import { isCompressorPatch } from "@avoid.quest/audio/effects";
 import { parseCommand } from "../src/server/validation";
 
 test("compressor commands admit bounded partial edits and reject invalid DSP values", () => {

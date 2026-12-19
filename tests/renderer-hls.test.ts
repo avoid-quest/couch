@@ -30,8 +30,8 @@ const check = (source: string, realPictureClock = false) => {
       } }));
     } else mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (_video, read) => { pictureRead = read; return () => { pictureRead = undefined; }; } }));
     const contexts = [], graphs = [];
-    mock.module("./src/client/session/compressor.ts", () => ({ createCompressor: () => {
-      const graph = { input: {}, output: { connect() {} }, set() {}, volume(value) { this.level = value; }, close() { this.closed = true; } };
+    mock.module("@avoid.quest/audio/effects", () => ({ createCompressor: () => {
+      const graph = { input: {}, output: { connect() {} }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
       graphs.push(graph); return graph;
     } }));
     globalThis.AudioContext = class {
@@ -375,6 +375,15 @@ test("replacing compressed split audio disposes its graph and restores native me
   video.dispatchEvent(new Event("error"));
   assert.equal(reports.at(-1).error, null);
   assert.equal(reports.at(-1).playbackId, "replacement");
+`));
+
+test("Safari keeps a compressed HLS stream on native output, where Web Audio would play it silent", () =>
+  check(`
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Macintosh AppleWebKit/605.1.15 Version/18.4 Safari/605.1.15" }, configurable: true });
+  load({ compressor: { enabled: true, threshold: -24, ratio: 4, attack: 10, release: 250, knee: 9, gain: 0 } });
+  await flush();
+  assert.equal(contexts.length, 0);
+  assert.equal(reports.at(-1).error, null);
 `));
 
 test("muted scheduled pictures do not load a redundant audio rendition", () =>

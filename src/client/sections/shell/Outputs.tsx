@@ -36,6 +36,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterInput } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
+import { cantCompressHere } from "@/session/renderer";
 import { LiveParticipation, PlaybackVolume, toolPanel } from "@/components/PlaybackTransport";
 import { livePlayback } from "@/session/playback-controls";
 import { cn } from "@/lib/utils";
@@ -370,7 +371,9 @@ function Mixer({
                   ? "This playback is private."
                   : state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId
                     ? "Unavailable for live sharing."
-                    : undefined
+                    : cantCompressHere()
+                      ? "This browser can't compress this stream."
+                      : undefined
             }
           />
         )}

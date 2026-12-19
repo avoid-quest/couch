@@ -1,14 +1,13 @@
-import { isHlsUrl } from "@avoid.quest/audio/playback";
+import { createCompressor, type CompressorSettings } from "@avoid.quest/audio/effects";
+import { canRouteThroughWebAudio, isHlsUrl } from "@avoid.quest/audio/playback";
 import type Hls from "hls.js";
 import type Mpegts from "mpegts.js";
 import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";
 import { soundClock } from "./sendspin";
 import { localDeviceName } from "./device-id";
 import { bufferedEnd, setBuffered, setLocalMedia } from "./buffered";
-import { createCompressor } from "./compressor";
 import { setPictureMapping } from "./picture-mapping";
 import { reportBehind } from "./behind";
-import type { CompressorSettings } from "../../shared/compressor";
 
 // Every Device plays what its Core sends it (#644 ticket 6): the Device fetches the source
 // itself. URLs play in <video>; YouTube's separate audio in an <audio> that follows the
@@ -372,7 +371,7 @@ const apply = () => {
   video.muted = split() || blocked || !!following || loading?.output?.sound === false || silent;
   audio.muted = blocked || !!following || loading?.output?.sound === false || silent;
   video.volume = audio.volume = processing ? 1 : volume;
-  processing?.graph.volume(blocked || following ? 0 : volume);
+  processing?.graph.setVolume(blocked || following ? 0 : volume);
 };
 // Creating a graph is opt-in; disabled playback retains the ordinary decoder/output path.
 const resumeCompression = () => {
@@ -413,9 +412,20 @@ const suspendCompression = () => {
 };
 /** Whether the player's element plays through Web Audio (the compressor's graph, kept until the item unloads). */
 export const throughWebAudio = () => !!processing;
+/** This Device would compress the sound it plays, but WebKit's element source would make HLS and live streams silent. */
+export const cantCompressHere = () =>
+  !!loading &&
+  !following &&
+  !mediaStream &&
+  !loading.liveSourceId &&
+  loading.output?.sound !== false &&
+  !canRouteThroughWebAudio({
+    live: live() || !!loading.mpegts,
+    protocol: isPlaylist(loading) ? "hls" : undefined,
+  });
 const prepareCompression = (settings: CompressorSettings) => {
   if (mediaStream || loading?.liveSourceId || following) return;
-  if (!processing && settings.enabled) {
+  if (!processing && settings.enabled && !cantCompressHere()) {
     let context: AudioContext | undefined;
     try {
       // The default, asked for: on Android, relaxed sound makes contexts that ask for none "playback"
@@ -686,7 +696,7 @@ const reset = () => {
   }
   if (processing) {
     processing.source.disconnect();
-    processing.graph.close();
+    processing.graph.dispose();
     void processing.context.close().catch(() => {});
     processing = null;
     // A media-element source cannot be detached back to native output. Replace the elements so
