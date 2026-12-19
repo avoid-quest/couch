@@ -1,90 +1,118 @@
-import { Predicate } from "effect";
-import type { RadioProgrammeDetails } from "../shared/radio";
+import { isSourceError } from "@avoid.quest/sources";
+import type { Radio } from "@avoid.quest/sources/radio";
+import type { Effect } from "effect";
+import type { RadioProgrammeDetails, RadioScheduleEntry } from "../shared/radio";
 import { radioHttpUrl } from "./radio-playlists";
-import { readProviderText, retryAfter } from "./providers/http";
 
-const endpoint = "https://radio.avoid.quest/api/radio-metadata";
+/** Kit's live status for a curated station, with its programmes. */
+export type RadioLiveStatus = NonNullable<Effect.Success<ReturnType<typeof Radio.getLiveStatus>>>;
+
+const text = (value: string | undefined, limit: number) =>
+  value && value.length <= limit && value.trim() ? value.trim() : undefined;
 
 function programme(
-  value: unknown,
+  status: RadioLiveStatus,
   stationId: string,
   streamUrl: string,
   now: number,
 ): RadioProgrammeDetails | null {
-  if (!Predicate.isObject(value) || value.ok !== true || !Predicate.isObject(value.data))
-    return null;
-  const data = value.data;
+  const title = text(status.title, 500);
   if (
-    radioHttpUrl(data.streamUrl) !== streamUrl ||
-    typeof data.title !== "string" ||
-    !data.title.trim() ||
-    data.title.length > 500 ||
-    typeof data.sampledAt !== "number" ||
-    !Number.isFinite(data.sampledAt) ||
-    data.sampledAt > now + 60_000 ||
-    typeof data.expiresAt !== "number" ||
-    !Number.isFinite(data.expiresAt) ||
-    data.expiresAt <= now ||
-    data.expiresAt <= data.sampledAt ||
-    data.expiresAt > now + 24 * 60 * 60_000
+    !status.isLive ||
+    !title ||
+    (status.channelUrl !== undefined && radioHttpUrl(status.channelUrl) !== streamUrl) ||
+    !Number.isFinite(status.sampledAt) ||
+    status.sampledAt > now + 60_000 ||
+    !Number.isFinite(status.expiresAt) ||
+    status.expiresAt <= now ||
+    status.expiresAt <= status.sampledAt ||
+    status.expiresAt > now + 24 * 60 * 60_000
   )
     return null;
-  const artworkUrl = radioHttpUrl(data.artworkUrl);
-  const programmeUrl = radioHttpUrl(data.itemUrl);
-  const description =
-    typeof data.stationDescription === "string" && data.stationDescription.length <= 10_000
-      ? data.stationDescription.trim()
-      : "";
+  const artworkUrl = radioHttpUrl(status.images?.[0]?.url);
+  const programmeUrl = radioHttpUrl(status.itemUrl);
+  const description = text(status.description, 10_000);
   const details = Object.fromEntries(
-    ["genre", "artist", "album"].flatMap((key) =>
-      typeof data[key] === "string" && data[key].length <= 500 && data[key].trim()
-        ? [[key, data[key].trim()]]
-        : [],
-    ),
+    (["genre", "artist", "album"] as const).flatMap((key) => {
+      const value = text(status[key], 500);
+      return value ? [[key, value]] : [];
+    }),
   );
   const bitrate =
-    typeof data.bitrate === "number" &&
-    Number.isFinite(data.bitrate) &&
-    data.bitrate > 0 &&
-    data.bitrate <= 10_000
-      ? data.bitrate
+    status.bitrate !== undefined &&
+    Number.isFinite(status.bitrate) &&
+    status.bitrate > 0 &&
+    status.bitrate <= 10_000
+      ? status.bitrate
       : undefined;
   return {
     ...details,
     ...(bitrate ? { bitrate } : {}),
     stationId,
-    provider: "radio.avoid.quest",
-    title: data.title.trim(),
-    sampledAt: data.sampledAt,
-    expiresAt: data.expiresAt,
+    provider: "radio",
+    title,
+    sampledAt: status.sampledAt,
+    expiresAt: status.expiresAt,
     ...(artworkUrl ? { artworkUrl } : {}),
     ...(programmeUrl ? { programmeUrl } : {}),
     ...(description ? { description } : {}),
   };
 }
 
-type Result = { programme: RadioProgrammeDetails | null; retryAt: number };
+// The next day of a station's schedule, at most 48 shows.
+function schedule(status: RadioLiveStatus, now: number): RadioScheduleEntry[] {
+  const rows: RadioScheduleEntry[] = [];
+  for (const row of status.programmes ?? []) {
+    const title = text(row.title, 500);
+    if (
+      !title ||
+      row.start === undefined ||
+      row.end === undefined ||
+      row.end <= now ||
+      row.start > now + 24 * 60 * 60_000
+    )
+      continue;
+    const artworkUrl = radioHttpUrl(row.images?.[0]?.url);
+    const description = text(row.description, 10_000);
+    rows.push({
+      id: `${row.start}-${row.end}`,
+      title,
+      start: row.start,
+      end: row.end,
+      ...(description ? { description } : {}),
+      ...(artworkUrl ? { artworkUrl } : {}),
+      ...(row.categories?.length ? { categories: [...row.categories] } : {}),
+    });
+    if (rows.length >= 48) break;
+  }
+  return rows;
+}
 
-// The provider owns station-specific retrieval and caching. This hub shares its
-// validated response and anonymous session between discovery and active playback.
+type Result = {
+  programme: RadioProgrammeDetails | null;
+  programmes: RadioScheduleEntry[];
+  retryAt: number;
+};
+
+// Kit reads each station's own service. This hub shares its validated answer
+// between discovery and active playback.
 export function createRadioMetadata({
-  fetch: request = globalThis.fetch,
+  read,
   now = Date.now,
   signal,
 }: {
-  fetch?: typeof globalThis.fetch;
+  read: (stationId: string, signal: AbortSignal) => Promise<RadioLiveStatus | null>;
   now?: () => number;
   signal?: AbortSignal;
-} = {}) {
+}) {
   const cache = new Map<string, Result>();
   const pending = new Map<string, Promise<Result>>();
-  let cookie: string | undefined;
-  let limitedUntil = 0;
+  const empty = (): Result => ({ programme: null, programmes: [], retryAt: now() });
 
   async function wait(work: Promise<Result>, callerSignal?: AbortSignal): Promise<Result> {
     if (!callerSignal) return work;
     const canceled = Promise.withResolvers<Result>();
-    const cancel = () => canceled.resolve({ programme: null, retryAt: now() });
+    const cancel = () => canceled.resolve(empty());
     callerSignal.addEventListener("abort", cancel, { once: true });
     if (callerSignal.aborted) cancel();
     try {
@@ -95,51 +123,44 @@ export function createRadioMetadata({
   }
 
   return {
-    /** Asks again on the next request for stations without a programme: the network may have been down. */
-    clearMisses() {
-      for (const [key, result] of cache) if (!result.programme) cache.delete(key);
+    /** Reads again on the next request (one may have failed while the network was down), keeping what loaded. */
+    expire() {
+      for (const [key, result] of cache) cache.set(key, { ...result, retryAt: 0 });
     },
     async get(stationId: string, streamUrl: string, callerSignal?: AbortSignal): Promise<Result> {
-      if (signal?.aborted || callerSignal?.aborted) return { programme: null, retryAt: now() };
+      if (signal?.aborted || callerSignal?.aborted) return empty();
       const key = `${stationId}\0${streamUrl}`;
       const cached = cache.get(key);
       if (cached && cached.retryAt > now()) return cached;
-      if (limitedUntil > now()) return { programme: null, retryAt: limitedUntil };
       const existing = pending.get(key);
       if (existing) return wait(existing, callerSignal);
       const work = (async () => {
-        let result: Result = { programme: null, retryAt: now() + 60_000 };
+        // A failed read keeps the shows that haven't ended yet.
+        let result: Result = {
+          programme:
+            cached?.programme && cached.programme.expiresAt > now() ? cached.programme : null,
+          programmes: cached?.programmes.filter((row) => row.end > now()) ?? [],
+          retryAt: now() + 60_000,
+        };
         try {
           const deadline = AbortSignal.any(
             [signal, AbortSignal.timeout(10_000)].filter((value): value is AbortSignal => !!value),
           );
-          const response = await request(`${endpoint}?${new URLSearchParams({ stationId })}`, {
-            redirect: "error",
-            signal: deadline,
-            headers: {
-              Accept: "application/json",
-              "User-Agent": "Couch/0.1",
-              ...(cookie ? { Cookie: cookie } : {}),
-            },
-          });
-          const sessionCookie = response.headers
-            .getSetCookie()
-            .map((value) => value.split(";")[0]!)
-            .find((value) => /^radio_session_id=[A-Za-z0-9_-]{1,200}$/.test(value));
-          if (sessionCookie) cookie = sessionCookie;
-          if (response.status === 429) {
-            limitedUntil =
-              now() + (retryAfter(response.headers.get("retry-after"), now()) ?? 60_000);
-            result.retryAt = limitedUntil;
+          const status = await read(stationId, deadline);
+          if (status) {
+            const current = programme(status, stationId, streamUrl, now());
+            const programmes = schedule(status, now());
+            const fresh = Math.min(status.expiresAt, now() + 15 * 60_000);
+            result = {
+              programme: current,
+              programmes,
+              retryAt: current?.expiresAt ?? (fresh > now() ? fresh : result.retryAt),
+            };
           }
-          if (!response.ok) await response.body?.cancel();
-          else {
-            const text = await readProviderText(response, 64 * 1024, deadline, new Error());
-            const current = programme(JSON.parse(text), stationId, streamUrl, now());
-            if (current) result = { programme: current, retryAt: current.expiresAt };
-          }
-        } catch {
+        } catch (error) {
           /* Programme metadata never prevents browsing or audio playback. */
+          if (isSourceError(error) && error._tag === "RateLimited" && error.retryAfterMs)
+            result.retryAt = now() + Math.min(Math.max(error.retryAfterMs, 60_000), 15 * 60_000);
         }
         if (!signal?.aborted) {
           if (cache.size >= 100) cache.delete(cache.keys().next().value!);

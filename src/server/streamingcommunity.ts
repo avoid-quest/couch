@@ -1,6 +1,7 @@
-import { Effect, Predicate } from "effect";
+import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
+import { isSourceError, SourceRequestConfig } from "@avoid.quest/sources";
 import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
 import { runtime } from "./runtime";
 import { providerFailure, sourceItem } from "./providers/source";
@@ -16,20 +17,11 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
-import {
-  readProviderText,
-  ProviderError,
-  providerItemId,
-  withDeadline,
-  withProviderItem,
-} from "./providers/http";
+import { ProviderError, providerItemId, withDeadline, withProviderItem } from "./providers/http";
 
 const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";
 const locale = "it";
-const maximumPageBytes = 2 * 1024 * 1024;
-const userAgent =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 // Links keep working when the site moves: the same path is played from the current origin.
 export function streamingCommunityLink(
@@ -57,7 +49,6 @@ let checked = { origin: "", at: 0 };
 // A pending check belongs to its Core's store and lifetime, never another Core's startup.
 const healing = new WeakMap<object, Promise<string>>();
 
-const array = (value: unknown) => (Array.isArray(value) ? value.filter(Predicate.isObject) : []);
 const integer = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 const clean = (value: unknown, limit = 300) =>
@@ -67,8 +58,30 @@ const clean = (value: unknown, limit = 300) =>
         .trim()
         .slice(0, limit)
     : "";
-const unavailable = () => new ProviderError(SC_MOVED, 502);
 const changed = () => new ProviderError(SC_MOVED, 502);
+// A preview keeps its own words: the page's HTTP answer is never passed on as a rate limit.
+const previewFailure =
+  (signal?: AbortSignal) =>
+  (error: unknown): never => {
+    signal?.throwIfAborted();
+    if (isSourceError(error)) {
+      if (error._tag === "NotFound" && error.status === 404)
+        throw new ProviderError("StreamingCommunity does not have this page.", 404);
+      if (error._tag === "Upstream" && error.maxBytes !== undefined)
+        throw new ProviderError("StreamingCommunity returned too much data.", 502);
+      if (
+        error._tag === "RateLimited" ||
+        error._tag === "Upstream" ||
+        (error._tag === "NotFound" && error.status !== undefined) ||
+        (error._tag === "Blocked" && error.status !== undefined)
+      )
+        throw new ProviderError(
+          "StreamingCommunity didn't load this page. Check its site address in Settings → Sources.",
+          502,
+        );
+    }
+    throw changed();
+  };
 const needsOrigin = () =>
   new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
 
@@ -352,90 +365,32 @@ export async function streamingCommunityPreview(
   id: number,
   origin = streamingCommunityOrigin,
   signal?: AbortSignal,
-  fetchPage: typeof fetch = publicFetch,
 ): Promise<StreamingCommunityPreview> {
   signal?.throwIfAborted();
   if (!Number.isSafeInteger(id) || id <= 0 || id > 99999999)
     throw new ProviderError("Choose a StreamingCommunity title.", 400);
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
-  const targetOrigin = activeOriginFor(origin);
-  const requestSignal = withDeadline(signal, 15_000);
-  let response: Response;
-  try {
-    response = await fetchPage(new URL(`${targetOrigin}/api/titles/preview/${id}`), {
-      method: "POST",
-      credentials: "omit",
-      redirect: "error",
-      signal: requestSignal,
-      headers: {
-        "User-Agent": userAgent,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: "{}",
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw unavailable();
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ProviderError(
-      response.status === 404
-        ? "StreamingCommunity does not have this page."
-        : "StreamingCommunity didn't load this page. Check its site address in Settings → Sources.",
-      response.status === 404 ? 404 : 502,
-    );
-  }
-  const body = await readProviderText(
-    response,
-    maximumPageBytes,
-    requestSignal,
-    new ProviderError("StreamingCommunity returned too much data.", 502),
-    unavailable(),
-  ).catch((error) => {
-    signal?.throwIfAborted();
-    if (error instanceof ProviderError) throw error;
-    throw unavailable();
-  });
-  let data: unknown;
-  try {
-    data = JSON.parse(body);
-  } catch {
-    throw changed();
-  }
-  const kind =
-    Predicate.isObject(data) && data.type === "movie"
-      ? "movie"
-      : Predicate.isObject(data) && data.type === "tv"
-        ? "series"
-        : undefined;
-  if (!kind || !Predicate.isObject(data) || integer(data.id) !== id) throw changed();
-  const year = clean(data.release_date ?? data.last_air_date, 10).slice(0, 4);
-  const runtime =
-    typeof data.runtime === "number" && data.runtime > 0 && data.runtime < 1440
-      ? data.runtime
-      : undefined;
-  const seasonsCount = kind === "series" ? integer(data.seasons_count) : undefined;
-  const poster =
-    array(data.images).find((entry) => entry.type === "poster") ??
-    array(data.images).find((entry) => entry.type === "cover");
-  const filename = clean(poster?.filename, 200);
-  const thumbnail = /^[\w-]+\.[a-z0-9]{2,5}$/i.test(filename)
-    ? `https://cdn.${new URL(origin).hostname}/images/${filename}`
-    : undefined;
+  const read = StreamingCommunity.getPreview(id, {
+    servers: [activeOriginFor(origin)],
+    locale,
+  }).pipe(
+    Effect.updateService(SourceRequestConfig, (config) => ({
+      ...config,
+      maxBytes: 2 * 1024 * 1024,
+    })),
+  );
+  const { kind, genres, year, quality, runtimeMin, seasonsCount, plot, thumbnail } = await runtime
+    .runPromise(read, { signal: withDeadline(signal, 15_000) })
+    .catch(previewFailure(signal));
   return {
     id,
     kind,
-    genres: array(data.genres)
-      .map((row) => clean(row.name, 80))
-      .filter(Boolean)
-      .slice(0, 12),
+    genres: [...genres],
     ...(year ? { year } : {}),
-    ...(clean(data.quality, 20) ? { quality: clean(data.quality, 20) } : {}),
-    ...(runtime ? { runtime } : {}),
+    ...(quality ? { quality } : {}),
+    ...(runtimeMin ? { runtime: runtimeMin } : {}),
     ...(seasonsCount ? { seasonsCount } : {}),
-    ...(clean(data.plot, 2000) ? { plot: clean(data.plot, 2000) } : {}),
+    ...(plot ? { plot } : {}),
     ...(thumbnail ? { thumbnail } : {}),
   };
 }

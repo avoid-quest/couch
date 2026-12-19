@@ -1,24 +1,28 @@
 import type { RadioProgramme, SessionState } from "../shared/protocol";
-import { createRadioMetadata } from "./radio-metadata";
+import type { RadioProgrammeDetails } from "../shared/radio";
 
 // Requests and timers belong to each independent Playback. The metadata hub still
 // shares downloads when several outputs listen to the same station.
 export function createRadioProgramme({
   station,
   publish,
-  fetch: request = globalThis.fetch,
   now = Date.now,
   schedule = setTimeout,
   cancel = clearTimeout,
-  metadata = createRadioMetadata({ fetch: request, now }),
+  metadata,
 }: {
   station: (source: string) => { id: string; streamUrl: string } | null;
   publish: (playbackId: string, programme: RadioProgramme | null) => void;
-  fetch?: typeof globalThis.fetch;
   now?: () => number;
   schedule?: typeof setTimeout;
   cancel?: typeof clearTimeout;
-  metadata?: Pick<ReturnType<typeof createRadioMetadata>, "get">;
+  metadata: {
+    get(
+      stationId: string,
+      streamUrl: string,
+      signal?: AbortSignal,
+    ): Promise<{ programme: RadioProgrammeDetails | null; retryAt: number }>;
+  };
 }) {
   type Active = {
     playbackId: string;

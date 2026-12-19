@@ -4,11 +4,11 @@ import { Movies123 } from "@avoid.quest/sources/movies123";
 import { Effect } from "effect";
 import type { BrowseRequest, ProviderPage } from "../../shared/providers";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { animeUnitySiteOrigin, animeUnityPageUrl } from "../../shared/animeunity";
+import { animeUnityPageUrl } from "../../shared/animeunity";
 import { movies123PageUrl, movies123SiteOrigin } from "../../shared/movies123";
 import { runtime } from "../runtime";
 import { ProviderError, withDeadline } from "./http";
-import { animeTracker, providerFailure, sourceItem, sourcePage } from "./source";
+import { providerFailure, sourceItem, sourcePage } from "./source";
 
 export type VideoSite = "animeunity" | "animesaturn" | "movies123";
 const videoSites = {
@@ -16,7 +16,8 @@ const videoSites = {
     source: AnimeUnity,
     page: animeUnityPageUrl,
     chunk: 120,
-    options: { servers: [animeUnitySiteOrigin], trackers: [animeTracker] },
+    // Kit keeps the site's current mirrors.
+    options: {},
   },
   animesaturn: {
     source: AnimeSaturn,

@@ -93,8 +93,8 @@ probed with a one-byte range) before Mega.
 
 ## AnimeUnity
 
-The site moved to `https://www.animeunity.to/`; saved IDs stay canonical to
-`.so`, and the transport maps them. Titles are `/anime/{id}-{slug}`, episodes add
+Kit reads the site from its own mirror list; saved IDs stay canonical to `.so`,
+and the transport maps them. Titles are `/anime/{id}-{slug}`, episodes add
 a database ID (not the episode number).
 
 - Search: `/archivio?title=` (`records` on `<archivio>`); more pages:
@@ -102,9 +102,8 @@ a database ID (not the episode number).
 - Episodes come in ranges of 120 (`/info_api/{id}/{n}?start_range=&end_range=`).
 - The player embeds `vixcloud.<tld>`; Kit reads `window.masterPlaylist` and
   builds the HLS URL as the site's script does (adding `h=1` for FHD).
-- On a failure, Couch looks for a domain move via the catalogue redirect or the
-  [domain tracker](https://domains-tracker.server66.workers.dev/get) shared with
-  StreamingCommunity, validating real catalogue records before adopting it.
+- On a failure, Kit tries its next mirror, and Couch follows a catalogue
+  redirect to another AnimeUnity domain that keeps the same path.
 
 ## Mixcloud
 

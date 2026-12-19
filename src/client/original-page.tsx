@@ -19,9 +19,8 @@ export function originalPageUrl(value?: string | null): string | undefined {
       return;
     switch (providerForUrl(value)) {
       case "animeunity":
-        if (url.hostname === "animeunity.so" || url.hostname === "www.animeunity.so")
-          return `${animeUnitySiteOrigin}${url.pathname}${url.search}${url.hash}`;
-        break;
+        // Saved pages keep their identity origin; every AnimeUnity page opens on the current site.
+        return `${animeUnitySiteOrigin}${url.pathname}${url.search}${url.hash}`;
       case "raiplay":
         url.pathname = url.pathname.replace(/\/ContentSet-[a-f0-9-]+\.json$/i, "");
         url.pathname = url.pathname.replace(

@@ -18,7 +18,7 @@ const start = Date.parse("2026-10-24T23:30:00Z"),
 const now = start + 900_000;
 const live: RadioProgrammeDetails = {
   stationId: "main",
-  provider: "radio.avoid.quest",
+  provider: "radio",
   title: "Night Shift",
   sampledAt: now - 1000,
   expiresAt: end + 900_000,
