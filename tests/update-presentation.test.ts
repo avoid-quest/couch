@@ -18,7 +18,6 @@ test("media tool banners keep the full release or build version without command 
     ],
     ["mpv", "mpv v0.40.0 Copyright © 2000-2025 mpv/MPlayer/mplayer2 projects", "v0.40.0"],
     ["mpv", "mpv 0.40.0-3-gabc123\r\nbuilt on Oct 27 2026", "0.40.0-3-gabc123"],
-    ["yt-dlp", "2026.10.21", "2026.10.21"],
     ["mpv", "custom build", "custom build"],
     ["ffmpeg", null, null],
     ["mpv", "", null],

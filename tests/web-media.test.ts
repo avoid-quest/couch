@@ -1,249 +1,12 @@
+import { Blocked } from "@avoid.quest/sources";
 import { expect, spyOn, test } from "bun:test";
-import * as network from "../src/server/public-network";
 import { createWebMediaResolver } from "../src/server/web-media";
 import { catalogueTransport } from "../src/server/providers/http";
-import { inspectOtherSite, parseMedia, videoQualities } from "../src/server/other-sites";
-import * as extractor from "../src/server/yt-dlp";
+import { inspectOtherSite } from "../src/server/other-sites";
+import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import * as youtube from "../src/server/youtube-playback";
 import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
-
-test("a split m3u8 pair from one master plays the master capped, with no separate sound", () => {
-  const master = "https://vixcloud.example/playlist/206473?token=t&expires=1";
-  const rendition = (type: string) => ({
-    protocol: "m3u8_native",
-    manifest_url: master,
-    url: `https://vixcloud.example/playlist/206473?type=${type}&rendition=x`,
-  });
-  const media = parseMedia(
-    {
-      requested_subtitles: { it: { url: "https://media.example/it.vtt", ext: "vtt" } },
-      requested_formats: [
-        { ...rendition("video"), vcodec: "avc1", acodec: "none", height: 480 },
-        { ...rendition("audio"), vcodec: "none", acodec: "mp4a" },
-      ],
-    },
-    "",
-  );
-  expect(media.source).toBe(master);
-  expect(media.hls).toBe(true);
-  expect(media.audioSource).toBeUndefined();
-  expect(media.hlsMaxHeight).toBe(480);
-  expect(media.subtitles?.map((t) => t.language)).toEqual(["it"]);
-});
-
-test("an extensionless selected HLS transport keeps its protocol", () => {
-  expect(
-    parseMedia(
-      {
-        url: "https://media.example/playlist?token=fixture",
-        protocol: "m3u8_native",
-        vcodec: "avc1",
-        acodec: "aac",
-      },
-      "",
-    ).hls,
-  ).toBe(true);
-  expect(
-    parseMedia(
-      {
-        url: "https://media.example/file",
-        protocol: "https",
-        vcodec: "avc1",
-        formats: [{ protocol: "m3u8_native" }],
-      },
-      "",
-    ).hls,
-  ).toBeUndefined();
-});
-
-test("an HLS variant plays its master, capped at the chosen variant's height", () => {
-  const master = "https://usher.example/channel.m3u8?token=t";
-  const stream = {
-    protocol: "m3u8_native",
-    manifest_url: master,
-    url: "https://playlist.example/v1/1080p60.m3u8",
-    vcodec: "avc1",
-    acodec: "mp4a",
-    height: 1080,
-  };
-  for (const is_live of [true, false]) {
-    const media = parseMedia({ ...stream, is_live }, "");
-    expect(media.source).toBe(master);
-    expect(media.hlsMaxHeight).toBe(1080);
-  }
-  for (const extractor of ["youtube", "dailymotion"])
-    expect(parseMedia({ ...stream, extractor }, "").source).toBe(stream.url);
-  expect(parseMedia({ ...stream, protocol: "https" }, "").source).toBe(stream.url);
-  // Without a height the master couldn't keep the chosen quality.
-  const { height: _, ...unsized } = stream;
-  expect(parseMedia(unsized, "").source).toBe(stream.url);
-});
-
-test("an endless HLS variant that refuses playback renews from the master it fell back to", async () => {
-  const master = "https://media.example/master.m3u8";
-  const stream = {
-    is_live: true,
-    protocol: "m3u8_native",
-    url: "https://media.example/selected.m3u8",
-    manifest_url: master,
-    vcodec: "avc1",
-    acodec: "mp4a",
-  };
-  const extract = spyOn(extractor, "resolveWithYtDlp").mockImplementation(
-    (_args, _options, _provider, accept) => accept(JSON.stringify(stream)),
-  );
-  const request = spyOn(network, "publicFetch").mockResolvedValue(
-    new Response(null, { status: 403 }),
-  );
-  try {
-    const media = await createWebMediaResolver()("https://media.example/concert");
-    expect(media.source).toBe(master);
-    expect(media.renewal?.current.source).toBe(master);
-  } finally {
-    request.mockRestore();
-    extract.mockRestore();
-  }
-});
-
-// Each choice is named by what the source has: Twitch's top is 1080p60 and nothing reaches 1080p but it.
-test("quality choices are named by the heights a source offers", () => {
-  const twitch = {
-    formats: [
-      { format_id: "audio_only", protocol: "m3u8_native", vcodec: "none" },
-      ...[
-        [160, 30],
-        [360, 30],
-        [480, 30],
-        [720, 60],
-        [1080, 60],
-      ].map(([height, fps]) => ({ protocol: "m3u8_native", vcodec: "avc1", height, fps })),
-    ],
-  };
-  const selected = { vcodec: "avc1", height: 1080, fps: 60 };
-  expect(videoQualities({ ...twitch, ...selected }, "best")).toEqual({
-    best: "1080p60",
-    "1080p": "1080p60",
-    "720p": "720p60",
-    "480p": "480p",
-  });
-  // A site's language outranks size, as in yt-dlp: a dub plays only when nothing else does.
-  // A site's quality ranks first only at Best, so a cap can play a Twitch clip's portrait copy
-  // (quality -2) when it is the closest size.
-  const clip = (height: number, extra = {}) => ({
-    protocol: "https",
-    vcodec: "avc1",
-    acodec: "mp4a",
-    height,
-    ...extra,
-  });
-  expect(
-    videoQualities(
-      {
-        ...clip(1080, { quality: -2 }),
-        formats: [
-          clip(720),
-          clip(360),
-          clip(1080, { quality: -2 }),
-          clip(480, { quality: -2 }),
-          clip(2160, { language_preference: -10 }),
-        ],
-      },
-      "1080p",
-    ),
-  ).toEqual({ best: "720p", "1080p": "1080p", "720p": "720p", "480p": "480p" });
-  // Twitch ranks its Source rendition first (quality 10), yet each cap names the rung under it, and a
-  // dub plays under the cap before an original above it.
-  const source = (height: number, fps: number, extra = {}) => ({
-    protocol: "m3u8_native",
-    vcodec: "avc1",
-    height,
-    fps,
-    ...extra,
-  });
-  expect(
-    videoQualities(
-      {
-        ...source(1440, 60),
-        formats: [
-          { protocol: "m3u8_native", vcodec: "none", acodec: "mp4a" },
-          source(1440, 60, { quality: 10 }),
-          source(1080, 60),
-          source(720, 60),
-          source(480, 30),
-        ],
-      },
-      "best",
-    ),
-  ).toEqual({ best: "1440p60", "1080p": "1080p60", "720p": "720p60", "480p": "480p" });
-  // With nothing under the cap, the closest transcode plays before Source.
-  expect(
-    videoQualities(
-      {
-        ...source(720, 60),
-        formats: [source(1440, 60, { quality: 10 }), source(1080, 60), source(720, 60)],
-      },
-      "480p",
-    ),
-  ).toEqual({ best: "1440p60", "1080p": "1080p60", "720p": "720p60", "480p": "720p60" });
-  // Best ranks the smaller side, as yt-dlp does: landscape 1080p over a portrait 720×1280.
-  const sized = (width: number, height: number) => ({ ...clip(height), width });
-  expect(
-    videoQualities(
-      { ...sized(1920, 1080), formats: [sized(720, 1280), sized(1920, 1080)] },
-      "best",
-    ),
-  ).toEqual({ best: "1080p", "1080p": "1080p", "720p": "1080p", "480p": "1080p" });
-  // A websocket stream never plays, however a site ranks it.
-  expect(
-    videoQualities(
-      {
-        ...clip(720),
-        formats: [clip(1080, { protocol: "websocket_frag", quality: 2 }), clip(720)],
-      },
-      "1080p",
-    )?.best,
-  ).toBe("720p");
-  expect(
-    videoQualities(
-      { ...clip(480), formats: [clip(1080, { language_preference: 10 }), clip(480)] },
-      "480p",
-    )?.["480p"],
-  ).toBe("480p");
-  // A fixed file names no size, so it offers no choice.
-  expect(videoQualities({ formats: [{ protocol: "https", vcodec: "avc1" }] }, "1080p")).toBe(
-    undefined,
-  );
-});
-
-test("the current choice is named by the format yt-dlp selected", () => {
-  // Without a separate sound, a video-only 1080p60 can't play: 720p muxed is what every choice gets.
-  const info = {
-    formats: [
-      { protocol: "https", vcodec: "avc1", acodec: "none", height: 1080, fps: 60 },
-      { protocol: "https", vcodec: "avc1", acodec: "mp4a", height: 720, fps: 30 },
-    ],
-  };
-  expect(videoQualities(info, "480p")?.best).toBe("720p");
-  // yt-dlp's choice (a dropped format, an extractor's own ranking) outranks the prediction.
-  const twitch = {
-    formats: [
-      { protocol: "m3u8_native", vcodec: "avc1", height: 1080, fps: 60 },
-      { protocol: "m3u8_native", vcodec: "avc1", height: 720, fps: 60 },
-    ],
-  };
-  expect(videoQualities({ ...twitch, vcodec: "avc1", height: 720, fps: 60 }, "1080p")).toEqual({
-    best: "1080p60",
-    "1080p": "720p60",
-    "720p": "720p60",
-    "480p": "720p60",
-  });
-  // A selection without a size leaves its choice unnamed.
-  expect(videoQualities({ ...twitch, vcodec: "avc1" }, "720p")).toEqual({
-    best: "1080p60",
-    "1080p": "1080p60",
-    "480p": "720p60",
-  });
-});
 
 test("the player offers each picture once, as its strictest choice", () => {
   // YouTube with 1440p and 720p: 1080p and 720p both play 720p, and only 720p keeps it.
@@ -285,7 +48,7 @@ test("a video quality is offered for a pasted video, not for a song, a mix, a ra
     expect(supportsWebVideoQuality(url)).toBe(false);
 });
 
-test("plain audio pages use the Kit stream scanner without a helper", async () => {
+test("a page plays its own audio player, not a trailer in its social metadata", async () => {
   const fetch = Object.assign(
     async () =>
       new Response(
@@ -303,6 +66,96 @@ test("plain audio pages use the Kit stream scanner without a helper", async () =
     audioOnly: true,
     publicNetwork: true,
   });
+});
+
+const page = (html: string) =>
+  Object.assign(async () => new Response(html, { headers: { "Content-Type": "text/html" } }), {
+    preconnect: () => {},
+  });
+
+test("a page whose only player is a YouTube embed plays through YouTube", async () => {
+  catalogueTransport.fetch = page(
+    '<title>Talk</title><iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0"></iframe>',
+  );
+  const played = { source: "https://rr1.googlevideo.com/videoplayback?itag=18" };
+  const resolveYouTube = spyOn(youtube, "resolveYouTube").mockResolvedValue(played);
+  try {
+    const media = await createWebMediaResolver()("https://media.example/talk");
+    expect(resolveYouTube).toHaveBeenCalledTimes(1);
+    expect(resolveYouTube.mock.calls[0]![0]).toBe("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
+    expect(media.source).toBe(played.source);
+  } finally {
+    resolveYouTube.mockRestore();
+  }
+});
+
+test("a link no source, YouTube or Kit Web source plays says the website isn't supported", async () => {
+  catalogueTransport.fetch = page("<title>Shop</title><p>No player here.</p>");
+  const url = "https://shop.example/item";
+  const playing = createWebMediaResolver()(url);
+  await expect(playing).rejects.toBeInstanceOf(UnavailableError);
+  await expect(playing).rejects.toThrow(/^This website isn't supported\.$/);
+  await expect(inspectOtherSite(url)).rejects.toThrow(/^This website isn't supported\.$/);
+});
+
+test("a page that doesn't answer this time can be tried again; a refused page can't", async () => {
+  const url = "https://media.example/show";
+  const answers = (fetch: () => Promise<Response>) => {
+    catalogueTransport.fetch = Object.assign(fetch, { preconnect: () => {} });
+    return createWebMediaResolver()(url).catch((error: unknown) => error);
+  };
+  for (const fetch of [
+    async () => new Response("down", { status: 503 }),
+    async () => new Response("slow down", { status: 429 }),
+    async () =>
+      Promise.reject(
+        Object.assign(new Error("connect ECONNREFUSED"), {
+          code: "ECONNREFUSED",
+        }),
+      ),
+    async () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError")),
+  ]) {
+    const error = await answers(fetch);
+    expect(error).toBeInstanceOf(ExtractionError);
+    expect(error).not.toBeInstanceOf(UnavailableError);
+    expect((error as Error).message).toBe("The website did not respond. Try again shortly.");
+    await expect(inspectOtherSite(url)).rejects.not.toBeInstanceOf(UnavailableError);
+  }
+  // Kit pinned transport refusals (a refused redirect, a non-public address) and a missing page stay lasting.
+  for (const fetch of [
+    async () =>
+      Promise.reject(
+        new Blocked({
+          message: "Unexpected redirect response (302)",
+          reason: "forbidden",
+          status: 302,
+        }),
+      ),
+    async () =>
+      Promise.reject(
+        Object.assign(new Error("Blocked non-public IP: 127.0.0.1"), {
+          code: "ERR_NON_PUBLIC_ADDRESS",
+        }),
+      ),
+    async () => new Response("gone", { status: 404 }),
+  ])
+    expect(await answers(fetch)).toBeInstanceOf(UnavailableError);
+});
+
+test("a direct HLS link plays whether its server names it by type or by path", async () => {
+  const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=854x480\n480p.m3u8";
+  for (const [url, type] of [
+    ["https://media.example/live/master", "application/vnd.apple.mpegurl"],
+    ["https://media.example/live/master.m3u8", "application/octet-stream"],
+  ]) {
+    catalogueTransport.fetch = Object.assign(
+      async () => new Response(master, { headers: { "Content-Type": type } }),
+      { preconnect: () => {} },
+    );
+    const media = await createWebMediaResolver()(url!);
+    expect(media.hls).toBe(true);
+    expect(media.source).toStartWith("https://media.example/live/");
+  }
 });
 
 test("HTML-discovered HLS masters honor quality selection", async () => {
@@ -355,4 +208,81 @@ test("generic web media resolution honors its configured timeoutMs deadline", as
     createWebMediaResolver({ timeoutMs: 25 })("https://slow.example/page"),
   ).rejects.toThrow();
   expect(aborted).toBe(true);
+});
+
+test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-only metadata, and reject DASH", async () => {
+  // 1. Failing secondary playlist fetch must not silently succeed.
+  catalogueTransport.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.endsWith("/page-404"))
+        return new Response('<video src="/missing.m3u8"></video>', {
+          headers: { "Content-Type": "text/html" },
+        });
+      if (target.endsWith("/page-503"))
+        return new Response('<video src="/outage.m3u8"></video>', {
+          headers: { "Content-Type": "text/html" },
+        });
+      if (target.endsWith("/outage.m3u8")) return new Response("busy", { status: 503 });
+      return new Response("not found", { status: 404 });
+    },
+    { preconnect: () => {} },
+  );
+  await expect(createWebMediaResolver()("https://media.example/page-404")).rejects.toThrow(
+    "This website isn't supported.",
+  );
+  await expect(createWebMediaResolver()("https://media.example/page-503")).rejects.toThrow(
+    "The website did not respond.",
+  );
+
+  // 2. Live audio-only HLS playlist discovered from HTML keeps endless + audioOnly + page title.
+  const liveAudioPlaylist = [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    "#EXT-X-TARGETDURATION:6",
+    "#EXTINF:6.0,",
+    "seg1.aac",
+  ].join("\n");
+  catalogueTransport.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.endsWith("/radio-page"))
+        return new Response(
+          '<title>Late Night Radio</title><audio src="/stream/live.m3u8"></audio>',
+          { headers: { "Content-Type": "text/html" } },
+        );
+      return new Response(liveAudioPlaylist, {
+        headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+      });
+    },
+    { preconnect: () => {} },
+  );
+  const liveAudio = await createWebMediaResolver()("https://media.example/radio-page");
+  expect(liveAudio.hls).toBe(true);
+  expect(liveAudio.audioOnly).toBe(true);
+  expect(liveAudio.metadata?.title).toBe("Late Night Radio");
+  expect(liveAudio.metadata?.endless).toBe(true);
+
+  // 3. DNS outage on a hostname containing "redirect" stays retryable, not unsupported.
+  catalogueTransport.fetch = Object.assign(
+    async () => {
+      throw new Error("getaddrinfo ENOTFOUND redirect.invalid");
+    },
+    { preconnect: () => {} },
+  );
+  await expect(createWebMediaResolver()("https://redirect.invalid/watch")).rejects.toThrow(
+    "The website did not respond.",
+  );
+
+  // 4. DASH manifests are rejected as unsupported (lasting) rather than retryable ExtractionError.
+  catalogueTransport.fetch = Object.assign(
+    async () =>
+      new Response('<video src="https://cdn.example/video.mpd"></video>', {
+        headers: { "Content-Type": "text/html" },
+      }),
+    { preconnect: () => {} },
+  );
+  await expect(createWebMediaResolver()("https://media.example/dash")).rejects.toThrow(
+    "This website isn't supported.",
+  );
 });

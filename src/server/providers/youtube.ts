@@ -119,7 +119,7 @@ function target(value: string): Target {
 Log.setLevel(Log.Level.NONE);
 // Age-restricted videos play through YouTube's embedded player, whose stream URL carries a challenge
 // that only the player script solves. youtubei.js runs that script through the app's evaluator: here a
-// fresh V8 context with no Couch globals and a 2 s limit, as yt-dlp runs it in its own JS runtime.
+// fresh V8 context with no Couch globals and a 2 s limit.
 Platform.shim.eval = (data) => {
   const result: unknown = runInNewContext(
     `(function () {\n${data.output}\n})()`,

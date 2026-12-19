@@ -4,7 +4,7 @@
 
 For shared `@avoid.quest/*` boundaries, Effect patterns, and lint scope, see [`avoid-quest/kit`'s AGENTS.md](https://github.com/avoid-quest/kit/blob/main/AGENTS.md) and [ADR index](https://github.com/avoid-quest/kit/blob/main/docs/adr/index.md).
 
-- Couch owns its single app runtime, HTTP routes/relays, and `yt-dlp` fallback. Test unpublished `kit` changes locally with `bun link` (never publish a beta just to test, and never commit `file:` or `link:` pins).
+- Couch owns its single app runtime and HTTP routes/relays. Test unpublished `kit` changes locally with `bun link` (never publish a beta just to test, and never commit `file:` or `link:` pins).
 - Use `it.effect` from `@effect/vitest` for Effect tests, and do not convert working plain Promise/Node code to Effect solely for purity.
 
 A media player everyone shares. Use the terms in [GLOSSARY.md](GLOSSARY.md).

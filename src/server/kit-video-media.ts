@@ -74,9 +74,7 @@ export function rejectHlsDrm(text: string): void {
     throw new UnavailableError("This item requires DRM playback, which is not supported.");
 }
 
-export function sanitizeHeaders(
-  value: Record<string, unknown> | undefined,
-): Record<string, string> {
+function sanitizeHeaders(value: Record<string, unknown> | undefined): Record<string, string> {
   if (!value) return {};
   const entries = Object.entries(value);
   if (entries.length > 64) throw new Error("The website returned invalid media headers.");
@@ -177,7 +175,7 @@ function isSupportedSubtitle(track: SubtitleInput, url: URL): boolean {
   return ["text/vtt", "application/x-subrip", "text/srt"].includes(mime);
 }
 
-export function formatSubtitles(
+function formatSubtitles(
   tracks: readonly SubtitleInput[] | undefined,
   preferredLanguage = "",
   originalLanguage = "",
@@ -214,8 +212,7 @@ export function formatSubtitles(
   return dedupeSubtitleTitles(ordered);
 }
 
-export const sizeLabel = (height: number, fps: number) =>
-  `${height}p${fps > 30 ? Math.round(fps) : ""}`;
+const sizeLabel = (height: number, fps: number) => `${height}p${fps > 30 ? Math.round(fps) : ""}`;
 const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
 
 export function pickForChoice(

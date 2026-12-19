@@ -101,8 +101,7 @@ tab it chose (the newest one). The Device fetches the source itself:
   quality caps the smaller dimension, so portrait Shorts work. A cap plays the
   tallest format at or under the cap in the site's preferred language (a site's
   quality only breaks a tie at one size); otherwise the closest size above it.
-  Best selects the highest compatible quality. On other sites that need yt-dlp,
-  Best follows the extractor’s preference order. Core builds the quality labels
+  Best selects the highest compatible quality. Core builds the quality labels
   from the available formats and the chosen playback route (for example 1080p60 or
   720p; "Up to 1080p60" on a capped HLS master). Choices that reach the same one
   show once, as the strictest; an item whose formats name no size offers no
@@ -196,20 +195,15 @@ On Linux, an admin can turn on an AirPlay receiver ([Receive AirPlay](airplay.md
 
 ## Helpers
 
-Core manages FFmpeg, mpv and optional yt-dlp in `src/server/helpers.ts`.
+Core manages FFmpeg and mpv in `src/server/helpers.ts`.
 
-- Core checks FFmpeg at startup. Native playback can request mpv. Only sites
-  outside the built-in providers that need extra extraction request yt-dlp.
+- Core checks FFmpeg at startup. Native playback can request mpv.
 - Core uses a compatible copy from `PATH` or downloads a verified build to
   `<data>/helpers/<name>/<version>`. It checks SHA-256 and runs the binary
   before switching. FFmpeg comes from Martin Riedl (macOS, Linux) and BtbN
   (Windows). Core sets `SSL_CERT_FILE` for builds with their own OpenSSL.
 - Daily checks cover selected helpers. Core records the selected versions in
-  `<data>/helpers/status.json` and keeps one previous yt-dlp copy.
-- When a yt-dlp update breaks a site, hold the previous copy for 1–30 days:
-  `node build/core.mjs --helpers previous [days]` (installed app:
-  `ELECTRON_RUN_AS_NODE=1 <Couch executable> <resources>/app.asar/build/core.mjs`).
-  `--helpers latest` ends the hold; `--helpers status` prints it.
+  `<data>/helpers/status.json`.
 
 ## Updates
 

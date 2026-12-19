@@ -6,8 +6,6 @@ import { isIP } from "node:net";
 const key = randomBytes(32);
 const fingerprint = (value: string | null) =>
   value ? createHmac("sha256", key).update(value).digest("hex").slice(0, 12) : null;
-const label = (value: unknown) =>
-  typeof value === "string" && /^[\w.+-]{1,64}$/.test(value) ? value : null;
 const googlevideoClients = new Set([
   "WEB",
   "WEB_EMBEDDED_PLAYER",
@@ -83,30 +81,4 @@ export function logMediaDiagnostic(event: string, attempt: string | undefined, d
   console.log(
     `${new Date().toISOString()} media ${event} ${attempt?.slice(0, 8) ?? "unknown"} ${JSON.stringify(detail)}`,
   );
-}
-
-export function logMediaResolution(
-  attempt: string | undefined,
-  info: Record<string, unknown>,
-  headers: unknown,
-) {
-  const selected = Array.isArray(info.requested_formats) ? info.requested_formats : [info];
-  logMediaDiagnostic("resolved", attempt, {
-    extractor: label(info.extractor),
-    ageLimit: typeof info.age_limit === "number" ? info.age_limit : null,
-    availability: label(info.availability),
-    forwardedHeaders: mediaHeaders(headers),
-    streams: selected
-      .filter(Predicate.isObject)
-      .slice(0, 2)
-      .map((stream) => ({
-        format: label(stream.format_id),
-        videoCodec: label(stream.vcodec),
-        audioCodec: label(stream.acodec),
-        protocol: label(stream.protocol),
-        ...mediaAddress(typeof stream.url === "string" ? stream.url : ""),
-        expectedHeaders: mediaHeaders(stream.http_headers ?? info.http_headers),
-        cookies: !!stream.cookies || !!info.cookies,
-      })),
-  });
 }

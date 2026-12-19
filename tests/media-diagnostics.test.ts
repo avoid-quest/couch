@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { logMediaResolution, mediaAddress } from "../src/server/media-diagnostics";
+import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "../src/server/media-diagnostics";
 
 const source =
   "https://user:password@rr1.googlevideo.com/videoplayback?itag=303&c=TVHTML5&expire=1&ip=203.0.113.7&n=private-challenge&pot=private-token&sig=private-signature";
@@ -31,60 +31,28 @@ test("media addresses expose only known Googlevideo clients and redact IP-litera
   }
 });
 
-test("resolution diagnostics compare per-format context without logging secrets", () => {
-  const lines: string[] = [],
-    log = spyOn(console, "log").mockImplementation((line) => {
-      lines.push(line);
-    });
+test("media diagnostics compare request context without logging secrets", () => {
+  const address = mediaAddress(source),
+    context = mediaHeaders(headers);
+  expect(address).toMatchObject({
+    host: "rr1.googlevideo.com",
+    client: "TVHTML5",
+    ipFamily: 4,
+    n: true,
+    pot: true,
+  });
+  expect(context).toMatchObject({ agent: "Chrome", cookie: true, authorization: true });
+  const lines: string[] = [];
+  const log = spyOn(console, "log").mockImplementation((line: string) => {
+    lines.push(line);
+  });
   try {
-    logMediaResolution(
-      "attempt-id",
-      {
-        extractor: "youtube",
-        age_limit: 0,
-        availability: "public",
-        requested_formats: [
-          {
-            url: source,
-            format_id: "303",
-            vcodec: "vp9",
-            acodec: "none",
-            protocol: "https",
-            http_headers: headers,
-            cookies: "private-cookies",
-          },
-          {
-            url: source.replace("itag=303", "itag=251"),
-            format_id: "251",
-            vcodec: "none",
-            acodec: "opus",
-            protocol: "https",
-            http_headers: headers,
-          },
-        ],
-      },
-      {},
-    );
-    const detail = JSON.parse(lines[0]!.slice(lines[0]!.indexOf("{")));
-    expect(detail.streams[0]).toMatchObject({
-      host: "rr1.googlevideo.com",
-      format: "303",
-      client: "TVHTML5",
-      ipFamily: 4,
-      n: true,
-      pot: true,
-      cookies: true,
-    });
-    for (const secret of [
-      "https://",
-      "private-",
-      "password",
-      "203.0.113.7",
-      "videoplayback",
-      "sig=",
-    ])
-      expect(lines.join("\n")).not.toContain(secret);
+    // As kit-video-media.ts logs a resolved stream.
+    logMediaDiagnostic("resolved", "attempt-id", { forwardedHeaders: context, streams: [address] });
   } finally {
     log.mockRestore();
   }
+  expect(lines).toHaveLength(1);
+  for (const secret of ["https://", "private-", "password", "203.0.113.7", "videoplayback", "sig="])
+    expect(lines[0]).not.toContain(secret);
 });

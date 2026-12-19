@@ -153,11 +153,11 @@ test("partial failure keeps successful results and stops dependent host and app 
 test("helper failure is explicit and blocks all app restarts", async () => {
   const run = harness();
   run.actions.helpers = async () => {
-    throw new Error("yt-dlp: download failed");
+    throw new Error("ffmpeg: download failed");
   };
   await runUpdateBatch(planned(), run.actions);
   expect(run.events).toEqual([]);
-  expect(run.current().helperError).toBe("yt-dlp: download failed");
+  expect(run.current().helperError).toBe("ffmpeg: download failed");
   expect(run.current().helpers).toBe("failed");
   expect(batchActive(run.current())).toBe(false);
 });

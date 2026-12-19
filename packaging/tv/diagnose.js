@@ -114,17 +114,15 @@ async function processIdentity(pid) {
 async function helpers(directory) {
   const status = await jsonFile(`${directory}/status.json`);
   if (status.schema !== 1) throw new Error("Unknown helper status format.");
-  const hold = await jsonFile(`${directory}/hold.json`).catch(() => null);
-  const names = ["yt-dlp", "ffmpeg", "mpv"];
+  const names = ["ffmpeg", "mpv"];
   const selected = Object.fromEntries(names.filter(name => status.selected?.[name]).map(name => {
     const helper = status.selected[name];
-    return [name, { origin: ["system", "managed"].includes(helper.origin) ? helper.origin : null, version: redact(helper.version ?? "", 80) || null, sha256: word(helper.sha256, /^[\da-f]{64}$/), verifiedAt: time(helper.verifiedAt), latest: word(helper.latest), held: helper.held === true }];
+    return [name, { origin: ["system", "managed"].includes(helper.origin) ? helper.origin : null, version: redact(helper.version ?? "", 80) || null, sha256: word(helper.sha256, /^[\da-f]{64}$/), verifiedAt: time(helper.verifiedAt), latest: word(helper.latest) }];
   }));
   const managed = Object.fromEntries(names.filter(name => status.managed?.[name]).map(name => [name, Object.entries(status.managed[name]).slice(0, 8).map(([version, copy]) => ({
-    version: word(version), installedAt: time(copy?.installedAt), worked: Object.fromEntries(Object.entries(copy?.worked ?? {}).slice(0, 16).map(([provider, at]) => [word(provider) ?? "other", time(at)])),
+    version: word(version), installedAt: time(copy?.installedAt),
   }))]));
-  const active = hold?.schema === 1 && Date.parse(hold.until) > Date.now();
-  return { selected, managed, hold: hold?.schema === 1 ? { helper: word(hold.helper), version: word(hold.version), since: time(hold.since), until: time(hold.until), active } : null };
+  return { selected, managed };
 }
 
 // Connectors from the kernel, and the X screen's current modes when the session's display answers.
@@ -202,7 +200,7 @@ else {
     : value.state === "page-loaded" ? `${value.page === "remote" ? "another Couch's" : "this Couch's"} page loaded, but its app hasn't reported mounting (it failed to start, or that Couch predates the report)`
     : `${value.state}, ${value.page === "remote" ? "another Couch's" : "this Couch's"} page${value.reason ? ` (${value.reason})` : ""}, Couch ${value.version}`);
   line("Mode", "mode", value => value.mode === "remote" ? "Another Couch" : value.mode === "local" ? "This computer" : "not chosen");
-  line("Helpers", "helpers", value => Object.entries(value.selected).map(([name, helper]) => `${name} ${helper.version} (${helper.origin}${helper.held ? ", held" : ""})`).join("; ") + (value.hold?.active ? `; hold on yt-dlp ${value.hold.version} until ${value.hold.until}` : ""));
+  line("Helpers", "helpers", value => Object.entries(value.selected).map(([name, helper]) => `${name} ${helper.version} (${helper.origin})`).join("; "));
   line("Display", "display", value => [...value.connectors.map(connector => `${connector.connector} ${connector.status}`), ...Array.isArray(value.screens) ? value.screens.map(screen => `${screen.output} ${screen.mode}${screen.refresh ? ` ${screen.refresh} Hz` : ""}${screen.primary ? " primary" : ""}`) : [`X screen ${value.screens.unavailable}`]].join("; ") || "no connectors");
   line("Audio", "audio", value => `default ${value.defaultSink}${value.sinks.length ? `; sinks ${value.sinks.map(sink => `${sink.name} ${sink.state}`).join(", ")}` : ""}`);
   line("Updates", "update", value => `last ${value.mode} run ${value.outcome}${value.version ? ` ${value.version}` : ""} at ${value.at}${value.error ? `: ${value.error}` : ""}`);

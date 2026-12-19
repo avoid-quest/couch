@@ -32,7 +32,7 @@ sound.
 
 **GitHub topics:** `media-player`, `shared-playback`, `synchronized-audio`,
 `multiroom-audio`, `screen-sharing`, `living-room`, `home-theater`, `radio`,
-`iptv`, `yt-dlp`, `electron`, `self-hosted`, `open-source`.
+`iptv`, `electron`, `self-hosted`, `open-source`.
 
 Apply the description and `open-source` once the MIT `LICENSE` is on main.
 Leave out `concert` and `low-latency` until live sound ships.
