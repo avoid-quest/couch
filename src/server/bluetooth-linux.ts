@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { SecureRandom } from "effect/crypto";
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";

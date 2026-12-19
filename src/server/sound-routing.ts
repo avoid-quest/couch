@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";

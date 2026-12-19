@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off globalTimers:off -- Core module in plain Node code, outside the Effect runtime.
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { providerForUrl, providerMediaPage, providerNames } from "../shared/providers";

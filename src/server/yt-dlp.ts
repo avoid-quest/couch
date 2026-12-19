@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 import { checkHelper, helperWorked, useHelper } from "./helpers";

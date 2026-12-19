@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { parseXmltv } from "@avoid.quest/sources/iptv";
 import { parseM3u } from "@avoid.quest/sources";
 import { createHash } from "node:crypto";

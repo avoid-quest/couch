@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Core module in plain Node code, outside the Effect runtime.
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
 import type { QueueEntry } from "../shared/protocol";

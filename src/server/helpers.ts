@@ -1,4 +1,3 @@
-// @effect-diagnostics globalConsole:off globalDate:off globalFetch:off globalTimers:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime. Its helper lines print from Node promise callbacks while Core checks and downloads helpers; couch.log keeps Core's stderr as printed (app/main.ts).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";

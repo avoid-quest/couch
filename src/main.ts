@@ -1,4 +1,3 @@
-// @effect-diagnostics globalConsole:off nodeBuiltinImport:off -- Core's Node entrypoint, which starts the hub and handles process signals. It prints --version, --helpers and the pairing lines before any Effect runtime starts; operators and scripts/live-dev.sh read them as console prints them.
 import { SecureRandom } from "effect/crypto";
 import { setCoreReporting } from "./server/sentry";
 import { logger } from "@sentry/node";

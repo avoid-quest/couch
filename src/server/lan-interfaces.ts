@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { execFile } from "node:child_process";
 import { access, readFile, readdir, realpath } from "node:fs/promises";
 import { promisify } from "node:util";

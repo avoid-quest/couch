@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { randomUUID } from "node:crypto";
 import { Predicate } from "effect";
 import type { RecognizedSong } from "../shared/radio-recognition";

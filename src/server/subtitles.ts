@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
 import { extname } from "node:path";

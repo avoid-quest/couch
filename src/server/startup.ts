@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core module in plain Node code, outside the Effect runtime.
 import { execFile } from "node:child_process";
 import type { DeviceIdentity } from "../shared/devices";
 import type { StartupState } from "../shared/startup";

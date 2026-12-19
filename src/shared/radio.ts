@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Shared with the browser; plain code outside the Effect runtime.
 import { searchWords } from "@avoid.quest/sources";
 
 export interface RadioStation {

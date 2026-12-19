@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Core opens its SQLite files synchronously, before any Effect runtime.
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import {
