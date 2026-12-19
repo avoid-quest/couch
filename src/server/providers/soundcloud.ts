@@ -127,9 +127,7 @@ const collectProfileTracks = Effect.fnUntraced(function* (
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
-    const part = yield* SoundCloud.SoundCloud.use((soundcloud) =>
-      soundcloud.list(list, { filter: "all", limit, cursor }),
-    );
+    const part = yield* SoundCloud.list(list, { filter: "all", limit, cursor });
     for (const entry of part.items) {
       const row = trackRow(entry);
       if (row) collected.push(row);
@@ -172,8 +170,7 @@ export async function browseSoundCloud(
 
   if (list) {
     const read = Effect.gen(function* () {
-      const soundcloud = yield* SoundCloud.SoundCloud;
-      const entity = yield* soundcloud.get(list, { includeItems: false });
+      const entity = yield* SoundCloud.get(list, { includeItems: false });
       if (entity.type !== "collection") return null;
       const meta = mapListMeta(entity);
       if (entity.kind === "playlist") {
@@ -182,7 +179,7 @@ export async function browseSoundCloud(
         let nextCursor: string | undefined;
         let total: number | undefined;
         for (let hop = 0; hop < maxEmptyHops; hop++) {
-          const part = yield* soundcloud.list(list, {
+          const part = yield* SoundCloud.list(list, {
             limit: pageSize,
             cursor: currentOffset > 0 ? String(currentOffset) : undefined,
           });
@@ -247,7 +244,7 @@ export async function browseSoundCloud(
   if (!url && !query) return { title: "SoundCloud", items: [] };
 
   if (url) {
-    const read = SoundCloud.SoundCloud.use((soundcloud) => soundcloud.get(url));
+    const read = SoundCloud.get(url);
     const track = await runtime
       .runPromise(read, { signal })
       .catch(providerFailure(signal, invalidCatalogMessage));
@@ -257,9 +254,7 @@ export async function browseSoundCloud(
     return { title: row.title, item: row, items: [row] };
   }
 
-  const read = SoundCloud.SoundCloud.use((soundcloud) =>
-    soundcloud.search(query, { limit: pageSize, cursor: browse.cursor }),
-  );
+  const read = SoundCloud.search(query, { limit: pageSize, cursor: browse.cursor });
   const page = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, invalidCatalogMessage));
@@ -278,8 +273,7 @@ export async function loadSoundCloudList(url: string, signal?: AbortSignal): Pro
     throw new ProviderError("Choose a SoundCloud set or profile link to queue its tracks.", 400);
   const deadline = withDeadline(signal, listTime);
   const read = Effect.gen(function* () {
-    const soundcloud = yield* SoundCloud.SoundCloud;
-    const entity = yield* soundcloud.get(list, { includeItems: false });
+    const entity = yield* SoundCloud.get(list, { includeItems: false });
     if (entity.type !== "collection") return null;
     const title = label(entity.title) ?? "SoundCloud";
     if (entity.kind === "playlist") {
@@ -288,7 +282,7 @@ export async function loadSoundCloudList(url: string, signal?: AbortSignal): Pro
       let total: number | undefined;
       for (let hop = 0; hop < maxLoadHops && collected.length < maxList; hop++) {
         const start = cursor ? Number(cursor) : 0;
-        const part = yield* soundcloud.list(list, {
+        const part = yield* SoundCloud.list(list, {
           limit: Math.min(listPage, maxList - collected.length),
           cursor,
         });

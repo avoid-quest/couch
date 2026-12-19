@@ -36,10 +36,7 @@ async function searchArchives(query: string, signal?: AbortSignal) {
     archiveBrands.map(({ id }) => {
       const station = withDeadline(signal, searchTimeout);
       return runtime
-        .runPromise(
-          Radio.Radio.use((radio) => radio.search(query, { brands: [id], limit: 12 })),
-          { signal: station },
-        )
+        .runPromise(Radio.search(query, { brands: [id], limit: 12 }), { signal: station })
         .catch(providerFailure(station))
         .then((page) => page.items.map((row) => sourceItem("archives", row)));
     }),
@@ -71,9 +68,7 @@ async function listArchivePage(
   cursor: string | undefined,
   signal: AbortSignal,
 ): Promise<ProviderPage> {
-  const read = Radio.Radio.use((radio) =>
-    radio.list(link.url, cursor ? { cursor } : undefined),
-  ).pipe(
+  const read = Radio.list(link.url, cursor ? { cursor } : undefined).pipe(
     Effect.updateService(SourceRequestConfig, (config) => ({
       ...config,
       cacheTtlMs: 30_000,
@@ -121,7 +116,7 @@ export async function browseArchives(
       await listArchivePage(link, request.cursor, signal),
     );
   if (request.cursor) throw new ProviderError("Invalid archive page. Open the episode again.", 400);
-  const read = Radio.Radio.use((radio) => radio.get(link.url));
+  const read = Radio.get(link.url);
   const entry = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const item = sourceItem("archives", entry);
   return withProviderItem("archives", link.url, "media", {
@@ -158,7 +153,7 @@ export async function loadArchiveList(
 export async function archiveEpisode(url: string, signal: AbortSignal): Promise<ProviderItem> {
   const link = stationLink(url);
   if (link.shape !== "atom") throw new ProviderError("Choose an episode.", 400);
-  const read = Radio.Radio.use((radio) => radio.get(link.url));
+  const read = Radio.get(link.url);
   const entry = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const item = sourceItem("archives", entry);
   return item.creator ? { ...item, collection: { ...item.creator } } : item;

@@ -1,6 +1,6 @@
-import type { SourceItem } from "@avoid.quest/sources";
+import { Session, type SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import {
   bandcampFanUrl,
   providerPageSize,
@@ -113,15 +113,14 @@ const lane = lanes(albumLanes);
 
 async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   const read = Effect.gen(function* () {
-    const bandcamp = yield* Bandcamp.Bandcamp;
-    const info = yield* bandcamp.get(fan.url);
-    const page = yield* bandcamp.list(fan.url, { limit });
+    const info = yield* Bandcamp.get(fan.url);
+    const page = yield* Bandcamp.list(fan.url, { limit });
     return { info, page };
   }).pipe(
     withPageCache,
-    // The fan's page answers both reads, in this call's own session (Kit README.md:135; Layer.fresh
-    // "will not be shared", Layer.d.ts:3434).
-    Effect.provide(Layer.fresh(Bandcamp.layer)),
+    // The fan's page answers both reads, in this call's own session (Kit README.md:129;
+    // Session.layer builds a new one each time).
+    Effect.provide(Session.layer),
     Effect.mapError(unavailable),
   );
   const { info, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
@@ -133,9 +132,7 @@ async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
 }
 
 async function nextPage(fan: Fan, cursor: string, count: number, signal?: AbortSignal) {
-  const read = Bandcamp.Bandcamp.use((bandcamp) =>
-    bandcamp.list(fan.url, { cursor, limit: count }),
-  ).pipe(
+  const read = Bandcamp.list(fan.url, { cursor, limit: count }).pipe(
     Effect.mapError((error) =>
       error._tag === "InvalidInput"
         ? new ProviderError("Invalid Bandcamp page. Open the link again.", 400)
@@ -185,10 +182,7 @@ async function readAlbum(
     const info = await lane(
       () =>
         runtime
-          .runPromise(
-            Bandcamp.Bandcamp.use((bandcamp) => bandcamp.get(source.url)),
-            { signal: deadline },
-          )
+          .runPromise(Bandcamp.get(source.url), { signal: deadline })
           .catch(providerFailure(deadline, invalidCatalogMessage)),
       first,
     );

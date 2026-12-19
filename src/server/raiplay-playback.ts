@@ -105,7 +105,7 @@ export async function resolveRaiPlay(
     RaiPlay.getMedia(ref.url),
   ]).pipe(
     withPageCache,
-    // Its own session (Kit README.md:134; Session.layer builds a new one each time): the item JSON
+    // Its own session (Kit README.md:129; Session.layer builds a new one each time): the item JSON
     // read serves get() and getMedia() and no other call, so every request passes these host rules.
     Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, marking),

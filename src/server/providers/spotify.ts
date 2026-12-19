@@ -60,7 +60,7 @@ const sameRow = (a: ProviderItem, b: ProviderItem) =>
 
 export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = browseYouTube) {
   async function spotifyTrack(url: string, signal?: AbortSignal) {
-    const read = Spotify.Spotify.use((spotify) => spotify.get(url));
+    const read = Spotify.get(url);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (value.kind !== "track") throw changed();
     const item = sourceItem("spotify", value);
@@ -72,7 +72,7 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
   /** What open.spotify.com's search shows a logged-out visitor, in its order: the top result, songs, artists, albums, playlists. */
   async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
     try {
-      const read = Spotify.Spotify.use((spotify) => spotify.search(query));
+      const read = Spotify.search(query);
       const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
       const items = results.items
         .map((value) => {
@@ -109,7 +109,7 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
       const { item } = await spotifyTrack(link.url, signal);
       return { title: item.title, item, items: [item] };
     }
-    const read = Spotify.Spotify.use((spotify) => spotify.get(link.url));
+    const read = Spotify.get(link.url);
     const list = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (list.type !== "collection") throw changed();
     const { title, thumbnail, subtitle } = sourceItem("spotify", list);

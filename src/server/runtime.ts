@@ -1,14 +1,4 @@
 import { Session, SourceRequestConfig } from "@avoid.quest/sources";
-import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
-import { AnimeUnity } from "@avoid.quest/sources/animeunity";
-import { Bandcamp } from "@avoid.quest/sources/bandcamp";
-import { Mixcloud } from "@avoid.quest/sources/mixcloud";
-import { Movies123 } from "@avoid.quest/sources/movies123";
-import { Radio } from "@avoid.quest/sources/radio";
-import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
-import { SoundCloud } from "@avoid.quest/sources/soundcloud";
-import { Spotify } from "@avoid.quest/sources/spotify";
-import { Twitch } from "@avoid.quest/sources/twitch";
 import { NodePinnedHttpLayer } from "@avoid.quest/sources/node-http";
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -59,17 +49,5 @@ const requests = Layer.succeed(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 
 
 /** Core's one Effect runtime: the kit sources it plays and browses, for the life of the process. */
 export const runtime = ManagedRuntime.make(
-  Layer.mergeAll(
-    Session.layer,
-    AnimeSaturn.layer,
-    AnimeUnity.layer,
-    Bandcamp.layer,
-    Mixcloud.layer,
-    Movies123.layer,
-    Radio.layer,
-    RadioBrowser.layer,
-    SoundCloud.layer,
-    Spotify.layer,
-    Twitch.layer,
-  ).pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
+  Session.layer.pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
 );

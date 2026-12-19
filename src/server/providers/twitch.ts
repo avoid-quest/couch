@@ -19,11 +19,9 @@ export async function browseTwitch(
   if (search && request.url)
     throw new ProviderError("Search Twitch or enter a channel URL, one at a time.", 400);
   if (search || !request.url) {
-    const read = Twitch.Twitch.use((twitch) =>
-      search
-        ? twitch.search(search, { filter: "channels", cursor: request.cursor })
-        : twitch.list(),
-    );
+    const read = search
+      ? Twitch.search(search, { filter: "channels", cursor: request.cursor })
+      : Twitch.list();
     const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     return {
       title: search ? `Twitch: ${search}` : "Live on Twitch",
@@ -34,13 +32,13 @@ export async function browseTwitch(
   const ref = Twitch.parseUrl(request.url);
   if (ref?.shape !== "collection")
     throw new ProviderError("Enter a Twitch channel or category URL.", 400);
-  const read = Twitch.Twitch.use((twitch) => twitch.get(ref.canonicalUrl));
+  const read = Twitch.get(ref.canonicalUrl);
   const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const page = sourcePage("twitch", value);
   if (value.kind === "channel" && page.item) {
     // Preserve the 50-broadcast window. The detail response includes 20.
     if (page.items.filter((row) => !row.live).length >= 20) {
-      const read = Twitch.Twitch.use((twitch) => twitch.list(value.url, { limit: 50 }));
+      const read = Twitch.list(value.url, { limit: 50 });
       const broadcasts = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
       page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
     }
@@ -62,7 +60,7 @@ export async function liveTwitchChannels(
     return ref?.kind === "channel" && ref.id ? [ref.id] : [];
   });
   if (!logins.length) return now;
-  const read = Twitch.Twitch.use((twitch) => twitch.getLiveStatuses(logins));
+  const read = Twitch.getLiveStatuses(logins);
   const statuses = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   for (const status of Object.values(statuses)) {
     if (!status?.channelUrl) continue;
