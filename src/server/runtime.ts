@@ -1,4 +1,4 @@
-import { SourceRequestConfig } from "@avoid.quest/sources";
+import { Session, SourceRequestConfig } from "@avoid.quest/sources";
 import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
 import { AnimeUnity } from "@avoid.quest/sources/animeunity";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
@@ -6,10 +6,8 @@ import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Movies123 } from "@avoid.quest/sources/movies123";
 import { Radio } from "@avoid.quest/sources/radio";
 import { RadioBrowser } from "@avoid.quest/sources/radio-browser";
-import { RaiPlay } from "@avoid.quest/sources/raiplay";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Spotify } from "@avoid.quest/sources/spotify";
-import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { NodePinnedHttpLayer } from "@avoid.quest/sources/node-http";
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
@@ -62,6 +60,7 @@ const requests = Layer.succeed(SourceRequestConfig, { cacheTtlMs: 0, timeoutMs: 
 /** Core's one Effect runtime: the kit sources it plays and browses, for the life of the process. */
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
+    Session.layer,
     AnimeSaturn.layer,
     AnimeUnity.layer,
     Bandcamp.layer,
@@ -69,10 +68,8 @@ export const runtime = ManagedRuntime.make(
     Movies123.layer,
     Radio.layer,
     RadioBrowser.layer,
-    RaiPlay.layer,
     SoundCloud.layer,
     Spotify.layer,
-    StreamingCommunity.layer,
     Twitch.layer,
   ).pipe(Layer.provideMerge(requests), Layer.provideMerge(network)),
 );
