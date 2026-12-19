@@ -8,6 +8,8 @@
 @import "@fontsource-variable/inter-tight";
 /* The display face (docs/design.md, Type): Mona Sans, with its width and weight axes. */
 @import "@fontsource-variable/mona-sans/wdth.css";
+/* Kit's audio knob reads Couch's own palette variables (--border, --foreground, --muted, --ring). */
+@source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
 
 @layer components {
   /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (now-playing bar, phone tabs). */
