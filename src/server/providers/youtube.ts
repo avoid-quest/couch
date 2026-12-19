@@ -1,7 +1,8 @@
-import type { SourceItem } from "@avoid.quest/sources";
+import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { type DirectPage, YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { runInNewContext } from "node:vm";
+import { Effect } from "effect";
 import { Log, Platform } from "youtubei.js";
 import { withDeadline } from "./http";
 import { runtime } from "../runtime";
@@ -139,9 +140,13 @@ async function read(
   const cancellation = withDeadline(signal, 30_000);
   const input = source.kind === "search" ? { query: source.query } : source.url;
   return runtime
-    .runPromise(YouTubeDirect.browse(input, { cursor: String(offset), limit }), {
-      signal: cancellation,
-    })
+    .runPromise(
+      YouTubeDirect.browse(input, { cursor: String(offset), limit }).pipe(
+        // YouTube's requests share the read's 30 s deadline, not Core's 12 s per request.
+        Effect.updateService(SourceRequestConfig, (config) => ({ ...config, timeoutMs: 30_000 })),
+      ),
+      { signal: cancellation },
+    )
     .catch(providerFailure(cancellation));
 }
 
