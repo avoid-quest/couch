@@ -119,7 +119,14 @@ export function CompressorControls({
                 step={step}
                 value={display}
                 disabled={disabled}
-                onChange={(knob) => setDraft((current) => ({ ...current, [name]: String(knob) }))}
+                fineStep={step}
+                // The knob's large steps land between the field's steps; keep values the field accepts.
+                onChange={(knob) =>
+                  setDraft((current) => ({
+                    ...current,
+                    [name]: String(Number((Math.round(knob / step) * step).toFixed(1))),
+                  }))
+                }
                 className="justify-self-center"
               />
               <Input
