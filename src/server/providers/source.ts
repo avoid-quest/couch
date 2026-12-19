@@ -6,7 +6,6 @@ import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { catalogueTransport, label, ProviderError, providerItemId } from "./http";
 
-export const animeTracker = "https://domains-tracker.server66.workers.dev/get";
 // Only a public GET may follow a provider domain move. Keep the requested
 // path and never replay a form, cookie or CSRF token to a new origin.
 export async function catalogueFetch(input: string | URL | Request, init?: RequestInit) {

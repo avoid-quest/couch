@@ -16,7 +16,7 @@ import {
 } from "./kit-video-transport";
 import { videoEffects, type VideoSite } from "./providers/video";
 import { ProviderError } from "./providers/http";
-import { catalogueFetch, animeTracker, sourceItem, withPageCache } from "./providers/source";
+import { catalogueFetch, sourceItem, withPageCache } from "./providers/source";
 import { runtime } from "./runtime";
 import { animeSaturnPageUrl } from "../shared/animesaturn";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
@@ -65,7 +65,7 @@ function playerPolicy(site: VideoSite, page: URL) {
     }
     if (use === "stream" && /^(?:[a-z\d-]+\.)*sweetpixel\.org$/i.test(url.hostname))
       return /\.mp4$/i.test(url.pathname);
-    if (isAnimeUnityHost(url.hostname) || url.href === animeTracker) return use === "request";
+    if (isAnimeUnityHost(url.hostname)) return use === "request";
     if (!/^vixcloud\.[a-z]{2,63}$/.test(url.hostname)) return false;
     if (/^\/embed\/[1-9]\d*$/.test(url.pathname)) {
       if (use !== "request") return false;

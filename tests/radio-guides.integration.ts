@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { createRadio } from "../src/server/radio";
 import { Database } from "../src/server/sqlite";
 import { createRadioSettings } from "../src/server/radio-settings";
-import { avoidRadioPlaylistUrl, radioNow } from "../src/shared/radio";
+import { readRadioSource } from "../src/server/radio-playlists";
+import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
 
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");
 const xml = readFileSync("tests/fixtures/radio/community.xml", "utf8");
@@ -19,7 +20,9 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
   const request: typeof fetch = async (input) => {
     const url = String(input);
     calls.push(url);
-    if (url === avoidRadioPlaylistUrl) return new Response("#EXTM3U\n");
+    // avoid radio's stations read their own services through Kit; none answer here.
+    if (!url.includes(".example") && !url.includes(".api.radio-browser.info"))
+      return new Response(null, { status: 404 });
     if (url.includes(".api.radio-browser.info"))
       return Response.json([
         {
@@ -111,42 +114,67 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
   }
 });
 
-test("existing JSON enrichment works without a guide and pairing/authority still protect guide configuration", async () => {
-  const now = Date.now();
-  let metadataCalls = 0;
+test("avoid radio lists Kit's stations under their saved IDs; browsing and playback share one live read with its guide", async () => {
+  const hour = 3_600_000;
+  const start = Math.floor(Date.now() / hour) * hour;
+  const iso = (time: number) => new Date(time).toISOString();
+  const slot = (title: string, from: number, genre: string) => ({
+    broadcast_title: title,
+    start_timestamp: iso(from),
+    end_timestamp: iso(from + hour),
+    embeds: {
+      details: {
+        description: `${title} description`,
+        genres: [{ value: genre }],
+        media: { picture_large: "https://media.ntslive.co.uk/live.jpg" },
+        links: [{ rel: "details", href: "https://www.nts.live/api/v2/shows/night-shift" }],
+      },
+    },
+  });
+  let liveCalls = 0;
   const radio = createRadio({
     databasePath: ":memory:",
     fetch: async (input) => {
-      const url = String(input);
-      if (url.includes("/api/radio-metadata")) {
-        metadataCalls++;
-        return Response.json({
-          ok: true,
-          data: {
-            title: "Live show",
-            genre: "Soul",
-            artist: "Host",
-            album: "Series",
-            streamUrl: "https://audio.example/live",
-            resolvedUrl: "https://wrong.example/not-playback",
-            sampledAt: now,
-            expiresAt: now + 60_000,
-          },
-        });
-      }
-      return new Response(
-        '#EXTM3U\n#EXTINF:-1 tvg-id="immutable-id",Station\nhttps://audio.example/live\n',
-      );
+      if (String(input) !== "https://www.nts.live/api/v2/live")
+        return new Response(null, { status: 404 });
+      liveCalls++;
+      return Response.json({
+        results: ["1", "2"].map((channel_name) => ({
+          channel_name,
+          now: slot("Night Shift", start, "Soul"),
+          next: slot("After Hours", start + hour, "Jazz"),
+        })),
+      });
     },
   });
   try {
     const catalog = await radio.avoid();
-    const item = catalog.stations[0]!;
+    const listed = await readRadioSource(
+      "https://radio.avoid.quest/playlist.m3u",
+      avoidRadioPlaylistId,
+      async () => new Response(readFileSync("tests/fixtures/radio/avoid.m3u")),
+      new AbortController().signal,
+    );
+    assert.deepEqual(catalog.stations, listed.stations, "the playlist's stations, IDs and order");
+    const item = catalog.stations.find(
+      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1",
+    )!;
     const [a, b] = await Promise.all([radio.metadata.get(item.id, item.url), radio.programmes()]);
+    assert.equal(a.programme?.title, "Night Shift");
     assert.equal(a.programme?.genre, "Soul");
-    assert.equal(radioNow(b[item.id], item.id)?.artist, "Host");
-    assert.equal(metadataCalls, 1);
-    assert.equal(radio.getPlayable(item.id).source, "https://audio.example/live");
+    assert.equal(a.programme?.description, "Night Shift description");
+    assert.equal(a.programme?.artworkUrl, "https://media.ntslive.co.uk/live.jpg");
+    assert.equal(a.programme?.programmeUrl, "https://www.nts.live/shows/night-shift");
+    assert.deepEqual(radioNow(b[item.id], item.id), a.programme);
+    assert.deepEqual(
+      b[item.id]?.programmes.map((show) => show.title),
+      ["Night Shift", "After Hours"],
+    );
+    const reads = liveCalls;
+    assert.ok(reads >= 1);
+    await Promise.all([radio.metadata.get(item.id, item.url), radio.programmes()]);
+    assert.equal(liveCalls, reads, "discovery and playback reuse the station's live read");
+    assert.equal(radio.getPlayable(item.id).source, item.url);
     const settings = createRadioSettings(radio);
     const get = () => new Request("http://couch.local/api/radio/programmes");
     assert.equal((await settings.handle(get(), () => null)).status, 401);
@@ -195,70 +223,69 @@ test("existing JSON enrichment works without a guide and pairing/authority still
   }
 });
 
-test("browsing and playback preserve live shows inside broad guide slots, then fall back on expiry", async () => {
+test("a forced avoid radio refresh after a finished one reads its stations again", async () => {
+  let changes = 0;
+  const radio = createRadio({
+    databasePath: ":memory:",
+    fetch: async () => new Response(null, { status: 404 }),
+    onChange: () => changes++,
+  });
+  try {
+    await radio.avoid();
+    assert.equal(changes, 1);
+    await radio.avoid(true);
+    assert.equal(changes, 2, "the second refresh ran instead of reusing the first");
+  } finally {
+    radio.close();
+  }
+});
+
+test("a failed live read keeps the programme that is still on air", async () => {
   const realNow = Date.now;
-  const sampledAt = Date.parse("2026-10-23T18:00:00Z"),
-    expiresAt = sampledAt + 60_000;
-  let clock = sampledAt,
-    metadataCalls = 0;
-  Date.now = () => clock;
-  const titles = ["سراب / Sarab – whybc", "Memory Archive w/ FDG (R)"];
-  const slots = ["Rotation", "Programming 22.10.26 (2)"];
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  const hour = 3_600_000;
+  const start = realNow() - 60_000;
+  const iso = (time: number) => new Date(time).toISOString();
+  const slot = (title: string, from: number) => ({
+    broadcast_title: title,
+    start_timestamp: iso(from),
+    end_timestamp: iso(from + hour),
+  });
+  let liveCalls = 0;
+  let failing = false;
   const radio = createRadio({
     databasePath: ":memory:",
     fetch: async (input) => {
-      const url = new URL(String(input));
-      if (url.pathname === "/api/radio-metadata") {
-        metadataCalls++;
-        const index = Number(url.searchParams.get("stationId")!.slice(-1));
-        return Response.json({
-          ok: true,
-          data: {
-            title: titles[index],
-            artworkUrl: `https://example.com/live-${index}.jpg`,
-            stationDescription: "Live episode description",
-            genre: "Experimental",
-            artist: "Live host",
-            streamUrl: `https://audio.example/${index}`,
-            sampledAt,
-            expiresAt,
-          },
-        });
-      }
-      if (url.pathname.endsWith(".xml"))
-        return new Response(
-          `<tv>${slots.map((title, i) => `<programme channel="community-${i}" start="20261023030000 +0000" stop="20261024030000 +0000"><title>${title}</title><desc>Schedule description</desc><category>Talk</category><icon src="https://example.com/slot.jpg"/></programme>`).join("")}</tv>`,
-        );
-      return new Response(
-        `#EXTM3U x-tvg-url="guide.xml"\n${slots.map((_, i) => `#EXTINF:-1 tvg-id="community-${i}",Community ${i}\nhttps://audio.example/${i}\n`).join("")}`,
-      );
+      if (String(input) !== "https://www.nts.live/api/v2/live")
+        return new Response(null, { status: 404 });
+      liveCalls++;
+      if (failing) return new Response(null, { status: 500 });
+      return Response.json({
+        results: ["1", "2"].map((channel_name) => ({
+          channel_name,
+          now: slot("Night Shift", start),
+          next: slot("After Hours", start + hour),
+        })),
+      });
     },
   });
   try {
-    const { stations } = await radio.avoid();
-    const guides = await radio.programmes();
-    for (const [index, station] of stations.entries()) {
-      const listed = radioNow(guides[station.id], station.id)!;
-      const playing = (await radio.metadata.get(station.id, station.url)).programme!;
-      assert.deepEqual(playing, listed);
-      assert.equal(playing.title, titles[index]);
-      assert.equal(playing.artworkUrl, `https://example.com/live-${index}.jpg`);
-      assert.equal(playing.description, "Live episode description");
-      assert.equal(playing.genre, "Experimental");
-      assert.equal(playing.start, undefined);
-      assert.equal(playing.end, undefined);
-      assert.equal(playing.categories, undefined);
-    }
-    assert.equal(metadataCalls, 2);
-    clock = expiresAt;
-    const station = stations[0]!;
-    const fallback = (await radio.metadata.get(station.id, station.url)).programme!;
-    assert.equal(fallback.title, slots[0]);
-    assert.equal(fallback.artworkUrl, "https://example.com/slot.jpg");
-    assert.deepEqual(fallback.categories, ["Talk"]);
-    assert.equal(fallback.artist, undefined);
-    assert.equal(fallback.start, Date.parse("2026-10-23T03:00:00Z"));
-    assert.equal(fallback.end, Date.parse("2026-10-24T03:00:00Z"));
+    const item = (await radio.avoid()).stations.find(
+      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1",
+    )!;
+    assert.equal((await radio.metadata.get(item.id, item.url)).programme?.title, "Night Shift");
+    const reads = liveCalls;
+    failing = true;
+    offset = 15 * 60_000;
+    radio.retryNow();
+    const [playing, guides] = await Promise.all([
+      radio.metadata.get(item.id, item.url),
+      radio.programmes(),
+    ]);
+    assert.ok(liveCalls > reads, "the live status was read again");
+    assert.equal(playing.programme?.title, "Night Shift");
+    assert.equal(radioNow(guides[item.id], item.id)?.title, "Night Shift");
   } finally {
     radio.close();
     Date.now = realNow;

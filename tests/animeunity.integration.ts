@@ -7,7 +7,8 @@ import { createProviders } from "../src/server/providers";
 import { createForLater } from "../src/server/for-later";
 import { providerItemId } from "../src/server/providers/http";
 
-const transport = "https://www.animeunity.to";
+// Kit's first AnimeUnity mirror.
+const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
 const episode = `${anime}/5987`;
 // Reduced public fields observed in /archivio, /anime/12-one-piece, /info_api
@@ -57,7 +58,7 @@ const fixture = (body: string | ((call: Call) => string | Response), calls: Call
     assert.equal(init?.credentials, "omit");
     assert.equal(
       init?.redirect,
-      new URL(call.url).origin === transport && init?.method !== "POST" ? "manual" : "error",
+      isAnimeUnityHost(new URL(call.url).hostname) && init?.method !== "POST" ? "manual" : "error",
     );
     const result = typeof body === "function" ? body(call) : body;
     return result instanceof Response ? result : new Response(result);
@@ -147,7 +148,6 @@ test("catalogue and search read only public collection metadata", async () => {
   assert.equal(page.items[0]?.subtitle, "1999 · TV · SUB ITA");
 });
 
-const tracker = "https://domains-tracker.server66.workers.dev/get";
 const moved = "https://www.animeunity.test";
 const recoveryFixture = (
   handle: (call: Call) => Response | Promise<Response>,
@@ -211,31 +211,9 @@ test("a domain redirect heals browsing, search pagination and saved title reques
   }
   const redirected = calls.find((call) => call.url === moved + "/archivio");
   assert.deepEqual([...new Headers(redirected?.init?.headers)], []);
-  assert.equal(
-    calls.some((call) => call.url === tracker),
-    false,
-  );
 });
 
-test("a dead origin recovers from the tracker's AnimeUnity entry only after validating the catalogue", async () => {
-  // Core's AnimeUnity session still follows the origin the previous test healed to: it is dead here too.
-  const recovered = "https://www.animeunity.zone";
-  const calls: Call[] = [];
-  const request = recoveryFixture((call) => {
-    if ([transport, moved].includes(new URL(call.url).origin))
-      throw new TypeError("getaddrinfo ENOTFOUND");
-    if (call.url === tracker)
-      return new Response(JSON.stringify({ animeunity: { full_url: `${recovered}/` } }));
-    assert.equal(new URL(call.url).origin, recovered);
-    return new Response(archiveHtml([row]));
-  }, calls);
-  assert.equal((await browseAnimeUnity({ query: "naruto" }, undefined, request)).items.length, 1);
-  assert.equal((await browseAnimeUnity({}, undefined, request)).items.length, 1);
-  assert.equal(calls.filter((call) => call.url === tracker).length, 1);
-  assert.ok(calls.some((call) => call.url === `${recovered}/archivio?title=naruto`));
-});
-
-test("invalid redirects and tracker addresses are never fetched", async () => {
+test("invalid redirects are never followed", async () => {
   for (const candidate of [
     "https://animeunity.to.evil.example",
     "https://127.0.0.1",
@@ -245,13 +223,14 @@ test("invalid redirects and tracker addresses are never fetched", async () => {
     "https://animeunity.test:444",
     "https://animeunity.test/?token=private",
   ]) {
+    const calls: Call[] = [];
     const request = recoveryFixture((call) => {
       if (new URL(call.url).origin === transport)
         return new Response(null, { status: 302, headers: { Location: candidate } });
-      assert.equal(call.url, tracker);
-      return new Response(JSON.stringify({ animeunity: { full_url: candidate } }));
-    });
+      throw new TypeError("getaddrinfo ENOTFOUND");
+    }, calls);
     await assert.rejects(() => browseAnimeUnity({}, undefined, request), /did not load/);
+    assert.ok(!calls.some((call) => new URL(call.url).host === new URL(candidate).host), candidate);
   }
 });
 

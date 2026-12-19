@@ -37,11 +37,10 @@ export const stationSources = (station: Pick<RadioStation, "id" | "url">) =>
   [`radio:${station.id}`, station.url] as const;
 
 export const avoidRadioPlaylistId = "544da8af-6077-80f3-a15b-884c42740444";
-export const avoidRadioPlaylistUrl = "https://radio.avoid.quest/playlist.m3u";
 
 export interface RadioProgrammeDetails {
   stationId: string;
-  provider: "radio.avoid.quest" | "xmltv";
+  provider: "radio" | "xmltv";
   title: string;
   artworkUrl?: string;
   description?: string;

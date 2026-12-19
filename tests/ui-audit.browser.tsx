@@ -211,7 +211,7 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
             ],
             live: {
               stationId: station.id,
-              provider: "radio.avoid.quest",
+              provider: "radio",
               title: "Early Bird",
               artist: "Alex",
               genre: "Jazz",

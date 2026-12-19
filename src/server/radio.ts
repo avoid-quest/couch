@@ -4,6 +4,7 @@ import {
   type SourceError,
   type SourceServices,
 } from "@avoid.quest/sources";
+import { Radio } from "@avoid.quest/sources/radio";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
 import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -11,11 +12,11 @@ import { runtime } from "./runtime";
 import { openDatabase } from "./sqlite";
 import {
   avoidRadioPlaylistId,
-  avoidRadioPlaylistUrl,
   type AvoidRadioCatalog,
   type RadioPlaylist,
   type RadioStation,
   type RadioGuide,
+  type RadioScheduleEntry,
   radioLabels,
   radioNow,
   radioNext,
@@ -115,6 +116,27 @@ function directoryStation({ station: value }: RadioBrowserMedia): RadioStation |
   }
 }
 
+// The built-in playlist's row keeps the address Couch once read it from; Kit lists its stations now.
+const avoidRadioRowUrl = "https://radio.avoid.quest/playlist.m3u";
+
+// Kit's curated stations as the playlist listed them: their IDs, order and names stay the same.
+const avoidStations = (): RadioStation[] =>
+  Radio.stations
+    .toSorted((a, b) => a.order - b.order)
+    .map((curated) => ({
+      id: radioId(`${avoidRadioPlaylistId}\0tvg:${curated.publicId}`),
+      sourceId: avoidRadioPlaylistId,
+      name: curated.shortName ?? curated.name,
+      url: curated.streamUrl,
+      homepage: null,
+      countryCode: "",
+      codec: "",
+      bitrate: 0,
+      tvgId: curated.publicId,
+      groupTitle: "avoid radio",
+      logoUrl: curated.logoUrl,
+    }));
+
 const uniqueStations = (stations: (RadioStation | null)[]) => [
   ...new Map(stations.filter((value) => value !== null).map((value) => [value.id, value])).values(),
 ];
@@ -139,19 +161,25 @@ export function createRadio({
       503,
       { cause },
     );
-  const radioBrowser = <A>(read: Effect.Effect<A, SourceError, SourceServices>) => {
-    // main's limits: 3 s for each mirror (Kit tries the next within its 10 s), and its User-Agent.
+  const kit = <A>(
+    read: Effect.Effect<A, SourceError, SourceServices>,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ) => {
     const effect = read.pipe(
       Effect.updateService(SourceRequestConfig, (config) => ({
         ...config,
-        timeoutMs: 3_000,
+        timeoutMs,
         userAgent: "Couch/0.1",
       })),
     );
     return runtime.runPromise(
       given ? Effect.provideService(effect, FetchHttpClient.Fetch, given) : effect,
+      { signal },
     );
   };
+  // main's limits: 3 s for each mirror (Kit tries the next within its 10 s), and its User-Agent.
+  const radioBrowser = <A>(read: Effect.Effect<A, SourceError, SourceServices>) => kit(read, 3_000);
   const mirrorOptions = mirrors ? { servers: mirrors } : {};
   const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
@@ -196,7 +224,10 @@ export function createRadio({
     { promise: Promise<RadioPlaylist>; controller: AbortController }
   >();
   const shutdown = new AbortController();
-  const liveMetadata = createRadioMetadata({ fetch: request, signal: shutdown.signal });
+  const liveMetadata = createRadioMetadata({
+    read: (id, signal) => kit(Radio.getLiveStatus(id, { includeProgrammes: true }), 10_000, signal),
+    signal: shutdown.signal,
+  });
   const guides = createRadioGuides({ fetch: request, signal: shutdown.signal });
   let avoidRetryAt = 0;
   let closed = false;
@@ -248,12 +279,10 @@ export function createRadio({
     ]);
     const promise = (async () => {
       try {
-        const { stations, discoveredGuideUrl } = await readRadioSource(
-          playlist.url,
-          id,
-          request,
-          signal,
-        );
+        const { stations, discoveredGuideUrl } =
+          id === avoidRadioPlaylistId
+            ? { stations: avoidStations(), discoveredGuideUrl: null }
+            : await readRadioSource(playlist.url, id, request, signal);
         authorize();
         assertOpen();
         signal.throwIfAborted();
@@ -284,10 +313,10 @@ export function createRadio({
         db.query("UPDATE radio_playlists SET error = ? WHERE id = ?").run(message, id);
         onChange();
         throw new RadioError(message, 502);
-      } finally {
-        if (refreshes.get(id)?.controller === controller) refreshes.delete(id);
       }
-    })();
+    })().finally(() => {
+      if (refreshes.get(id)?.controller === controller) refreshes.delete(id);
+    });
     refreshes.set(id, { promise, controller });
     return promise;
   }
@@ -297,7 +326,7 @@ export function createRadio({
     db.query("INSERT OR IGNORE INTO radio_playlists (id, name, url) VALUES (?, ?, ?)").run(
       avoidRadioPlaylistId,
       "avoid radio",
-      avoidRadioPlaylistUrl,
+      avoidRadioRowUrl,
     );
     let playlist = getPlaylist(avoidRadioPlaylistId)!;
     if (
@@ -323,17 +352,19 @@ export function createRadio({
     callerSignal?: AbortSignal,
   ): Promise<{ guide: RadioGuide; retryAt: number }> {
     const source = current.sourceId ? getPlaylist(current.sourceId) : null;
-    const [schedule, live] = await Promise.all([
-      source
-        ? guides.get(source, sourceStations(source.id))
-        : Promise.resolve({ programmes: new Map(), retryAt: Date.now() + 60_000 }),
-      source?.url === avoidRadioPlaylistUrl && current.tvgId
-        ? liveMetadata.get(current.tvgId, current.url, callerSignal)
-        : Promise.resolve({ programme: null, retryAt: Date.now() + 60_000 }),
-    ]);
+    if (source?.id === avoidRadioPlaylistId && current.tvgId) {
+      const live = await liveMetadata.get(current.tvgId, current.url, callerSignal);
+      return {
+        guide: { programmes: live.programmes, live: live.programme },
+        retryAt: live.retryAt,
+      };
+    }
+    const schedule = source
+      ? await guides.get(source, sourceStations(source.id))
+      : { programmes: new Map<string, RadioScheduleEntry[]>(), retryAt: Date.now() + 60_000 };
     return {
-      guide: { programmes: schedule.programmes.get(current.id) ?? [], live: live.programme },
-      retryAt: Math.min(schedule.retryAt, live.retryAt),
+      guide: { programmes: schedule.programmes.get(current.id) ?? [], live: null },
+      retryAt: Math.min(schedule.retryAt, Date.now() + 60_000),
     };
   }
 
@@ -352,13 +383,7 @@ export function createRadio({
         while (index < sources.length && !signal.aborted) {
           const source = sources[index++]!;
           const stations = sourceStations(source.id);
-          const schedule = await guides.get(source, stations);
-          if (closed || signal.aborted) return;
-          for (const current of stations) {
-            const entries = schedule.programmes.get(current.id);
-            if (entries?.length) result[current.id] = { programmes: entries, live: null };
-          }
-          if (source.url === avoidRadioPlaylistUrl) {
+          if (source.id === avoidRadioPlaylistId) {
             for (
               let offset = 0;
               offset < Math.min(stations.length, 50) && !signal.aborted;
@@ -368,14 +393,18 @@ export function createRadio({
                 stations.slice(offset, Math.min(offset + 3, 50)).map(async (current) => {
                   if (!current.tvgId) return;
                   const live = await liveMetadata.get(current.tvgId, current.url, signal);
-                  if (live.programme && !signal.aborted)
-                    result[current.id] = {
-                      programmes: schedule.programmes.get(current.id) ?? [],
-                      live: live.programme,
-                    };
+                  if ((live.programme || live.programmes.length) && !closed && !signal.aborted)
+                    result[current.id] = { programmes: live.programmes, live: live.programme };
                 }),
               );
             }
+            continue;
+          }
+          const schedule = await guides.get(source, stations);
+          if (closed || signal.aborted) return;
+          for (const current of stations) {
+            const entries = schedule.programmes.get(current.id);
+            if (entries?.length) result[current.id] = { programmes: entries, live: null };
           }
         }
       }),
@@ -410,7 +439,7 @@ export function createRadio({
     retryNow() {
       avoidRetryAt = 0;
       guides.expire();
-      liveMetadata.clearMisses();
+      liveMetadata.expire();
       onChange();
     },
     async avoidProgrammes(signal?: AbortSignal) {
