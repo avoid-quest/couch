@@ -428,13 +428,21 @@ export const cantCompressHere = (playback: string) =>
   !loading.liveSourceId &&
   loading.output?.sound !== false &&
   !canRouteThroughWebAudio({
-    // Until metadata arrives a pasted stream may turn out live (duration Infinity).
-    live: live() || !!loading.mpegts || Number.isNaN(video.duration),
+    live: live() || !!loading.mpegts,
     protocol: isPlaylist(loading) ? "hls" : undefined,
   });
+// Until metadata arrives a pasted stream may turn out live (duration Infinity), which WebKit can't compress.
+const durationUnknownHere = () =>
+  Number.isNaN(video.duration) && !canRouteThroughWebAudio({ live: true });
 const prepareCompression = (settings: CompressorSettings) => {
   if (mediaStream || loading?.liveSourceId || following || loading?.output?.sound === false) return;
-  if (!processing && settings.enabled && playbackId && !cantCompressHere(playbackId)) {
+  if (
+    !processing &&
+    settings.enabled &&
+    playbackId &&
+    !cantCompressHere(playbackId) &&
+    !durationUnknownHere()
+  ) {
     let context: AudioContext | undefined;
     try {
       // The default, asked for: on Android, relaxed sound makes contexts that ask for none "playback"
