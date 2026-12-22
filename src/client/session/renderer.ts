@@ -187,6 +187,11 @@ export function waitForTap(unlock: (() => void) | null) {
   notify();
 }
 // A browser that wants a gesture before sound plays the picture muted and asks for a tap.
+// The engine may be handing the source to another decoder, which would play on after the element's own pause.
+const pauseVideo = () => {
+  if (mediaStream) video.pause();
+  else engine.player.pause();
+};
 const askForTap = (element: HTMLMediaElement) => {
   setBlocked(true);
   if (element === video && !video.muted) {
@@ -243,7 +248,7 @@ const fail = (message: string) => {
   audioStalled = false;
   heldForAudio = false;
   // A terminal decoder error can leave playable media buffered underneath its error overlay.
-  video.pause();
+  pauseVideo();
   audio.pause();
   send();
 };
@@ -364,7 +369,7 @@ const observeElements = () => {
     audioStalled = true;
     // Sound must keep decoding to become ready again; hold the picture instead of chasing it with seeks.
     heldForAudio ||= !video.paused;
-    video.pause();
+    pauseVideo();
     if (!heldForAudio) audio.pause();
     send();
   });
@@ -775,8 +780,7 @@ export function play(command: PlaybackCommand) {
       }
       break;
     case "addSubtitle":
-      engine.player.addSubtitle(subtitleFile(command));
-      selectSubtitle(subtitles().length - 1);
+      selectSubtitle(engine.player.addSubtitle(subtitleFile(command)));
       break;
     case "pause":
       // A paused live stream resumes where it is now, not where it was paused: it loads again at its live edge. A
@@ -788,7 +792,7 @@ export function play(command: PlaybackCommand) {
       if (loading) loading.paused = command.paused;
       heldForAudio = !command.paused && audioStalled;
       if (command.paused || heldForAudio) {
-        video.pause();
+        pauseVideo();
         if (command.paused) audio.pause();
         else void start(audio);
       } else void start(video);
@@ -796,7 +800,7 @@ export function play(command: PlaybackCommand) {
     case "audioPause":
       if (loading) loading.paused = true;
       heldForAudio = false;
-      video.pause();
+      pauseVideo();
       audio.pause();
       break;
     case "seek":
