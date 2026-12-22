@@ -58,7 +58,6 @@ let followGeneration = 0;
 let loading: Extract<PlaybackCommand, { type: "load" }> | null = null;
 let mediaStream: MediaStream | null = null;
 let ready = false;
-let stalled = false;
 let audioStalled = false;
 let heldForAudio = false;
 let failure: string | null = null;
@@ -80,7 +79,8 @@ export const playsVp9 = probeVp9((type) => video.canPlayType(type));
 const split = () => audio.hasAttribute("src");
 // A station, or a stream with no end (the engine reports a live window as endless).
 const live = () => !!loading?.radio || !!loading?.mpegts || video.duration === Infinity;
-const waiting = () => (stalled && !video.paused) || heldForAudio;
+// Ran out of data after it could play; a split video also waits for its sound.
+const waiting = () => heldForAudio || (ready && engine.player.getSnapshot().status === "loading");
 // Both the relay and signed subtitle routes carry the upstream URL. A label
 // can differ for the same file, and one language can have several editions.
 const subtitleSource = (path: string) => {
@@ -191,11 +191,6 @@ export function waitForTap(unlock: (() => void) | null) {
   notify();
 }
 // A browser that wants a gesture before sound plays the picture muted and asks for a tap.
-// The engine may be handing the source to another decoder, which would play on after the element's own pause.
-const pauseVideo = () => {
-  if (mediaStream) video.pause();
-  else engine.player.pause();
-};
 const askForTap = (element: HTMLMediaElement) => {
   setBlocked(true);
   if (element === video && !video.muted) {
@@ -204,17 +199,17 @@ const askForTap = (element: HTMLMediaElement) => {
   }
 };
 const start = (element: HTMLMediaElement) => {
-  if (failure) return Promise.resolve();
-  const current = generation;
+  if (failure) return;
   resumeCompression();
-  // The engine's own play carries over when another decoder has to take the source.
-  const playing =
-    element === video && !mediaStream ? Effect.runPromise(engine.player.play()) : element.play();
-  return playing.catch((error: unknown) => {
-    const refused =
-      error instanceof DOMException ? error.name : (error as AudioPlaybackError | null)?.code;
-    if (generation === current && !failure && refused === "NotAllowedError" && playbackId)
-      askForTap(element);
+  // The player tells of a refusal or a failure itself, so nothing waits for its answer.
+  if (element === video) {
+    Effect.runFork(Effect.ignore(engine.player.play()));
+    return;
+  }
+  const current = generation;
+  element.play().catch((error: unknown) => {
+    const refused = error instanceof DOMException && error.name === "NotAllowedError";
+    if (generation === current && !failure && refused && playbackId) askForTap(element);
   });
 };
 
@@ -229,7 +224,7 @@ const follow = (resync = true) => {
     audioStalled = false;
     const resume = heldForAudio;
     heldForAudio = false;
-    if (resume) void start(video);
+    if (resume) start(video);
     return;
   }
   if (audioStalled) {
@@ -243,16 +238,15 @@ const follow = (resync = true) => {
   audio.playbackRate =
     video.playbackRate * (Math.abs(drift) > 0.03 ? 1 + Math.sign(drift) * 0.05 : 1);
   if (video.paused || !ready || waiting()) audio.pause();
-  else if (audio.paused && !blocked) void start(audio);
+  else if (audio.paused && !blocked) start(audio);
 };
 const fail = (message: string) => {
   if (!playbackId) return;
   failure = message;
-  stalled = false;
   audioStalled = false;
   heldForAudio = false;
   // A terminal decoder error can leave playable media buffered underneath its error overlay.
-  pauseVideo();
+  engine.player.pause();
   audio.pause();
   send();
 };
@@ -261,8 +255,10 @@ const unsupported = () =>
   fail(`${localDeviceName() ?? "This device"} can't play this format. Play it on another device.`);
 const unavailable = "This media couldn't load. The source may be unavailable or unsupported.";
 // Why the engine gave up, whichever decoder it used.
-const sourceFailed = ({ code, reason, status }: AudioPlaybackError) => {
+const sourceFailed = ({ code, reason, recoverable, status }: AudioPlaybackError) => {
   if (code === "NotAllowedError") askForTap(video);
+  // hls.js still repeats a request by itself.
+  else if (recoverable) return;
   else if (status) fail(`The media server refused this stream (HTTP ${status}).`);
   else if (video.error)
     // SRC_NOT_SUPPORTED also covers HTTP/DNS failures before any media was read.
@@ -281,18 +277,13 @@ const openEngine = () => {
   const player = Effect.runSync(
     createMediaEngine({
       element: video,
-      loadMpegts: () => import("mpegts.js"),
-      minPlaybackRate: 0.25,
-      maxPlaybackRate: 4,
       // Core decides whether and when to try again.
-      mediaReadyTimeoutMs: 0,
-      stallWatchdogMs: 0,
-      stallRecovery: { maxAttempts: 0 },
-      onChange: () => {
+      recover: false,
+      onChange: ({ error }) => {
+        if (playbackId && error && !failure) sourceFailed(error);
         updateMapping();
         send();
       },
-      onStreamError: (_position, error) => sourceFailed(error),
       subtitleIdentity: (path) => subtitleSource(path) ?? undefined,
     }).pipe(Scope.provide(scope)),
   );
@@ -340,7 +331,6 @@ const observeElements = () => {
     on(video, event, () => {
       // Following the clock nudges the rate many times a second; Core doesn't need to hear each one.
       if (event === "ratechange" && following) return;
-      if (event === "waiting" || event === "playing") stalled = event === "waiting";
       if (event === "pause" || event === "ended") suspendCompression();
       else if (event === "playing") resumeCompression();
       // A graph WebKit held back until the duration was known may start now.
@@ -362,10 +352,6 @@ const observeElements = () => {
     follow(false);
     if (performance.now() - reportedAt > 1000) send(true);
   });
-  // A capture plays outside the engine.
-  on(video, "error", () => {
-    if (mediaStream) fail(video.error?.message || "This media couldn't play here.");
-  });
   on(audio, "error", () => fail(audio.error?.message || "This media couldn't play here."));
   on(audio, "waiting", () => {
     const position = video.currentTime - audioDelay;
@@ -373,7 +359,7 @@ const observeElements = () => {
     audioStalled = true;
     // Sound must keep decoding to become ready again; hold the picture instead of chasing it with seeks.
     heldForAudio ||= !video.paused;
-    pauseVideo();
+    engine.player.pause();
     if (!heldForAudio) audio.pause();
     send();
   });
@@ -382,7 +368,7 @@ const observeElements = () => {
     audioStalled = false;
     const resume = heldForAudio;
     heldForAudio = false;
-    if (resume) void start(video);
+    if (resume) start(video);
     send();
   });
 };
@@ -553,7 +539,7 @@ const setFollow = (follow: Follow | null) => {
         video,
         clock,
         () => {
-          void start(video);
+          start(video);
         },
         (waiting) => reportBehind({ picture: waiting }),
       );
@@ -580,47 +566,28 @@ const begin = (command: NonNullable<typeof loading>) =>
 // Couch relays its own HLS, so hls.js can read it and gives every browser the same live timeline; another
 // site's may refuse the page, and only the browser's own HLS plays without CORS. Each is the other's fallback.
 const open = (command: NonNullable<typeof loading>) => {
-  const current = generation;
   const timestamps = mapsTimestamps(command);
   const hosted = new URL(command.source, location.href).origin === location.origin;
-  const hls = timestamps || isPlaylist(command);
-  Effect.runFork(
-    engine.player
-      .load(
-        { url: command.source, protocol: command.mpegts ? "mpegts" : hls ? "hls" : "progressive" },
-        {
-          startPositionSeconds: begin(command),
-          preferNativeHls: !timestamps && !hosted,
-          // Core caps a master at the chosen quality: start there, and step down when the link can't carry it.
-          startQuality: "highest",
-          audioTrack: command.audioTrack ?? command.preferences?.audioLanguage,
-          subtitleTrack: preferredSubtitle(command),
-          subtitles: command.subtitles?.map(subtitleFile),
-          subtitleDelaySeconds: subtitleDelay,
-          // hls.js's own live and buffer limits: kit's are for radio.
-          hlsConfig: {
-            liveSyncDurationCount: 3,
-            liveMaxLatencyDurationCount: Infinity,
-            lowLatencyMode: true,
-            maxBufferLength: 30,
-            maxMaxBufferLength: 600,
-            enableCEA708Captions: !command.subtitles?.length,
-          },
-          mpegtsConfig: { enableStashBuffer: false, liveBufferLatencyChasing: !following },
-        },
-      )
-      .pipe(
-        Effect.match({
-          onFailure: (error) => {
-            if (generation === current && error.code !== "MEDIA_LOAD_SUPERSEDED")
-              sourceFailed(error);
-          },
-          onSuccess: () => {
-            if (generation === current && !command.paused && !following) void start(video);
-          },
-        }),
-      ),
+  engine.player.setSubtitleDelay(subtitleDelay);
+  engine.player.load(
+    {
+      url: command.source,
+      protocol: command.mpegts ? "mpegts" : timestamps || command.hls ? "hls" : undefined,
+    },
+    {
+      startPositionSeconds: begin(command),
+      hls: timestamps || hosted ? ["hls.js", "native"] : ["native", "hls.js"],
+      // Core caps a master at the chosen quality: start there, and step down when the link can't carry it.
+      startQuality: "highest",
+      audioTrack: command.audioTrack ?? command.preferences?.audioLanguage,
+      subtitleTrack: preferredSubtitle(command),
+      subtitles: command.subtitles?.map(subtitleFile),
+      // In-band captions would show beside the files and bypass Off.
+      hlsConfig: { enableCEA708Captions: !command.subtitles?.length },
+      mpegtsConfig: { liveBufferLatencyChasing: !following },
+    },
   );
+  if (!command.paused && !following) start(video);
 };
 const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
   url: source,
@@ -635,7 +602,6 @@ const reset = () => {
   setFollow(null);
   engine.close();
   ready = false;
-  stalled = false;
   audioStalled = false;
   heldForAudio = false;
   failure = null;
@@ -694,7 +660,7 @@ export function attachStream(
   subtitleDelay = command.subtitleDelay ?? 0;
   engine.player.setSubtitleDelay(subtitleDelay);
   apply();
-  if (!command.paused) void start(video);
+  if (!command.paused) start(video);
   send();
 }
 
@@ -707,7 +673,7 @@ export function streamChanged(id: string, stream: MediaStream, error?: string) {
   // Chromium never plays tracks added to a stream it was given empty: bind it again with them.
   const playing = !video.paused;
   video.srcObject = stream;
-  if (playing) void start(video);
+  if (playing) start(video);
   send();
 }
 
@@ -815,15 +781,15 @@ export function play(command: PlaybackCommand) {
       if (loading) loading.paused = command.paused;
       heldForAudio = !command.paused && audioStalled;
       if (command.paused || heldForAudio) {
-        pauseVideo();
+        engine.player.pause();
         if (command.paused) audio.pause();
-        else void start(audio);
-      } else void start(video);
+        else start(audio);
+      } else start(video);
       break;
     case "audioPause":
       if (loading) loading.paused = true;
       heldForAudio = false;
-      pauseVideo();
+      engine.player.pause();
       audio.pause();
       break;
     case "seek":
@@ -908,8 +874,8 @@ export function hear() {
   setBlocked(false);
   notify();
   apply();
-  void start(video);
-  if (split()) void start(audio);
+  start(video);
+  if (split()) start(audio);
 }
 
 // iOS lets a media element play by itself only after a gesture has touched it once.
