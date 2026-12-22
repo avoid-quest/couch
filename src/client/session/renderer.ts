@@ -5,6 +5,11 @@ import {
   findTrackByLanguage,
   isHlsUrl,
 } from "@avoid.quest/media/playback";
+import {
+  createOpenDawInsert,
+  isOpenDawSupported,
+  type OpenDawInsert,
+} from "@avoid.quest/media/opendaw";
 import { bufferedEnd, playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import type { AudioPlaybackError } from "@avoid.quest/media";
 import { Effect, Exit, Scope } from "effect";
@@ -20,7 +25,6 @@ import { localDeviceName } from "./device-id";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { setPictureMapping } from "./picture-mapping";
 import { reportBehind } from "./behind";
-import { canRunFx, createFxInsert } from "./opendaw-fx";
 import { fxActive, type FxSettings } from "../../shared/fx";
 
 // Every Device plays what its Core sends it (#644 ticket 6): the Device fetches the source
@@ -39,7 +43,7 @@ let audio = document.createElement("audio");
 let processing: {
   context: AudioContext;
   graph: ReturnType<typeof createCompressor>;
-  fx: ReturnType<typeof createFxInsert>;
+  fx: { insert: OpenDawInsert; scope: Scope.Closeable };
   // Last before the speakers, so muting silences FX's tails and volume never drives its dynamics.
   level: GainNode;
   source: MediaElementAudioSourceNode;
@@ -453,10 +457,28 @@ export const cantCompressHere = (playback: string) =>
   });
 /** This Device plays the item, but its page isn't isolated enough for openDAW. */
 export const cantRunFxHere = (playback: string) =>
-  playback === playbackId && !!loading && !canRunFx();
+  playback === playbackId && !!loading && !isOpenDawSupported();
 // Until metadata arrives a pasted stream may turn out live (duration Infinity), which WebKit can't compress.
 const durationUnknownHere = () =>
   Number.isNaN(video.duration) && !canRouteThroughWebAudio({ live: true });
+// openDAW loads and runs only while FX is on; the sound plays without it otherwise.
+const openFx = (context: AudioContext) => {
+  const scope = Scope.makeUnsafe();
+  const insert = Effect.runSync(
+    createOpenDawInsert(context, {
+      onStatusChange: (status) => {
+        if (status.state !== "failed") return;
+        console.warn("FX stopped", status.error);
+        const problem =
+          status.error._tag === "AudioUnsupportedError"
+            ? "This browser can't run FX here, so this item plays without it."
+            : "FX couldn't run in this browser, so this item plays without it.";
+        for (const listener of fxProblemListeners) listener(problem);
+      },
+    }).pipe(Scope.provide(scope)),
+  );
+  return { insert, scope };
+};
 // The compressor and FX share one graph: element → compressor → FX insert → volume → speakers.
 const prepareProcessing = ({
   compressor,
@@ -485,9 +507,9 @@ const prepareProcessing = ({
       const level = context.createGain();
       level.gain.value = outputLevel();
       level.connect(context.destination);
-      const effects = createFxInsert(context, graph.output, level, (problem) => {
-        for (const listener of fxProblemListeners) listener(problem);
-      });
+      const effects = openFx(context);
+      graph.output.connect(effects.insert.input);
+      effects.insert.output.connect(level);
       processing = { context, graph, fx: effects, level, source };
     } catch {
       void context?.close().catch(() => {});
@@ -496,7 +518,7 @@ const prepareProcessing = ({
     }
   }
   processing?.graph.set(compressor);
-  if (fx) processing?.fx.update(fx);
+  if (fx) processing?.fx.insert.set(fx);
   if (!video.paused) resumeCompression();
   else if (ready || loading?.paused) suspendCompression();
 };
@@ -632,7 +654,8 @@ const reset = () => {
   }
   if (processing) {
     processing.source.disconnect();
-    processing.fx.dispose();
+    processing.fx.insert.dispose();
+    Effect.runFork(Scope.close(processing.fx.scope, Exit.void));
     processing.graph.dispose();
     processing.level.disconnect();
     void processing.context.close().catch(() => {});
