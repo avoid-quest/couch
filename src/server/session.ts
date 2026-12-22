@@ -22,7 +22,9 @@ import { supportsCurrentVideoQuality } from "../shared/video-quality";
 import type { WebMediaSource } from "./web-media";
 import { QUEUE_FULL, STORAGE_ERROR, PLAY_CANCELED } from "./messages";
 import type { PlaybackContinuation } from "./continuation";
-import { queueCursorIndex } from "../shared/queue";
+import * as Queue from "@avoid.quest/media/queue";
+import type { AudioQueueError } from "@avoid.quest/media";
+import { Result } from "effect";
 import type { SoundRouteState } from "../shared/sound";
 
 type Metadata = Pick<
@@ -100,6 +102,14 @@ const AUTOPLAY_PAGE = 50;
 // A position this close to where the last anchor says it is needs no new one: well under a second on any
 // timeline, and above the jitter of a once-a-second report.
 const clockTolerance = 0.25;
+const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
+  DUPLICATE_ENTRY: "That queue entry already exists.",
+  ENTRY_NOT_FOUND: "That queue entry no longer exists.",
+  QUEUE_FULL,
+  UNDO_MISMATCH: "Up next or playback changed. Try again.",
+};
+const checked = <A>(change: Result.Result<A, AudioQueueError>): A =>
+  Result.getOrThrowWith(change, ({ code }) => new Error(QUEUE_ERRORS[code]));
 export function createSession(
   store: PlaybackStore,
   sendPlayer: (command: PlaybackCommand) => void,
@@ -108,14 +118,7 @@ export function createSession(
 ) {
   const removedEntries = new Map<
     string,
-    {
-      entries: QueueEntry[];
-      index: number;
-      queueIds: string[];
-      currentEntryId: string | null;
-      expiresAt: number;
-      timer: ReturnType<typeof setTimeout>;
-    }
+    { removed: Queue.Removed<QueueEntry>; timer: ReturnType<typeof setTimeout> }
   >();
   let audioInterrupted = false;
   let resolution: AbortController | null = null;
@@ -167,8 +170,9 @@ export function createSession(
   };
   const radioRetry = createRadioRetry(options.now);
   const activeProfile = store.activeProfile();
+  let queue = checked(Queue.createQueue(store.queue, { currentId: store.queueCursorEntryId() }));
   const state: SessionState = {
-    queue: store.queue,
+    queue: queue.entries,
     currentEntryId: null,
     presentationId: null,
     queueCursorEntryId: store.queueCursorEntryId(),
@@ -289,63 +293,58 @@ export function createSession(
   };
   const finishProgress = (nearEnd = false, required = false) =>
     persistProgress(() => progress.finish(nearEnd), required);
-  const saveQueue = (queue: SessionState["queue"], cancelRecovery = true) => {
-    // If the cursor was removed, keep the boundary at its nearest retained predecessor.
-    const cursor = state.queue.findIndex((entry) => entry.id === state.queueCursorEntryId);
-    const retained = new Set(queue.map((entry) => entry.id));
-    const cursorEntryId =
-      state.queue.slice(0, cursor + 1).findLast((entry) => retained.has(entry.id))?.id ?? null;
-    store.saveQueue(queue, cursorEntryId);
+  const show = (next: Queue.Queue<QueueEntry>) => {
+    queue = next;
+    state.queue = next.entries;
+    state.queueCursorEntryId = Queue.current(next)?.id ?? null;
+  };
+  // Saved first: a failed save leaves Up next as it was.
+  const saveQueue = (next: Queue.Queue<QueueEntry>, cancelRecovery = true) => {
+    if (next === queue) return;
+    store.saveQueue(next.entries, Queue.current(next)?.id);
     if (
       stopped &&
-      (queue.length !== state.queue.length ||
-        queue.some((entry, i) => entry.id !== state.queue[i]!.id))
+      (next.entries.length !== queue.entries.length ||
+        next.entries.some((entry, i) => entry.id !== queue.entries[i]!.id))
     )
       stopped.changed = true;
-    state.queue = queue;
+    show(next);
     state.queueRemoval = undefined;
-    state.queueCursorEntryId = cursorEntryId;
     state.queueError = null;
     if (cancelRecovery) cancelWebRecovery();
   };
+  const offerUndo = (entryId: string, removed: Queue.Removed<QueueEntry>) => {
+    const token = SecureRandom.uuidV4Unsafe();
+    const timer = setTimeout(() => removedEntries.delete(token), 6_000);
+    timer.unref?.();
+    removedEntries.set(token, { removed, timer });
+    state.queueRemoval = { entryId, token };
+  };
   const saveQueueCursor = (
     entryId: string,
-    required = true,
-    beforeCommit?: () => void,
-    queue = state.queue,
-    context = continuation,
+    next: Queue.Queue<QueueEntry>,
+    context: PlaybackContinuation | null,
+    beforeCommit: () => void,
   ) => {
     let completingProgress = false;
     try {
       store.saveQueueCursor(entryId, () => {
-        if (queue !== state.queue) store.saveQueue(queue, entryId);
+        if (next.entries !== queue.entries) store.saveQueue(next.entries, entryId);
         if (context !== continuation) store.savePlaybackContinuation(context);
         completingProgress = true;
-        beforeCommit?.();
+        beforeCommit();
         completingProgress = false;
       });
       state.queueError = null;
     } catch (error) {
       if (completingProgress) throw error;
       state.queueError = STORAGE_ERROR("your place in Up next");
-      if (required) {
-        broadcast();
-        throw new Error(state.queueError);
-      }
+      broadcast();
+      throw new Error(state.queueError);
     }
-    state.queue = queue;
-    state.queueCursorEntryId = entryId;
+    show(next);
     continuation = context;
   };
-  const nextCandidate = () => {
-    const index = state.queue.findIndex((entry) => entry.id === state.currentEntryId);
-    return (
-      state.queue[index + 1] ??
-      (state.preferences?.profile.autoplay !== false ? continuation?.entries[0] : undefined)
-    );
-  };
-  const remainingContinuation = () =>
-    continuation ? { ...continuation, entries: continuation.entries.slice(1) } : null;
   // Once the list's loaded entries have all played, it still ends at `lastEntryId` until its part comes, though a
   // queued item may play meanwhile; Stop and a replacing Play cancel the part instead.
   const extendWith = (lastEntryId: string, entries: QueueEntry[]) => {
@@ -362,7 +361,9 @@ export function createSession(
     return true;
   };
   const afterManualEntry = (entry: QueueEntry) =>
-    continuation?.entries[0]?.source === entry.source ? remainingContinuation() : continuation;
+    continuation?.entries[0]?.source === entry.source
+      ? { ...continuation, entries: continuation.entries.slice(1) }
+      : continuation;
   // Where Autoplay ends: its last entry, else the entry playing.
   const listEnd = (list: PlaybackContinuation | null, current: string | null) =>
     list ? (list.entries.at(-1)?.id ?? current) : undefined;
@@ -461,7 +462,7 @@ export function createSession(
       ...(entry.automaticTitle && title ? { title } : {}),
     };
     if (JSON.stringify(next) === JSON.stringify(entry)) return;
-    saveQueue(state.queue.map((entry) => (entry.id === entryId ? next : entry)));
+    saveQueue(Queue.update(queue, (entry) => (entry.id === entryId ? next : entry)));
     persistProgress(() => progress.enrichEntry(next));
     broadcast();
   };
@@ -723,47 +724,26 @@ export function createSession(
     authorize = () => {},
     playedBy?: PlaybackActor,
     selectedEntryIds: string[] = [],
-    proposedQueue = state.queue,
+    proposedQueue = queue,
     context?: PlaybackContinuation | null,
     preserveContext = false,
   ) => {
     authorize();
     available();
     audioInterrupted = false;
-    const entry = proposedQueue.find((entry) => entry.id === entryId);
-    if (!entry) throw new Error("That queue entry no longer exists.");
-    options.prepareAudio?.(entry);
-    const endedAt = listEnd(continuation, state.currentEntryId);
-    const index = proposedQueue.indexOf(entry);
-    const cursor = proposedQueue.findIndex(
-      (item) => item.id === (state.currentEntryId ?? state.queueCursorEntryId),
-    );
     // Play now moves the chosen item or explicit album ahead of waiting entries.
     // Replaying history moves only that entry to the boundary, keeping older plays out of Up next.
-    const selected = new Set([entryId, ...selectedEntryIds]);
-    const waiting = proposedQueue.slice(cursor + 1);
-    const queue =
-      index < cursor
-        ? [
-            ...proposedQueue.slice(0, cursor + 1).filter((item) => item.id !== entryId),
-            entry,
-            ...waiting,
-          ]
-        : index > cursor + 1
-          ? [
-              ...proposedQueue.slice(0, cursor + 1),
-              ...waiting.filter((item) => selected.has(item.id)),
-              ...waiting.filter((item) => !selected.has(item.id)),
-            ]
-          : proposedQueue;
+    const playing = checked(Queue.playNow(proposedQueue, entryId, selectedEntryIds));
+    const entry = Queue.current(playing)!;
+    options.prepareAudio?.(entry);
+    const endedAt = listEnd(continuation, state.currentEntryId);
     audioOnly = false;
     progress.finish(true, (save) =>
       saveQueueCursor(
         entry.id,
-        true,
-        () => persistProgress(save, true),
-        queue,
+        playing,
         preserveContext && context === undefined ? continuation : (context ?? null),
+        () => persistProgress(save, true),
       ),
     );
     awaitingContinuation = false;
@@ -1026,7 +1006,7 @@ export function createSession(
       if (fresh.audioOnly || fresh.radio)
         throw new Error("This source has no video quality to change.");
       saveQueue(
-        state.queue.map((item) =>
+        Queue.update(queue, (item) =>
           item.id === entry!.id ? { ...item, quality: action.quality } : item,
         ),
       );
@@ -1081,34 +1061,29 @@ export function createSession(
     if (state.player.status !== "unavailable") send({ type: "stop" });
     broadcast();
   };
-  const automaticQueue = (entry: QueueEntry) => [...state.queue.slice(-499), entry];
+  // Up next with what Autoplay plays after it, while Autoplay is on.
+  const withAutoplay = () => ({
+    ...queue,
+    autoplay:
+      state.preferences?.profile.autoplay !== false ? (continuation ?? undefined) : undefined,
+  });
   const advanceNext = (authorize = () => {}, playedBy?: PlaybackActor) => {
-    const following = nextCandidate();
-    if (!following) return false;
-    const manual = state.queue.some((entry) => entry.id === following.id);
-    if (manual)
-      play(
-        following.id,
-        false,
-        "next",
-        authorize,
-        playedBy,
-        [],
-        state.queue,
-        afterManualEntry(following),
-        true,
-      );
-    else
-      play(
-        following.id,
-        false,
-        "next",
-        authorize,
-        playedBy,
-        [],
-        automaticQueue(following),
-        remainingContinuation(),
-      );
+    const after = Queue.next(withAutoplay());
+    if (!after) return false;
+    const { autoplay, ...following } = after;
+    const entry = Queue.current(following)!;
+    const manual = Queue.upNext(queue)[0] === entry;
+    play(
+      entry.id,
+      false,
+      "next",
+      authorize,
+      playedBy,
+      [],
+      following,
+      manual ? afterManualEntry(entry) : { ...continuation!, entries: autoplay!.entries },
+      manual,
+    );
     return true;
   };
   const next = (authorize = () => {}, playedBy?: PlaybackActor) => {
@@ -1152,12 +1127,6 @@ export function createSession(
     authorize();
     if (intent !== undefined) assertCurrentPlay(intent);
     if (!entries.length) throw new Error("This playlist is empty. Add items before playing it.");
-    if (state.queue.length + entries.length > 500) throw new Error(QUEUE_FULL);
-    const ids = new Set(state.queue.map((entry) => entry.id));
-    for (const entry of entries) {
-      if (ids.has(entry.id)) throw new Error("That queue entry already exists.");
-      ids.add(entry.id);
-    }
     const added = entries.map((entry) => ({
       ...entry,
       addedBy: playedBy ? { ...playedBy } : entry.addedBy,
@@ -1169,7 +1138,7 @@ export function createSession(
       authorize,
       playedBy,
       added.map((entry) => entry.id),
-      [...state.queue, ...added],
+      checked(Queue.add(queue, added)),
       context,
     );
     return added;
@@ -1340,8 +1309,10 @@ export function createSession(
       if (state.playedBy) state.playedBy = renamed(state.playedBy);
       if (progressContext?.playedBy) progressContext.playedBy = renamed(progressContext.playedBy);
       if (state.queue.some((entry) => entry.addedBy && renamed(entry.addedBy) !== entry.addedBy)) {
-        state.queue = state.queue.map((entry) =>
-          entry.addedBy ? { ...entry, addedBy: renamed(entry.addedBy) } : entry,
+        show(
+          Queue.update(queue, (entry) =>
+            entry.addedBy ? { ...entry, addedBy: renamed(entry.addedBy) } : entry,
+          ),
         );
         try {
           store.saveQueue(state.queue, state.queueCursorEntryId);
@@ -1386,23 +1357,29 @@ export function createSession(
     // Ephemeral inputs disappear from Up next when capture ends, including removed-entry Undo.
     endSource(sourceId: string) {
       let changed = false;
-      for (const [token, removed] of removedEntries)
-        if (removed.entries.some((entry) => entry.liveSourceId === sourceId)) {
-          clearTimeout(removed.timer);
+      for (const [token, { removed, timer }] of removedEntries)
+        if (removed.entries.some(({ entry }) => entry.liveSourceId === sourceId)) {
+          clearTimeout(timer);
           removedEntries.delete(token);
           if (state.queueRemoval?.token === token) {
             state.queueRemoval = undefined;
             changed = true;
           }
         }
-      if (!state.queue.some((entry) => entry.liveSourceId === sourceId)) {
+      const ended = state.queue.filter((entry) => entry.liveSourceId === sourceId);
+      if (!ended.length) {
         if (changed) broadcast();
         return;
       }
       const current =
         state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId === sourceId;
       saveQueue(
-        state.queue.filter((entry) => entry.liveSourceId !== sourceId),
+        checked(
+          Queue.remove(
+            queue,
+            ended.map((entry) => entry.id),
+          ),
+        ).queue,
         current,
       );
       if (current) stop();
@@ -1477,15 +1454,10 @@ export function createSession(
         }
       } else {
         if (mode === "replace") persistProgress(progress.checkpoint, true);
-        const cursor = state.queue.findIndex(
-          (entry) => entry.id === (state.currentEntryId ?? state.queueCursorEntryId),
-        );
         saveQueue(
-          mode === "append"
-            ? placement === "next"
-              ? [...state.queue.slice(0, cursor + 1), ...added, ...state.queue.slice(cursor + 1)]
-              : [...state.queue, ...added]
-            : added,
+          checked(
+            mode === "append" ? Queue.add(queue, added, placement) : Queue.createQueue(added),
+          ),
         );
         if (mode === "replace") stop();
         else broadcast();
@@ -1597,131 +1569,67 @@ export function createSession(
       switch (action.type) {
         case "enqueue":
           if (action.playNow) available();
-          if (state.queue.length >= 500) throw new Error(QUEUE_FULL);
-          if (state.queue.some((entry) => entry.id === action.entry.id))
-            throw new Error("That queue entry already exists.");
           const entry = {
             ...action.entry,
             title: action.entry.title.trim(),
             addedBy: playedBy ? { ...playedBy } : undefined,
           };
-          const cursor = state.queue.findIndex(
-            (item) => item.id === (state.currentEntryId ?? state.queueCursorEntryId),
-          );
           if (action.playNow) playNewEntries([entry], { fromStart: true, authorize, playedBy });
           else {
-            saveQueue(
-              action.placement === "next"
-                ? [...state.queue.slice(0, cursor + 1), entry, ...state.queue.slice(cursor + 1)]
-                : [...state.queue, entry],
-            );
+            saveQueue(checked(Queue.add(queue, [entry], action.placement)));
             broadcast();
           }
           break;
         case "remove": {
-          const index = state.queue.findIndex((entry) => entry.id === action.entryId);
-          if (index === -1) throw new Error("That queue entry no longer exists.");
-          const entry = state.queue[index]!;
-          saveQueue(state.queue.filter((entry) => entry.id !== action.entryId));
-          const token = SecureRandom.uuidV4Unsafe();
-          const expiresAt = Date.now() + 6_000;
-          const timer = setTimeout(() => removedEntries.delete(token), 6_000);
-          timer.unref?.();
-          removedEntries.set(token, {
-            entries: [entry],
-            index,
-            queueIds: state.queue.map((entry) => entry.id),
-            currentEntryId: state.currentEntryId === action.entryId ? null : state.currentEntryId,
-            expiresAt,
-            timer,
-          });
-          state.queueRemoval = { entryId: action.entryId, token };
+          const { queue: rest, removed } = checked(Queue.remove(queue, [action.entryId]));
+          saveQueue(rest);
+          offerUndo(action.entryId, removed);
           if (state.currentEntryId === action.entryId) stop();
           else broadcast();
           break;
         }
         case "clearUpNext": {
-          const index = queueCursorIndex(state) + 1;
-          const entries = state.queue.slice(index);
-          if (!entries.length) break;
-          saveQueue(state.queue.slice(0, index));
-          const token = SecureRandom.uuidV4Unsafe();
-          const timer = setTimeout(() => removedEntries.delete(token), 6_000);
-          timer.unref?.();
-          removedEntries.set(token, {
-            entries,
-            index,
-            queueIds: state.queue.map((entry) => entry.id),
-            currentEntryId: state.currentEntryId,
-            expiresAt: Date.now() + 6_000,
-            timer,
-          });
-          state.queueRemoval = { entryId: entries[0]!.id, token };
+          const waiting = Queue.upNext(queue).map((entry) => entry.id);
+          if (!waiting.length) break;
+          const { queue: rest, removed } = checked(Queue.remove(queue, waiting));
+          saveQueue(rest);
+          offerUndo(waiting[0]!, removed);
           broadcast();
           break;
         }
         case "restoreRemoved": {
-          const removed = removedEntries.get(action.token);
-          if (!removed || Date.now() >= removed.expiresAt)
-            throw new Error("Undo expired. Check the current queue.");
-          if (
-            state.currentEntryId !== removed.currentEntryId ||
-            state.queue.length !== removed.queueIds.length ||
-            state.queue.some((entry, index) => entry.id !== removed.queueIds[index]) ||
-            state.queue.length + removed.entries.length > 500
-          )
-            throw new Error("Up next or playback changed. Try again.");
-          const queue = [...state.queue];
-          queue.splice(removed.index, 0, ...removed.entries);
-          saveQueue(queue);
-          clearTimeout(removed.timer);
+          const undo = removedEntries.get(action.token);
+          if (!undo) throw new Error("Undo expired. Check the current queue.");
+          saveQueue(checked(Queue.undoRemove(queue, undo.removed)));
+          clearTimeout(undo.timer);
           removedEntries.delete(action.token);
           broadcast();
           break;
         }
         case "move": {
-          const index = state.queue.findIndex((entry) => entry.id === action.entryId);
-          if (
-            index === -1 ||
-            (action.beforeEntryId !== null &&
-              !state.queue.some((entry) => entry.id === action.beforeEntryId))
-          )
-            throw new Error("The queue changed. Try the move again.");
-          if (action.entryId === action.beforeEntryId) break;
-          const queue = [...state.queue];
-          const [entry] = queue.splice(index, 1);
-          const before =
-            action.beforeEntryId === null
-              ? queue.length
-              : queue.findIndex((entry) => entry.id === action.beforeEntryId);
-          queue.splice(before, 0, entry!);
-          saveQueue(queue);
+          const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
+          if (Result.isFailure(moved)) throw new Error("The queue changed. Try the move again.");
+          saveQueue(moved.success);
           broadcast();
           break;
         }
         case "videoQuality":
           return changeVideoQuality(action, authorize);
         case "play": {
-          // Autoplay's picks are playable before they join the queue. Keep manual entries waiting,
-          // and continue the collection after the chosen pick, without resolving that collection again.
-          const pick =
-            !state.queue.some((entry) => entry.id === action.entryId) && state.autoplay?.enabled
-              ? continuation?.entries.find((entry) => entry.id === action.entryId)
-              : undefined;
-          if (pick && continuation) {
-            // At capacity, only played history may make room; the current item and waiting entries stay.
-            const queue =
-              state.queue.length >= 500 && queueCursorIndex(state) > 0
-                ? state.queue.slice(1)
-                : state.queue;
-            if (queue.length >= 500) throw new Error(QUEUE_FULL);
-            play(pick.id, action.fromStart, "play", authorize, playedBy, [], [...queue, pick], {
-              ...continuation,
-              entries: continuation.entries.slice(
-                continuation.entries.findIndex((entry) => entry.id === pick.id) + 1,
-              ),
-            });
-          } else play(action.entryId, action.fromStart, "play", authorize, playedBy);
+          // Autoplay's picks are playable before they join the queue. Manual entries keep waiting,
+          // and the collection goes on after the chosen pick, without resolving it again.
+          const { autoplay, ...playing } = checked(Queue.playNow(withAutoplay(), action.entryId));
+          const picked = !queue.entries.some((entry) => entry.id === action.entryId);
+          play(
+            action.entryId,
+            action.fromStart,
+            "play",
+            authorize,
+            playedBy,
+            [],
+            playing,
+            picked ? { ...continuation!, entries: autoplay!.entries } : undefined,
+          );
           break;
         }
         case "preferences":

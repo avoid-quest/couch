@@ -13,7 +13,7 @@ export type QueueActionsProps = {
   credentials: Credentials;
   entry: QueueEntry;
   index: number;
-  queue: QueueEntry[];
+  queue: readonly QueueEntry[];
   connected: boolean;
   run: (action: Action) => Promise<boolean>;
   firstUpcomingIndex: number;

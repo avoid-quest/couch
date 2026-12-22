@@ -6,7 +6,7 @@ import { providerMetadata, resolveProviderMetadata } from "./provider-metadata";
 import { loadProviderList } from "./providers";
 import { streamingCommunityWatchContext } from "./streamingcommunity";
 
-export type PlaybackContinuation = { title: string; entries: QueueEntry[] };
+export type PlaybackContinuation = { title: string; entries: readonly QueueEntry[] };
 
 function streamingEpisode(value: string) {
   if (providerForUrl(value) !== "streamingcommunity") return null;
