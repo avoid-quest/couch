@@ -104,3 +104,30 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("a saved place that is gone, or an id saved twice, does not stop Couch from starting", () => {
+  const store = openStore(":memory:");
+  try {
+    const saved = store.playback("couch");
+    const start = (ids: string[], place: string) =>
+      createSession(
+        { ...store, ...saved, queue: ids.map(entry), queueCursorEntryId: () => place },
+        () => {},
+        () => {},
+      ).state;
+    const gone = start(["one", "two"], "gone");
+    assert.deepEqual(
+      gone.queue.map((item) => item.id),
+      ["one", "two"],
+    );
+    assert.equal(gone.queueCursorEntryId, null);
+    const twice = start(["one", "two", "one"], "two");
+    assert.deepEqual(
+      twice.queue.map((item) => item.id),
+      ["one", "two"],
+    );
+    assert.equal(twice.queueCursorEntryId, "two");
+  } finally {
+    store.close();
+  }
+});

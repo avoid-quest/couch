@@ -170,12 +170,19 @@ export function createSession(
   };
   const radioRetry = createRadioRetry(options.now);
   const activeProfile = store.activeProfile();
-  let queue = checked(Queue.createQueue(store.queue, { currentId: store.queueCursorEntryId() }));
+  // Couch always starts: a saved place that is gone, or an id saved twice, must not stop it.
+  const savedPlace = store.queueCursorEntryId();
+  const savedEntries = [...new Map(store.queue.map((entry) => [entry.id, entry])).values()];
+  let queue: Queue.Queue<QueueEntry> = {
+    ...Queue.emptyQueue,
+    entries: savedEntries,
+    currentIndex: savedEntries.findIndex((entry) => entry.id === savedPlace),
+  };
   const state: SessionState = {
     queue: queue.entries,
     currentEntryId: null,
     presentationId: null,
-    queueCursorEntryId: store.queueCursorEntryId(),
+    queueCursorEntryId: Queue.current(queue)?.id ?? null,
     activeProfile,
     preferences: store.playbackPreferences(activeProfile.id),
     autoplay: {
