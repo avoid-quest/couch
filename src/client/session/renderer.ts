@@ -1,9 +1,20 @@
 import { createCompressor, type CompressorSettings } from "@avoid.quest/media/effects";
-import { canRouteThroughWebAudio, isHlsUrl } from "@avoid.quest/media/playback";
+import {
+  canRouteThroughWebAudio,
+  createMediaEngine,
+  findTrackByLanguage,
+  isHlsUrl,
+} from "@avoid.quest/media/playback";
 import { bufferedEnd, playsVp9 as probeVp9 } from "@avoid.quest/media/video";
-import type Hls from "hls.js";
-import type Mpegts from "mpegts.js";
-import type { Follow, MediaTrack, PlaybackCommand, PlayerState } from "../../shared/protocol";
+import type { AudioPlaybackError } from "@avoid.quest/media";
+import { Effect, Exit, Scope } from "effect";
+import type {
+  ExternalSubtitle,
+  Follow,
+  MediaTrack,
+  PlaybackCommand,
+  PlayerState,
+} from "../../shared/protocol";
 import { soundClock } from "./sendspin";
 import { localDeviceName } from "./device-id";
 import { setBuffered, setLocalMedia } from "./buffered";
@@ -13,10 +24,9 @@ import { canRunFx, createFxInsert } from "./opendaw-fx";
 import { fxActive, type FxSettings } from "../../shared/fx";
 
 // Every Device plays what its Core sends it (#644 ticket 6): the Device fetches the source
-// itself. URLs play in <video>; YouTube's separate audio in an <audio> that follows the
-// video; Couch-hosted HLS through hls.js where supported, with native HLS as the fallback;
-// cross-origin HLS stays native first because its segments may not allow CORS;
-// raw MPEG-TS through mpegts.js (#644 ticket 1). A picture of a synced Playback plays muted and
+// itself. URLs play in <video> through kit's media engine; YouTube's separate audio in an <audio>
+// that follows the video. Couch-hosted HLS tries hls.js first, and cross-origin HLS the browser's
+// own, because its segments may not allow CORS. A picture of a synced Playback plays muted and
 // follows the Sendspin clock instead of Core's transport commands (ticket 11).
 const createVideo = () => {
   const element = document.createElement("video");
@@ -40,13 +50,9 @@ holder.append(video, audio);
 
 let playbackId: string | null = null;
 let generation = 0;
-let decoderGeneration = 0;
 let followGeneration = 0;
 let loading: Extract<PlaybackCommand, { type: "load" }> | null = null;
 let mediaStream: MediaStream | null = null;
-let hls: Hls | null = null;
-let mpegts: Mpegts.Player | null = null;
-let engine: "native" | "hls-pending" | "hls" | "mpegts" = "native";
 let ready = false;
 let stalled = false;
 let audioStalled = false;
@@ -58,9 +64,6 @@ let subtitleDelay = 0;
 let blocked = false;
 let following: Follow | null = null;
 let unfollow: (() => void) | null = null;
-// Where the source's timestamps start on this video's timeline (hls.js), to map a live clock: one
-// offset per discontinuity, from the media time where its first parsed fragment starts.
-const ptsOffsets = new Map<number, { offset: number; start: number }>();
 let report: ((state: PlayerState) => void) | undefined;
 let reportedAt = 0;
 let reported = "";
@@ -71,8 +74,8 @@ const fxProblemListeners = new Set<(problem: string) => void>();
 export const playsVp9 = probeVp9((type) => video.canPlayType(type));
 
 const split = () => audio.hasAttribute("src");
-// A station, or a stream with no end (hls.js reports a live window as endless, liveDurationInfinity).
-const live = () => !!loading?.radio || !!mpegts || video.duration === Infinity;
+// A station, or a stream with no end (the engine reports a live window as endless).
+const live = () => !!loading?.radio || !!loading?.mpegts || video.duration === Infinity;
 const waiting = () => (stalled && !video.paused) || heldForAudio;
 // Both the relay and signed subtitle routes carry the upstream URL. A label
 // can differ for the same file, and one language can have several editions.
@@ -82,24 +85,10 @@ const subtitleSource = (path: string) => {
     ? url.searchParams.get("url")
     : null;
 };
-const external = () =>
-  Array.from(video.textTracks).filter(
-    (track) =>
-      track.kind === "subtitles" &&
-      !hls?.subtitleTracks.some(
-        (item) => item.name === track.label && item.lang === track.language,
-      ),
-  );
-const matchesLanguage = (language = "", wanted = "") =>
-  !!wanted && language.toLowerCase().startsWith(wanted.toLowerCase().slice(0, 2));
+// The track to start with: the one chosen on another Device (#644 ticket 9), or the profile's language.
 const preferredSubtitle = (command: NonNullable<typeof loading>) =>
   command.subtitleTrack ??
-  (command.preferences?.subtitles === "off"
-    ? -1
-    : [
-        ...(hls?.subtitleTracks.map((track) => track.lang) ?? []),
-        ...external().map((track) => track.language),
-      ].findIndex((language) => matchesLanguage(language, command.preferences?.subtitleLanguage)));
+  (command.preferences?.subtitles === "off" ? -1 : command.preferences?.subtitleLanguage);
 const tracks = (): MediaTrack[] => {
   if (!playbackId || !ready) return [];
   const captured = mediaStream?.getTracks().map((track, index): MediaTrack => ({
@@ -114,39 +103,22 @@ const tracks = (): MediaTrack[] => {
     video.videoWidth && loading?.output?.picture !== false
       ? [{ id: "video", index: 0, kind: "video", label: "Video", language: "", selected: true }]
       : [];
+  const offered = engine.player.getSnapshot().tracks.map((track): MediaTrack => ({
+    id: `${track.kind}-${track.index}`,
+    ...track,
+    language: track.language ?? "",
+  }));
+  const renditions = offered.filter((track) => track.kind === "audio");
   const sound: MediaTrack[] =
     loading?.output?.sound === false || following
       ? []
-      : hls?.audioTracks.length
-        ? hls.audioTracks.map((track, index) => ({
-            id: `audio-${index}`,
-            index,
-            kind: "audio",
-            label: track.name,
-            language: track.lang ?? "",
-            selected: index === hls!.audioTrack,
-          }))
+      : renditions.length
+        ? renditions
         : [{ id: "audio", index: 0, kind: "audio", label: "Audio", language: "", selected: true }];
-  const embedded = hls?.subtitleTracks ?? [];
-  const subtitles: MediaTrack[] = [
-    ...embedded.map((track, index): MediaTrack => ({
-      id: `subtitle-${index}`,
-      index,
-      kind: "subtitle",
-      label: track.name,
-      language: track.lang ?? "",
-      selected: index === hls!.subtitleTrack,
-    })),
-    ...external().map((track, index): MediaTrack => ({
-      id: `external-${index}`,
-      index: embedded.length + index,
-      kind: "subtitle",
-      label: track.label,
-      language: track.language,
-      selected: track.mode === "showing",
-    })),
+  return [
+    ...(captured ?? [...picture, ...sound]),
+    ...offered.filter((track) => track.kind === "subtitle"),
   ];
-  return [...(captured ?? [...picture, ...sound]), ...subtitles];
 };
 const state = (): PlayerState => ({
   playbackId,
@@ -164,11 +136,11 @@ const state = (): PlayerState => ({
   buffering: waiting(),
   position: video.currentTime,
   duration:
-    Number.isFinite(video.duration) && !loading?.radio && !mpegts && !mediaStream
+    Number.isFinite(video.duration) && !loading?.radio && !loading?.mpegts && !mediaStream
       ? video.duration
       : null,
   volume: Math.round(volume * 100),
-  seekable: Number.isFinite(video.duration) && !mpegts && !mediaStream,
+  seekable: Number.isFinite(video.duration) && !loading?.mpegts && !mediaStream,
   error: failure,
   // Clock corrections are renderer work, never a new programme speed.
   speed: mediaStream ? 1 : video.defaultPlaybackRate,
@@ -184,7 +156,7 @@ const state = (): PlayerState => ({
               error:
                 "This browser cannot align this picture with the shared sound. Try another browser or device.",
             }
-          : sourcePts() && !ptsOffsets.size
+          : sourcePts() && sourceTime() !== "ready"
             ? undefined
             : { mapping: sourcePts() ? ("hls" as const) : ("media" as const) },
       }
@@ -215,24 +187,25 @@ export function waitForTap(unlock: (() => void) | null) {
   notify();
 }
 // A browser that wants a gesture before sound plays the picture muted and asks for a tap.
+const askForTap = (element: HTMLMediaElement) => {
+  setBlocked(true);
+  if (element === video && !video.muted) {
+    video.muted = true;
+    void video.play().catch(() => {});
+  }
+};
 const start = (element: HTMLMediaElement) => {
   if (failure) return Promise.resolve();
   const current = generation;
   resumeCompression();
-  return element.play().catch((error: unknown) => {
-    if (
-      generation !== current ||
-      failure ||
-      !(error instanceof DOMException) ||
-      error.name !== "NotAllowedError" ||
-      !playbackId
-    )
-      return;
-    setBlocked(true);
-    if (element === video && !video.muted) {
-      video.muted = true;
-      void video.play().catch(() => {});
-    }
+  // The engine's own play carries over when another decoder has to take the source.
+  const playing =
+    element === video && !mediaStream ? Effect.runPromise(engine.player.play()) : element.play();
+  return playing.catch((error: unknown) => {
+    const refused =
+      error instanceof DOMException ? error.name : (error as AudioPlaybackError | null)?.code;
+    if (generation === current && !failure && refused === "NotAllowedError" && playbackId)
+      askForTap(element);
   });
 };
 
@@ -277,9 +250,52 @@ const fail = (message: string) => {
 // Every window shows the error, so it names this Device.
 const unsupported = () =>
   fail(`${localDeviceName() ?? "This device"} can't play this format. Play it on another device.`);
-// SRC_NOT_SUPPORTED also covers HTTP/DNS failures before any media was read.
 const unavailable = "This media couldn't load. The source may be unavailable or unsupported.";
-const sourceFailed = () => fail(video.error?.message || unavailable);
+// Why the engine gave up, whichever decoder it used.
+const sourceFailed = ({ code, reason, status }: AudioPlaybackError) => {
+  if (code === "NotAllowedError") askForTap(video);
+  else if (status) fail(`The media server refused this stream (HTTP ${status}).`);
+  else if (video.error)
+    // SRC_NOT_SUPPORTED also covers HTTP/DNS failures before any media was read.
+    fail(
+      video.error.message ||
+        (video.error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+          ? unavailable
+          : "This media couldn't play here."),
+    );
+  else if (reason === "unsupported") unsupported();
+  else if (reason === "network") fail(unavailable);
+  else fail(`The stream failed (${code?.replace(/^HLS_/, "") ?? "unknown"}).`);
+};
+const openEngine = () => {
+  const scope = Scope.makeUnsafe();
+  const player = Effect.runSync(
+    createMediaEngine({
+      element: video,
+      loadMpegts: () => import("mpegts.js"),
+      minPlaybackRate: 0.25,
+      maxPlaybackRate: 4,
+      // Core decides whether and when to try again.
+      mediaReadyTimeoutMs: 0,
+      stallWatchdogMs: 0,
+      stallRecovery: { maxAttempts: 0 },
+      onChange: () => {
+        updateMapping();
+        send();
+      },
+      onStreamError: (_position, error) => sourceFailed(error),
+      subtitleIdentity: (path) => subtitleSource(path) ?? undefined,
+    }).pipe(Scope.provide(scope)),
+  );
+  return {
+    player,
+    close: () => {
+      player.dispose();
+      Effect.runFork(Scope.close(scope, Exit.void));
+    },
+  };
+};
+const sourceTime = () => engine.player.getSnapshot().sourceTime;
 // Pass-through says whether a source is HLS; without it, the path does.
 const isPlaylist = (command: NonNullable<typeof loading>) =>
   !!command.hls || isHlsUrl(command.source);
@@ -288,7 +304,7 @@ setLocalMedia(() => (playbackId && !mediaStream ? { playbackId, media: video } :
 // The timeline's loaded segment, only for media that seeks: not a capture, raw MPEG-TS or a live stream.
 const buffered = () => {
   let end =
-    playbackId && Number.isFinite(video.duration) && !mpegts && !mediaStream
+    playbackId && Number.isFinite(video.duration) && !loading?.mpegts && !mediaStream
       ? bufferedEnd(video.buffered, video.currentTime)
       : null;
   if (end !== null && split()) {
@@ -335,14 +351,11 @@ const observeElements = () => {
   }
   on(video, "timeupdate", () => {
     follow(false);
-    shiftCues();
     if (performance.now() - reportedAt > 1000) send(true);
   });
+  // A capture plays outside the engine.
   on(video, "error", () => {
-    if (video.error?.code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || !loading || hls || mpegts)
-      fail(video.error?.message || "This media couldn't play here.");
-    else if (isPlaylist(loading)) void playlist(loading, false);
-    else sourceFailed();
+    if (mediaStream) fail(video.error?.message || "This media couldn't play here.");
   });
   on(audio, "error", () => fail(audio.error?.message || "This media couldn't play here."));
   on(audio, "waiting", () => {
@@ -363,9 +376,9 @@ const observeElements = () => {
     if (resume) void start(video);
     send();
   });
-  on(video.textTracks, "change", () => send());
 };
 observeElements();
+let engine = openEngine();
 
 // iOS ignores a media element's volume (it always reads 1), so there 0 mutes it.
 const fixedVolume = (() => {
@@ -489,35 +502,14 @@ const clock = () => {
   if (!sample || !following) return null;
   if (!canMapClock()) return { speed: sample.speed };
   if (!sourcePts()) return sample;
-  if (!ptsOffsets.size) return null;
-  const position = mediaTime(sample.position);
+  if (sourceTime() !== "ready") return null;
+  const position = engine.player.mediaTimeOf(sample.position);
   return position === undefined ? { speed: sample.speed } : { ...sample, position };
-};
-// Each discontinuity (a Twitch ad, a new encoder) maps source timestamps its own way, and hls.js
-// parses the next one before it plays: the sound's timestamp belongs to a stretch of the timeline
-// it lands in, inside the playlist's window. An encoder that restarts its timestamps can make two
-// stretches match; the one nearer the picture wins. None (an ad on this Device only) leaves the
-// picture following transport until its stream returns.
-const mediaTime = (pts: number) => {
-  const details = hls?.latestLevelDetails;
-  const stretches = [...ptsOffsets].sort(([a], [b]) => a - b).map(([, stretch]) => stretch);
-  const first = details ? details.fragmentStart - details.targetduration : 0;
-  const last = details ? details.edge + details.targetduration : Infinity;
-  const candidates = stretches.flatMap(({ offset, start }, index) => {
-    const time = pts - offset;
-    const end = stretches[index + 1]?.start ?? last;
-    return time >= Math.max(index ? start : 0, first) && time < end ? [time] : [];
-  });
-  return candidates.sort(
-    (a, b) => Math.abs(a - video.currentTime) - Math.abs(b - video.currentTime),
-  )[0];
 };
 const setFollow = (follow: Follow | null) => {
   followGeneration++;
   unfollow?.();
   unfollow = null;
-  // The measured offset belongs to the loaded stream: keep it when a Direct picture starts following its own group.
-  if (follow?.timeline && follow.timeline.generation !== playbackId) ptsOffsets.clear();
   following = follow;
   if (follow) suspendCompression();
   else if (loading) prepareProcessing(loading);
@@ -551,166 +543,70 @@ const sourcePts = () =>
 const canMapClock = () =>
   !following ||
   (following.timeline?.mapping !== "unavailable" &&
-    engine !== "mpegts" &&
-    (!sourcePts() || engine === "hls-pending" || engine === "hls"));
+    !loading?.mpegts &&
+    (!sourcePts() || sourceTime() !== "unavailable"));
 const updateMapping = () =>
   setPictureMapping(playbackId && following ? { playbackId, unavailable: !canMapClock() } : null);
 // An HLS EVENT playlist starts at its first segment; hls.js would start it at the live edge.
 const begin = (command: NonNullable<typeof loading>) =>
   command.startPosition ?? (command.eventStart ? 0 : undefined);
-// Prefer the same HLS engine and live timeline even when a browser also advertises native HLS.
-const playlist = async (command: NonNullable<typeof loading>, nativeFallback = true) => {
-  const current = generation,
-    attempt = ++decoderGeneration;
-  engine = "hls-pending";
-  try {
-    const { default: Hls } = await import("hls.js");
-    if (command !== loading || current !== generation || attempt !== decoderGeneration) return;
-    if (!Hls.isSupported()) {
-      if (!nativeFallback) return sourceFailed();
-      if (!video.canPlayType("application/vnd.apple.mpegurl")) return unsupported();
-      engine = "native";
-      ptsOffsets.clear();
-      updateMapping();
-      video.src = command.source;
-      const at = begin(command);
-      if (at !== undefined) video.currentTime = at;
-      if (!command.paused && !following) void start(video);
-      send();
-      return;
-    }
-    engine = "hls";
-    updateMapping();
-    // A sliding live window is not a finite, zero-based movie timeline.
-    const decoder = (hls = new Hls({
-      startPosition: begin(command) ?? -1,
-      liveDurationInfinity: true,
-      // A "not smooth" decode guess bars every level above 30 fps for good (Twitch's 720p60 and 1080p60).
-      // Late fragments step the level down, and dropped frames cap it.
-      useMediaCapabilities: false,
-      capLevelOnFPSDrop: true,
-      enableCEA708Captions: !command.subtitles?.length,
-      ...(following ? { maxLiveSyncPlaybackRate: 1 } : {}),
-    }));
-    const active = () => current === generation && attempt === decoderGeneration && hls === decoder;
-    const codecs: string[] = [
-      Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
-      Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR,
-      Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
-    ];
-    hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (!active() || !data.fatal) return;
-      const status = data.response?.code ?? 0;
-      if (codecs.includes(data.details)) unsupported();
-      else if (status >= 400) fail(`The media server refused this stream (HTTP ${status}).`);
-      // A cross-origin refusal without CORS headers hides its status from the page.
-      else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) fail(unavailable);
-      else fail(`The stream failed (${data.details}).`);
-    });
-    hls.on(Hls.Events.INIT_PTS_FOUND, (_event, data) => {
-      if (active() && data.id === "main" && Number.isFinite(data.initPTS) && data.timescale > 0) {
-        const start = ptsOffsets.get(data.frag.cc)?.start ?? data.frag.start;
-        ptsOffsets.set(data.frag.cc, {
-          offset: data.initPTS / data.timescale,
-          start: Math.min(start, data.frag.start),
-        });
-        updateMapping();
-        send();
-      }
-    });
-    for (const event of [
-      Hls.Events.AUDIO_TRACKS_UPDATED,
-      Hls.Events.AUDIO_TRACK_SWITCHED,
-      Hls.Events.SUBTITLE_TRACKS_UPDATED,
-      Hls.Events.SUBTITLE_TRACK_SWITCH,
-    ])
-      hls.on(event, () => {
-        if (active()) send();
-      });
-    // Tracks follow the profile's language preferences.
-    const { audioLanguage = "" } = command.preferences ?? {};
-    // Tracks chosen on another Device come with the item (#644 ticket 9). hls.js lists a
-    // level's audio and subtitle tracks only once it starts loading that level.
-    hls.once(Hls.Events.LEVEL_LOADED, () => {
-      if (!active()) return;
-      const audioTrack =
-        command.audioTrack ??
-        decoder.audioTracks.findIndex((track) => matchesLanguage(track.lang, audioLanguage));
-      if (audioTrack >= 0 && audioTrack < decoder.audioTracks.length)
-        decoder.audioTrack = audioTrack;
-      if (command.subtitles?.length && decoder.subtitleTracks.length) {
-        const embedded = new Set(decoder.subtitleTracks.map((track) => subtitleSource(track.url)));
-        for (const element of video.querySelectorAll("track")) {
-          const source = element.dataset.src && subtitleSource(element.dataset.src);
-          if (source && embedded.has(source)) {
-            element.track.mode = "disabled";
-            element.remove();
-          }
-        }
-      }
-      selectSubtitle(preferredSubtitle(command));
-    });
-    // Start at the best rendition a master offers (Core caps it at the chosen quality) and step down
-    // when the link can't carry it, rather than at hls.js's guess for an unmeasured link.
-    hls.once(Hls.Events.MANIFEST_PARSED, (_event, data) => {
-      if (active() && data.levels.length > 1) decoder.startLevel = data.levels.length - 1;
-    });
-    hls.subtitleTrack = -1;
-    hls.loadSource(command.source);
-    hls.attachMedia(video);
-    if (!command.paused && !following) void start(video);
-  } catch (error) {
-    if (current === generation && attempt === decoderGeneration)
-      fail(
-        error instanceof Error ? error.message : "This stream could not start. Try another device.",
-      );
-  }
+// Couch relays its own HLS, so hls.js can read it and gives every browser the same live timeline; another
+// site's may refuse the page, and only the browser's own HLS plays without CORS. Each is the other's fallback.
+const open = (command: NonNullable<typeof loading>) => {
+  const current = generation;
+  const timestamps = mapsTimestamps(command);
+  const hosted = new URL(command.source, location.href).origin === location.origin;
+  const hls = timestamps || isPlaylist(command);
+  Effect.runFork(
+    engine.player
+      .load(
+        { url: command.source, protocol: command.mpegts ? "mpegts" : hls ? "hls" : "progressive" },
+        {
+          startPositionSeconds: begin(command),
+          preferNativeHls: !timestamps && !hosted,
+          // Core caps a master at the chosen quality: start there, and step down when the link can't carry it.
+          startQuality: "highest",
+          audioTrack: command.audioTrack ?? command.preferences?.audioLanguage,
+          subtitleTrack: preferredSubtitle(command),
+          subtitles: command.subtitles?.map(subtitleFile),
+          subtitleDelaySeconds: subtitleDelay,
+          // hls.js's own live and buffer limits: kit's are for radio.
+          hlsConfig: {
+            liveSyncDurationCount: 3,
+            liveMaxLatencyDurationCount: Infinity,
+            lowLatencyMode: true,
+            maxBufferLength: 30,
+            maxMaxBufferLength: 600,
+            enableCEA708Captions: !command.subtitles?.length,
+          },
+          mpegtsConfig: { enableStashBuffer: false, liveBufferLatencyChasing: !following },
+        },
+      )
+      .pipe(
+        Effect.match({
+          onFailure: (error) => {
+            if (generation === current && error.code !== "MEDIA_LOAD_SUPERSEDED")
+              sourceFailed(error);
+          },
+          onSuccess: () => {
+            if (generation === current && !command.paused && !following) void start(video);
+          },
+        }),
+      ),
+  );
 };
-const transportStream = async (command: NonNullable<typeof loading>) => {
-  const current = generation,
-    attempt = ++decoderGeneration;
-  engine = "mpegts";
-  try {
-    const { default: Mpegts } = await import("mpegts.js");
-    if (command !== loading || current !== generation || attempt !== decoderGeneration) return;
-    if (!Mpegts.getFeatureList().mseLivePlayback)
-      return fail("This browser can't play MPEG-TS channels.");
-    const decoder = (mpegts = Mpegts.createPlayer(
-      { type: "mpegts", isLive: true, url: command.source },
-      { enableStashBuffer: false, liveBufferLatencyChasing: !following },
-    ));
-    mpegts.on(Mpegts.Events.ERROR, (type: string, detail: string) => {
-      if (current !== generation || attempt !== decoderGeneration || mpegts !== decoder) return;
-      if (type === Mpegts.ErrorTypes.MEDIA_ERROR) unsupported();
-      else fail(`The channel failed (${detail}).`);
-    });
-    mpegts.attachMediaElement(video);
-    mpegts.load();
-    if (!command.paused && !following) void start(video);
-  } catch (error) {
-    if (current === generation && attempt === decoderGeneration)
-      fail(
-        error instanceof Error
-          ? error.message
-          : "This channel could not start. Try another device.",
-      );
-  }
-};
+const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
+  url: source,
+  label: title,
+  language,
+});
 const reset = () => {
   generation++;
-  decoderGeneration++;
-  // With hls.js attached, Chromium keeps drawing a cue whose track is removed while showing.
-  for (const track of Array.from(video.textTracks)) track.mode = "disabled";
   playbackId = null;
   loading = null;
   mediaStream = null;
   setFollow(null);
-  ptsOffsets.clear();
-  hls?.destroy();
-  hls = null;
-  mpegts?.destroy();
-  mpegts = null;
-  engine = "native";
+  engine.close();
   ready = false;
   stalled = false;
   audioStalled = false;
@@ -722,7 +618,6 @@ const reset = () => {
   setPictureMapping(null);
   setBlocked(false);
   if (processing) mediaEvents.abort();
-  for (const track of video.querySelectorAll("track")) track.remove();
   for (const element of [video, audio]) {
     element.pause();
     element.srcObject = null;
@@ -748,6 +643,7 @@ const reset = () => {
     mediaEvents = new AbortController();
     observeElements();
   }
+  engine = openEngine();
   apply();
 };
 
@@ -762,12 +658,13 @@ export function attachStream(
   loading = { ...command, output: command.output ?? command.liveOutput };
   mediaStream = stream;
   volume = (command.liveOutput?.volume ?? volume * 100) / 100;
-  video.defaultPlaybackRate = video.playbackRate = 1;
+  engine.player.setPlaybackRate(1);
   video.srcObject = stream;
-  for (const subtitle of command.subtitles ?? [])
-    addTrack(subtitle.source, subtitle.title, subtitle.language);
-  selectSubtitle(preferredSubtitle(command));
+  for (const subtitle of command.subtitles ?? []) engine.player.addSubtitle(subtitleFile(subtitle));
+  const wanted = preferredSubtitle(command);
+  selectSubtitle(typeof wanted === "string" ? findTrackByLanguage(subtitles(), wanted) : wanted);
   subtitleDelay = command.subtitleDelay ?? 0;
+  engine.player.setSubtitleDelay(subtitleDelay);
   apply();
   if (!command.paused) void start(video);
   send();
@@ -786,30 +683,11 @@ export function streamChanged(id: string, stream: MediaStream, error?: string) {
   send();
 }
 
-// Subtitle delay moves every cue, including those hls.js adds while it plays.
-const shifted = new WeakMap<TextTrackCue, number>();
-const shiftCues = () => {
-  for (const track of Array.from(video.textTracks))
-    for (const cue of Array.from(track.cues ?? [])) {
-      const offset = subtitleDelay - (shifted.get(cue) ?? 0);
-      if (!offset) continue;
-      cue.startTime += offset;
-      cue.endTime += offset;
-      shifted.set(cue, subtitleDelay);
-    }
-};
-const selectSubtitle = (index: number) => {
-  const embedded = hls?.subtitleTracks.length ?? 0;
-  if (hls) hls.subtitleTrack = index < embedded ? index : -1;
-  // Chromium's automatic selection would still show a track whose mode never changed, so each one changes.
-  external().forEach((track, position) => {
-    track.mode = "hidden";
-    track.mode = embedded + position === index ? "showing" : "disabled";
-  });
-  // A file loads once it's chosen: a source can list many, and YouTube refuses a burst of them (429).
-  for (const element of video.querySelectorAll("track"))
-    if (element.track.mode === "showing" && !element.src) element.src = element.dataset.src!;
-};
+const subtitles = () =>
+  engine.player.getSnapshot().tracks.filter((track) => track.kind === "subtitle");
+// Core sends -1 to turn subtitles off.
+const selectSubtitle = (index = -1) =>
+  engine.player.selectTrack("subtitle", index < 0 ? undefined : index);
 
 export function play(command: PlaybackCommand) {
   if ("playbackId" in command && command.type !== "load" && command.playbackId !== playbackId)
@@ -834,16 +712,11 @@ export function play(command: PlaybackCommand) {
         ...(command.follow || command.output?.sound === false ? { audioSource: undefined } : {}),
       };
       loading = command;
+      subtitleDelay = command.subtitleDelay ?? 0;
+      audioDelay = command.preferences?.audioDelay ?? 0;
+      engine.player.setPlaybackRate(command.preferences?.speed ?? 1);
       if (command.follow) setFollow(command.follow);
       apply();
-      // hls.js attaches once it has loaded; the subtitles, delays and speed below apply to it too.
-      const useHls =
-        !command.mpegts &&
-        (mapsTimestamps(command) ||
-          (isPlaylist(command) &&
-            new URL(command.source, location.href).origin === location.origin));
-      if (useHls) void playlist(command);
-      if (command.mpegts) void transportStream(command);
       for (const [element, source] of [
         [video, command.source],
         [audio, command.audioSource],
@@ -855,21 +728,12 @@ export function play(command: PlaybackCommand) {
           (window.couchApp && new URL(source).hostname.endsWith(".googlevideo.com"))
             ? "anonymous"
             : null;
-        if (element !== video || (!useHls && !command.mpegts)) element.src = source;
+        if (element === audio) element.src = source;
       }
       if (!command.follow && !command.liveSourceId) prepareProcessing(command);
       apply();
-      for (const subtitle of command.subtitles ?? [])
-        addTrack(subtitle.source, subtitle.title, subtitle.language);
-      selectSubtitle(preferredSubtitle(command));
-      subtitleDelay = command.subtitleDelay ?? 0;
-      const at = begin(command);
-      if (at !== undefined) video.currentTime = at;
-      // Attaching hls.js or mpegts.js resets the rate to the default one, so set both.
-      video.defaultPlaybackRate = video.playbackRate = command.preferences?.speed ?? 1;
-      audioDelay = command.preferences?.audioDelay ?? 0;
       updateMapping();
-      if (!useHls && !command.mpegts && !command.paused && !following) void start(video);
+      open(command);
       break;
     case "follow":
       if (loading && command.compressor) loading.compressor = command.compressor;
@@ -886,16 +750,13 @@ export function play(command: PlaybackCommand) {
       // A live clock needs hls.js's timestamps; a picture playing natively switches to it.
       if (
         loading &&
-        !hls &&
-        !mpegts &&
+        sourceTime() === "unavailable" &&
         mapsTimestamps({ ...loading, follow: command.follow ?? undefined })
       ) {
-        for (const element of [video, audio]) {
-          element.removeAttribute("src");
-          element.load();
-        }
+        audio.removeAttribute("src");
+        audio.load();
         ready = false;
-        void playlist(loading);
+        open({ ...loading, follow: command.follow ?? undefined });
       }
       updateMapping();
       break;
@@ -914,7 +775,8 @@ export function play(command: PlaybackCommand) {
       }
       break;
     case "addSubtitle":
-      addTrack(command.source, command.title, command.language, true);
+      engine.player.addSubtitle(subtitleFile(command));
+      selectSubtitle(subtitles().length - 1);
       break;
     case "pause":
       // A paused live stream resumes where it is now, not where it was paused: it loads again at its live edge. A
@@ -939,20 +801,19 @@ export function play(command: PlaybackCommand) {
       break;
     case "seek":
       if (!mediaStream) {
-        video.currentTime = command.position;
+        engine.player.seek(command.position);
         if (split()) audio.currentTime = Math.max(0, command.position - audioDelay);
       }
       break;
     case "speed":
-      if (!mediaStream) video.defaultPlaybackRate = video.playbackRate = command.speed;
+      if (!mediaStream) engine.player.setPlaybackRate(command.speed);
       break;
     case "volume":
       volume = command.volume / 100;
       apply();
       break;
     case "track":
-      if (command.kind === "audio" && hls?.audioTracks[command.index])
-        hls.audioTrack = command.index;
+      if (command.kind === "audio") engine.player.selectTrack("audio", command.index);
       if (command.kind === "subtitle") selectSubtitle(command.index);
       // A live stream that loads again at its live edge (pause) keeps the tracks chosen here.
       if (loading)
@@ -967,21 +828,13 @@ export function play(command: PlaybackCommand) {
     case "subtitleDelay":
       subtitleDelay = command.delay;
       if (loading) loading.subtitleDelay = command.delay;
-      shiftCues();
+      engine.player.setSubtitleDelay(command.delay);
       break;
     case "stop":
       reset();
       break;
   }
   send(command.type === "seek");
-}
-
-function addTrack(source: string, label: string, language = "", show = false) {
-  const track = document.createElement("track");
-  Object.assign(track, { kind: "subtitles", label, srclang: language });
-  track.dataset.src = source;
-  video.append(track);
-  if (show) selectSubtitle((hls?.subtitleTracks.length ?? 0) + external().length - 1);
 }
 
 // Reports go to Core while connected. Core listens only to the tab it chose to play.

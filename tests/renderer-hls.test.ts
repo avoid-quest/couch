@@ -89,6 +89,9 @@ const check = (source: string, realPictureClock = false) => {
       set src(value) { this.attributes.set("src", value); }
       get src() { return this.attributes.get("src") ?? ""; }
       hasAttribute(name) { return this.attributes.has(name); }
+      getAttribute(name) { return this.attributes.get(name) ?? null; }
+      get ownerDocument() { return document; }
+      get [Symbol.toStringTag]() { return this.tagName === "video" ? "HTMLVideoElement" : "HTMLElement"; }
       removeAttribute(name) { this.attributes.delete(name); }
       load() {}
       play() { this.paused = false; return Promise.resolve(); }
@@ -128,7 +131,7 @@ const check = (source: string, realPictureClock = false) => {
     }
     mock.module("hls.js", () => ({ default: Hls }));
     mock.module("mpegts.js", () => ({ default: {
-      getFeatureList: () => ({ mseLivePlayback: true }), Events: { ERROR: "error" }, ErrorTypes: { MEDIA_ERROR: "media" },
+      isSupported: () => true, getFeatureList: () => ({ mseLivePlayback: true }), Events: { ERROR: "error" }, ErrorTypes: { MEDIA_ERROR: "media" },
       createPlayer(input, config) {
         const player = { input, config, on(_event, callback) { this.error = callback; }, attachMediaElement(element) { this.media = element; }, load() {}, destroy() { this.destroyed = true; } };
         transports.push(player); return player;
