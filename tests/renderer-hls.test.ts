@@ -89,6 +89,7 @@ const check = (source: string, realPictureClock = false) => {
       set src(value) { this.attributes.set("src", value); }
       get src() { return this.attributes.get("src") ?? ""; }
       hasAttribute(name) { return this.attributes.has(name); }
+      appendChild(child) { this.append(child); return child; }
       getAttribute(name) { return this.attributes.get(name) ?? null; }
       get ownerDocument() { return document; }
       get [Symbol.toStringTag]() { return this.tagName === "video" ? "HTMLVideoElement" : "HTMLElement"; }
