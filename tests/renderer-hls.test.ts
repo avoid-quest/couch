@@ -31,7 +31,7 @@ const check = (source: string, realPictureClock = false) => {
     } else mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (_video, read) => { pictureRead = read; return () => { pictureRead = undefined; }; } }));
     const contexts = [], graphs = [], gains = [];
     mock.module("@avoid.quest/media/effects", () => ({ createCompressor: () => {
-      const graph = { input: {}, output: { connect(target) { this.target = target; } }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
+      const graph = { input: {}, output: { targets: new Set(), connect(target) { this.targets.add(target); } }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
       graphs.push(graph); return graph;
     } }));
     globalThis.AudioContext = class {
@@ -39,7 +39,8 @@ const check = (source: string, realPictureClock = false) => {
       constructor() { contexts.push(this); }
       createMediaElementSource(element) { return this.source = { element, connect() {}, disconnect() { this.disconnected = true; } }; }
       createGain() {
-        const node = { context: this, gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect(target) { node.target = target; }, disconnect() { node.target = undefined; } };
+        const targets = new Set();
+        const node = { context: this, targets, gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect(target) { targets.add(target); }, disconnect(target) { if (target) targets.delete(target); else targets.clear(); } };
         gains.push(node); return node;
       }
       createConstantSource() { return { offset: { value: 1 }, connect() {}, disconnect() {}, start() {}, stop() {} }; }
@@ -374,11 +375,10 @@ test("replacing compressed split audio disposes its graph and restores native me
   play({ type: "volume", playbackId: "playback", volume: 40 });
   // Volume sits after the compressor and FX: element → compressor → FX insert → volume → speakers.
   assert.equal(graphs[0].level, undefined, "the compressor's output stays at unity");
-  const level = gains.find(({ target }) => target === contexts[0].destination);
-  let node = graphs[0].output;
-  while (node && node !== level) node = node.target;
-  assert.equal(node, level, "the compressor's sound reaches the volume through the FX insert");
-  assert.notEqual(graphs[0].output.target, level);
+  const level = gains.find(({ targets }) => targets.has(contexts[0].destination));
+  const reaches = (node) => node === level || [...node.targets ?? []].some(reaches);
+  assert.ok(reaches(graphs[0].output), "the compressor's sound reaches the volume through the FX insert");
+  assert.ok(!graphs[0].output.targets.has(level));
   assert.equal(level.gain.value, .4);
   play({ type: "volume", playbackId: "playback", volume: 0 });
   assert.equal(level.gain.value, 0, "muting silences what FX plays too");
