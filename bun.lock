@@ -6,7 +6,7 @@
       "name": "couch",
       "devDependencies": {
         "@avoid.quest/config": "0.1.0-beta.4",
-        "@avoid.quest/media": "0.1.0-beta.3",
+        "@avoid.quest/media": "0.1.0-beta.5",
         "@avoid.quest/sources": "0.1.1-beta.28",
         "@avoid.quest/ui": "0.1.1-beta.16",
         "@dnd-kit/core": "^6.3.1",
@@ -132,7 +132,7 @@
 
     "@avoid.quest/config": ["@avoid.quest/config@0.1.0-beta.4", "", { "dependencies": { "@oxlint/plugins": "^1.97.0", "@shadcn/lint": "^0.2.5", "ultracite": "^8.3.2" }, "peerDependencies": { "@effect/tsgo": ">=0.70.0", "oxfmt": ">=0.80.0", "oxlint": ">=1.94.0", "tsrs": ">=7.1.0-beta.tsrs2", "typescript": ">=7.0.0" }, "optionalPeers": ["@effect/tsgo", "oxfmt", "tsrs", "typescript"] }, "sha512-BKrVXbQJWNzCi5QqA4UtwoZspcoRdQpOvw9cPYR7nylVN3McOmU9jxhL0ecW5AN5cOK+lefuu+Fr6y0G+SIPZQ=="],
 
-    "@avoid.quest/media": ["@avoid.quest/media@0.1.0-beta.3", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "@opendaw/lib-dom": "^0.0.91", "@opendaw/lib-std": "^0.0.86", "@opendaw/studio-adapters": "^0.3.5", "@opendaw/studio-boxes": "^0.0.111", "@opendaw/studio-core": "^0.2.7", "@opendaw/studio-core-wasm": "^0.0.18", "effect": "^4.2.0", "hls.js": "^1.7.0", "mpegts.js": "^1.8.0" }, "optionalPeers": ["@opendaw/lib-dom", "@opendaw/lib-std", "@opendaw/studio-adapters", "@opendaw/studio-boxes", "@opendaw/studio-core", "@opendaw/studio-core-wasm", "hls.js", "mpegts.js"] }, "sha512-uX4fp5dplvyLYb2IB9yD7jNlx4R4aeCB+s/0jpdKkXR5V3dV31skfN+5/RhvQoZhMFSD6jml/SDi8fWMVWmZTg=="],
+    "@avoid.quest/media": ["@avoid.quest/media@0.1.0-beta.5", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "@opendaw/lib-dom": "^0.0.91", "@opendaw/lib-std": "^0.0.86", "@opendaw/studio-adapters": "^0.3.5", "@opendaw/studio-boxes": "^0.0.111", "@opendaw/studio-core": "^0.2.7", "@opendaw/studio-core-wasm": "^0.0.18", "effect": "^4.2.0", "hls.js": "^1.7.0", "mpegts.js": "^1.8.0" }, "optionalPeers": ["@opendaw/lib-dom", "@opendaw/lib-std", "@opendaw/studio-adapters", "@opendaw/studio-boxes", "@opendaw/studio-core", "@opendaw/studio-core-wasm", "hls.js", "mpegts.js"] }, "sha512-C6oHQwEOAhOYhP4RA8o0VqxgBxV0MnAtBA+mW19fLzufZpENrztU4kmW+/dKamLjWXYvpJl2WRaD1pfk7CXasw=="],
 
     "@avoid.quest/sources": ["@avoid.quest/sources@0.1.1-beta.28", "", { "dependencies": { "fast-xml-parser": "^5.12.1", "feedsmith": "^3.1.0", "htmlparser2": "^12.0.0" }, "peerDependencies": { "effect": "^4.2.0", "undici": "^8.14.0", "youtubei.js": "^18.3.0" }, "optionalPeers": ["undici", "youtubei.js"] }, "sha512-JoZecDvPukKZHkCkxKIscov6aeHKbPqoQZQxa6SXj1M+8fQdW6CY/AADbdiCAUiJ5xriUjVIl8/E+mTA3md1kw=="],
 
