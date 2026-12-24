@@ -399,6 +399,25 @@ test("replacing compressed split audio disposes its graph and restores native me
   assert.equal(reports.at(-1).playbackId, "replacement");
 `));
 
+test("a live MP3 station is fed to a browser that would read a minute of it first, and a song isn't", () =>
+  check(`
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Chrome/161", userAgentData: {} }, configurable: true });
+  // Kit's probe: only a browser that has read a whole file knows that it is 2.1 seconds long.
+  globalThis.Audio = class extends EventTarget {
+    duration = 2.1;
+    set src(_) { queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata"))); }
+    removeAttribute() {}
+  };
+  globalThis.MediaSource = class extends EventTarget {};
+  URL.createObjectURL = object => object instanceof MediaSource ? "blob:fed" : "blob:probe";
+  load({ source: "https://radio.example/live.mp3", radio: true });
+  await flush();
+  assert.equal(video.src, "blob:fed");
+  load({ source: "https://couch.example/song.mp3" });
+  await flush();
+  assert.equal(video.src, "https://couch.example/song.mp3");
+`));
+
 test("Safari keeps a compressed HLS stream on native output, where Web Audio would play it silent", () =>
   check(`
   Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Macintosh AppleWebKit/605.1.15 Version/18.4 Safari/605.1.15" }, configurable: true });

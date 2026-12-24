@@ -573,6 +573,8 @@ const open = (command: NonNullable<typeof loading>) => {
     {
       url: command.source,
       protocol: command.mpegts ? "mpegts" : timestamps || command.hls ? "hls" : undefined,
+      // Kit starts a live MP3 at once where Chromium would read a minute of it first.
+      live: command.radio,
     },
     {
       startPositionSeconds: begin(command),
