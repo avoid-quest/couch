@@ -81,6 +81,7 @@ jobs:
         env:
           SENTRY_ORG: avoidquest
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_CLI_NO_TELEMETRY: "1"
           COUCH_SENTRY_DESKTOP_DSN: ${{ vars.COUCH_SENTRY_DESKTOP_DSN }}
           COUCH_SENTRY_CORE_DSN: ${{ vars.COUCH_SENTRY_CORE_DSN }}
           COUCH_SENTRY_CLIENT_DSN: ${{ vars.COUCH_SENTRY_CLIENT_DSN }}
