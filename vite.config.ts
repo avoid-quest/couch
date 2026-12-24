@@ -71,7 +71,7 @@ export default defineConfig(({ command }) => ({
       }),
     tailwindcss(),
     // Before openDAW's assets, which its plugin answers ahead of Vite's own headers: the page and the worklets and
-    // workers it starts all need cross-origin isolation for openDAW's shared memory.
+    // workers it starts all need the same ones to share memory.
     devIsolation,
     // Serves and emits openDAW's worklets and WASM at /opendaw, where FX's runtime loads them.
     openDawAssetsPlugin(),
@@ -129,10 +129,11 @@ export default defineConfig(({ command }) => ({
           "assets/@opendaw/**",
           "assets/vendor-opendaw-studio-*",
           "assets/vendor-audio-*",
-          // kit's runtime that starts openDAW, and anything else named for it.
+          // kit's runtime that starts openDAW, its pitch shifter, and anything else named for openDAW.
           "assets/runtime-*",
           "assets/opendaw-*",
           "assets/*opendaw*",
+          "assets/pitch-shifter-*",
           "client/**",
         ],
       },

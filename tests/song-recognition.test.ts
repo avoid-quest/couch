@@ -34,7 +34,7 @@ test("one request sends a fingerprint, duration and empty location, returning on
   const track = await recognizeSong(sample, signal(), async (url, options) => {
     calls++;
     expect(url).toStartWith("https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/");
-    expect(options.redirect).toBe("error");
+    expect(options.redirect).toBe("manual");
     const body = JSON.parse(String(options.body));
     expect(Object.keys(body).sort()).toEqual([
       "context",

@@ -441,7 +441,7 @@ export const cantCompressHere = (playback: string) =>
     live: live() || !!loading.mpegts,
     protocol: isPlaylist(loading) ? "hls" : undefined,
   });
-/** This Device plays the item, but its page isn't isolated enough for openDAW. */
+/** This Device plays the item, but openDAW can't run in its browser, or on an address with plain http. */
 export const cantRunFxHere = (playback: string) =>
   playback === playbackId && !!loading && !isOpenDawSupported();
 // Until metadata arrives a pasted stream may turn out live (duration Infinity), which WebKit can't compress.
