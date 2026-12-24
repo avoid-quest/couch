@@ -394,11 +394,16 @@ const outputLevel = () => (blocked || following ? 0 : volume);
 const resumeCompression = () => {
   const current = processing;
   if (!current || following || current.context.state === "running") return;
+  const tapped = blocked;
   void current.context.resume().then(
     () => {
       if (processing !== current) return;
       setBlocked(false);
       apply();
+      // Until the tap WebKit piles up sound, which would play that far behind the picture. Only a jump to
+      // another place empties it.
+      if (tapped && playbackId && Number.isFinite(video.duration))
+        play({ type: "seek", playbackId, position: Math.max(0, video.currentTime - 0.1) });
       follow();
     },
     () => {

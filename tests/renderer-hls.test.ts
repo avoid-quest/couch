@@ -418,6 +418,25 @@ test("a live MP3 station is fed to a browser that would read a minute of it firs
   assert.equal(video.src, "https://couch.example/song.mp3");
 `));
 
+test("compressed sound that waited for a tap jumps back to the picture", () =>
+  check(`
+  const { hear, onBlocked } = await import("./src/client/session/renderer.ts");
+  let tap = () => {}, asks = false;
+  AudioContext.prototype.resume = function () { return new Promise(resolve => { const earlier = tap; tap = () => { earlier(); this.state = "running"; resolve(); }; }); };
+  onBlocked(value => { asks = value; });
+  load({ source: "https://couch.example/movie.mp4", compressor: { enabled: true, threshold: -24, ratio: 4, attack: 10, release: 250, knee: 9, gain: 0 } });
+  video.duration = 60;
+  video.dispatchEvent(new Event("canplay"));
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.equal(asks, true);
+  video.currentTime = 20;
+  hear();
+  tap();
+  await flush();
+  assert.equal(asks, false);
+  assert.equal(video.currentTime, 19.9);
+`));
+
 test("Safari keeps a compressed HLS stream on native output, where Web Audio would play it silent", () =>
   check(`
   Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Macintosh AppleWebKit/605.1.15 Version/18.4 Safari/605.1.15" }, configurable: true });
