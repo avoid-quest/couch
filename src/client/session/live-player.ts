@@ -2,6 +2,7 @@ import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
 import { median, type LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
+import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 
 // Couch's player for Live listeners. Its feed (live-feed.ts), in its own Worker, keeps the SDK's
@@ -86,6 +87,8 @@ export class LivePlayer {
     reject: (reason: Error) => void;
   }[] = [];
   private context: AudioContext | undefined;
+  // Tells Safari that this page no longer plays.
+  private release: (() => void) | undefined;
   private gain: GainNode | undefined;
   private node: AudioWorkletNode | undefined;
   private ready: Promise<void> | undefined;
@@ -168,6 +171,7 @@ export class LivePlayer {
     this.send({ type: "destroy" });
     this.node?.disconnect();
     void this.context?.close().catch(() => {});
+    this.release?.();
     this.context = this.gain = this.node = undefined;
   }
 
@@ -254,17 +258,17 @@ export class LivePlayer {
     // Browsers offer AudioWorklet only to secure pages: Couch's HTTPS address, or this computer's own.
     if (typeof AudioWorkletNode === "undefined")
       throw new Error("Live sound needs Couch's https:// address on this device.");
-    const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = "playback";
     const context = new AudioContext({
       sampleRate: this.feed?.sampleRate ?? 48_000,
     });
     this.context = context;
+    const release = (this.release = holdAudioSession("playback"));
     this.ready = this.attach(context).catch((error) => {
       // A worklet caches a failed module fetch. A tap needs a fresh context to fetch it again.
       if (this.context === context) {
         this.context = this.gain = this.node = undefined;
         void context.close().catch(() => {});
+        release();
       }
       throw error;
     });
