@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CircleAlert, CircleArrowUp } from "lucide-react";
+import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,7 @@ export function UpdateCue() {
         ) : ready ? (
           <CircleArrowUp aria-hidden="true" />
         ) : failed ? (
-          <CircleAlert aria-hidden="true" />
+          <CircleExclamationPoint aria-hidden="true" />
         ) : (
           <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
         )}
