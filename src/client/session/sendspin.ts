@@ -72,6 +72,15 @@ const useOutputTimestamps = (use: boolean) => {
   const descriptor = use ? outputTimestamp : { ...outputTimestamp, value: undefined };
   Object.defineProperty(AndroidAudioContext.prototype, "getOutputTimestamp", descriptor);
 };
+// Asked how late its sound is while it plays, Firefox before 164 on Linux and Mac can freeze for good, with
+// every other tab that plays sound (https://bugzilla.mozilla.org/show_bug.cgi?id=2087988). It answers what the
+// SDK assumes of a browser that doesn't say, 40 ms. Without getOutputTimestamp() the SDK estimates its clock.
+const firefox = /(?:Linux|Macintosh).*Firefox\/(\d+)/.exec(globalThis.navigator?.userAgent ?? "");
+if (typeof AudioContext !== "undefined" && firefox && Number(firefox[1]) < 164)
+  Object.defineProperties(AudioContext.prototype, {
+    outputLatency: { configurable: true, value: 0.04 },
+    getOutputTimestamp: { configurable: true, value: undefined },
+  });
 // On Android, relaxed sound also asks for a "playback" context, which the SDK's player can't ask for
 // itself: Chrome then renders it in longer buffers than the default's low-latency ones, so a busy phone
 // has more time before it misses one. Each miss is a gap, and the time it costs makes the player correct.
