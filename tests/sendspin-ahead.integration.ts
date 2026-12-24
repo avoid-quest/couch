@@ -1,7 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,15 +28,21 @@ async function until(predicate: () => boolean, message: string, timeout = 5_000)
 }
 
 // Core and a WAV server for one test: receivers connect as Sendspin players with the codec they ask for.
-async function fixture(t: TestContext) {
+// opusLate: FFmpeg's Opus reaches Core 300 ms after its PCM.
+async function fixture(t: TestContext, { opusLate = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "couch-sendspin-ahead-"));
+  const late = join(directory, "ffmpeg-opus-late");
+  // It becomes FFmpeg, so stopping it leaves nothing running.
+  writeFileSync(late, `#!/bin/bash\nexec "${ffmpeg}" "$@" > >(exec 3>&-; sleep 0.3; exec cat)\n`, {
+    mode: 0o755,
+  });
   const clients: SendspinClient[] = [];
   const keys = [Identity.generate(), Identity.generate()];
   const core = createSendspin({
     name: "Ahead fixture",
     admit: (id) => keys.some((key) => key.peerId === id),
     changed: () => {},
-    ffmpeg: async () => ffmpeg,
+    ffmpeg: async () => (opusLate ? late : ffmpeg),
   });
   const group = core.group("ahead", () => {});
   const server = createServer((_request, response) => {
@@ -504,6 +510,28 @@ test(
         60_000,
         "the Opus speaker's sound must run on, never restart",
       );
+  },
+);
+
+// Opus starts a few ms before PCM (its pre-skip), and either can reach Core first.
+test(
+  "an Opus speaker gets the first sound when PCM is ready before it",
+  { timeout: 20_000, skip },
+  async (t) => {
+    const { group, source, receiver } = await fixture(t, { opusLate: true });
+    const opus = await receiver(0, AudioCodec.OPUS, 2_000_000, 60_000);
+    const pcm = await receiver(1, AudioCodec.PCM, 512 * 1024, 100_000);
+    group.members([
+      { deviceId: opus.id, level: 100 },
+      { deviceId: pcm.id, level: 100 },
+    ]);
+    group.send({ type: "load", playbackId: "first", source });
+    await until(
+      () => !!opus.frames.length && !!pcm.frames.length,
+      "The speakers were not sent sound",
+    );
+    const lateBy = (opus.frames[0]!.timestamp - pcm.frames[0]!.timestamp) / 1000;
+    assert.ok(lateBy <= 0, `Opus starts ${lateBy} ms into the sound`);
   },
 );
 
