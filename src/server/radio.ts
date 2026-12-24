@@ -1,11 +1,13 @@
 import {
   isSourceError,
+  Session,
   SourceRequestConfig,
   type SourceError,
   type SourceServices,
 } from "@avoid.quest/sources";
 import { Radio } from "@avoid.quest/sources/radio";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { runtime } from "./runtime";
@@ -24,9 +26,12 @@ import {
 } from "../shared/radio";
 import { createRadioGuides } from "./radio-guides";
 import { guideUrl } from "./iptv-feeds";
-import { createRadioMetadata } from "./radio-metadata";
+import { createRadioMetadata, type RadioShows } from "./radio-metadata";
 import { radioHttpUrl as httpUrl, radioId, readRadioSource } from "./radio-playlists";
 import { StatusError } from "./messages";
+
+/** How long a list waits for the shows of all its stations. */
+const SLOW_STATION_MS = 1_000;
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -224,10 +229,18 @@ export function createRadio({
     { promise: Promise<RadioPlaylist>; controller: AbortController }
   >();
   const shutdown = new AbortController();
-  const liveMetadata = createRadioMetadata({
-    read: (id, signal) => kit(Radio.getLiveStatus(id, { includeProgrammes: true }), 10_000, signal),
-    signal: shutdown.signal,
-  });
+  // Kit keeps each station's answer until its show can change, in this catalog's own Session.
+  const session = runtime.runSync(Session.make);
+  const liveMetadata = createRadioMetadata((id) =>
+    kit(
+      Radio.getLiveStatus(id, { includeProgrammes: true }).pipe(
+        Effect.updateService(SourceRequestConfig, ({ cacheTtlMs: _own, ...config }) => config),
+        Effect.provideService(Session.Session, session),
+      ),
+      10_000,
+      AbortSignal.any([shutdown.signal, AbortSignal.timeout(10_000)]),
+    ),
+  );
   const guides = createRadioGuides({ fetch: request, signal: shutdown.signal });
   let avoidRetryAt = 0;
   let closed = false;
@@ -349,11 +362,10 @@ export function createRadio({
 
   async function stationGuide(
     current: RadioStation,
-    callerSignal?: AbortSignal,
   ): Promise<{ guide: RadioGuide; retryAt: number }> {
     const source = current.sourceId ? getPlaylist(current.sourceId) : null;
     if (source?.id === avoidRadioPlaylistId && current.tvgId) {
-      const live = await liveMetadata.get(current.tvgId, current.url, callerSignal);
+      const live = await liveMetadata.get(current.tvgId);
       return {
         guide: { programmes: live.programmes, live: live.programme },
         retryAt: live.retryAt,
@@ -384,20 +396,28 @@ export function createRadio({
           const source = sources[index++]!;
           const stations = sourceStations(source.id);
           if (source.id === avoidRadioPlaylistId) {
-            for (
-              let offset = 0;
-              offset < Math.min(stations.length, 50) && !signal.aborted;
-              offset += 3
-            ) {
-              await Promise.all(
-                stations.slice(offset, Math.min(offset + 3, 50)).map(async (current) => {
-                  if (!current.tvgId) return;
-                  const live = await liveMetadata.get(current.tvgId, current.url, signal);
-                  if ((live.programme || live.programmes.length) && !closed && !signal.aborted)
-                    result[current.id] = { programmes: live.programmes, live: live.programme };
-                }),
-              );
-            }
+            let answered = false;
+            const add = (current: RadioStation, { programme, programmes }: RadioShows) => {
+              if (!programme && !programmes.length) return false;
+              if (!answered) result[current.id] = { programmes, live: programme };
+              return answered;
+            };
+            const waiting = new Set(stations);
+            const reads = Promise.all(
+              stations.map(async (current) => {
+                const live = current.tvgId ? await liveMetadata.get(current.tvgId) : null;
+                waiting.delete(current);
+                return live !== null && add(current, live);
+              }),
+            );
+            // A slow station holds up nobody: what is known of it now, and its new show with a change of the catalog.
+            await Promise.race([reads, sleep(SLOW_STATION_MS)]);
+            for (const current of waiting)
+              if (current.tvgId) add(current, liveMetadata.known(current.tvgId));
+            answered = true;
+            void reads.then((late) => {
+              if (!closed && late.includes(true)) onChange();
+            });
             continue;
           }
           const schedule = await guides.get(source, stations);
@@ -420,7 +440,7 @@ export function createRadio({
         if (!row) return { programme: null, retryAt: Date.now() + 60_000 };
         const current = station(JSON.parse(row.station));
         if (current.url !== streamUrl) return { programme: null, retryAt: Date.now() + 60_000 };
-        const { guide, retryAt } = await stationGuide(current, signal);
+        const { guide, retryAt } = await stationGuide(current);
         if (closed || signal?.aborted) return { programme: null, retryAt: Date.now() + 60_000 };
         const latest = listed(id);
         if (!latest || station(JSON.parse(latest.station)).url !== streamUrl)
