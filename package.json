@@ -76,9 +76,9 @@
     "cmdk": "^1.1.1",
     "cn": "^0.5.0",
     "effect": "^4.2.1",
-    "electron": "^45.1.0",
-    "electron-builder": "^26.18.0",
-    "electron-updater": "^6.8.11",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.1",
+    "electron-updater": "^6.8.12",
     "fflate": "^0.8.3",
     "hls.js": "^1.7.4",
     "htmlparser2": "^12.0.0",
@@ -206,7 +206,7 @@
   "desktopName": "couch.desktop",
   "identifier": "quest.avoid.couch",
   "patchedDependencies": {
-    "electron-updater@6.8.11": "patches/electron-updater@6.8.11.patch"
+    "electron-updater@6.8.12": "patches/electron-updater@6.8.12.patch"
   },
   "productName": "Couch"
 }
