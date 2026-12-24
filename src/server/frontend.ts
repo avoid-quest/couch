@@ -24,6 +24,8 @@ export const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
+// Vite names these files after their content, and kit's plugin openDAW's folder: a browser may keep them.
+const hashed = /^\/(?:assets\/[\w.-]+-[\w-]{8}\.\w+|opendaw\/[\da-f]{16}\/.+)$/;
 
 // Serves Vite's dist, which sits beside the Core bundle (build/core.mjs).
 // Page routes get index.html; without a build, they get a plain placeholder.
@@ -48,7 +50,7 @@ export function createFrontend(root = fileURLToPath(new URL("../dist", import.me
     return new Response(await readFile(file), {
       headers: {
         "Content-Type": types[extname(file)] ?? "application/octet-stream",
-        "Cache-Control": "no-cache",
+        "Cache-Control": hashed.test(path) ? "public, max-age=31536000, immutable" : "no-cache",
         ...isolationHeaders,
         ...(path === "/sw.js" ? { "Service-Worker-Allowed": "/" } : {}),
       },

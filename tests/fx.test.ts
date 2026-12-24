@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createDefaultEffectConfig, getEffectMidiParamDefs } from "@avoid.quest/media/opendaw";
 import { createFxSaves, type FxSave } from "../src/client/components/fx-saves";
 import { createFrontend } from "../src/server/frontend";
@@ -135,6 +135,26 @@ test("Core serves its pages cross-origin isolated and openDAW's engine as WebAss
       expect(response?.headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
       expect(response?.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
     }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Core lets a browser keep only files that are named after their content", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "couch-frontend-cache-"));
+  const kept = ["/assets/index-Bq3GnX_T.js", "/opendaw/3f9c0b7a12de4856/wasm/engine.wasm"];
+  const asked = ["/index.html", "/", "/sw.js", "/assets/plain.wasm", "/opendaw/wasm/engine.wasm"];
+  try {
+    for (const path of [...kept, ...asked.filter((path) => path !== "/")]) {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), "");
+    }
+    const frontend = createFrontend(directory);
+    for (const path of [...kept, ...asked])
+      expect([path, (await frontend(path))?.headers.get("Cache-Control")]).toEqual([
+        path,
+        kept.includes(path) ? "public, max-age=31536000, immutable" : "no-cache",
+      ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
