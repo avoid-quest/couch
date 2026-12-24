@@ -22,6 +22,7 @@ import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
 import { createScheduledCapture, type Ffmpeg } from "./scheduled-capture";
 import { createLiveLead } from "./live-lead";
+import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { compressorFilter } from "../shared/compressor";
 import { liveTitle, type LiveSource } from "../shared/live-input";
@@ -312,6 +313,7 @@ export function createScheduledAudio(options: {
     observe: (state: PlayerState) => void,
     logError?: (source: string | undefined, error: string) => void,
   ) {
+    const groupId = sendspinGroup(id);
     let members: Member[] = [];
     let screens: string[] = [];
     // Couch caps startup hints at the same five seconds as its other timing
@@ -406,7 +408,7 @@ export function createScheduledAudio(options: {
       const session = sessions.get(clientId);
       session?.sendGroupUpdate(
         run?.base !== undefined ? PlaybackStateType.PLAYING : PlaybackStateType.STOPPED,
-        id,
+        groupId,
         options.name,
       );
       session?.sendMetadata(metadata());
@@ -457,7 +459,7 @@ export function createScheduledAudio(options: {
       clearReceiverError(clientId);
       if (run.cursors.has(session)) return;
       session.sendStreamStart(wireFormat(wire));
-      session.sendGroupUpdate(PlaybackStateType.PLAYING, id, options.name);
+      session.sendGroupUpdate(PlaybackStateType.PLAYING, groupId, options.name);
       session.sendMetadata(metadata());
       // Live already has a common capture-derived lead. Adding a receiver-local
       // deadline would discard different prefixes after capture's encoding delay.
@@ -486,7 +488,7 @@ export function createScheduledAudio(options: {
       each((session) => {
         if (how === "end") {
           session.sendStreamEnd();
-          session.sendGroupUpdate(PlaybackStateType.STOPPED, id, options.name);
+          session.sendGroupUpdate(PlaybackStateType.STOPPED, groupId, options.name);
         } else if (how === "pause") session.endPlaybackStreams();
         else session.sendStreamClear();
       });
@@ -1157,7 +1159,7 @@ export function createScheduledAudio(options: {
               if (session.getClientId() === member.deviceId) {
                 run!.cursors.delete(session);
                 session.sendStreamEnd();
-                session.sendGroupUpdate(PlaybackStateType.STOPPED, id, options.name);
+                session.sendGroupUpdate(PlaybackStateType.STOPPED, groupId, options.name);
               }
             select(member.deviceId);
           }

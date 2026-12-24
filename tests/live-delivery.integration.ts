@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
+import { sendspinGroup } from "../src/server/sendspin-group";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Receiver = Fixture["receiver"];
@@ -23,7 +24,7 @@ const synced = (load: Load, group: string) => {
   assert.equal(load.hls, true, "Synced live playback must reload the normal HLS picture");
   assert.equal("livePeerId" in load, false);
   assert.deepEqual(load.follow, {
-    group,
+    group: sendspinGroup(group),
     pts: true,
     timeline: { kind: "source-pts", generation: load.playbackId, mapping: "hls" },
   });
@@ -140,7 +141,7 @@ test(
       assert.equal(other.load()!.source, source);
       assert.equal("livePeerId" in other.load()!, false);
       assert.deepEqual(other.load()!.follow, {
-        group,
+        group: sendspinGroup(group),
         pts: false,
         timeline: { kind: "position", generation: other.load()!.playbackId, mapping: "media" },
       });

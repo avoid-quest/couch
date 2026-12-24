@@ -129,6 +129,10 @@ const alignStartsToFrames = () => {
     return start.call(this, aligned, offset, ...rest);
   };
 };
+// Sendspin allows a client's name 64 bytes of UTF-8 and Core hangs up on a longer one, but a Device name of 60
+// characters can take 180. A character cut in half is left out.
+const sendspinName = (name: string) =>
+  new TextDecoder().decode(new TextEncoder().encode(name).subarray(0, 64), { stream: true });
 let liveSettings: LiveAudioSettings | undefined;
 let bufferScope: string | undefined;
 let needMs: number | undefined;
@@ -257,7 +261,7 @@ export function listen(
       const options = {
         suite: "aesgcm",
         url: `${credentials.origin.replace(/^http/, "ws")}/sendspin`,
-        clientName: name,
+        clientName: sendspinName(name),
         storage,
         ...(live?.codec && live.codec !== "auto"
           ? { codecs: live.codec === "opus" ? ["opus", "pcm"] : ["pcm"] }

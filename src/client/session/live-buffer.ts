@@ -176,7 +176,7 @@ export const noLateSteps: LateSteps = {
   seconds: [],
   phase: { kind: "watching" },
 };
-// The SDK's player (scheduler.js and recorrection-monitor.js, sendspin-js 6.0.0) places its sound
+// The SDK's player (scheduler.js and recorrection-monitor.js, sendspin-js 6.1.0) places its sound
 // again at once, a gap as long as the step, when a step moves the stamps by 100 ms or more (it
 // chains a chunk only within 0.1 s of the last one's end) and also when its smoothed sync error stays
 // 30 ms or more for 0.4 s (RECORRECTION_TRIGGER_MS, RECORRECTION_SUSTAIN_MS: a guarded cutover).
