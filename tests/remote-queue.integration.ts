@@ -377,6 +377,27 @@ test("delayed Remote queue and transport commands cannot follow their entries to
   }
 });
 
+test("a station from the radio directory is still a station on the screen it moves to", async () => {
+  const f = await fixture();
+  try {
+    const station = { ...entry("station", f.source), kind: "radio" as const };
+    await f.phone.command({ type: "enqueue", entry: station, playNow: true, deviceId: tvId });
+    await f.phone.command({ type: "control", deviceId: tvId });
+    await until(() => f.phone.state.player.status === "playing");
+    assert.equal((await f.phone.command({ type: "solo", deviceId: hostId })).ok, true);
+    const loads = (messages: ServerMessage[]) =>
+      messages.flatMap((message) =>
+        message.type === "player" && message.command.type === "load" ? [message.command] : [],
+      );
+    await until(() => loads(f.host.messages).length > 0);
+    // Newest Chromium is silent for a minute with a station it isn't told of.
+    assert.equal(loads(f.tv.messages).at(-1)?.radio, true);
+    assert.equal(loads(f.host.messages).at(-1)?.radio, true);
+  } finally {
+    await f.close();
+  }
+});
+
 test("captured queue/Undo actions reject a target switch, offline TV and revoked sharing; reconnect restores only the same TV", async () => {
   const f = await fixture();
   try {

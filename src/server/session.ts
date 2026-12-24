@@ -990,6 +990,7 @@ export function createSession(
         paused,
         ...carried(previous),
         ...(entry.endless || fresh.metadata?.endless ? {} : { startPosition: position }),
+        ...(isRadio(entry) ? { radio: true } : {}),
         preferences: {
           ...state.preferences!.profile,
           ...(previous.speed === undefined ? {} : { speed: previous.speed }),
