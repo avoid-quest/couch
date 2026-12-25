@@ -4,6 +4,8 @@ import { usePictureMapping } from "@/session/picture-mapping";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
+import { RowOptions } from "@/components/RowMenu";
+import { collectionLinks } from "@/collection-target";
 import { SearchNames } from "@/components/SearchNames";
 import { searchLocation } from "@/search";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -65,6 +67,8 @@ import { radioFavoritesListQuery, radioProgrammesQuery, radioStationQuery } from
 import { useQuery } from "@tanstack/react-query";
 import { isRadio, radioShowNames, radioNext, type RadioGuide } from "../../../shared/radio";
 import { useRadioClock } from "@/radio-clock";
+import { linkTarget } from "../../../shared/providers";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 
@@ -207,6 +211,7 @@ export function PlayerPage({
   // another entry or Playback starts calm, while a new programme on the same station keeps it open.
   const infoKey = current ? `${state?.playback}:${current.id}:${current.source}` : null;
   const [infoFor, setInfoFor] = useState<string | null>(null);
+  const homeVerb = useHomeVerb();
   // Over a picture only the TV has Info, its remote's Info key and the top line's button.
   const info = (artworkStage || tvPresentation) && !!infoKey && infoFor === infoKey;
   const infoOverPicture = info && !artworkStage;
@@ -639,17 +644,24 @@ export function PlayerPage({
     player?.nowPlaying &&
     [player.nowPlaying.artist, player.nowPlaying.title].filter(Boolean).join(" — ");
   const status = playbackStatus(state, connected, now);
+  // Where it comes from can go on Home: its show, series or list, else its channel.
+  const page =
+    collectionLinks(current?.collection)[0] ??
+    (linkTarget(current?.creator?.url ?? "") ? current?.creator : undefined);
   // A station's link names it under its show; without a show the title is the station, and already opens it. The
   // collections holding what plays are its trail, above the title as on a Stage.
   const context = current && (
-    <MediaContext
-      creator={current.creator}
-      radio={
-        radio && currentProgramme && current.source.startsWith("radio:")
-          ? { id: current.source.slice(6), title: current.title }
-          : undefined
-      }
-    />
+    <span className="flex min-w-0 items-center gap-1">
+      <MediaContext
+        creator={current.creator}
+        radio={
+          radio && currentProgramme && current.source.startsWith("radio:")
+            ? { id: current.source.slice(6), title: current.title }
+            : undefined
+        }
+      />
+      {page && <RowOptions title={page.title} actions={homeVerb(page)} />}
+    </span>
   );
   // A station's tags wait for Info; its link stays the same element either way, so focus on it survives Info.
   const copyContext =

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } fro
 import { Link, useNavigate } from "@tanstack/react-router";
 import { readCollectionSearch, collectionPagination } from "@/collection-pagination";
 import { collectionLocation, keepSection, useOwnSearch } from "@/detail-navigation";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -35,6 +36,7 @@ import { collectionLinks } from "@/collection-target";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TRY_AGAIN } from "@/copy";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
+import type { CollectionLink } from "../../../shared/media";
 import type { ProviderId } from "../../../shared/providers";
 import { movies123Origin } from "../../../shared/movies123";
 
@@ -244,6 +246,7 @@ function CollectionPage({
           collection={collection}
           canPlay={available}
           shape={shape}
+          within={trail}
           trail={
             <ContentBreadcrumb
               title={collection.title}
@@ -444,14 +447,17 @@ function CollectionHeader({
   collection: c,
   canPlay,
   shape,
+  within,
   trail,
 }: {
   collection: SearchCollection;
   canPlay: boolean;
   shape: ArtShape;
+  within?: CollectionLink;
   trail: ReactNode;
 }) {
   const disabled = !canPlay || c.disabled;
+  const homeVerb = useHomeVerb();
   // The trail above already links the collections holding the page; a creator that is one of them, or the page, goes.
   const creator =
     c.creator &&
@@ -488,6 +494,7 @@ function CollectionHeader({
       save={c.save && { saved: !!c.saved, run: c.save, disabled: c.disabled || c.saveDisabled }}
       playOn={c.playOn && { run: c.playOn, disabled }}
       more={[
+        ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }, within) : []),
         ...browserActions(c.url),
         ...(c.playNext ? [{ label: "Play next", disabled: c.disabled, run: c.playNext }] : []),
       ]}

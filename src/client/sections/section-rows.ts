@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-export type SectionRow<Id extends string = string> = { id: Id; shown: boolean };
+/** A section a person added has a `name` of its own; the others are the page's. */
+export type SectionRow<Id extends string = string> = { id: Id; shown: boolean; name?: string };
 const sessionRows = new Map<string, SectionRow[]>();
 
 export function readSectionRows<Id extends string>(
@@ -17,15 +18,25 @@ export function readSectionRows<Id extends string>(
     const known = saved
       .filter(
         (row, index) =>
-          defaults.some((item) => item.id === row?.id) &&
+          (row?.name || defaults.some((item) => item.id === row?.id)) &&
           saved.findIndex((other) => other.id === row.id) === index,
       )
-      .map((row) => ({ id: row.id, shown: row.shown !== false }));
+      .map((row) => ({ ...row, shown: row.shown !== false }));
     // Rows added after the choice was saved join at their default place at the end.
     return [...known, ...defaults.filter((row) => !known.some((other) => other.id === row.id))];
   } catch {
     return defaults;
   }
+}
+
+export function saveSectionRows(storageKey: string, rows: SectionRow[]) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(rows));
+    sessionRows.delete(storageKey);
+  } catch {
+    sessionRows.set(storageKey, rows);
+  }
+  window.dispatchEvent(new Event(storageKey));
 }
 
 export function useSectionRows<Id extends string>(storageKey: string, defaults: SectionRow<Id>[]) {
@@ -45,24 +56,14 @@ export function useSectionRows<Id extends string>(storageKey: string, defaults: 
       window.removeEventListener(storageKey, refresh);
     };
   }, [storageKey, defaults]);
-  const save = useCallback(
-    (next: SectionRow<Id>[]) => {
-      setRows(next);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-        sessionRows.delete(storageKey);
-      } catch {
-        sessionRows.set(storageKey, next);
-      }
-      window.dispatchEvent(new Event(storageKey));
-    },
-    [storageKey, defaults],
-  );
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const save = (next: SectionRow<Id>[]) => saveSectionRows(storageKey, next);
+    return {
       rows,
       toggle: (id: Id, shown: boolean) =>
         save(rows.map((row) => (row.id === id ? { ...row, shown } : row))),
+      rename: (id: Id, name: string) =>
+        save(rows.map((row) => (row.id === id ? { ...row, name } : row))),
       move: (id: Id, by: -1 | 1) => {
         const from = rows.findIndex((row) => row.id === id),
           to = from + by;
@@ -71,8 +72,8 @@ export function useSectionRows<Id extends string>(storageKey: string, defaults: 
         [next[from], next[to]] = [next[to]!, next[from]!];
         save(next);
       },
-      reset: () => save(defaults),
-    }),
-    [rows, save],
-  );
+      // The sections a person added stay, after the page's first as when they were added.
+      reset: () => save(defaults.toSpliced(1, 0, ...rows.filter((row) => row.name))),
+    };
+  }, [rows, storageKey, defaults]);
 }

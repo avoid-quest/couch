@@ -45,7 +45,7 @@ before the work starts.
 | [Host on my computer, control from anything](host-and-control-from-anything.md) | preview |
 | [Turn a computer into the TV](turn-a-computer-into-the-tv.md) | preview |
 | [Keep everything up to date](keep-everything-up-to-date.md) | preview |
-| [Make it ours](make-it-ours.md) | preview |
+| [Make it ours](make-it-ours.md) | wip |
 | [Look after the Couch](look-after-the-couch.md) | preview |
 
 ## Features and their story
@@ -70,5 +70,5 @@ before the work starts.
 | Hosting, the Couch switcher, keyboard shortcuts, media controls | Host on my computer |
 | TV mode, display, sound output, Bluetooth, TV pairing | Turn a computer into the TV |
 | App, media tool and TV updates; channels | Keep everything up to date |
-| Hidden, Home rows, text and TV size, quality, audio language | Make it ours |
+| Hidden, Home rows, Add to Home, text and TV size, quality, audio language | Make it ours |
 | Roles, forgetting devices, admin recovery, network, relay | Look after the Couch |

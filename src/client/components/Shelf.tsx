@@ -115,7 +115,7 @@ export function ShelfHeading({
   const details = useDetailNavigation();
   return (
     <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 className="min-w-0 text-heading font-semibold">
+      <h2 className="min-w-0 text-heading font-semibold wrap-anywhere">
         {href ? (
           <Button
             asChild

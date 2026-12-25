@@ -11,14 +11,15 @@ import {
   usePastedList,
   type LinkVerb,
 } from "@/pasted-link";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { useSessionGate } from "@/session/session-context";
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 
 /**
  * The palette for a pasted link: a list's Play all and Queue all, one thing's Play, Queue and Play next, a page's Open,
- * each named by what it plays once its page says, a station's page its station's Play; then, for a link that plays,
- * Choose how to play, on the results page.
+ * each named by what it plays once its page says, a station's page its station's Play; then Add to Home for
+ * a list or a page and, for a link that plays, Choose how to play, on the results page.
  */
 export function PaletteLink({
   url,
@@ -26,6 +27,7 @@ export function PaletteLink({
   onOpen,
   onLink,
   onPlayStation,
+  onHome,
   onSearch,
 }: {
   url: string;
@@ -33,9 +35,11 @@ export function PaletteLink({
   onOpen: (href: string) => void;
   onLink: (verb: LinkVerb, list: { title?: string; count?: number }) => void;
   onPlayStation: (station: RadioStation) => void;
+  onHome: (run: () => void) => void;
   onSearch: () => void;
 }) {
   const { credentials } = useSessionGate();
+  const homeVerb = useHomeVerb();
   const target = linkTarget(url);
   const list = usePastedList(credentials, url, target);
   const station = useLinkStation(credentials, url, target);
@@ -94,6 +98,16 @@ export function PaletteLink({
       )}
     </CommandItem>
   );
+  // A list, a channel or a programme can go on Home once Couch has read its name.
+  const home =
+    shape !== "atom" &&
+    list.url &&
+    list.title &&
+    homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
+      <CommandItem key="home" value="link:home" onSelect={() => run && onHome(run)}>
+        {label}
+      </CommandItem>
+    ));
   // The results page chooses a quality and where it plays: nothing to choose for a page that only opens or a station's
   // site.
   const choose = plays && (
@@ -162,6 +176,7 @@ export function PaletteLink({
       )}
       {shape !== "page" && verb("next", "Play next")}
       {(shape !== "page" || live) && open}
+      {home}
       {choose}
     </CommandGroup>
   );

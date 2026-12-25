@@ -676,6 +676,7 @@ export function HitTile({
   shape,
   showCollection = true,
   showSource = true,
+  natural,
   pageFirst,
   className,
 }: {
@@ -684,6 +685,8 @@ export function HitTile({
   showCollection?: boolean;
   /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
+  /** Home's shelves size the frame to the picture itself. */
+  natural?: boolean;
   pageFirst: boolean;
   className?: string;
 }) {
@@ -699,6 +702,7 @@ export function HitTile({
       className={className}
       data-hit-id={hit.id}
       data-page-first={pageFirst || undefined}
+      natural={natural}
       shape={shape}
       own={shapeOf(hit)}
       title={hit.title}
@@ -941,7 +945,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
   );
   if (!failed.length && !notes.length) return null;
   return (
-    <div data-source-problems className="grid gap-1 text-sm text-muted-foreground">
+    <div data-source-problems className="grid gap-1 text-sm wrap-anywhere text-muted-foreground">
       {failed.length > 0 && (
         <p>
           {names(failed.map(([source]) => source))} didn't answer.{" "}
@@ -955,7 +959,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
         </p>
       )}
       {notes.map(([source, summary]) => (
-        <p key={source} className="break-words">
+        <p key={source}>
           {source}: {summary.warning}
         </p>
       ))}

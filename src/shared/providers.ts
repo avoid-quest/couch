@@ -50,6 +50,8 @@ export type ProviderPage = {
   /** How many items the whole list holds, when the source says (a paged list shows only its first). */
   count?: number;
   nextCursor?: string;
+  /** The last page of a list that starts with its oldest (a long anime's episodes): its newest are there. */
+  lastCursor?: string;
   title?: string;
   thumbnail?: string;
   description?: string;

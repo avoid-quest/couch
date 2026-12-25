@@ -50,7 +50,16 @@ import type { ForLaterItem } from "../../../shared/for-later";
 import type { QueueEntry } from "../../../shared/protocol";
 import { RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
 import { useOnAir, useStationMenu, useStationShow } from "./on-air";
-import { boardRows, homeRowLabels, useHomeRows, useKeptOrder, type HomeRowId } from "./home-rows";
+import {
+  boardRows,
+  homeRowLabels,
+  isHomePage,
+  useHomeRows,
+  useKeptOrder,
+  type HomeRow,
+  type HomeRowId,
+} from "./home-rows";
+import { PageShelf } from "./PageShelf";
 import { Board, BoardArt, BoardList } from "./HomeBoard";
 import {
   Failed,
@@ -64,7 +73,7 @@ import { MediaRow } from "@/components/MediaRow";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
-import { providerMediaPage, type ProviderId } from "../../../shared/providers";
+import { providerForUrl, providerMediaPage, type ProviderId } from "../../../shared/providers";
 
 export type HistoryPlayback = (
   item: HistoryItem,
@@ -479,8 +488,8 @@ export function HomePage() {
   const recentShape = shelfShape(recent.slice(0, shelfLength).map(historyShape));
   // With no Stage, a remote starts on the board's first row.
   const firstBoard =
-    !hero && onHome.find((row) => boardRows.includes(row.id) && filled[row.id])?.id;
-  const lists: Partial<Record<HomeRowId, ReactNode>> = {
+    !hero && onHome.find(({ id }) => !isHomePage(id) && boardRows.includes(id) && filled[id])?.id;
+  const lists: Partial<Record<HomeRow["id"], ReactNode>> = {
     continue: !!continued.length && (
       <Shelf title="Continue" href="/saved?tab=played">
         {continued.slice(0, shelfLength).map((item, index) => (
@@ -613,9 +622,17 @@ export function HomePage() {
       ]),
     ),
     sources: <SourcesLine />,
+    ...Object.fromEntries(
+      onHome
+        .filter(({ id }) => isHomePage(id))
+        .map(({ id, name = "" }) => {
+          const provider = providerForUrl(id);
+          return [id, provider && <PageShelf provider={provider} url={id} name={name} />];
+        }),
+    ),
   };
   // A list or shelf still loading holds its place, so nothing moves under the focus when it arrives.
-  const pending = (id: HomeRowId) =>
+  const pending = (id: HomeRow["id"]) =>
     connected &&
     (id === "later"
       ? later.isPending
@@ -624,9 +641,10 @@ export function HomePage() {
         : id === "radio"
           ? onAirPending
           : false);
-  const section = (id: HomeRowId) =>
+  const section = (id: HomeRow["id"]) =>
     lists[id] ||
-    (pending(id) &&
+    (!isHomePage(id) &&
+      pending(id) &&
       (id === "upNext" ? (
         <BoardList title={homeRowLabels[id]} loading />
       ) : (
@@ -635,13 +653,13 @@ export function HomePage() {
         </Shelf>
       )));
   // Adjacent artwork shelves share the width, as do compact history and queue lists.
-  const groupKind = (id: HomeRowId) =>
-    id === "continue" || id === "later" || id === "recent"
+  const groupKind = (id: HomeRow["id"]) =>
+    isHomePage(id) || id === "continue" || id === "later" || id === "recent"
       ? "shelves"
       : id === "upNext"
         ? "board"
         : id;
-  const groups = onHome.reduce<HomeRowId[][]>((all, row) => {
+  const groups = onHome.reduce<HomeRow["id"][][]>((all, row) => {
     const last = all.at(-1);
     if (last && groupKind(row.id) === groupKind(last[0]!)) last.push(row.id);
     else all.push([row.id]);
@@ -694,7 +712,8 @@ export function HomePage() {
         groups.map((group) =>
           groupKind(group[0]!) === "shelves" ? (
             group.some((id) => lists[id] || pending(id)) && (
-              <div className="home-shelves" key={group.join(" ")}>
+              // Named by its last row, as Add to Home adds above it: the other shelves stay as they are.
+              <div className="home-shelves" key={group.at(-1)}>
                 {group.map((id) => (
                   <Fragment key={id}>{section(id)}</Fragment>
                 ))}

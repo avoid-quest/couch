@@ -20,6 +20,7 @@ import {
 } from "@/api/providers";
 import { forLaterQuery } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { apiFetch } from "@/api/client";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
@@ -206,6 +207,8 @@ type Props = SearchPlaybackProps & {
   onEnqueued: () => void;
   onOpenCollection?: (item: ProviderItem) => void;
   paged?: boolean;
+  /** Reads the page again this often (ms) while it shows. Twitch, whose streams start and stop, has its own pace. */
+  refreshEvery?: number;
   cursor?: string;
   context?: MediaCollection;
   onPlayHistory?: (
@@ -248,7 +251,12 @@ function OnlineResults(props: Props) {
     mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4));
   const request = props.url ? { url: props.url } : { query: props.query };
   // Active controls presentation (Twitch's live refresh), not whether the source is searched.
-  const refetchInterval = provider === "twitch" && props.connected && props.active ? 20_000 : false;
+  const refetchInterval =
+    props.connected && props.active
+      ? provider === "twitch"
+        ? 20_000
+        : (props.refreshEvery ?? false)
+      : false;
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(props, provider, request),
     enabled: props.connected && !props.paged,
@@ -303,6 +311,7 @@ function OnlineResults(props: Props) {
   const later = useQuery({ ...forLaterQuery(props), enabled: props.connected, retry: false });
   // The one place provider items become hits, so Hide reaches Search, source pages and Home alike.
   const { isHidden, hide } = useHidden(props, props.connected);
+  const homeVerb = useHomeVerb();
   // What the page shows: "More" counts these, not what is hidden.
   const shown = page?.items.filter((item) => !isHidden(item)) ?? [];
   const history = useQuery({
@@ -540,6 +549,7 @@ function OnlineResults(props: Props) {
                     ]
                   : []),
                 ...(pageSection(item) && !saved ? [] : [saveAction]),
+                ...homeVerb(item, page?.item),
               ]),
           ...browserActions(item.url),
           { label: "Hide", disabled: !props.connected, run: () => void hide(item) },
@@ -773,6 +783,7 @@ function OnlineResults(props: Props) {
     visible,
     favorites,
     isHidden,
+    homeVerb,
     later.data,
     history.data,
     history.isLoading,
