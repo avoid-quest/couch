@@ -712,7 +712,8 @@ export function HomePage() {
         groups.map((group) =>
           groupKind(group[0]!) === "shelves" ? (
             group.some((id) => lists[id] || pending(id)) && (
-              <div className="home-shelves" key={group.join(" ")}>
+              // Named by its last row, as Add to Home adds above it: the other shelves stay as they are.
+              <div className="home-shelves" key={group.at(-1)}>
                 {group.map((id) => (
                   <Fragment key={id}>{section(id)}</Fragment>
                 ))}
