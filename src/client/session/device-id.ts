@@ -1,4 +1,4 @@
-import { loadSendspinClientIdentity, type SendspinStorage } from "@sendspin/sendspin-js";
+import type { SendspinStorage } from "@sendspin/sendspin-js";
 import { useSyncExternalStore } from "react";
 import type { SessionState } from "../../shared/protocol";
 import { normalizeDeviceName } from "../../shared/devices";
@@ -12,7 +12,6 @@ import {
 } from "../../shared/device-sharing";
 import { playingOn } from "./where-it-plays";
 
-let id: string | undefined;
 // This device's one name, reused with every Couch: the Couch app's installation name, or this browser's storage.
 const nameKey = "couch.device-name";
 const changed = "couch-device-identity";
@@ -140,9 +139,25 @@ export const useLocalDeviceName = () =>
 export const useLocalDeviceSharing = () =>
   useSyncExternalStore(subscribeDeviceIdentity, localDeviceSharing, () => defaultDeviceSharing);
 
-/** Couch and Sendspin share the SDK's persisted public-key identity. */
+// Couch and Sendspin share the SDK's identity: the id is the public key of a secret that the SDK keeps. Working it out
+// takes its cryptography, and a slow phone a fifth of a second, so it is done once and kept with the secret it is for.
+const idKey = "couch.device-id",
+  secretKey = "sendspin-identity-sk";
+const knownId = () => {
+  const [known, secret] = (read(idKey) ?? "").split(" ");
+  return secret && secret === read(secretKey) ? known : undefined;
+};
+let id = knownId();
+/** Before anything asks for the id: at once, but for a device that has none yet. */
+export async function loadDeviceId() {
+  if (id) return;
+  const { loadSendspinClientIdentity } = await import("./client-identity");
+  id = loadSendspinClientIdentity(storage).clientId;
+  write(idKey, `${id} ${read(secretKey)}`);
+}
 export function deviceId() {
-  return (id ??= loadSendspinClientIdentity(storage).clientId);
+  if (!id) throw new Error("The device's id isn't loaded yet.");
+  return id;
 }
 
 type Outputs =

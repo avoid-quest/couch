@@ -26,12 +26,13 @@ export const useBufferedEnd = (playbackId: string | null | undefined) =>
     () => null,
   );
 
-// The element itself, so the player's controls read its time on this Device. Only the renderer commands it.
-let element: () => { playbackId: string; media: HTMLMediaElement } | null = () => null;
-export const setLocalMedia = (read: typeof element) => {
-  element = read;
+/** What this Device plays, whose time the player's controls read. It tells them with `timeupdate`. */
+export type LocalMedia = EventTarget & { readonly currentTime: number };
+let read: () => { playbackId: string; media: LocalMedia } | null = () => null;
+export const setLocalMedia = (next: typeof read) => {
+  read = next;
 };
 export const localMedia = (playbackId: string | null | undefined) => {
-  const local = element();
+  const local = read();
   return playbackId && local?.playbackId === playbackId ? local.media : null;
 };

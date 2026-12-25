@@ -28,6 +28,7 @@ import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
 import { errorText, useSessionGate } from "@/session/session-context";
+import { loadLive, prepare } from "@/session/parts";
 import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveOperator";
 import {
@@ -153,6 +154,8 @@ function ShareForm({ onDone }: { onDone: () => void }) {
     setError: report,
   } = useSessionGate();
   const navigate = useNavigate();
+  // The browser's picker must open within the click on Share, so what opens it is there by then.
+  useEffect(() => prepare(loadLive), []);
   const here = deviceId();
   const systemAudio = couchApp?.systemAudioCapture !== false;
   const kinds = shareKinds.filter(

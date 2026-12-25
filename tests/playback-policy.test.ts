@@ -59,6 +59,15 @@ describe("Core playback policy", () => {
     ).toBe("scheduled");
   });
 
+  test("a capture has no subtitles to delay, also while it plays in step", () => {
+    const programme = { authorized: true, receiving: true };
+    expect(playbackControls(programme).subtitleDelay).toBe(true);
+    for (const scheduled of [false, true])
+      expect(playbackControls({ ...programme, capture: true, scheduled }).subtitleDelay).toBe(
+        false,
+      );
+  });
+
   test("audience reception never grants programme rights, including legacy actions", () => {
     const listener = playbackControls({
       intent: "live",

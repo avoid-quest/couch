@@ -68,7 +68,7 @@ import {
 } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
-import { dismiss, failed, waitingForTap } from "@/toasts";
+import { dismiss, waitingForTap } from "@/toasts";
 import { deviceName, offline, TRY_AGAIN } from "@/copy";
 import { ShellContext } from "./shell-context";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
@@ -82,7 +82,7 @@ import { useNativeWindowTitle } from "@/native-window-title";
 import { useTrayStatus } from "./tray-status";
 import { useMediaSession } from "@/session/media-session";
 import { reloadAppShell } from "@/register-sw";
-import { hear, onBlocked, onFxProblem } from "@/session/renderer";
+import { hear, onBlocked } from "@/session/tap-to-hear";
 import { showsPicture } from "@/session/device-id";
 
 // The sections in tab order, with their icons in the phone tab bar. Search is the header's field, not a tab.
@@ -485,7 +485,6 @@ export function AppShell() {
 function MediaSessionBridge() {
   useMediaSession();
   useTapToHear();
-  useFxProblems();
   return null;
 }
 
@@ -501,11 +500,6 @@ function useTapToHear() {
       dismiss("tap-to-hear");
     };
   }, []);
-}
-
-// FX that can't run on this Device says so here, where the sound keeps playing dry.
-function useFxProblems() {
-  useEffect(() => onFxProblem((problem) => failed(problem)), []);
 }
 
 const isOffline = (status: string) => status === "server-unavailable" || status === "reconnecting";

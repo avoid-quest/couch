@@ -1,6 +1,6 @@
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
-import { usePictureMapping } from "@/session/picture-mapping";
+import { useHere } from "@/session/here";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
@@ -52,7 +52,7 @@ import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { isAudioOnly } from "./player-presentation";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
-import { renderInto } from "@/session/renderer";
+import { renderInto } from "@/session/parts";
 import { playsOn, showsPicture } from "@/session/device-id";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { WhereItPlays } from "@/sections/shell/Outputs";
@@ -193,7 +193,7 @@ export function PlayerPage({
       : null;
   const playing = player?.status === "playing";
   const pictureUnmapped =
-    usePictureMapping(player?.playbackId) || player?.timeline?.mapping === "unavailable";
+    useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   const audioOnly = isAudioOnly(playback, current, player?.tracks);
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
@@ -1187,8 +1187,8 @@ export function PlayerPage({
                     onClick={() => setQueueOpen(!queueOpen)}
                   />
                   {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
-                    turns subtitles on and off. It opens over the picture above the gear. */}
-                  {!livePlayback(state) && (
+                    turns subtitles on and off. It opens over the picture above the gear. A capture has none of these. */}
+                  {!livePlayback(state) && !current?.liveSourceId && (
                     <Popover
                       open={panel === "settings"}
                       onOpenChange={(open) => setPanel(open ? "settings" : null)}

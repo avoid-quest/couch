@@ -285,8 +285,8 @@ export function NowPlayingBar({
           />
           {!livePlayback(state) && <WhereItPlays state={state} connected={connected} run={run} />}
           <UpNextButton state={state} className={desktop} onClick={() => onOpen("queue")} />
-          {/* The player's own Playback menu, for whatever plays, here or on another device. */}
-          {!livePlayback(state) && (
+          {/* The player's own Playback menu, for whatever plays, here or on another device. A capture has nothing in it. */}
+          {!livePlayback(state) && !current.liveSourceId && (
             <Popover open={menu} onOpenChange={setMenu}>
               <PopoverTrigger asChild>
                 <Button

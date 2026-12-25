@@ -7,6 +7,7 @@ import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { openDawAssetsPlugin, openDawManualChunks } from "@avoid.quest/media/opendaw/vite";
+import { lateParts } from "@avoid.quest/ui/vite";
 import { sentryDefines, uploadSourceMaps } from "./scripts/sentry.ts";
 import { frontendPaths } from "./src/shared/page-paths.ts";
 import { isolationHeaders } from "./src/server/frontend.ts";
@@ -81,6 +82,8 @@ export default defineConfig(({ command }) => ({
         telemetry: false,
       }),
     tailwindcss(),
+    // Safari never asks again for a part of the page that failed to load once, such as the player (parts.ts).
+    lateParts(),
     // Before openDAW's assets, which its plugin answers ahead of Vite's own headers: the page and the worklets and
     // workers it starts all need the same ones to share memory.
     devIsolation,
@@ -145,6 +148,12 @@ export default defineConfig(({ command }) => ({
           "assets/opendaw-*",
           "assets/*opendaw*",
           "assets/pitch-shifter-*",
+          // What only a Device needs that plays, listens or shares (src/client/session/parts.ts): the browser keeps it
+          // once it has it.
+          "assets/{renderer,insert-switch,station,mixer,open,pcm-queue,hls,mpegts,libopus-decoder}-*",
+          "assets/{sendspin,client-identity,dist}-*",
+          "assets/live-{player,feed,buffer,worklet,pcm,video}-*",
+          "assets/live-????????.js",
           "client/**",
         ],
       },
@@ -188,6 +197,8 @@ export default defineConfig(({ command }) => ({
     outDir: "../../dist",
     emptyOutDir: true,
     rolldownOptions: {
+      // The SDK doesn't say that importing it does nothing, so its whole player would come with its keys.
+      treeshake: { moduleSideEffects: [{ test: /@sendspin\/sendspin-js/, sideEffects: false }] },
       input: { main: "src/client/index.html", capture: "src/client/capture-audio.html" },
       // Named so the service worker can leave openDAW's lazy chunks out of its precache. Vite's preload
       // helper gets its own chunk first; inside openDAW's it would make every page load openDAW.
