@@ -7,6 +7,7 @@ import * as http from "node:http";
 import * as https from "node:https";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
+import { createPassThrough } from "../src/server/pass-through";
 import { percentile, writeEvidence } from "./evidence";
 
 // A shared HTTP/HTTPS listener must not add a delayed-ACK round trip to every
@@ -94,5 +95,65 @@ test(
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  },
+);
+
+test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
+  const text = JSON.stringify({ items: Array.from({ length: 200 }, (_, id) => ({ id })) });
+  const answers: Record<string, () => Response> = {
+    "/items": () => new Response(text, { headers: { "Content-Type": "application/json" } }),
+    "/picture": () => new Response(text, { headers: { "Content-Type": "image/png" } }),
+    "/encoded": () =>
+      new Response(text, {
+        headers: { "Content-Type": "application/json", "Content-Encoding": "identity" },
+      }),
+  };
+  const server = await serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: 4096,
+    fetch: async (request) => answers[new URL(request.url).pathname]!(),
+    websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
+  });
+  const read = async (path: string, offered: string) => {
+    const response = await fetch(`http://127.0.0.1:${server.port}${path}`, {
+      headers: { "Accept-Encoding": offered },
+    });
+    assert.equal(await response.text(), text);
+    return response.headers.get("content-encoding");
+  };
+  try {
+    assert.equal(await read("/items", "gzip, deflate, br, zstd"), "br");
+    // Browsers don't offer Brotli over plain HTTP.
+    assert.equal(await read("/items", "gzip, deflate"), "gzip");
+    assert.equal(await read("/items", "identity"), null);
+    assert.equal(await read("/picture", "gzip, br"), null);
+    assert.equal(await read("/encoded", "gzip, br"), "identity");
+  } finally {
+    await server.stop();
+  }
+});
+
+test(
+  "a live stream that its server calls a page is relayed as it comes",
+  { timeout: 5_000 },
+  async (t) => {
+    const sound = new Uint8Array(1600);
+    const station = async () =>
+      new Response(new ReadableStream({ start: (stream) => stream.enqueue(sound) }), {
+        headers: { "Content-Type": "text/html" },
+      });
+    const relay = createPassThrough(() => true, station as typeof fetch);
+    t.after(() => relay.close());
+    const { source } = await relay.prepare(
+      "station",
+      { source: "https://radio.example/live", publicNetwork: true },
+      {},
+      { origin: await relay.coreOrigin(), userAgent: "Fixture" },
+      AbortSignal.timeout(1_000),
+      true,
+    );
+    const { body } = await fetch(source);
+    assert.equal((await body!.getReader().read()).value?.length, sound.length);
   },
 );
