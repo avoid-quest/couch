@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 
-// The real Sheet renders; the wrapper records the controlled props Radix receives, so Close can be pressed without a DOM.
-const real = { ...(await import("../src/client/components/ui/sheet")) };
+// The real Sheet renders; the wrapper records the props that control it, so Close can be pressed without a DOM.
+const real = { ...(await import("@avoid.quest/ui")) };
 type SheetProps = ComponentProps<typeof real.Sheet>;
 const sheets: SheetProps[] = [];
-mock.module("../src/client/components/ui/sheet", () => ({
+mock.module("@avoid.quest/ui", () => ({
   ...real,
   Sheet: (props: SheetProps) => {
     sheets.push(props);

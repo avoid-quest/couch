@@ -2,17 +2,6 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +17,7 @@ import { metaLine } from "@/media-caption";
 import { SavedEmpty, SavedError, SavedStatus } from "@/sections/saved/SavedStatus";
 import type { PlaylistLoadMode, SavedPlaylist, SavedPlaylistSummary } from "../../shared/playlists";
 import { providerNames } from "../../shared/providers";
+import { Confirm } from "@/components/Confirm";
 
 const summary = (list: SavedPlaylistSummary) =>
   metaLine(
@@ -59,6 +49,7 @@ export function SavedPlaylists({
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [rename, setRename] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState(false);
   const section = useRef<HTMLElement>(null);
   const sensors = useDndSensors();
   // The server bumps the playlists revision after every change, from any remote.
@@ -247,43 +238,34 @@ export function SavedPlaylists({
                   >
                     Queue
                   </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="ghost" disabled={disabled || !upNextCount}>
-                        Update from Up next
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent
-                      onCloseAutoFocus={(event) => {
-                        if (disabled || !upNextCount) {
-                          event.preventDefault();
-                          focus("[data-back]");
-                        }
-                      }}
-                    >
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Replace {playlist.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Its items become the {upNextCount} in Up next.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          disabled={disabled || !upNextCount}
-                          onClick={() =>
-                            void write(listPath(playlist.id), {
-                              revision: playlist.revision,
-                              operation: "saveQueue",
-                              scope: "upNext",
-                            })
-                          }
-                        >
-                          Replace
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                  <Button
+                    variant="ghost"
+                    disabled={disabled || !upNextCount}
+                    onClick={() => setReplacing(true)}
+                  >
+                    Update from Up next
+                  </Button>
+                  <Confirm
+                    open={replacing && !disabled && !!upNextCount}
+                    title={`Replace ${playlist.name}?`}
+                    description={`Its items become the ${upNextCount} in Up next.`}
+                    verb="Replace"
+                    // Its button can be off by then, when Up next ran out meanwhile.
+                    finalFocus={() =>
+                      disabled || !upNextCount
+                        ? document.querySelector<HTMLElement>("[data-back]")
+                        : true
+                    }
+                    onCancel={() => setReplacing(false)}
+                    onConfirm={() => {
+                      setReplacing(false);
+                      void write(listPath(playlist.id), {
+                        revision: playlist.revision,
+                        operation: "saveQueue",
+                        scope: "upNext",
+                      });
+                    }}
+                  />
                   <Button
                     variant="ghost"
                     disabled={disabled}

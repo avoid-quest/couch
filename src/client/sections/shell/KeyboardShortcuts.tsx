@@ -5,15 +5,10 @@ import { useCouchHotkeys } from "@/useCouchHotkeys";
 import type { RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { hasUpNext } from "@/sections/now/QueuePanel";
 import { useShell } from "./shell-context";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+import { LayerHeader } from "@/components/Layer";
 
 const help = [
   ["K / Space", "Play or pause"],
@@ -144,21 +139,17 @@ export function KeyboardShortcuts({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="[--dialog-max-height:85dvh]"
-        onCloseAutoFocus={(event) => {
-          if (openerRef.current?.isConnected) {
-            event.preventDefault();
-            openerRef.current.focus();
-          }
-        }}
+        size="lg"
+        className="max-h-[calc(85dvh/var(--interface-scale))]"
+        finalFocus={openerRef}
       >
-        <DialogHeader>
+        <LayerHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>
             Shortcuts work in the player, and while browsing. Typing and open panels keep their own
             keys, and Space and the arrows leave a focused control alone.
           </DialogDescription>
-        </DialogHeader>
+        </LayerHeader>
         <dl className="divide-y text-sm">
           {help.map(([keys, label]) => (
             <div key={keys} className="flex items-center justify-between gap-6 py-2">

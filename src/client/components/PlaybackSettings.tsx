@@ -8,7 +8,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Input } from "@/components/ui/input";
-import { PopoverContent } from "@/components/ui/popover";
 import { toolPanel } from "@/components/PlaybackTransport";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
@@ -23,6 +22,7 @@ import { apiJson } from "@/api/client";
 import { playbackDefault, type PlaybackDefaultSetting } from "../../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import { videoQualityOffers } from "@/video-quality";
+import { PopoverContent } from "@avoid.quest/ui";
 
 export type PlaybackSettingsProps = {
   controls?: PlaybackControls;
@@ -521,18 +521,15 @@ export function PlaybackMenu({
       {...toolPanel(trigger)}
       collisionPadding={16}
       aria-label={view ? viewTitles[view] : "Playback"}
-      className="max-h-[calc(var(--radix-popover-content-available-height)-var(--player-top,0px)-1rem)] w-72 gap-0 overflow-hidden p-0"
+      flush
+      className="max-h-[calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem)] overflow-hidden"
       // Back in a submenu returns to the menu, as on YouTube and a TV's own menus; Back on the menu closes it.
-      onEscapeKeyDown={(event) => {
-        if (view) {
-          event.preventDefault();
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && view) {
+          event.preventBaseUIHandler();
+          event.stopPropagation();
           setView(null);
         }
-      }}
-      // It opens on the menu again, however it closed; focus still returns to the gear.
-      onCloseAutoFocus={() => {
-        opener.current = null;
-        setView(null);
       }}
     >
       {permittedView ? (

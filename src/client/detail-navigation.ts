@@ -68,8 +68,8 @@ function opener(selector?: string): FocusTarget | undefined {
   if (selector) return { selector, index: 0 };
   if (!(active instanceof HTMLElement) || active === document.body) return;
   const label = active.getAttribute("aria-label");
-  // Radix's generated ids (a menu's "…") change when the page mounts again, so those controls go by their label.
-  const id = active.id.startsWith("radix-") ? "" : active.id;
+  // Generated ids (a menu's "…") change when the page mounts again, so those controls go by their label.
+  const id = active.id.startsWith("base-ui-") ? "" : active.id;
   const href = active.getAttribute("href");
   selector = id
     ? `#${CSS.escape(id)}`

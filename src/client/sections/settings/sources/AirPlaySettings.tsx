@@ -1,23 +1,14 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ADMIN_ONLY } from "@/copy";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
+import { Confirm } from "@/components/Confirm";
 
 /** The Couch receives AirPlay sound as a shared source; only an admin turns it on. */
 export function AirPlaySettings({
@@ -76,6 +67,7 @@ function AirPlayControls({
       apiSend<AirPlayState>(credentials, "/api/settings/airplay/ask-code", { enabled }),
     onSuccess: saved,
   });
+  const [renewing, setRenewing] = useState(false);
   const renew = useMutation({
     mutationFn: () => apiSend<AirPlayState>(credentials, "/api/settings/airplay/code", {}),
     onSuccess: saved,
@@ -150,37 +142,28 @@ function AirPlayControls({
           description="A device asks for it as its AirPlay password the first time it plays here. A new code makes every device enter it again."
         >
           <span className="mr-auto text-sm tabular-nums">{state.code}</span>
-          {/* The trigger takes focus back when the dialog closes, so it stays enabled while the change is sent. */}
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="outline"
-                disabled={!connected || toggle.isPending || askCode.isPending}
-              >
-                {renew.isPending ? "Changing…" : "New code"}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent data-tv-local-only>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Change the AirPlay code?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  AirPlay restarts now
-                  {state?.sender ? `, so ${state.sender} stops playing here` : ""}. Every device
-                  that played here before must enter the new code the next time.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  disabled={!connected || renew.isPending}
-                  onClick={() => renew.mutate()}
-                >
-                  New code
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {/* It takes the focus back when the dialog closes, so it stays enabled while the change is sent. */}
+          <Button
+            variant="outline"
+            disabled={!connected || toggle.isPending || askCode.isPending}
+            onClick={() => setRenewing(true)}
+          >
+            {renew.isPending ? "Changing…" : "New code"}
+          </Button>
+          <Confirm
+            data-tv-local-only
+            open={renewing}
+            title="Change the AirPlay code?"
+            description={`AirPlay restarts now${state?.sender ? `, so ${state.sender} stops playing here` : ""}. Every device that played here before must enter the new code the next time.`}
+            verb="New code"
+            destructive
+            busy={!connected || renew.isPending}
+            onCancel={() => setRenewing(false)}
+            onConfirm={() => {
+              setRenewing(false);
+              renew.mutate();
+            }}
+          />
         </SettingsRow>
       )}
       {failure && (

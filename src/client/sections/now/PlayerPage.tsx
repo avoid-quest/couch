@@ -23,7 +23,6 @@ import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronRight, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { mediaSubtitle } from "@/components/MediaContext";
 import {
@@ -73,6 +72,8 @@ import { useHomeVerb } from "@/sections/home/home-rows";
 import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
+import { Popover, PopoverTrigger } from "@avoid.quest/ui";
+import { openLayer } from "@/navigation";
 
 const feedback =
   "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
@@ -293,7 +294,7 @@ export function PlayerPage({
   // them. On the TV they hide wherever focus is, and the next key brings them back on Pause.
   const idle = () => {
     const opened = document.querySelector(
-      '[data-slot="popover-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"]',
+      '[data-slot="popover-content"][data-open], [data-slot="sheet-content"][data-open]',
     );
     if (
       opened ||
@@ -354,12 +355,7 @@ export function PlayerPage({
           event.target.closest("[data-playback-seek][data-seeking]")
         )
           return;
-        if (
-          document.querySelector(
-            '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="listbox"][data-state="open"], [role="menu"][data-state="open"], [data-slot="popover-content"][data-state="open"]',
-          )
-        )
-          return;
+        if (document.querySelector(openLayer)) return;
         // Back on a toast's action only leaves it (navigation.ts).
         if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
           return;
@@ -1152,7 +1148,9 @@ export function PlayerPage({
             {state && <PlaybackTimeline state={state} connected={connected} pageFirst compact />}
             <div
               className="player-controls-scroll"
+              // A menu's focus arrives here too, and the menu isn't in this row.
               onFocusCapture={(event) =>
+                event.currentTarget.contains(event.target) &&
                 event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
               }
             >
@@ -1193,18 +1191,15 @@ export function PlayerPage({
                       open={panel === "settings"}
                       onOpenChange={(open) => setPanel(open ? "settings" : null)}
                     >
-                      <PopoverTrigger asChild>
-                        <Button
-                          ref={gear}
-                          data-panel="settings"
-                          variant="ghost"
-                          size="icon-lg"
-                          aria-label="Playback"
-                          title="Playback"
-                          disabled={!settings}
-                        >
-                          <Settings aria-hidden="true" />
-                        </Button>
+                      <PopoverTrigger
+                        ref={gear}
+                        render={<Button variant="ghost" size="icon-lg" />}
+                        data-panel="settings"
+                        aria-label="Playback"
+                        title="Playback"
+                        disabled={!settings}
+                      >
+                        <Settings aria-hidden="true" />
                       </PopoverTrigger>
                       {panel === "settings" && settings && (
                         <PlaybackMenu

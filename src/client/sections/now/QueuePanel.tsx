@@ -26,15 +26,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -50,6 +41,8 @@ import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@avoid.quest/ui";
+import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
 export const entryShape = (entry: QueueEntry): ArtShape =>
@@ -338,10 +331,10 @@ export function QueuePanel({
             </Button>
           )}
         </div>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
+        <DialogContent size="lg">
+          <LayerHeader>
             <DialogTitle>Save as list</DialogTitle>
-          </DialogHeader>
+          </LayerHeader>
           <form
             className="grid gap-4"
             onSubmit={(event) => {
@@ -365,19 +358,15 @@ export function QueuePanel({
                 </AlertDescription>
               </Alert>
             )}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="ghost">
-                  Cancel
-                </Button>
-              </DialogClose>
+            <LayerActions>
+              <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
               <Button
                 type="submit"
                 disabled={!connected || keeping || !upNext.length || !listName.trim()}
               >
                 {keeping ? "Saving…" : "Save list"}
               </Button>
-            </DialogFooter>
+            </LayerActions>
           </form>
         </DialogContent>
         {/* Its rows' controls pull back past the text (Save as list, Played, a row's "…"), so the scroller pads for them, with a
@@ -411,17 +400,14 @@ export function QueuePanel({
                       {doneIn == null ? "" : `, until ${formatEndTime(doneIn)}`}
                     </h3>
                     <div className="-mr-2.5 flex items-center">
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          disabled={!connected}
-                          onClick={() => {
-                            keep.reset();
-                            setListName("");
-                          }}
-                        >
-                          Save as list
-                        </Button>
+                      <DialogTrigger
+                        render={<Button variant="ghost" disabled={!connected} />}
+                        onClick={() => {
+                          keep.reset();
+                          setListName("");
+                        }}
+                      >
+                        Save as list
                       </DialogTrigger>
                       {/* Up next's menu: Clear Up next, undone from its toast as Remove is. Its "…" goes with
                           the list, so the focus waits on the heading. */}

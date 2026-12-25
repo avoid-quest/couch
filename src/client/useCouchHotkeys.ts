@@ -15,7 +15,7 @@ const controls =
 /** Whether a key pressed on `target` is the shortcuts' to take: nothing focused, or a focus target rather than a control. */
 const isBackground = (target: Element | null | undefined) => !target?.closest(controls);
 
-// Radix portals and focused controls keep ownership of their keyboard input.
+// Open layers and focused controls keep ownership of their keyboard input.
 export function useCouchHotkeys(shortcuts: Shortcut[]) {
   const active = shortcuts.filter(({ enabled }) => enabled !== false);
   useHotkeys(
@@ -33,7 +33,7 @@ export function useCouchHotkeys(shortcuts: Shortcut[]) {
           return;
         if (
           [...document.querySelectorAll(overlays)].some(
-            (element) => !element.closest('[hidden], [data-state="closed"]'),
+            (element) => !element.closest("[hidden], [data-closed]"),
           )
         )
           return;

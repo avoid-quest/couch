@@ -4,21 +4,12 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ADMIN_ONLY } from "@/copy";
 import { LiveRelaySettings } from "./LiveRelaySettings";
+import { Confirm } from "@/components/Confirm";
 
 type Props = {
   credentials: ApiCredentials;
@@ -249,36 +240,25 @@ export function NetworkSettings({
           />
         </SettingsSection>
       )}
-      <AlertDialog
+      <Confirm
         open={!!confirm}
-        onOpenChange={(open) => {
-          if (!open) setConfirm(null);
+        title={confirm === "http" ? "Turn off HTTP connections?" : "Turn off Share on network?"}
+        description={
+          confirm === "http"
+            ? `Every device connected over HTTP disconnects now${overHttp(credentials.origin) ? `, including ${device}.${secureUrl ? ` Open ${secureUrl} to keep using ${couch}.` : ""}` : ". Devices using HTTPS stay connected."}`
+            : host
+              ? `Every paired device disconnects. What ${couch} plays keeps playing.`
+              : `Every paired device disconnects, including ${device}, until someone turns this on at ${couch}.`
+        }
+        verb="Turn off"
+        destructive
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          if (confirm === "http") saveHttp.mutate(false);
+          else sharing.mutate(false);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm === "http" ? "Turn off HTTP connections?" : "Turn off Share on network?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm === "http"
-                ? `Every device connected over HTTP disconnects now${overHttp(credentials.origin) ? `, including ${device}.${secureUrl ? ` Open ${secureUrl} to keep using ${couch}.` : ""}` : ". Devices using HTTPS stay connected."}`
-                : host
-                  ? `Every paired device disconnects. What ${couch} plays keeps playing.`
-                  : `Every paired device disconnects, including ${device}, until someone turns this on at ${couch}.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => (confirm === "http" ? saveHttp.mutate(false) : sharing.mutate(false))}
-            >
-              Turn off
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </>
   );
 }

@@ -3,16 +3,10 @@ import { useMutation } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /** Rename button and dialog for the Couch's name, which every device shows. Admins only. */
 export function RenameCouch({
@@ -58,17 +52,16 @@ export function RenameCouch({
           if (!value && !rename.isPending) setOpen(false);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent size="lg">
+          <LayerHeader>
             <DialogTitle>Rename {name}</DialogTitle>
             <DialogDescription>Every device shows the new name.</DialogDescription>
-          </DialogHeader>
+          </LayerHeader>
           <form className="grid gap-4" onSubmit={submit}>
             <Field>
               <FieldLabel htmlFor="device-rename">Name</FieldLabel>
               <Input
                 id="device-rename"
-                autoFocus
                 autoComplete="off"
                 maxLength={60}
                 value={draft}
@@ -84,7 +77,7 @@ export function RenameCouch({
                 </AlertDescription>
               </Alert>
             )}
-            <DialogFooter>
+            <LayerActions>
               <Button
                 type="button"
                 variant="ghost"
@@ -99,7 +92,7 @@ export function RenameCouch({
               >
                 {rename.isPending ? "Saving…" : "Save"}
               </Button>
-            </DialogFooter>
+            </LayerActions>
           </form>
         </DialogContent>
       </Dialog>
