@@ -200,6 +200,12 @@
 ) {
   --radius: 9999px;
 }
+/* iOS zooms the page in on a field with smaller text than this, also on a phone held sideways. */
+@media (pointer: coarse) {
+  :is([data-slot="input"], [data-slot="input-group-control"], [data-slot="textarea"]) {
+    --text-sm: 1rem;
+  }
+}
 /* A verb's words are a step larger, and an icon that stands alone too. */
 .group\/button[data-size="lg"] {
   --text-sm: var(--text-body);
