@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/select";
 import { forLaterQuery } from "@/api/for-later";
 import { providerFavoritesQuery } from "@/api/providers";
-import { radioFavoritesListQuery, radioRecognitionsQuery } from "@/api/radio";
+import { radioFavoritesListQuery } from "@/api/radio";
+import { identifiedSongsQuery } from "@/api/identified-songs";
 import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { upcomingQueue } from "../../../shared/queue";
@@ -55,7 +56,7 @@ export function SavedSections({
   const radio = useQuery({ ...radioFavoritesListQuery(credentials), enabled: connected });
   const lists = useQuery({ ...playlistsQuery(credentials), enabled: connected });
   const played = useQuery({ ...historyQuery(credentials), enabled: connected });
-  const identified = useQuery({ ...radioRecognitionsQuery(credentials), enabled: connected });
+  const identified = useQuery({ ...identifiedSongsQuery(credentials), enabled: connected });
   const tabs = [
     ["later", "For later", later.data?.items.length, later.isPending],
     [

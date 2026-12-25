@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { canIdentify } from "../src/shared/identified-song";
 import { recognizeSong, SongRecognitionError } from "../src/server/song-recognition";
 
 function audio(silence = false) {
@@ -126,4 +127,28 @@ test("unsafe or unrelated service links are not exposed", async () => {
     );
     expect(track?.url).toBeUndefined();
   }
+});
+
+test("everything that plays can be identified, except a track that says which song it is", () => {
+  const entry = (source: string, more: object = {}) => ({
+    id: "1",
+    title: "Title",
+    source,
+    ...more,
+  });
+  for (const [known, playing] of [
+    [true, entry("web:https://c418.bandcamp.com/track/sweden", { duration: 215 })],
+    [
+      true,
+      entry("web:https://www.youtube.com/watch?v=sWcLccMuCA8", {
+        duration: 294,
+        creator: { title: "Aphex Twin - Topic", url: "https://www.youtube.com/channel/x" },
+      }),
+    ],
+    [false, entry("web:https://soundcloud.com/a/a-long-mix", { duration: 6630 })],
+    [false, entry("web:https://radioblackout.org/podcast/arsider-maranzato/", { duration: 600 })],
+    [false, entry("radio:01234567-89ab-4cde-8fab-0123456789ab", { endless: true })],
+    [false, entry("web:https://files.example/song.mp3", { duration: 200 })],
+  ] as const)
+    expect(canIdentify(playing), playing.source).toBe(!known);
 });

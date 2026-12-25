@@ -341,6 +341,7 @@ function useShellValue() {
       mediaId: string;
       on?: string;
       fromStart: boolean;
+      position?: number;
       profileId: string;
       selection?: HistorySelection;
     }) =>
@@ -362,6 +363,7 @@ function useShellValue() {
             mediaId: item.mediaId,
             on: options.on,
             fromStart: options.fromStart === true,
+            position: options.position,
             profileId,
             ...(options.selection ? { selection: options.selection } : {}),
           });

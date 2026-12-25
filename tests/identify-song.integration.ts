@@ -12,15 +12,15 @@ import { afterEach, test } from "node:test";
 import { ControllerError } from "../src/server/devices";
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
-import { RadioError } from "../src/server/radio";
-import { createRadioRecognition, sampleRadio } from "../src/server/radio-recognition";
+import { createSongIdentification, sampleSound } from "../src/server/identify-song";
+import { SongRecognitionError } from "../src/server/song-recognition";
+import { openDatabase } from "../src/server/sqlite";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 for (const privatePlayback of [true, false]) {
-  test(`Core rejects recognition of ${privatePlayback ? "a private Playback" : "a forged radio URL"} before sampling`, async (t) => {
+  test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    // Radio Browser's mirrors answer from a private address, which Kit's pinned client refuses.
     t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
     const phone = await f.connect();
     const tv = await f.connect(f.devices[2]!);
@@ -31,7 +31,7 @@ for (const privatePlayback of [true, false]) {
         entry: {
           id: "radio",
           title: "Client-supplied station",
-          source: "https://example.com/couch-not-a-radio-station",
+          source: "https://example.com/couch-private-station",
           kind: "radio",
         },
         playNow: true,
@@ -49,7 +49,7 @@ for (const privatePlayback of [true, false]) {
     t.mock.method(childProcess, "spawn", (...args: Parameters<typeof spawn>) => {
       if (args[1]?.includes("s16le")) {
         samples++;
-        throw new Error("Untrusted recognition reached the sampler");
+        throw new Error("A private source reached the sampler");
       }
       return spawn(...args);
     });
@@ -58,22 +58,29 @@ for (const privatePlayback of [true, false]) {
       t.mock.restoreAll();
       syncBuiltinESMExports();
     });
-    const response = await f.api("/api/radio/recognize", f.devices[1]!.token, { playbackId });
-    assert.equal(response.status, privatePlayback ? 403 : 503, await response.text());
+    const response = await f.api("/api/identified-songs", f.devices[1]!.token, { playbackId });
+    assert.equal(response.status, privatePlayback ? 403 : 409, await response.text());
     assert.equal(samples, 0);
-    assert.deepEqual((await (await f.api("/api/radio/recognitions")).json()).items, []);
+    assert.deepEqual((await (await f.api("/api/identified-songs")).json()).items, []);
   });
 }
 
-const stationId = "01234567-89ab-4cde-8fab-0123456789ab";
-const source = "https://radio.example/stream";
-const station = async (target: { stationId: string } | { playbackId: string }) => {
-  if (!("stationId" in target) || target.stationId !== stationId)
-    throw new RadioError("Radio station not found.", 404);
-  return { id: stationId, source, title: "Fixture radio" };
+const playbackId = "playing-now";
+const source = "http://127.0.0.1:1/api/relay/playing-now/bytes/signed.mp3";
+const playing = async (id: string) => {
+  if (id !== playbackId) throw new SongRecognitionError("This isn't playing anymore.", 404);
+  return {
+    sound: { source, audioStream: 1 },
+    heardIn: {
+      title: "ARSIDER MARANZATO",
+      programme: "ARSIDER",
+      mediaId: "media:1",
+      position: 2530,
+    },
+  };
 };
-const post = (body: unknown = { stationId }, signal?: AbortSignal) =>
-  new Request("http://localhost/api/radio/recognize", {
+const post = (body: unknown = { playbackId }, signal?: AbortSignal) =>
+  new Request("http://localhost/api/identified-songs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -85,22 +92,14 @@ const openRecognitions = new Set<() => void>();
 afterEach(() => {
   for (const close of openRecognitions) close();
 });
-function createRecognition(
-  options: Omit<
-    Parameters<typeof createRadioRecognition>[0],
-    "databasePath" | "onChange" | "authorizeStation"
-  > &
-    Partial<
-      Pick<
-        Parameters<typeof createRadioRecognition>[0],
-        "databasePath" | "onChange" | "authorizeStation"
-      >
-    >,
-) {
-  const recognition = createRadioRecognition({
+type Options = Parameters<typeof createSongIdentification>[0];
+function createRecognition(options: Partial<Options>) {
+  const recognition = createSongIdentification({
     databasePath: ":memory:",
     onChange: () => {},
-    authorizeStation: (_target, _actor, authorize) => authorize,
+    authorizePlayback: (_playbackId, _actor, authorize) => authorize,
+    playing,
+    signal: new AbortController().signal,
     ...options,
   });
   const close = () => {
@@ -115,41 +114,32 @@ function createRecognition(
   };
 }
 const history = (recognition: ReturnType<typeof createRecognition>, authorize = allow) =>
-  recognition.handle(new Request("http://localhost/api/radio/recognitions"), authorize);
+  recognition.handle(new Request("http://localhost/api/identified-songs"), authorize);
 
-test("a playing unsaved station can be identified and retains its name in history", async () => {
-  const playbackId = "directory-playback";
-  const track = { title: "Directory song", artist: "Artist", provider: "shazam" as const };
+test("an episode is heard at the second it plays, on its own sound track, and says where to go back to", async () => {
+  const track = { title: "Found song", artist: "Artist", provider: "shazam" as const };
   const recognition = createRecognition({
-    station: async (target) => {
-      assert.deepEqual(target, { playbackId });
-      return { id: stationId, source, title: "Unsaved directory radio" };
-    },
-    signal: new AbortController().signal,
-    sample: async (url) => {
-      assert.equal(url, source);
+    sample: async (sound) => {
+      assert.deepEqual(sound, { source, audioStream: 1, position: 2530 });
       return { pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 };
     },
     recognize: async () => track,
   });
-  const response = await recognition.handle(post({ playbackId }), allow);
+  const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
   const entry = await response.json();
-  assert.deepEqual(entry.station, { id: stationId, name: "Unsaved directory radio" });
+  assert.deepEqual(entry.heardIn, (await playing(playbackId)).heardIn);
   assert.deepEqual(entry.track, track);
   assert.deepEqual((await (await history(recognition)).json()).items, [entry]);
   assert.equal(JSON.stringify(entry).includes(source), false);
 });
 
-test("recognition is manual, resolves only the saved station, and returns an uncached no-match observation", async () => {
+test("recognition is manual, takes only what plays, and returns an uncached no-match observation", async () => {
   let samples = 0,
     matches = 0;
   const audio = Buffer.from("fixture");
   const recognition = createRecognition({
-    station,
-    signal: new AbortController().signal,
-    sample: async (url, signal) => {
-      assert.equal(url, source);
+    sample: async (_sound, signal) => {
       assert.equal(signal.aborted, false);
       samples++;
       return { pcm: audio, sampledAt: 1_700_000_000_000 };
@@ -162,27 +152,26 @@ test("recognition is manual, resolves only the saved station, and returns an unc
   });
   await immediate();
   assert.equal(samples, 0);
-  const get = await recognition.handle(new Request("http://localhost/api/radio/recognize"), allow);
-  assert.equal(get.status, 405);
-  assert.equal(get.headers.get("Allow"), "POST");
+  const put = await recognition.handle(
+    new Request("http://localhost/api/identified-songs", { method: "PUT" }),
+    allow,
+  );
+  assert.equal(put.status, 405);
+  assert.equal(put.headers.get("Allow"), "GET, POST");
   for (const body of [
     null,
     [],
     {},
-    { stationId, url: source },
-    { stationId: 42 },
     { playbackId: 42 },
-    { stationId, playbackId: "directory-playback" },
-    { playbackId: "directory-playback", url: source },
+    { playbackId, url: source },
     { url: source },
-  ]) {
+  ])
     assert.equal((await recognition.handle(post(body), allow)).status, 400);
-  }
-  assert.equal((await recognition.handle(post({ stationId: source }), allow)).status, 404);
+  assert.equal((await recognition.handle(post({ playbackId: "ended" }), allow)).status, 404);
   assert.equal(
     (
       await recognition.handle(
-        new Request("http://localhost/api/radio/recognize", { method: "POST", body: "{}" }),
+        new Request("http://localhost/api/identified-songs", { method: "POST", body: "{}" }),
         allow,
       )
     ).status,
@@ -193,7 +182,6 @@ test("recognition is manual, resolves only the saved station, and returns an unc
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const result = await response.json();
-  assert.deepEqual(result.station, { id: stationId, name: "Fixture radio" });
   assert.deepEqual(result.requestedBy, requester);
   assert.equal(typeof result.id, "string");
   assert.deepEqual((await (await history(recognition)).json()).items, [result]);
@@ -217,8 +205,6 @@ test("authorization is rechecked before recognition and before returning a recog
         if (!authorized) throw new ControllerError("This device was removed. Pair again.", 401);
       };
       const recognition = createRecognition({
-        station,
-        signal: new AbortController().signal,
         sample: async () => {
           if (revokedAt === "sample") authorized = false;
           return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
@@ -241,14 +227,7 @@ test("authorization is rechecked before recognition and before returning a recog
     });
 });
 
-for (const revokedAt of [
-  "lookup",
-  "sample",
-  "programme",
-  "fingerprint",
-  "recognize",
-  "error",
-] as const) {
+for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"] as const) {
   test(`Playback programme permission is rechecked after ${revokedAt}`, async () => {
     let permitted = true;
     let matches = 0;
@@ -256,8 +235,8 @@ for (const revokedAt of [
       permitted = false;
     };
     const recognition = createRecognition({
-      authorizeStation: (target, actor, authorize) => {
-        assert.deepEqual(target, { playbackId: "playing-radio" });
+      authorizePlayback: (id, actor, authorize) => {
+        assert.equal(id, playbackId);
         assert.deepEqual(actor, requester);
         return () => {
           authorize();
@@ -265,19 +244,14 @@ for (const revokedAt of [
             throw new ControllerError("This playback is not sharing its outputs.", 403);
         };
       },
-      station: async () => {
+      playing: async (id) => {
         if (revokedAt === "lookup") revoke();
-        return { id: stationId, source, title: "Playing radio" };
+        return playing(id);
       },
-      signal: new AbortController().signal,
       sample: async () => {
         if (revokedAt === "sample" || revokedAt === "error") revoke();
         if (revokedAt === "error") throw new Error("Sampling failed after consent changed");
         return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
-      },
-      programme: async () => {
-        if (revokedAt === "programme") revoke();
-        return undefined;
       },
       recognize: async (_pcm, _signal, _request, beforeRequest) => {
         if (revokedAt === "fingerprint") revoke();
@@ -287,79 +261,71 @@ for (const revokedAt of [
         return { title: "Must not escape", provider: "shazam" };
       },
     });
-    const response = await recognition.handle(post({ playbackId: "playing-radio" }), allow);
+    const response = await recognition.handle(post(), allow);
     assert.equal(response.status, 403);
     assert.equal(matches, revokedAt === "recognize" ? 1 : 0);
     assert.deepEqual((await (await history(recognition)).json()).items, []);
   });
 }
 
-test("history survives reopening and preserves capture-time station, programme, requester and results", async (t) => {
+test("history survives reopening, and keeps what was found when only stations could be identified", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "couch-recognition-history-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
-  let sampledAt = 1_700_000_000_000,
-    title = "Original radio",
-    changes = 0;
-  const actor = { deviceId: "phone", name: "Original phone" };
-  const track = {
-    title: "Found song",
-    artist: "The artist",
-    album: "An album",
-    artworkUrl: "https://example.com/cover.jpg",
-    provider: "shazam" as const,
+  const track = { title: "Found song", artist: "The artist", provider: "shazam" as const };
+  const old = {
+    id: "old",
+    track,
+    sampledAt: 1_600_000_000_000,
+    station: { id: "01234567-89ab-4cde-8fab-0123456789ab", name: "Radio Blackout" },
+    programme: "ARSIDER",
+    requestedBy: requester,
   };
+  const db = openDatabase(databasePath);
+  db.exec(
+    "CREATE TABLE radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
+  );
+  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
+    old.id,
+    old.sampledAt,
+    JSON.stringify(old),
+  );
+  db.close();
+  let changes = 0;
+  const actor = { deviceId: "phone", name: "Original phone" };
   const options = {
     databasePath,
-    station: async () => ({ id: stationId, source, title }),
-    signal: new AbortController().signal,
     onChange: () => {
       changes++;
     },
-    sample: async () => ({ pcm: Buffer.from("audio"), sampledAt }),
-    programme: async (id: string, url: string, at: number) => {
-      assert.equal(id, stationId);
-      assert.equal(url, source);
-      assert.equal(at, sampledAt);
-      return "Original programme";
-    },
+    sample: async () => ({ pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 }),
     recognize: async () => track,
   };
   const first = createRecognition(options);
   const entry = await (await first.handle(post(), allow, actor)).json();
-  assert.equal(entry.programme, "Original programme");
-  assert.deepEqual(entry.track, track);
   assert.equal(changes, 1);
-  title = "Renamed radio";
   actor.name = "Renamed phone";
-  sampledAt++;
   first.close();
-  const reopened = createRecognition({
-    ...options,
-    programme: async () => {
-      throw new Error("No guide available");
-    },
-    recognize: async () => null,
-  });
-  const second = await (await reopened.handle(post(), allow, actor)).json();
+  const reopened = createRecognition(options);
   const response = await history(reopened);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
+  const { station: _station, programme: _programme, ...kept } = old;
   assert.deepEqual(
     (await response.json()).items,
-    [second, entry],
-    "History must be persisted and newest first",
+    [entry, { ...kept, heardIn: { title: "Radio Blackout", programme: "ARSIDER" } }],
+    "Everything found is kept, newest first",
   );
-  assert.equal(entry.station.name, "Original radio");
   assert.equal(entry.requestedBy.name, "Original phone");
-  assert.equal(second.station.name, "Renamed radio");
-  assert.equal(second.requestedBy.name, "Renamed phone");
-  assert.equal(second.track, null);
-  assert.equal(second.programme, undefined, "An unavailable guide is omitted, never fabricated");
-  assert.equal(changes, 2);
-  assert.equal(
-    JSON.stringify(entry).includes(source),
-    false,
-    "History must not retain the stream URL or audio",
+  const saved = openDatabase(databasePath);
+  const row = saved
+    .query<{ entry: string }, [string]>("SELECT entry FROM radio_recognitions WHERE id = ?")
+    .get(entry.id);
+  saved.close();
+  const { station, programme } = JSON.parse(row!.entry);
+  assert.deepEqual(
+    [station.name, programme],
+    ["ARSIDER MARANZATO", "ARSIDER"],
+    "A Couch that knows only stations shows it, too",
   );
   assert.equal(
     (
@@ -368,15 +334,6 @@ test("history survives reopening and preserves capture-time station, programme, 
       })
     ).status,
     401,
-  );
-  assert.equal(
-    (
-      await reopened.handle(
-        new Request("http://localhost/api/radio/recognitions", { method: "POST" }),
-        allow,
-      )
-    ).status,
-    405,
   );
   reopened.close();
 });
@@ -427,9 +384,37 @@ test(
       ],
       { maxBuffer: 4 * 1024 * 1024 },
     );
+    // The second sound track changes from 440 to 1000 Hz after 20 of its 40 seconds.
+    const film = execFileSync(
+      ffmpeg,
+      [
+        ..."-hide_banner -loglevel error -f lavfi -i sine=frequency=440:sample_rate=16000".split(
+          " ",
+        ),
+        ..."-f lavfi -i aevalsrc=sin(2*PI*t*if(lt(t\\,20)\\,440\\,1000)):s=16000".split(" "),
+        ..."-map 0 -map 1 -t 40 -c:a pcm_s16le -f matroska pipe:1".split(" "),
+      ],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
+    const show = execFileSync(
+      ffmpeg,
+      "-hide_banner -loglevel error -f lavfi -i sine -t 300 -b:a 128k -f mp3 pipe:1".split(" "),
+      { maxBuffer: 8 * 1024 * 1024 },
+    );
     let privateContacts = 0,
       released = 0;
+    const showReads: number[] = [];
     const server = createServer((request, response) => {
+      if (request.url === "/show.mp3") {
+        const from = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
+        showReads.push(from);
+        response.writeHead(206, {
+          "Content-Length": show.length - from,
+          "Content-Range": `bytes ${from}-${show.length - 1}/${show.length}`,
+        });
+        response.end(show.subarray(from));
+        return;
+      }
       if (request.url === "/secret.ts") privateContacts++;
       if (request.url === "/private.m3u8") {
         response.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" });
@@ -438,8 +423,9 @@ test(
         );
         return;
       }
-      response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": input.length });
-      response.end(input);
+      const body = request.url === "/film.mkv" ? film : input;
+      response.writeHead(200, { "Content-Length": body.length });
+      response.end(body);
     });
     const port = await listen(server);
     t.after(() => {
@@ -472,8 +458,8 @@ test(
     await t.test(
       "a 15-second stereo source becomes timestamped 12-second 16 kHz mono PCM",
       async () => {
-        const { pcm, sampledAt } = await sampleRadio(
-          `http://radio.test:${port}/radio.wav`,
+        const { pcm, sampledAt } = await sampleSound(
+          { source: `http://radio.test:${port}/radio.wav` },
           AbortSignal.timeout(5000),
           dependencies,
         );
@@ -487,6 +473,28 @@ test(
         await closedProxy(proxies.at(-1)!);
       },
     );
+    await t.test("a film is heard on its chosen sound track, at the second it plays", async () => {
+      const { pcm } = await sampleSound(
+        { source: `http://radio.test:${port}/film.mkv`, audioStream: 1, position: 24 },
+        AbortSignal.timeout(5000),
+        dependencies,
+      );
+      const crossings = Array.from({ length: pcm.length / 2 - 1 }, (_, index) =>
+        Number(pcm.readInt16LE(index * 2) < 0 !== pcm.readInt16LE(index * 2 + 2) < 0),
+      ).reduce((sum, crossing) => sum + crossing, 0);
+      const hertz = crossings / 2 / (pcm.length / 2 / 16_000);
+      assert.ok(Math.abs(hertz - 1000) < 5, `heard ${hertz} Hz`);
+      assert.equal(released, 2);
+    });
+    await t.test("a long show is read where it plays, not from its beginning", async () => {
+      const { pcm } = await sampleSound(
+        { source: `http://radio.test:${port}/show.mp3`, position: 240 },
+        AbortSignal.timeout(5000),
+        dependencies,
+      );
+      assert.equal(pcm.length, 12 * 16_000 * 2);
+      assert.ok(Math.abs(showReads.at(-1)! / show.length - 240 / 300) < 0.01, `${showReads}`);
+    });
     await t.test(
       "private direct streams and HLS children never reach the destination",
       async () => {
@@ -495,14 +503,14 @@ test(
           `http://radio.test:${port}/private.m3u8`,
         ]) {
           await assert.rejects(
-            sampleRadio(url, AbortSignal.timeout(5000), dependencies),
-            /reachable public radio stream/,
+            sampleSound({ source: url }, AbortSignal.timeout(5000), dependencies),
+            /Couldn't listen to this/,
           );
           await closedProxy(proxies.at(-1)!);
         }
         assert.ok(checked.includes("127.0.0.1"));
         assert.equal(privateContacts, 0);
-        assert.equal(released, 3);
+        assert.equal(released, 5);
       },
     );
   },

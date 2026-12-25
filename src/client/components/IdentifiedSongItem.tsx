@@ -1,23 +1,27 @@
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import type { RadioRecognitionEntry } from "../../shared/radio-recognition";
+import type { IdentifiedSong } from "../../shared/identified-song";
 import { searchLocation } from "@/search";
-import { formatClock } from "@/time-format";
+import { metaLine } from "@/media-caption";
+import { formatClock, formatDuration } from "@/time-format";
 import { MediaArtwork } from "./MediaArtwork";
 import { Button } from "./ui/button";
 import { Item } from "./ui/item";
 
 /** A found song searches Couch's audio sources, including music videos. */
-export function RadioRecognitionItem({
+export function IdentifiedSongItem({
   entry,
   history = false,
+  onPlayFrom,
   onDismiss,
 }: {
-  entry: RadioRecognitionEntry;
+  entry: IdentifiedSong;
   history?: boolean;
+  /** Goes back to where it was heard; undefined where nothing can play it again. */
+  onPlayFrom?: (position: number) => void;
   onDismiss?: () => void;
 }) {
-  const { track } = entry;
+  const { track, heardIn } = entry;
   const time = new Date(entry.sampledAt);
   const title = track?.title ?? "No song identified";
   const query = [track?.artist, track?.title].filter(Boolean).join(" ");
@@ -41,8 +45,7 @@ export function RadioRecognitionItem({
         )}
         {history && (
           <span className="text-sm text-pretty text-muted-foreground">
-            {entry.station.name}
-            {entry.programme && `, ${entry.programme}`}
+            {metaLine(heardIn.title, heardIn.programme)}
           </span>
         )}
         <span className="text-meta text-muted-foreground">
@@ -79,6 +82,19 @@ export function RadioRecognitionItem({
           <div>{content}</div>
         )}
       </Item>
+      {onPlayFrom && heardIn.position !== undefined && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="tabular-nums"
+          aria-label={`Play ${heardIn.title} from ${formatDuration(heardIn.position)}`}
+          title={`Play from ${formatDuration(heardIn.position)}`}
+          onClick={() => onPlayFrom(heardIn.position!)}
+        >
+          <Play aria-hidden="true" />
+          {formatDuration(heardIn.position)}
+        </Button>
+      )}
       {onDismiss && (
         <Button
           variant="ghost"

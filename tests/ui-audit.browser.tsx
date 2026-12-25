@@ -221,7 +221,7 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
           },
         },
       };
-    else if (path === "/api/radio/recognitions") body = { items: [] };
+    else if (path === "/api/identified-songs") body = { items: [] };
     else if (path === "/api/radio/favorites") body = { favorites: [station] };
     else if (path.startsWith("/api/radio/stations/")) body = { station };
     else if (path === "/api/radio/stations") body = { stations: [station] };

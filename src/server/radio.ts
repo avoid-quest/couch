@@ -434,7 +434,7 @@ export function createRadio({
 
   return {
     metadata: {
-      async get(id: string, streamUrl: string, signal?: AbortSignal, at?: number) {
+      async get(id: string, streamUrl: string, signal?: AbortSignal) {
         if (closed || signal?.aborted) return { programme: null, retryAt: Date.now() + 60_000 };
         const row = listed(id);
         if (!row) return { programme: null, retryAt: Date.now() + 60_000 };
@@ -445,8 +445,8 @@ export function createRadio({
         const latest = listed(id);
         if (!latest || station(JSON.parse(latest.station)).url !== streamUrl)
           return { programme: null, retryAt: Date.now() + 60_000 };
-        const programme = radioNow(guide, current.id, at),
-          next = radioNext(guide, at);
+        const programme = radioNow(guide, current.id),
+          next = radioNext(guide);
         return {
           programme,
           retryAt: Math.min(retryAt, programme?.expiresAt ?? Infinity, next?.start ?? Infinity),
@@ -529,30 +529,6 @@ export function createRadio({
       );
       if (current?.id !== id)
         throw new RadioError("Radio station not found. Refresh its playlist or add it again.", 404);
-      return current;
-    },
-    async getStationByUrl(source: string): Promise<RadioStation> {
-      assertOpen();
-      const url = httpUrl(source);
-      if (!url) throw new RadioError("Identification needs a public HTTP or HTTPS radio stream.");
-      const row = db
-        .query<{ station: string }, [string, string]>(
-          "SELECT station FROM radio_playlist_stations WHERE json_extract(station, '$.url') = ? UNION ALL SELECT station FROM radio_favorites WHERE json_extract(station, '$.url') = ? LIMIT 1",
-        )
-        .get(url, url);
-      if (row) return station(JSON.parse(row.station));
-      for (const { stations, expires } of [...cache.values()].reverse()) {
-        const found = expires > Date.now() && stations.find((station) => station.url === url);
-        if (found) return found;
-      }
-      const current = await radioBrowser(RadioBrowser.searchByStreamUrl(url, mirrorOptions)).then(
-        (page) => page.items.map(directoryStation).find((station) => station?.url === url),
-        (error: unknown) => {
-          throw unavailable(error);
-        },
-      );
-      if (!current)
-        throw new RadioError("Radio station not found in the catalog or directory.", 404);
       return current;
     },
     favorites(): RadioStation[] {
