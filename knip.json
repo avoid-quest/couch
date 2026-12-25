@@ -29,6 +29,7 @@
     "app-builder-lib",
     "@opendaw/lib-dom",
     "@opendaw/lib-std",
+    "@opendaw/stock-plugins",
     "@opendaw/studio-adapters",
     "@opendaw/studio-boxes",
     "@opendaw/studio-core",

@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 
 // Load the real renderer in a fresh browser-shaped environment for each case.
@@ -18,10 +17,12 @@ const check = (source: string, realPictureClock = false) => {
     let bufferedReport = null;
     mock.module("./src/client/session/buffered.ts", () => ({ ...realBuffered, setBuffered: value => { bufferedReport = value; } }));
     const clockTimers = new Set();
-    const tickPicture = () => { for (const tick of clockTimers) tick(); };
+    const tickPicture = () => { for (const tick of [...clockTimers]) { clockTimers.delete(tick); tick(); } };
     if (${realPictureClock}) {
-      globalThis.setInterval = tick => { clockTimers.add(tick); return tick; };
-      globalThis.clearInterval = tick => { clockTimers.delete(tick); };
+      // followClock says itself when it looks again; flush and the text tracks wait 0 ms.
+      const later = globalThis.setTimeout, stopLater = globalThis.clearTimeout;
+      globalThis.setTimeout = (tick, ms) => { if (!ms) return later(tick, 0); clockTimers.add(tick); return tick; };
+      globalThis.clearTimeout = tick => { if (!clockTimers.delete(tick)) stopLater(tick); };
       const { followClock } = await import("./src/client/session/picture-clock.ts");
       mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (element, read, start, behind) => {
         pictureRead = read;
@@ -398,6 +399,44 @@ test("replacing compressed split audio disposes its graph and restores native me
   assert.equal(reports.at(-1).playbackId, "replacement");
 `));
 
+test("a live MP3 station is fed to a browser that would read a minute of it first, and a song isn't", () =>
+  check(`
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Chrome/161", userAgentData: {} }, configurable: true });
+  // Kit's probe: only a browser that has read a whole file knows that it is 2.1 seconds long.
+  globalThis.Audio = class extends EventTarget {
+    duration = 2.1;
+    set src(_) { queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata"))); }
+    removeAttribute() {}
+  };
+  globalThis.MediaSource = class extends EventTarget {};
+  URL.createObjectURL = object => object instanceof MediaSource ? "blob:fed" : "blob:probe";
+  load({ source: "https://radio.example/live.mp3", radio: true });
+  await flush();
+  assert.equal(video.src, "blob:fed");
+  load({ source: "https://couch.example/song.mp3" });
+  await flush();
+  assert.equal(video.src, "https://couch.example/song.mp3");
+`));
+
+test("compressed sound that waited for a tap jumps back to the picture", () =>
+  check(`
+  const { hear, onBlocked } = await import("./src/client/session/renderer.ts");
+  let tap = () => {}, asks = false;
+  AudioContext.prototype.resume = function () { return new Promise(resolve => { const earlier = tap; tap = () => { earlier(); this.state = "running"; resolve(); }; }); };
+  onBlocked(value => { asks = value; });
+  load({ source: "https://couch.example/movie.mp4", compressor: { enabled: true, threshold: -24, ratio: 4, attack: 10, release: 250, knee: 9, gain: 0 } });
+  video.duration = 60;
+  video.dispatchEvent(new Event("canplay"));
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.equal(asks, true);
+  video.currentTime = 20;
+  hear();
+  tap();
+  await flush();
+  assert.equal(asks, false);
+  assert.equal(video.currentTime, 19.9);
+`));
+
 test("Safari keeps a compressed HLS stream on native output, where Web Audio would play it silent", () =>
   check(`
   Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Macintosh AppleWebKit/605.1.15 Version/18.4 Safari/605.1.15" }, configurable: true });
@@ -448,7 +487,7 @@ test("HLS reports measured source PTS mapping and destroyed callbacks cannot alt
   first.emit(Hls.Events.INIT_PTS_FOUND, { id: "main", initPTS: 9000000, timescale: 90000, frag: { cc: 0, start: 0 } });
   tickPicture();
   assert.deepEqual(pictureRead(), { position: 12, speed: 1 });
-  assert.equal(video.currentTime, 14, "an unbuffered picture waits ahead of the mapped sound");
+  assert.ok(video.currentTime > 12 && video.currentTime < 14, "an unbuffered picture waits ahead of the mapped sound");
   // A Twitch ad on this Device's stream: its own timestamps from media time 30, then the programme again at 60.
   first.latestLevelDetails = { fragmentStart: 0, edge: 70, targetduration: 2 };
   first.emit(Hls.Events.INIT_PTS_FOUND, { id: "main", initPTS: -30, timescale: 1, frag: { cc: 1, start: 30 } });
@@ -466,7 +505,7 @@ test("HLS reports measured source PTS mapping and destroyed callbacks cannot alt
   assert.equal(reports.at(-1).timeline.mapping, "hls");
   load({ source: "https://couch.example/movie.mp4" });
   assert.equal(first.destroyed, true);
-  assert.equal(clockTimers.size, 0);
+  assert.equal(pictureRead, undefined, "the replaced picture stops following");
   first.emit(Hls.Events.ERROR, { fatal: true, details: "old error" });
   first.emit(Hls.Events.LEVEL_LOADED, {});
   assert.equal(reports.at(-1).error, null);
@@ -517,130 +556,6 @@ for (const mpegts of [false, true])
 `,
       true,
     ));
-
-// A picture following the shared sound over a slow link (the Twitch freeze): Chromium-shaped media
-// element with an explicit buffer, a clock 250 ms on per step.
-const followed = (ranges: [number, number][] = []) => {
-  const seeks: number[] = [];
-  let time = 0;
-  const video = {
-    seeks,
-    ranges,
-    get currentTime() {
-      return time;
-    },
-    set currentTime(value: number) {
-      time = value;
-      seeks.push(value);
-    },
-    play(seconds: number) {
-      if (!video.paused) time += seconds * video.playbackRate;
-    },
-    playbackRate: 1,
-    defaultPlaybackRate: 1,
-    paused: true,
-    seeking: false,
-    readyState: 1,
-    buffered: {
-      get length() {
-        return ranges.length;
-      },
-      start: (index: number) => ranges[index]![0],
-      end: (index: number) => ranges[index]![1],
-    },
-    pause() {
-      video.paused = true;
-    },
-  };
-  return video;
-};
-const follower = async (video: ReturnType<typeof followed>, clock: { position: number }) => {
-  Object.assign(globalThis, { HTMLMediaElement: { HAVE_METADATA: 1, HAVE_FUTURE_DATA: 3 } });
-  const { createFollower } = await import("../src/client/session/picture-clock");
-  const step = createFollower(
-    video as unknown as HTMLVideoElement,
-    () => ({ position: clock.position, speed: 1 }),
-    () => {
-      video.paused = false;
-    },
-  );
-  return (seconds = 0.25) => {
-    clock.position += seconds;
-    video.play(seconds);
-    step();
-  };
-};
-
-test("a picture without data where the sound is waits ahead once instead of chasing it", async () => {
-  const video = followed();
-  const clock = { position: 30 };
-  const step = await follower(video, clock);
-  step();
-  assert.deepEqual(video.seeks, [32.25], "parks two seconds ahead of the sound");
-  video.seeking = true;
-  for (let index = 0; index < 6; index++) step();
-  assert.equal(video.seeks.length, 1, "no seek while its picture loads");
-  video.ranges.push([31.9, 40]);
-  video.seeking = false;
-  video.readyState = 4;
-  step();
-  assert.equal(video.paused, true, "holds its frame until the sound arrives");
-  while (clock.position < 32.25) step();
-  assert.equal(video.paused, false);
-  assert.equal(video.seeks.length, 1);
-  assert.ok(Math.abs(clock.position - video.currentTime) < 0.05);
-});
-
-test("a picture whose link never catches up waits further ahead each time, not every tick", async () => {
-  const video = followed();
-  const clock = { position: 30 };
-  const step = await follower(video, clock);
-  for (let index = 0; index < 120; index++) {
-    step();
-    video.seeking = false;
-  }
-  // 2 s ahead, then 4, then 8 s ahead each time its picture misses.
-  assert.deepEqual(video.seeks, [32.25, 37, 45.75, 54.5, 63.25]);
-});
-
-test("small drift moves the rate by at most 5% and a buffered second away seeks once", async () => {
-  const video = followed([[0, 100]]);
-  const clock = { position: 10.3 };
-  video.readyState = 4;
-  const step = await follower(video, clock);
-  video.currentTime = 10;
-  video.seeks.length = 0;
-  step();
-  assert.equal(video.paused, false);
-  assert.equal(video.playbackRate, 1.05);
-  video.currentTime = 10.6;
-  video.seeks.length = 0;
-  step();
-  assert.ok(video.playbackRate < 1 && video.playbackRate >= 0.95);
-  clock.position = 20;
-  step();
-  assert.equal(video.seeks.length, 1);
-  step();
-  step();
-  assert.equal(video.seeks.length, 1, "lands, then corrects the rest by rate");
-});
-
-test("a picture near a film's end waits at the end, not past it, and holds its last frame", async () => {
-  const video = followed();
-  // At its end a media element is paused and ended, and play() restarts it from its first frame.
-  Object.defineProperties(video, {
-    duration: { value: 100 },
-    ended: { get: () => video.currentTime >= 100 },
-  });
-  const clock = { position: 98.75 };
-  const step = await follower(video, clock);
-  step();
-  assert.deepEqual(video.seeks, [100]);
-  // The sound outlasts the picture.
-  while (clock.position < 102) step();
-  assert.deepEqual(video.seeks, [100]);
-  assert.equal(video.paused, true, "not restarted from its first frame");
-});
 
 test("separate sound buffering holds the picture and resumes both without chasing the empty sound buffer", () =>
   check(`

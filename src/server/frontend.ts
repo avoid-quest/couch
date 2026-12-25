@@ -17,9 +17,9 @@ const types: Record<string, string> = {
   ".txt": "text/plain;charset=utf-8",
   ".wasm": "application/wasm",
 };
-// FX's openDAW engine shares memory with its audio worklet (SharedArrayBuffer), which only a cross-origin
-// isolated page has. Credentialless keeps cross-origin artwork and media loading without CORP headers;
-// workers need the same policy as the page that starts them.
+// FX's openDAW engine shares memory with its audio worklet (SharedArrayBuffer) where the page is cross-origin
+// isolated. Where a browser doesn't isolate it, as Safari, the engine copies instead. Credentialless keeps
+// cross-origin artwork and media loading without CORP headers; workers need the same policy as their page.
 export const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",

@@ -142,9 +142,10 @@ except on Android and iOS, where it keeps the official player ([Live audio](live
   volume and delay.
 - Pause, seek and speed restart FFmpeg where the Playback is.
 - Screens showing a synced picture fetch the video themselves, play it muted and
-  follow Sendspin's clock (`src/client/session/picture-clock.ts`): small drift by
-  playback rate, a large one by one seek into buffered picture. A picture with no
-  data where the sound is waits a little ahead for the clock instead of chasing it.
+  follow Sendspin's clock with kit's `followClock`
+  (`src/client/session/picture-clock.ts`): small drift by playback rate, a large
+  one by one seek into buffered picture. A picture with no data where the sound is
+  waits a little ahead for the clock instead of chasing it.
 - For an endless URL stream (Twitch or YouTube live, Live TV; Live audio captures
   are separate, see [Live audio](live-audio.md)) the position is the source's own
   timestamp (`-copyts`), which hls.js maps onto each screen's timeline per

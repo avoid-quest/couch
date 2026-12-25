@@ -394,11 +394,16 @@ const outputLevel = () => (blocked || following ? 0 : volume);
 const resumeCompression = () => {
   const current = processing;
   if (!current || following || current.context.state === "running") return;
+  const tapped = blocked;
   void current.context.resume().then(
     () => {
       if (processing !== current) return;
       setBlocked(false);
       apply();
+      // Until the tap WebKit piles up sound, which would play that far behind the picture. Only a jump to
+      // another place empties it.
+      if (tapped && playbackId && Number.isFinite(video.duration))
+        play({ type: "seek", playbackId, position: Math.max(0, video.currentTime - 0.1) });
       follow();
     },
     () => {
@@ -441,7 +446,7 @@ export const cantCompressHere = (playback: string) =>
     live: live() || !!loading.mpegts,
     protocol: isPlaylist(loading) ? "hls" : undefined,
   });
-/** This Device plays the item, but its page isn't isolated enough for openDAW. */
+/** This Device plays the item, but openDAW can't run in its browser, or on an address with plain http. */
 export const cantRunFxHere = (playback: string) =>
   playback === playbackId && !!loading && !isOpenDawSupported();
 // Until metadata arrives a pasted stream may turn out live (duration Infinity), which WebKit can't compress.
@@ -573,6 +578,8 @@ const open = (command: NonNullable<typeof loading>) => {
     {
       url: command.source,
       protocol: command.mpegts ? "mpegts" : timestamps || command.hls ? "hls" : undefined,
+      // Kit starts a live MP3 at once where Chromium would read a minute of it first.
+      live: command.radio,
     },
     {
       startPositionSeconds: begin(command),
