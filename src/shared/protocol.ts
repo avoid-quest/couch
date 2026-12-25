@@ -185,7 +185,7 @@ export type SessionState = {
   controls?: PlaybackControls;
   controlling?: string;
   textField?: RemoteTextField | null;
-  queue: QueueEntry[];
+  queue: readonly QueueEntry[];
   // upcoming: the first entries Autoplay will play after Up next, in order, of total; GET /api/autoplay
   // pages through the rest.
   autoplay?: {

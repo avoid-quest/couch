@@ -645,7 +645,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             }
           })();
         },
-        saveQueue(queue: QueueEntry[], cursorEntryId: string | null = null) {
+        saveQueue(queue: readonly QueueEntry[], cursorEntryId: string | null = null) {
           db.transaction(() => {
             const retained = queue.filter((entry) => !entry.liveSourceId);
             const cursor = queue.findIndex((entry) => entry.id === cursorEntryId);

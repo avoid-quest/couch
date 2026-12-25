@@ -15,8 +15,8 @@ import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 type Options = {
   databasePath: string;
   onChange: () => void;
-  queue: (playedBy?: PlaybackActor) => QueueEntry[];
-  upNext?: (playedBy?: PlaybackActor) => QueueEntry[];
+  queue: (playedBy?: PlaybackActor) => readonly QueueEntry[];
+  upNext?: (playedBy?: PlaybackActor) => readonly QueueEntry[];
   loadQueue: (
     entries: QueueEntry[],
     mode: PlaylistLoadMode,
@@ -139,7 +139,7 @@ function resolvedSource(
 
 // Queue sources are original catalog references or user-selected URLs. Resolved
 // provider streams belong to player loads and never enter this table.
-export function capturePlaylistEntries(queue: QueueEntry[]): QueueEntry[] {
+export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry[] {
   queue = queue.filter((entry) => !entry.liveSourceId);
   if (!queue.length) throw new PlaylistError("Add something to the queue before saving it.");
   if (queue.length > 500) throw new PlaylistError("A playlist can contain up to 500 entries.");
