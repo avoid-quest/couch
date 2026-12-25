@@ -8,8 +8,19 @@ import { isRadio } from "../../../shared/radio";
 import { playbackStatus } from "@/playback-status";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from "react";
+import {
+  memo,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type Ref,
+} from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { apiSend } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,6 +56,9 @@ export const entryShape = (entry: QueueEntry): ArtShape =>
   isRadio(entry)
     ? "square"
     : artShape(sourceLabel(entry.source), entry.collection ? "episode" : "media");
+
+// A few screens of rows: a queue holds up to 500, and drawing them all holds a phone up for seconds.
+const rowsAtOnce = 50;
 
 type Props = {
   state: ClientSessionState | null;
@@ -149,6 +163,10 @@ export function QueuePanel({
     },
   });
   const keeping = keep.isPending;
+  const playEntry = useCallback(
+    (entry: QueueEntry) => void run({ type: "play", entryId: entry.id }),
+    [run],
+  );
   const panelRef = useRef<HTMLElement>(null);
   const focusedEntry = useRef<{
     element: HTMLElement;
@@ -156,6 +174,9 @@ export function QueuePanel({
     index: number;
     label: string | null;
   } | null>(null);
+  // Back from a row's Details needs that row at once, wherever it is.
+  const returning = useLocation({ select: (location) => !!location.state.detailFocus });
+  const [drawn, setDrawn] = useState(returning ? Infinity : rowsAtOnce);
   const queue = state?.queue ?? [];
   const currentIndex = queue.findIndex((entry) => entry.id === state?.currentEntryId);
   const cursorIndex = state ? queueCursorIndex(state) : -1;
@@ -163,6 +184,18 @@ export function QueuePanel({
     .slice(0, cursorIndex + 1)
     .filter((entry) => entry.id !== state?.currentEntryId);
   const upNext = queue.slice(cursorIndex + 1);
+  const wholeQueue = upNext.length <= drawn;
+  const verbs = useMemo(
+    () => ({
+      credentials,
+      queue,
+      connected,
+      run,
+      firstUpcomingIndex: cursorIndex + 1,
+      lastUpcomingIndex: queue.length - 1,
+    }),
+    [credentials, queue, connected, run, cursorIndex],
+  );
   const current = currentIndex >= 0 ? queue[currentIndex] : null;
   const currentLabel = playbackStatus(state, connected).label;
   const currentLength = current
@@ -410,7 +443,7 @@ export function QueuePanel({
                     </div>
                   </div>
                   <ul aria-label="Up next" className="m-0 list-none divide-y border-y p-0">
-                    {upNext.map((entry, index) => {
+                    {upNext.slice(0, drawn).map((entry, index) => {
                       const { time, length } = board(entry);
                       const meta = [
                         length,
@@ -428,25 +461,18 @@ export function QueuePanel({
                           meta={meta || undefined}
                           time={time}
                           disabled={!available}
-                          onPlay={() => void run({ type: "play", entryId: entry.id })}
-                          verbs={{
-                            credentials,
-                            entry,
-                            index: cursorIndex + 1 + index,
-                            queue,
-                            connected,
-                            run,
-                            firstUpcomingIndex: cursorIndex + 1,
-                            lastUpcomingIndex: queue.length - 1,
-                          }}
+                          onPlay={playEntry}
+                          index={cursorIndex + 1 + index}
+                          verbs={verbs}
                         />
                       );
                     })}
                   </ul>
+                  {!wholeQueue && <LoadMore onVisible={() => setDrawn(drawn + rowsAtOnce)} />}
                 </>
               )}
               {/* What Autoplay picked continues the list, quieter than what someone queued. */}
-              {autoplayUpcoming.length > 0 && (
+              {wholeQueue && autoplayUpcoming.length > 0 && (
                 <>
                   <h3 className={cn("text-sm text-muted-foreground", upNext.length > 0 && "pt-4")}>
                     Then from {autoplay!.contextTitle}
@@ -463,7 +489,7 @@ export function QueuePanel({
                           time={time}
                           quiet
                           disabled={!available}
-                          onPlay={() => void run({ type: "play", entryId: entry.id })}
+                          onPlay={playEntry}
                         />
                       );
                     })}
@@ -478,7 +504,7 @@ export function QueuePanel({
           ) : (
             <p className="text-sm text-muted-foreground">Nothing queued.</p>
           )}
-          {previous.length > 0 && (
+          {wholeQueue && previous.length > 0 && (
             <Collapsible className="grid gap-2">
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" className="-mx-2.5 justify-between text-base">
@@ -494,17 +520,9 @@ export function QueuePanel({
                       entry={entry}
                       shape={shape}
                       disabled={!available}
-                      onPlay={() => void run({ type: "play", entryId: entry.id })}
-                      verbs={{
-                        credentials,
-                        entry,
-                        index: queue.indexOf(entry),
-                        queue,
-                        connected,
-                        run,
-                        firstUpcomingIndex: cursorIndex + 1,
-                        lastUpcomingIndex: queue.length - 1,
-                      }}
+                      onPlay={playEntry}
+                      index={queue.indexOf(entry)}
+                      verbs={verbs}
                     />
                   ))}
                 </ul>
@@ -521,13 +539,15 @@ export function QueuePanel({
 // a tile's. An entry's page holds only Play and Save, so the row keeps its "…". Its start time ends the row as a board line
 // does: the name heavy, the time light (docs/design.md).
 // `quiet` mutes its title (what Autoplay picked), leaving its meta and links at their contrast.
-function QueueRow({
+// memo: the list draws again every second for its clock, and a queue holds up to 500 rows.
+const QueueRow = memo(function QueueRow({
   entry,
   shape,
   meta,
   time,
   onPlay,
   disabled,
+  index = -1,
   verbs,
   quiet = false,
 }: {
@@ -535,13 +555,14 @@ function QueueRow({
   shape: ArtShape;
   meta?: string;
   time?: string;
-  onPlay?: () => void;
+  onPlay?: (entry: QueueEntry) => void;
   disabled?: boolean;
-  verbs?: QueueActionsProps;
+  index?: number;
+  verbs?: Omit<QueueActionsProps, "entry" | "index">;
   quiet?: boolean;
 }) {
   const details = useDetailNavigation();
-  const actions = useQueueActions(verbs);
+  const actions = useQueueActions(verbs && { ...verbs, entry, index });
   const related = useRelatedMenu({
     collection: entry.collection,
     creator: entry.creator,
@@ -616,7 +637,7 @@ function QueueRow({
           {...options.target}
           aria-label={`Play ${entry.title}`}
           disabled={disabled}
-          onClick={onPlay}
+          onClick={() => onPlay(entry)}
           className="group text-foreground h-auto min-w-0 flex-1 justify-start gap-3 p-0 text-left font-normal whitespace-normal"
         >
           {content}
@@ -627,9 +648,9 @@ function QueueRow({
       <ItemMenu menu={options} title={entry.title} />
     </li>
   );
-}
+});
 
-/** Asks for more as it nears the view: Autoplay's next page loads before Up next's end shows. */
+/** Asks for more as it nears the view: more of the queue draws, and Autoplay's next page loads, before Up next's end shows. */
 function LoadMore({ onVisible }: { onVisible: () => void }) {
   return (
     <div
@@ -640,7 +661,8 @@ function LoadMore({ onVisible }: { onVisible: () => void }) {
           (items) => {
             if (items.some((item) => item.isIntersecting)) onVisible();
           },
-          { rootMargin: "400px" },
+          // Up next scrolls in its own box, which rootMargin doesn't widen.
+          { rootMargin: "400px", scrollMargin: "400px" },
         );
         observer.observe(element);
         return () => observer.disconnect();

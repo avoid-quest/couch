@@ -755,8 +755,24 @@ export async function createHub(options: HubOptions) {
   const failures = new WeakMap<Socket<SocketData>, Set<string>>();
   const sentStates = new WeakMap<
     Socket<SocketData>,
-    Partial<Record<"couch" | "playback" | "outputs", string>>
+    Partial<Record<"couch" | "queue" | "playback" | "outputs", string>>
   >();
+  // A queue is replaced when it changes, never edited, so each is written once however often its Playback is sent.
+  // Only a Live source's name and description change under its entry.
+  const writtenQueues = new WeakMap<readonly QueueEntry[], string>();
+  const queueMessage = (queue: readonly QueueEntry[]) => {
+    const written = writtenQueues.get(queue);
+    if (written) return written;
+    const shown = queue.map((entry) => {
+      const source = live.source(entry.liveSourceId ?? "");
+      return source?.intent === "live"
+        ? { ...entry, title: liveTitle(source), subtitle: source.metadata?.description }
+        : entry;
+    });
+    const message = JSON.stringify({ type: "queue", queue: shown } satisfies ServerMessage);
+    if (!queue.some((entry) => entry.liveSourceId)) writtenQueues.set(queue, message);
+    return message;
+  };
   const browserLoads = new WeakMap<
     Socket<SocketData>,
     Extract<PlaybackCommand, { type: "load" }>
@@ -3317,15 +3333,9 @@ export async function createHub(options: HubOptions) {
         ),
         actions = capabilities(target, actor),
         view = `${playback?.id}:${device}:${volume}:${JSON.stringify(actions)}`;
+      const state = playback ? stateOf(playback) : idle();
       if (!views.has(view)) {
-        const state = playback ? stateOf(playback) : idle();
-        const queue = state.queue.map((entry) => {
-          const source = live.source(entry.liveSourceId ?? "");
-          return source?.intent === "live"
-            ? { ...entry, title: liveTitle(source), subtitle: source.metadata?.description }
-            : entry;
-        });
-        const { outputs: _outputs, ...session } = state;
+        const { queue: _queue, outputs: _outputs, ...session } = state;
         // Where it plays goes as its clock's anchor, so a window anchors where a clock message would.
         const clock = playback?.session.clock,
           anchored = clock?.playbackId === state.player.playbackId ? clock : undefined;
@@ -3335,7 +3345,6 @@ export async function createHub(options: HubOptions) {
             type: "playback",
             playback: {
               ...session,
-              queue,
               player: {
                 ...state.player,
                 volume,
@@ -3364,8 +3373,12 @@ export async function createHub(options: HubOptions) {
       // Each part goes only when it changed for this window.
       const sent = sentStates.get(socket) ?? {};
       sentStates.set(socket, sent);
+      const queue = queueMessage(state.queue);
+      // The window takes a queue with the Playback that follows it, so that goes again too.
+      if (sent.queue !== queue) sent.playback = undefined;
       for (const [part, message] of [
         ["couch", couchViews.get(couchView)!],
+        ["queue", queue],
         ["playback", views.get(view)!],
         ["outputs", outputMessages.get(playback)!],
       ] as const)

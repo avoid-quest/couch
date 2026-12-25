@@ -253,6 +253,36 @@ for (const target of [undefined, tvId])
     }
   });
 
+test("a window gets the queue as it opens and when it changes, not with Pause or volume", async () => {
+  const f = await fixture();
+  try {
+    await choose(f);
+    const queues = () => f.phone.messages.filter((message) => message.type === "queue").length;
+    const { playbackId } = f.phone.state.player;
+    const before = queues();
+    for (const paused of [true, false]) {
+      await f.phone.command({ type: "pause", playbackId: playbackId!, paused });
+      await until(() => f.phone.state.player.status === (paused ? "paused" : "playing"));
+    }
+    await f.phone.command({ type: "volume", volume: 20 });
+    await until(() => f.phone.state.player.volume === 20);
+    assert.equal(queues(), before);
+    assert.deepEqual(queueIds(f.phone.state), ["chosen", "waiting", "later"]);
+    await f.phone.command({ type: "move", entryId: "later", beforeEntryId: "waiting" });
+    await until(() => queueIds(f.phone.state).join() === "chosen,later,waiting");
+    assert.equal(queues(), before + 1);
+    await f.phone.command({ type: "enqueue", entry: entry("now", f.source), playNow: true });
+    await until(() => f.phone.state.currentEntryId === "now");
+    for (const message of f.phone.messages as ReturnType<typeof withState>[])
+      if (message.type === "state" && message.state.currentEntryId)
+        assert.ok(queueIds(message.state).includes(message.state.currentEntryId));
+    const again = await f.connect(f.tvToken, tvId, "&tv=1&audio=1&video=1");
+    assert.deepEqual(queueIds(again.state), queueIds(f.phone.state));
+  } finally {
+    await f.close();
+  }
+});
+
 test("saved lists capture the caller's selected Up next and reject stale replacements after remote advance", async () => {
   const f = await fixture();
   const api = (token: string, path: string, body?: unknown) =>

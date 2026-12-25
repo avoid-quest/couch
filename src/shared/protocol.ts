@@ -399,9 +399,10 @@ export type ServerMessage =
   | ({ type: "clock" } & PlaybackClock)
   // Core's Unix time in milliseconds, once per connection: elapsed Live times count on it.
   | { type: "time"; now: number }
-  // What a window sees, in three parts sent as each changes (session-parts.ts).
+  // What a window sees, in parts sent as each changes (session-parts.ts). A changed queue goes right before its Playback.
   | { type: "couch"; couch: CouchState }
-  | { type: "playback"; playback: Omit<SessionState, keyof CouchState | "outputs"> }
+  | { type: "queue"; queue: SessionState["queue"] }
+  | { type: "playback"; playback: Omit<SessionState, keyof CouchState | "queue" | "outputs"> }
   | { type: "outputs"; outputs: Output[] }
   | { type: "navigation"; key: NavigationKey }
   | { type: "text"; requestId: string; token: string; text: string; submit: boolean }
