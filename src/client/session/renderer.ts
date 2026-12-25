@@ -31,8 +31,8 @@ const CHANNEL = "playback";
 let playbackId: string | null = null;
 /** Why a capture's connection failed, which the player can't know. */
 let streamError: string | null = null;
-/** How fast the shared programme goes, also while it is paused. */
-let sharedSpeed = 1;
+/** How fast the shared programme goes, also while it is paused, once its clock has said so. */
+let sharedSpeed: number | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
 
@@ -154,6 +154,7 @@ const clock = () => {
 const put = (next: Channel<Item> | null) => {
   const load = next?.source?.load;
   streamError = null;
+  sharedSpeed = undefined;
   change(null);
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
@@ -204,6 +205,7 @@ const act = (command: PlaybackCommand) => {
         break;
       }
       change(next);
+      if (!follow) sharedSpeed = undefined;
       player.follow(CHANNEL, follow ? clock : undefined);
       break;
     }
@@ -380,7 +382,7 @@ const state = (): PlayerState => {
     volume: Math.round((player.mix.outputs?.main?.volume ?? 1) * 100),
     seekable: duration !== undefined,
     error: failure(),
-    speed: follow ? sharedSpeed : speed,
+    speed: (follow && sharedSpeed) || speed,
     tracks: item && isKnown(item) ? tracksOf(item) : [],
     // Only sound that comes apart from its picture moves against it.
     audioDelay: isApart ? soundDelay : undefined,

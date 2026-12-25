@@ -408,16 +408,32 @@ test("a picture of shared sound is silent, follows its clock and reports the pro
   expect(clock?.()).toEqual({ ...shared, isAired: false });
   says({ paused: true, status: "paused" });
   expect(last()).toMatchObject({ speed: 1.5, status: "paused" });
-  tell({ type: "stop" });
+  // Until its own clock is there, the next one has its own speed, not the last one's.
+  shared = null;
+  load({ follow: follow(), playbackId: "next" });
+  expect(clock?.()).toBeNull();
+  expect(last()).toMatchObject({ playbackId: "next", speed: 1 });
+  tell({ type: "stop", playbackId: "next" });
   expect(clock).toBeUndefined();
 });
 
 test("what plays follows without loading again, unless only hls.js can tell the broadcast's time", () => {
   load();
+  tell({ speed: 1.5, type: "speed" });
   asked = [];
   tell({ follow: follow(), type: "follow" });
   expect(asked).toEqual(["mix"]);
   expect(clock).toBeDefined();
+  // It goes on as fast as it went, until the clock says how fast the others go.
+  expect(last()).toMatchObject({ speed: 1.5 });
+  shared = { position: 12, speed: 2 };
+  clock?.();
+  says(plays);
+  expect(last()).toMatchObject({ speed: 2 });
+  tell({ follow: null, type: "follow" });
+  shared = null;
+  tell({ follow: follow(), type: "follow" });
+  expect(last()).toMatchObject({ speed: 1.5 });
   load({ hls: true, source: "https://station.example/live" });
   asked = [];
   tell({ follow: follow("source-pts"), type: "follow" });
