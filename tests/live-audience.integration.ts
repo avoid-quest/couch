@@ -67,6 +67,11 @@ test(
         "scheduled",
         "one receiver stays scheduled",
       );
+      const metadata = { title: "First set", description: "In the garden" };
+      await host.command({ type: "updateLiveMetadata", sourceId: "concert", metadata });
+      const live = () => f.receiver.state.queue.find((entry) => entry.liveSourceId === "concert");
+      await until(() => live()?.title === metadata.title);
+      assert.equal(live()?.subtitle, metadata.description);
       const playback = f.receiver.state.playback,
         playbackId = f.receiver.state.player.playbackId!,
         entryId = f.receiver.state.currentEntryId!;
