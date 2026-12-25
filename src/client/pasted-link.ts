@@ -23,12 +23,12 @@ const queueLimit = 500;
 const loadingDelay = 400;
 export type LinkVerb = "play" | "queue" | "next";
 
-// What a pasted link plays is named by its own page: an episode, a mix, a song, a video or a Twitch channel.
+// What a pasted link plays is named by its own page: an episode, a mix, a song or a video.
 const titled: ProviderId[] = ["archives", "mixcloud", "spotify", "youtube", "raiplay", "twitch"];
 /**
  * A pasted list, as Play all and its count read it: the list's own page, which Open shows too. The count is the list's
  * length when its source says or the page holds all of it, else unknown. A single episode, mix, song or video, or a
- * Twitch channel, gives its title.
+ * page (a channel, a programme), gives its title.
  */
 export function usePastedList(
   credentials: ApiCredentials | null | undefined,
@@ -42,8 +42,8 @@ export function usePastedList(
     enabled:
       !!credentials &&
       (target?.shape === "playlist" ||
-        (target?.shape === "atom" && titled.includes(target.provider)) ||
-        (target?.shape === "page" && target.provider === "twitch")),
+        target?.shape === "page" ||
+        (target?.shape === "atom" && titled.includes(target.provider))),
   }).data;
   const count =
     page?.count ??

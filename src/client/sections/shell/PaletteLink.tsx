@@ -18,8 +18,8 @@ import type { RadioStation } from "../../../shared/radio";
 
 /**
  * The palette for a pasted link: a list's Play all and Queue all, one thing's Play, Queue and Play next, a page's Open,
- * each named by what it plays once its page says, a station's page its station's Play; then a list's Add to Home and,
- * for a link that plays, Choose how to play, on the results page.
+ * each named by what it plays once its page says, a station's page its station's Play; then Add to Home for
+ * a list or a page and, for a link that plays, Choose how to play, on the results page.
  */
 export function PaletteLink({
   url,
@@ -98,9 +98,9 @@ export function PaletteLink({
       )}
     </CommandItem>
   );
-  // A list Couch has read can go on Home from here; a page that only opens has it in its own menu.
+  // A list, a channel or a programme can go on Home once Couch has read its name.
   const home =
-    shape === "playlist" &&
+    shape !== "atom" &&
     list.url &&
     list.title &&
     homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
