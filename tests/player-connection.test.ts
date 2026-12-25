@@ -42,7 +42,7 @@ const live = {
 };
 void mock.module("../src/client/session/parts", () => ({ loadPlayer: () => loading("player") }));
 void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Phone" }));
-const { connectPlayer } = await import("../src/client/session/player-connection");
+const { connectPlayer, connectSharing } = await import("../src/client/session/player-connection");
 
 let reports: PlayerState[] = [];
 const connect = () =>
@@ -160,4 +160,32 @@ test("nothing begins on a connection that is gone", async () => {
   answers[0]!.resolve(renderer);
   await settle();
   expect(happened).toEqual(["load player"]);
+});
+
+test("sharing that ends while live sharing still loads opens no picker and no microphone", async () => {
+  const sharer = {
+    audioInputs: async () => happened.push("asks for the microphone"),
+    end: async () => happened.push("ends"),
+    start: async () => happened.push("captures"),
+  } as never;
+  let current = null;
+  const sharing = connectSharing({
+    live: () => current,
+    openLive: () => loading("live") as Promise<never>,
+  });
+  const begun = [sharing.start({} as never), sharing.audioInputs(false)];
+  await sharing.end();
+  current = sharer;
+  for (const { resolve } of answers) resolve(sharer);
+  expect((await Promise.allSettled(begun)).map(({ status }) => status)).toEqual([
+    "rejected",
+    "rejected",
+  ]);
+  expect(happened).toEqual(["load live", "load live"]);
+  // The next one begins as ever.
+  const next = sharing.start({} as never);
+  answers.at(-1)!.resolve(sharer);
+  await next;
+  await sharing.end();
+  expect(happened.slice(2)).toEqual(["load live", "captures", "ends"]);
 });

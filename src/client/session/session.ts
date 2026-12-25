@@ -15,7 +15,7 @@ import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import { listen, loadLive, loadPlayer, prepare } from "./parts";
-import { connectPlayer } from "./player-connection";
+import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
 import { createSessionParts } from "../../shared/session-parts";
 import {
@@ -93,8 +93,7 @@ export function useSession(
   const pending = useRef(new Map<string, Pending>());
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const live = useRef<LiveSession | null>(null);
-  /** Loads live sharing for this connection at its first use. */
-  const openLive = useRef<(() => Promise<LiveSession>) | null>(null);
+  const sharing = useRef<ReturnType<typeof connectSharing> | null>(null);
   const [localLiveSourceId, setLocalLiveSourceId] = useState<string | null>(null);
 
   const command = useCallback(
@@ -195,7 +194,7 @@ export function useSession(
       textInput?.close();
       textInput = undefined;
       live.current?.close();
-      live.current = openLive.current = null;
+      live.current = sharing.current = null;
       publishing = false;
       setLocalLiveSourceId(null);
       player?.close();
@@ -366,7 +365,8 @@ export function useSession(
           if (uploadId) upload.searchParams.set("uploadId", uploadId);
           return upload.href;
         };
-        const open = async () => {
+        // Loads live sharing for this connection at its first use.
+        const openLive = async () => {
           const { createLiveSession } = await loadLive();
           if (!isCurrent()) throw new Error("Connection lost. Try again.");
           return (live.current ??= createLiveSession({
@@ -390,7 +390,7 @@ export function useSession(
             },
           }));
         };
-        openLive.current = open;
+        sharing.current = connectSharing({ live: () => live.current, openLive });
         player = connectPlayer({
           report: (state) => {
             rendererStatus = state.status;
@@ -399,7 +399,7 @@ export function useSession(
               connection.send(JSON.stringify({ type: "player", state } satisfies PlayerMessage));
           },
           live: () => live.current,
-          openLive: open,
+          openLive,
         });
       };
       connection.onmessage = (event: MessageEvent<string>) => {
@@ -684,16 +684,16 @@ export function useSession(
   }, []);
 
   const startLive = useCallback(async (selection: LiveSelection) => {
-    if (!ready.current || !openLive.current)
+    if (!ready.current || !sharing.current)
       throw new Error("Reconnect before sharing a live input.");
-    return (await openLive.current()).start(selection);
+    return sharing.current.start(selection);
   }, []);
   const liveAudioInputs = useCallback(async (native = false) => {
-    if (!ready.current || !openLive.current)
+    if (!ready.current || !sharing.current)
       throw new Error("Reconnect before choosing an audio input.");
-    return (await openLive.current()).audioInputs(native);
+    return sharing.current.audioInputs(native);
   }, []);
-  const endLive = useCallback(() => live.current?.end() ?? Promise.resolve(), []);
+  const endLive = useCallback(() => sharing.current?.end() ?? Promise.resolve(), []);
   // What this device shares, and what changes while it does (sections/share).
   const liveSharing = useMemo(
     () => ({

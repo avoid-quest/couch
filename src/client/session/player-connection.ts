@@ -1,3 +1,4 @@
+import type { LiveSelection } from "../../shared/live-input";
 import type { PlaybackCommand, PlayerState, ServerMessage } from "../../shared/protocol";
 import { localDeviceName } from "./device-id";
 import type { createLiveSession } from "./live";
@@ -79,6 +80,28 @@ export function connectPlayer(options: {
     close() {
       closed = true;
       disconnect?.();
+    },
+  };
+}
+
+/** What this Device shares itself. Ending it also ends what still waits for live sharing to load. */
+export function connectSharing(options: {
+  live: () => LiveSession | null;
+  openLive: () => Promise<LiveSession>;
+}) {
+  let ended = 0;
+  const open = async () => {
+    const before = ended;
+    const live = await options.openLive();
+    if (before !== ended) throw new Error("Sharing was canceled.");
+    return live;
+  };
+  return {
+    start: async (selection: LiveSelection) => (await open()).start(selection),
+    audioInputs: async (native: boolean) => (await open()).audioInputs(native),
+    async end() {
+      ended++;
+      await options.live()?.end();
     },
   };
 }
