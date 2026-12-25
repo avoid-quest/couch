@@ -17,7 +17,14 @@ const part = <T>(load: () => Promise<T>) => {
     }));
 };
 let player: typeof import("./renderer") | undefined;
-export const loadPlayer = part(async () => (player = await import("./renderer")));
+/** Places for the picture that wait for the player, also when it only loads at a later try. */
+const places = new Set<() => void>();
+export const loadPlayer = part(async () => {
+  player = await import("./renderer");
+  for (const show of places) show();
+  places.clear();
+  return player;
+});
 export const loadLive = part(() => import("./live"));
 const loadSyncedSound = part(() => import("./sendspin"));
 
@@ -38,15 +45,17 @@ export const takeTappedElements = () => stopCatching();
 /** Shows the picture inside `parent` (a React 19 ref callback). It plays on while it moves, within one task. */
 export function renderInto(parent: HTMLElement | null) {
   if (!parent) return;
-  let undo: (() => void) | undefined,
-    gone = false;
-  const show = (loaded: NonNullable<typeof player>) => {
-    if (!gone) undo = loaded.renderInto(parent);
+  let undo: (() => void) | undefined;
+  const show = () => {
+    undo = player?.renderInto(parent);
   };
-  if (player) show(player);
-  else void loadPlayer().then(show, () => {});
+  if (player) show();
+  else {
+    places.add(show);
+    void loadPlayer().catch(() => {});
+  }
   return () => {
-    gone = true;
+    places.delete(show);
     undo?.();
   };
 }

@@ -11,12 +11,15 @@ void mock.module("../src/client/session/sendspin", () => {
   if (isOffline) throw new Error("offline");
   return { listen: (...wanted: unknown[]) => heard.push(wanted) };
 });
-void mock.module("../src/client/session/renderer", () => ({
-  renderInto: (parent: { shows: number }) => {
-    parent.shows++;
-    return () => parent.shows--;
-  },
-}));
+void mock.module("../src/client/session/renderer", () => {
+  if (isOffline) throw new Error("offline");
+  return {
+    renderInto: (parent: { shows: number }) => {
+      parent.shows++;
+      return () => parent.shows--;
+    },
+  };
+});
 const { listen, loadPlayer, renderInto } = await import("../src/client/session/parts");
 const { hear } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -42,13 +45,16 @@ test("synced sound starts as Core last asked, also from a tap once it can load, 
   expect(heard.some(([on]) => on)).toBe(false);
 });
 
-test("the picture shows once the player is there, moves at once from then on, and never where it left", async () => {
+test("the picture shows once the player is there, also at a later try, and never where it left", async () => {
   const place = () => ({ shows: 0 }) as unknown as HTMLElement & { shows: number };
   const [first, second, third] = [place(), place(), place()];
+  isOffline = true;
   const leave = renderInto(first);
   leave?.();
   renderInto(second);
+  await settle();
   expect(second.shows).toBe(0);
+  isOffline = false;
   await loadPlayer();
   await settle();
   expect([first.shows, second.shows]).toEqual([0, 1]);
