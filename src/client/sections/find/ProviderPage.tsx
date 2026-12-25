@@ -171,7 +171,8 @@ function CollectionPage({
     !!hits.length &&
     hits.every((hit) => !hit.collection);
   let noun = "Items";
-  if (provider === "bandcamp") noun = url ? "Tracks" : "Albums";
+  if (provider === "bandcamp")
+    noun = !url ? "Albums" : hits.some((hit) => hit.collection) ? "Releases" : "Tracks";
   else if (episodeList) noun = "Episodes";
   else if (seasonList) noun = "Seasons";
   const locationFor = (changes: { cursors?: string[]; page?: number; filter?: string }) =>

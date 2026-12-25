@@ -1,3 +1,5 @@
+import { Bandcamp } from "@avoid.quest/sources/bandcamp";
+import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import type { CollectionLink, MediaCollection, MediaShape } from "./media";
 import { isStreamingCommunityHost } from "./streamingcommunity";
 import { isAnimeSaturnHost, animeSaturnPageUrl } from "./animesaturn";
@@ -196,7 +198,7 @@ export function publicProviderMediaUrl(value: string): string | undefined {
       ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"].includes(url.hostname) &&
       /^\/[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(path) &&
       !/^\/(?:search|discover|you|stations|charts|library)\//i.test(path) &&
-      !/\/(?:sets|tracks|albums|reposts|popular-tracks)$/i.test(path)
+      !soundCloudTabs.test(path)
     )
       return `https://soundcloud.com${path}`;
     if (
@@ -261,7 +263,24 @@ const soundCloudHosts = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.c
 const soundCloudPages =
   /^(?:search|discover|you|stations|charts|library|upload|pages|settings|messages|notifications|feed|people|tags|jobs|imprint|pro|connect|mobile|logout|signin|terms-of-use|popular)$/i;
 
-/** A public SoundCloud set (`/<user>/sets/<set>`) or profile (`/<user>`), canonical; never a private or reserved page. */
+// A profile's tabs: those that hold tracks play whole, those that hold sets are a page to choose from, and the others
+// hold people. None of them is a track.
+const soundCloudTrackTabs = "tracks|popular-tracks|reposts|likes";
+const soundCloudSetTabs = "sets|albums";
+const soundCloudTabs = new RegExp(
+  `/(?:${soundCloudTrackTabs}|${soundCloudSetTabs}|comments|followers|following)$`,
+  "i",
+);
+const soundCloudList = new RegExp(
+  `^/([a-z0-9_-]+)(/sets/[a-z0-9_-]+|/(?:${soundCloudTrackTabs}))?$`,
+  "i",
+);
+const soundCloudSets = new RegExp(`^https://soundcloud\\.com/[^/]+/(?:${soundCloudSetTabs})$`, "i");
+
+/**
+ * A public SoundCloud set (`/<user>/sets/<set>`), profile (`/<user>`) or a profile's tab of tracks (`/<user>/likes`),
+ * canonical; never a private or reserved page.
+ */
 export function soundCloudListUrl(value: string): string | undefined {
   if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {
@@ -276,7 +295,7 @@ export function soundCloudListUrl(value: string): string | undefined {
     )
       return;
     const path = url.pathname.replace(/\/$/, "");
-    const match = /^\/([a-z0-9_-]+)(\/sets\/[a-z0-9_-]+)?$/i.exec(path);
+    const match = soundCloudList.exec(path);
     if (!match || soundCloudPages.test(match[1]!)) return;
     return `https://soundcloud.com${path}`;
   } catch {
@@ -314,6 +333,14 @@ export function bandcampFanUrl(
   } catch {
     return;
   }
+}
+
+/** A page of lists to choose from: a Bandcamp artist's or label's releases, a SoundCloud profile's sets or albums. */
+export function listsPageUrl(value: string): string | undefined {
+  const link = Bandcamp.parseUrl(value) ?? SoundCloud.parseUrl(value);
+  return link?.kind === "artist" || soundCloudSets.test(link?.canonicalUrl ?? "")
+    ? link?.canonicalUrl
+    : undefined;
 }
 
 type SpotifyKind = "track" | "album" | "playlist" | "artist";
@@ -422,14 +449,20 @@ function builtInLink(value: string): LinkTarget | undefined {
   } else if (["soundcloud", "bandcamp", "raiplay"].includes(provider)) page.search = "";
   if (publicProviderMediaUrl(page.href)) return { provider, shape: "atom" };
   if (provider === "soundcloud")
-    return soundCloudListUrl(value) ? { provider, shape: "playlist" } : undefined;
+    return soundCloudListUrl(value)
+      ? { provider, shape: "playlist" }
+      : listsPageUrl(value)
+        ? { provider, shape: "page" }
+        : undefined;
   if (provider === "bandcamp")
     return /^[a-z0-9-]+\.bandcamp\.com$/i.test(new URL(value).hostname) &&
       /^\/album\/[a-z0-9_-]+$/i.test(path)
       ? { provider, shape: "playlist" }
       : bandcampFanUrl(value)
         ? { provider, shape: "playlist" }
-        : undefined;
+        : listsPageUrl(value)
+          ? { provider, shape: "page" }
+          : undefined;
   return { provider, shape: "page" };
 }
 

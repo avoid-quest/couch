@@ -11,7 +11,12 @@ import { providerCollectionCursor } from "@/collection-pagination";
 import type { Action } from "../../../shared/protocol";
 import type { CollectionLink, MediaCollection } from "../../../shared/media";
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
-import { pageSection, providerMediaPage, providerShape } from "../../../shared/providers";
+import {
+  linkTarget,
+  pageSection,
+  providerMediaPage,
+  providerShape,
+} from "../../../shared/providers";
 import {
   providerBrowseQuery,
   providerPageQuery,
@@ -36,6 +41,7 @@ import {
 } from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
+import { linkPlays } from "@/pasted-link";
 import { episodeLabel } from "@/media-caption";
 
 // The same page whatever origin a source healed to.
@@ -676,7 +682,10 @@ function OnlineResults(props: Props) {
               ? episodeLabel({ title: "", collection: { ...season!, index: 0 } })
               : undefined;
     const list = (playNow: boolean, deviceId?: string) =>
-      props.onCommand && props.url && page?.items.some((item) => item.kind === "media")
+      props.onCommand &&
+      props.url &&
+      linkPlays(linkTarget(props.url)) &&
+      page?.items.some((item) => item.kind === "media")
         ? () =>
             void action(
               `Couldn't ${playNow ? "play" : "queue"} ${page.title || selected?.title || providerNames[provider]}.`,

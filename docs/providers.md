@@ -151,6 +151,12 @@ station's own public API:
   provider. Up next, Saved and history keep the original episode page.
   Autoplay continues through the episode's show.
 
+## Bandcamp artists and labels
+
+An artist's or a label's site (`<artist>.bandcamp.com`) opens with all its
+releases, read from its `/music` page: the first 16 are in the HTML, the others in
+the grid's `data-client-items`.
+
 ## Bandcamp fan pages
 
 A fan's collection (`bandcamp.com/<fan>`) and wishlist (`/<fan>/wishlist`) read
@@ -167,6 +173,8 @@ and the fan has more, the Device that pressed Play all says how many play.
 ## SoundCloud lists
 
 Kit reads sets and profiles, including reposts, using SoundCloud's public API.
+A profile's likes, reposts, tracks and popular tracks play whole, by their own
+links; its sets and albums are opened to choose from.
 For sets it loads missing track details only for the requested slice in batches
 of up to 50. Profiles retain the upstream cursor, including across sparse pages.
 

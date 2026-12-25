@@ -1,10 +1,15 @@
 import type { SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
-import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
+import {
+  listsPageUrl,
+  type BrowseRequest,
+  type ProviderItem,
+  type ProviderPage,
+} from "../../shared/providers";
 import { runtime } from "../runtime";
 import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
-import { providerFailure } from "./source";
+import { browseLists, providerFailure } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
 
@@ -214,6 +219,8 @@ export async function browseBandcamp(
   signal?: AbortSignal,
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
+  const artist = request.url && listsPageUrl(request.url);
+  if (artist) return browseLists("bandcamp", Bandcamp, artist, request.cursor, signal);
   if (request.cursor !== undefined)
     throw new ProviderError("Start a new Bandcamp search or open an album link.", 400);
   if (

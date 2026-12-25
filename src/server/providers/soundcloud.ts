@@ -2,6 +2,7 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
 import {
+  listsPageUrl,
   publicProviderMediaUrl,
   soundCloudListUrl,
   type BrowseRequest,
@@ -10,7 +11,7 @@ import {
 } from "../../shared/providers";
 import { runtime } from "../runtime";
 import { label, ProviderError, withDeadline, withProviderItem } from "./http";
-import { providerFailure, sourceItem, withPageCache } from "./source";
+import { browseLists, providerFailure, sourceItem, withPageCache } from "./source";
 
 const pageSize = 24;
 const maxOffset = 2400;
@@ -126,9 +127,11 @@ const collectProfileTracks = Effect.fnUntraced(function* (
 ) {
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
+  // A profile itself lists all it shows; a tab of it is a list of its own.
+  const filter = /^\/[^/]+$/.test(new URL(list).pathname) ? "all" : undefined;
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
     const part = yield* SoundCloud.list(list, {
-      filter: "all",
+      filter,
       limit: Math.min(limit, targetCount - collected.length),
       cursor,
     });
@@ -156,6 +159,8 @@ export async function browseSoundCloud(
   signal?: AbortSignal,
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
+  const sets = browse.url && listsPageUrl(browse.url);
+  if (sets) return browseLists("soundcloud", SoundCloud, sets, browse.cursor, signal);
   if (
     browse.query !== undefined &&
     (typeof browse.query !== "string" ||

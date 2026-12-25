@@ -83,7 +83,10 @@ export function useLinkStation(
  * station instead.
  */
 export const linkPlays = (target: LinkTarget | undefined, live?: boolean | null) =>
-  !(target?.shape === "page" && ["archives", "mixcloud"].includes(target.provider)) &&
+  !(
+    target?.shape === "page" &&
+    ["archives", "bandcamp", "mixcloud", "soundcloud"].includes(target.provider)
+  ) &&
   target?.shape !== "station" &&
   live !== false &&
   live !== null;

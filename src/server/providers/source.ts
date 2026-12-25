@@ -1,6 +1,13 @@
 import { isSourceError, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
 import { Effect } from "effect";
-import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
+import {
+  providerPageSize,
+  type ProviderId,
+  type ProviderItem,
+  type ProviderPage,
+} from "../../shared/providers";
+import type { SoundCloud } from "@avoid.quest/sources/soundcloud";
+import { runtime } from "../runtime";
 import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
@@ -134,6 +141,27 @@ export function sourceItem(provider: ProviderId, value: SourceItem): ProviderIte
     };
   if (value.copies) item.copies = [...value.copies];
   return item;
+}
+
+/** A page of lists as its source has it: what it is, then the lists, a page at a time. */
+export async function browseLists(
+  provider: ProviderId,
+  source: Pick<typeof SoundCloud, "get" | "list">,
+  url: string,
+  cursor: string | undefined,
+  signal?: AbortSignal,
+): Promise<ProviderPage> {
+  const read = Effect.gen(function* () {
+    const about = cursor ? undefined : yield* source.get(url);
+    return { about, page: yield* source.list(url, { cursor, limit: providerPageSize }) };
+  }).pipe(withPageCache);
+  const { about, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  return {
+    ...(about ? sourcePage(provider, about) : {}),
+    count: page.total,
+    items: page.items.map((row) => sourceItem(provider, row)),
+    nextCursor: page.nextCursor,
+  };
 }
 
 export function sourcePage(provider: ProviderId, value: SourceItem): ProviderPage {

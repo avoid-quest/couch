@@ -32,6 +32,9 @@ test("a pasted link classifies from its URL alone", () => {
     ],
     ["https://soundcloud.com/bubble_wrap", { provider: "soundcloud", shape: "playlist" }],
     ["https://soundcloud.com/bubble_wrap/gisela?si=x", { provider: "soundcloud", shape: "atom" }],
+    ["https://soundcloud.com/bubble_wrap/likes", { provider: "soundcloud", shape: "playlist" }],
+    ["https://soundcloud.com/bubble_wrap/albums", { provider: "soundcloud", shape: "page" }],
+    ["https://soundcloud.com/bubble_wrap/followers", undefined],
     ["https://soundcloud.com/discover", undefined],
     [
       "https://nilsfrahm.bandcamp.com/album/all-melody",
@@ -40,6 +43,8 @@ test("a pasted link classifies from its URL alone", () => {
     ["https://nilsfrahm.bandcamp.com/track/sunson", { provider: "bandcamp", shape: "atom" }],
     ["https://bandcamp.com/umbertopasinetti", { provider: "bandcamp", shape: "playlist" }],
     ["https://bandcamp.com/umbertopasinetti/wishlist", { provider: "bandcamp", shape: "playlist" }],
+    ["https://hyperdub.bandcamp.com/music", { provider: "bandcamp", shape: "page" }],
+    ["https://hyperdub.bandcamp.com", { provider: "bandcamp", shape: "page" }],
     ["https://bandcamp.com/discover", undefined],
     ["https://www.twitch.tv/videos/1990742383", undefined],
     ["https://clips.twitch.tv/AmazonianPluckyTofuKappaPride", undefined],
