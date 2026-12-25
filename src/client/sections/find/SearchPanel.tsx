@@ -945,7 +945,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
   );
   if (!failed.length && !notes.length) return null;
   return (
-    <div data-source-problems className="grid gap-1 text-sm text-muted-foreground">
+    <div data-source-problems className="grid gap-1 text-sm wrap-anywhere text-muted-foreground">
       {failed.length > 0 && (
         <p>
           {names(failed.map(([source]) => source))} didn't answer.{" "}
@@ -959,7 +959,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
         </p>
       )}
       {notes.map(([source, summary]) => (
-        <p key={source} className="break-words">
+        <p key={source}>
           {source}: {summary.warning}
         </p>
       ))}

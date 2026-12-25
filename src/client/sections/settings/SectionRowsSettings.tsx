@@ -141,7 +141,7 @@ function RenameSection({
       }}
     >
       <DialogHeader>
-        <DialogTitle>Rename {name}</DialogTitle>
+        <DialogTitle className="wrap-anywhere">Rename {name}</DialogTitle>
       </DialogHeader>
       <form className="grid gap-4" onSubmit={submit}>
         <Field>
