@@ -103,7 +103,7 @@ function moveFocus(key: string) {
       return;
     }
   }
-  if (key === "ArrowDown" && active.closest(".player-page [role=slider]")) {
+  if (key === "ArrowDown" && active.closest(`.player-page :is(${sliders})`)) {
     const play = scope.querySelector<HTMLElement>(".player-page [data-play-button]");
     if (play && visible(play)) {
       focus(play);
@@ -319,7 +319,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
       // A press opens what a button opens, on its first or its chosen row.
       if (
         target.closest(
-          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], [aria-roledescription="sortable"]',
+          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], input[type="range"], [aria-roledescription="sortable"]',
         )
       )
         sendKey(target, "Enter");
@@ -328,7 +328,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
       const arrow = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[
         key
       ];
-      const slider = target.closest('[role="slider"]');
+      const slider = target.closest(sliders);
       const crossSlider =
         slider &&
         (slider.getAttribute("aria-orientation") === "vertical"
@@ -337,7 +337,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
       if (
         crossSlider ||
         target.closest(
-          '[role="combobox"][aria-expanded="false"], input:not([role="combobox"]), textarea, [contenteditable="true"]',
+          '[role="combobox"][aria-expanded="false"], input:not([role="combobox"], [type="range"]), textarea, [contenteditable="true"]',
         )
       )
         moveFocus(arrow);
@@ -364,7 +364,7 @@ export function useNavigation(onBack: () => void) {
       sendKey(event.target instanceof HTMLElement ? event.target : document.body, "Escape");
     };
     // Controls that keep every arrow key trap a remote (#644 ticket 12), so these keys move on instead:
-    // the keys past a radio group's first or last radio (Radix loops them), and on the TV Up/Down across a
+    // the keys past the first or last of a group of choices, and on the TV Up/Down across a
     // horizontal slider, Up/Down in a one-line field (the header's search while its palette is closed), and every arrow on a closed select or menu button (OK opens it).
     // A TV fader (a vertical slider, or a Volume, which shares its row with the player's tools)
     // moves on with every arrow too, until OK hands it the keys along it; OK, Back or leaving it hands
@@ -381,15 +381,15 @@ export function useNavigation(onBack: () => void) {
         return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       const tv = isTvPresentation();
-      const slider = target?.closest<HTMLElement>('[role="slider"]');
+      const slider = target?.closest<HTMLElement>(sliders);
       const upright = slider?.getAttribute("aria-orientation") === "vertical";
       const fader = tv && (upright || slider?.closest("[data-volume]")) ? slider! : null;
       const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-      const radio = target?.closest<HTMLElement>('[role="radio"]');
-      const radios = [
-        ...(radio
-          ?.closest('[role="radiogroup"]')
-          ?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
+      const choice = target?.closest<HTMLElement>('[data-slot="toggle-group-item"]');
+      const choices = [
+        ...(choice
+          ?.closest('[data-slot="toggle-group"]')
+          ?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ?? []),
       ].filter(visible);
       // The Volume panel opens on its level (PlaybackTransport.tsx), so one Back closes it: the panel hears this Escape.
       if (
@@ -406,14 +406,15 @@ export function useNavigation(onBack: () => void) {
         adjust(adjusting === fader ? null : fader);
       else if (
         event.key.startsWith("Arrow") &&
-        ((radio &&
-          radios.at(event.key === "ArrowDown" || event.key === "ArrowRight" ? -1 : 0) === radio) ||
+        ((choice &&
+          choices.at(event.key === "ArrowDown" || event.key === "ArrowRight" ? -1 : 0) ===
+            choice) ||
           (fader && !(vertical === upright && adjusting === fader)) ||
           (tv &&
             vertical &&
             ((slider && !fader) ||
               target?.matches(
-                'input:not([role="combobox"]), input[role="combobox"][aria-expanded="false"]',
+                'input:not([role="combobox"], [type="range"]), input[role="combobox"][aria-expanded="false"]',
               ))) ||
           (tv &&
             target?.matches(

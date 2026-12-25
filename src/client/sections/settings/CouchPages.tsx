@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import type { SourceKind } from "@/components/sourceTypes";
 import { ADMIN_ONLY } from "@/copy";
 import { useShell } from "@/sections/shell/AppShell";
@@ -101,6 +101,7 @@ export function PlaybackPage() {
           description={`Off: only the device that pressed Play asks.${administrator ? "" : ` ${ADMIN_ONLY}`}`}
         >
           <Switch
+            size="sm"
             id="ask-every-device"
             checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
             disabled={!administrator || !connected || chooser.isPending}

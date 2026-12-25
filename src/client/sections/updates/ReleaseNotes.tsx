@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiJson } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -191,10 +191,8 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       )}
       {(history.length > 0 || query.hasNextPage) && (
         <Collapsible open={older} onOpenChange={setOlder}>
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="-ml-3">
-              {older ? "Hide release history" : "Release history"}
-            </Button>
+          <CollapsibleTrigger render={<Button variant="ghost" className="-ml-3" />}>
+            {older ? "Hide release history" : "Release history"}
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-6 pt-3">
             {history.map((release) => (

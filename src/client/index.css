@@ -44,6 +44,17 @@
   #root {
     zoom: var(--interface-scale);
   }
+  /* A quiet button's ink waits a step back and comes up to white under a pointer, and while what it opens is open. */
+  :is(
+    [data-slot="button"][data-variant="ghost"],
+    [data-slot="toggle"],
+    [data-slot="toggle-group-item"]
+  ) {
+    color: color-mix(in srgb, var(--foreground) 80%, transparent);
+  }
+  [data-slot="toggle-group-item"][aria-pressed="true"] {
+    color: var(--foreground);
+  }
 }
 
 /* Phones and narrow windows get 44px targets; Mira stays compact elsewhere. */
@@ -182,6 +193,21 @@
   }
 }
 
+/* What one presses or types into is a capsule. */
+:is(
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="input-group"],
+  [data-slot="select-trigger"],
+  [data-slot="toggle"],
+  [data-slot="toggle-group-item"]
+) {
+  --radius: 9999px;
+}
+/* A switch's knob is white, on and off its track. */
+[data-slot="switch-thumb"] {
+  --muted-foreground: var(--foreground);
+}
 /* The one backdrop filter on a page is the bar's glass. A sheet leaves more of its page to see than a dialog does. */
 [data-slot$="-overlay"] {
   backdrop-filter: none;
@@ -232,15 +258,24 @@
   ),
 [data-sonner-toast]
   [data-button]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
-:is([role="slider"], [role="switch"], [role="checkbox"], [role="radio"]):is(
+:is([role="slider"], [role="switch"], [role="checkbox"]):is(
   :focus-visible,
   :where([data-keyboard] .tv-presentation) :focus
 ) {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
+/* A shared slider's focus is on the input in its thumb. */
+[data-slot="slider-thumb"]:has(
+  :is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
+) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 /* A TV fader that OK handed Up/Down to (navigation.ts). */
-[role="slider"][data-adjusting] {
+[role="slider"][data-adjusting],
+[data-slot="slider-thumb"]:has([data-adjusting]) {
   scale: 1.75;
 }
 /* The palette keeps focus in its field, so its rows can't be :focus-visible: a row the keys select inverts as focus does,

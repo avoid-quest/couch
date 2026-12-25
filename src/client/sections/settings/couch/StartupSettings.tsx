@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Switch } from "@/components/ui/switch";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
+import { Switch } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 import { apiSend } from "@/api/client";
 import { startupQuery } from "@/api/settings";
@@ -45,6 +45,7 @@ export function StartupSettings({ credentials, connected }: Props) {
         }
       >
         <Switch
+          size="sm"
           aria-label="Start on boot"
           checked={saving.isPending ? saving.variables : !!state?.enabled}
           disabled={!connected || !state || saving.isPending}
@@ -52,10 +53,10 @@ export function StartupSettings({ credentials, connected }: Props) {
         />
       </SettingsRow>
       <Collapsible>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="-ml-2.5 text-muted-foreground">
-            Startup recovery
-          </Button>
+        <CollapsibleTrigger
+          render={<Button variant="ghost" className="-ml-2.5 text-muted-foreground" />}
+        >
+          Startup recovery
         </CollapsibleTrigger>
         <CollapsibleContent className="pt-2 text-sm text-muted-foreground">
           Over SSH: <code>sudo couch-session autostart enable</code>, then{" "}

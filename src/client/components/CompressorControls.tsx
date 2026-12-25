@@ -2,10 +2,10 @@ import { useId, useState } from "react";
 import { AudioKnob } from "@avoid.quest/ui/audio-knob";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import {
   COMPRESSOR_PARAMETERS,
   DEFAULT_COMPRESSOR_SETTINGS,
@@ -69,12 +69,14 @@ export function CompressorControls({
         <Label htmlFor={id} className="flex-1 text-base font-normal">
           Compressor
         </Label>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label="Advanced compressor settings">
-            Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
-          </Button>
+        <CollapsibleTrigger
+          render={<Button variant="ghost" size="sm" />}
+          aria-label="Advanced compressor settings"
+        >
+          Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </CollapsibleTrigger>
         <Switch
+          size="sm"
           id={id}
           disabled={disabled}
           checked={settings.enabled}

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ScreenShare, SlidersVertical, Square, Users, X } from "lucide-react";
 import { Level } from "@/components/Level";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
@@ -411,6 +411,7 @@ function SharingPanel({
             Mute audio input
           </label>
           <Switch
+            size="sm"
             id="live-mute"
             checked={sharing.muted}
             disabled={!connected}

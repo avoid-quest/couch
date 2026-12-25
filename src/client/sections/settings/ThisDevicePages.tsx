@@ -6,7 +6,7 @@ import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SectionRowsSettings } from "./SectionRowsSettings";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { homeRowLabels, removeFromHome, useHomeRows } from "@/sections/home/home-rows";
 import { ShareButton } from "@/sections/share/ShareControl";
 import { useShowShare } from "@/sections/share/show-share";
@@ -74,6 +74,7 @@ export function ThisDevicePage() {
             description={screenWakeLock.reason || "While playing here."}
           >
             <Switch
+              size="sm"
               id="keep-screen-awake"
               checked={screenWakeLock.enabled}
               disabled={!screenWakeLock.supported}
@@ -100,7 +101,7 @@ export function ThisDevicePage() {
         {/* Hidden from the header (a TV's default), Share starts here. */}
         {!!navigator.mediaDevices?.getUserMedia && (
           <SettingsRow label="Show Share in the header" htmlFor="show-share">
-            <Switch id="show-share" checked={share.shown} onCheckedChange={share.save} />
+            <Switch size="sm" id="show-share" checked={share.shown} onCheckedChange={share.save} />
             {!share.shown && <ShareButton tv={tvPresentation}>Share screen or sound</ShareButton>}
           </SettingsRow>
         )}

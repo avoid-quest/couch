@@ -5,7 +5,7 @@ import { airplayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
 import { Confirm } from "@/components/Confirm";
@@ -110,6 +110,7 @@ function AirPlayControls({
         }
       >
         <Switch
+          size="sm"
           aria-label="Receive AirPlay"
           checked={toggle.isPending ? toggle.variables : (state?.enabled ?? false)}
           disabled={
@@ -129,6 +130,7 @@ function AirPlayControls({
           description="Off: any device on your network can play here without a code."
         >
           <Switch
+            size="sm"
             aria-label="Ask for a code"
             checked={askCode.isPending ? askCode.variables : state.askCode}
             disabled={!connected || toggle.isPending || askCode.isPending || renew.isPending}

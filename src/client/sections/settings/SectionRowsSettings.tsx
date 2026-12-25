@@ -5,7 +5,7 @@ import { SettingsSection } from "@/components/SettingsRow";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import type { SectionRow, useSectionRows } from "../section-rows";
 import { Dialog, DialogContent, DialogTitle } from "@avoid.quest/ui";
 import { LayerActions, LayerHeader } from "@/components/Layer";
@@ -34,6 +34,7 @@ export function SectionRowsSettings<Id extends string>({
           <li key={row.id}>
             <Field orientation="horizontal" className="gap-3 border-b py-2">
               <Switch
+                size="sm"
                 id={`${page.toLowerCase()}-row-${row.id}`}
                 checked={row.shown}
                 onCheckedChange={(checked) => layout.toggle(row.id, checked)}

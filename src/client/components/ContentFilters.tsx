@@ -2,10 +2,15 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import { choiceTabIndex } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
+
+/** A choice among words on one line: the chosen one is underlined, not filled. */
+export const underlined =
+  "shrink-0 rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-pressed:bg-transparent";
 
 /** A list's filters as one row above it, choices first and the text field last; it wraps on phones. */
 export function FilterBar({ label, ...props }: { label: string } & ComponentProps<"div">) {
@@ -38,13 +43,11 @@ export function FilterChoice<T extends string>({
 }) {
   return (
     <ToggleGroup
-      type="single"
       aria-label={label}
       spacing={1}
-      value={value}
-      onValueChange={(next) => {
-        if (next) onChange(next as T);
-      }}
+      loopFocus={false}
+      value={[value]}
+      onValueChange={([next]) => next && onChange(next)}
       className={cn(
         "max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none]",
         className,
@@ -54,7 +57,8 @@ export function FilterChoice<T extends string>({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="shrink-0 rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+          tabIndex={choiceTabIndex(options, value, option.value)}
+          className={underlined}
         >
           {option.label}
         </ToggleGroupItem>

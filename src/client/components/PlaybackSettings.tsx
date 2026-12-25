@@ -353,7 +353,7 @@ export function PlaybackMenu({
     const menu = content.current;
     if (!menu || !opener.current) return;
     (view
-      ? (menu.querySelector<HTMLElement>('[data-view-body] [data-state="on"]') ??
+      ? (menu.querySelector<HTMLElement>('[data-view-body] [aria-pressed="true"]') ??
         menu.querySelector<HTMLElement>("[data-view-body] button:not(:disabled)"))
       : menu.querySelector<HTMLElement>(`[data-view="${opener.current}"]`)
     )?.focus({ preventScroll: true });

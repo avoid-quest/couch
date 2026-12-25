@@ -58,7 +58,7 @@ import { Shelf } from "@/components/Shelf";
 import { MediaTile } from "@/components/MediaTile";
 import { artAspect, majorityShape, type ArtShape } from "@/art-shape";
 import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { cn } from "@/lib/utils";
 import { SearchRadioResults } from "./SearchRadioResults";
@@ -471,15 +471,17 @@ export function SearchPanel(props: Props) {
           {/* What came back without every word of the query waits behind one line, so a stray hit never leads. */}
           {loose.length > 0 && (
             <Collapsible open={looseOpen} onOpenChange={setLooseOpen} className="grid gap-3">
-              <CollapsibleTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="-ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal text-muted-foreground"
-                >
-                  {looseOpen ? "Hide" : "Show"} {loose.length}{" "}
-                  {loose.length === 1 ? "result that doesn't" : "results that don't"} mention “
-                  {query}”
-                </Button>
+              <CollapsibleTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    className="-ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal text-muted-foreground"
+                  />
+                }
+              >
+                {looseOpen ? "Hide" : "Show"} {loose.length}{" "}
+                {loose.length === 1 ? "result that doesn't" : "results that don't"} mention “{query}
+                ”
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <HitList hits={loose} label="Other results" compact />

@@ -20,12 +20,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Toggle } from "@/components/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FilterInput } from "@/components/ContentFilters";
+import { Progress } from "@avoid.quest/ui";
+import { Slider } from "@avoid.quest/ui";
+import { Switch } from "@avoid.quest/ui";
+import { Toggle } from "@avoid.quest/ui";
+import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import { FilterInput, underlined } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
 import { useHere } from "@/session/here";
@@ -318,6 +318,7 @@ function Mixer({
               In sync
             </Label>
             <Switch
+              size="sm"
               id="where-it-plays-in-sync"
               checked={inSync}
               disabled={!connected}
@@ -329,19 +330,15 @@ function Mixer({
           (many ? (
             <ToggleGroup
               data-nav-row
-              type="single"
               aria-label="Show"
               spacing={1}
-              value={offered ?? ""}
-              onValueChange={(next) => onFilter?.(next ? (next as Filter) : null)}
+              loopFocus={false}
+              value={offered ? [offered] : []}
+              onValueChange={([next]) => onFilter?.(next ?? null)}
               className="-ml-2 max-w-full flex-wrap"
             >
               {summary.map((item) => (
-                <ToggleGroupItem
-                  key={item.filter}
-                  value={item.filter}
-                  className="rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
-                >
+                <ToggleGroupItem key={item.filter} value={item.filter} className={underlined}>
                   {item.label} <span className="tabular-nums">{item.count}</span>
                 </ToggleGroupItem>
               ))}
@@ -514,7 +511,7 @@ function deviceRow({
       pressed={channel.on}
       disabled={!connected || !channel.enabled}
       onPressedChange={() => void send(run, row, channel.action)}
-      className="size-11 data-[state=off]:text-muted-foreground data-[state=on]:bg-transparent"
+      className="size-11 text-muted-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-pressed:bg-transparent"
     >
       {channel.on ? on : off}
     </Toggle>
@@ -678,7 +675,8 @@ function tvRow({
             <Progress
               value={level.value}
               aria-hidden="true"
-              className="bg-current/20 [&_[data-slot=progress-indicator]]:bg-current"
+              className="**:data-[slot=progress-track]:bg-current/20"
+              indicatorClassName="bg-current"
             />
           ) : (
             <span />
@@ -856,15 +854,13 @@ function Delay({
       <Slider
         aria-label={label}
         aria-valuetext={`${value} milliseconds earlier`}
-        value={[value]}
+        value={value}
         min={0}
         max={500}
         step={10}
         disabled={disabled}
-        onValueChange={([next]) => setDraft(next!)}
-        onValueCommit={([next]) => {
-          if (!disabled) onCommit(next!);
-        }}
+        onValueChange={setDraft}
+        onValueCommitted={(next) => onCommit(next)}
         onBlur={() => setDraft(null)}
       />
     </div>
