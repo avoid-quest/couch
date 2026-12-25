@@ -3,7 +3,7 @@ import type { ClientSessionState } from "@/session/session";
 import { useEffect, useRef, useState } from "react";
 import { PlayButton, Time, TimeSlider, useMedia } from "@videojs/react";
 import { Pause, Play, RotateCcw, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
@@ -18,7 +18,6 @@ import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { LiveClock } from "./LiveClock";
-import { Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 
 type Props = {
   state: ClientSessionState;

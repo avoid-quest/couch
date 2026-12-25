@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@avoid.quest/ui";
 import type { ReactNode } from "react";
 import { artAspect, type ArtShape } from "@/art-shape";
 import { cn } from "@/lib/utils";

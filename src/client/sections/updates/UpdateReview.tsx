@@ -2,11 +2,15 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@avoid.quest/ui";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
-import { Progress } from "@avoid.quest/ui";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  Button,
+  Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Progress,
+  Spinner,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { errorText, useSessionGate } from "@/session/session-context";

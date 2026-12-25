@@ -8,7 +8,7 @@ import {
   House,
   Info,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import type { NavigationKey } from "../../shared/protocol";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
@@ -74,7 +74,7 @@ export function RemotePad({
       disabled={!connected}
       onClick={() => navigate(direction)}
       className={cn(
-        "absolute rounded-none p-[9%] active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-7",
+        "absolute rounded-none p-[9%] dark:active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-7",
         quarters[direction],
       )}
     >
@@ -88,7 +88,7 @@ export function RemotePad({
       aria-label={`TV ${label}`}
       disabled={!connected}
       onClick={() => navigate(key)}
-      className="h-16 touch:min-h-16 rounded-full text-base dark:bg-transparent active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
+      className="h-16 touch:min-h-16 rounded-full text-base dark:bg-transparent dark:active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
       {label}

@@ -12,7 +12,7 @@ import { UpNextButton } from "@/sections/now/QueuePanel";
 import { useStationShow } from "@/sections/home/on-air";
 import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
 import { useShell } from "./shell-context";
-import { Button } from "@/components/ui/button";
+import { Button, Popover, PopoverTrigger } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { PlaybackTimeline, PlaybackTransport, VolumeButton } from "@/components/PlaybackTransport";
@@ -23,7 +23,7 @@ import { WhereItPlays } from "./Outputs";
 import type { Action } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
 import { coverAt } from "@/cover";
-import { Popover, PopoverTrigger } from "@avoid.quest/ui";
+import { ButtonLink } from "@/components/ButtonLink";
 
 // Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
 // for a commit during navigation, so the tallest registered one wins.
@@ -234,7 +234,7 @@ export function NowPlayingBar({
           <div data-bar-title className="grid min-w-0 flex-1 gap-1">
             <Button
               variant="link"
-              className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-title leading-tight font-medium text-foreground touch:min-h-0 max-sm:text-body"
+              className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-(length:--text-title) leading-tight font-medium text-foreground touch:min-h-0 max-sm:text-(length:--text-body)"
               aria-label={`Open player: ${title}`}
               onClick={() => onOpen()}
             >
@@ -305,32 +305,32 @@ export function NowPlayingBar({
                   tracks={!isAudioOnly(playback, current, player.tracks)}
                   details={
                     details && (
-                      <Button asChild variant="ghost" className={playbackMenuRow}>
-                        <Link
-                          to={detailHref(details)}
-                          aria-label="Details"
-                          onClick={(event) => {
-                            // As the player's own Details: in the section it was opened from, and Back returns to the gear.
-                            setMenu(false);
-                            if (
-                              event.button ||
-                              event.metaKey ||
-                              event.ctrlKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            event.preventDefault();
-                            detailNavigation.open(
-                              details,
-                              '[data-now-playing] button[aria-label="Playback"]',
-                            );
-                          }}
-                        >
-                          Details
-                          <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        variant="ghost"
+                        className={playbackMenuRow}
+                        render={<Link to={detailHref(details)} />}
+                        aria-label="Details"
+                        onClick={(event) => {
+                          // As the player's own Details: in the section it was opened from, and Back returns to the gear.
+                          setMenu(false);
+                          if (
+                            event.button ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          detailNavigation.open(
+                            details,
+                            '[data-now-playing] button[aria-label="Playback"]',
+                          );
+                        }}
+                      >
+                        Details
+                        <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
+                      </ButtonLink>
                     )
                   }
                 />

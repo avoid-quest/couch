@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Radio, Square } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { sharedWhat } from "@/sections/share/share";
-import { Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 
 /** In the player's top band, local capture stays visible and stoppable; the header has its capsule (sections/share). */
 export function LiveSharingStatus({ className }: { className?: string }) {

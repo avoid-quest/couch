@@ -7,7 +7,7 @@ import {
   BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+} from "@avoid.quest/ui";
 import { useSessionGate } from "@/session/session-context";
 import { cn } from "@/lib/utils";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
@@ -99,15 +99,17 @@ export function SettingsLayout({
                   <Fragment key={crumb.to}>
                     {index > 0 && <BreadcrumbSeparator className={crumbs[index - 1]!.className} />}
                     <BreadcrumbItem className={cn("min-w-0", crumb.className)}>
-                      <BreadcrumbLink asChild>
-                        <Link
-                          data-back={index === crumbs.length - 1 || undefined}
-                          to={crumb.to}
-                          state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
-                          className="block py-1 leading-6 [overflow-wrap:anywhere] touch:py-2.5"
-                        >
-                          {crumb.label}
-                        </Link>
+                      <BreadcrumbLink
+                        className="block py-1 leading-6 [overflow-wrap:anywhere] touch:py-2.5"
+                        render={
+                          <Link
+                            data-back={index === crumbs.length - 1 || undefined}
+                            to={crumb.to}
+                            state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
+                          />
+                        }
+                      >
+                        {crumb.label}
                       </BreadcrumbLink>
                     </BreadcrumbItem>
                   </Fragment>

@@ -10,11 +10,24 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@avoid.quest/ui";
-import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  Spinner,
+  Switch,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
@@ -43,14 +56,6 @@ import {
   type LiveVideoQuality,
 } from "../../../shared/live-input";
 import { LiveMetadataFields } from "./LiveMetadata";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Sheet,
-  SheetContent,
-  SheetTitle,
-} from "@avoid.quest/ui";
 
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same).
 const chip =

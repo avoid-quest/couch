@@ -2,15 +2,13 @@ import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Field, FieldDescription, FieldGroup, FieldLabel, Input } from "@avoid.quest/ui";
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { deviceId, localDeviceName, useLocalDeviceName } from "@/session/device-id";
 import { suggestedDeviceName } from "@/session/connection";
@@ -124,7 +122,12 @@ export function PairForm() {
           <AlertDescription>{errorText(pairing.error)}</AlertDescription>
         </Alert>
       )}
-      <Button size="lg" className="w-full" disabled={pairing.isPending || pairingCode.length !== 6}>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        disabled={pairing.isPending || pairingCode.length !== 6}
+      >
         {pairing.isPending ? "Pairing…" : "Pair"}
       </Button>
     </form>

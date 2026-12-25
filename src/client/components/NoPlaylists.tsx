@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /**
  * A list that stays empty until an admin adds a playlist (Live TV, Radio's playlists): an admin gets the way there,
@@ -27,9 +27,9 @@ export function NoPlaylists({
         <EmptyTitle>No {what} yet</EmptyTitle>
       </EmptyHeader>
       <EmptyContent>
-        <Button data-page-first asChild>
-          <Link to={settings}>Add a playlist</Link>
-        </Button>
+        <ButtonLink data-page-first render={<Link to={settings} />}>
+          Add a playlist
+        </ButtonLink>
       </EmptyContent>
     </Empty>
   );

@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { playOnQuery, usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { FilterBar, FilterInput, FilterSelect } from "@/components/ContentFilters";
 import { useShell } from "@/sections/shell/shell-context";

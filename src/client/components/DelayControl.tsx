@@ -1,7 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button, Input, Label } from "@avoid.quest/ui";
 
 /** A seconds field with Apply. Settings rows supply the label; panels pass `label`. */
 export function DelayControl({

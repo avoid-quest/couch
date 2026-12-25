@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import {
   interfaceSizes,

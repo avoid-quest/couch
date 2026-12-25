@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { CouchMark } from "@/components/CouchMark";
 import { StageTitle } from "@/components/Stage";
 

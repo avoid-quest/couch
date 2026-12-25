@@ -5,8 +5,8 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
+  Button,
 } from "@avoid.quest/ui";
-import { Button } from "@/components/ui/button";
 import { LayerActions } from "./Layer";
 
 type Question = {

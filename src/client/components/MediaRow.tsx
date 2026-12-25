@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Item, ItemActions, ItemMedia } from "@/components/ui/item";
+import { Button, Item, ItemActions, ItemMedia } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { artAspect, fillsFrame, type ArtShape } from "@/art-shape";
 import { detailHref } from "@/detail-navigation";
@@ -9,6 +8,7 @@ import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { ArtLevel, Level, useLevel } from "./Level";
 import { useItemLight } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /** A divided list of MediaRow items. */
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
@@ -126,10 +126,30 @@ export function MediaRow({
       )}
     </>
   );
+  const press =
+    primary &&
+    ({
+      variant: "ghost",
+      "data-play": "",
+      "data-page-first": pageFirst || undefined,
+      ...options.target,
+      "aria-label": label,
+      title: label !== `${primary.label} ${title}` ? label : undefined,
+      className:
+        "group/main h-auto w-full min-w-0 rounded-md text-foreground flex-col items-start justify-center gap-caption self-stretch px-2.5 py-1.5 text-left font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0",
+    } as const);
   // A pointer over the row lights its artwork, as a tile's (index.css); nothing tints the row.
   return (
     <Item
-      asChild
+      render={
+        <li
+          data-nav-row
+          {...props}
+          {...options.item}
+          onPointerEnter={light.onPointerEnter}
+          onFocus={light.onFocus}
+        />
+      }
       size="xs"
       className={cn(
         "relative grid gap-y-1 rounded-none border-0 border-b border-border/40 px-0 py-3",
@@ -151,105 +171,91 @@ export function MediaRow({
         className,
       )}
     >
-      <li
-        data-nav-row
-        {...props}
-        {...options.item}
-        onPointerEnter={light.onPointerEnter}
-        onFocus={light.onFocus}
-      >
-        {/* The artwork is a larger pointer target for the main verb, as the now-playing bar's is. */}
-        {/* A tracklist's playing track shows the level in place of its number. */}
-        {number != null && (
-          <span
-            aria-hidden="true"
-            className="flex justify-end self-start pt-1.5 text-right text-sm leading-6 text-muted-foreground tabular-nums"
-          >
-            {level ? (
-              <Level moving={level === "moving"} className="mt-1.5 text-xs text-foreground" />
-            ) : (
-              number
-            )}
-          </span>
-        )}
-        {art && (
-          <ItemMedia
-            data-row-art
-            aria-hidden={!!primary || undefined}
-            onClick={primary?.disabled ? undefined : primary?.onClick}
-            className={cn(
-              "relative w-full self-start overflow-hidden rounded-sm bg-muted *:size-full *:rounded-[inherit]",
-              primary && !primary.disabled && "cursor-pointer",
-              artAspect[shape],
-              artFit === "contain" || (own && !fillsFrame(own, shape))
-                ? "[&_img]:object-contain"
-                : "[&_img]:object-cover",
-              own === "round" &&
-                shape !== "round" &&
-                "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-full [&_img]:object-cover",
-            )}
-          >
-            {art}
-            <ArtLevel level={level} className="size-6! text-xs" />
-          </ItemMedia>
-        )}
-        {/* The "…" ends the main verb's line, so it keeps the trailing end on every screen and width. */}
-        <div className="relative flex min-w-0 items-start gap-1">
-          <div className="min-w-0 flex-1">
-            {primary ? (
-              <Button
-                asChild={!!primary.href && !primary.disabled}
-                variant="ghost"
-                data-play
-                data-page-first={pageFirst || undefined}
-                {...options.target}
-                aria-label={label}
-                title={label !== `${primary.label} ${title}` ? label : undefined}
-                disabled={primary.disabled}
+      {/* The artwork is a larger pointer target for the main verb, as the now-playing bar's is. */}
+      {/* A tracklist's playing track shows the level in place of its number. */}
+      {number != null && (
+        <span
+          aria-hidden="true"
+          className="flex justify-end self-start pt-1.5 text-right text-sm leading-6 text-muted-foreground tabular-nums"
+        >
+          {level ? (
+            <Level moving={level === "moving"} className="mt-1.5 text-xs text-foreground" />
+          ) : (
+            number
+          )}
+        </span>
+      )}
+      {art && (
+        <ItemMedia
+          data-row-art
+          aria-hidden={!!primary || undefined}
+          onClick={primary?.disabled ? undefined : primary?.onClick}
+          className={cn(
+            "relative w-full self-start overflow-hidden rounded-sm bg-muted *:size-full *:rounded-[inherit]",
+            primary && !primary.disabled && "cursor-pointer",
+            artAspect[shape],
+            artFit === "contain" || (own && !fillsFrame(own, shape))
+              ? "[&_img]:object-contain"
+              : "[&_img]:object-cover",
+            own === "round" &&
+              shape !== "round" &&
+              "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-full [&_img]:object-cover",
+          )}
+        >
+          {art}
+          <ArtLevel level={level} className="size-6! text-xs" />
+        </ItemMedia>
+      )}
+      {/* The "…" ends the main verb's line, so it keeps the trailing end on every screen and width. */}
+      <div className="relative flex min-w-0 items-start gap-1">
+        <div className="min-w-0 flex-1">
+          {primary ? (
+            primary.href && !primary.disabled ? (
+              <ButtonLink
+                {...press}
+                href={detailHref(primary.href)}
                 onClick={(event) => {
                   if (
-                    primary.href &&
-                    (event.button ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey)
+                    event.button ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
                   )
                     return;
-                  if (primary.href) event.preventDefault();
+                  event.preventDefault();
                   primary.onClick();
                 }}
-                className="group/main h-auto w-full min-w-0 rounded-md text-foreground flex-col items-start justify-center gap-caption self-stretch px-2.5 py-1.5 text-left font-normal whitespace-normal hover:bg-transparent active:bg-transparent"
               >
-                {primary.href && !primary.disabled ? (
-                  <a href={detailHref(primary.href)}>{body}</a>
-                ) : (
-                  body
-                )}
-              </Button>
-            ) : (
-              <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-caption px-2.5 py-1.5">
                 {body}
-              </div>
-            )}
-          </div>
-          <ItemMenu data-row-menu menu={options} title={title} className="mt-1.5" />
+              </ButtonLink>
+            ) : (
+              <Button {...press} disabled={primary.disabled} onClick={primary.onClick}>
+                {body}
+              </Button>
+            )
+          ) : (
+            <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-caption px-2.5 py-1.5">
+              {body}
+            </div>
+          )}
         </div>
-        {actions && (
-          <ItemActions
-            className={
-              compact
-                ? "col-start-3 row-start-1 flex-nowrap gap-0.5 self-center"
-                : cn(
-                    "flex-wrap gap-0.5 motion-safe:transition-opacity @3xl:row-start-1 @3xl:justify-end @3xl:opacity-0 @3xl:group-hover/item:opacity-100 @3xl:group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-100",
-                    art && "col-start-2 @3xl:col-start-auto",
-                  )
-            }
-          >
-            {actions}
-          </ItemActions>
-        )}
-      </li>
+        <ItemMenu data-row-menu menu={options} title={title} className="mt-1.5" />
+      </div>
+      {actions && (
+        <ItemActions
+          className={
+            compact
+              ? "col-start-3 row-start-1 flex-nowrap gap-0.5 self-center"
+              : cn(
+                  "flex-wrap gap-0.5 motion-safe:transition-opacity @3xl:row-start-1 @3xl:justify-end @3xl:opacity-0 @3xl:group-hover/item:opacity-100 @3xl:group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-100",
+                  art && "col-start-2 @3xl:col-start-auto",
+                )
+          }
+        >
+          {actions}
+        </ItemActions>
+      )}
     </Item>
   );
 }

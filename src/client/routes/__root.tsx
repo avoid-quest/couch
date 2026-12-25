@@ -10,8 +10,9 @@ import { useEffect } from "react";
 import { AppShell } from "../sections/shell/AppShell";
 import { RemotePlayerSession } from "../session/remote-player-session";
 import { UpdateCenterProvider } from "../session/update-center";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ButtonLink } from "@/components/ButtonLink";
 
 function RootError({ error, reset }: ErrorComponentProps) {
   return (
@@ -24,9 +25,9 @@ function RootError({ error, reset }: ErrorComponentProps) {
           <Button variant="ghost" size="sm" onClick={reset}>
             Try again
           </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/">Back to Couch</Link>
-          </Button>
+          <ButtonLink variant="ghost" size="sm" render={<Link to="/" />}>
+            Back to Couch
+          </ButtonLink>
         </div>
       </Alert>
     </main>

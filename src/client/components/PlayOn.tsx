@@ -1,9 +1,5 @@
-import { Button } from "@/components/ui/button";
-import { announcePlay, deviceId } from "@/session/device-id";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { playOnTargets } from "@/session/where-it-plays";
-import { playbackControls } from "@/session/playback-controls";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -12,6 +8,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@avoid.quest/ui";
+import { announcePlay, deviceId } from "@/session/device-id";
+import { useOptionalSessionGate } from "@/session/session-context";
+import { playOnTargets } from "@/session/where-it-plays";
+import { playbackControls } from "@/session/playback-controls";
 
 /** Where an item can play: the online Devices, this window's first, and where Play goes. */
 export function usePlayOn(sharingDeviceId?: string, liveAudio = false) {

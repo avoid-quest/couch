@@ -63,7 +63,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-action"
-      className={cn("col-start-2 row-start-1 row-span-2 self-start", className)}
+      className={cn("col-start-2 row-start-1 row-span-2 self-start text-foreground", className)}
       {...props}
     />
   );
