@@ -5,9 +5,10 @@ export function formatDuration(seconds: number) {
   return `${hours ? `${hours}:${String(minutes).padStart(2, "0")}` : minutes}:${String(value % 60).padStart(2, "0")}`;
 }
 
+// One for all: Up next says up to 500 times each second, and making a formatter is what costs.
+const clock = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hour12: false });
 /** A clock time as Couch says it everywhere, 24-hour ("18:05"). */
-export const formatClock = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+export const formatClock = (at: number) => clock.format(at);
 
 export function formatEndTime(seconds: number, now = Date.now()) {
   return formatClock(now + Math.max(0, seconds) * 1000);
