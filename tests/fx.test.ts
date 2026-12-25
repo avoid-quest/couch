@@ -92,14 +92,17 @@ test("older queues migrate with FX off, and corrupt saved chains cannot reach op
     expect(migrated.playback("old").fx()).toEqual(DEFAULT_FX_SETTINGS);
     expect(migrated.playback("old").mixTrim()).toBe(73);
     const editor = new DatabaseSync(path);
-    for (const bad of [
-      "not JSON",
-      JSON.stringify({ enabled: true, effects: [{ ...delay, feedback: 9 }] }),
-      JSON.stringify({ enabled: true, effects: [{ ...delay, unknown: 1 }] }),
-    ]) {
-      editor.prepare("UPDATE playback SET fx = ? WHERE id = 'old'").run(bad);
-      expect(migrated.playback("old").fx()).toEqual(DEFAULT_FX_SETTINGS);
-    }
+    const read = (text: string) => {
+      editor.prepare("UPDATE playback SET fx = ? WHERE id = 'old'").run(text);
+      return migrated.playback("old").fx();
+    };
+    expect(read("not JSON")).toEqual(DEFAULT_FX_SETTINGS);
+    // Rebuilt, not passed on.
+    for (const bad of [{ feedback: 9 }, { feedback: null }, { unknown: 1 }])
+      expect(read(JSON.stringify({ enabled: true, effects: [{ ...delay, ...bad }] }))).toEqual({
+        enabled: true,
+        effects: [delay],
+      });
     const saved = { enabled: true, effects: [delay, reverb] };
     migrated.playback("old").saveFx(saved);
     expect(migrated.playback("old").fx()).toEqual(saved);
@@ -394,6 +397,21 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const fxWith = (feedback: number): FxSettings => ({
   enabled: true,
   effects: [{ ...delay, feedback }],
+});
+
+test("a saved chain opens after an update of openDAW that brings, takes or renames something", () => {
+  const { cross, ...older } = effect("Delay", "echo", { feedback: 0.7 });
+  expect(cross).toBe(1);
+  const saved = [
+    { ...effect("Gate", "gone"), type: "Gone" },
+    { ...older, order: 1, wasThere: 3 },
+  ];
+  expect(readFxSettings({ enabled: true, effects: saved })).toEqual({
+    enabled: true,
+    effects: [effect("Delay", "echo", { feedback: 0.7 })],
+  });
+  // What a page sends has to be whole.
+  expect(parseFxSettings({ enabled: true, effects: [older] })).toBeUndefined();
 });
 
 test("FX saves go one at a time and Core always ends on the latest edit", async () => {

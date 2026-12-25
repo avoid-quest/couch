@@ -64,10 +64,32 @@ export function parseFxSettings(value: unknown): FxSettings | undefined {
   return { enabled, effects: parsed };
 }
 
-/** Saved FX settings, also from before the effects had openDAW's names. */
+/**
+ * A saved effect with what can be set on it today: a field that an update of openDAW brought, renamed or narrowed starts
+ * as openDAW starts it. Undefined for an effect that isn't offered any more.
+ */
+const refresh = (saved: unknown) => {
+  const named = withNewNames(saved);
+  if (!Predicate.isObject(named)) return undefined;
+  const offered = FX_EFFECTS.find(({ type }) => type === named.type);
+  if (!offered) return undefined;
+  const { id, enabled } = named;
+  const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS].map((parameter) => {
+    const value = named[parameter.key];
+    return [parameter.key, fits(offered.type, parameter, value) ? value : parameter.rest];
+  });
+  return { ...Object.fromEntries(parameters), id, enabled, type: offered.type };
+};
+
+/** Saved FX settings, also from before the effects had openDAW's names, or from another version of openDAW. */
 export const readFxSettings = (saved: unknown) =>
   parseFxSettings(
     Predicate.isObject(saved) && Array.isArray(saved.effects)
-      ? { ...saved, effects: saved.effects.map(withNewNames) }
+      ? {
+          ...saved,
+          effects: saved.effects
+            .flatMap((effect) => refresh(effect) ?? [])
+            .map((effect, order) => ({ ...effect, order })),
+        }
       : saved,
   );
