@@ -71,9 +71,11 @@ export function listen(...wanted: Listen) {
   void loadSyncedSound().then(
     (sound) => sound.listen(...listening!),
     (error: unknown) => {
-      if (listening !== wanted || (!on && !watch)) return;
+      if (listening !== wanted) return;
+      // Core stopped it before it could load.
+      if (!on && !watch) return waitForTap(null);
       failed("Couldn't start sound.", error);
-      waitForTap(() => listen(...wanted));
+      waitForTap(() => listen(...listening!));
     },
   );
 }

@@ -21,14 +21,31 @@ void mock.module("../src/client/session/renderer", () => {
   };
 });
 const { listen, loadPlayer, renderInto } = await import("../src/client/session/parts");
-const { hear } = await import("../src/client/session/tap-to-hear");
+const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const credentials = { origin: "https://couch.example", token: "t" };
 
-test("synced sound starts as Core last asked, also from a tap once it can load, and nothing loads to stop it before", async () => {
+test("nothing loads to stop a sound that never played, and no tap brings back one that Core stopped", async () => {
   listen(false, false, credentials, "Phone");
   await settle();
   expect(heard).toEqual([]);
+  const asks: boolean[] = [];
+  const stop = onBlocked((blocked) => asks.push(blocked));
+  isOffline = true;
+  for (const tapsMeanwhile of [false, true]) {
+    listen(true, false, credentials, "Phone");
+    await settle();
+    expect(asks.at(-1)).toBe(true);
+    listen(false, false, credentials, "Phone");
+    if (tapsMeanwhile) hear();
+    await settle();
+    expect(asks.at(-1)).toBe(false);
+  }
+  stop();
+});
+
+test("synced sound starts as Core last asked, also from a tap once it can load", async () => {
+  toasts.length = 0;
   isOffline = true;
   listen(true, false, credentials, "Phone");
   await settle();
