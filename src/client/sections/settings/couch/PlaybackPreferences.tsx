@@ -4,8 +4,14 @@ import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Switch } from "@avoid.quest/ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+} from "@avoid.quest/ui";
 import type { WatchingProfile } from "../../../../shared/viewing";
 import type {
   Action,

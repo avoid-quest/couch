@@ -1,20 +1,24 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
-import { Button } from "@/components/ui/button";
-import { deviceId, playsOn } from "@/session/device-id";
-import { useSessionGate } from "@/session/session-context";
-import type { PlaybackSummary } from "../../../shared/protocol";
-import { isDesktop, subscribeDesktop } from "./Outputs";
-import { useShell } from "./shell-context";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@avoid.quest/ui";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
 } from "@avoid.quest/ui";
+import { deviceId, playsOn } from "@/session/device-id";
+import { useSessionGate } from "@/session/session-context";
+import type { PlaybackSummary } from "../../../shared/protocol";
+import { isDesktop, subscribeDesktop } from "./Outputs";
+import { useShell } from "./shell-context";
 
 type Destination = NonNullable<ReturnType<typeof playsOn>>;
 

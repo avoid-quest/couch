@@ -2,10 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Field,
+  FieldLabel,
+  Input,
+} from "@avoid.quest/ui";
 import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /** Rename button and dialog for the Couch's name, which every device shows. Admins only. */

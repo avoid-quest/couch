@@ -2,7 +2,7 @@ import { KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors } fro
 import { arrayMove, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 
 // One sensor set for every sortable surface: pointer and touch need a drag
 // distance or hold so clicks pass through, and the keyboard sensor keeps

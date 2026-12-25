@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";

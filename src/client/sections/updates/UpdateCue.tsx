@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { updateInterrupts, updateReady } from "./update-presentation";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /** One route to updates; completed work never occupies the header. */
 export function UpdateCue() {
@@ -45,31 +45,27 @@ export function UpdateCue() {
         ? "Update failed"
         : "Downloading update";
   return (
-    <Button
+    <ButtonLink
       variant="ghost"
-      asChild
       className={cn(
         "touch:size-11 touch:p-0 tv:w-auto tv:px-3.5",
         failed && !ready && !busy && "text-destructive",
       )}
+      aria-label={label}
+      title={label}
+      data-update-cue
+      render={<Link to={canMaintain ? "/settings/couch/updates" : "/settings/device/updates"} />}
     >
-      <Link
-        to={canMaintain ? "/settings/couch/updates" : "/settings/device/updates"}
-        aria-label={label}
-        title={label}
-        data-update-cue
-      >
-        {busy ? (
-          <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
-        ) : ready ? (
-          <CircleArrowUp aria-hidden="true" />
-        ) : failed ? (
-          <CircleExclamationPoint aria-hidden="true" />
-        ) : (
-          <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
-        )}
-        <span className="touch:sr-only tv:not-sr-only">{label}</span>
-      </Link>
-    </Button>
+      {busy ? (
+        <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+      ) : ready ? (
+        <CircleArrowUp aria-hidden="true" />
+      ) : failed ? (
+        <CircleExclamationPoint aria-hidden="true" />
+      ) : (
+        <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+      )}
+      <span className="touch:sr-only tv:not-sr-only">{label}</span>
+    </ButtonLink>
   );
 }

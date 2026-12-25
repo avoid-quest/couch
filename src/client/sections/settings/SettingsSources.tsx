@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
 import { iptvSourcesQuery } from "@/api/iptv";

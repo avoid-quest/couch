@@ -11,7 +11,6 @@ import { SavedFavorites, type SavedFavoriteActions } from "./SavedFavorites";
 import { SavedPlaylists } from "@/components/SavedPlaylists";
 import { PageHeader } from "@/components/PageHeader";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { forLaterQuery } from "@/api/for-later";
 import { providerFavoritesQuery } from "@/api/providers";
@@ -20,6 +19,7 @@ import { identifiedSongsQuery } from "@/api/identified-songs";
 import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { upcomingQueue } from "../../../shared/queue";
+import { ButtonLink } from "@/components/ButtonLink";
 
 export const savedTabs = ["later", "channels", "lists", "played", "identified"] as const;
 export type SavedTab = (typeof savedTabs)[number];
@@ -112,24 +112,19 @@ export function SavedSections({
       </Select>
       <nav data-nav-rail aria-label="Saved sections" className="hidden min-w-0 flex-col md:flex">
         {tabs.map(([value, label, count]) => (
-          <Button
+          <ButtonLink
             key={value}
             variant="ghost"
-            asChild
-            className="h-control w-full justify-start gap-2 px-3.5 text-body font-normal text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+            className="h-control w-full justify-start gap-2 px-3.5 text-body font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+            aria-current={tab === value ? "page" : undefined}
+            data-page-first={tab === value || undefined}
+            render={
+              <Link to="/saved" search={{ tab: value }} replace activeOptions={{ exact: true }} />
+            }
           >
-            <Link
-              to="/saved"
-              search={{ tab: value }}
-              replace
-              activeOptions={{ exact: true }}
-              aria-current={tab === value ? "page" : undefined}
-              data-page-first={tab === value || undefined}
-            >
-              <span className="min-w-0 flex-1 truncate">{label}</span>
-              {!!count && <span className="tabular-nums text-muted-foreground">{count}</span>}
-            </Link>
-          </Button>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {!!count && <span className="tabular-nums text-muted-foreground">{count}</span>}
+          </ButtonLink>
         ))}
       </nav>
       <div data-nav-content className="min-w-0">

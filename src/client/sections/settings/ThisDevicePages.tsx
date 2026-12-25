@@ -4,9 +4,8 @@ import { ChevronRight } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, Switch } from "@avoid.quest/ui";
 import { SectionRowsSettings } from "./SectionRowsSettings";
-import { Switch } from "@avoid.quest/ui";
 import { homeRowLabels, removeFromHome, useHomeRows } from "@/sections/home/home-rows";
 import { ShareButton } from "@/sections/share/ShareControl";
 import { useShowShare } from "@/sections/share/show-share";
@@ -23,6 +22,7 @@ import { DeviceNameSettings } from "./this-device/DeviceNameSettings";
 import { DeviceSharingSettings } from "./this-device/DeviceSharingSettings";
 import { DeviceTextSize } from "./this-device/DeviceTextSize";
 import { QuitAppSettings } from "./this-device/QuitAppSettings";
+import { ButtonLink } from "@/components/ButtonLink";
 
 // What changes only on the device in hand, and what it lets others do.
 
@@ -49,12 +49,10 @@ export function ThisDevicePage() {
           <DeviceTextSize />
         ) : details?.tvPresentation ? (
           <SettingsRow label="Text size" description={`Shared by ${couch}.`}>
-            <Button variant="ghost" asChild>
-              <Link to={settingsPages.display.path}>
-                Open TV
-                <ChevronRight aria-hidden="true" />
-              </Link>
-            </Button>
+            <ButtonLink variant="ghost" render={<Link to={settingsPages.display.path} />}>
+              Open TV
+              <ChevronRight aria-hidden="true" />
+            </ButtonLink>
           </SettingsRow>
         ) : (
           state?.appearance && (

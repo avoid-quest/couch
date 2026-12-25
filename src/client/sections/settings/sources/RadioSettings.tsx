@@ -5,8 +5,7 @@ import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/rad
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";

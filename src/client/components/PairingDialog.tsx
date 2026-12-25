@@ -1,13 +1,20 @@
 import type { ConnectionInfo } from "../../shared/protocol";
 import { useEffect, useRef, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
-import { Button } from "@/components/ui/button";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@avoid.quest/ui";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { deviceName, offline } from "@/copy";
 import { SetupQr } from "./SetupQr";
 import { notice } from "@/toasts";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
 import { LayerHeader } from "@/components/Layer";
 
 export function PairingDialog({

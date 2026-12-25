@@ -53,9 +53,7 @@ import {
   settingsPages,
   type SettingsPage,
 } from "../../../shared/settings-pages";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { ScrollArea } from "@avoid.quest/ui";
+import { Button, ScrollArea, Spinner } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { apiSend } from "@/api/client";
 import { useIdleCursor } from "@/useIdleCursor";
@@ -96,6 +94,7 @@ const sections: [string, LucideIcon][] = [
 export type ShellValue = ReturnType<typeof useShellValue>;
 export { useShell } from "./shell-context";
 import { useShell } from "./shell-context";
+import { ButtonLink } from "@/components/ButtonLink";
 
 function useShellValue() {
   const {
@@ -953,34 +952,28 @@ function SectionTabs({ bar = false, className }: { bar?: boolean; className?: st
       {sections
         .filter(([name]) => name !== "Remote" || remote)
         .map(([name, Icon]) => (
-          <Button
+          <ButtonLink
             key={name}
-            asChild
             variant="ghost"
             className={cn(
               "relative border-0 font-normal text-muted-foreground aria-[current=page]:text-foreground after:absolute after:left-1/2 after:h-0.5 after:-translate-x-1/2 after:bg-current after:opacity-0 aria-[current=page]:after:opacity-100",
               bar
-                ? "h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-caption after:top-0 after:w-6"
+                ? "h-auto min-h-14 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-caption after:top-0 after:w-6"
                 : "min-h-11 min-w-11 px-3 text-base after:bottom-1 after:w-4",
             )}
+            aria-current={section === name ? "page" : undefined}
+            aria-label={name}
+            title={name}
+            render={<Link to={sectionUrl(name)} />}
           >
-            <Link
-              to={sectionUrl(name)}
-              aria-current={section === name ? "page" : undefined}
-              aria-label={name}
-              title={name}
-            >
-              <Icon
-                aria-hidden="true"
-                className={cn("size-5", !bar && "@min-[60rem]/header:hidden tv:hidden")}
-              />
-              <span
-                className={cn(!bar && "sr-only @min-[60rem]/header:not-sr-only tv:not-sr-only")}
-              >
-                {name}
-              </span>
-            </Link>
-          </Button>
+            <Icon
+              aria-hidden="true"
+              className={cn("size-5", !bar && "@min-[60rem]/header:hidden tv:hidden")}
+            />
+            <span className={cn(!bar && "sr-only @min-[60rem]/header:not-sr-only tv:not-sr-only")}>
+              {name}
+            </span>
+          </ButtonLink>
         ))}
     </nav>
   );

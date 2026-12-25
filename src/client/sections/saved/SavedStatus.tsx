@@ -1,7 +1,7 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, Spinner } from "@avoid.quest/ui";
 import {
   Empty,
   EmptyContent,
@@ -9,7 +9,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
 import { offline, TRY_AGAIN } from "@/copy";
 import { useOptionalSessionGate } from "@/session/session-context";
 

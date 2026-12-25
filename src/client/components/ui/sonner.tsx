@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { visibleToasts } from "@/toasts";
 import { OctagonXIcon } from "lucide-react";
-import { buttonVariants } from "./button";
+import { buttonVariants } from "@avoid.quest/ui";
 
 // Couch: top right at the page gutter, below the header's row (min-h-14), or in the player below its top band
 // (PlayerPage publishes --player-top). Phones (sonner's own breakpoint) keep the top for the artwork: their toasts sit

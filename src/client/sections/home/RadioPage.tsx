@@ -3,7 +3,7 @@ import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { offline } from "@/copy";
 import { useSessionGate } from "@/session/session-context";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { useCallback, useState } from "react";
 import { FilterBar, FilterChoice, FilterInput, FilterSelect } from "@/components/ContentFilters";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";

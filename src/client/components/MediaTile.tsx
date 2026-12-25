@@ -1,5 +1,5 @@
-import type { ComponentProps, CSSProperties, MouseEventHandler } from "react";
-import { Button } from "@/components/ui/button";
+import type { HTMLAttributes, CSSProperties, MouseEventHandler } from "react";
+import { Button } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { cn } from "@/lib/utils";
 import { detailHref } from "@/detail-navigation";
@@ -12,6 +12,7 @@ import { useArtwork, useItemLight } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
 import type { CoverSizes } from "../../shared/media";
 import { coverAt } from "@/cover";
+import { ButtonLink } from "@/components/ButtonLink";
 
 // A channel keeps its circle in a frame of another shape: as large as the frame's shorter side, centred.
 const roundInFrame =
@@ -41,7 +42,7 @@ const tileWidth = {
  * artwork's foot, then a title and one meta line, and nothing else. It is one focus stop whose press does its main
  * verb; its other verbs, and where it leads (its series, channel or station: `related`), wait in its menu, behind a
  * "…" over the artwork's upper corner. Hovered or focused, the picture lights up in its own colour (index.css); focus
- * also rings it. The shadcn catalog has no media tile and Card breaks Flat, so it is the smallest Button composition.
+ * also rings it. There is no shared media tile and a card breaks Flat, so it is the smallest Button composition.
  * `className` sizes the tile, such as its artwork's height (`--tile-art`).
  */
 export function MediaTile({
@@ -90,7 +91,8 @@ export function MediaTile({
   onClick?: MouseEventHandler<HTMLElement>;
   /** The item's other verbs, in its menu: its "…", right-click, a long press or a held OK. */
   menu?: MenuAction[];
-} & Omit<ComponentProps<typeof Button>, "title" | "children" | "asChild" | "onClick">) {
+  disabled?: boolean;
+} & Omit<HTMLAttributes<HTMLElement>, "title" | "children" | "onClick">) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
   const light = useItemLight(coverAt(thumbnail, images, 16));
@@ -148,6 +150,14 @@ export function MediaTile({
       </span>
     </>
   );
+  const press = {
+    variant: "ghost",
+    "data-media-tile": "",
+    ...options.target,
+    className:
+      "peer h-auto w-min text-foreground flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0 disabled:opacity-50",
+    ...props,
+  } as const;
   return (
     <div
       ref={natural ? artRef : undefined}
@@ -165,25 +175,24 @@ export function MediaTile({
         className,
       )}
     >
-      <Button
-        variant="ghost"
-        data-media-tile
-        {...options.target}
-        asChild={!!href && !disabled}
-        disabled={disabled}
-        className="peer h-auto w-min text-foreground flex-col items-stretch justify-start gap-3 rounded-none border-0 p-0 text-left font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:opacity-50"
-        {...props}
-        onClick={(event) => {
-          if (href && onClick) {
+      {href && !disabled ? (
+        <ButtonLink
+          {...press}
+          href={detailHref(href)}
+          onClick={(event) => {
             if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
               return;
-            event.preventDefault();
-          }
-          onClick?.(event);
-        }}
-      >
-        {href && !disabled ? <a href={detailHref(href)}>{body}</a> : body}
-      </Button>
+            if (onClick) event.preventDefault();
+            onClick?.(event);
+          }}
+        >
+          {body}
+        </ButtonLink>
+      ) : (
+        <Button {...press} disabled={disabled} onClick={onClick}>
+          {body}
+        </Button>
+      )}
       {/* A "…" can't sit inside the tile's button, so it lies over the artwork's upper corner. A pointer sees it while it is over the tile or focus is in it (index.css); touch always does. On the TV it
         shows on the focused tile and is no focus stop, so Up and Down still go shelf to shelf and a held OK opens the menu, unless
         the press is disabled (nothing can play): then it is the tile's one stop, so its other verbs stay in reach. */}
@@ -192,7 +201,7 @@ export function MediaTile({
         menu={options}
         title={title}
         tabIndex={isTvPresentation() && !disabled ? -1 : undefined}
-        className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white backdrop-blur-sm hover:bg-black/85 hover:text-white touch:size-11"
+        className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white backdrop-blur-sm aria-expanded:bg-black/85 dark:hover:bg-black/85 hover:text-white touch:size-11"
       />
     </div>
   );

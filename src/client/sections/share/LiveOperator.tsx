@@ -4,10 +4,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
-import { Button } from "@/components/ui/button";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import type { LiveSharing } from "@/session/live";
 import { errorText, useSessionGate } from "@/session/session-context";
 import {
@@ -19,12 +29,6 @@ import {
   type NativeInputBufferPreference,
 } from "../../../shared/audio-settings";
 import { viewerLine, type Viewer } from "./share";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@avoid.quest/ui";
 
 export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const { run, connected } = useSessionGate();

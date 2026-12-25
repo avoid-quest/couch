@@ -1,11 +1,15 @@
 import { useId, useState } from "react";
 import { AudioKnob } from "@avoid.quest/ui/audio-knob";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@avoid.quest/ui";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Input,
+  Label,
+  Switch,
+} from "@avoid.quest/ui";
 import {
   COMPRESSOR_PARAMETERS,
   DEFAULT_COMPRESSOR_SETTINGS,

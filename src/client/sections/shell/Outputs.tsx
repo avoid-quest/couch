@@ -18,13 +18,30 @@ import {
   VolumeOff,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@avoid.quest/ui";
-import { Slider } from "@avoid.quest/ui";
-import { Switch } from "@avoid.quest/ui";
-import { Toggle } from "@avoid.quest/ui";
-import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Progress,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+  Slider,
+  Switch,
+  Toggle,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
 import { FilterInput, underlined } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
@@ -57,17 +74,7 @@ import {
   type Row,
 } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@avoid.quest/ui";
 import { sliders } from "@/navigation";
-import { Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@avoid.quest/ui";
 
 type Props = {
   state: ClientSessionState;

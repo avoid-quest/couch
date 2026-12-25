@@ -2,12 +2,17 @@ import { useState, type FormEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsSection } from "@/components/SettingsRow";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@avoid.quest/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Field,
+  FieldLabel,
+  Input,
+  Switch,
+} from "@avoid.quest/ui";
 import type { SectionRow, useSectionRows } from "../section-rows";
-import { Dialog, DialogContent, DialogTitle } from "@avoid.quest/ui";
 import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /**
@@ -41,7 +46,7 @@ export function SectionRowsSettings<Id extends string>({
               />
               <FieldLabel
                 htmlFor={`${page.toLowerCase()}-row-${row.id}`}
-                className="min-h-8 items-center text-body font-normal touch:min-h-11"
+                className="min-h-8 items-center text-(length:--text-body) font-normal touch:min-h-11"
               >
                 {nameOf(row)}
               </FieldLabel>

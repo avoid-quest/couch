@@ -2,7 +2,7 @@ import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { GuideSources, type GuideRequest } from "@/components/GuideSources";
 import { TRY_AGAIN } from "@/copy";
 import { iptvRequest, iptvSourcesQuery } from "@/api/iptv";

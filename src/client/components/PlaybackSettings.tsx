@@ -5,9 +5,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
-import { Input } from "@/components/ui/input";
+import { Button, ButtonGroup, Input, PopoverContent } from "@avoid.quest/ui";
 import { toolPanel } from "@/components/PlaybackTransport";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
@@ -22,7 +20,6 @@ import { apiJson } from "@/api/client";
 import { playbackDefault, type PlaybackDefaultSetting } from "../../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import { videoQualityOffers } from "@/video-quality";
-import { PopoverContent } from "@avoid.quest/ui";
 
 export type PlaybackSettingsProps = {
   controls?: PlaybackControls;

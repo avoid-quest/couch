@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { pairingCodeQuery } from "@/api/devices";
 import { QRCodeSVG } from "qrcode.react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button, Spinner } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 import { groupedCode } from "@/sections/shell/TvPairing";
 

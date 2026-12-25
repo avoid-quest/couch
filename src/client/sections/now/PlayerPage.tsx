@@ -21,8 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronRight, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button, Popover, PopoverTrigger, Spinner } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { mediaSubtitle } from "@/components/MediaContext";
 import {
@@ -72,8 +71,8 @@ import { useHomeVerb } from "@/sections/home/home-rows";
 import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
-import { Popover, PopoverTrigger } from "@avoid.quest/ui";
 import { openLayer } from "@/navigation";
+import { ButtonLink } from "@/components/ButtonLink";
 
 const feedback =
   "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
@@ -1208,12 +1207,16 @@ export function PlayerPage({
                           trigger={gear.current}
                           details={
                             detailHref && (
-                              <Button asChild variant="ghost" className={playbackMenuRow}>
-                                <Link to={detailHref} aria-label="Details" onClick={openDetails}>
-                                  Details
-                                  <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-                                </Link>
-                              </Button>
+                              <ButtonLink
+                                variant="ghost"
+                                className={playbackMenuRow}
+                                render={<Link to={detailHref} />}
+                                aria-label="Details"
+                                onClick={openDetails}
+                              >
+                                Details
+                                <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
+                              </ButtonLink>
                             )
                           }
                         />

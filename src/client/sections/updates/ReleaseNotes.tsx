@@ -1,10 +1,18 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiJson } from "@/api/client";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Spinner,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import type { UpdateCenterTarget } from "@/session/update-center";

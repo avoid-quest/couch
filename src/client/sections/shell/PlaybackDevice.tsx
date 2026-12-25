@@ -6,9 +6,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { useMutation, useMutationState } from "@tanstack/react-query";
@@ -583,7 +581,7 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
             <Input
               id="host-name"
               autoFocus
-              className="h-field text-title"
+              className="h-field text-(length:--text-title) md:text-(length:--text-title)"
               autoComplete="off"
               maxLength={60}
               placeholder={shown}
@@ -593,7 +591,7 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
             />
           </Field>
           {failure}
-          <Button size="lg" className="justify-self-start" disabled={busy}>
+          <Button type="submit" size="lg" className="justify-self-start" disabled={busy}>
             Continue
           </Button>
         </form>

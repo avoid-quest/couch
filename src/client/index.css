@@ -44,16 +44,11 @@
   #root {
     zoom: var(--interface-scale);
   }
-  /* A quiet button's ink waits a step back and comes up to white under a pointer, and while what it opens is open. */
-  :is(
-    [data-slot="button"][data-variant="ghost"],
-    [data-slot="toggle"],
-    [data-slot="toggle-group-item"]
-  ) {
+  /* A quiet button's ink waits a step back and comes up to white under a pointer, and while what it opens is open.
+     (`group/button`: a button that opens something calls itself by that, so its slot doesn't tell.) */
+  .group\/button[data-variant="ghost"],
+  :is([data-slot="toggle"], [data-slot="toggle-group-item"]):not([aria-pressed="true"]) {
     color: color-mix(in srgb, var(--foreground) 80%, transparent);
-  }
-  [data-slot="toggle-group-item"][aria-pressed="true"] {
-    color: var(--foreground);
   }
 }
 
@@ -195,14 +190,55 @@
 
 /* What one presses or types into is a capsule. */
 :is(
-  [data-slot="button"],
+  .group\/button,
   [data-slot="input"],
   [data-slot="input-group"],
   [data-slot="select-trigger"],
   [data-slot="toggle"],
-  [data-slot="toggle-group-item"]
+  [data-slot="toggle-group-item"],
+  [data-sonner-toast] [data-button]
 ) {
   --radius: 9999px;
+}
+/* A verb's words are a step larger, and an icon that stands alone too. */
+.group\/button[data-size="lg"] {
+  --text-sm: var(--text-body);
+}
+.group\/button[data-size="icon-lg"] {
+  --control-height-lg: 2.5rem;
+}
+@media (max-width: 959px), (pointer: coarse) {
+  .group\/button[data-size="icon-lg"] {
+    --control-height-lg: 2.75rem;
+  }
+}
+:where(.group\/button[data-size="lg"]) > svg:where(:not([class*="size-"])) {
+  width: 1.15em;
+  height: 1.15em;
+}
+:where(.group\/button[data-size="icon-lg"]) > svg:where(:not([class*="size-"])) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* The edge of a field or an outlined button brightens under a pointer. */
+@media (hover: hover) {
+  :is(
+      .group\/button[data-variant="outline"],
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-slot="input-group"]
+    ):where(:not(.tv-presentation *)):hover:not(
+      :focus-visible,
+      :disabled,
+      [aria-invalid="true"],
+      :has(:focus-visible, :disabled, [aria-invalid="true"])
+    ) {
+    border-color: rgb(255 255 255 / 45%);
+  }
+}
+[data-slot="kbd"] {
+  font-size: 0.625rem;
 }
 /* A switch's knob is white, on and off its track. */
 [data-slot="switch-thumb"] {
@@ -252,7 +288,7 @@
   )::placeholder {
   color: color-mix(in srgb, var(--background) 65%, transparent);
 }
-[data-slot="button"][data-variant="default"]:is(
+.group\/button[data-variant="default"]:is(
     :focus-visible,
     :where([data-keyboard] .tv-presentation) :focus
   ),
