@@ -34,6 +34,17 @@ const fonts = [
   "node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
   "node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2",
 ];
+// The hidden capture page (capture-audio.html) and all it runs, which stays out of the client's one first file: that page
+// must not load Couch, and a file that Couch and it share must not import Couch back.
+const capturePage = fileURLToPath(new URL("./src/client/capture-audio.html", import.meta.url));
+const captureModules = (graph: {
+  getModuleInfo: (id: string) => { importedIds: string[] } | null;
+}) => {
+  const found = new Set([capturePage]);
+  for (const id of found)
+    for (const next of graph.getModuleInfo(id)?.importedIds ?? []) found.add(next);
+  return found;
+};
 const devIsolation = {
   name: "couch-dev-isolation",
   apply: "serve",
@@ -185,6 +196,16 @@ export default defineConfig(({ command }) => ({
           groups: [
             { name: "preload-helper", test: /preload-helper/, priority: 2 },
             { name: (id) => openDawManualChunks(id) ?? null, priority: 1 },
+            // What every page starts with, in one file: a phone asks Core for six files at a time, a round trip each.
+            // The entries stay out too, so loading it starts nothing.
+            {
+              name: (id, graph) =>
+                /\/client\/(?:index\.html|main\.tsx)$/.test(id) || captureModules(graph).has(id)
+                  ? null
+                  : "app",
+              tags: ["$initial"],
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },
