@@ -18,6 +18,8 @@ mock.module("../src/client/components/ui/sheet", () => ({
 const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
+const { loadDeviceId } = await import("../src/client/session/device-id");
+await loadDeviceId();
 
 const devices = [
   { id: "mac", name: "Mac", online: true, volume: 50, muted: false },

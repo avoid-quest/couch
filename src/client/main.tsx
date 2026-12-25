@@ -8,6 +8,7 @@ import { SessionGate, useSessionGate } from "./session/session-context";
 import { registerAppShellWorker } from "./register-sw";
 import { router } from "./router";
 import { listenForKeyPresses } from "./key-presses";
+import { loadDeviceId } from "./session/device-id";
 import "./index.css";
 
 document.documentElement.classList.add("dark");
@@ -27,6 +28,7 @@ function SessionRouter() {
   );
 }
 
+await loadDeviceId();
 createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
     <NativeModeGate>

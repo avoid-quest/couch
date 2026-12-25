@@ -12,6 +12,8 @@ import type { ClientSessionState } from "../src/client/session/session";
 // The player builds media elements on import; Up next plays nothing itself.
 mock.module("../src/client/session/renderer", () => ({ throughWebAudio: () => false }));
 const { QueuePanel } = await import("../src/client/sections/now/QueuePanel");
+const { loadDeviceId } = await import("../src/client/session/device-id");
+await loadDeviceId();
 
 const entries = (name: string, count: number) =>
   Array.from({ length: count }, (_, index) => ({
