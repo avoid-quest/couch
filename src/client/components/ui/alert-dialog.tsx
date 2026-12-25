@@ -3,11 +3,12 @@ import { cn } from "@/lib/utils";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
+import { useOpen } from "@/components/ui/use-open";
 
 // Authored locally from the Mira dialog styles: the shadcn registry is not
 // reachable from every build environment. Same API as shadcn's AlertDialog.
-function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
+function AlertDialog(props: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...useOpen(props)} />;
 }
 
 function AlertDialogTrigger({
