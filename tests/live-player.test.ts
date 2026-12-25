@@ -198,6 +198,27 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
   }
 });
 
+test("the page says that it plays only while its Live player has a context", async () => {
+  const session = { type: "auto" };
+  Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  try {
+    const failing = player.unlock();
+    expect(session.type).toBe("playback");
+    loadFailed(new Error("Couldn't load the worklet"));
+    await expect(failing).rejects.toThrow("Couldn't load the worklet");
+    expect(session.type).toBe("auto");
+    const retry = player.unlock();
+    loaded();
+    await retry;
+    expect(session.type).toBe("playback");
+  } finally {
+    player.destroy();
+    Reflect.deleteProperty(navigator, "audioSession");
+  }
+  expect(session.type).toBe("auto");
+});
+
 test("a stream cleared while the worklet loads still counts the loss the worklet reports", async () => {
   const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
   const unlocked = player.unlock();

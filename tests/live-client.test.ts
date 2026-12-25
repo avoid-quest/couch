@@ -236,6 +236,34 @@ test("a source Core removed reports failure and releases capture", () =>
   assert.equal(failures.length, 1, "an explicit Stop sharing is not a failure");
 `));
 
+test("a page that played sound still gets the microphone in Safari, and plays on after it", () =>
+  check(`
+  const audio = (navigator.audioSession = { type: "playback" }), devices = navigator.mediaDevices;
+  // WebKit's answer while the page says that it plays.
+  devices.getUserMedia = async request => {
+    if (audio.type === "playback") throw new DOMException("AudioSession category is not compatible with audio capture.", "InvalidStateError");
+    return capture(request);
+  };
+  await session.audioInputs();
+  assert.equal(audio.type, "playback");
+  await session.start({ kind: "microphone" });
+  assert.equal(audio.type, "auto", "as long as the microphone is open");
+  await session.end();
+  assert.equal(audio.type, "playback");
+  devices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); };
+  await assert.rejects(session.audioInputs(), /wasn't allowed/);
+  await assert.rejects(session.start({ kind: "microphone" }), /wasn't allowed/);
+  assert.equal(audio.type, "playback", "after a refusal");
+  let allow;
+  devices.getUserMedia = request => new Promise(resolve => { allow = () => resolve(capture(request)); });
+  const canceled = session.start({ kind: "microphone" });
+  await flush();
+  await session.end();
+  allow();
+  await assert.rejects(canceled, /canceled/);
+  assert.equal(audio.type, "playback", "after a cancel");
+`));
+
 test("receiver pacing cancels pending setup on Stop and falls back to the original track after worker failure", () =>
   check(`
   const workers = [], generated = [];

@@ -1,3 +1,4 @@
+import { holdAudioSession } from "@avoid.quest/media/playback";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
@@ -33,6 +34,7 @@ type Publication = {
   nativeMuted?: boolean;
   source: LiveSource;
   capture: MediaStream;
+  release?: () => void;
   stream: MediaStream;
   key: string;
   published: boolean;
@@ -341,6 +343,7 @@ export function createLiveSession(options: {
       stopUpload(current);
       void current.audioFrames?.cancel().catch(() => {});
       stopTracks(current.capture);
+      current.release?.();
     }
     options.published(null);
   };
@@ -648,6 +651,7 @@ export function createLiveSession(options: {
         throw new Error("Stop sharing before choosing another audio input.");
       starting = true;
       const attempt = ++generation;
+      const release = holdAudioSession("capture");
       let probe: MediaStream | undefined;
       try {
         await couchApp?.prepareCapture?.({ kind: "microphone" });
@@ -677,6 +681,7 @@ export function createLiveSession(options: {
         ];
       } finally {
         if (probe) stopTracks(probe);
+        release();
         if (!closed) await couchApp?.prepareCapture?.(null).catch(() => {});
         starting = false;
       }
@@ -688,7 +693,9 @@ export function createLiveSession(options: {
       if (!navigator.mediaDevices) throw new Error("Live capture needs a secure Couch connection.");
       starting = true;
       const attempt = ++generation;
-      let capture: MediaStream | undefined, captureFormat: AudioCaptureFormat | undefined;
+      let capture: MediaStream | undefined,
+        captureFormat: AudioCaptureFormat | undefined,
+        release: (() => void) | undefined;
       // The capture rate setting is an input's. Live System audio keeps the system's own rate (48 kHz on a Mac).
       const requestedRate =
         selection.intent === "live" && selection.kind === "microphone"
@@ -750,6 +757,8 @@ export function createLiveSession(options: {
                 ...pictureConstraints(quality, frameRate),
                 ...(selection.surface ? { displaySurface: selection.surface } : {}),
               };
+        // Safari gives no microphone to a page that says it plays, as one with synced sound does.
+        if (selection.kind === "microphone") release = holdAudioSession("capture");
         capture = nativeAudioId
           ? new MediaStream()
           : await (
@@ -822,6 +831,7 @@ export function createLiveSession(options: {
           nativeMuted: false,
           source,
           capture,
+          release,
           audioFrames,
           stream: new MediaStream([...audioTracks, ...videoTracks]),
           key: uploadToken,
@@ -863,6 +873,7 @@ export function createLiveSession(options: {
       } catch (reason) {
         const sourceId = attempt === generation ? publication?.source.id : undefined;
         if (capture) stopTracks(capture);
+        release?.();
         if (nativeAudioId)
           void couchApp!.liveAudio!({ op: "stop", id: nativeAudioId }).catch(() => {});
         if (attempt === generation) closePublication();
