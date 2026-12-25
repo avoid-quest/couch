@@ -7,13 +7,7 @@ import { useNativeInputBufferPreference, useNativeInputChannelPreference } from 
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import type { LiveSharing } from "@/session/live";
 import { errorText, useSessionGate } from "@/session/session-context";
 import {
@@ -156,13 +150,18 @@ function LiveSettingsStatus({ live }: { live: ReturnType<typeof useLiveAudioSett
 }
 
 type CaptureSelectProps = Pick<
-  ComponentProps<typeof Select>,
-  "value" | "disabled" | "open" | "onOpenChange" | "onValueChange"
-> & { id: string; restarting?: boolean };
+  ComponentProps<typeof Select<string>>,
+  "value" | "disabled" | "open" | "onOpenChange"
+> & { id: string; restarting?: boolean; onValueChange: (value: string) => void };
 
-export function CaptureBufferSelect({ id, restarting, ...props }: CaptureSelectProps) {
+export function CaptureBufferSelect({
+  id,
+  restarting,
+  onValueChange,
+  ...props
+}: CaptureSelectProps) {
   return (
-    <Select {...props}>
+    <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
       <SelectTrigger
         id={id}
         aria-disabled={restarting || undefined}
@@ -170,7 +169,7 @@ export function CaptureBufferSelect({ id, restarting, ...props }: CaptureSelectP
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent data-tv-local-only>
+      <SelectContent alignItemWithTrigger={false} data-tv-local-only>
         {nativeInputBufferOptions.map((value) => (
           <SelectItem key={value} value={value}>
             {value} frames
@@ -185,10 +184,11 @@ export function CaptureChannelsSelect({
   id,
   channels,
   restarting,
+  onValueChange,
   ...props
 }: CaptureSelectProps & { channels: number }) {
   return (
-    <Select {...props}>
+    <Select {...props} onValueChange={(value) => value && onValueChange(value)}>
       <SelectTrigger
         id={id}
         aria-disabled={restarting || undefined}
@@ -196,7 +196,7 @@ export function CaptureChannelsSelect({
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent data-tv-local-only>
+      <SelectContent alignItemWithTrigger={false} data-tv-local-only>
         {nativeInputChannelOptions(channels).map((value) => (
           <SelectItem key={value} value={value}>
             {value}, {value.includes("/") ? "Stereo" : "Mono"}
@@ -288,11 +288,10 @@ export function LiveSettings({
         <Select
           open={opened === "codec"}
           onOpenChange={(open) => setOpened(open && !save.isPending ? "codec" : null)}
-          value={settings?.codec ?? ""}
+          value={settings?.codec ?? null}
           disabled={!live.connected || !settings}
           onValueChange={(codec) => {
-            if (settings && !save.isPending)
-              save.mutate({ codec: codec as LiveAudioSettings["codec"] });
+            if (codec && settings && !save.isPending) save.mutate({ codec });
           }}
         >
           <SelectTrigger
@@ -302,7 +301,7 @@ export function LiveSettings({
           >
             <SelectValue placeholder="Loading…" />
           </SelectTrigger>
-          <SelectContent data-tv-local-only>
+          <SelectContent alignItemWithTrigger={false} data-tv-local-only>
             <SelectItem value="auto">Automatic</SelectItem>
             <SelectItem value="pcm">PCM</SelectItem>
             <SelectItem value="opus">Opus</SelectItem>

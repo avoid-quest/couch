@@ -2,20 +2,13 @@ import { useState } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { couchApp } from "@/session/native-context";
 import { errorText } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";
 import { updateBusy, updatesPage } from "@/sections/updates/update-presentation";
 import { settingsPagePath } from "../../../../shared/settings-pages";
-import type { UpdateChannel } from "../../../../shared/updates";
 import { SettingsLayout } from "../SettingsLayout";
 import { useSettingsScope } from "../settings-scope";
 
@@ -54,12 +47,12 @@ function UpdatesContent({ section }: { section: "updates" | "device-updates" }) 
               <Select
                 value={state!.channel}
                 disabled={busy || checking || updateBusy(state)}
-                onValueChange={(value) => run(() => setChannel(id, value as UpdateChannel))}
+                onValueChange={(value) => value && run(() => setChannel(id, value))}
               >
                 <SelectTrigger id={`update-channel-${id}`} className="w-40">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent alignItemWithTrigger={false}>
                   <SelectItem value="latest">Stable</SelectItem>
                   <SelectItem value="preview">Preview</SelectItem>
                 </SelectContent>

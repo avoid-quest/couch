@@ -5,13 +5,7 @@ import { soundQuery, soundView, type SoundView } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { TRY_AGAIN } from "@/copy";
 import { DelayControl } from "@/components/DelayControl";
@@ -72,7 +66,7 @@ export function SoundSettings({
             {state ? (
               state.choices.length ? (
                 <Select
-                  value={selectedChoice?.key ?? ""}
+                  value={selectedChoice?.key ?? null}
                   disabled={!connected || pending || !!active || !state.routing}
                   onValueChange={(key) => {
                     const choice = state.choices.find((choice) => choice.key === key);
@@ -93,7 +87,7 @@ export function SoundSettings({
                       }
                     />
                   </SelectTrigger>
-                  <SelectContent position="popper">
+                  <SelectContent alignItemWithTrigger={false}>
                     {state.choices.map((choice) => (
                       <SelectItem key={choice.key} value={choice.key}>
                         {"output" in choice

@@ -1,7 +1,7 @@
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,7 @@ export function FilterSelect<T extends string>({
   className?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select<T> value={value} onValueChange={(next) => next != null && onChange(next)}>
       <SelectTrigger
         aria-label={label}
         className={cn(
@@ -92,7 +92,7 @@ export function FilterSelect<T extends string>({
           </span>
         </SelectValue>
       </SelectTrigger>
-      <SelectContent className="max-w-[calc(100vw-2rem)]">
+      <SelectContent alignItemWithTrigger={false} className="max-w-[calc(100vw-2rem)]">
         {options.map((option) => (
           <SelectItem
             key={option.value}
