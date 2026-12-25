@@ -12,6 +12,7 @@ import { loadDeviceId } from "./session/device-id";
 import { couchApp } from "./session/native-context";
 import { catchEarlyTaps, loadPlayer } from "./session/parts";
 import { isTvPresentation } from "./session/presentation";
+import { StartFailed } from "./StartFailed";
 import "./index.css";
 
 document.documentElement.classList.add("dark");
@@ -34,17 +35,24 @@ function SessionRouter() {
   );
 }
 
-await loadDeviceId();
+const hasId = await loadDeviceId().then(
+  () => true,
+  () => false,
+);
 createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
-    <NativeModeGate>
-      <SessionGate
-        upNext={(targetDeviceId) =>
-          void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
-        }
-      >
-        <SessionRouter />
-      </SessionGate>
-    </NativeModeGate>
+    {hasId ? (
+      <NativeModeGate>
+        <SessionGate
+          upNext={(targetDeviceId) =>
+            void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
+          }
+        >
+          <SessionRouter />
+        </SessionGate>
+      </NativeModeGate>
+    ) : (
+      <StartFailed />
+    )}
   </StrictMode>,
 );
