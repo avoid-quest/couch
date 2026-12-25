@@ -60,19 +60,21 @@ const undo = () => {
 };
 const home = () => readSectionRows("couch.home-rows", defaultHomeRows);
 const change = (rows: HomeRow[]) => store.set("couch.home-rows", JSON.stringify(rows));
+const afterContinue = defaultHomeRows.slice(1).map((row) => row.id);
 const arsider = "https://radioblackout.org/shows/arsider/";
 const blob = "https://www.raiplay.it/programmi/blob";
 
-test("an added show comes first on Home and keeps its name, place and visibility on reload", () => {
+test("an added show comes right after Continue and keeps its name, place and visibility on reload", () => {
   store.clear();
   addToHome(arsider, "ARSIDER");
   addToHome(blob, "Blob");
   expect(home().slice(0, 3)).toEqual([
+    { id: "continue", shown: true },
     { id: blob, name: "Blob", shown: true },
     { id: arsider, name: "ARSIDER", shown: true },
-    { id: "continue", shown: true },
   ]);
-  const moved = [...home().slice(1), { id: blob, name: "Il Blob", shown: false } as const];
+  const others = home().filter((row) => row.id !== blob);
+  const moved = [...others, { id: blob, name: "Il Blob", shown: false } as const];
   change(moved);
   expect(home()).toEqual(moved);
 });
@@ -84,7 +86,7 @@ test("Undo changes only its own section: what was hidden, moved or added since s
   removeFromHome(arsider, "ARSIDER");
   change(home().map((row) => (row.id === "radio" ? { ...row, shown: false } : row)));
   undo();
-  expect(home().map((row) => row.id)).toEqual([blob, arsider, ...defaultHomeRows.map((r) => r.id)]);
+  expect(home().map((row) => row.id)).toEqual(["continue", blob, arsider, ...afterContinue]);
   expect(home().find((row) => row.id === "radio")?.shown).toBe(false);
 
   store.clear();

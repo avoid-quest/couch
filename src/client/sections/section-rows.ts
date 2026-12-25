@@ -72,8 +72,8 @@ export function useSectionRows<Id extends string>(storageKey: string, defaults: 
         [next[from], next[to]] = [next[to]!, next[from]!];
         save(next);
       },
-      // The sections a person added stay, first as when they were added.
-      reset: () => save([...rows.filter((row) => row.name), ...defaults]),
+      // The sections a person added stay, after the page's first as when they were added.
+      reset: () => save(defaults.toSpliced(1, 0, ...rows.filter((row) => row.name))),
     };
   }, [rows, storageKey, defaults]);
 }

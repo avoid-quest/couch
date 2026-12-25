@@ -53,9 +53,15 @@ function changeSection(id: string, text: string, change: (others: HomeRow[]) => 
   );
 }
 
-/** Gives a page's list a section of its own, first on Home, where it is seen; one hidden there comes back the same way. */
+/** Gives a page's list a section of its own, right after Continue, where it is seen; one hidden there comes back the same way. */
 export const addToHome = (id: HomePageId, name: string) =>
-  changeSection(id, `Added ${name} to Home.`, (others) => [{ id, name, shown: true }, ...others]);
+  changeSection(id, `Added ${name} to Home.`, (others) =>
+    others.toSpliced(others.findIndex((row) => row.id === "continue") + 1, 0, {
+      id,
+      name,
+      shown: true,
+    }),
+  );
 export const removeFromHome = (id: string, name: string) =>
   changeSection(id, `Removed ${name} from Home.`, (others) => others);
 
