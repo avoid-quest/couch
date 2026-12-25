@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import { beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { AudioPlaybackError } from "@avoid.quest/media";
 import * as kit from "@avoid.quest/media/player";
 import { Effect } from "effect";
@@ -82,6 +82,8 @@ void mock.module("@avoid.quest/media/player", () => ({
   },
 }));
 void mock.module("../src/client/session/sendspin", () => ({ soundClock: () => shared }));
+const failed: string[] = [];
+void mock.module("../src/client/toasts", () => ({ failed: (text: string) => failed.push(text) }));
 void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Receiver" }));
 Object.assign(globalThis, {
   document: { createElement: () => ({ canPlayType: () => "" }) },
@@ -90,6 +92,10 @@ Object.assign(globalThis, {
 });
 const renderer = await import("../src/client/session/renderer");
 const { localMedia } = await import("../src/client/session/buffered");
+const { hear, onBlocked, waitForTap } = await import("../src/client/session/tap-to-hear");
+const here = await import("../src/client/session/here");
+const told = spyOn(here, "setHere");
+const now = () => told.mock.lastCall?.[0];
 
 const reports: PlayerState[] = [];
 renderer.connectRenderer((report) => reports.push(report));
@@ -369,16 +375,22 @@ test("the compressor comes before FX, and neither is asked for where the sound p
   expect(effects()).toEqual([]);
 });
 
-test("the media keys need help only for what plays through Web Audio", () => {
+test("the page learns what this Device's player can't do, and how it plays", () => {
   load({ compressor });
-  expect(renderer.throughWebAudio()).toBe(false);
+  expect(now()).toMatchObject({
+    cantCompress: false,
+    playbackId: "playback",
+    throughWebAudio: false,
+  });
   says({ ...plays, url: "https://couch.example/film.mp4" });
-  expect(renderer.throughWebAudio()).toBe(false);
+  expect(now()?.throughWebAudio).toBe(false);
   says({ url: undefined });
   tell({ settings: { ...compressor, enabled: false }, type: "compressor" });
-  expect(renderer.throughWebAudio()).toBe(true);
+  expect(now()?.throughWebAudio).toBe(true);
+  says({ url: "https://couch.example/film.mp4", without: ["mixing"] });
+  expect(now()?.cantCompress).toBe(true);
   tell({ type: "stop" });
-  expect(renderer.throughWebAudio()).toBe(false);
+  expect(now()).toBeNull();
 });
 
 test("a picture of shared sound is silent, follows its clock and reports the programme's speed", () => {
@@ -456,7 +468,7 @@ test("a paused station or live stream resumes at its live edge, loading again; a
   expect(asked).toEqual(["play"]);
 });
 
-const failed = (error: ConstructorParameters<typeof AudioPlaybackError>[0]) =>
+const fails = (error: ConstructorParameters<typeof AudioPlaybackError>[0]) =>
   says({ error: new AudioPlaybackError(error), status: "failed" });
 test.each([
   [
@@ -481,7 +493,7 @@ test.each([
 ] as const)("%o is told as %p, and only another load plays again", (error, words) => {
   load();
   says(plays);
-  failed(error);
+  fails(error);
   expect(last()).toMatchObject({ error: words, status: "error" });
   asked = [];
   tell({ paused: false, type: "pause" });
@@ -546,7 +558,7 @@ Object.assign(globalThis, { MediaStream: FakeStream });
 
 test("Tap to hear asks for the player's sound and for the synced sound, also after the shell comes back", () => {
   const heard: boolean[] = [];
-  const stop = renderer.onBlocked((blocked) => heard.push(blocked));
+  const stop = onBlocked((blocked) => heard.push(blocked));
   load();
   says({ duration: 60, paused: false, picture: true, status: "blocked" });
   // A phone may let nothing play until then, not even a picture without its sound.
@@ -560,21 +572,19 @@ test("Tap to hear asks for the player's sound and for the synced sound, also aft
   expect(heard).toEqual([false, true, false]);
   stop();
   let unlocked = 0;
-  renderer.waitForTap(() => (unlocked += 1));
+  waitForTap(() => (unlocked += 1));
   const again: boolean[] = [];
-  const stopAgain = renderer.onBlocked((blocked) => again.push(blocked));
-  renderer.hear();
+  const stopAgain = onBlocked((blocked) => again.push(blocked));
+  hear();
   expect(again).toEqual([true, false]);
   expect(unlocked).toBe(1);
   stopAgain();
 });
 
 test("FX that can't run is told once", () => {
-  const problems: string[] = [];
-  const stop = renderer.onFxProblem((problem) => problems.push(problem));
+  failed.length = 0;
   load();
   says({ effectsProblem: "unsupported" });
   says({ ...plays, effectsProblem: "unsupported" });
-  expect(problems).toEqual(["This browser can't run FX here, so this item plays without it."]);
-  stop();
+  expect(failed).toEqual(["This browser can't run FX here, so this item plays without it."]);
 });

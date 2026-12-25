@@ -38,7 +38,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterInput } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
-import { cantCompressHere, cantRunFxHere, onPlayerChange } from "@/session/renderer";
+import { useHere } from "@/session/here";
 import { LiveParticipation, PlaybackVolume, toolPanel } from "@/components/PlaybackTransport";
 import { livePlayback } from "@/session/playback-controls";
 import { cn } from "@/lib/utils";
@@ -110,12 +110,7 @@ function Panel({
   const button = useRef<HTMLButtonElement>(null);
   const tv = isTvPresentation();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
-  // Known only once the player has tried.
-  const cantCompress = useSyncExternalStore(
-    onPlayerChange,
-    () => !!state.player.playbackId && cantCompressHere(state.player.playbackId),
-    () => false,
-  );
+  const { cantCompress, cantRunFx } = useHere(state.player.playbackId);
   // Radix's controlled open state: a changed defaultOpen would not open a mounted panel. The session remembers the
   // closed request, so the now-playing bar and Now Playing each open it at most once. Core's request opens every
   // window viewing the playback; this window's own request opens only here.
@@ -171,6 +166,7 @@ function Panel({
       run={run}
       tv={tv}
       cantCompress={cantCompress}
+      cantRunFx={cantRunFx}
       order={view?.order}
       filter={filter}
       query={query}
@@ -247,6 +243,7 @@ function Panel({
 type MixerProps = Props & {
   tv?: boolean;
   cantCompress?: boolean;
+  cantRunFx?: boolean;
   order?: Order;
   filter?: Filter | null;
   query?: string;
@@ -266,6 +263,7 @@ function Mixer({
   run,
   tv = false,
   cantCompress = false,
+  cantRunFx = false,
   order,
   filter = null,
   query = "",
@@ -409,7 +407,7 @@ function Mixer({
                       : (state.playbacks?.find((playback) => playback.id === state.playback)
                             ?.delivery ?? "direct") !== "direct"
                         ? "FX plays only where a device plays this item by itself."
-                        : cantCompress || cantRunFxHere(state.player.playbackId)
+                        : cantCompress || cantRunFx
                           ? "This browser can't run FX on this stream."
                           : undefined
               }

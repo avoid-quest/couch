@@ -7,7 +7,7 @@ import {
   type SendspinPlayerConfig,
 } from "@sendspin/sendspin-js";
 import { apiFetch } from "../api/client";
-import { waitForTap } from "./renderer";
+import { waitForTap } from "./tap-to-hear";
 import type { Credentials } from "./session";
 import { storage } from "./device-id";
 import { failed } from "../toasts";

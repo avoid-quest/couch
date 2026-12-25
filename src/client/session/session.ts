@@ -13,7 +13,8 @@ import type {
 import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
-import { connectRenderer, play, playsVp9 } from "./renderer";
+import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
+import { connectRenderer, play } from "./renderer";
 import { listen } from "./sendspin";
 import { connectBehind } from "./behind";
 import { createSessionParts } from "../../shared/session-parts";
@@ -53,6 +54,12 @@ type Pending = {
 };
 const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
   a?.origin === b?.origin && a?.token === b?.token && a?.installationId === b?.installationId;
+
+// Chromium plays YouTube's VP9; other engines get H.264.
+const playsVp9 = () => {
+  const video = document.createElement("video");
+  return probeVp9((type) => video.canPlayType(type));
+};
 
 // getRandomValues works in any context, secure or not.
 export function createId() {
@@ -312,7 +319,7 @@ export function useSession(
       advertised = localDeviceSharing();
       for (const capability of ["audio", "video"] as const)
         if (advertised[capability]) url.searchParams.set(capability, "1");
-      if (playsVp9) url.searchParams.set("vp9", "1");
+      if (playsVp9()) url.searchParams.set("vp9", "1");
       if (couchApp?.update) url.searchParams.set("updates", "1");
       if (isTvPresentation()) url.searchParams.set("tv", "1");
       const asset = buildKey(loadedBuild);

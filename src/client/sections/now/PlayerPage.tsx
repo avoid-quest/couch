@@ -1,6 +1,6 @@
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
-import { usePictureMapping } from "@/session/picture-mapping";
+import { useHere } from "@/session/here";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
@@ -193,7 +193,7 @@ export function PlayerPage({
       : null;
   const playing = player?.status === "playing";
   const pictureUnmapped =
-    usePictureMapping(player?.playbackId) || player?.timeline?.mapping === "unavailable";
+    useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   const audioOnly = isAudioOnly(playback, current, player?.tracks);
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).

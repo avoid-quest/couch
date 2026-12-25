@@ -2,7 +2,6 @@ import type { AudioError } from "@avoid.quest/media";
 import { nativeEffects } from "@avoid.quest/media/effects";
 import { isOpenDawSupported, openDaw } from "@avoid.quest/media/opendaw";
 import { createPlayer, edit, type Channel, type ResolvedSource } from "@avoid.quest/media/player";
-import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import { Effect, Scope } from "effect";
 import type {
   ExternalSubtitle,
@@ -15,8 +14,10 @@ import { fxActive } from "../../shared/fx";
 import { reportBehind } from "./behind";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { localDeviceName } from "./device-id";
-import { setPictureMapping } from "./picture-mapping";
+import { setHere } from "./here";
 import { soundClock } from "./sendspin";
+import { setPlayerBlocked } from "./tap-to-hear";
+import { failed } from "../toasts";
 
 // Every Device plays what its Core sends it: the Device fetches the source itself, through kit's player. Core's `load`
 // becomes the one channel of the player's mix, each later command a change of it, and what the player says of that
@@ -425,37 +426,39 @@ const showLoaded = () =>
       : null,
   );
 
-const blockedListeners = new Set<(blocked: boolean) => void>();
-const fxProblemListeners = new Set<(problem: string) => void>();
-// Synced sound's player waits for a tap too; this unlocks it.
-let unlockSound: (() => void) | null = null;
-let isBlocked = false;
 let fxProblem: string | undefined;
-const tellBlocked = () => {
-  const blocked = now()?.status === "blocked" || !!unlockSound;
-  if (blocked === isBlocked) return;
-  isBlocked = blocked;
-  for (const listener of blockedListeners) listener(blocked);
-};
 const tellFxProblem = () => {
   const problem = now()?.effectsProblem;
   if (problem && problem !== fxProblem)
-    for (const listener of fxProblemListeners)
-      listener(
-        problem === "unsupported"
-          ? "This browser can't run FX here, so this item plays without it."
-          : "FX couldn't run in this browser, so this item plays without it.",
-      );
+    failed(
+      problem === "unsupported"
+        ? "This browser can't run FX here, so this item plays without it."
+        : "FX couldn't run in this browser, so this item plays without it.",
+    );
   fxProblem = problem;
+};
+const describe = () => {
+  const item = channel()?.source,
+    follow = item?.load.follow;
+  setHere(
+    playbackId && item
+      ? {
+          playbackId,
+          unaligned: !!follow && isUnmapped(follow),
+          cantCompress: !!now()?.without.includes("mixing"),
+          cantRunFx: !isOpenDawSupported(),
+          throughWebAudio: isKnown(item) && now()?.url === undefined,
+        }
+      : null,
+  );
 };
 
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
-  const follow = channel()?.source?.load.follow;
-  setPictureMapping(playbackId && follow ? { playbackId, unavailable: isUnmapped(follow) } : null);
-  reportBehind({ picture: !!follow && !!now()?.buffering });
-  tellBlocked();
+  describe();
+  reportBehind({ picture: !!channel()?.source?.load.follow && !!now()?.buffering });
+  setPlayerBlocked(now()?.status === "blocked");
   tellFxProblem();
   showLoaded();
   send();
@@ -490,49 +493,6 @@ export function connectRenderer(listener: (state: PlayerState) => void) {
 /** Shows the picture inside `parent` (a React 19 ref callback). It plays on while it moves. */
 export const renderInto = (parent: HTMLElement | null) =>
   parent ? player.show(CHANNEL, parent) : undefined;
-
-/** Chromium plays YouTube's VP9; other engines get H.264. */
-export const playsVp9 = probeVp9((type) => document.createElement("video").canPlayType(type));
-
-/** Whether it plays through Web Audio, where the compressor and FX need it and it then stays, also without them. */
-export const throughWebAudio = () => {
-  const item = channel()?.source;
-  return !!item && isKnown(item) && now()?.url === undefined;
-};
-/** Hears whatever the player has news of, such as what it can't do here. */
-export const onPlayerChange = player.subscribe;
-/** This Device would compress the sound it plays, but its browser or the media's server keeps that from Web Audio. */
-export const cantCompressHere = (playback: string) =>
-  playback === playbackId && !!now()?.without.includes("mixing");
-/** This Device plays the item, but openDAW can't run in its browser, or on an address with plain http. */
-export const cantRunFxHere = (playback: string) =>
-  playback === playbackId && !!channel()?.source && !isOpenDawSupported();
-
-// "Tap to hear": whether this browser is waiting for a gesture before it plays sound.
-export function onBlocked(listener: (blocked: boolean) => void) {
-  blockedListeners.add(listener);
-  listener(isBlocked);
-  return () => {
-    blockedListeners.delete(listener);
-  };
-}
-// FX couldn't run in this browser; the sound plays on without it.
-export function onFxProblem(listener: (problem: string) => void) {
-  fxProblemListeners.add(listener);
-  return () => {
-    fxProblemListeners.delete(listener);
-  };
-}
-export function waitForTap(unlock: (() => void) | null) {
-  unlockSound = unlock;
-  tellBlocked();
-}
-/** The player hears every tap itself; synced sound needs to be told. */
-export function hear() {
-  const unlock = unlockSound;
-  waitForTap(null);
-  unlock?.();
-}
 
 // The Couch app is usually a screen. Its first HLS start would otherwise wait for hls.js to load and evaluate.
 // A failed preload stays quiet: that first start imports it again and reports the error.
