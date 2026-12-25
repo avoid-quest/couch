@@ -70,7 +70,7 @@ function PlaybackPicker({
   };
   if (desktop && !tvPresentation)
     return (
-      <DropdownMenu>
+      <DropdownMenu loopFocus={false}>
         <DropdownMenuTrigger render={trigger} />
         <DropdownMenuContent className="w-80">
           <DropdownMenuRadioGroup value={state?.playback ?? ""} onValueChange={selectPlayback}>

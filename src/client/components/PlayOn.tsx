@@ -126,7 +126,7 @@ export function PlayOnMenu({
 }) {
   if (!usePlayOn().devices.length) return null;
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu loopFocus={false} modal={false}>
       <DropdownMenuTrigger
         render={<Button variant="ghost" size={size} disabled={disabled} />}
         aria-label={`Play ${title} on`}

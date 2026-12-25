@@ -226,6 +226,10 @@
   width: 1.25rem;
   height: 1.25rem;
 }
+/* An outlined button is clear: only its edge shows, until it is pressed. */
+:where(.group\/button[data-variant="outline"]:not(:active)) {
+  background-color: transparent;
+}
 /* The edge of a field or an outlined button brightens under a pointer. */
 @media (hover: hover) {
   :is(

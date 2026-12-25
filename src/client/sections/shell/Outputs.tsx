@@ -589,7 +589,7 @@ function deviceRow({
         />
       )}
       {output && row.sync && (
-        <DropdownMenu>
+        <DropdownMenu loopFocus={false}>
           <DropdownMenuTrigger
             render={
               <Button
@@ -637,7 +637,7 @@ function tvRow({
   };
   return (
     <li key={device.id} data-nav-row data-device={device.id} className="grid">
-      <DropdownMenu>
+      <DropdownMenu loopFocus={false}>
         {/* A horizontal slider outside a Volume, so Left/Right reach it and Up/Down move on (navigation.ts). */}
         <DropdownMenuTrigger
           nativeButton={false}

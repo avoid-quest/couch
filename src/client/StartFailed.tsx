@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 
 /** In place of Couch on a first visit whose connection broke before this device had its id. */

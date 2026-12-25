@@ -257,6 +257,7 @@ export function ItemMenu({
   if (!menu.shown.length) return null;
   return (
     <DropdownMenu
+      loopFocus={false}
       modal={false}
       open={menu.open}
       onOpenChange={(open, { reason }) => {
