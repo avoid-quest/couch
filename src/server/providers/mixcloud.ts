@@ -1,4 +1,4 @@
-import type { Media } from "@avoid.quest/sources";
+import type { SourceItem } from "@avoid.quest/sources";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Effect } from "effect";
 import { runtime } from "../runtime";
@@ -16,25 +16,20 @@ const maxList = 500;
 // Expanding a whole list reads up to five pages one after another; together they get the deadline one request has.
 const listTime = 30_000;
 
-function mix(row: Media): ProviderItem {
+function mix(row: SourceItem): ProviderItem {
   const item = sourceItem("mixcloud", row);
   // Archive searches match genres in the description as well as the title.
   item.description = label(row.tags?.slice(0, 8).join(", ") || row.description, 2000);
   return item;
 }
 
-/**
- * One page of mixes from a list path (`/<user>/cloudcasts/`, `/<user>/playlists/<slug>/cloudcasts/`), each placed
- * in `collection` by its position in the whole list.
- */
+/** One page of a list's mixes, each placed in `collection` by its position in the whole list. */
 const mixcloudMixes = Effect.fnUntraced(function* (
-  path: string,
   offset: number,
   limit: number,
   collection: Omit<MediaCollection, "index">,
 ) {
-  const target = new URL(path.replace(/cloudcasts\/$/, ""), "https://www.mixcloud.com");
-  const page = yield* Mixcloud.list(target.href, { cursor: String(offset), limit });
+  const page = yield* Mixcloud.list(collection.url, { cursor: String(offset), limit });
   const items = page.items.map((row, index) => ({
     ...mix(row),
     collection: { ...collection, index: offset + index },
@@ -83,7 +78,7 @@ export async function browseMixcloud(
     return { ...result, parent: result.item?.creator };
   }
   if (page.kind === "playlists") {
-    const read = Mixcloud.listPlaylists(new URL("../", page.url).href, {
+    const read = Mixcloud.listPlaylists(page.url, {
       limit: pageSize,
       cursor: request.cursor,
     });
@@ -105,7 +100,7 @@ export async function browseMixcloud(
       ],
       { concurrency: 2 },
     );
-    const mixes = yield* mixcloudMixes(`${page.path}cloudcasts/`, offset, pageSize, {
+    const mixes = yield* mixcloudMixes(offset, pageSize, {
       title: about.title,
       url: page.url,
     });
@@ -131,17 +126,17 @@ export async function browseMixcloud(
   });
 }
 
-/** A user's uploads or a playlist, whole, for Play all and Autoplay: its first 500 mixes. */
+/** A user's uploads, favorites or listens or a playlist, whole, for Play all and Autoplay: its first 500 mixes. */
 export async function loadMixcloudList(url: string, signal?: AbortSignal): Promise<ProviderPage> {
   const page = mixcloudLink(url);
-  if (page?.kind !== "user" && page?.kind !== "playlist")
+  if (page?.shape !== "playlist")
     throw new ProviderError("Enter a Mixcloud user or playlist link.", 400);
   const deadline = withDeadline(signal, listTime);
   const read = Effect.gen(function* () {
     const { title } = yield* Mixcloud.get(page.url);
     const items: ProviderItem[] = [];
     for (let offset = 0; offset < maxList; offset += listPage) {
-      const part = yield* mixcloudMixes(`${page.path}cloudcasts/`, offset, listPage, {
+      const part = yield* mixcloudMixes(offset, listPage, {
         title,
         url: page.url,
       });

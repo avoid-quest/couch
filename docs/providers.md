@@ -109,7 +109,7 @@ a database ID (not the episode number).
 
 `api.mixcloud.com`, Mixcloud's public REST API: search (`/search/?type=cloudcast`),
 a user's uploads (`/<user>/cloudcasts/`) with their playlists first, a user's
-playlists and one playlist's mixes, 24 per page by `offset`. The API never gives
+favorites, listens and playlists and one playlist's mixes, 24 per page by `offset`. The API never gives
 audio. Kit resolves a mix from its public page, the URL Couch keeps. Play all and Autoplay take a user's or playlist's first 500
 mixes, its pages sharing one 30-second deadline; a user's page says how many uploads
 they have. A user's playlists page is opened to choose a playlist. Mixcloud throttles with HTTP 403 and `Retry-After` (seconds, also in
@@ -118,8 +118,8 @@ and says how long to wait.
 
 ## Radio archives
 
-Past episodes of the stations in avoid radio, each read from the station's own
-public API by a small module in `src/server/providers/archives/`:
+Past episodes of the stations in avoid radio, each read by Kit's `Radio` from the
+station's own public API:
 
 | Station | Search | Lists | Episode recording |
 | --- | --- | --- | --- |
@@ -133,10 +133,13 @@ public API by a small module in `src/server/providers/archives/`:
 | Resonance Extra | series names from `/api/series_index`, kept a day | `/api/series/<series>` | `mixcloud_stream_url`, or the original broadcast's for a repeat |
 | Radio Alhara | its Mixcloud uploads, kept a day | — (Mixcloud items) | Mixcloud |
 
-- Links classify without fetching (`archiveLink` in `src/shared/archives.ts`,
-  `mixcloudLink` in `src/shared/mixcloud.ts`): an episode page is an atom; a
-  show, resident, series or style page is a playlist, newest first, each
-  episode once, at most 500. Episodes not yet aired are left out.
+- Links classify without fetching, by Kit's own rules (`archiveLink` in
+  `src/shared/archives.ts`, `mixcloudLink` in `src/shared/mixcloud.ts`): an
+  episode page is an atom; a show, resident, series, style, contributor or
+  guests page is a playlist, newest first, each episode once, at most 500. A
+  station's page of all its shows (`cashmereradio.com/shows/`) is opened to
+  choose from; HKCR takes 13 seconds to send its 500 residents. Episodes not
+  yet aired are left out.
 - Every request goes through the public network boundary, and a list's pages share
   one 30-second deadline. Pictures are shown only from each station's own image
   hosts. WordPress stations (Cashmere, Radio BlackOut) stop at the last page

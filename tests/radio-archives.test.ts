@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { archiveLink } from "../src/shared/archives";
+import { archiveLink, onStationSite } from "../src/shared/archives";
 import { mixcloudLink } from "../src/shared/mixcloud";
 import { providerForUrl, publicProviderMediaUrl } from "../src/shared/providers";
 import { browseArchives, loadArchiveList } from "../src/server/providers/archives";
@@ -62,18 +62,11 @@ const lylGraphql: Route = (url, body) => {
 test("a station's link says what it is, from the link alone", () => {
   expect(archiveLink("https://lyl.live/shows/residents?styles=Baile%20Funk")).toEqual({
     provider: "archives",
-    station: "lyl",
     shape: "playlist",
     url: "https://lyl.live/shows/residents?styles=Baile%20Funk",
-    slug: "residents",
-    style: "Baile Funk",
   });
-  expect(archiveLink("https://lyl.live/episode/dj-ale")).toMatchObject({
-    shape: "atom",
-    slug: "dj-ale",
-  });
+  expect(archiveLink("https://lyl.live/episode/dj-ale")?.shape).toBe("atom");
   expect(archiveLink("https://radioblackout.org/shows/arsider")).toMatchObject({
-    station: "blackout",
     shape: "playlist",
     url: "https://radioblackout.org/shows/arsider/",
   });
@@ -97,8 +90,17 @@ test("a station's link says what it is, from the link alone", () => {
   );
   expect(archiveLink(`https://lyl.live/episode/${"a".repeat(300)}`)).toBeDefined();
   expect(archiveLink(`https://lyl.live/episode/${"a".repeat(301)}`)).toBeUndefined();
-  expect(archiveLink("https://lyl.live/shows/residents")).toBeUndefined();
+  // All of a station's shows are a page to choose from, not one list to play.
+  expect(archiveLink("http://www.cashmereradio.com/shows")).toEqual({
+    provider: "archives",
+    shape: "page",
+    url: "https://cashmereradio.com/shows/",
+  });
   expect(archiveLink("https://lyl.live/about")).toBeUndefined();
+  // Radio Alhara's archive opens as the Mixcloud user it is.
+  expect(archiveLink("https://www.mixcloud.com/RadioAlhara/")).toBeUndefined();
+  expect(onStationSite("https://www.lyl.live/about", "https://icecast.lyl.live/live")).toBe(true);
+  expect(onStationSite("https://lyl.live/", "https://notlyl.live/live")).toBe(false);
   expect(mixcloudLink("https://www.mixcloud.com/lylradio/dj-alé-dj-alé-22102026/")).toMatchObject({
     shape: "atom",
     url: "https://www.mixcloud.com/lylradio/dj-al%C3%A9-dj-al%C3%A9-22102026/",
@@ -118,7 +120,11 @@ test("a station's link says what it is, from the link alone", () => {
     kind: "playlists",
     shape: "page",
   });
-  expect(mixcloudLink("https://www.mixcloud.com/lylradio/favorites/")).toBeUndefined();
+  expect(mixcloudLink("https://www.mixcloud.com/lylradio/favorites/")).toMatchObject({
+    kind: "favorites",
+    shape: "playlist",
+  });
+  expect(mixcloudLink("https://www.mixcloud.com/lylradio/followers/")).toBeUndefined();
   expect(mixcloudLink("https://www.mixcloud.com/discover/jazz/")).toBeUndefined();
   expect(providerForUrl("https://hkcr.live/residents/lethal-fantasies")).toBe("archives");
   expect(providerForUrl("https://www.mixcloud.com/NTSRadio/")).toBe("mixcloud");
@@ -146,6 +152,62 @@ test("LYL's residents for a style list every past episode of their shows once, n
     collection: { title: "Baile Funk", url },
   });
   expect((await loadArchiveList(url)).items).toHaveLength(44);
+});
+
+// Radio BlackOut's own answers for one show, whose newest episode doesn't carry its name.
+// Not ARSIDER, which other tests read: Core's radio session keeps a show's pages for 30 s.
+const blackoutShow: Route = (url) => {
+  if (url.hostname !== "radioblackout.org") return;
+  const episode = (slug: string, title: string, recording_date: string) => ({
+    slug,
+    title,
+    recording_date,
+    show: { name: "BOBINA", slug: "bobina" },
+  });
+  const named = episode("bobina-rol", "BOBINA – ROL", "2026-09-10");
+  if (url.pathname.endsWith("/podcastfilter")) return Response.json([{ id: 8170, name: "bobina" }]);
+  if (url.pathname.endsWith("/podcast"))
+    return Response.json(
+      url.searchParams.has("search")
+        ? [named]
+        : [episode("a-bocca-piena", "A BOCCA PIENA", "2026-11-19"), named],
+    );
+  return Response.json([
+    {
+      slug: "bobina",
+      title: "BOBINA",
+      excerpt: { rendered: "<p>Giovedì notte</p>" },
+      featured_media: { file: "2018/04/bobina.png" },
+    },
+  ]);
+};
+
+test("a show's page says what it is: its station, its words and its picture", async () => {
+  const asked = serve(blackoutShow);
+  const page = await browseArchives({ url: "https://radioblackout.org/shows/bobina" });
+  expect(page).toMatchObject({
+    title: "BOBINA",
+    subtitle: "Radio BlackOut",
+    description: "Giovedì notte",
+    thumbnail: "https://radioblackout.org/wp-content/uploads/2018/04/bobina.png",
+    count: 2,
+  });
+  expect(page.items.map((item) => item.collection)).toEqual([
+    { title: "BOBINA", url: "https://radioblackout.org/shows/bobina/", index: 0 },
+    { title: "BOBINA", url: "https://radioblackout.org/shows/bobina/", index: 1 },
+  ]);
+  // What the show is and what it holds come from the same requests.
+  expect(new Set(asked).size).toBe(asked.length);
+});
+
+test("a station's page of shows lists them, to open each", async () => {
+  serve(blackoutShow);
+  const page = await browseArchives({ url: "https://radioblackout.org/trasmissioni" });
+  expect(page.title).toBe("Radio BlackOut");
+  expect(page.items).toMatchObject([
+    { kind: "collection", url: "https://radioblackout.org/shows/bobina/" },
+  ]);
+  expect(page.items[0]!.collection).toBeUndefined();
 });
 
 test("an episode that hasn't aired yet isn't offered", async () => {

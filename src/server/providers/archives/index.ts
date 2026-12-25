@@ -1,7 +1,7 @@
 import { Radio, type BrandId } from "@avoid.quest/sources/radio";
 import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect } from "effect";
-import { archiveLink, archiveStationNames, type ArchiveLink } from "../../../shared/archives";
+import { archiveLink, type ArchiveLink } from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
 import { runtime } from "../../runtime";
 import { ProviderError, withDeadline, withProviderItem } from "../http";
@@ -11,14 +11,14 @@ const maxList = 500;
 // Every station answers a search on its own: one that is slow or failing is named, and the others still show.
 const searchTimeout = 3_000;
 const archiveBrands: readonly { id: BrandId; name: string }[] = [
-  { id: "lyl", name: archiveStationNames.lyl },
-  { id: "nts", name: archiveStationNames.nts },
-  { id: "cashmere", name: archiveStationNames.cashmere },
-  { id: "sygma", name: archiveStationNames.sygma },
-  { id: "hkcr", name: archiveStationNames.hkcr },
-  { id: "ipr", name: archiveStationNames.ipr },
-  { id: "blackout", name: archiveStationNames.blackout },
-  { id: "resonance-extra", name: archiveStationNames.resonance },
+  { id: "lyl", name: "Lyl Radio" },
+  { id: "nts", name: "NTS" },
+  { id: "cashmere", name: "Cashmere Radio" },
+  { id: "sygma", name: "Sygma Radio" },
+  { id: "hkcr", name: "HKCR" },
+  { id: "ipr", name: "Internet Public Radio" },
+  { id: "blackout", name: "Radio BlackOut" },
+  { id: "resonance-extra", name: "Resonance Extra" },
   { id: "alhara", name: "Radio Alhara" },
 ];
 
@@ -63,37 +63,40 @@ async function searchArchives(query: string, signal?: AbortSignal) {
   };
 }
 
+/** A show's episodes, each placed in the list by its position, or a station's shows. */
 async function listArchivePage(
   link: ArchiveLink,
   cursor: string | undefined,
   signal: AbortSignal,
 ): Promise<ProviderPage> {
-  const read = Radio.list(link.url, cursor ? { cursor } : undefined).pipe(
+  const read = Effect.gen(function* () {
+    // Both read the same page of the station, which the second finds in kit's cache.
+    const about = cursor ? undefined : yield* Radio.get(link.url);
+    return { about, page: yield* Radio.list(link.url, { cursor }) };
+  }).pipe(
     Effect.updateService(SourceRequestConfig, (config) => ({
       ...config,
       cacheTtlMs: 30_000,
       timeoutMs: 25_000,
     })),
   );
-  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
-  const title = link.style ?? page.items[0]?.parent?.title ?? archiveStationNames[link.station];
+  const { about, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const show = about && sourceItem("archives", about);
+  const title = show?.title ?? page.items[0]?.parent?.title ?? "Radio archives";
   const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
-  const items = page.items.map((entry, position) => {
-    const row = sourceItem("archives", entry);
-    const index =
-      !link.style &&
-      typeof entry.parent?.index === "number" &&
-      Number.isInteger(entry.parent.index) &&
-      entry.parent.index >= 0
-        ? entry.parent.index
-        : offset + position;
-    return { ...row, collection: { title, url: link.url, index } };
-  });
   return {
     title,
-    items,
-    ...(page.total !== undefined ? { count: page.total } : {}),
-    ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+    subtitle: show?.subtitle,
+    description: show?.description,
+    thumbnail: show?.thumbnail,
+    count: page.total,
+    nextCursor: page.nextCursor,
+    items: page.items.map((entry, position): ProviderItem => {
+      const row = sourceItem("archives", entry);
+      return entry.type === "media"
+        ? { ...row, collection: { title, url: link.url, index: offset + position } }
+        : row;
+    }),
   };
 }
 
@@ -108,7 +111,7 @@ export async function browseArchives(
     return query ? searchArchives(query, signal) : { title: "Radio archives", items: [] };
   }
   const link = stationLink(request.url);
-  if (link.shape === "playlist")
+  if (link.shape !== "atom")
     return withProviderItem(
       "archives",
       link.url,

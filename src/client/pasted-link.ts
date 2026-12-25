@@ -79,11 +79,11 @@ export function useLinkStation(
 
 /**
  * Whether a pasted link's page plays as itself: a Twitch channel does while it is live (`live`, useChannelLive), not
- * while it is offline or Couch is still asking; Mixcloud's list of playlists only opens, and a station's page plays its
+ * while it is offline or Couch is still asking; a music source's page of lists only opens, and a station's page plays its
  * station instead.
  */
 export const linkPlays = (target: LinkTarget | undefined, live?: boolean | null) =>
-  !(target?.shape === "page" && target.provider === "mixcloud") &&
+  !(target?.shape === "page" && ["archives", "mixcloud"].includes(target.provider)) &&
   target?.shape !== "station" &&
   live !== false &&
   live !== null;

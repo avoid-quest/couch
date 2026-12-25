@@ -65,6 +65,7 @@ test("a pasted link classifies from its URL alone", () => {
     ],
     ["https://radioblackout.org/shows/arsider/", { provider: "archives", shape: "playlist" }],
     ["https://www.nts.live/shows/minimal-effort", { provider: "archives", shape: "playlist" }],
+    ["https://radio.syg.ma/shows", { provider: "archives", shape: "page" }],
     ["https://lyl.live", { provider: "archives", shape: "station" }],
     ["https://radioblackout.org/", { provider: "archives", shape: "station" }],
     ["https://radioalhara.net/", { provider: "archives", shape: "station" }],
