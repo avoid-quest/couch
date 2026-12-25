@@ -27,9 +27,9 @@ import { Button } from "@/components/ui/button";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { Label } from "@/components/ui/label";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { ChevronDown, ListMusic, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Action, QueueEntry, VideoQuality } from "../../../shared/protocol";
@@ -310,6 +310,7 @@ export function QueuePanel({
                 Autoplay
               </Label>
               <Switch
+                size="sm"
                 id={autoplayId}
                 checked={autoplay.enabled}
                 disabled={!connected || autoplaySave.isPending}
@@ -492,11 +493,11 @@ export function QueuePanel({
           )}
           {wholeQueue && previous.length > 0 && (
             <Collapsible className="grid gap-2">
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="-mx-2.5 justify-between text-base">
-                  Played
-                  <ChevronDown aria-hidden="true" />
-                </Button>
+              <CollapsibleTrigger
+                render={<Button variant="ghost" className="-mx-2.5 justify-between text-base" />}
+              >
+                Played
+                <ChevronDown aria-hidden="true" />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <ul aria-label="Played" className="m-0 list-none divide-y border-y p-0">

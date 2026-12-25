@@ -10,10 +10,10 @@ import {
 import { SecureRandom } from "effect/crypto";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
 import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
 import type { Action } from "../../shared/protocol";
@@ -131,12 +131,11 @@ export function FxControls({
         <Label htmlFor={id} className="flex-1 text-base font-normal">
           FX
         </Label>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label="FX effects">
-            Effects <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
-          </Button>
+        <CollapsibleTrigger render={<Button variant="ghost" size="sm" />} aria-label="FX effects">
+          Effects <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </CollapsibleTrigger>
         <Switch
+          size="sm"
           id={id}
           disabled={disabled || (!shown.enabled && !shown.effects.length)}
           checked={shown.enabled}
@@ -168,6 +167,7 @@ export function FxControls({
                   <X aria-hidden="true" />
                 </Button>
                 <Switch
+                  size="sm"
                   id={`${id}-${effect.id}`}
                   disabled={disabled}
                   checked={effect.enabled}

@@ -1,7 +1,7 @@
 import type { ConnectionInfo } from "../../shared/protocol";
 import { useEffect, useRef, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { Button } from "@/components/ui/button";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { deviceName, offline } from "@/copy";
@@ -85,14 +85,9 @@ export function PairingDialog({
               </p>
               {!!alternatives.length && (
                 <Collapsible>
-                  <CollapsibleTrigger asChild>
-                    <Button variant="ghost" className="group -ml-3.5">
-                      Other addresses
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 group-data-[state=open]:rotate-180"
-                      />
-                    </Button>
+                  <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+                    Other addresses
+                    <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
                   </CollapsibleTrigger>
                   <CollapsibleContent className="grid gap-3 pt-3">
                     <ul className="grid gap-2">

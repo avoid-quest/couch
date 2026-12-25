@@ -13,8 +13,8 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switch } from "@avoid.quest/ui";
+import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
@@ -55,7 +55,7 @@ import {
 
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same).
 const chip =
-  "h-control flex-none gap-1.5 rounded-full bg-secondary px-3.5 font-normal hover:bg-secondary-hover data-[state=on]:bg-secondary touch:h-11";
+  "flex-none gap-1.5 bg-secondary font-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary";
 
 /** One label beside its control, on a divided row. */
 function Row({
@@ -368,13 +368,12 @@ function ShareForm({ onDone }: { onDone: () => void }) {
     >
       <div className="grid gap-2">
         <ToggleGroup
-          type="single"
           aria-label="What to share"
-          spacing={2}
           className="w-full flex-wrap"
-          value={picked.id}
+          loopFocus={false}
+          value={[picked.id]}
           disabled={pending || listing}
-          onValueChange={(value) => {
+          onValueChange={([value]) => {
             const next = kinds.find((item) => item.id === value);
             if (next) {
               setPicked(next);
@@ -533,9 +532,9 @@ function ShareForm({ onDone }: { onDone: () => void }) {
       {devices.length > 0 && (
         <Row label="Play on">
           <ToggleGroup
-            type="multiple"
+            multiple
             aria-label="Play on"
-            spacing={2}
+            loopFocus={false}
             className="flex-wrap justify-end"
             value={chosen.map((device) => device.id)}
             disabled={pending}
@@ -570,6 +569,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             }
           >
             <Switch
+              size="sm"
               id="live-include-audio"
               checked={sound}
               disabled={pending || !systemAudio}
@@ -736,14 +736,11 @@ function Pictures({
     );
   return (
     <ToggleGroup
-      type="single"
       aria-label={label}
-      spacing={0}
-      value={value}
+      loopFocus={false}
+      value={[value]}
       disabled={disabled}
-      onValueChange={(next) => {
-        if (next) onValueChange(next);
-      }}
+      onValueChange={([next]) => next && onValueChange(next)}
       className="grid max-h-80 w-full grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] items-start gap-x-3 gap-y-4 overflow-y-auto rounded-none p-1"
     >
       {sources.map((source) => (
@@ -751,7 +748,7 @@ function Pictures({
           key={source.id}
           value={source.id}
           title={source.name}
-          className="group/picture h-auto touch:h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-md p-0 text-left font-normal whitespace-normal focus-visible:bg-transparent focus-visible:text-foreground data-[state=on]:bg-transparent"
+          className="group/picture h-auto touch:h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-md p-0 text-left font-normal whitespace-normal focus-visible:bg-transparent focus-visible:text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
           <span
             className={cn(

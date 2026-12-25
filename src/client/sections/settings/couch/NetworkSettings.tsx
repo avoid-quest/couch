@@ -6,7 +6,7 @@ import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { LiveRelaySettings } from "./LiveRelaySettings";
 import { Confirm } from "@/components/Confirm";
@@ -108,6 +108,7 @@ export function NetworkSettings({
           )}
         >
           <Switch
+            size="sm"
             aria-label="Share on network"
             checked={sharing.isPending ? sharing.variables : remoteControlEnabled}
             disabled={!administrator || !connected || sharing.isPending}
@@ -122,6 +123,7 @@ export function NetworkSettings({
             )}
           >
             <Switch
+              size="sm"
               aria-label="Allow HTTP connections"
               checked={saveHttp.isPending ? saveHttp.variables : (lanHttp.data?.enabled ?? false)}
               disabled={

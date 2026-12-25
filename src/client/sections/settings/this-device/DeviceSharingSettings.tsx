@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import {
   localDeviceSharing,
   saveLocalDeviceSharing,
@@ -33,6 +33,7 @@ export function DeviceSharingSettings() {
       {choices.map(({ capability, label, description }) => (
         <SettingsRow key={capability} label={label} description={description}>
           <Switch
+            size="sm"
             aria-label={`Let other devices use ${label.toLowerCase()}`}
             checked={sharing[capability]}
             disabled={saving.isPending}
