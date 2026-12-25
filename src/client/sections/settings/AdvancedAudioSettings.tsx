@@ -1,13 +1,7 @@
 import { useCaptureRatePreference } from "@/audio-settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { captureRateOptions } from "../../../shared/audio-settings";
 
 export function ClientAudioSettings({ capture = false }: { capture?: boolean }) {
@@ -20,11 +14,11 @@ export function ClientAudioSettings({ capture = false }: { capture?: boolean }) 
         htmlFor="live-capture-rate"
         description="For the next Live share. An explicit rate also changes a native input's device rate, which other apps share."
       >
-        <Select value={rate.value} onValueChange={rate.save}>
+        <Select value={rate.value} onValueChange={(value) => value && rate.save(value)}>
           <SelectTrigger id="live-capture-rate">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent alignItemWithTrigger={false}>
             {captureRateOptions.map((value) => (
               <SelectItem key={value} value={value}>
                 {value === "auto" ? "Automatic" : `${Number(value) / 1000} kHz`}

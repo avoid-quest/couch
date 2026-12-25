@@ -12,13 +12,7 @@ import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Switch } from "@/components/ui/switch";
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
 import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
@@ -212,9 +206,9 @@ export function FxControls({
         })}
         <div data-nav-row className="flex items-center gap-2 border-t pt-2">
           <Select
-            value=""
+            value={null}
             disabled={disabled || shown.effects.length >= MAX_FX_EFFECTS}
-            onValueChange={(type) => {
+            onValueChange={(type: string | null) => {
               const offered = OFFERED_FX_EFFECTS.find((offer) => offer.type === type);
               if (offered) add(offered.type);
             }}
@@ -228,7 +222,7 @@ export function FxControls({
                 }
               />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent alignItemWithTrigger={false}>
               {OFFERED_FX_EFFECTS.map(({ name, type }) => (
                 <SelectItem key={type} value={type}>
                   {name}

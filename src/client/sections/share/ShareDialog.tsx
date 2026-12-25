@@ -11,13 +11,7 @@ import { Check } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -466,14 +460,14 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             <Select
               value={audioDeviceId}
               disabled={!available || !!reason || (kind.intent === "live" && !inputs?.length)}
-              onValueChange={setAudioDeviceId}
+              onValueChange={(id) => id && setAudioDeviceId(id)}
             >
               <SelectTrigger id="live-audio-input" className="w-56 max-w-full">
                 <SelectValue placeholder="Choose an input" />
               </SelectTrigger>
               <SelectContent
                 data-tv-local-only
-                position="popper"
+                alignItemWithTrigger={false}
                 className="max-w-[calc(100vw-2rem)]"
               >
                 {kind.intent !== "live" && <SelectItem value="default">System default</SelectItem>}
@@ -659,7 +653,7 @@ export function PictureSelects({
       <Select
         value={quality}
         disabled={disabled}
-        onValueChange={(value) => onQuality(value as LiveVideoQuality)}
+        onValueChange={(value) => value && onQuality(value)}
       >
         <SelectTrigger
           id={id}
@@ -668,7 +662,7 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent data-tv-local-only>
+        <SelectContent alignItemWithTrigger={false} data-tv-local-only>
           {Object.entries(qualityLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
@@ -679,7 +673,7 @@ export function PictureSelects({
       <Select
         value={String(frameRate)}
         disabled={disabled}
-        onValueChange={(value) => onFrameRate(Number(value) as LiveVideoFrameRate)}
+        onValueChange={(value) => value && onFrameRate(Number(value) as LiveVideoFrameRate)}
       >
         <SelectTrigger
           aria-label="Frame rate"
@@ -688,7 +682,7 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent data-tv-local-only>
+        <SelectContent alignItemWithTrigger={false} data-tv-local-only>
           {Object.entries(frameRateLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
