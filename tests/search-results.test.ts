@@ -273,3 +273,26 @@ test("an artist search leads with the artist, not a radio archive's episode name
   const show = { ...episode, collection: "Programme" } as SearchHit;
   expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" } as SearchHit));
 });
+
+test("a playlist somebody named like the search leads neither a radio episode nor a show of that name", () => {
+  const rank = topRank("dj ale");
+  const episode = hit("Radio archives", "DJ Alé");
+  const show = { ...episode, collection: "List" } as SearchHit;
+  const spotify = (kind: string) =>
+    ({
+      ...hit("Spotify", "dj ale"),
+      collection: "List",
+      url: `https://open.spotify.com/${kind}/2enCZC6FjkZDdEW7rKBfw0`,
+    }) as SearchHit;
+  for (const playlist of [
+    spotify("playlist"),
+    { ...hit("SoundCloud", "dj ale"), collection: "List" } as SearchHit,
+  ]) {
+    expect(rank(playlist)).toBeLessThan(rank(episode));
+    expect(rank(playlist)).toBeLessThan(rank(show));
+    // Alone, it still leads.
+    expect(rank(playlist)).toBeGreaterThan(0);
+  }
+  // An artist's album of that name isn't a stranger's playlist.
+  expect(rank(spotify("album"))).toBeGreaterThan(rank(episode));
+});
