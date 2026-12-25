@@ -14,8 +14,8 @@ import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
-import { connectRenderer, play } from "./renderer";
-import { listen } from "./sendspin";
+import { listen, loadLive, loadPlayer, prepare } from "./parts";
+import { connectPlayer } from "./player-connection";
 import { connectBehind } from "./behind";
 import { createSessionParts } from "../../shared/session-parts";
 import {
@@ -29,7 +29,7 @@ import { connectRemoteText } from "../remote-text";
 import { couchApp } from "./native-context";
 import { coreNow, setCoreTime } from "../core-clock";
 import { isTvPresentation } from "./presentation";
-import { createLiveSession } from "./live";
+import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
 import { reloadAppShell } from "../register-sw";
 import type { LiveSelection, LiveVideoFrameRate, LiveVideoQuality } from "../../shared/live-input";
@@ -47,6 +47,7 @@ export type ConnectionStatus =
   | "pairing-required"
   | "connection-rejected"
   | "build-mismatch";
+type LiveSession = ReturnType<typeof createLiveSession>;
 type Pending = {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -55,6 +56,11 @@ type Pending = {
 const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
   a?.origin === b?.origin && a?.token === b?.token && a?.installationId === b?.installationId;
 
+/** Play here is likely: this Device is the one it controls, or it shares its screen or speakers. */
+const mayPlayHere = (state: SessionState) => {
+  const { audio, video } = localDeviceSharing();
+  return state.controlling === deviceId() || audio || video;
+};
 // Chromium plays YouTube's VP9; other engines get H.264.
 const playsVp9 = () => {
   const video = document.createElement("video");
@@ -86,7 +92,9 @@ export function useSession(
   const ready = useRef(false);
   const pending = useRef(new Map<string, Pending>());
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
-  const live = useRef<ReturnType<typeof createLiveSession> | null>(null);
+  const live = useRef<LiveSession | null>(null);
+  /** Loads live sharing for this connection at its first use. */
+  const openLive = useRef<(() => Promise<LiveSession>) | null>(null);
   const [localLiveSourceId, setLocalLiveSourceId] = useState<string | null>(null);
 
   const command = useCallback(
@@ -146,7 +154,7 @@ export function useSession(
     let retry: ReturnType<typeof setTimeout> | undefined;
     let handshake: ReturnType<typeof setTimeout> | undefined;
     let textInput: ReturnType<typeof connectRemoteText> | undefined;
-    let stopRendering: (() => void) | undefined;
+    let player: ReturnType<typeof connectPlayer> | undefined;
     let stopBehind: (() => void) | undefined;
     let rendererStatus: SessionState["player"]["status"] = "idle";
     let syncedStatus: SessionState["player"]["status"] = "idle";
@@ -187,10 +195,10 @@ export function useSession(
       textInput?.close();
       textInput = undefined;
       live.current?.close();
-      live.current = null;
+      live.current = openLive.current = null;
       publishing = false;
       setLocalLiveSourceId(null);
-      stopRendering?.();
+      player?.close();
       stopBehind?.();
       listen(false, false, credentials, "Couch");
       rendererStatus = syncedStatus = "idle";
@@ -327,6 +335,8 @@ export function useSession(
       const connection = new WebSocket(url);
       const parts = createSessionParts();
       let baseline = false;
+      // Core sends them as the socket opens, before anything else (hub.ts).
+      let iceServers: RTCIceServer[] = [];
       socket.current = connection;
       socketCredentials.current = credentials;
       const isCurrent = () =>
@@ -347,12 +357,6 @@ export function useSession(
         stopBehind = connectBehind((message) => {
           if (connection.readyState === WebSocket.OPEN) connection.send(JSON.stringify(message));
         });
-        stopRendering = connectRenderer((state) => {
-          rendererStatus = state.status;
-          reportPlayback();
-          if (connection.readyState === WebSocket.OPEN)
-            connection.send(JSON.stringify({ type: "player", state } satisfies PlayerMessage));
-        });
         const uploadUrl = (sourceId: string, key: string, uploadId?: string) => {
           const upload = new URL("/api/live/upload", origin);
           upload.protocol = upload.protocol === "https:" ? "wss:" : "ws:";
@@ -362,26 +366,40 @@ export function useSession(
           if (uploadId) upload.searchParams.set("uploadId", uploadId);
           return upload.href;
         };
-        live.current = createLiveSession({
-          // Core sends its servers as the socket opens, before anything else (hub.ts).
-          iceServers: [],
-          send: (message) => {
-            if (isCurrent() && connection.readyState === WebSocket.OPEN)
-              connection.send(JSON.stringify(message));
+        const open = async () => {
+          const { createLiveSession } = await loadLive();
+          if (!isCurrent()) throw new Error("Connection lost. Try again.");
+          return (live.current ??= createLiveSession({
+            iceServers,
+            send: (message) => {
+              if (isCurrent() && connection.readyState === WebSocket.OPEN)
+                connection.send(JSON.stringify(message));
+            },
+            command: (action) => command(action),
+            upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
+            uploadUrl,
+            failed: (error) => {
+              if (isCurrent()) failed(error.message);
+            },
+            published: (source) => {
+              if (isCurrent()) {
+                publishing = !!source;
+                setLocalLiveSourceId(source?.id ?? null);
+                reportPlayback();
+              }
+            },
+          }));
+        };
+        openLive.current = open;
+        player = connectPlayer({
+          report: (state) => {
+            rendererStatus = state.status;
+            reportPlayback();
+            if (connection.readyState === WebSocket.OPEN)
+              connection.send(JSON.stringify({ type: "player", state } satisfies PlayerMessage));
           },
-          command: (action) => command(action),
-          upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
-          uploadUrl,
-          failed: (error) => {
-            if (isCurrent()) failed(error.message);
-          },
-          published: (source) => {
-            if (isCurrent()) {
-              publishing = !!source;
-              setLocalLiveSourceId(source?.id ?? null);
-              reportPlayback();
-            }
-          },
+          live: () => live.current,
+          openLive: open,
         });
       };
       connection.onmessage = (event: MessageEvent<string>) => {
@@ -421,6 +439,7 @@ export function useSession(
           ready.current = true;
           observation.current = whole;
           live.current?.observe(whole.liveSources ?? []);
+          if (mayPlayHere(whole)) prepare(loadPlayer);
           syncedStatus =
             whole.playbacks?.find((playback) =>
               playback.outputs.some((output) => output.deviceId === deviceId() && output.sound),
@@ -484,13 +503,12 @@ export function useSession(
             (error: Error) => reply({ error: error.message }),
           );
         } else if (message.type === "player") {
-          if (!live.current?.play(message.command)) play(message.command);
-        } else if (
-          message.type === "livePeers" ||
-          message.type === "liveSignal" ||
-          message.type === "liveIceServers"
-        ) {
+          player?.play(message.command);
+        } else if (message.type === "liveIceServers") {
+          iceServers = message.iceServers;
           live.current?.receive(message);
+        } else if (message.type === "livePeers" || message.type === "liveSignal") {
+          player?.receive(message);
         } else if (message.type === "sendspin") {
           listen(
             message.listen,
@@ -665,15 +683,15 @@ export function useSession(
     setReconnectAttempt((attempt) => attempt + 1);
   }, []);
 
-  const startLive = useCallback((selection: LiveSelection) => {
-    if (!ready.current || !live.current)
-      return Promise.reject(new Error("Reconnect before sharing a live input."));
-    return live.current.start(selection);
+  const startLive = useCallback(async (selection: LiveSelection) => {
+    if (!ready.current || !openLive.current)
+      throw new Error("Reconnect before sharing a live input.");
+    return (await openLive.current()).start(selection);
   }, []);
-  const liveAudioInputs = useCallback((native = false) => {
-    if (!ready.current || !live.current)
-      return Promise.reject(new Error("Reconnect before choosing an audio input."));
-    return live.current.audioInputs(native);
+  const liveAudioInputs = useCallback(async (native = false) => {
+    if (!ready.current || !openLive.current)
+      throw new Error("Reconnect before choosing an audio input.");
+    return (await openLive.current()).audioInputs(native);
   }, []);
   const endLive = useCallback(() => live.current?.end() ?? Promise.resolve(), []);
   // What this device shares, and what changes while it does (sections/share).
@@ -685,9 +703,8 @@ export function useSession(
       setFrameRate: (frameRate: LiveVideoFrameRate) =>
         live.current?.setFrameRate(frameRate) ?? Promise.resolve(),
       setMuted: (muted: boolean) => live.current?.setMuted(muted),
-      setCaptureInput: (
-        action: Parameters<ReturnType<typeof createLiveSession>["setCaptureInput"]>[0],
-      ) => live.current?.setCaptureInput(action) ?? Promise.resolve(),
+      setCaptureInput: (action: Parameters<LiveSession["setCaptureInput"]>[0]) =>
+        live.current?.setCaptureInput(action) ?? Promise.resolve(),
       routes: () => live.current?.routes() ?? Promise.resolve({}),
     }),
     [],

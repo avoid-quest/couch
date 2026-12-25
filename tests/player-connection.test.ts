@@ -1,0 +1,163 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+import { parsePlayer } from "../src/server/validation";
+import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
+
+// What Core sends this Device while its player, live sharing or synced sound still loads, or can't.
+const happened: string[] = [];
+/** Each part answers when a test lets it. */
+let answers: PromiseWithResolvers<unknown>[] = [];
+const loading = (part: string) => {
+  happened.push(`load ${part}`);
+  const answer = Promise.withResolvers<unknown>();
+  answers.push(answer);
+  return answer.promise;
+};
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const playing: PlayerState = {
+  playbackId: "a",
+  status: "playing",
+  buffering: false,
+  position: 0,
+  duration: 60,
+  volume: 100,
+  seekable: true,
+  error: null,
+  speed: 1,
+};
+const renderer = {
+  play: ({ type }: PlaybackCommand) => happened.push(`player ${type}`),
+  connectRenderer: (report: (state: PlayerState) => void) => {
+    happened.push("player reports");
+    report(playing);
+    return () => happened.push("player stops");
+  },
+};
+const live = {
+  play: (command: PlaybackCommand) => {
+    const mine = command.type === "load" && !!command.livePeerId;
+    if (mine) happened.push("live receives");
+    return mine;
+  },
+  receive: ({ type }: { type: string }) => happened.push(`live ${type}`),
+};
+void mock.module("../src/client/session/parts", () => ({ loadPlayer: () => loading("player") }));
+void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Phone" }));
+const { connectPlayer } = await import("../src/client/session/player-connection");
+
+let reports: PlayerState[] = [];
+const connect = () =>
+  connectPlayer({
+    report: (state) => {
+      reports.push(state);
+      // Core hangs up on a report that it can't read.
+      expect(parsePlayer(JSON.stringify({ type: "player", state }))).not.toBeNull();
+    },
+    live: () => null,
+    openLive: () => loading("live") as Promise<never>,
+  });
+const load = (playbackId: string, changes = {}) =>
+  ({
+    playbackId,
+    source: "https://couch.example/a.mp3",
+    type: "load",
+    ...changes,
+  }) as PlaybackCommand;
+const told = () => reports.map(({ playbackId, status }) => [playbackId, status]);
+beforeEach(() => {
+  happened.length = 0;
+  answers = [];
+  reports = [];
+});
+
+test("a remote is sent a volume, and loads nothing for it", async () => {
+  const player = connect();
+  player.play({ type: "volume", volume: 40 });
+  player.play({ type: "stop" });
+  await settle();
+  expect(happened).toEqual([]);
+  expect(told()).toEqual([[null, "idle"]]);
+});
+
+test("Core hears that an item loads, and its commands reach the player in their order", async () => {
+  const player = connect();
+  player.play(load("a"));
+  expect(told()).toEqual([
+    [null, "idle"],
+    ["a", "loading"],
+  ]);
+  player.play({ type: "volume", volume: 40 });
+  player.play({ paused: true, playbackId: "a", type: "pause" });
+  await settle();
+  expect(happened).toEqual(["load player"]);
+  for (let answered = 0; answered < answers.length; answered++) {
+    answers[answered]!.resolve(renderer);
+    await settle();
+  }
+  // It reports once it has the item, never that it is idle meanwhile.
+  expect(happened.filter((event) => event !== "load player")).toEqual([
+    "player load",
+    "player reports",
+    "player volume",
+    "player pause",
+  ]);
+  // From then on the player says it itself.
+  const { length } = reports;
+  player.play(load("b"));
+  expect(reports).toHaveLength(length);
+  player.close();
+  expect(happened.at(-1)).toBe("player stops");
+});
+
+test("a player that can't load is an error of the item that wants it, and the next one tries again", async () => {
+  const player = connect();
+  player.play(load("a"));
+  await settle();
+  player.play(load("b"));
+  answers[0]!.reject(new Error("offline"));
+  await settle();
+  // Core has gone on to another item.
+  expect(told().at(-1)).toEqual(["b", "loading"]);
+  answers[1]!.reject(new Error("offline"));
+  await settle();
+  expect(reports.at(-1)).toMatchObject({
+    error: "Phone couldn't load the player. Check its connection and try again.",
+    playbackId: "b",
+    status: "error",
+  });
+  player.play(load("b"));
+  expect(told().at(-1)).toEqual(["b", "loading"]);
+  await settle();
+  answers[2]!.resolve(renderer);
+  await settle();
+  expect(happened.slice(-2)).toEqual(["player load", "player reports"]);
+});
+
+test("a shared screen's signals wait for the receiver that they are for", async () => {
+  const player = connect();
+  player.play(load("a", { livePeerId: "peer", liveSourceId: "screen" }));
+  player.receive({ type: "liveSignal" } as never);
+  await settle();
+  answers[0]!.resolve(renderer);
+  await settle();
+  expect(happened).toEqual(["load player", "load live"]);
+  answers[1]!.resolve(live);
+  await settle();
+  answers[2]!.resolve(live);
+  await settle();
+  expect(happened.slice(2)).toEqual([
+    "live receives",
+    "player reports",
+    "load live",
+    "live liveSignal",
+  ]);
+});
+
+test("nothing begins on a connection that is gone", async () => {
+  const player = connect();
+  player.play(load("a"));
+  await settle();
+  player.close();
+  answers[0]!.resolve(renderer);
+  await settle();
+  expect(happened).toEqual(["load player"]);
+});

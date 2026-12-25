@@ -14,8 +14,9 @@ import { fxActive } from "../../shared/fx";
 import { reportBehind } from "./behind";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { localDeviceName } from "./device-id";
+import { takeTappedElements } from "./parts";
 import { setHere } from "./here";
-import { soundClock } from "./sendspin";
+import { soundClock } from "./sound-clock";
 import { setPlayerBlocked } from "./tap-to-hear";
 import { failed } from "../toasts";
 
@@ -113,6 +114,7 @@ const channelOf = (load: Load, stream?: MediaStream): Channel<Item> => ({
 const player = Effect.runSync(
   createPlayer<Item>({
     effects: [nativeEffects, openDaw],
+    elements: takeTappedElements(),
     // Core decides whether and when to try again.
     recover: false,
     // Chromium never plays tracks added to a stream it was given empty, so other tracks are another stream.

@@ -94,6 +94,12 @@ tab it chose (the newest one). The Device fetches the source itself:
 - Kit's `createPlayer` plays it. Core's `load` is the one channel of its mix, each
   later command changes that channel, and the reports are what the player says of
   it. The player tries nothing again by itself: Core decides that.
+- The player, synced sound and live sharing load apart from the first page
+  (`src/client/session/parts.ts`): at once in the app and on a TV, ahead of the
+  first Play on a Device that controls itself or shares its screen or speakers, and
+  otherwise when Core sends something to play. A phone that is only a remote never
+  loads them. Until the player is there, the page tells Core that an item loads, or
+  why it can't (`player-connection.ts`).
 - YouTube's separate audio is the clock its picture follows, so the audio delay
   moves the picture. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
   cross-origin HLS prefers native, because provider segments may not allow CORS.

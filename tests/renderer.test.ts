@@ -81,7 +81,7 @@ void mock.module("@avoid.quest/media/player", () => ({
     return Effect.succeed(player);
   },
 }));
-void mock.module("../src/client/session/sendspin", () => ({ soundClock: () => shared }));
+void mock.module("../src/client/session/sound-clock", () => ({ soundClock: () => shared }));
 const failed: string[] = [];
 void mock.module("../src/client/toasts", () => ({ failed: (text: string) => failed.push(text) }));
 void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Receiver" }));

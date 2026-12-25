@@ -1,0 +1,69 @@
+import { catchTaps } from "@avoid.quest/media/player";
+import { failed } from "../toasts";
+import { waitForTap } from "./tap-to-hear";
+
+// What only some Devices need loads here and nowhere else: the player, synced sound and live sharing. A phone that is
+// only a remote never asks for any of it.
+const part = <T>(load: () => Promise<T>) => {
+  let loading: Promise<T> | undefined;
+  return () =>
+    (loading ??= load().catch((cause: unknown) => {
+      // Offline, or an update took its files away. Whoever needs it next asks again.
+      loading = undefined;
+      throw new Error("Couch couldn't load this part. Check the connection and try again.", {
+        cause,
+      });
+    }));
+};
+let player: typeof import("./renderer") | undefined;
+export const loadPlayer = part(async () => (player = await import("./renderer")));
+export const loadLive = part(() => import("./live"));
+const loadSyncedSound = part(() => import("./sendspin"));
+
+/** Loads a part ahead of its first use, once the page has nothing better to do. A failure waits for that use. */
+export const prepare = (load: () => Promise<unknown>) => {
+  // Safari has no idle callback.
+  const whenIdle = window.requestIdleCallback ?? setTimeout;
+  whenIdle(() => void load().catch(() => {}));
+};
+
+// An iPhone lets only the elements play that were there at a tap, so a tap before the player is there is for these.
+let stopCatching: ReturnType<typeof catchTaps> = () => [];
+export const catchEarlyTaps = () => {
+  stopCatching = catchTaps();
+};
+export const takeTappedElements = () => stopCatching();
+
+/** Shows the picture inside `parent` (a React 19 ref callback). It plays on while it moves, within one task. */
+export function renderInto(parent: HTMLElement | null) {
+  if (!parent) return;
+  let undo: (() => void) | undefined,
+    gone = false;
+  const show = (loaded: NonNullable<typeof player>) => {
+    if (!gone) undo = loaded.renderInto(parent);
+  };
+  if (player) show(player);
+  else void loadPlayer().then(show, () => {});
+  return () => {
+    gone = true;
+    undo?.();
+  };
+}
+
+type Listen = Parameters<(typeof import("./sendspin"))["listen"]>;
+let listening: Listen | undefined;
+/** Synced sound, as Core last asked for it. */
+export function listen(...wanted: Listen) {
+  const [on, watch] = wanted;
+  // It never played here, so there is nothing to stop.
+  if (!listening && !on && !watch) return;
+  listening = wanted;
+  void loadSyncedSound().then(
+    (sound) => sound.listen(...listening!),
+    (error: unknown) => {
+      if (listening !== wanted || (!on && !watch)) return;
+      failed("Couldn't start sound.", error);
+      waitForTap(() => listen(...wanted));
+    },
+  );
+}
