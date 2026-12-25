@@ -1,26 +1,13 @@
-import { Radio, type BrandId } from "@avoid.quest/sources/radio";
+import { Radio } from "@avoid.quest/sources/radio";
 import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect } from "effect";
-import { archiveLink, archiveStationNames, type ArchiveLink } from "../../../shared/archives";
+import { archiveLink, type ArchiveLink } from "../../../shared/archives";
 import type { BrowseRequest, ProviderItem, ProviderPage } from "../../../shared/providers";
 import { runtime } from "../../runtime";
 import { ProviderError, withDeadline, withProviderItem } from "../http";
 import { providerFailure, sourceItem } from "../source";
 
 const maxList = 500;
-// Every station answers a search on its own: one that is slow or failing is named, and the others still show.
-const searchTimeout = 3_000;
-const archiveBrands: readonly { id: BrandId; name: string }[] = [
-  { id: "lyl", name: archiveStationNames.lyl },
-  { id: "nts", name: archiveStationNames.nts },
-  { id: "cashmere", name: archiveStationNames.cashmere },
-  { id: "sygma", name: archiveStationNames.sygma },
-  { id: "hkcr", name: archiveStationNames.hkcr },
-  { id: "ipr", name: archiveStationNames.ipr },
-  { id: "blackout", name: archiveStationNames.blackout },
-  { id: "resonance-extra", name: archiveStationNames.resonance },
-  { id: "alhara", name: "Radio Alhara" },
-];
 
 function stationLink(url: string) {
   const link = archiveLink(url);
@@ -31,69 +18,56 @@ function stationLink(url: string) {
 // A list's requests, however many pages it takes, share one deadline, and so do an episode's.
 const deadline = (signal?: AbortSignal) => withDeadline(signal, 30_000);
 
-async function searchArchives(query: string, signal?: AbortSignal) {
-  const answers = await Promise.allSettled(
-    archiveBrands.map(({ id }) => {
-      const station = withDeadline(signal, searchTimeout);
-      return runtime
-        .runPromise(Radio.search(query, { brands: [id], limit: 12 }), { signal: station })
-        .catch(providerFailure(station))
-        .then((page) => page.items.map((row) => sourceItem("archives", row)));
-    }),
-  );
-  signal?.throwIfAborted();
-  const failed = archiveBrands
-    .filter((_, index) => answers[index]!.status === "rejected")
-    .map(({ name }) => name);
-  if (failed.length === archiveBrands.length)
-    throw new ProviderError("No radio archive answered. Try again shortly.");
-  const lists = answers.map((answer) => (answer.status === "fulfilled" ? answer.value : []));
-  // Each station ranks its own results; their best ones come first, in turn.
-  const items: ProviderItem[] = [];
-  for (let rank = 0; lists.some((list) => rank < list.length); rank++)
-    for (const list of lists) if (list[rank]) items.push(list[rank]!);
+/** Every station's archive at once: the show of that name first, then its newest episodes. */
+async function searchArchives(query: string, signal?: AbortSignal): Promise<ProviderPage> {
+  const page = await runtime
+    .runPromise(Radio.search(query), { signal })
+    .catch(providerFailure(signal));
   return {
     title: "Radio archives",
-    items: [...new Map(items.map((item) => [item.id, item])).values()],
-    ...(failed.length
+    items: page.items.map((row) => sourceItem("archives", row)),
+    ...(page.unanswered
       ? {
-          warning: `${new Intl.ListFormat("en", { type: "conjunction" }).format(failed)} didn't answer.`,
+          warning: `${new Intl.ListFormat("en", { type: "conjunction" }).format(page.unanswered)} didn't answer.`,
         }
       : {}),
   };
 }
 
+/** A show's episodes, each placed in the list by its position, or a station's shows. */
 async function listArchivePage(
   link: ArchiveLink,
   cursor: string | undefined,
   signal: AbortSignal,
 ): Promise<ProviderPage> {
-  const read = Radio.list(link.url, cursor ? { cursor } : undefined).pipe(
+  const read = Effect.gen(function* () {
+    // Both read the same page of the station, which the second finds in kit's cache.
+    const about = cursor ? undefined : yield* Radio.get(link.url);
+    return { about, page: yield* Radio.list(link.url, { cursor }) };
+  }).pipe(
     Effect.updateService(SourceRequestConfig, (config) => ({
       ...config,
       cacheTtlMs: 30_000,
       timeoutMs: 25_000,
     })),
   );
-  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
-  const title = link.style ?? page.items[0]?.parent?.title ?? archiveStationNames[link.station];
+  const { about, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const show = about && sourceItem("archives", about);
+  const title = show?.title ?? page.items[0]?.parent?.title ?? "Radio archives";
   const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
-  const items = page.items.map((entry, position) => {
-    const row = sourceItem("archives", entry);
-    const index =
-      !link.style &&
-      typeof entry.parent?.index === "number" &&
-      Number.isInteger(entry.parent.index) &&
-      entry.parent.index >= 0
-        ? entry.parent.index
-        : offset + position;
-    return { ...row, collection: { title, url: link.url, index } };
-  });
   return {
     title,
-    items,
-    ...(page.total !== undefined ? { count: page.total } : {}),
-    ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+    subtitle: show?.subtitle,
+    description: show?.description,
+    thumbnail: show?.thumbnail,
+    count: page.total,
+    nextCursor: page.nextCursor,
+    items: page.items.map((entry, position): ProviderItem => {
+      const row = sourceItem("archives", entry);
+      return entry.type === "media"
+        ? { ...row, collection: { title, url: link.url, index: offset + position } }
+        : row;
+    }),
   };
 }
 
@@ -108,7 +82,7 @@ export async function browseArchives(
     return query ? searchArchives(query, signal) : { title: "Radio archives", items: [] };
   }
   const link = stationLink(request.url);
-  if (link.shape === "playlist")
+  if (link.shape !== "atom")
     return withProviderItem(
       "archives",
       link.url,

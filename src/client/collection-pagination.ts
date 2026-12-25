@@ -7,7 +7,6 @@ import {
 } from "../shared/providers";
 import type { CollectionLink, MediaCollection } from "../shared/media";
 import { readFrom } from "../shared/page-paths";
-import { archiveLink } from "../shared/archives";
 
 export function readCollectionSearch(search: Record<string, unknown>) {
   const url = typeof search.url === "string" && search.url.length <= 4096 ? search.url : undefined;
@@ -90,7 +89,7 @@ export function readCollectionSearch(search: Record<string, unknown>) {
 function remotePageSize(provider: ProviderId, url: string) {
   if (provider === "animesaturn") return 50;
   // NTS is the only station whose shows page upstream, 12 episodes at a time.
-  if (provider === "archives") return archiveLink(url)?.station === "nts" ? 12 : undefined;
+  if (provider === "archives") return new URL(url).hostname === "www.nts.live" ? 12 : undefined;
   return ["youtube", "raiplay", "mixcloud", "soundcloud"].includes(provider)
     ? providerPageSize
     : undefined;

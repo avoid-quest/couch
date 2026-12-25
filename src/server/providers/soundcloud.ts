@@ -2,6 +2,7 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
 import {
+  listsPageUrl,
   publicProviderMediaUrl,
   soundCloudListUrl,
   type BrowseRequest,
@@ -10,7 +11,7 @@ import {
 } from "../../shared/providers";
 import { runtime } from "../runtime";
 import { label, ProviderError, withDeadline, withProviderItem } from "./http";
-import { providerFailure, sourceItem, withPageCache } from "./source";
+import { browseLists, providerFailure, sourceItem, withPageCache } from "./source";
 
 const pageSize = 24;
 const maxOffset = 2400;
@@ -18,7 +19,7 @@ const maxList = 500;
 // SoundCloud API v2 returns at most 50 items per user stream request.
 const listPage = 50;
 const listTime = 30_000;
-// Sparse profiles can lead with geo-blocked or private entries; skip up to five empty pages per request.
+// SoundCloud leaves out what it doesn't show, so a page of a profile takes up to five of its pages to fill.
 const maxEmptyHops = 5;
 const maxLoadHops = 20;
 const soundCloudHosts = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"];
@@ -126,8 +127,14 @@ const collectProfileTracks = Effect.fnUntraced(function* (
 ) {
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
+  // A profile itself lists all it shows; a tab of it is a list of its own.
+  const filter = /^\/[^/]+$/.test(new URL(list).pathname) ? "all" : undefined;
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
-    const part = yield* SoundCloud.list(list, { filter: "all", limit, cursor });
+    const part = yield* SoundCloud.list(list, {
+      filter,
+      limit: Math.min(limit, targetCount - collected.length),
+      cursor,
+    });
     for (const entry of part.items) {
       const row = trackRow(entry);
       if (row) collected.push(row);
@@ -152,6 +159,8 @@ export async function browseSoundCloud(
   signal?: AbortSignal,
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
+  const sets = browse.url && listsPageUrl(browse.url);
+  if (sets) return browseLists("soundcloud", SoundCloud, sets, browse.cursor, signal);
   if (
     browse.query !== undefined &&
     (typeof browse.query !== "string" ||
@@ -207,7 +216,7 @@ export async function browseSoundCloud(
         const { collected, cursor } = yield* collectProfileTracks(
           list,
           maxEmptyHops,
-          1,
+          pageSize,
           pageSize,
           token,
         );

@@ -59,6 +59,12 @@ test("case and accents fold, so a plain query finds an accented title", () => {
   expect(completeScope("Ràdio")?.label).toBe("Radio");
 });
 
+test("a word of a script without spaces is found inside a name", () => {
+  expect(searchRelevance("掘").close({ title: "Diggin掘 w/ Kun", meta: "HKCR" })).toBe(true);
+  expect(searchRelevance("丛林").strength("北京丛林探险队 P.J.E.T.")).toBe(2);
+  expect(searchRelevance("掘").close({ title: "Museifu Dystopia", meta: "HKCR" })).toBe(false);
+});
+
 test("title strength: the query itself, then every word, then some word", () => {
   const { strength } = searchRelevance("dj ale");
   expect(strength("DJ Alé")).toBe(3);
@@ -272,4 +278,27 @@ test("an artist search leads with the artist, not a radio archive's episode name
   // An archive's show of that name keeps its place among equal titles.
   const show = { ...episode, collection: "Programme" } as SearchHit;
   expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" } as SearchHit));
+});
+
+test("a playlist somebody named like the search leads neither a radio episode nor a show of that name", () => {
+  const rank = topRank("dj ale");
+  const episode = hit("Radio archives", "DJ Alé");
+  const show = { ...episode, collection: "List" } as SearchHit;
+  const spotify = (kind: string) =>
+    ({
+      ...hit("Spotify", "dj ale"),
+      collection: "List",
+      url: `https://open.spotify.com/${kind}/2enCZC6FjkZDdEW7rKBfw0`,
+    }) as SearchHit;
+  for (const playlist of [
+    spotify("playlist"),
+    { ...hit("SoundCloud", "dj ale"), collection: "List" } as SearchHit,
+  ]) {
+    expect(rank(playlist)).toBeLessThan(rank(episode));
+    expect(rank(playlist)).toBeLessThan(rank(show));
+    // Alone, it still leads.
+    expect(rank(playlist)).toBeGreaterThan(0);
+  }
+  // An artist's album of that name isn't a stranger's playlist.
+  expect(rank(spotify("album"))).toBeGreaterThan(rank(episode));
 });

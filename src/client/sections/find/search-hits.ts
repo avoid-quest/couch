@@ -185,8 +185,9 @@ export function useSourceHits(
  * How strongly a hit leads a search (useTopHit), 0 when it can't. The searched artist's own item leads any title match by
  * someone else, and a live stream leads only on its exact title. Between equal titles, what plays leads a channel or a
  * list, and the title as typed (accents too) a folded one; a radio archive's episode named like the search (a guest's
- * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. An artist and a title name a release: the artist's own album
- * leads their song of that name, and both lead a video.
+ * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. A playlist comes
+ * after all of these, as anybody can give one the name of an artist or a show. An artist and a title name a release: the
+ * artist's own album leads their song of that name, and both lead a video.
  */
 export function topRank(query: string, typing = false) {
   const { strength, credited } = searchRelevance(query, typing);
@@ -195,12 +196,13 @@ export function topRank(query: string, typing = false) {
     const words = credited(hit) ? 4 : strength(hit.title);
     if (words < 2 || (hit.live && words !== 3)) return 0;
     if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
+    if (["List", "playlist"].includes(collectionName(hit) ?? "")) return words * 4 - 1;
     if (hit.source === "Radio archives" && !hit.collection) return words * 4;
     return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
   };
 }
 
-// Radio archives asks every station, each within 3 s (archives/index.ts), so the quick sources have all answered by then;
+// Radio archives waits up to 4 s for a station that hangs, but the quick sources have nearly always answered in three;
 // the top waits that long at most for a stronger match.
 const topWait = 3000;
 /**
