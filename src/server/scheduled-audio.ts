@@ -964,7 +964,8 @@ export function createScheduledAudio(options: {
         current.base = now + sendAhead() * 1000 - first;
         if (!current.fixed && !current.sourceTimed)
           current.clock = [{ at: current.base, offset: 0 }];
-        for (const member of members) begin(member.deviceId, current.base + first);
+        // From any time on: the other wire's first chunk can still come, a little earlier than this one.
+        for (const member of members) begin(member.deviceId, 0);
         if (run !== current) return;
       } else if (!current.fixed && !current.sourceTimed && first !== Infinity) {
         const ahead = sendAhead() * 1000;
