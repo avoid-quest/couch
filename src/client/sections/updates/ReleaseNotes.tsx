@@ -7,12 +7,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Spinner,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import type { UpdateCenterTarget } from "@/session/update-center";
@@ -138,13 +138,13 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           <SelectTrigger aria-label="Release notes for device" className="w-full sm:w-72">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
+          <SelectList>
             {choices.map((item) => (
               <SelectItem value={item.id} key={item.id}>
                 {item.name}
               </SelectItem>
             ))}
-          </SelectContent>
+          </SelectList>
         </Select>
       )}
       {/* Above the notes, so expanding adds them beneath the focus rather than moving it to their end. */}

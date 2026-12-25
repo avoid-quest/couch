@@ -16,7 +16,6 @@ import {
   DialogContent,
   DialogTitle,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -28,6 +27,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
@@ -469,11 +469,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger id="live-audio-input" className="w-56 max-w-full">
                 <SelectValue placeholder="Choose an input" />
               </SelectTrigger>
-              <SelectContent
-                data-tv-local-only
-                alignItemWithTrigger={false}
-                className="max-w-[calc(100vw-2rem)]"
-              >
+              <SelectList data-tv-local-only>
                 {kind.intent !== "live" && <SelectItem value="default">System default</SelectItem>}
                 {inputs
                   ?.filter((input) => input.deviceId !== "default")
@@ -486,7 +482,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
                       {input.label || `Audio input ${index + 1}`}
                     </SelectItem>
                   ))}
-              </SelectContent>
+              </SelectList>
             </Select>
             {/* Browsers name inputs only once microphone access is allowed. */}
             <Button
@@ -667,13 +663,13 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false} data-tv-local-only>
+        <SelectList data-tv-local-only>
           {Object.entries(qualityLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}
-        </SelectContent>
+        </SelectList>
       </Select>
       <Select
         value={String(frameRate)}
@@ -687,13 +683,13 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false} data-tv-local-only>
+        <SelectList data-tv-local-only>
           {Object.entries(frameRateLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}
-        </SelectContent>
+        </SelectList>
       </Select>
     </div>
   );

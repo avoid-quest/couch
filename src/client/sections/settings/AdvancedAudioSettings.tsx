@@ -1,7 +1,8 @@
 import { useCaptureRatePreference } from "@/audio-settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { captureRateOptions } from "../../../shared/audio-settings";
 
 export function ClientAudioSettings({ capture = false }: { capture?: boolean }) {
@@ -18,13 +19,13 @@ export function ClientAudioSettings({ capture = false }: { capture?: boolean }) 
           <SelectTrigger id="live-capture-rate">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
+          <SelectList>
             {captureRateOptions.map((value) => (
               <SelectItem key={value} value={value}>
                 {value === "auto" ? "Automatic" : `${Number(value) / 1000} kHz`}
               </SelectItem>
             ))}
-          </SelectContent>
+          </SelectList>
         </Select>
       </SettingsRow>
       {rate.error && (

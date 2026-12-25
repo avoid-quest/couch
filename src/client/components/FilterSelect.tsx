@@ -1,4 +1,5 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import type { Option } from "./ContentFilters";
 
@@ -31,13 +32,9 @@ export function FilterSelect<T extends string>({
           </span>
         </SelectValue>
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} className="max-w-[calc(100vw-2rem)]">
+      <SelectList>
         {options.map((option) => (
-          <SelectItem
-            key={option.value}
-            value={option.value}
-            className="break-words [&>span:last-child]:min-w-0"
-          >
+          <SelectItem key={option.value} value={option.value}>
             {option.label}
             {option.detail != null && (
               <span className="ml-2 tabular-nums opacity-65">
@@ -47,7 +44,7 @@ export function FilterSelect<T extends string>({
             )}
           </SelectItem>
         ))}
-      </SelectContent>
+      </SelectList>
     </Select>
   );
 }

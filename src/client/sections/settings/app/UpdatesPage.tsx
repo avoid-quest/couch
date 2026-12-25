@@ -1,14 +1,8 @@
 import { useState } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@avoid.quest/ui";
+import { Button, Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { couchApp } from "@/session/native-context";
 import { errorText } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
@@ -58,10 +52,10 @@ function UpdatesContent({ section }: { section: "updates" | "device-updates" }) 
                 <SelectTrigger id={`update-channel-${id}`} className="w-40">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
+                <SelectList>
                   <SelectItem value="latest">Stable</SelectItem>
                   <SelectItem value="preview">Preview</SelectItem>
-                </SelectContent>
+                </SelectList>
               </Select>
             </SettingsRow>
           ))}

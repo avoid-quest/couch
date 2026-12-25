@@ -11,11 +11,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
@@ -173,13 +173,13 @@ export function CaptureBufferSelect({
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} data-tv-local-only>
+      <SelectList data-tv-local-only>
         {nativeInputBufferOptions.map((value) => (
           <SelectItem key={value} value={value}>
             {value} frames
           </SelectItem>
         ))}
-      </SelectContent>
+      </SelectList>
     </Select>
   );
 }
@@ -200,13 +200,13 @@ export function CaptureChannelsSelect({
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} data-tv-local-only>
+      <SelectList data-tv-local-only>
         {nativeInputChannelOptions(channels).map((value) => (
           <SelectItem key={value} value={value}>
             {value}, {value.includes("/") ? "Stereo" : "Mono"}
           </SelectItem>
         ))}
-      </SelectContent>
+      </SelectList>
     </Select>
   );
 }
@@ -305,11 +305,11 @@ export function LiveSettings({
           >
             <SelectValue placeholder="Loading…" />
           </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} data-tv-local-only>
+          <SelectList data-tv-local-only>
             <SelectItem value="auto">Automatic</SelectItem>
             <SelectItem value="pcm">PCM</SelectItem>
             <SelectItem value="opus">Opus</SelectItem>
-          </SelectContent>
+          </SelectList>
         </Select>
       </div>
       <LiveSettingsStatus live={live} />

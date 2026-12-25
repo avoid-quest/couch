@@ -11,7 +11,8 @@ import { SavedFavorites, type SavedFavoriteActions } from "./SavedFavorites";
 import { SavedPlaylists } from "@/components/SavedPlaylists";
 import { PageHeader } from "@/components/PageHeader";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { forLaterQuery } from "@/api/for-later";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
@@ -100,13 +101,13 @@ export function SavedSections({
         <SelectTrigger aria-label="Saved section" data-page-first className="w-full md:hidden">
           <SelectValue>{tabs.find(([value]) => value === tab)?.[1]}</SelectValue>
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectList>
           {tabs.map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}
-        </SelectContent>
+        </SelectList>
       </Select>
       <nav data-nav-rail aria-label="Saved sections" className="hidden min-w-0 flex-col md:flex">
         {tabs.map(([value, label, count]) => (
