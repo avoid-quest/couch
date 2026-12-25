@@ -200,7 +200,7 @@ export function topRank(query: string, typing = false) {
   };
 }
 
-// Radio archives asks every station, each within 3 s (archives/index.ts), so the quick sources have all answered by then;
+// Radio archives waits up to 4 s for a station that hangs, but the quick sources have nearly always answered in three;
 // the top waits that long at most for a stronger match.
 const topWait = 3000;
 /**

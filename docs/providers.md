@@ -144,7 +144,8 @@ station's own public API:
   one 30-second deadline. Pictures are shown only from each station's own image
   hosts. WordPress stations (Cashmere, Radio BlackOut) stop at the last page
   `X-WP-TotalPages` counts.
-- A search asks every station at once; each has 3 seconds. A station that fails
+- A search asks every station at once; each has 4 seconds. The show of the
+  searched name comes first, then its newest episodes. A station that fails
   or is slow is named ("NTS didn't answer.") and the others still show.
 - Playback resolves the station's episode page to a direct file or a Kit
   provider. Up next, Saved and history keep the original episode page.

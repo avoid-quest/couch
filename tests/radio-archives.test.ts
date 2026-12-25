@@ -200,6 +200,16 @@ test("a show's page says what it is: its station, its words and its picture", as
   expect(new Set(asked).size).toBe(asked.length);
 });
 
+test("a search leads with the show of that name, then its newest episodes", async () => {
+  serve(blackoutShow, () => new Response("Unavailable", { status: 503 }));
+  const page = await browseArchives({ query: "bobina" });
+  expect(page.items.map((item) => [item.kind, item.title])).toEqual([
+    ["collection", "BOBINA"],
+    ["media", "A BOCCA PIENA"],
+    ["media", "BOBINA – ROL"],
+  ]);
+});
+
 test("a station's page of shows lists them, to open each", async () => {
   serve(blackoutShow);
   const page = await browseArchives({ url: "https://radioblackout.org/trasmissioni" });

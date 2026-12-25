@@ -1,4 +1,4 @@
-import { Radio, type BrandId } from "@avoid.quest/sources/radio";
+import { Radio } from "@avoid.quest/sources/radio";
 import { SourceRequestConfig } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import { archiveLink, type ArchiveLink } from "../../../shared/archives";
@@ -8,19 +8,6 @@ import { ProviderError, withDeadline, withProviderItem } from "../http";
 import { providerFailure, sourceItem } from "../source";
 
 const maxList = 500;
-// Every station answers a search on its own: one that is slow or failing is named, and the others still show.
-const searchTimeout = 3_000;
-const archiveBrands: readonly { id: BrandId; name: string }[] = [
-  { id: "lyl", name: "Lyl Radio" },
-  { id: "nts", name: "NTS" },
-  { id: "cashmere", name: "Cashmere Radio" },
-  { id: "sygma", name: "Sygma Radio" },
-  { id: "hkcr", name: "HKCR" },
-  { id: "ipr", name: "Internet Public Radio" },
-  { id: "blackout", name: "Radio BlackOut" },
-  { id: "resonance-extra", name: "Resonance Extra" },
-  { id: "alhara", name: "Radio Alhara" },
-];
 
 function stationLink(url: string) {
   const link = archiveLink(url);
@@ -31,33 +18,17 @@ function stationLink(url: string) {
 // A list's requests, however many pages it takes, share one deadline, and so do an episode's.
 const deadline = (signal?: AbortSignal) => withDeadline(signal, 30_000);
 
-async function searchArchives(query: string, signal?: AbortSignal) {
-  const answers = await Promise.allSettled(
-    archiveBrands.map(({ id }) => {
-      const station = withDeadline(signal, searchTimeout);
-      return runtime
-        .runPromise(Radio.search(query, { brands: [id], limit: 12 }), { signal: station })
-        .catch(providerFailure(station))
-        .then((page) => page.items.map((row) => sourceItem("archives", row)));
-    }),
-  );
-  signal?.throwIfAborted();
-  const failed = archiveBrands
-    .filter((_, index) => answers[index]!.status === "rejected")
-    .map(({ name }) => name);
-  if (failed.length === archiveBrands.length)
-    throw new ProviderError("No radio archive answered. Try again shortly.");
-  const lists = answers.map((answer) => (answer.status === "fulfilled" ? answer.value : []));
-  // Each station ranks its own results; their best ones come first, in turn.
-  const items: ProviderItem[] = [];
-  for (let rank = 0; lists.some((list) => rank < list.length); rank++)
-    for (const list of lists) if (list[rank]) items.push(list[rank]!);
+/** Every station's archive at once: the show of that name first, then its newest episodes. */
+async function searchArchives(query: string, signal?: AbortSignal): Promise<ProviderPage> {
+  const page = await runtime
+    .runPromise(Radio.search(query), { signal })
+    .catch(providerFailure(signal));
   return {
     title: "Radio archives",
-    items: [...new Map(items.map((item) => [item.id, item])).values()],
-    ...(failed.length
+    items: page.items.map((row) => sourceItem("archives", row)),
+    ...(page.unanswered
       ? {
-          warning: `${new Intl.ListFormat("en", { type: "conjunction" }).format(failed)} didn't answer.`,
+          warning: `${new Intl.ListFormat("en", { type: "conjunction" }).format(page.unanswered)} didn't answer.`,
         }
       : {}),
   };
