@@ -51,7 +51,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
               {viewerLine(viewer, undefined)}
             </span>
           </div>
-          <DropdownMenu modal={false}>
+          <DropdownMenu loopFocus={false} modal={false}>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon" />}
               disabled={!connected || pending === viewer.device.id}

@@ -78,7 +78,7 @@
       "name": "@couch/web",
       "dependencies": {
         "@astrojs/cloudflare": "^14.4.11",
-        "@avoid.quest/ui": "0.1.1-beta.34",
+        "@avoid.quest/ui": "0.1.1-beta.37",
         "@tailwindcss/vite": "^4.3.5",
         "astro": "^7.5.3",
         "sharp": "^0.35.6",

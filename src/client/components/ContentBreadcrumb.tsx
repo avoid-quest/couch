@@ -170,7 +170,7 @@ export function ContentBreadcrumb({
             {collapsed.length > 0 && index === 1 && (
               <>
                 <BreadcrumbItem className="shrink-0">
-                  <DropdownMenu>
+                  <DropdownMenu loopFocus={false}>
                     <DropdownMenuTrigger
                       className={cn("flex items-center rounded-sm hover:text-foreground", leading)}
                       aria-label={`Show ${collapsed.length} more in the path`}
@@ -274,7 +274,7 @@ function Children({
   open: (event: MouseEvent<HTMLAnchorElement>, to: string, menu?: string) => void;
 }) {
   return (
-    <DropdownMenu>
+    <DropdownMenu loopFocus={false}>
       <DropdownMenuTrigger
         className="flex h-8 w-6 shrink-0 items-center justify-center rounded-sm hover:text-foreground touch:size-11"
         aria-label={`More in ${parent}`}
