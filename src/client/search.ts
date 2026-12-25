@@ -21,8 +21,9 @@ type Copyable = Pick<
   SearchHit,
   "source" | "title" | "url" | "duration" | "copies" | "also" | "creator" | "meta"
 >;
-const names = (from: Copyable, page?: string) =>
-  !!page && !!from.copies?.some((copy) => pageKey(copy) === page);
+type PageKey = typeof pageKey;
+const names = (from: Copyable, page: string | undefined, key: PageKey) =>
+  !!page && !!from.copies?.some((copy) => key(copy) === page);
 // Who a hit is by: its creator, else its byline's first name; a byline of only the source's name names nobody.
 function artist(hit: Copyable) {
   const byline = hit.meta?.split(/ · |, /)[0];
@@ -40,9 +41,9 @@ function sameArtist(a: Copyable, b: Copyable) {
 }
 // Another source's hit is the same recording when either names the other's page as a copy, or when the titles and
 // artists match and the lengths are within a minute (uploads trim a little silence).
-function sameRecording(kept: Copyable, hit: Copyable) {
+function sameRecording(kept: Copyable, hit: Copyable, key: PageKey) {
   if (kept.source === hit.source) return false;
-  if (names(kept, pageKey(hit.url)) || names(hit, pageKey(kept.url))) return true;
+  if (names(kept, key(hit.url), key) || names(hit, key(kept.url), key)) return true;
   return (
     kept.duration != null &&
     hit.duration != null &&
@@ -58,9 +59,16 @@ function sameRecording(kept: Copyable, hit: Copyable) {
  */
 export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
   const kept: T[] = [];
+  // Every hit is held against every other, so each address is parsed once.
+  const keys = new Map<string, string | undefined>();
+  const key: PageKey = (url) => {
+    if (!url) return;
+    if (!keys.has(url)) keys.set(url, pageKey(url));
+    return keys.get(url);
+  };
   for (const hit of hits) {
-    const linked = (other: T) => names(other, pageKey(hit.url)) || names(hit, pageKey(other.url));
-    const found = kept.filter((other) => sameRecording(other, hit));
+    const linked = (other: T) => names(other, key(hit.url), key) || names(hit, key(other.url), key);
+    const found = kept.filter((other) => sameRecording(other, hit, key));
     // An uncredited hit matching recordings by different artists by title alone can't say which it is: it folds only
     // with those its copies name.
     const ambiguous = found.some(
@@ -71,7 +79,7 @@ export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
       kept.push(hit);
       continue;
     }
-    const first = matched.some((other) => names(hit, pageKey(other.url))) ? hit : matched[0]!;
+    const first = matched.some((other) => names(hit, key(other.url), key)) ? hit : matched[0]!;
     const folded = [...matched, hit].filter((each) => each !== first);
     kept[kept.indexOf(matched[0]!)] = {
       ...first,

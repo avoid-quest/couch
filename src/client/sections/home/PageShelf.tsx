@@ -5,6 +5,7 @@ import { artShape, majorityShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Shelf } from "@/components/Shelf";
 import { collectionLocation } from "@/detail-navigation";
+import { cn } from "@/lib/utils";
 import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitTile, SourcesUnanswered } from "@/sections/find/SearchPanel";
@@ -65,7 +66,11 @@ export function PageShelf({
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
   return (
-    <div ref={root} className="grid min-w-0 gap-2">
+    // Placeholders below the view hold still: their pulse is styled anew in every frame the page draws, such as a scroll's.
+    <div
+      ref={root}
+      className={cn("grid min-w-0 gap-2", !near && "**:data-[slot=skeleton]:animate-none")}
+    >
       {near && (
         <SearchOnlineResults
           provider={provider}

@@ -895,6 +895,8 @@ export function createPassThrough(
         const value = upstream.headers.get(name);
         if (value) headers.set(name, value);
       }
+      // Media goes on as it comes. Some servers call a live stream text, and compressing one holds its sound back.
+      headers.append("Cache-Control", "no-transform");
       return new Response(upstream.body, { status: upstream.status, headers });
     },
   };

@@ -9,6 +9,7 @@ import {
 import type { TLSSocket } from "node:tls";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import type { ReadableStream } from "node:stream/web";
 import { WebSocketServer, type WebSocket } from "ws";
 import { loopbackPeer } from "./lan-listener";
@@ -77,6 +78,29 @@ function toRequest(message: IncomingMessage, body?: Buffer, signal?: AbortSignal
   return request;
 }
 
+// Text shrinks to about a third; pictures, fonts and media are compressed already.
+const compressible =
+  /^(?:text\/(?:html|css|javascript|plain)|application\/(?:json|wasm|manifest\+json)|image\/svg\+xml)\b/;
+/** Compresses what a phone downloads to open Couch and to browse. Browsers offer Brotli only over HTTPS and on localhost. */
+function compressor(message: IncomingMessage, result: Response) {
+  if (
+    result.headers.has("Content-Encoding") ||
+    /\bno-transform\b/.test(result.headers.get("Cache-Control") ?? "") ||
+    !compressible.test(result.headers.get("Content-Type") ?? "")
+  )
+    return;
+  // Also when it stays as it is: a cache keeps one for each.
+  result.headers.append("Vary", "Accept-Encoding");
+  const accepted = String(message.headers["accept-encoding"] ?? "");
+  // Zlib's default Brotli quality (11) takes seconds for the client's files; 5 takes a tenth of one, for a tenth more bytes.
+  if (/\bbr\b/.test(accepted))
+    return {
+      encoding: "br",
+      stream: createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }),
+    };
+  if (/\bgzip\b/.test(accepted)) return { encoding: "gzip", stream: createGzip() };
+}
+
 async function readBody(message: IncomingMessage, limit: number) {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -126,11 +150,19 @@ export async function serve<T>({
       const request = toRequest(message, body, aborted.signal);
       responses.set(request, response);
       const result = (await fetch(request, () => false)) ?? new Response(null, { status: 404 });
+      const compress = result.body ? compressor(message, result) : undefined;
+      if (compress) {
+        result.headers.set("Content-Encoding", compress.encoding);
+        result.headers.delete("Content-Length");
+      }
       response.writeHead(result.status, [...result.headers].flat());
       if (!result.body || message.method === "HEAD") {
         await result.body?.cancel();
         response.end();
-      } else await pipeline(Readable.fromWeb(result.body as ReadableStream), response);
+      } else {
+        const body = Readable.fromWeb(result.body as ReadableStream);
+        await (compress ? pipeline(body, compress.stream, response) : pipeline(body, response));
+      }
     } catch {
       if (!response.headersSent) response.writeHead(500).end();
       else response.destroy();

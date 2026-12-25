@@ -82,12 +82,12 @@ test("repeated seeks add up from the last target until Core's position reaches i
   at(40);
   expect(media.currentTime).toBe(50);
   await reply(1);
-  at(50.4);
+  at(50.5);
   expect(media.seeking).toBe(false);
-  expect(media.currentTime).toBeCloseTo(50.4);
+  expect(media.currentTime).toBe(50.5);
   media.currentTime = 60;
   await reply(2, false);
-  expect(media.currentTime).toBeCloseTo(50.4);
+  expect(media.currentTime).toBe(50.5);
 });
 
 test("a drag shows its target and sends one seek on release", async () => {
@@ -165,4 +165,16 @@ test("a radio that drops while buffering waits for Try again, which Video.js's b
   if (media.paused) void media.play();
   else media.pause();
   expect(sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);
+});
+
+test("while it plays, the time moves in steps no screen could show finer, and holds still between them", () => {
+  const clock = { playbackId: "playback", position: 30, duration: 3600, rate: 0 };
+  const read = (position: number, status: CouchMediaSource["status"] = "playing") =>
+    new CouchMedia(source({ status, clock: { ...clock, position, at: Date.now() } }), () =>
+      Promise.resolve(true),
+    ).currentTime;
+  expect([30, 30.1, 30.24, 30.25, 30.99, 31].map((time) => read(time))).toEqual([
+    30, 30, 30, 30.25, 30.75, 31,
+  ]);
+  expect(read(30.1, "paused")).toBeCloseTo(30.1);
 });
