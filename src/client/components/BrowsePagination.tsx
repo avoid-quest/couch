@@ -1,12 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Pagination,
@@ -58,8 +52,8 @@ export function BrowsePagination({
         {step(previous, "Previous page", <ChevronLeft aria-hidden="true" />)}
         <PaginationItem>
           <Select
-            value={String(page)}
-            onValueChange={(value) => onSelectPage(Number(value))}
+            value={page}
+            onValueChange={(value) => value && onSelectPage(value)}
             disabled={disabled || !pages}
           >
             <SelectTrigger
@@ -68,9 +62,9 @@ export function BrowsePagination({
             >
               <SelectValue>{pages ? `Page ${page} of ${pages}` : `Page ${page}`}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent alignItemWithTrigger={false}>
               {Array.from({ length: pages ?? page }, (_, index) => (
-                <SelectItem key={index} value={String(index + 1)}>
+                <SelectItem key={index} value={index + 1}>
                   Page {index + 1}
                   {pages ? ` of ${pages}` : ""}
                 </SelectItem>

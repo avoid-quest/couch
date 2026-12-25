@@ -3,13 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiJson } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
@@ -132,11 +126,11 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   return (
     <div className="max-w-[72ch] space-y-5">
       {ranges.size > 1 && (
-        <Select value={target?.id} onValueChange={setSelected}>
+        <Select value={target?.id ?? null} onValueChange={(id) => id && setSelected(id)}>
           <SelectTrigger aria-label="Release notes for device" className="w-full sm:w-72">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent alignItemWithTrigger={false}>
             {choices.map((item) => (
               <SelectItem value={item.id} key={item.id}>
                 {item.name}
