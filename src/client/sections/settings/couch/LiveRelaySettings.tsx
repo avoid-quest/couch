@@ -1,6 +1,6 @@
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { ChevronDown } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
@@ -103,6 +103,7 @@ export function LiveRelaySettings({
         description={localStatus && <span role="status">{localStatus}</span>}
       >
         <Switch
+          size="sm"
           aria-label={`Run relay on ${couch}`}
           checked={toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)}
           disabled={
@@ -145,11 +146,9 @@ export function LiveRelaySettings({
         </Alert>
       )}
       <Collapsible>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group -ml-3.5">
-            External relay settings
-            <ChevronDown aria-hidden="true" className="size-4 group-data-[state=open]:rotate-180" />
-          </Button>
+        <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+          External relay settings
+          <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <form onSubmit={submit}>

@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { Confirm } from "@/components/Confirm";
 
@@ -38,6 +38,7 @@ export function TvModeSettings({
     <>
       <SettingsRow data-tv-local-only label="TV mode" description={description}>
         <Switch
+          size="sm"
           aria-label="TV mode"
           checked={enabled}
           disabled={locked || !administrator || !connected || busy}

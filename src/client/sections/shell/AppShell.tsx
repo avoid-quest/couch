@@ -55,7 +55,7 @@ import {
 } from "../../../shared/settings-pages";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { apiSend } from "@/api/client";
 import { useIdleCursor } from "@/useIdleCursor";
@@ -896,20 +896,20 @@ function ShellChrome({ children }: PropsWithChildren) {
 
 function AppPage({ children }: PropsWithChildren) {
   const { nativeHost, tvPresentation } = useSessionGate();
-  const props = {
-    className: "app-page flex min-w-0 flex-1 flex-col",
-    "data-scroll-restoration-id": "app-page",
-  };
+  const className = "app-page flex min-w-0 flex-1 flex-col";
+  const found = { "data-scroll-restoration-id": "app-page" };
   return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
     <ScrollArea
-      type="auto"
       className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
-      viewportProps={props}
+      viewportClassName={className}
+      viewportProps={found}
     >
       {children}
     </ScrollArea>
   ) : (
-    <div {...props}>{children}</div>
+    <div className={className} {...found}>
+      {children}
+    </div>
   );
 }
 

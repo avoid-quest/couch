@@ -5,7 +5,7 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import type { WatchingProfile } from "../../../../shared/viewing";
 import type {
   Action,
@@ -103,6 +103,7 @@ export function PlaybackPreferences({
           description="Continue the current series, album or playlist after your queued items."
         >
           <Switch
+            size="sm"
             id="playback-autoplay"
             checked={values.autoplay !== false}
             disabled={disabled}
