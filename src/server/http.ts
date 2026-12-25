@@ -89,6 +89,8 @@ function compressor(message: IncomingMessage, result: Response) {
     !compressible.test(result.headers.get("Content-Type") ?? "")
   )
     return;
+  // Also when it stays as it is: a cache keeps one for each.
+  result.headers.append("Vary", "Accept-Encoding");
   const accepted = String(message.headers["accept-encoding"] ?? "");
   // Zlib's default Brotli quality (11) takes seconds for the client's files; 5 takes a tenth of one, for a tenth more bytes.
   if (/\bbr\b/.test(accepted))
@@ -151,7 +153,6 @@ export async function serve<T>({
       const compress = result.body ? compressor(message, result) : undefined;
       if (compress) {
         result.headers.set("Content-Encoding", compress.encoding);
-        result.headers.append("Vary", "Accept-Encoding");
         result.headers.delete("Content-Length");
       }
       response.writeHead(result.status, [...result.headers].flat());

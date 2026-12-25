@@ -259,10 +259,10 @@ export function useSession(
           };
           const asset = buildKey(loadedBuild);
           // Together: each round trip to Core holds back everything a phone waits for.
-          const [build, caller] = await Promise.all([
-            asset ? read("/api/build") : null,
-            read("/api/devices/me"),
-          ]);
+          const identified = read("/api/devices/me");
+          // Another build reloads the app, whatever became of this one.
+          identified.catch(() => {});
+          const build = asset ? await read("/api/build") : null;
           if (build === undefined || disposed) return;
           if (asset) {
             const current = buildKey(build);
@@ -285,7 +285,8 @@ export function useSession(
               /* Storage is optional after the build matches. */
             }
           }
-          if (caller === undefined) return;
+          const caller = await identified;
+          if (caller === undefined || disposed) return;
           setIdentity(caller);
           setCredentialRejected(false);
         }
