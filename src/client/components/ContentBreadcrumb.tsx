@@ -263,7 +263,7 @@ function CrumbName({ label, children }: { label: string; children: ReactElement 
   );
 }
 
-/** The collections in a crumb (a series' seasons), the one on the path marked: shadcn's breadcrumb with a dropdown. */
+/** The collections in a crumb (a series' seasons), the one on the path marked. */
 function Children({
   parent,
   items,
