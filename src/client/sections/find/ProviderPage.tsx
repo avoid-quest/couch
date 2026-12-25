@@ -21,7 +21,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "@/components/ui/empty";
-import { HitList, SourceProblems } from "./SearchPanel";
+import { HitList, SourceProblems } from "./Hits";
 import { ItemNotFound } from "@/sections/details/ItemPage";
 import {
   providerNames,

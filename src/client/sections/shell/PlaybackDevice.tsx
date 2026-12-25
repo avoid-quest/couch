@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useRef,
@@ -26,12 +28,19 @@ import { couchApp, type AppMode } from "@/session/native-context";
 import type { Credentials } from "@/session/session";
 import { TRY_AGAIN } from "@/copy";
 import { Onboarding } from "./Onboarding";
-import { NetworkSettings, sharingMutationKey } from "@/sections/settings/couch/NetworkSettings";
+import { sharingMutationKey } from "@/api/settings";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import { StatusLine } from "./StatusLine";
 import { useNavigation } from "@/navigation";
 import { Confirm } from "@/components/Confirm";
+
+// Only the app's first start asks for these, so no other page waits for them.
+const NetworkSettings = lazy(() =>
+  import("@/sections/settings/couch/NetworkSettings").then(({ NetworkSettings }) => ({
+    default: NetworkSettings,
+  })),
+);
 
 export type Choice = AppMode;
 type Device = Choice & {
@@ -642,18 +651,20 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
       >
         {credentials && (
           <div className="grid gap-10">
-            <NetworkSettings
-              credentials={credentials}
-              connected={connected}
-              urls={host?.urls ?? [credentials.origin]}
-              remoteControlEnabled={remoteControlEnabled}
-              managedLan={details?.lanError !== undefined}
-              lanError={details?.lanError}
-              device={scope.device}
-              couch={scope.couch}
-              host
-              administrator
-            />
+            <Suspense fallback={null}>
+              <NetworkSettings
+                credentials={credentials}
+                connected={connected}
+                urls={host?.urls ?? [credentials.origin]}
+                remoteControlEnabled={remoteControlEnabled}
+                managedLan={details?.lanError !== undefined}
+                lanError={details?.lanError}
+                device={scope.device}
+                couch={scope.couch}
+                host
+                administrator
+              />
+            </Suspense>
           </div>
         )}
         {failure}

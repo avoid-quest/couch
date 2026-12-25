@@ -38,38 +38,25 @@ import {
 } from "../../../shared/radio";
 import type { PlaybackCollection } from "../../../shared/protocol";
 import { providerForUrl } from "../../../shared/providers";
-import { readFrom } from "../../../shared/page-paths";
 import { sourceLabel } from "@/source-label";
 import { usePlayOn } from "@/components/PlayOn";
-import { useDetailNavigation, useOwnSearch } from "@/detail-navigation";
+import {
+  readItemSearch,
+  useDetailNavigation,
+  useOwnSearch,
+  type ItemKind,
+} from "@/detail-navigation";
 import { reorderedIds } from "@/lib/dnd";
 import { deviceName, savedNotice } from "@/copy";
 
-const kinds = ["history", "saved", "radio", "queue"] as const;
-type Kind = (typeof kinds)[number];
 type ItemDetails =
   | { kind: "history"; item: HistoryItem }
   | { kind: "saved"; item: ForLaterItem }
   | { kind: "radio"; item: RadioStation };
 
-export function readItemSearch(search: Record<string, unknown>): {
-  kind?: Kind;
-  id?: string;
-  from?: string;
-} {
-  const kind = kinds.find((kind) => kind === search.kind);
-  const from = readFrom(search.from);
-  return {
-    ...(kind && typeof search.id === "string" && search.id.trim() && search.id.length <= 2048
-      ? { kind, id: search.id }
-      : {}),
-    ...(from ? { from } : {}),
-  };
-}
-
 async function readDetails(
   credentials: ApiCredentials,
-  kind: Exclude<Kind, "queue">,
+  kind: Exclude<ItemKind, "queue">,
   id: string,
   signal: AbortSignal,
 ): Promise<ItemDetails> {
@@ -134,7 +121,7 @@ export function ItemNotFound({ title = "Item not found" }: { title?: string }) {
   );
 }
 
-function LoadedItem({ kind, id }: { kind: Exclude<Kind, "queue">; id: string }) {
+function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();

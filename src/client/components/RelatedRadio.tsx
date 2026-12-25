@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { radioStationQuery } from "@/api/radio";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { HitList, SourcesUnanswered } from "@/sections/find/SearchPanel";
+import { HitList, SourcesUnanswered } from "@/sections/find/Hits";
 import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
 import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { radioBrowseLocation } from "@/radio-navigation";

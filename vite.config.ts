@@ -37,14 +37,20 @@ const fonts = [
 // The hidden capture page (capture-audio.html) and all it runs, which stays out of the client's one first file: that page
 // must not load Couch, and a file that Couch and it share must not import Couch back.
 const capturePage = fileURLToPath(new URL("./src/client/capture-audio.html", import.meta.url));
-const captureModules = (graph: {
-  getModuleInfo: (id: string) => { importedIds: string[] } | null;
-}) => {
-  const found = new Set([capturePage]);
-  for (const id of found)
-    for (const next of graph.getModuleInfo(id)?.importedIds ?? []) found.add(next);
-  return found;
+const homePage = fileURLToPath(new URL("./src/client/sections/home/HomePage.tsx", import.meta.url));
+/** A page's file and all that it imports. */
+const modulesOf = (page: string) => {
+  let found: Set<string> | undefined;
+  return (graph: { getModuleInfo: (id: string) => { importedIds: string[] } | null }) => {
+    if (found) return found;
+    found = new Set([page]);
+    for (const id of found)
+      for (const next of graph.getModuleInfo(id)?.importedIds ?? []) found.add(next);
+    return found;
+  };
 };
+const captureModules = modulesOf(capturePage),
+  homeModules = modulesOf(homePage);
 const devIsolation = {
   name: "couch-dev-isolation",
   apply: "serve",
@@ -204,6 +210,13 @@ export default defineConfig(({ command }) => ({
                   ? null
                   : "app",
               tags: ["$initial"],
+              includeDependenciesRecursively: false,
+            },
+            // What Home adds to it, in a second one: the other pages show the same rows and tiles.
+            {
+              name: (id, graph) =>
+                homeModules(graph).has(id) && !captureModules(graph).has(id) ? "home" : null,
+              test: /\/src\/client\//,
               includeDependenciesRecursively: false,
             },
           ],
