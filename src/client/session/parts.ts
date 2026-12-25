@@ -8,7 +8,8 @@ const part = <T>(load: () => Promise<T>) => {
   let loading: Promise<T> | undefined;
   return () =>
     (loading ??= load().catch((cause: unknown) => {
-      // Offline, or an update took its files away. Whoever needs it next asks again.
+      // Offline, or an update took its files away. Whoever needs it next asks again, in Safari thanks to `lateParts`
+      // (vite.config.ts).
       loading = undefined;
       throw new Error("Couch couldn't load this part. Check the connection and try again.", {
         cause,

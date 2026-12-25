@@ -7,6 +7,7 @@ import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { openDawAssetsPlugin, openDawManualChunks } from "@avoid.quest/media/opendaw/vite";
+import { lateParts } from "@avoid.quest/ui/vite";
 import { sentryDefines, uploadSourceMaps } from "./scripts/sentry.ts";
 import { frontendPaths } from "./src/shared/page-paths.ts";
 import { isolationHeaders } from "./src/server/frontend.ts";
@@ -81,6 +82,8 @@ export default defineConfig(({ command }) => ({
         telemetry: false,
       }),
     tailwindcss(),
+    // Safari never asks again for a part of the page that failed to load once, such as the player (parts.ts).
+    lateParts(),
     // Before openDAW's assets, which its plugin answers ahead of Vite's own headers: the page and the worklets and
     // workers it starts all need the same ones to share memory.
     devIsolation,
