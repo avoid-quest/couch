@@ -26,9 +26,9 @@ export function adjust(fader: HTMLElement | null) {
   adjusting = fader;
   fader?.setAttribute("data-adjusting", "");
 }
+// Not in a layer or a panel that is on its way out. A closed collapsible says so on its root too, around its own button.
 const rendered = (element: HTMLElement) =>
-  !element.closest("[hidden]") &&
-  !element.closest("[data-closed]") &&
+  !element.closest('[hidden], [data-closed]:not([data-slot="collapsible"])') &&
   element.getClientRects().length > 0 &&
   getComputedStyle(element).visibility !== "hidden";
 const visible = (element: HTMLElement) =>
