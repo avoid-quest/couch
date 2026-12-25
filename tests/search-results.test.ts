@@ -59,6 +59,12 @@ test("case and accents fold, so a plain query finds an accented title", () => {
   expect(completeScope("Ràdio")?.label).toBe("Radio");
 });
 
+test("a word of a script without spaces is found inside a name", () => {
+  expect(searchRelevance("掘").close({ title: "Diggin掘 w/ Kun", meta: "HKCR" })).toBe(true);
+  expect(searchRelevance("丛林").strength("北京丛林探险队 P.J.E.T.")).toBe(2);
+  expect(searchRelevance("掘").close({ title: "Museifu Dystopia", meta: "HKCR" })).toBe(false);
+});
+
 test("title strength: the query itself, then every word, then some word", () => {
   const { strength } = searchRelevance("dj ale");
   expect(strength("DJ Alé")).toBe(3);

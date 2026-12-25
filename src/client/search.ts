@@ -194,16 +194,20 @@ export function typedRow(text: string, connected: boolean) {
   return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
 }
 
+// Chinese, Japanese and Thai put no spaces between words.
+const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 /**
  * How hits answer a query. A word matches a whole word of the hit, folded; while `typing`, the last word may be the start
  * of one until a space finishes it, so "dj al" already finds DJ Alé and "dj ale " or a submitted "dj ale" doesn't find
- * DJ Alex. A station's name is the exception (`close`): a word may be any part of it, as in Radio's own filter.
+ * DJ Alex. A word of a script without spaces may be anywhere in one: "掘" finds Diggin掘. A station's name is the exception (`close`): a word may be any part of it, as in Radio's own filter.
  */
 export function searchRelevance(query: string, typing = false) {
   const words = searchWords(query);
   const open = typing && !/\s$/.test(query);
   const matches = (part: string, word: string) =>
-    part === word || (open && word === words.at(-1) && part.startsWith(word));
+    part === word ||
+    (open && word === words.at(-1) && part.startsWith(word)) ||
+    (unspaced.test(word) && part.includes(word));
   const mentions = (text: string, word: string) =>
     searchWords(text).some((part) => matches(part, word));
   /** How well a title answers the query: 3 when it is the query, 2 when it has every word, 1 when it has some. */
