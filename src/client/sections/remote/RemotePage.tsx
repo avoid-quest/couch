@@ -9,7 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
-import { hasUpNext } from "@/sections/now/QueuePanel";
+import { hasUpNext } from "@/sections/now/UpNextButton";
 import { PageHeader } from "@/components/PageHeader";
 import {
   Button,

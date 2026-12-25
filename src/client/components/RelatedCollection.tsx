@@ -7,7 +7,7 @@ import { collectionLinks } from "@/collection-target";
 import { providerCollectionCursor } from "@/collection-pagination";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { HitTile, SourcesUnanswered } from "@/sections/find/SearchPanel";
+import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import {
   providerNames,
   SearchOnlineResults,

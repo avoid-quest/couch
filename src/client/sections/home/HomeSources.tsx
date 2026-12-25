@@ -20,7 +20,7 @@ import { TRY_AGAIN } from "@/copy";
 import type { GuideRow } from "../../../shared/iptv";
 import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
 import { useHomeVerb } from "./home-rows";
-import { channelMeta, useChannelActions, useChannelLogo } from "./LiveTvPage";
+import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 import { ButtonLink } from "@/components/ButtonLink";
 
 // A shelf samples a list; its heading opens the rest.
