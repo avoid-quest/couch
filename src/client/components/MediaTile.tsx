@@ -10,6 +10,8 @@ import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 import { ArtLevel, useLevel } from "./Level";
 import { useArtwork, useItemLight } from "./AmbientLight";
 import { useRelatedMenu, type Related } from "./MediaContext";
+import type { CoverSizes } from "../../shared/media";
+import { coverAt } from "@/cover";
 
 // A channel keeps its circle in a frame of another shape: as large as the frame's shorter side, centred.
 const roundInFrame =
@@ -47,6 +49,7 @@ export function MediaTile({
   meta,
   related,
   thumbnail,
+  images,
   shape,
   own = shape,
   fit,
@@ -67,6 +70,7 @@ export function MediaTile({
   /** Where it leads (its source, creator, series, station), as "Go to …" verbs at the end of its menu. */
   related?: Related;
   thumbnail?: string;
+  images?: CoverSizes;
   /** The frame: its shelf's majority shape. */
   shape: ArtShape;
   /** The item's own shape; another shape than the frame's is contained in it rather than cropped. */
@@ -89,7 +93,7 @@ export function MediaTile({
 } & Omit<ComponentProps<typeof Button>, "title" | "children" | "asChild" | "onClick">) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const light = useItemLight(thumbnail);
+  const light = useItemLight(coverAt(thumbnail, images, 16));
   const mark = useArtwork(logo ? thumbnail : undefined);
   const [artRef, ratio] = useArtRatio(natural ? thumbnail : undefined, shapeRatio[own]);
   const body = (
@@ -109,6 +113,7 @@ export function MediaTile({
       >
         <MediaArtwork
           thumbnail={thumbnail}
+          images={images}
           title={title}
           className={cn(
             "aspect-auto size-full bg-background",

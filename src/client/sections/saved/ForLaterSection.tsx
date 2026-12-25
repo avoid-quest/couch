@@ -180,6 +180,7 @@ export function ForLaterSection({
                   source={item.url}
                   related={{ collection: item.collection, creator: item.creator }}
                   thumbnail={item.thumbnail}
+                  images={item.images}
                   shape={shape}
                   own={savedShape(item)}
                   title={caption.title}

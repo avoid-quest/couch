@@ -114,6 +114,7 @@ export async function browseMixcloud(
   return withProviderItem("mixcloud", page.url, page.kind === "user" ? "channel" : "collection", {
     title,
     thumbnail: info.thumbnail,
+    images: info.images,
     description: info.description,
     subtitle: info.subtitle,
     parent: info.creator,

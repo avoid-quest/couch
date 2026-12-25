@@ -1,8 +1,11 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Folder } from "lucide-react";
+import { pickImage } from "@avoid.quest/sources";
 import { cn } from "@/lib/utils";
+import { coverSizes, coverWidth } from "@/cover";
 import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
+import type { CoverSizes } from "../../shared/media";
 
 /**
  * Contained artwork. Without any, the frame is a cover set in type: a deep tone of its own, hashed from the title (so
@@ -30,6 +33,7 @@ const hue = (title: string) => {
 
 export function MediaArtwork({
   thumbnail,
+  images,
   title,
   collection = false,
   bare = false,
@@ -37,6 +41,8 @@ export function MediaArtwork({
   className = "",
 }: {
   thumbnail?: string;
+  /** The same picture in its sizes: the one that fits its frame here is loaded, and `thumbnail` when that fails. */
+  images?: CoverSizes;
   title: string;
   collection?: boolean;
   bare?: boolean;
@@ -70,6 +76,27 @@ export function MediaArtwork({
   // tab, a revisit) is there at once.
   const [loadedSrc, setLoadedSrc] = useState(() => (shown.has(src) ? src : ""));
   const image = useRef<HTMLImageElement>(null);
+  const shownSrc = (viaCore?.src === src ? viaCore.url : undefined) ?? pictureRead(src) ?? src;
+  const throughCore = shownSrc !== src;
+  // A picture read through Core stays while it shows here.
+  useEffect(() => (throughCore ? holdPicture(src) : undefined), [src, throughCore]);
+  const failed = failure.src === src && failure.waiting;
+  // Its frame's size decides which one loads, and nothing does before it has one. A frame that grows asks again.
+  const sizes = failure.src !== src && !throughCore ? coverSizes(thumbnail, images) : undefined;
+  const [wide, setWide] = useState(0);
+  useLayoutEffect(() => {
+    const element = image.current;
+    if (!element || !sizes) return;
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      setWide((known) => Math.max(known, coverWidth(sizes, { width, height }, devicePixelRatio)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [sizes]);
+  const fitting = sizes && wide ? pickImage(sizes, { width: wide })?.url : undefined;
   useLayoutEffect(() => {
     // A decoded browser-cache hit must not fade from transparent on every route revisit.
     if (
@@ -81,12 +108,7 @@ export function MediaArtwork({
       shown.set(src, image.current.naturalWidth / image.current.naturalHeight);
       setLoadedSrc(src);
     }
-  }, [src, loadedSrc]);
-  const shownSrc = (viaCore?.src === src ? viaCore.url : undefined) ?? pictureRead(src) ?? src;
-  const throughCore = shownSrc !== src;
-  // A picture read through Core stays while it shows here.
-  useEffect(() => (throughCore ? holdPicture(src) : undefined), [src, throughCore]);
-  const failed = failure.src === src && failure.waiting;
+  }, [src, loadedSrc, fitting]);
   // A read for another picture, or one that failed too, is let go.
   useEffect(() => {
     if (viaCore && (viaCore.src !== src || failed)) setViaCore(undefined);
@@ -108,7 +130,9 @@ export function MediaArtwork({
         className,
       )}
       data-loaded={src === loadedSrc || shown.has(src) || undefined}
-      src={shownSrc}
+      // `src` stays the item's own address, which its light and its proportions go by.
+      srcSet={fitting ? `${fitting} 1x` : undefined}
+      src={sizes && !wide ? undefined : shownSrc}
       alt=""
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}

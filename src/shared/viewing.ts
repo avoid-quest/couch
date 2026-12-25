@@ -1,4 +1,4 @@
-import type { CollectionLink, MediaCollection } from "./media";
+import type { CollectionLink, MediaCollection, CoverSizes } from "./media";
 import type { VideoQuality } from "./providers";
 import type { PlaybackActor, PlaybackCollection } from "./protocol";
 
@@ -21,6 +21,7 @@ export type HistoryItem = ViewingProgress & {
   queueEntryId?: string;
   playable?: boolean;
   thumbnail?: string;
+  images?: CoverSizes;
   sourceLabel?: string;
   /** Public provider page for exact catalogue matching; never a resolved media URL. */ url?: string;
 };

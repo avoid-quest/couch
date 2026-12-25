@@ -828,7 +828,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       source: string,
       metadata: Pick<
         QueueEntry,
-        "thumbnail" | "subtitle" | "description" | "collection" | "creator"
+        "thumbnail" | "images" | "subtitle" | "description" | "collection" | "creator"
       >,
     ) {
       const row = db
@@ -879,8 +879,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
           const metadata =
             previous?.source === entry.source
               ? Object.fromEntries(
-                  (["subtitle", "description", "thumbnail", "creator"] as const).flatMap((key) =>
-                    previous[key] ? [[key, previous[key]]] : [],
+                  (["subtitle", "description", "thumbnail", "images", "creator"] as const).flatMap(
+                    (key) => (previous[key] ? [[key, previous[key]]] : []),
                   ),
                 )
               : {};

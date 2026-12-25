@@ -58,6 +58,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
+import type { CoverSizes } from "../../../shared/media";
 
 /** What a typed palette's rows answer to besides Enter: Shift+Enter queues, → opens a row's menu and ← closes it. */
 type RowKeys = {
@@ -689,18 +690,21 @@ function TitleRow({
   title,
   detail,
   thumbnail,
+  images,
   onSelect,
 }: {
   value: string;
   title: string;
   detail?: string;
   thumbnail?: string;
+  images?: CoverSizes;
   onSelect: () => void;
 }) {
   return (
     <CommandItem value={value} onSelect={onSelect}>
       <MediaArtwork
         thumbnail={thumbnail}
+        images={images}
         title={title}
         className="aspect-square size-10 shrink-0 rounded-sm object-cover"
       />
@@ -746,6 +750,7 @@ function useHeld() {
         url: item.url,
         source: sourceOf(item.url),
         thumbnail: item.thumbnail,
+        images: item.images,
         href: itemLocation("saved", item.id),
         key: `saved:${item.id}`,
       })),
@@ -756,6 +761,7 @@ function useHeld() {
         url: item.url,
         source: providerNames[item.provider],
         thumbnail: item.thumbnail,
+        images: item.images,
         href: collectionLocation(item),
         key: `kept:${item.id}`,
       })),
@@ -767,6 +773,7 @@ function useHeld() {
       url: item.url,
       source: item.sourceLabel ?? sourceOf(item.url),
       thumbnail: item.thumbnail,
+      images: item.images,
       href: itemLocation("history", item.mediaId),
       key: `played:${item.mediaId}`,
     })),
@@ -813,6 +820,7 @@ function Empty({
                 title={item.title}
                 detail={item.detail}
                 thumbnail={item.thumbnail}
+                images={item.images}
                 onSelect={() => onOpen(item.href)}
               />
             ))}
@@ -978,6 +986,7 @@ function Typed({
               title={item.title}
               detail={item.detail}
               thumbnail={item.thumbnail}
+              images={item.images}
               onSelect={() => onOpen(item.href)}
             />
           ))}
@@ -992,6 +1001,7 @@ function Typed({
               title={item.title}
               detail={item.detail}
               thumbnail={item.thumbnail}
+              images={item.images}
               onSelect={() => onOpen(item.href)}
             />
           ))}

@@ -97,6 +97,7 @@ import {
   usePastedList,
   type LinkVerb,
 } from "@/pasted-link";
+import { coverAt } from "@/cover";
 
 export type Props = {
   origin: string;
@@ -336,7 +337,7 @@ export function SearchPanel(props: Props) {
     >
       {!url && (
         <>
-          <SearchRoom thumbnail={litHit?.thumbnail} />
+          <SearchRoom thumbnail={coverAt(litHit?.thumbnail, litHit?.images, 16)} />
           <SearchTitle title={query} />
           {/* The row holds its height while sources answer, so nothing below moves as chips arrive. On a phone or touch
               screen it stays under the header while the shelves scroll, as the palette's does. */}
@@ -578,6 +579,7 @@ function TopResult({ hit }: { hit: SearchHit }) {
       >
         <MediaArtwork
           thumbnail={hit.thumbnail}
+          images={hit.images}
           title={hit.title}
           collection={!!hit.collection && hit.collection !== "Album"}
           className="aspect-auto size-full object-cover"
@@ -708,6 +710,7 @@ export function HitTile({
       title={hit.title}
       meta={metaLine(hitMeta(hit, showCollection), showSource && hit.source)}
       thumbnail={hit.thumbnail}
+      images={hit.images}
       source={hitSources(hit)}
       aria-label={`${primary.label} ${hit.title}`}
       disabled={primary.disabled}
@@ -802,6 +805,7 @@ export const HitList = memo(function HitList({
                 track ? undefined : (
                   <MediaArtwork
                     thumbnail={hit.thumbnail}
+                    images={hit.images}
                     title={hit.title}
                     collection={!!hit.collection}
                   />

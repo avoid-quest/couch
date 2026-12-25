@@ -107,6 +107,12 @@ function pageUrl(provider: ProviderId, url: string) {
   return url;
 }
 
+/** An item's cover: its largest address, and every size when there is more than one. */
+export const cover = ({ images }: Pick<SourceItem, "images">) => ({
+  thumbnail: images?.[0]?.url,
+  ...(images && images.length > 1 ? { images } : {}),
+});
+
 export function sourceItem(provider: ProviderId, value: SourceItem): ProviderItem {
   const url = pageUrl(provider, value.url);
   const title = label(value.title);
@@ -122,7 +128,7 @@ export function sourceItem(provider: ProviderId, value: SourceItem): ProviderIte
         : ["channel", "artist", "profile"].includes(value.kind)
           ? "channel"
           : "collection",
-    thumbnail: value.images?.[0]?.url,
+    ...cover(value),
     description: label(value.description, 2000),
     subtitle: label(value.subtitle, 300),
     live: value.live,
@@ -170,6 +176,7 @@ export function sourcePage(provider: ProviderId, value: SourceItem): ProviderPag
     item,
     title: item.title,
     thumbnail: item.thumbnail,
+    images: item.images,
     description: item.description,
     subtitle: item.subtitle,
     parent: item.collection,

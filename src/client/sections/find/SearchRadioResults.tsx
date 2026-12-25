@@ -157,6 +157,7 @@ function RadioResults(props: Props) {
         kind: "Radio",
         live: true,
         thumbnail: programme?.artworkUrl ?? station.logoUrl,
+        images: programme?.images,
         primary: props.browse
           ? {
               label: "Open",

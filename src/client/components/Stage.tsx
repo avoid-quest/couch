@@ -3,6 +3,8 @@ import type { ArtShape } from "@/art-shape";
 import { cn } from "@/lib/utils";
 import { MediaArtwork, useArtRatio } from "./MediaArtwork";
 import { roomStyle, useArtwork } from "./AmbientLight";
+import type { CoverSizes } from "../../shared/media";
+import { coverAt } from "@/cover";
 
 // While a page with a stage is at its top, the header lies over the stage's picture; once the page scrolls, the
 // copy would pass under it, so it is black again.
@@ -36,6 +38,7 @@ const vector = (src: string | undefined) => /\.svg(\?|#|$)/i.test(src ?? "");
  */
 export function Stage({
   thumbnail,
+  images,
   shape,
   fit,
   title,
@@ -47,6 +50,7 @@ export function Stage({
   ...props
 }: {
   thumbnail?: string;
+  images?: CoverSizes;
   shape: ArtShape;
   /** Logos keep their margins: they stand whole, never bleed. */
   fit?: "contain";
@@ -58,7 +62,7 @@ export function Stage({
   onPicture?: () => void;
   children: ReactNode;
 } & Omit<ComponentProps<"section">, "title" | "children">) {
-  const art = useArtwork(thumbnail);
+  const art = useArtwork(coverAt(thumbnail, images, 16));
   const [picture, naturalRatio] = useArtRatio(thumbnail, shapeRatio[shape]);
   const ratio = shape === "round" ? 1 : naturalRatio;
   const root = useRef<HTMLElement>(null);
@@ -104,6 +108,7 @@ export function Stage({
             bare
             priority
             thumbnail={thumbnail}
+            images={images}
             title={title}
             className="stage-object"
           />

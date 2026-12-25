@@ -265,6 +265,7 @@ function QueueDetails({ id }: { id: string }) {
         collection={item.collection}
         radio={radio}
         thumbnail={item.thumbnail}
+        images={item.images}
         shape={radio ? "square" : tileShape(sourceLabel(item.source), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), sourceLabel(item.source)].filter(Boolean).join(" · ")}
@@ -365,6 +366,7 @@ function HistoryDetails({ item, refresh }: { item: HistoryItem; refresh: () => v
         title={item.title}
         collection={item.collection}
         thumbnail={item.thumbnail}
+        images={item.images}
         shape={tileShape(item.sourceLabel, !!item.collection)}
         duration={item.duration}
         position={item.position}
@@ -485,6 +487,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         title={item.title}
         collection={item.collection}
         thumbnail={item.thumbnail}
+        images={item.images}
         shape={tileShape(savedSourceLabel(item), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), savedSourceLabel(item)].filter(Boolean).join(" · ")}
@@ -566,6 +569,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
           programme?.title ? searchLocation({ query: programme.title, source: "All" }) : undefined
         }
         thumbnail={programme?.artworkUrl ?? item.logoUrl}
+        images={programme?.images}
         shape="square"
         fit={programme?.artworkUrl ? undefined : "contain"}
         meta={

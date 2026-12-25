@@ -5,7 +5,12 @@ import { openStore } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
 
 const mediaId = `media:${"a".repeat(64)}`;
-async function history(source: string, kind?: QueueEntry["kind"], endless = false) {
+async function history(
+  source: string,
+  kind?: QueueEntry["kind"],
+  endless = false,
+  images?: QueueEntry["images"],
+) {
   const store = openStore(":memory:");
   store.saveProgress(
     "household",
@@ -24,6 +29,7 @@ async function history(source: string, kind?: QueueEntry["kind"], endless = fals
       kind,
       endless,
       thumbnail: "https://art.example/poster.png",
+      images,
     },
   );
   const catalog = createCatalog({
@@ -50,6 +56,15 @@ async function history(source: string, kind?: QueueEntry["kind"], endless = fals
     store.close();
   }
 }
+
+test("history gives a cover in the sizes it was played with", async () => {
+  const images = [600, 200].map((width) => ({ url: `https://art.example/${width}.png`, width }));
+  const url = "web:https://www.raiplay.it/video/2026/09/episode.html";
+  assert.deepEqual((await history(url, undefined, false, images)).images, images);
+  const before = await history(url);
+  assert.equal(before.thumbnail, "https://art.example/poster.png");
+  assert.equal(before.images, undefined);
+});
 
 for (const url of [
   "https://streamingcommunityz.rip/it/watch/42?e=10",

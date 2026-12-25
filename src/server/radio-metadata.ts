@@ -34,6 +34,7 @@ function programme(
     sampledAt: status.sampledAt,
     expiresAt: status.expiresAt,
     ...(artworkUrl ? { artworkUrl } : {}),
+    ...(status.images && status.images.length > 1 ? { images: status.images } : {}),
     ...(programmeUrl ? { programmeUrl } : {}),
     ...(description ? { description } : {}),
   };
@@ -53,6 +54,7 @@ const schedule = (status: LiveStatus, now: number): RadioScheduleEntry[] =>
           end,
           ...(description ? { description } : {}),
           ...(artworkUrl ? { artworkUrl } : {}),
+          ...(images && images.length > 1 ? { images } : {}),
           ...(categories?.length ? { categories: [...categories] } : {}),
         },
       ];

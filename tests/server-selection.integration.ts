@@ -485,6 +485,7 @@ test(
       for (const viewer of [f.phone, f.host]) {
         assert.equal("title" in summary(viewer.state)!, false);
         assert.equal("thumbnail" in summary(viewer.state)!, false);
+        assert.doesNotMatch(JSON.stringify(summary(viewer.state)), /film\.jpg/);
         assert.equal("mediaId" in summary(viewer.state)!, false);
         assert.equal(summary(viewer.state)?.private, true);
       }

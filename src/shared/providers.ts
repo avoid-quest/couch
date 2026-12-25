@@ -1,6 +1,6 @@
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
-import type { CollectionLink, MediaCollection, MediaShape } from "./media";
+import type { CollectionLink, MediaCollection, MediaShape, CoverSizes } from "./media";
 import { isStreamingCommunityHost } from "./streamingcommunity";
 import { isAnimeSaturnHost, animeSaturnPageUrl } from "./animesaturn";
 import { isAnimeUnityHost, animeUnityPageUrl } from "./animeunity";
@@ -35,6 +35,7 @@ export type ProviderItem = {
   title: string;
   url: string;
   thumbnail?: string;
+  images?: CoverSizes;
   description?: string;
   subtitle?: string;
   creator?: CollectionLink;
@@ -56,6 +57,7 @@ export type ProviderPage = {
   lastCursor?: string;
   title?: string;
   thumbnail?: string;
+  images?: CoverSizes;
   description?: string;
   subtitle?: string;
   parent?: CollectionLink;

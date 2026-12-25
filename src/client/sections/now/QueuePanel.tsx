@@ -573,7 +573,7 @@ function QueueRow({
           fills ? "[&_img]:object-cover" : "[&_img]:object-contain",
         )}
       >
-        <MediaArtwork thumbnail={entry.thumbnail} title={entry.title} />
+        <MediaArtwork thumbnail={entry.thumbnail} images={entry.images} title={entry.title} />
         {onPlay && (
           <span className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100">
             <Play className="size-5 fill-current" />

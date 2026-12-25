@@ -44,6 +44,7 @@ export function withProviderItem(
       url,
       title: (page.title || provider).slice(0, 200),
       thumbnail: page.thumbnail,
+      images: page.images,
       description: page.description,
       subtitle: page.subtitle,
       ...(page.parent ? { collection: page.parent } : {}),

@@ -9,7 +9,7 @@ import {
 } from "../../shared/providers";
 import { runtime } from "../runtime";
 import {
-  bcbitsImage,
+  bandcampCover,
   invalidCatalogMessage,
   mapAlbumTracks,
   target,
@@ -87,7 +87,7 @@ function fanRelease(entry: SourceItem): Release | null {
   const expected = entry.kind === "album" ? "album" : entry.kind === "track" ? "track" : undefined;
   if (!title || !expected || source.kind !== expected) return null;
   const band = label(entry.creator?.name) ?? label(entry.subtitle);
-  const image = bcbitsImage(entry.images?.[0]?.url);
+  const image = bandcampCover(entry);
   const streamed = entry.type === "collection" ? entry.count : undefined;
   return {
     item: {
@@ -97,7 +97,7 @@ function fanRelease(entry: SourceItem): Release | null {
       title,
       url: source.url,
       ...(band ? { subtitle: band, creator: { title: band, url: `https://${source.host}/` } } : {}),
-      ...(image ? { thumbnail: image } : {}),
+      ...image,
     },
     tracks:
       source.kind === "album" && typeof streamed === "number" && Number.isSafeInteger(streamed)
@@ -185,9 +185,15 @@ async function readAlbum(
       first,
     );
     if (info.type !== "collection") return;
-    const image = album.thumbnail ?? bcbitsImage(info.images?.[0]?.url);
+    const { thumbnail, images } = album.thumbnail ? album : bandcampCover(info);
     const albumArtist = album.subtitle ?? label(info.creator?.name) ?? label(info.subtitle);
-    const tracks = mapAlbumTracks(source, info.items, album.title, image, albumArtist);
+    const tracks = mapAlbumTracks(
+      source,
+      info.items,
+      album.title,
+      { thumbnail, images },
+      albumArtist,
+    );
     if (!tracks.length) return;
     return [album.url, tracks];
   } catch (error) {

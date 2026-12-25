@@ -125,6 +125,7 @@ import { audioInput, createSourcePreparation, prepareSource } from "./source-pre
 import { SongRecognitionError } from "./song-recognition";
 import { lookupPublic, PublicNetworkError } from "./public-network";
 import { positionAt } from "@avoid.quest/media/sync";
+import { pickImage } from "@avoid.quest/sources";
 import {
   playbackActionAllowed,
   playbackControls,
@@ -3197,7 +3198,8 @@ export async function createHub(options: HubOptions) {
             source?.intent === "live"
               ? liveTitle(source)
               : ((current ?? state.queue[cursor + 1])?.title ?? null),
-          thumbnail: current?.thumbnail,
+          // Shown 40 points high, beside its name.
+          thumbnail: pickImage(current?.images, { width: 200 })?.url ?? current?.thumbnail,
           ...(mediaId ? { mediaId } : {}),
           running: isRunning(playback) || undefined,
           status: state.player.status,
@@ -4136,6 +4138,7 @@ export async function createHub(options: HubOptions) {
             ...(entry.subtitle ? { subtitle: entry.subtitle } : {}),
             ...(entry.description ? { description: entry.description } : {}),
             ...(entry.thumbnail ? { thumbnail: entry.thumbnail } : {}),
+            ...(entry.images ? { images: entry.images } : {}),
             ...(entry.collection ? { collection: entry.collection } : {}),
           };
           try {

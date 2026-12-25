@@ -9,7 +9,7 @@ import {
 import { collectionLocation } from "@/detail-navigation";
 import { providerCollectionCursor } from "@/collection-pagination";
 import type { Action } from "../../../shared/protocol";
-import type { CollectionLink, MediaCollection } from "../../../shared/media";
+import type { CollectionLink, MediaCollection, CoverSizes } from "../../../shared/media";
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
 import {
   linkTarget,
@@ -81,6 +81,7 @@ export type SearchHit = {
   /** What an openable hit is, shown instead of a length. */
   collection?: "Channel" | "List" | "Album" | "Series" | "Season" | "Programme";
   thumbnail?: string;
+  images?: CoverSizes;
   video?: boolean;
   /** The recording's pages on other sources, and the sources whose copies search folded into this hit. */
   copies?: string[];
@@ -96,6 +97,7 @@ export type SearchCollection = {
   title: string;
   source: string;
   thumbnail?: string;
+  images?: CoverSizes;
   description?: string;
   subtitle?: string;
   single?: boolean;
@@ -507,6 +509,7 @@ function OnlineResults(props: Props) {
         live: item.live,
         collection: collectionLabel(item),
         thumbnail: item.thumbnail,
+        images: item.images,
         ...(item.copies ? { copies: item.copies } : {}),
         primary: {
           label: "Open",
@@ -577,6 +580,7 @@ function OnlineResults(props: Props) {
       ...canonical,
       collection: props.context ?? canonical.collection,
       thumbnail: canonical.thumbnail ?? known.find((item) => item.thumbnail)?.thumbnail,
+      images: canonical.images ?? known.find((item) => item.thumbnail)?.images,
       description: canonical.description ?? known.find((item) => item.description)?.description,
       subtitle: canonical.subtitle ?? known.find((item) => item.subtitle)?.subtitle,
     };
@@ -732,6 +736,7 @@ function OnlineResults(props: Props) {
               url: selected?.url ?? props.url,
               title: page?.title || selected?.title || providerNames[provider],
               thumbnail: page?.thumbnail ?? selected?.thumbnail,
+              images: page?.images ?? selected?.images,
               description: page?.description ?? selected?.description ?? progress?.description,
               subtitle: page?.subtitle ?? selected?.subtitle,
               source: providerNames[provider],

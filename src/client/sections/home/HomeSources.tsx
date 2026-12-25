@@ -130,6 +130,7 @@ export function SavedSourceShelf({
             title={item.title}
             meta={metaLine(item.subtitle)}
             thumbnail={item.thumbnail}
+            images={item.images}
             source={item.url}
             aria-label={`Open ${item.title}`}
             menu={[...homeVerb(item), ...browserActions(item.url)]}

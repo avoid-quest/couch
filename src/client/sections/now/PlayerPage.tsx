@@ -72,6 +72,7 @@ import { canIdentify } from "../../../shared/identified-song";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
+import { coverAt } from "@/cover";
 
 const feedback =
   "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
@@ -460,7 +461,9 @@ export function PlayerPage({
   });
   // Beside the artwork the room takes its colours, and the artwork stands at its own shape (docs/design.md, Room).
   const roomArt = currentProgramme?.artworkUrl || current?.thumbnail;
-  const roomLight = useArtworkLight(artworkStage ? roomArt : undefined);
+  const roomLight = useArtworkLight(
+    artworkStage ? coverAt(roomArt, currentProgramme?.images ?? current?.images, 16) : undefined,
+  );
   const [artFrame, artRatio] = useArtRatio(roomArt, 1);
   const radio = isRadio(current);
   const osd = !!current && !artworkStage;
@@ -611,9 +614,19 @@ export function PlayerPage({
     </Button>
   );
   const artwork = currentProgramme?.artworkUrl ? (
-    <MediaArtwork priority thumbnail={currentProgramme.artworkUrl} title={currentProgramme.title} />
+    <MediaArtwork
+      priority
+      thumbnail={currentProgramme.artworkUrl}
+      images={currentProgramme.images}
+      title={currentProgramme.title}
+    />
   ) : current?.thumbnail ? (
-    <MediaArtwork priority thumbnail={current.thumbnail} title={current.title} />
+    <MediaArtwork
+      priority
+      thumbnail={current.thumbnail}
+      images={current.images}
+      title={current.title}
+    />
   ) : undefined;
   const setPanel = (value: Panel | null) => {
     if (!value) setPanelState(null);
@@ -1318,7 +1331,7 @@ function NextUp({
         aria-hidden="true"
         className="aspect-video w-28 shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover [&>*]:size-full"
       >
-        <MediaArtwork thumbnail={next.thumbnail} title={next.title} />
+        <MediaArtwork thumbnail={next.thumbnail} images={next.images} title={next.title} />
       </span>
       <span className="grid min-w-0 gap-0.5">
         <span className="text-sm text-muted-foreground">Next</span>
