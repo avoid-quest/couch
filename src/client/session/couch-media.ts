@@ -99,6 +99,23 @@ export class CouchMedia extends RemoteMediaAdapter {
     this.update(remoteSource(source), coreActions(source, run));
   }
 
+  /**
+   * The time in the steps a screen can show: a pixel of the timeline, at most a quarter second for the clock beside it.
+   * Video.js reads this on every frame and renders its slider whenever it changed, 60 times a second for as long as
+   * something plays.
+   */
+  override get currentTime() {
+    const time = super.currentTime;
+    if (this.paused || this.seeking) return time;
+    const pixels = globalThis.innerWidth * globalThis.devicePixelRatio;
+    const steps = Math.max(4, Math.ceil(pixels / this.duration) || 0);
+    return Math.floor(time * steps) / steps;
+  }
+
+  override set currentTime(time: number) {
+    super.currentTime = time;
+  }
+
   // Replay or Try again needs only the entry, even before Core names a Playback.
   override async play() {
     const { playbackId, entryId, failed, status } = this.#source;
