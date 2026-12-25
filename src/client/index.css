@@ -181,7 +181,7 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* What hover, a press or leaving focus changes on a control eases over 150 ms, as the shadcn primitives' own
+  /* What hover, a press or leaving focus changes on a control eases over 150 ms, as the shared components' own
      transition-* utilities do (those win, being utilities). Muted text and a tile's caption ease with it. */
   :is(a, button, [role="tab"], [role="option"], [role^="menuitem"], .text-muted-foreground) {
     @apply motion-safe:transition-colors;
@@ -676,16 +676,11 @@ html.electron,
   scroll-padding-bottom: 1rem;
 }
 /* The scroll area keeps native scrolling, with an overlaid thumb below the header instead of a
-   classic scrollbar's reserved gutter. Its content wrapper must retain the page's flex layout. */
-.electron .app-page > div {
-  display: flex !important;
-  flex-direction: column;
-  min-height: 100%;
-}
-/* Keep the track in viewport pixels: it measures drag events with clientY. */
+   classic scrollbar's reserved gutter. The track stays in viewport pixels: it measures drag events with clientY. */
 .electron .app-page-scroll > [data-slot="scroll-area-scrollbar"] {
   zoom: calc(1 / var(--interface-scale));
   top: calc(var(--top-bar, 0px) * var(--interface-scale)) !important;
+  height: auto;
   width: 10px;
   padding: 0 2px;
   app-region: no-drag;
