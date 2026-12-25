@@ -194,7 +194,7 @@ test("a chain with a Gate or a Vocoder still plays, though FX doesn't offer them
   expect(parseFxSettings(settings)).toEqual(settings);
 });
 
-test("turning a knob of a band that openDAW starts off switches it on, and Core takes that", () => {
+test("turning the gain of a band that openDAW starts off switches it on, and Core takes that", () => {
   const eq = effect("Revamp", "eq");
   const knob = (of: Parameters<typeof knobsOf>[0], name: string) => {
     const found = knobsOf(of).find(({ key }) => key === name);
@@ -207,6 +207,13 @@ test("turning a knob of a band that openDAW starts off switches it on, and Core 
   expect(turned).toEqual({ ...eq, "midBell.gain": 3, "midBell.enabled": true });
   expect(isBandOff(turned, gain)).toBe(false);
   expect(parseFxSettings({ enabled: true, effects: [turned] })?.effects).toEqual([turned]);
+  // Its frequency and width move alone: it would come in at the +6 dB that it starts with.
+  for (const name of ["midBell.frequency", "midBell.q", "lowPass.q"])
+    expect(turnKnob(eq, knob("Revamp", name), 2)).toEqual({ ...eq, [name]: 2 });
+  expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual({ ...turned, "midBell.q": 2 });
+  // A pass filter has no gain, and nothing else on the panel could switch it on.
+  const cut = turnKnob(eq, knob("Revamp", "lowPass.frequency"), 900);
+  expect(cut).toEqual({ ...eq, "lowPass.frequency": 900, "lowPass.enabled": true });
   // A knob without a band moves alone, and one of whole numbers stays whole.
   expect(isBandOff(eq, knob("Revamp", "dryWet"))).toBe(false);
   expect(turnKnob(eq, knob("Revamp", "dryWet"), 0.4)).toEqual({ ...eq, dryWet: 0.4 });

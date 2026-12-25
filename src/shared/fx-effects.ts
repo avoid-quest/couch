@@ -41,13 +41,20 @@ export const isBandOff = (effect: EffectConfig, knob: NumberParameter) => {
   return key !== undefined && Reflect.get(effect, key) === false;
 };
 
-/** `effect` with a knob turned. The panel has no switches for bands, so turning one's knob switches it on. */
+/** The knob that is heard first: a band's gain, or the frequency of a pass filter, which has none. */
+const isBandLevel = (effect: EffectConfig, { key, part }: NumberParameter) =>
+  key === `${part}.${Object.hasOwn(effect, `${part}.gain`) ? "gain" : "frequency"}`;
+
+/**
+ * `effect` with a knob turned. The panel has no switches for bands: a band's gain switches it on. Its frequency and
+ * width don't, or it would come in at the +6 dB that openDAW starts it with.
+ */
 export const turnKnob = (
   effect: EffectConfig,
   knob: NumberParameter,
   value: number,
 ): EffectConfig => {
-  const key = bandSwitch(effect, knob);
+  const key = isBandLevel(effect, knob) ? bandSwitch(effect, knob) : undefined;
   return {
     ...effect,
     // Bits, for one, are whole.
