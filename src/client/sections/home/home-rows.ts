@@ -1,6 +1,9 @@
 import { useCallback, useState } from "react";
 import type { MenuAction } from "@/components/RowMenu";
+import { metaLine } from "@/media-caption";
 import { undoable } from "@/toasts";
+import type { CollectionLink } from "../../../shared/media";
+import { isPartOf } from "./newest-list";
 import { readSectionRows, saveSectionRows, useSectionRows, type SectionRow } from "../section-rows";
 
 // Home's sections, in the order a fresh device shows them: yours first (what you were watching, saved for later and
@@ -65,15 +68,18 @@ export const addToHome = (id: HomePageId, name: string) =>
 export const removeFromHome = (id: string, name: string) =>
   changeSection(id, `Removed ${name} from Home.`, (others) => others);
 
-/** A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. */
+/**
+ * A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. A part of the page
+ * `within` is named with it ("Blob, Puntate"): on Home, "Season 2" alone says nothing.
+ */
 export function useHomeVerb() {
   const { rows } = useHomeRows();
   return useCallback(
-    ({ url: id, title }: { url: string; title: string }): MenuAction[] => {
+    ({ url: id, title }: CollectionLink, within?: CollectionLink): MenuAction[] => {
       // A part of a page (RaiPlay's "In Diretta") is that page's; Save doesn't offer it either.
       if (!isHomePage(id) || id.includes("#")) return [];
       const row = rows.find((other) => other.id === id);
-      const name = row?.name ?? title;
+      const name = row?.name ?? (isPartOf(id, within) ? metaLine(within?.title, title) : title);
       return [
         row?.shown
           ? { label: "Remove from Home", run: () => removeFromHome(id, name) }

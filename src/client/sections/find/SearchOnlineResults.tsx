@@ -549,7 +549,7 @@ function OnlineResults(props: Props) {
                     ]
                   : []),
                 ...(pageSection(item) && !saved ? [] : [saveAction]),
-                ...homeVerb(item),
+                ...homeVerb(item, page?.item),
               ]),
           ...browserActions(item.url),
           { label: "Hide", disabled: !props.connected, run: () => void hide(item) },
