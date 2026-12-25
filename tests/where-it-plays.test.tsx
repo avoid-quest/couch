@@ -19,6 +19,7 @@ mock.module("../src/client/components/ui/sheet", () => ({
 mock.module("../src/client/session/renderer", () => ({
   cantCompressHere: () => false,
   cantRunFxHere: () => false,
+  onPlayerChange: () => () => {},
 }));
 const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
 const { SessionGateContext } = await import("../src/client/session/gate-context");

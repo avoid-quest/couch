@@ -38,7 +38,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterInput } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
-import { cantCompressHere, cantRunFxHere } from "@/session/renderer";
+import { cantCompressHere, cantRunFxHere, onPlayerChange } from "@/session/renderer";
 import { LiveParticipation, PlaybackVolume, toolPanel } from "@/components/PlaybackTransport";
 import { livePlayback } from "@/session/playback-controls";
 import { cn } from "@/lib/utils";
@@ -110,6 +110,12 @@ function Panel({
   const button = useRef<HTMLButtonElement>(null);
   const tv = isTvPresentation();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  // Known only once the player has tried.
+  const cantCompress = useSyncExternalStore(
+    onPlayerChange,
+    () => !!state.player.playbackId && cantCompressHere(state.player.playbackId),
+    () => false,
+  );
   // Radix's controlled open state: a changed defaultOpen would not open a mounted panel. The session remembers the
   // closed request, so the now-playing bar and Now Playing each open it at most once. Core's request opens every
   // window viewing the playback; this window's own request opens only here.
@@ -164,6 +170,7 @@ function Panel({
       connected={connected}
       run={run}
       tv={tv}
+      cantCompress={cantCompress}
       order={view?.order}
       filter={filter}
       query={query}
@@ -239,6 +246,7 @@ function Panel({
 
 type MixerProps = Props & {
   tv?: boolean;
+  cantCompress?: boolean;
   order?: Order;
   filter?: Filter | null;
   query?: string;
@@ -257,6 +265,7 @@ function Mixer({
   connected,
   run,
   tv = false,
+  cantCompress = false,
   order,
   filter = null,
   query = "",
@@ -377,7 +386,7 @@ function Mixer({
                   ? "This playback is private."
                   : state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId
                     ? "Unavailable for live sharing."
-                    : cantCompressHere(state.player.playbackId)
+                    : cantCompress
                       ? "This browser can't compress this stream."
                       : undefined
             }
@@ -400,8 +409,7 @@ function Mixer({
                       : (state.playbacks?.find((playback) => playback.id === state.playback)
                             ?.delivery ?? "direct") !== "direct"
                         ? "FX plays only where a device plays this item by itself."
-                        : cantCompressHere(state.player.playbackId) ||
-                            cantRunFxHere(state.player.playbackId)
+                        : cantCompress || cantRunFxHere(state.player.playbackId)
                           ? "This browser can't run FX on this stream."
                           : undefined
               }
