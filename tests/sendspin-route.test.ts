@@ -209,6 +209,37 @@ test("Live listeners play with Couch's player and relaxed sound with the SDK's",
   expect(players.at(-1)!.options.minBufferMs).toBe(0);
 });
 
+test("a Firefox that can freeze over it is never asked how late its sound is", async () => {
+  let asked = 0;
+  const load = async (system: string, version: number) => {
+    class Asked {
+      get outputLatency() {
+        asked++;
+        return 0.03;
+      }
+      getOutputTimestamp() {
+        asked++;
+      }
+    }
+    Object.assign(globalThis, { AudioContext: Asked });
+    agent = `Mozilla/5.0 (${system}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
+    // The page's module runs once, so each browser loads its own.
+    await import(`${import.meta.dir}/../src/client/session/sendspin?${encodeURIComponent(agent)}`);
+    const context = new AudioContext();
+    context.getOutputTimestamp?.();
+    return context.outputLatency;
+  };
+  try {
+    for (const system of ["X11; Linux x86_64", "Macintosh; Intel Mac OS X 10.15"])
+      expect(await load(system, 163)).toBe(0.04);
+    expect(asked).toBe(0);
+    expect(await load("X11; Linux x86_64", 164)).toBe(0.03);
+    expect(await load("Windows NT 10.0; Win64; x64", 163)).toBe(0.03);
+  } finally {
+    Reflect.deleteProperty(globalThis, "AudioContext");
+  }
+});
+
 test("a Device name longer than Sendspin allows is cut between characters", async () => {
   listen(true, false, credentials, `a${"🎵".repeat(29)}`);
   await settle();

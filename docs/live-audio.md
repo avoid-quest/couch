@@ -79,6 +79,9 @@ wrong clock still shows the right time.
   `getOutputTimestamp()` gives the frame being heard and when (the median of the
   last second's readings, 20 ms apart); Firefox and Safari give the frame being
   rendered, so their reported `baseLatency` and `outputLatency` stand in.
+  Firefox before 164 on Linux and Mac can freeze when asked
+  ([bug 2087988](https://bugzilla.mozilla.org/show_bug.cgi?id=2087988)), so there
+  Couch counts on the SDK's 40 ms, for relaxed sound too.
   The need below comes from the same reading, so placement and declaration agree.
 - The worklet plays samples one after another from a short queue. The first
   chunk, and the first after the queue ran dry, starts exactly at its frame;
