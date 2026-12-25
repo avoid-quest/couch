@@ -6,12 +6,6 @@ import { liveAudioSettingsQuery } from "@/api/settings";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -31,6 +25,12 @@ import {
   type NativeInputBufferPreference,
 } from "../../../shared/audio-settings";
 import { viewerLine, type Viewer } from "./share";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@avoid.quest/ui";
 
 export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const { run, connected } = useSessionGate();
@@ -54,29 +54,24 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
             </span>
           </div>
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={!connected || pending === viewer.device.id}
-                aria-label={`Options for ${viewer.device.name}`}
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </Button>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" />}
+              disabled={!connected || pending === viewer.device.id}
+              aria-label={`Options for ${viewer.device.name}`}
+            >
+              <MoreHorizontal aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               data-tv-local-only
               align="end"
-              onCloseAutoFocus={(event) => {
-                if (removing.current) {
-                  event.preventDefault();
-                  list.current?.focus();
-                  removing.current = false;
-                }
+              finalFocus={() => {
+                const gone = removing.current;
+                removing.current = false;
+                return gone ? list.current : true;
               }}
             >
               <DropdownMenuItem
-                onSelect={() => {
+                onClick={() => {
                   removing.current = true;
                   setPending(viewer.device.id);
                   void run({

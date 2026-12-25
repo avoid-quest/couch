@@ -3,17 +3,12 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsSection } from "@/components/SettingsRow";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { SectionRow, useSectionRows } from "../section-rows";
+import { Dialog, DialogContent, DialogTitle } from "@avoid.quest/ui";
+import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /**
  * Home's device-owned visibility and order controls: each section's Switch beside its name, its moves at the row's end,
@@ -125,44 +120,35 @@ function RenameSection({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(name);
-  // The row's "…", which holds the focus as its menu closes, gets it back.
-  const [opener] = useState(() => document.activeElement);
   const next = draft.trim();
   function submit(event: FormEvent) {
     event.preventDefault();
     onRename(next);
   }
   return (
-    <DialogContent
-      aria-describedby={undefined}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        if (opener instanceof HTMLElement) opener.focus();
-      }}
-    >
-      <DialogHeader>
+    <DialogContent size="lg">
+      <LayerHeader>
         <DialogTitle className="wrap-anywhere">Rename {name}</DialogTitle>
-      </DialogHeader>
+      </LayerHeader>
       <form className="grid gap-4" onSubmit={submit}>
         <Field>
           <FieldLabel htmlFor="section-name">Name</FieldLabel>
           <Input
             id="section-name"
-            autoFocus
             autoComplete="off"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             required
           />
         </Field>
-        <DialogFooter>
+        <LayerActions>
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="submit" disabled={!next || next === name}>
             Save
           </Button>
-        </DialogFooter>
+        </LayerActions>
       </form>
     </DialogContent>
   );

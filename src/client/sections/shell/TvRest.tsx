@@ -118,7 +118,7 @@ export function TvRest({ playing }: { playing: boolean }) {
     };
   }, [resting]);
   if (!resting) return null;
-  // Over everything left open: Radix's panels portal to the body, and sonner's toasts sit at z-index 999999999.
+  // Over everything left open: panels portal to the body, and sonner's toasts sit at z-index 999999999.
   return createPortal(
     <section
       ref={screen}

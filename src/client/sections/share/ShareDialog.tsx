@@ -11,7 +11,6 @@ import { Check } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -19,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -51,6 +49,14 @@ import {
   type LiveVideoQuality,
 } from "../../../shared/live-input";
 import { LiveMetadataFields } from "./LiveMetadata";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+} from "@avoid.quest/ui";
 
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same).
 const chip =
@@ -98,25 +104,14 @@ export function ShareDialog({
   openerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
-  const restoreFocus = (event: Event) => {
-    if (openerRef.current?.isConnected) {
-      event.preventDefault();
-      openerRef.current.focus();
-    }
-  };
   const title = "Share this device";
   // Its choices reset each time it opens, and capture is asked for only from the device in hand.
   const body = open && <ShareForm onDone={() => onOpenChange(false)} />;
   if (desktop && !tv)
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          data-tv-local-only
-          aria-describedby={undefined}
-          onCloseAutoFocus={restoreFocus}
-          className="gap-0 sm:max-w-2xl"
-        >
-          <DialogTitle className="mb-5 font-display text-heading">{title}</DialogTitle>
+        <DialogContent data-tv-local-only size="2xl" className="gap-0" finalFocus={openerRef}>
+          <DialogTitle className="mb-5 text-(length:--text-heading)">{title}</DialogTitle>
           {body}
         </DialogContent>
       </Dialog>
@@ -126,12 +121,11 @@ export function ShareDialog({
       <SheetContent
         data-tv-local-only
         side="bottom"
-        aria-describedby={undefined}
-        onCloseAutoFocus={restoreFocus}
-        className="max-h-[90dvh] items-center overflow-y-auto px-(--gutter) pt-6 pb-8"
+        finalFocus={openerRef}
+        className="items-center bg-background px-(--gutter) pt-6 pb-8"
       >
         <div className="grid w-full max-w-2xl">
-          <SheetTitle className="mb-5 font-display text-heading">{title}</SheetTitle>
+          <SheetTitle className="mb-5 text-(length:--text-heading)">{title}</SheetTitle>
           {body}
         </div>
       </SheetContent>

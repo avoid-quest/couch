@@ -2,19 +2,19 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { Button } from "@/components/ui/button";
+import { deviceId, playsOn } from "@/session/device-id";
+import { useSessionGate } from "@/session/session-context";
+import type { PlaybackSummary } from "../../../shared/protocol";
+import { isDesktop, subscribeDesktop } from "./Outputs";
+import { useShell } from "./shell-context";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@avoid.quest/ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { deviceId, playsOn } from "@/session/device-id";
-import { useSessionGate } from "@/session/session-context";
-import type { PlaybackSummary } from "../../../shared/protocol";
-import { isDesktop, subscribeDesktop } from "./Outputs";
-import { useShell } from "./shell-context";
+} from "@avoid.quest/ui";
 
 type Destination = NonNullable<ReturnType<typeof playsOn>>;
 
@@ -67,14 +67,14 @@ function PlaybackPicker({
   if (desktop && !tvPresentation)
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-80">
+        <DropdownMenuTrigger render={trigger} />
+        <DropdownMenuContent className="w-80">
           <DropdownMenuRadioGroup value={state?.playback ?? ""} onValueChange={selectPlayback}>
             {playbacks.map((playback) => (
               <DropdownMenuRadioItem
                 key={playback.id}
                 value={playback.id}
-                textValue={playback.title ?? ""}
+                label={playback.title ?? ""}
               >
                 {content(playback)}
               </DropdownMenuRadioItem>
@@ -85,25 +85,24 @@ function PlaybackPicker({
     );
   return (
     <Sheet>
-      <SheetTrigger asChild>{trigger}</SheetTrigger>
-      <SheetContent
-        side="bottom"
-        aria-describedby={undefined}
-        className="max-h-[85dvh] overflow-y-auto px-(--gutter) py-4"
-      >
+      <SheetTrigger render={trigger} />
+      <SheetContent side="bottom" className="bg-background px-(--gutter) py-4">
         <div className="mx-auto grid w-full max-w-3xl gap-1">
           <SheetTitle className="mb-2 pr-11">Choose what you control</SheetTitle>
           {playbacks.map((playback) => (
-            <SheetClose asChild key={playback.id}>
-              <Button
-                variant="ghost"
-                aria-pressed={playback.id === state?.playback}
-                className="h-auto justify-start gap-3 rounded-md px-2 py-2 text-left whitespace-normal"
-                onClick={() => void selectPlayback(playback.id)}
-              >
-                {content(playback)}
-                {playback.id === state?.playback && <Check aria-hidden="true" />}
-              </Button>
+            <SheetClose
+              key={playback.id}
+              render={
+                <Button
+                  variant="ghost"
+                  className="h-auto justify-start gap-3 rounded-md px-2 py-2 text-left whitespace-normal"
+                />
+              }
+              aria-pressed={playback.id === state?.playback}
+              onClick={() => void selectPlayback(playback.id)}
+            >
+              {content(playback)}
+              {playback.id === state?.playback && <Check aria-hidden="true" />}
             </SheetClose>
           ))}
         </div>
