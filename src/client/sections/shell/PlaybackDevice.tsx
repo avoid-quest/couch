@@ -10,16 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { useMutation, useMutationState } from "@tanstack/react-query";
 import { SetupQr } from "@/components/SetupQr";
@@ -43,6 +33,7 @@ import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import { StatusLine } from "./StatusLine";
 import { useNavigation } from "@/navigation";
+import { Confirm } from "@/components/Confirm";
 
 export type Choice = AppMode;
 type Device = Choice & {
@@ -346,10 +337,7 @@ function DeviceForm() {
         error={device.error}
         onClose={() => setForgetting(null)}
         onForget={() => !!forgetting && device.forget(forgetting)}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          document.querySelector<HTMLButtonElement>("[data-host-here]")?.focus();
-        }}
+        finalFocus={() => document.querySelector<HTMLElement>("[data-host-here]")}
       />
       {device.error && !device.error.startsWith("confirmation-required:") && (
         <Alert variant="destructive">
@@ -408,9 +396,6 @@ export function AppCouchChoice({ installationName }: { installationName?: string
   const nameOf = (target: string) =>
     (device.mode === "remote" && device.address === target && installationName) || names[target];
   const targets = [...new Set([...device.targets, ...(device.address ? [device.address] : [])])];
-  const pendingGuard = (event: Event) => {
-    if (device.pending) event.preventDefault();
-  };
   const inUse = <span className="text-sm text-muted-foreground">In use</span>;
   return (
     <>
@@ -498,31 +483,16 @@ export function AppCouchChoice({ installationName }: { installationName?: string
           </Alert>
         )}
       </SettingsSection>
-      <AlertDialog
+      <Confirm
+        data-tv-local-only
         open={dialog === "confirmation"}
-        onOpenChange={(value) => {
-          if (!value) close();
-        }}
-      >
-        <AlertDialogContent data-tv-local-only onEscapeKeyDown={pendingGuard}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Switch to {hostOf(address)}?</AlertDialogTitle>
-            <AlertDialogDescription>{confirmationText(warning)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={device.pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault();
-                void select("remote", address, true);
-              }}
-              disabled={device.pending}
-            >
-              Stop and switch
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        busy={device.pending}
+        title={`Switch to ${hostOf(address)}?`}
+        description={confirmationText(warning)}
+        verb="Stop and switch"
+        onCancel={close}
+        onConfirm={() => void select("remote", address, true)}
+      />
       <ForgetCouchDialog
         name={dialog === "forget" ? nameOf(address) || hostOf(address) : null}
         pending={device.pending}

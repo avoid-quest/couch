@@ -3,8 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ScreenShare, SlidersVertical, Square, Users, X } from "lucide-react";
 import { Level } from "@/components/Level";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
@@ -20,6 +18,16 @@ import { liveTitle } from "../../../shared/live-input";
 import { LiveClock } from "@/components/LiveClock";
 import { LiveMetadataEditor } from "./LiveMetadata";
 import { formatClock } from "@/time-format";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@avoid.quest/ui";
 
 /**
  * The header's Share (docs/live-inputs.md): a button that opens the Share dialog on a device that can capture, and,
@@ -199,40 +207,34 @@ function Capsule({
     >
       {desktop && !tv ? (
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverTrigger render={trigger} />
           <PopoverContent
             data-tv-local-only
-            align="center"
             collisionPadding={16}
             aria-label="Sharing"
-            className="max-h-(--radix-popover-content-available-height) w-[min(26rem,calc(100vw-2rem))] gap-0 overflow-y-auto p-4"
+            className="w-[min(26rem,calc(100vw-2rem))] gap-0 p-4"
           >
             {panel}
           </PopoverContent>
         </Popover>
       ) : (
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>{trigger}</SheetTrigger>
+          <SheetTrigger render={trigger} />
           <SheetContent
             data-tv-local-only
             side="bottom"
-            aria-describedby={undefined}
             showCloseButton={false}
-            className="max-h-[85dvh] items-center overflow-y-auto px-(--gutter) pt-4 pb-8"
+            className="items-center bg-background px-(--gutter) pt-4 pb-8"
           >
             <SheetTitle className="sr-only">Sharing</SheetTitle>
             <div className="grid w-full max-w-xl">
               <div className="flex justify-end">
-                <SheetClose asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    className="-mr-2.5"
-                    aria-label="Close"
-                    title="Close"
-                  >
-                    <X aria-hidden="true" />
-                  </Button>
+                <SheetClose
+                  render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
+                  aria-label="Close"
+                  title="Close"
+                >
+                  <X aria-hidden="true" />
                 </SheetClose>
               </div>
               {panel}

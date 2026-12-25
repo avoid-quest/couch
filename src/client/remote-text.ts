@@ -76,7 +76,8 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       "data-tv-local-only",
       "style",
       "class",
-      "data-state",
+      "data-open",
+      "data-closed",
     ],
   });
   update();

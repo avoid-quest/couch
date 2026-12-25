@@ -1,15 +1,9 @@
-import { useRef } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import type { TvAppearance } from "../../../shared/appearance";
 import type { Credentials } from "@/session/session";
 import { usePreviewSeconds } from "@/interface-size";
 import { TvInterfaceSize } from "../settings/couch/TvInterfaceSize";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+import { LayerHeader } from "@/components/Layer";
 
 export function TvAppearancePreview({
   appearance,
@@ -21,31 +15,14 @@ export function TvAppearancePreview({
   connected: boolean;
 }) {
   const seconds = usePreviewSeconds(appearance);
-  const opener = useRef<HTMLElement | null>(null);
   return (
+    // Only an answer or the time closes it: neither Back nor a press beside it does.
     <Dialog open={!!appearance.preview && seconds > 0}>
-      <DialogContent
-        showCloseButton={false}
-        data-tv-local-only
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-        onOpenAutoFocus={() => {
-          opener.current =
-            document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        }}
-        onCloseAutoFocus={(event) => {
-          // A preview opened by a session snapshot has no DialogTrigger to return to.
-          if (opener.current?.isConnected) {
-            event.preventDefault();
-            opener.current.focus({ preventScroll: true });
-          }
-          opener.current = null;
-        }}
-      >
-        <DialogHeader>
+      <DialogContent size="lg" showCloseButton={false} data-tv-local-only>
+        <LayerHeader>
           <DialogTitle>Keep this size?</DialogTitle>
           <DialogDescription>Can you read everything?</DialogDescription>
-        </DialogHeader>
+        </LayerHeader>
         <TvInterfaceSize
           appearance={appearance}
           credentials={credentials}

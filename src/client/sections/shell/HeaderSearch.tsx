@@ -22,7 +22,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { focusPageControl } from "@/navigation";
+import { focusPageControl, openLayer } from "@/navigation";
 import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search";
 import {
   chipScopes,
@@ -195,7 +195,7 @@ export function HeaderSearch({ className }: { className?: string }) {
       event.altKey ||
       event.key.length !== 1 ||
       event.key === " " ||
-      document.querySelector('[role="dialog"][data-state="open"]')
+      document.querySelector(openLayer)
     )
       return;
     if (

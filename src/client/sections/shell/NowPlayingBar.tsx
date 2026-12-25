@@ -5,7 +5,6 @@ import type { ClientSessionState } from "@/session/session";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ChevronRight, ChevronUp, Settings } from "lucide-react";
 import { Link, useRouter, type AnyRouter } from "@tanstack/react-router";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { PlaybackMenu, playbackMenuRow } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { isAudioOnly } from "@/sections/now/player-presentation";
@@ -24,6 +23,7 @@ import { WhereItPlays } from "./Outputs";
 import type { Action } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
 import { coverAt } from "@/cover";
+import { Popover, PopoverTrigger } from "@avoid.quest/ui";
 
 // Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
 // for a commit during navigation, so the tallest registered one wins.
@@ -288,19 +288,15 @@ export function NowPlayingBar({
           {/* The player's own Playback menu, for whatever plays, here or on another device. A capture has nothing in it. */}
           {!livePlayback(state) && !current.liveSourceId && (
             <Popover open={menu} onOpenChange={setMenu}>
-              <PopoverTrigger asChild>
-                <Button
-                  ref={gear}
-                  data-panel="settings"
-                  variant="ghost"
-                  size="icon-lg"
-                  className={desktop}
-                  aria-label="Playback"
-                  title="Playback"
-                  disabled={!settings}
-                >
-                  <Settings aria-hidden="true" />
-                </Button>
+              <PopoverTrigger
+                ref={gear}
+                render={<Button variant="ghost" size="icon-lg" className={desktop} />}
+                data-panel="settings"
+                aria-label="Playback"
+                title="Playback"
+                disabled={!settings}
+              >
+                <Settings aria-hidden="true" />
               </PopoverTrigger>
               {menu && settings && (
                 <PlaybackMenu

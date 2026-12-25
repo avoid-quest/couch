@@ -7,6 +7,13 @@ const focusable =
   'button, a[href], input, select, textarea, [tabindex="0"], [role="option"], [role^="menuitem"]';
 const portals =
   '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]';
+/** Whether a key or a remote acted last, not a pointer. */
+export const isByKeys = () => document.documentElement.hasAttribute("data-keyboard");
+/** What is open over the page, but the palette. */
+export const openLayer =
+  ':is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"], [data-slot="select-content"])[data-open]';
+/** A slider: Video.js's element, or the input in a shared one's thumb. */
+export const sliders = '[role="slider"], input[type="range"]';
 const localOnly = "[data-tv-local-only], .tv-local-only";
 const toaster = "[data-sonner-toaster]";
 const navigationRow = '[data-nav-row], [data-slot="field"], [data-slot="alert"]';
@@ -21,7 +28,7 @@ export function adjust(fader: HTMLElement | null) {
 }
 const rendered = (element: HTMLElement) =>
   !element.closest("[hidden]") &&
-  element.closest(portals)?.getAttribute("data-state") !== "closed" &&
+  !element.closest("[data-closed]") &&
   element.getClientRects().length > 0 &&
   getComputedStyle(element).visibility !== "hidden";
 const visible = (element: HTMLElement) =>
@@ -238,11 +245,11 @@ function sendKey(target: HTMLElement, key: string) {
 }
 
 // Home and Info change the TV's screen/overlay state in App. Other keys act on
-// its real DOM, including Radix portals, without changing a controller's page.
+// its real DOM, including what is portalled, without changing a controller's page.
 // A phone's Remote (remote) can't reach what is only the TV's own; a game controller, the TV's own input, can.
 export function applyTvNavigation(key: NavigationKey, remote = true) {
   if (key === "home" || key === "info") return false;
-  // A nested Radix portal can aria-hide its parent dialog without closing it.
+  // A nested layer can aria-hide its parent dialog without closing it.
   if (
     remote &&
     key !== "back" &&
@@ -309,9 +316,10 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
       sendKey(target, "ContextMenu");
       openItemMenu(target);
     } else if (ok) {
+      // A press opens what a button opens, on its first or its chosen row.
       if (
         target.closest(
-          '[role="combobox"], [aria-haspopup="menu"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], [aria-roledescription="sortable"]',
+          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], [aria-roledescription="sortable"]',
         )
       )
         sendKey(target, "Enter");
@@ -341,13 +349,13 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
   }
 }
 
-// Radix owns navigation within its controls; spatial movement connects the rest.
+// The components own navigation within their controls; spatial movement connects the rest.
 export function useNavigation(onBack: () => void) {
   const back = useEffectEvent(onBack);
   useEffect(() => {
     const keyboard = () => document.documentElement.setAttribute("data-keyboard", "");
     const pointer = () => document.documentElement.removeAttribute("data-keyboard");
-    // TV remotes use either key. Normalize before Radix and page handlers so
+    // TV remotes use either key. Normalize before the components' and page handlers so
     // pickers, menus, dialogs and slider adjustment all receive the same Back.
     const normalizeBack = (event: KeyboardEvent) => {
       if (event.key !== "BrowserBack" || !isTvPresentation() || event.defaultPrevented) return;
@@ -383,7 +391,7 @@ export function useNavigation(onBack: () => void) {
           ?.closest('[role="radiogroup"]')
           ?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
       ].filter(visible);
-      // The Volume panel opens on its level (PlaybackTransport.tsx), so one Back closes it: Radix hears this Escape.
+      // The Volume panel opens on its level (PlaybackTransport.tsx), so one Back closes it: the panel hears this Escape.
       if (
         event.key === "Escape" &&
         fader &&

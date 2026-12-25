@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { PlayButton, Time, TimeSlider, useMedia } from "@videojs/react";
 import { Pause, Play, RotateCcw, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { isTvPresentation } from "@/session/presentation";
-import { adjust } from "@/navigation";
+import { adjust, sliders } from "@/navigation";
 import { formatDuration, formatEndTime } from "@/time-format";
 import { RangeControl } from "./RangeControl";
 import { PlaybackThumbnail } from "./PlaybackThumbnail";
@@ -19,6 +18,7 @@ import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { LiveClock } from "./LiveClock";
+import { Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 
 type Props = {
   state: ClientSessionState;
@@ -582,6 +582,7 @@ export function toolPanel(trigger: HTMLElement | null): {
 /** The band's and now-playing bar's volume: a speaker that opens the slider and Mute in a Popover, so the dock stays icons. */
 export function VolumeButton({ state, connected, run, className }: Props & { className?: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // Controlled, so it places itself as it opens (toolPanel).
   const [open, setOpen] = useState(false);
   const tv = isTvPresentation();
@@ -597,33 +598,25 @@ export function VolumeButton({ state, connected, run, className }: Props & { cla
     return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          ref={trigger}
-          variant="ghost"
-          size="icon-lg"
-          className={className}
-          aria-label="Volume"
-          title="Volume"
-        >
-          {muted(state) ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-        </Button>
+      <PopoverTrigger
+        ref={trigger}
+        render={<Button variant="ghost" size="icon-lg" className={className} />}
+        aria-label="Volume"
+        title="Volume"
+      >
+        {muted(state) ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
       </PopoverTrigger>
       {open && (
         <PopoverContent
+          ref={panel}
           {...toolPanel(trigger.current)}
           aria-label="Volume controls"
-          className="w-72"
+          className="p-3"
           // A remote opens Volume on its level, the slider already taking Left and Right, rather than on Mute.
-          onOpenAutoFocus={(event) => {
-            const slider =
-              tv && event.target instanceof HTMLElement
-                ? event.target.querySelector<HTMLElement>('[role="slider"]')
-                : null;
-            if (!slider) return;
-            event.preventDefault();
-            slider.focus();
-            adjust(slider);
+          initialFocus={() => {
+            const slider = tv ? panel.current?.querySelector<HTMLElement>(sliders) : null;
+            if (slider) adjust(slider);
+            return slider ?? true;
           }}
         >
           <PlaybackVolume state={state} connected={connected} run={run} />

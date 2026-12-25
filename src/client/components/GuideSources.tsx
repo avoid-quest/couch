@@ -5,20 +5,11 @@ import type { GuideSource } from "../../shared/iptv";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ADMIN_ONLY, deviceName } from "@/copy";
 import { notice } from "@/toasts";
+import { Confirm } from "@/components/Confirm";
 
 export type GuideRequest = (path: string, init?: RequestInit) => Promise<Response>;
 type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean };
@@ -266,28 +257,19 @@ export function GuideSources({ request, sources, connected }: Props) {
           </div>
         </SettingsSection>
       </form>
-      <AlertDialog
+      <Confirm
+        data-tv-local-only
         open={!!removing}
-        onOpenChange={(value) => {
-          if (!value) setRemoving(null);
+        title={`Remove ${removing?.name}?`}
+        description="Its channels leave Live TV."
+        verb="Remove"
+        destructive
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          setRemoving(null);
+          if (removing) void mutate(`sources/${removing.id}`, "DELETE");
         }}
-      >
-        <AlertDialogContent data-tv-local-only>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>Its channels leave Live TV.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => removing && void mutate(`sources/${removing.id}`, "DELETE")}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </div>
   );
 }

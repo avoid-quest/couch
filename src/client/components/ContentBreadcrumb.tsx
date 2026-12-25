@@ -5,27 +5,11 @@ import {
   useRef,
   useState,
   type MouseEvent,
-  type ReactNode,
-  type RefObject,
+  type ReactElement,
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import {
-  Breadcrumb,
-  BreadcrumbEllipsis,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { collectionLinks } from "@/collection-target";
 import { collectionLocation, keepSection, useDetailNavigation } from "@/detail-navigation";
 import { useShell } from "@/sections/shell/shell-context";
@@ -33,6 +17,21 @@ import { cn } from "@/lib/utils";
 import type { MediaCollection } from "../../shared/media";
 import { providerForUrl, type ProviderId, type ProviderPage } from "../../shared/providers";
 import { providerNames } from "@/sections/find/SearchOnlineResults";
+import {
+  Breadcrumb,
+  BreadcrumbEllipsis,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@avoid.quest/ui";
 
 type Sibling = { label: string; to: string; current: boolean };
 type Crumb = {
@@ -178,15 +177,19 @@ export function ContentBreadcrumb({
                     >
                       <BreadcrumbEllipsis className="h-8 w-6 touch:size-11" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="max-w-[min(24rem,90vw)]">
+                    <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
                       {collapsed.map((item) => (
-                        <DropdownMenuItem key={item.to} asChild className="whitespace-normal">
-                          <Link
-                            to={item.to}
-                            onClick={(event) => open(event, item.to, '$=" more in the path"')}
-                          >
-                            {item.label}
-                          </Link>
+                        <DropdownMenuItem
+                          key={item.to}
+                          className="whitespace-normal"
+                          render={
+                            <Link
+                              to={item.to}
+                              onClick={(event) => open(event, item.to, '$=" more in the path"')}
+                            />
+                          }
+                        >
+                          {item.label}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
@@ -197,16 +200,18 @@ export function ContentBreadcrumb({
             )}
             <BreadcrumbItem className={floor(crumb.label, !!crumb.children)}>
               <CrumbName label={crumb.label}>
-                <BreadcrumbLink asChild>
-                  <Link
-                    data-crumb-text
-                    to={crumb.to}
-                    activeOptions={{ exact: true }}
-                    onClick={(event) => open(event, crumb.to)}
-                    className={cn("block min-w-0 truncate rounded-sm", cap, leading)}
-                  >
-                    {crumb.label}
-                  </Link>
+                <BreadcrumbLink
+                  className={cn("block min-w-0 truncate rounded-sm", cap, leading)}
+                  render={
+                    <Link
+                      data-crumb-text
+                      to={crumb.to}
+                      activeOptions={{ exact: true }}
+                      onClick={(event) => open(event, crumb.to)}
+                    />
+                  }
+                >
+                  {crumb.label}
                 </BreadcrumbLink>
               </CrumbName>
               {crumb.children && <Children {...crumb.children} open={open} />}
@@ -233,7 +238,7 @@ const floor = (label: string, menu: boolean) =>
       : "min-w-[6ch]";
 
 /** A crumb's name, whole on hover and focus once it truncates. */
-function CrumbName({ label, children }: { label: string; children: ReactNode }) {
+function CrumbName({ label, children }: { label: string; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement>(null);
   return (
@@ -245,9 +250,12 @@ function CrumbName({ label, children }: { label: string; children: ReactNode }) 
         )
       }
     >
-      <TooltipTrigger asChild ref={trigger as RefObject<HTMLButtonElement | null>}>
-        {children}
-      </TooltipTrigger>
+      <TooltipTrigger
+        ref={(element: HTMLElement | null) => {
+          trigger.current = element;
+        }}
+        render={children}
+      />
       <TooltipContent side="bottom" align="start" className="max-w-[min(24rem,90vw)]">
         {label}
       </TooltipContent>
@@ -273,17 +281,20 @@ function Children({
       >
         <ChevronDown aria-hidden="true" className="size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-w-[min(24rem,90vw)]">
+      <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
         {items.map((item) => (
-          <DropdownMenuItem key={item.to} asChild className="whitespace-normal">
-            <Link
-              to={item.to}
-              aria-current={item.current ? "page" : undefined}
-              className={cn(item.current && "text-foreground font-medium")}
-              onClick={(event) => open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)}
-            >
-              {item.label}
-            </Link>
+          <DropdownMenuItem
+            key={item.to}
+            className={cn("whitespace-normal", item.current && "font-medium")}
+            aria-current={item.current ? "page" : undefined}
+            render={
+              <Link
+                to={item.to}
+                onClick={(event) => open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)}
+              />
+            }
+          >
+            {item.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
