@@ -47,7 +47,7 @@ export type Viewing = {
   ): void;
   playHistory(
     mediaId: string,
-    fromStart: boolean,
+    startAt: number | undefined,
     authorize: () => void,
     playedBy?: PlaybackActor,
     selection?: HistorySelection,
@@ -315,12 +315,14 @@ export function createCatalog({ radio, viewing }: Services) {
           authorize();
           if (
             Object.keys(changes).some(
-              (key) => !["fromStart", "profileId", "selection"].includes(key),
+              (key) => !["fromStart", "position", "profileId", "selection"].includes(key),
             ) ||
             typeof changes.profileId !== "string" ||
-            (changes.fromStart !== undefined && typeof changes.fromStart !== "boolean")
+            (changes.fromStart !== undefined && typeof changes.fromStart !== "boolean") ||
+            (changes.position !== undefined &&
+              !(typeof changes.position === "number" && changes.position >= 0))
           )
-            throw new RequestError("Choose resume or play from start.");
+            throw new RequestError("Choose resume, play from start or a position.");
           const unchangedSettings = () => {
             authorize();
             if (changes.profileId !== viewing.session.state.activeProfile.id)
@@ -363,7 +365,7 @@ export function createCatalog({ radio, viewing }: Services) {
           }
           viewing.session.playHistory(
             mediaId,
-            changes.fromStart === true,
+            changes.fromStart ? 0 : (changes.position as number | undefined),
             unchangedSettings,
             playedBy,
             selection,

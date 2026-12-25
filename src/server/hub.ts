@@ -3500,7 +3500,7 @@ export async function createHub(options: HubOptions) {
         playedBy,
       );
     },
-    playHistory: (mediaId, fromStart, authorize, playedBy, selection) => {
+    playHistory: (mediaId, startAt, authorize, playedBy, selection) => {
       // Checked before Play on moves its Device; the Session checks the rest.
       if (!store.sharedProgress(mediaId)) throw new ViewingError("History item not found.", 404);
       const saved =
@@ -3512,7 +3512,7 @@ export async function createHub(options: HubOptions) {
       const playback = own(playedBy);
       playback.session.playHistory(
         mediaId,
-        fromStart,
+        startAt,
         authorizePlayback(playback, authorize, playedBy?.deviceId ?? hostId()),
         playedBy,
         selection,
@@ -4106,7 +4106,7 @@ export async function createHub(options: HubOptions) {
         if (intent !== undefined)
           session.playNewEntries([entry], {
             intent,
-            fromStart: prepared.fromStart,
+            startAt: prepared.fromStart ? 0 : undefined,
             authorize,
             playedBy,
           });
@@ -4179,7 +4179,7 @@ export async function createHub(options: HubOptions) {
           }));
           session.playNewEntries(entries.slice(0, 1), {
             intent,
-            fromStart: true,
+            startAt: 0,
             authorize,
             playedBy,
             continuation: { title: prepared.title, entries: entries.slice(1) },

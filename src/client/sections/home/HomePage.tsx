@@ -75,9 +75,10 @@ import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import { providerForUrl, providerMediaPage, type ProviderId } from "../../../shared/providers";
 
+/** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
-  item: HistoryItem,
-  options: { fromStart?: boolean; on?: string; selection?: HistorySelection },
+  item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId">,
+  options: { fromStart?: boolean; position?: number; on?: string; selection?: HistorySelection },
 ) => Promise<boolean>;
 
 // A shelf scrolls, so it holds more than fits; a board's list holds its first few. Their headings open the rest.

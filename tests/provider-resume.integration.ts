@@ -22,8 +22,12 @@ for (const source of [
   "https://youtu.be/abcdefghijk",
   "https://www.youtube.com/shorts/abcdefghijk",
 ])
-  for (const fromStart of [false, true])
-    test(`history ${source} ${fromStart ? "restarts" : "resumes"} in a new occurrence`, async () => {
+  for (const [does, from, startPosition] of [
+    ["resumes", {}, 45],
+    ["restarts", { fromStart: true }, 0],
+    ["plays from a second", { fromStart: false, position: 72 }, 72],
+  ] as const)
+    test(`history ${source} ${does} in a new occurrence`, async () => {
       const store = openStore(":memory:"),
         commands: PlaybackCommand[] = [];
       const previous: QueueEntry = {
@@ -76,7 +80,7 @@ for (const source of [
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 profileId: store.activeProfile().id,
-                fromStart,
+                ...from,
                 selection: { collection, quality: "720p" },
               }),
             },
@@ -87,7 +91,7 @@ for (const source of [
         await new Promise<void>((resolve) => setImmediate(resolve));
         const load = commands.find((command) => command.type === "load");
         assert.ok(load, "Session must issue a player load");
-        assert.equal(load.startPosition ?? 0, fromStart ? 0 : 45);
+        assert.equal(load.startPosition ?? 0, startPosition);
         const current = session.state.queue.find(
           (entry) => entry.id === session.state.currentEntryId,
         )!;

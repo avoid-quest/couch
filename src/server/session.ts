@@ -68,7 +68,6 @@ type SessionOptions = {
     entry: QueueEntry,
     playbackId: string,
     signal: AbortSignal,
-    fromStart: boolean,
   ) => MediaSource | Promise<MediaSource>;
   prepareRecoveredSource?: (
     media: WebMediaSource,
@@ -692,7 +691,7 @@ export function createSession(
         ? radioRetry.schedule(() => {
             if (!admitted()) return;
             try {
-              play(entry!.id, true, "retry", () => {}, playedBy);
+              play(entry!.id, 0, "retry", () => {}, playedBy);
             } catch {
               /* The attempt already published its failure. */
             }
@@ -724,9 +723,10 @@ export function createSession(
   const assertCurrentPlay = (intent: number) => {
     if (intent !== reservation) throw new Error(PLAY_CANCELED);
   };
+  // startAt: the second it plays from; without one, where people left it.
   const play = (
     entryId: string,
-    fromStart = false,
+    startAt?: number,
     reason: "play" | "next" | "retry" | "undoStop" = "play",
     authorize = () => {},
     playedBy?: PlaybackActor,
@@ -830,7 +830,7 @@ export function createSession(
       broadcast();
     };
     try {
-      const source = options.resolveSource?.(entry, playbackId, resolution.signal, fromStart) ?? {
+      const source = options.resolveSource?.(entry, playbackId, resolution.signal) ?? {
         source: entry.source,
       };
       const load = ({
@@ -855,8 +855,7 @@ export function createSession(
           });
         const currentEntry = state.queue.find((candidate) => candidate.id === entry.id)!;
         const mediaId = playbackMediaId(currentEntry);
-        const position =
-          mediaId && !fromStart ? store.sharedProgress(mediaId)?.position : undefined;
+        const position = startAt ?? (mediaId ? store.sharedProgress(mediaId)?.position : undefined);
         if (media.startPosition === undefined && position !== undefined && position > 0)
           media.startPosition = position;
         progressContext = {
@@ -936,7 +935,7 @@ export function createSession(
       state.currentEntryId === entry.id &&
       started();
     try {
-      const fresh = await options.resolveSource!(entry, playbackId, signal, false);
+      const fresh = await options.resolveSource!(entry, playbackId, signal);
       if (!current()) throw new Error("Playback changed. Try again.");
       authorize();
       options.prepareAudio?.(entry);
@@ -1083,7 +1082,7 @@ export function createSession(
     const manual = Queue.upNext(queue)[0] === entry;
     play(
       entry.id,
-      false,
+      undefined,
       "next",
       authorize,
       playedBy,
@@ -1119,13 +1118,13 @@ export function createSession(
     entries: QueueEntry[],
     {
       intent,
-      fromStart = false,
+      startAt,
       authorize = () => {},
       playedBy,
       continuation: context,
     }: {
       intent?: number;
-      fromStart?: boolean;
+      startAt?: number;
       authorize?: () => void;
       playedBy?: PlaybackActor;
       continuation?: PlaybackContinuation | null;
@@ -1141,7 +1140,7 @@ export function createSession(
     }));
     play(
       added[0]!.id,
-      fromStart,
+      startAt,
       "play",
       authorize,
       playedBy,
@@ -1451,7 +1450,7 @@ export function createSession(
       if (mode === "play") {
         try {
           playNewEntries(added.slice(0, 1), {
-            fromStart: true,
+            startAt: 0,
             authorize,
             playedBy,
             continuation: { title: contextTitle, entries: added.slice(1) },
@@ -1527,17 +1526,17 @@ export function createSession(
     playIfCurrent(
       intent: number,
       entryId: string,
-      fromStart = false,
+      startAt?: number,
       authorize = () => {},
       playedBy?: PlaybackActor,
       selectedEntryIds: string[] = [],
     ) {
       assertCurrentPlay(intent);
-      play(entryId, fromStart, "play", authorize, playedBy, selectedEntryIds);
+      play(entryId, startAt, "play", authorize, playedBy, selectedEntryIds);
     },
     playHistory(
       mediaId: string,
-      fromStart = false,
+      startAt?: number,
       authorize = () => {},
       playedBy?: PlaybackActor,
       selection?: HistorySelection,
@@ -1564,8 +1563,8 @@ export function createSession(
                   }
                 : {}),
             };
-      if (existing && !selection) play(entry.id, fromStart, "play", authorize, playedBy);
-      else playNewEntries([entry], { fromStart, authorize, playedBy });
+      if (existing && !selection) play(entry.id, startAt, "play", authorize, playedBy);
+      else playNewEntries([entry], { startAt, authorize, playedBy });
     },
     close() {
       if (!quiescing) end(false);
@@ -1582,7 +1581,7 @@ export function createSession(
             title: action.entry.title.trim(),
             addedBy: playedBy ? { ...playedBy } : undefined,
           };
-          if (action.playNow) playNewEntries([entry], { fromStart: true, authorize, playedBy });
+          if (action.playNow) playNewEntries([entry], { startAt: 0, authorize, playedBy });
           else {
             saveQueue(checked(Queue.add(queue, [entry], action.placement)));
             broadcast();
@@ -1630,7 +1629,7 @@ export function createSession(
           const picked = !queue.entries.some((entry) => entry.id === action.entryId);
           play(
             action.entryId,
-            action.fromStart,
+            action.fromStart ? 0 : undefined,
             "play",
             authorize,
             playedBy,
@@ -1753,7 +1752,7 @@ export function createSession(
         case "undoStop": {
           if (!stopped || stopped.changed || stopped.player.playbackId !== action.stoppedId)
             throw new Error("Up next or playback changed. Try again.");
-          play(stopped.entryId, false, "undoStop", authorize, playedBy);
+          play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
           break;
         }
         case "enqueueRadio":
