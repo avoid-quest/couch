@@ -100,7 +100,7 @@ test("SoundCloud searches full tracks, paginates by offset, and keeps no-redirec
     url: "https://soundcloud.com/arsiderprod/track-0",
     subtitle: "Arsider Produzioni",
     duration: 92.566,
-    thumbnail: "https://i1.sndcdn.com/artworks-example-t500x500.jpg",
+    thumbnail: "https://i1.sndcdn.com/artworks-example-t1080x1080.jpg",
     creator: {
       title: "Arsider Produzioni",
       url: "https://soundcloud.com/arsiderprod",
@@ -295,7 +295,7 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
   const first = await browse({ url: profileUrl });
   expect(first.title).toBe("NTS 2020");
   expect(first.description).toBe("Don't Assume");
-  expect(first.thumbnail).toBe("https://i1.sndcdn.com/avatars-nts-t500x500.jpg");
+  expect(first.thumbnail).toBe("https://i1.sndcdn.com/avatars-nts-t1080x1080.jpg");
   expect(first.items).toHaveLength(24);
   expect(first.items[0]?.collection).toEqual({ title: "NTS 2020", url: profileUrl, index: 0 });
   expect(first.nextCursor).toBe("24/offset:idx:24");

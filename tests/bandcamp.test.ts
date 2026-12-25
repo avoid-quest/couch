@@ -9,7 +9,7 @@ import { catalogueTransport } from "../src/server/providers/http";
 
 const SEARCH_URL = "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic";
 const FAN_API_URL = "https://bandcamp.com/api/fancollection/1/collection_items";
-const ARTWORK = "https://f4.bcbits.com/img/a3034736658_5.jpg";
+const ARTWORK = "https://f4.bcbits.com/img/a3034736658_10.jpg";
 const STREAM = "https://t4.bcbits.com/stream/42a8/mp3-128/963415949?ts=1796261342";
 const CHALLENGE = "<!doctype html><title>Client Challenge</title>";
 
@@ -127,7 +127,7 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
   expect(calls).toBe(0);
   const full = await browseBandcamp({ query: "a".repeat(200) });
   expect(full.items).toHaveLength(50);
-  expect(full.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a0978734060_5.jpg");
+  expect(full.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a0978734060_10.jpg");
 
   catalogueTransport.fetch = (async () => Response.json({ auto: { results: [] } })) as typeof fetch;
   expect((await browseBandcamp({ query: "missing" })).items).toEqual([]);
@@ -363,7 +363,7 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     ["collection", "first & co"],
     ["media", "single & co"],
   ]);
-  expect(page.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a3758392852_5.jpg");
+  expect(page.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a3758392852_10.jpg");
   expect(page.nextCursor).toBe("957304/1789822872:3585349819:a::");
 
   const next = await browseBandcampFan("https://bandcamp.com/fan", page.nextCursor);
