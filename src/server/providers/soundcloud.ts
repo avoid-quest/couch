@@ -18,7 +18,7 @@ const maxList = 500;
 // SoundCloud API v2 returns at most 50 items per user stream request.
 const listPage = 50;
 const listTime = 30_000;
-// Sparse profiles can lead with geo-blocked or private entries; skip up to five empty pages per request.
+// SoundCloud leaves out what it doesn't show, so a page of a profile takes up to five of its pages to fill.
 const maxEmptyHops = 5;
 const maxLoadHops = 20;
 const soundCloudHosts = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"];
@@ -127,7 +127,11 @@ const collectProfileTracks = Effect.fnUntraced(function* (
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
-    const part = yield* SoundCloud.list(list, { filter: "all", limit, cursor });
+    const part = yield* SoundCloud.list(list, {
+      filter: "all",
+      limit: Math.min(limit, targetCount - collected.length),
+      cursor,
+    });
     for (const entry of part.items) {
       const row = trackRow(entry);
       if (row) collected.push(row);
@@ -207,7 +211,7 @@ export async function browseSoundCloud(
         const { collected, cursor } = yield* collectProfileTracks(
           list,
           maxEmptyHops,
-          1,
+          pageSize,
           pageSize,
           token,
         );
