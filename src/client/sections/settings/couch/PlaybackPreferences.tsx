@@ -4,14 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { Select, SelectItem, SelectTrigger, SelectValue, Switch } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import type { WatchingProfile } from "../../../../shared/viewing";
 import type {
   Action,
@@ -75,17 +69,17 @@ export function PlaybackPreferences({
         onValueChange={(choice) => apply(pick(languageCode(choice)))}
       />
       <Select
-        value={choices.some((choice) => choice.value === choiceValue(value)) ? "more" : value}
+        value={choices.some((choice) => choice.value === choiceValue(value)) ? null : value}
         disabled={disabled}
-        onValueChange={(code) => apply(pick(code))}
+        onValueChange={(code) => code && apply(pick(code))}
       >
-        <SelectTrigger aria-label={`More ${label.toLowerCase()} options`} className="w-auto">
-          <SelectValue />
+        <SelectTrigger
+          aria-label={`More ${label.toLowerCase()} options`}
+          className="data-placeholder:text-foreground"
+        >
+          <SelectValue placeholder="More languages" />
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="more" disabled>
-            More languages
-          </SelectItem>
+        <SelectList>
           {playbackLanguages(value)
             .filter((item) => !choices.some((choice) => choice.value === choiceValue(item.code)))
             .map((item) => (
@@ -93,7 +87,7 @@ export function PlaybackPreferences({
                 {item.name}
               </SelectItem>
             ))}
-        </SelectContent>
+        </SelectList>
       </Select>
     </SettingsRow>
   );
@@ -109,6 +103,7 @@ export function PlaybackPreferences({
           description="Continue the current series, album or playlist after your queued items."
         >
           <Switch
+            size="sm"
             id="playback-autoplay"
             checked={values.autoplay !== false}
             disabled={disabled}

@@ -8,7 +8,7 @@ import { collectionLocation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { HitTile, SourcesUnanswered } from "@/sections/find/SearchPanel";
+import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { providerNames, type ProviderId } from "../../../shared/providers";

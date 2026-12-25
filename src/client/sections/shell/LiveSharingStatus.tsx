@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Radio, Square } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { sharedWhat } from "@/sections/share/share";
@@ -51,22 +50,18 @@ export function LiveSharingStatus({ className }: { className?: string }) {
       {/* On a phone the status is one icon: hover reads its title, and a press (touch has no hover) opens the status with
         Stop sharing as its action, so a stray tap beside the search never ends sharing for every receiver. */}
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            className="sm:hidden"
-            aria-label={`${status} · Show sharing controls`}
-            title={`${status} · Show sharing controls`}
-          >
-            <Radio aria-hidden="true" />
-          </Button>
+        <PopoverTrigger
+          render={<Button variant="ghost" size="icon-lg" className="sm:hidden" />}
+          aria-label={`${status} · Show sharing controls`}
+          title={`${status} · Show sharing controls`}
+        >
+          <Radio aria-hidden="true" />
         </PopoverTrigger>
         <PopoverContent
           data-tv-local-only
           align="end"
           collisionPadding={16}
-          className="w-auto flex-row items-center gap-3 py-1.5 pr-1.5"
+          className="w-auto flex-row items-center gap-3 py-1.5 pr-1.5 pl-3"
         >
           <span className="text-muted-foreground">{status}</span>
           {stop()}

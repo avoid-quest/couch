@@ -2,8 +2,7 @@ import { useCallback, useRef, useState, type PointerEvent, type ReactNode } from
 import { Ellipsis } from "lucide-react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { CommandItem } from "@/components/ui/command";
-import { Kbd } from "@/components/ui/kbd";
-import { Spinner } from "@/components/ui/spinner";
+import { Kbd, Spinner } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { usePlayOn } from "@/components/PlayOn";
 import { metaLine } from "@/media-caption";

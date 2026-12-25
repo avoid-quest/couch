@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
@@ -16,6 +16,7 @@ import { supportsWebVideoQuality, videoQualityOptions } from "@/video-quality";
 import { isMediaFileUrl } from "../../../shared/media";
 import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import { useFirstVerb, type Props } from "./SearchPanel";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /**
  * A pasted link that isn't a list, on the results page: where it plays, at a quality, Play, Queue or Play next (a file
@@ -108,11 +109,9 @@ export function PastedLink({
           </Button>
         )}
         {station === null && (
-          <Button asChild variant="outline">
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              Open in browser
-            </a>
-          </Button>
+          <ButtonLink variant="outline" href={url} target="_blank" rel="noopener noreferrer">
+            Open in browser
+          </ButtonLink>
         )}
         {target && target.shape !== "station" && (
           <Button

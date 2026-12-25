@@ -2,7 +2,7 @@ import { mediaSubtitle } from "@/components/MediaContext";
 import { browserActions } from "@/original-page";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import type { ProviderItem } from "../../../shared/providers";
 import { stationSources, type RadioStation } from "../../../shared/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";

@@ -68,8 +68,7 @@ function dispatchTvRoute(key: "home" | "info") {
     const portals =
       '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]';
     const open = [...document.querySelectorAll<HTMLElement>(portals)].some(
-      (element) =>
-        element.getAttribute("data-state") !== "closed" && element.getClientRects().length > 0,
+      (element) => !element.matches("[data-closed]") && element.getClientRects().length > 0,
     );
     if (open && remaining > 0) {
       applyTvNavigation("back");

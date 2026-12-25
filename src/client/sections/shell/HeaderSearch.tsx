@@ -13,16 +13,18 @@ import { Search, X } from "lucide-react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useCommandState } from "cmdk";
-import { Kbd } from "@/components/ui/kbd";
-import { Spinner } from "@/components/ui/spinner";
-import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import {
+  Button,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "@/components/ui/input-group";
-import { focusPageControl } from "@/navigation";
+  Kbd,
+  Skeleton,
+  Spinner,
+} from "@avoid.quest/ui";
+import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { focusPageControl, openLayer } from "@/navigation";
 import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search";
 import {
   chipScopes,
@@ -41,7 +43,6 @@ import { ScopeChips } from "@/sections/find/ScopeChips";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
-import { Button } from "@/components/ui/button";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { forLaterQuery } from "@/api/for-later";
@@ -54,7 +55,6 @@ import { linkTarget, providerForUrl, providerNames } from "../../../shared/provi
 import { linkAction, useChannelLive, useListCommand, type LinkVerb } from "@/pasted-link";
 import type { RadioStation } from "../../../shared/radio";
 import { readSearchRecents, rememberSearch } from "./search-recents";
-import { Skeleton } from "@/components/ui/skeleton";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
@@ -74,7 +74,7 @@ const sourceOf = (url?: string) => {
 };
 
 /**
- * The header's search field, on every page, as a command palette (shadcn Command). Focused, it lists the kinds to search
+ * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests only what the client already holds.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
  * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
@@ -195,7 +195,7 @@ export function HeaderSearch({ className }: { className?: string }) {
       event.altKey ||
       event.key.length !== 1 ||
       event.key === " " ||
-      document.querySelector('[role="dialog"][data-state="open"]')
+      document.querySelector(openLayer)
     )
       return;
     if (
@@ -329,7 +329,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
         <InputGroup
           className={cn(
-            "h-field rounded-full border-transparent bg-muted transition-colors dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            "h-field border-transparent bg-muted touch:h-11 dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             open
               ? "border-foreground"
               : "has-[input:focus]:border-foreground has-[input:focus]:bg-foreground has-[input:focus]:text-background has-[input:focus]:duration-0",
@@ -401,7 +401,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             maxLength={4096}
             autoComplete="off"
             className={cn(
-              "h-full min-w-16 text-title md:text-title caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
+              "h-full min-w-16 text-(length:--text-title) md:text-(length:--text-title) caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
               !open && "group-has-[input:focus]/input-group:placeholder:text-background/65",
             )}
             value={value}

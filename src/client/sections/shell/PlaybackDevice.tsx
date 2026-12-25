@@ -1,25 +1,15 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useRef,
   useState,
   type PropsWithChildren,
 } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { useMutation, useMutationState } from "@tanstack/react-query";
 import { SetupQr } from "@/components/SetupQr";
@@ -38,11 +28,19 @@ import { couchApp, type AppMode } from "@/session/native-context";
 import type { Credentials } from "@/session/session";
 import { TRY_AGAIN } from "@/copy";
 import { Onboarding } from "./Onboarding";
-import { NetworkSettings, sharingMutationKey } from "@/sections/settings/couch/NetworkSettings";
+import { sharingMutationKey } from "@/api/settings";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import { StatusLine } from "./StatusLine";
 import { useNavigation } from "@/navigation";
+import { Confirm } from "@/components/Confirm";
+
+// Only the app's first start asks for these, so no other page waits for them.
+const NetworkSettings = lazy(() =>
+  import("@/sections/settings/couch/NetworkSettings").then(({ NetworkSettings }) => ({
+    default: NetworkSettings,
+  })),
+);
 
 export type Choice = AppMode;
 type Device = Choice & {
@@ -346,10 +344,7 @@ function DeviceForm() {
         error={device.error}
         onClose={() => setForgetting(null)}
         onForget={() => !!forgetting && device.forget(forgetting)}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          document.querySelector<HTMLButtonElement>("[data-host-here]")?.focus();
-        }}
+        finalFocus={() => document.querySelector<HTMLElement>("[data-host-here]")}
       />
       {device.error && !device.error.startsWith("confirmation-required:") && (
         <Alert variant="destructive">
@@ -408,9 +403,6 @@ export function AppCouchChoice({ installationName }: { installationName?: string
   const nameOf = (target: string) =>
     (device.mode === "remote" && device.address === target && installationName) || names[target];
   const targets = [...new Set([...device.targets, ...(device.address ? [device.address] : [])])];
-  const pendingGuard = (event: Event) => {
-    if (device.pending) event.preventDefault();
-  };
   const inUse = <span className="text-sm text-muted-foreground">In use</span>;
   return (
     <>
@@ -498,31 +490,16 @@ export function AppCouchChoice({ installationName }: { installationName?: string
           </Alert>
         )}
       </SettingsSection>
-      <AlertDialog
+      <Confirm
+        data-tv-local-only
         open={dialog === "confirmation"}
-        onOpenChange={(value) => {
-          if (!value) close();
-        }}
-      >
-        <AlertDialogContent data-tv-local-only onEscapeKeyDown={pendingGuard}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Switch to {hostOf(address)}?</AlertDialogTitle>
-            <AlertDialogDescription>{confirmationText(warning)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={device.pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault();
-                void select("remote", address, true);
-              }}
-              disabled={device.pending}
-            >
-              Stop and switch
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        busy={device.pending}
+        title={`Switch to ${hostOf(address)}?`}
+        description={confirmationText(warning)}
+        verb="Stop and switch"
+        onCancel={close}
+        onConfirm={() => void select("remote", address, true)}
+      />
       <ForgetCouchDialog
         name={dialog === "forget" ? nameOf(address) || hostOf(address) : null}
         pending={device.pending}
@@ -613,7 +590,7 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
             <Input
               id="host-name"
               autoFocus
-              className="h-field text-title"
+              className="h-field text-(length:--text-title) md:text-(length:--text-title)"
               autoComplete="off"
               maxLength={60}
               placeholder={shown}
@@ -623,7 +600,7 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
             />
           </Field>
           {failure}
-          <Button size="lg" className="justify-self-start" disabled={busy}>
+          <Button type="submit" size="lg" className="justify-self-start" disabled={busy}>
             Continue
           </Button>
         </form>
@@ -674,18 +651,20 @@ export function LocalSharingPrompt({ credentials }: { credentials: Credentials |
       >
         {credentials && (
           <div className="grid gap-10">
-            <NetworkSettings
-              credentials={credentials}
-              connected={connected}
-              urls={host?.urls ?? [credentials.origin]}
-              remoteControlEnabled={remoteControlEnabled}
-              managedLan={details?.lanError !== undefined}
-              lanError={details?.lanError}
-              device={scope.device}
-              couch={scope.couch}
-              host
-              administrator
-            />
+            <Suspense fallback={null}>
+              <NetworkSettings
+                credentials={credentials}
+                connected={connected}
+                urls={host?.urls ?? [credentials.origin]}
+                remoteControlEnabled={remoteControlEnabled}
+                managedLan={details?.lanError !== undefined}
+                lanError={details?.lanError}
+                device={scope.device}
+                couch={scope.couch}
+                host
+                administrator
+              />
+            </Suspense>
           </div>
         )}
         {failure}

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Stage, StageTitle } from "@/components/Stage";
 import { ContentLink } from "@/components/ContentLink";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { ProgressLine } from "@/components/DurationBar";
 import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
@@ -22,9 +22,10 @@ import type { CoverSizes } from "../../shared/media";
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
 /** A header's verbs: on a phone the primary takes the line, and the verb that starts the next pulls back by its padding
- * so its word or glyph lines up with the title above; a row that starts on a glyph (a channel's Save) pulls it back too. */
+ * so its word or glyph lines up with the title above; a row that starts on a glyph (a channel's Save) pulls it back too.
+ * An open menu's focus guards stand beside its button and don't count. */
 export const verbRow =
-  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:first-child]:-ml-3 max-md:[&>[data-size=lg]:first-child]:w-full max-md:[&>[data-size=lg]:first-child+[data-size=lg]]:-ml-5 max-md:[&>[data-size=lg]:first-child+[data-size=icon-lg]]:-ml-3";
+  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:-ml-3 max-md:[&>[data-size=lg]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:w-full max-md:[&>[data-size=lg]:nth-child(1_of_:not([data-base-ui-focus-guard]))~[data-size=lg]:nth-child(2_of_:not([data-base-ui-focus-guard]))]:-ml-5 max-md:[&>[data-size=lg]:nth-child(1_of_:not([data-base-ui-focus-guard]))~[data-size=icon-lg]:nth-child(2_of_:not([data-base-ui-focus-guard]))]:-ml-3";
 
 /** Save as a bookmark that fills once saved: one fixed-width toggle, so Saved moves nothing beside it. */
 function SaveToggle({

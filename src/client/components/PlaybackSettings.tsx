@@ -5,10 +5,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
-import { Input } from "@/components/ui/input";
-import { PopoverContent } from "@/components/ui/popover";
+import { Button, ButtonGroup, Input, PopoverContent } from "@avoid.quest/ui";
 import { toolPanel } from "@/components/PlaybackTransport";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
@@ -353,7 +350,7 @@ export function PlaybackMenu({
     const menu = content.current;
     if (!menu || !opener.current) return;
     (view
-      ? (menu.querySelector<HTMLElement>('[data-view-body] [data-state="on"]') ??
+      ? (menu.querySelector<HTMLElement>('[data-view-body] [aria-pressed="true"]') ??
         menu.querySelector<HTMLElement>("[data-view-body] button:not(:disabled)"))
       : menu.querySelector<HTMLElement>(`[data-view="${opener.current}"]`)
     )?.focus({ preventScroll: true });
@@ -521,18 +518,15 @@ export function PlaybackMenu({
       {...toolPanel(trigger)}
       collisionPadding={16}
       aria-label={view ? viewTitles[view] : "Playback"}
-      className="max-h-[calc(var(--radix-popover-content-available-height)-var(--player-top,0px)-1rem)] w-72 gap-0 overflow-hidden p-0"
+      flush
+      className="max-h-[calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem)] overflow-hidden"
       // Back in a submenu returns to the menu, as on YouTube and a TV's own menus; Back on the menu closes it.
-      onEscapeKeyDown={(event) => {
-        if (view) {
-          event.preventDefault();
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && view) {
+          event.preventBaseUIHandler();
+          event.stopPropagation();
           setView(null);
         }
-      }}
-      // It opens on the menu again, however it closed; focus still returns to the gear.
-      onCloseAutoFocus={() => {
-        opener.current = null;
-        setView(null);
       }}
     >
       {permittedView ? (

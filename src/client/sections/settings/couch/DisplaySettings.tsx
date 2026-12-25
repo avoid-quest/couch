@@ -5,7 +5,7 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { displayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import type { DisplayState } from "../../../../shared/display";
 
 export function DisplaySettings({

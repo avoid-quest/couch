@@ -1,18 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@avoid.quest/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { SettingsRow } from "@/components/SettingsRow";
+import { Confirm } from "@/components/Confirm";
 
 /** Another Couch's address, in first run, Settings and the Couch switch. children replace Connect, as first run's confirmation does. */
 export function AnotherCouchForm({
@@ -74,54 +64,35 @@ export function ForgetCouchDialog({
   onClose,
   pending = false,
   error,
-  onCloseAutoFocus,
+  finalFocus,
 }: {
   name: string | null;
   onForget: () => boolean | Promise<boolean>;
   onClose: () => void;
   pending?: boolean;
   error?: string | null;
-  onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>["onCloseAutoFocus"];
+  finalFocus?: ComponentProps<typeof Confirm>["finalFocus"];
 }) {
   return (
-    <AlertDialog
+    <Confirm
+      data-tv-local-only
       open={name !== null}
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+      busy={pending}
+      title={`Forget ${name}?`}
+      description="That Couch keeps playing. You'll need to pair again to reconnect."
+      verb={pending ? "Forgetting…" : "Forget"}
+      destructive
+      finalFocus={finalFocus}
+      onCancel={onClose}
+      onConfirm={async () => {
+        if (await onForget()) onClose();
       }}
     >
-      <AlertDialogContent
-        data-tv-local-only
-        onEscapeKeyDown={(event) => {
-          if (pending) event.preventDefault();
-        }}
-        onCloseAutoFocus={onCloseAutoFocus}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>Forget {name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            That Couch keeps playing. You'll need to pair again to reconnect.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending}
-            onClick={async (event) => {
-              event.preventDefault();
-              if (await onForget()) onClose();
-            }}
-          >
-            {pending ? "Forgetting…" : "Forget"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+    </Confirm>
   );
 }

@@ -1,10 +1,8 @@
-import { Spinner } from "@/components/ui/spinner";
+import { Button, Input, Spinner } from "@avoid.quest/ui";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ADMIN_ONLY } from "@/copy";
 import { apiSend } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";

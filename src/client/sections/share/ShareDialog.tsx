@@ -10,19 +10,24 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  Spinner,
+  Switch,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
@@ -55,7 +60,7 @@ import { LiveMetadataFields } from "./LiveMetadata";
 
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same).
 const chip =
-  "h-control flex-none gap-1.5 rounded-full bg-secondary px-3.5 font-normal hover:bg-fill-hover data-[state=on]:bg-secondary touch:h-11";
+  "flex-none gap-1.5 bg-secondary font-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary";
 
 /** One label beside its control, on a divided row. */
 function Row({
@@ -99,25 +104,14 @@ export function ShareDialog({
   openerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
-  const restoreFocus = (event: Event) => {
-    if (openerRef.current?.isConnected) {
-      event.preventDefault();
-      openerRef.current.focus();
-    }
-  };
   const title = "Share this device";
   // Its choices reset each time it opens, and capture is asked for only from the device in hand.
   const body = open && <ShareForm onDone={() => onOpenChange(false)} />;
   if (desktop && !tv)
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          data-tv-local-only
-          aria-describedby={undefined}
-          onCloseAutoFocus={restoreFocus}
-          className="gap-0 sm:max-w-2xl"
-        >
-          <DialogTitle className="mb-5 font-display text-heading">{title}</DialogTitle>
+        <DialogContent data-tv-local-only size="2xl" className="gap-0" finalFocus={openerRef}>
+          <DialogTitle className="mb-5 text-(length:--text-heading)">{title}</DialogTitle>
           {body}
         </DialogContent>
       </Dialog>
@@ -127,12 +121,11 @@ export function ShareDialog({
       <SheetContent
         data-tv-local-only
         side="bottom"
-        aria-describedby={undefined}
-        onCloseAutoFocus={restoreFocus}
-        className="max-h-[90dvh] items-center overflow-y-auto px-(--gutter) pt-6 pb-8"
+        finalFocus={openerRef}
+        className="items-center bg-background px-(--gutter) pt-6 pb-8"
       >
         <div className="grid w-full max-w-2xl">
-          <SheetTitle className="mb-5 font-display text-heading">{title}</SheetTitle>
+          <SheetTitle className="mb-5 text-(length:--text-heading)">{title}</SheetTitle>
           {body}
         </div>
       </SheetContent>
@@ -380,13 +373,12 @@ function ShareForm({ onDone }: { onDone: () => void }) {
     >
       <div className="grid gap-2">
         <ToggleGroup
-          type="single"
           aria-label="What to share"
-          spacing={2}
           className="w-full flex-wrap"
-          value={picked.id}
+          loopFocus={false}
+          value={[picked.id]}
           disabled={pending || listing}
-          onValueChange={(value) => {
+          onValueChange={([value]) => {
             const next = kinds.find((item) => item.id === value);
             if (next) {
               setPicked(next);
@@ -472,16 +464,12 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             <Select
               value={audioDeviceId}
               disabled={!available || !!reason || (kind.intent === "live" && !inputs?.length)}
-              onValueChange={setAudioDeviceId}
+              onValueChange={(id) => id && setAudioDeviceId(id)}
             >
               <SelectTrigger id="live-audio-input" className="w-56 max-w-full">
                 <SelectValue placeholder="Choose an input" />
               </SelectTrigger>
-              <SelectContent
-                data-tv-local-only
-                position="popper"
-                className="max-w-[calc(100vw-2rem)]"
-              >
+              <SelectList data-tv-local-only>
                 {kind.intent !== "live" && <SelectItem value="default">System default</SelectItem>}
                 {inputs
                   ?.filter((input) => input.deviceId !== "default")
@@ -494,7 +482,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
                       {input.label || `Audio input ${index + 1}`}
                     </SelectItem>
                   ))}
-              </SelectContent>
+              </SelectList>
             </Select>
             {/* Browsers name inputs only once microphone access is allowed. */}
             <Button
@@ -545,9 +533,9 @@ function ShareForm({ onDone }: { onDone: () => void }) {
       {devices.length > 0 && (
         <Row label="Play on">
           <ToggleGroup
-            type="multiple"
+            multiple
             aria-label="Play on"
-            spacing={2}
+            loopFocus={false}
             className="flex-wrap justify-end"
             value={chosen.map((device) => device.id)}
             disabled={pending}
@@ -582,6 +570,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             }
           >
             <Switch
+              size="sm"
               id="live-include-audio"
               checked={sound}
               disabled={pending || !systemAudio}
@@ -665,7 +654,7 @@ export function PictureSelects({
       <Select
         value={quality}
         disabled={disabled}
-        onValueChange={(value) => onQuality(value as LiveVideoQuality)}
+        onValueChange={(value) => value && onQuality(value)}
       >
         <SelectTrigger
           id={id}
@@ -674,18 +663,18 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent data-tv-local-only>
+        <SelectList data-tv-local-only>
           {Object.entries(qualityLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}
-        </SelectContent>
+        </SelectList>
       </Select>
       <Select
         value={String(frameRate)}
         disabled={disabled}
-        onValueChange={(value) => onFrameRate(Number(value) as LiveVideoFrameRate)}
+        onValueChange={(value) => value && onFrameRate(Number(value) as LiveVideoFrameRate)}
       >
         <SelectTrigger
           aria-label="Frame rate"
@@ -694,13 +683,13 @@ export function PictureSelects({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent data-tv-local-only>
+        <SelectList data-tv-local-only>
           {Object.entries(frameRateLabels).map(([value, label]) => (
             <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}
-        </SelectContent>
+        </SelectList>
       </Select>
     </div>
   );
@@ -748,14 +737,11 @@ function Pictures({
     );
   return (
     <ToggleGroup
-      type="single"
       aria-label={label}
-      spacing={0}
-      value={value}
+      loopFocus={false}
+      value={[value]}
       disabled={disabled}
-      onValueChange={(next) => {
-        if (next) onValueChange(next);
-      }}
+      onValueChange={([next]) => next && onValueChange(next)}
       className="grid max-h-80 w-full grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] items-start gap-x-3 gap-y-4 overflow-y-auto rounded-none p-1"
     >
       {sources.map((source) => (
@@ -763,7 +749,7 @@ function Pictures({
           key={source.id}
           value={source.id}
           title={source.name}
-          className="group/picture h-auto touch:h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-md p-0 text-left font-normal whitespace-normal focus-visible:bg-transparent focus-visible:text-foreground data-[state=on]:bg-transparent"
+          className="group/picture h-auto touch:h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-md p-0 text-left font-normal whitespace-normal focus-visible:bg-transparent focus-visible:text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
           <span
             className={cn(

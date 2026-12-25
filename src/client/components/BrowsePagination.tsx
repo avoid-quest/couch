@@ -1,19 +1,17 @@
 import type { MouseEvent, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
+  Button,
   Pagination,
   PaginationContent,
   PaginationItem,
-  PaginationLink,
-} from "@/components/ui/pagination";
+  Select,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /** One pager under every list with more than one page: Previous, the page and Next hold their slots, disabled when they can't move. */
 export function BrowsePagination({
@@ -37,14 +35,15 @@ export function BrowsePagination({
   const step = (href: string | undefined, label: string, icon: ReactNode) => (
     <PaginationItem>
       {href && !disabled ? (
-        <PaginationLink
+        <ButtonLink
+          variant="ghost"
           size="icon"
           href={href}
           aria-label={label}
           onClick={(event) => onNavigate(event, href)}
         >
           {icon}
-        </PaginationLink>
+        </ButtonLink>
       ) : (
         <Button variant="ghost" size="icon" disabled aria-label={label}>
           {icon}
@@ -58,8 +57,8 @@ export function BrowsePagination({
         {step(previous, "Previous page", <ChevronLeft aria-hidden="true" />)}
         <PaginationItem>
           <Select
-            value={String(page)}
-            onValueChange={(value) => onSelectPage(Number(value))}
+            value={page}
+            onValueChange={(value) => value && onSelectPage(value)}
             disabled={disabled || !pages}
           >
             <SelectTrigger
@@ -68,14 +67,14 @@ export function BrowsePagination({
             >
               <SelectValue>{pages ? `Page ${page} of ${pages}` : `Page ${page}`}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectList>
               {Array.from({ length: pages ?? page }, (_, index) => (
-                <SelectItem key={index} value={String(index + 1)}>
+                <SelectItem key={index} value={index + 1}>
                   Page {index + 1}
                   {pages ? ` of ${pages}` : ""}
                 </SelectItem>
               ))}
-            </SelectContent>
+            </SelectList>
           </Select>
         </PaginationItem>
         {step(next, "Next page", <ChevronRight aria-hidden="true" />)}

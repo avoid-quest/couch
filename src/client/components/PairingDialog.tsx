@@ -2,18 +2,20 @@ import type { ConnectionInfo } from "../../shared/protocol";
 import { useEffect, useRef, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
 import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Dialog,
   DialogContent,
-  DialogTitle,
-  DialogHeader,
   DialogDescription,
-} from "@/components/ui/dialog";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Button } from "@/components/ui/button";
+  DialogTitle,
+} from "@avoid.quest/ui";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { deviceName, offline } from "@/copy";
 import { SetupQr } from "./SetupQr";
 import { notice } from "@/toasts";
+import { LayerHeader } from "@/components/Layer";
 
 export function PairingDialog({
   credentials,
@@ -33,6 +35,7 @@ export function PairingDialog({
   const state = useOptionalSessionGate()?.state;
   const name = state?.installationName;
   const [url, ...alternatives] = urls;
+  const panel = useRef<HTMLDivElement>(null);
   // A Device that pairs while the dialog is open closes it. The first one paired becomes the admin.
   const before = useRef<{ ids: Set<string>; admin?: boolean } | null>(null);
   useEffect(() => {
@@ -56,18 +59,17 @@ export function PairingDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="gap-8 sm:max-w-2xl"
-        onCloseAutoFocus={(event) => {
-          if (openerRef?.current) {
-            event.preventDefault();
-            openerRef.current.focus();
-          }
-        }}
+        ref={panel}
+        size="2xl"
+        className="gap-8"
+        // A button rather than the address, which OK on a remote would open on the TV.
+        initialFocus={() => panel.current?.querySelector("button") ?? true}
+        finalFocus={openerRef}
       >
-        <DialogHeader>
+        <LayerHeader>
           <DialogTitle>Pair a device</DialogTitle>
           <DialogDescription>Connect to {deviceName(name)} on the same Wi-Fi.</DialogDescription>
-        </DialogHeader>
+        </LayerHeader>
         {connected && url ? (
           <div className="grid min-w-0 items-center gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="grid min-w-0 gap-4">
@@ -90,14 +92,9 @@ export function PairingDialog({
               </p>
               {!!alternatives.length && (
                 <Collapsible>
-                  <CollapsibleTrigger asChild>
-                    <Button variant="ghost" className="group -ml-3.5">
-                      Other addresses
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 group-data-[state=open]:rotate-180"
-                      />
-                    </Button>
+                  <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+                    Other addresses
+                    <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
                   </CollapsibleTrigger>
                   <CollapsibleContent className="grid gap-3 pt-3">
                     <ul className="grid gap-2">

@@ -12,20 +12,10 @@ import {
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button, Spinner } from "@avoid.quest/ui";
 import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
+import { Confirm } from "@/components/Confirm";
 
 type Change = (action: Omit<BluetoothAction, "owner">) => void;
 
@@ -245,36 +235,24 @@ export function BluetoothSettings({
           </Alert>
         )}
       </SettingsSection>
-      <AlertDialog
+      <Confirm
         open={!!confirm}
-        onOpenChange={(open) => {
-          if (!open) setConfirm(null);
+        title={
+          confirm?.op === "forget" ? `Forget ${confirm.name}?` : `Disconnect ${confirm?.name}?`
+        }
+        description={
+          confirm?.op === "forget"
+            ? "You'll need to pair it again."
+            : "You can connect it again later."
+        }
+        verb={confirm?.op === "forget" ? "Forget" : "Disconnect"}
+        destructive
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          if (confirm) change({ op: confirm.op, device: confirm.address });
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm?.op === "forget"
-                ? `Forget ${confirm.name}?`
-                : `Disconnect ${confirm?.name}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm?.op === "forget"
-                ? "You'll need to pair it again."
-                : "You can connect it again later."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => confirm && change({ op: confirm.op, device: confirm.address })}
-            >
-              {confirm?.op === "forget" ? "Forget" : "Disconnect"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </>
   );
 }

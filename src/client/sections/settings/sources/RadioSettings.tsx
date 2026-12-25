@@ -5,22 +5,12 @@ import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/rad
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
+import { Confirm } from "@/components/Confirm";
 
 const empty: SourceCredentials = { origin: "", token: "" };
 const updated = (at: number | null) =>
@@ -242,30 +232,19 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
           </div>
         </SettingsSection>
       </form>
-      <AlertDialog
+      <Confirm
+        data-tv-local-only
         open={!!removing}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null);
+        title={`Remove ${removing?.name}?`}
+        description="Saved stations stay."
+        verb="Remove"
+        destructive
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          setRemoving(null);
+          if (removing) update(`playlists/${encodeURIComponent(removing.id)}`, "DELETE");
         }}
-      >
-        <AlertDialogContent data-tv-local-only>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>Saved stations stay.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() =>
-                removing && update(`playlists/${encodeURIComponent(removing.id)}`, "DELETE")
-              }
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </div>
   );
 }

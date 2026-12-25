@@ -8,9 +8,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Play, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Stage, StageTitle } from "@/components/Stage";
 import { MediaTile } from "@/components/MediaTile";
 import { historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
@@ -741,25 +740,20 @@ export function HomePage() {
           ),
         )}
 
-      <Sheet modal={false} open={queueOpen} onOpenChange={setQueueOpen}>
+      <Sheet open={queueOpen} onOpenChange={setQueueOpen}>
         <SheetContent
-          side="right"
-          aria-describedby={undefined}
-          className="gap-0 overflow-y-auto bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+          size="lg"
+          className="w-full gap-0 overflow-y-auto bg-background"
           showCloseButton={false}
         >
           <SheetHeader className="sticky top-0 z-10 flex-row items-center justify-between gap-2 border-b bg-background px-6 py-4">
-            <SheetTitle className="text-base font-medium">Up next</SheetTitle>
-            <SheetClose asChild>
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                className="-mr-2.5 size-11"
-                aria-label="Close"
-                title="Close"
-              >
-                <X aria-hidden="true" />
-              </Button>
+            <SheetTitle>Up next</SheetTitle>
+            <SheetClose
+              render={<Button variant="ghost" size="icon-lg" className="-mr-2.5 size-11" />}
+              aria-label="Close"
+              title="Close"
+            >
+              <X aria-hidden="true" />
             </SheetClose>
           </SheetHeader>
           <div className="px-6 pt-4 pb-8">

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SavedPage } from "../sections/saved/SavedPage";
-import { savedTabs, type SavedTab } from "../sections/saved/SavedSections";
+import { savedTabs, type SavedTab } from "../sections/saved/saved-tabs";
 
 // The open tab lives in the URL, so Back and the player return to it; without one, Saved opens the first that holds something.
 export const Route = createFileRoute("/saved")({

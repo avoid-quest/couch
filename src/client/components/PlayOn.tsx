@@ -1,13 +1,13 @@
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@avoid.quest/ui";
 import { announcePlay, deviceId } from "@/session/device-id";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { playOnTargets } from "@/session/where-it-plays";
@@ -62,7 +62,7 @@ function Devices({
       key={device.id}
       disabled={disabled}
       className="flex-col items-start gap-0.5"
-      onSelect={() => onPlay(device.id)}
+      onClick={() => onPlay(device.id)}
     >
       <span className="w-full break-words">{device.name}</span>
       {(device.id === here || device.id === sharingDeviceId) && (
@@ -126,11 +126,12 @@ export function PlayOnMenu({
 }) {
   if (!usePlayOn().devices.length) return null;
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size={size} disabled={disabled} aria-label={`Play ${title} on`}>
-          Play on
-        </Button>
+    <DropdownMenu loopFocus={false} modal={false}>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size={size} disabled={disabled} />}
+        aria-label={`Play ${title} on`}
+      >
+        Play on
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <Devices onPlay={onPlay} sharingDeviceId={sharingDeviceId} />

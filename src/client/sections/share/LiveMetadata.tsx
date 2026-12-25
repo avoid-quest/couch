@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@avoid.quest/ui";
 import { errorText, useSessionGate } from "@/session/session-context";
 import type { LiveMetadata, LiveSource } from "../../../shared/live-input";
 

@@ -9,6 +9,9 @@ import type { StartupState } from "../../shared/startup";
 import { validStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import { apiJson, type ApiCredentials } from "./client";
 
+/** Keys Share on network's save so first-run setup can wait for it and read what it saved. */
+export const sharingMutationKey = ["settings", "sharing"];
+
 // The server bumps each root after a write or a device change. Polling is
 // reserved for hardware work that finishes on its own (see each factory).
 

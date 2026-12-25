@@ -1,30 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { Slider } from "@/components/ui/slider";
+import { Slider } from "@avoid.quest/ui";
 import { isTvPresentation } from "@/session/presentation";
 
-// A remote moves faders 5 per press (Volume sets its own).
+/** A level from 0 to `max` that asks as it is let go. A remote moves it 5 per press (Volume sets its own). */
 export function RangeControl({
   label,
   value,
   max,
   disabled,
   onCommit,
-  showValue = true,
   keyboardStep = isTvPresentation() ? 5 : 1,
-  pageFirst = false,
-  orientation,
-  buffered,
 }: {
   label: string;
   value: number;
   max: number;
   disabled: boolean;
   onCommit: (value: number) => Promise<boolean>;
-  showValue?: boolean;
   keyboardStep?: number;
-  pageFirst?: boolean;
-  orientation?: "horizontal" | "vertical";
-  buffered?: number | null;
 }) {
   const [draft, setDraft] = useState<number | null>(null);
   // A focused keyboard edit keeps its target; command acceptance is not a player observation.
@@ -49,8 +41,6 @@ export function RangeControl({
     if (disabled) cancel();
   }, [disabled]);
   const current = Math.max(0, Math.min(max, draft ?? value));
-  const [less, more] =
-    orientation === "vertical" ? ["ArrowDown", "ArrowUp"] : ["ArrowLeft", "ArrowRight"];
   const commit = (next: number) => {
     if (disabled || canceled.current) return;
     const committed = ++revision.current;
@@ -65,27 +55,21 @@ export function RangeControl({
   };
   return (
     <Slider
-      orientation={orientation}
-      buffered={buffered}
-      data-page-first={pageFirst || undefined}
       aria-label={label}
-      aria-valuetext={
-        showValue
-          ? `${Math.round(current)} percent`
-          : `${Math.floor(current / 60)} minutes ${Math.floor(current % 60)} seconds`
-      }
-      min={0}
+      aria-valuetext={`${Math.round(current)} percent`}
+      className="flex items-center touch:min-h-11"
       max={Math.max(1, max)}
-      step={1}
-      value={[current]}
+      value={current}
       disabled={disabled}
-      onValueChange={(values) => {
-        if (!disabled && !canceled.current) setDraft(values[0]!);
+      onValueChange={(next) => {
+        if (!canceled.current) setDraft(next);
       }}
+      onValueCommitted={commit}
       onKeyDownCapture={(event) => {
         if (disabled) return;
         if (event.key === "Escape") {
-          if (draft !== null || pointer.current !== null) {
+          // Only a drag is given up: what a key set is already sent, so there Escape closes the panel at once.
+          if (pointer.current !== null) {
             event.preventDefault();
             event.stopPropagation();
             cancel();
@@ -93,39 +77,18 @@ export function RangeControl({
           return;
         }
         canceled.current = false;
-        if (keyboardStep !== 1 && (event.key === less || event.key === more)) {
+        if (/^(Arrow|Page|Home$|End$)/.test(event.key)) keyboard.current = true;
+        if (keyboardStep !== 1 && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
           event.preventDefault();
           event.stopPropagation();
-          keyboard.current = true;
-          const next = Math.max(
-            0,
-            Math.min(max, current + (event.key === less ? -keyboardStep : keyboardStep)),
-          );
+          const step = event.key === "ArrowLeft" ? -keyboardStep : keyboardStep;
+          const next = Math.max(0, Math.min(max, current + step));
           setDraft(next);
           commit(next);
         }
       }}
-      onKeyDown={(event) => {
-        if (
-          !disabled &&
-          [
-            "Home",
-            "End",
-            "ArrowLeft",
-            "ArrowRight",
-            "ArrowUp",
-            "ArrowDown",
-            "PageUp",
-            "PageDown",
-          ].includes(event.key)
-        )
-          keyboard.current = true;
-      }}
-      onPointerDown={(event) => {
-        if (disabled || event.button !== 0) {
-          event.preventDefault();
-          return;
-        }
+      onPointerDownCapture={(event) => {
+        if (disabled || event.button !== 0) return;
         canceled.current = false;
         pointer.current = event.pointerId;
         keyboard.current = false;
@@ -137,7 +100,6 @@ export function RangeControl({
       onLostPointerCapture={() => {
         if (pointer.current !== null) cancel();
       }}
-      onValueCommit={(values) => commit(values[0]!)}
       onBlur={cancel}
       onPointerCancel={cancel}
     />
