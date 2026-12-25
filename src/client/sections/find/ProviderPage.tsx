@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } fro
 import { Link, useNavigate } from "@tanstack/react-router";
 import { readCollectionSearch, collectionPagination } from "@/collection-pagination";
 import { collectionLocation, keepSection, useOwnSearch } from "@/detail-navigation";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -452,6 +453,7 @@ function CollectionHeader({
   trail: ReactNode;
 }) {
   const disabled = !canPlay || c.disabled;
+  const homeVerb = useHomeVerb();
   // The trail above already links the collections holding the page; a creator that is one of them, or the page, goes.
   const creator =
     c.creator &&
@@ -488,6 +490,7 @@ function CollectionHeader({
       save={c.save && { saved: !!c.saved, run: c.save, disabled: c.disabled || c.saveDisabled }}
       playOn={c.playOn && { run: c.playOn, disabled }}
       more={[
+        ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }) : []),
         ...browserActions(c.url),
         ...(c.playNext ? [{ label: "Play next", disabled: c.disabled, run: c.playNext }] : []),
       ]}

@@ -613,6 +613,13 @@ export function HeaderSearch({ className }: { className?: string }) {
                     input.current?.blur();
                   })
                 }
+                onHome={(run) =>
+                  leave(() => {
+                    run();
+                    setDraft((current) => ({ ...current, value: "" }));
+                    input.current?.blur();
+                  })
+                }
               />
             ) : (
               <Empty
@@ -839,6 +846,7 @@ function Typed({
   onOpen,
   onPlayStation,
   onLink,
+  onHome,
 }: {
   text: string;
   link: boolean;
@@ -857,6 +865,7 @@ function Typed({
   onOpen: (href: string) => void;
   onPlayStation: (station: RadioStation) => void;
   onLink: (verb: LinkVerb, list: { title?: string; count?: number }) => void;
+  onHome: (run: () => void) => void;
 }) {
   const remote = usePaletteHits(link ? "" : text, scope, moved);
   const tv = isTvPresentation();
@@ -927,6 +936,7 @@ function Typed({
         onOpen={onOpen}
         onLink={onLink}
         onPlayStation={onPlayStation}
+        onHome={onHome}
         onSearch={onSearch}
       />
     );

@@ -20,6 +20,7 @@ import {
 } from "@/api/providers";
 import { forLaterQuery } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { apiFetch } from "@/api/client";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
@@ -310,6 +311,7 @@ function OnlineResults(props: Props) {
   const later = useQuery({ ...forLaterQuery(props), enabled: props.connected, retry: false });
   // The one place provider items become hits, so Hide reaches Search, source pages and Home alike.
   const { isHidden, hide } = useHidden(props, props.connected);
+  const homeVerb = useHomeVerb();
   // What the page shows: "More" counts these, not what is hidden.
   const shown = page?.items.filter((item) => !isHidden(item)) ?? [];
   const history = useQuery({
@@ -547,6 +549,7 @@ function OnlineResults(props: Props) {
                     ]
                   : []),
                 ...(pageSection(item) && !saved ? [] : [saveAction]),
+                ...homeVerb(item),
               ]),
           ...browserActions(item.url),
           { label: "Hide", disabled: !props.connected, run: () => void hide(item) },
@@ -780,6 +783,7 @@ function OnlineResults(props: Props) {
     visible,
     favorites,
     isHidden,
+    homeVerb,
     later.data,
     history.data,
     history.isLoading,

@@ -52,7 +52,7 @@ export function usePastedList(
       : undefined);
   // Queue all can add only what Up next has room for.
   const queued = useOptionalSessionGate()?.state?.queue.length ?? 0;
-  return { title: page?.title, count, queued };
+  return { url: page?.item?.url, title: page?.title, count, queued };
 }
 
 /**

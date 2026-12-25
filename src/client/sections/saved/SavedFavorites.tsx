@@ -17,6 +17,7 @@ import type { Credentials } from "../../session/session";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { apiSend } from "@/api/client";
+import { useHomeVerb } from "@/sections/home/home-rows";
 import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
 import { savedNotice } from "@/copy";
 import { collectionSubtitle, metaLine } from "@/media-caption";
@@ -169,6 +170,7 @@ export function SavedFavorites({
     () => section.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? heading.current,
   );
   const { play } = usePlayOn();
+  const homeVerb = useHomeVerb();
   const enqueue = async (favorite: Favorite, playNow: boolean, deviceId?: string) => {
     if (!connected || pending) return;
     setEnqueueing(true);
@@ -260,6 +262,7 @@ export function SavedFavorites({
             disabled: !connected || pending,
             run: () => void enqueue(favorite, false),
           },
+          ...(browse ? homeVerb(favorite.item) : []),
           ...browserActions(
             favorite.kind === "provider" ? favorite.item.url : favorite.item.homepage,
           ),
