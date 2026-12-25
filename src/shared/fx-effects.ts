@@ -13,9 +13,20 @@ const LEFT_OUT = {
   Werkstatt: "Runs a script, and Core takes no code from a page",
 };
 
-/** What FX offers: all the effects openDAW has, so its next one is here after an update. */
+// Not offered for now. A saved chain with one still plays.
+const NOT_FOR_NOW = {
+  Gate: "Starts shut below -6 dB, which silences most films until its threshold is turned down",
+  Vocoder: "Turns speech into noise, and the panel has no choices to change what it listens to",
+};
+
+/** What Core plays: all the effects openDAW has, so its next one is here after an update. */
 export const FX_EFFECTS = OPENDAW_EFFECTS.filter(
   ({ type }) => !isContainerType(type) && !Object.hasOwn(LEFT_OUT, type),
+);
+
+/** What the panel offers to add. */
+export const OFFERED_FX_EFFECTS = FX_EFFECTS.filter(
+  ({ type }) => !Object.hasOwn(NOT_FOR_NOW, type),
 );
 
 /** The switch of the band that a knob belongs to, as an equalizer has one for each. */

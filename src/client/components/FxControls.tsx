@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
-import { FX_EFFECTS, isBandOff, turnKnob } from "../../shared/fx-effects";
+import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
 import type { Action } from "../../shared/protocol";
 import { createFxSaves, type FxSave } from "./fx-saves";
 
@@ -215,7 +215,7 @@ export function FxControls({
             value=""
             disabled={disabled || shown.effects.length >= MAX_FX_EFFECTS}
             onValueChange={(type) => {
-              const offered = FX_EFFECTS.find((offer) => offer.type === type);
+              const offered = OFFERED_FX_EFFECTS.find((offer) => offer.type === type);
               if (offered) add(offered.type);
             }}
           >
@@ -229,7 +229,7 @@ export function FxControls({
               />
             </SelectTrigger>
             <SelectContent>
-              {FX_EFFECTS.map(({ name, type }) => (
+              {OFFERED_FX_EFFECTS.map(({ name, type }) => (
                 <SelectItem key={type} value={type}>
                   {name}
                 </SelectItem>

@@ -16,7 +16,7 @@ import { parseFxSettings, readFxSettings } from "../src/server/fx";
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
 import { DEFAULT_FX_SETTINGS, MAX_FX_EFFECTS, type FxSettings } from "../src/shared/fx";
-import { FX_EFFECTS, isBandOff, turnKnob } from "../src/shared/fx-effects";
+import { FX_EFFECTS, isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../src/shared/fx-effects";
 
 const delay = effect("Delay", "delay-1");
 const reverb = effect("DattorroReverb", "reverb-1", { enabled: false, order: 1 });
@@ -170,12 +170,28 @@ test("FX settings come back rebuilt from checked fields, never as the object tha
 });
 
 test("FX offers all that openDAW has, but what stands in fx-effects.ts with its reason", () => {
-  const offered = FX_EFFECTS.map(({ type }) => type);
+  const offered = OFFERED_FX_EFFECTS.map(({ type }) => type);
   const missing = OPENDAW_EFFECTS.map(({ type }) => type).filter(
     (type) => !offered.includes(type) && !isContainerType(type),
   );
-  expect(missing).toEqual(["Autotune", "PitchShifter", "NeuralAmp", "Werkstatt"]);
+  expect(missing.toSorted()).toEqual([
+    "Autotune",
+    "Gate",
+    "NeuralAmp",
+    "PitchShifter",
+    "Vocoder",
+    "Werkstatt",
+  ]);
   expect(offered).toContain("Corrode");
+});
+
+test("a chain with a Gate or a Vocoder still plays, though FX doesn't offer them", () => {
+  const settings = {
+    enabled: true,
+    effects: [effect("Gate", "gate"), effect("Vocoder", "voice", { order: 1 })],
+  };
+  expect(readFxSettings(settings)).toEqual(settings);
+  expect(parseFxSettings(settings)).toEqual(settings);
 });
 
 test("turning a knob of a band that openDAW starts off switches it on, and Core takes that", () => {
