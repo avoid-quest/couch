@@ -54,7 +54,7 @@ import { LiveMetadataFields } from "./LiveMetadata";
 
 // A chip: a quiet capsule that steps up under the pointer, the chosen one checked (Search's kinds do the same).
 const chip =
-  "h-control flex-none gap-1.5 rounded-full bg-secondary px-3.5 font-normal hover:bg-fill-hover data-[state=on]:bg-secondary touch:h-11";
+  "h-control flex-none gap-1.5 rounded-full bg-secondary px-3.5 font-normal hover:bg-secondary-hover data-[state=on]:bg-secondary touch:h-11";
 
 /** One label beside its control, on a divided row. */
 function Row({

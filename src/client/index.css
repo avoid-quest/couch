@@ -3,12 +3,11 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "@avoid.quest/ui/bare.css";
 @import "@fontsource-variable/inter-tight";
 /* The display face (docs/design.md, Type): Mona Sans, with its width and weight axes. */
 @import "@fontsource-variable/mona-sans/wdth.css";
-/* Kit's audio knob reads Couch's own palette variables (--border, --foreground, --muted, --ring). */
+/* The styles of the shared components that Couch uses. One that isn't named here has none. */
 @source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
 
 @layer components {
@@ -37,10 +36,6 @@
   a {
     text-underline-offset: 4px;
   }
-  /* Per-client interface size (Settings, Appearance). */
-  :root {
-    --interface-scale: 1;
-  }
   body {
     min-width: 0;
   }
@@ -63,7 +58,6 @@
   }
 }
 
-@custom-variant dark (&:is(.dark *));
 /* Phones and narrow windows get 44px targets; Mira stays compact elsewhere. */
 @custom-variant touch {
   @media (max-width: 959px) {
@@ -90,38 +84,16 @@
   --font-heading: var(--font-display);
   --font-sans: "Inter Tight Variable", sans-serif;
   --font-display: "Mona Sans Variable", "Inter Tight Variable", sans-serif;
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --color-fill-hover: var(--fill-hover);
   --color-bar: var(--bar);
 }
-/* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule (rounded-full); a picture or a row
-   inside a surface has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl). */
+/* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule; a picture or a row inside a surface
+   has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl), a toast the largest (2xl). */
 @theme {
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  /* Control heights: a small control, a control (chips too), a verb, the header's search field. Touch raises each to 44px. */
-  --spacing-control-sm: 1.75rem;
-  --spacing-control: 2rem;
-  --spacing-control-lg: 2.75rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  /* The header's search field. */
   --spacing-field: 3rem;
   /* Spacing rhythm: inside a caption, heading to its content, between items, between sections. */
   --spacing-caption: 0.125rem;
@@ -150,7 +122,8 @@
   --default-transition-timing-function: var(--ease-out);
 }
 
-/* Clock: one dark theme. Black ground, white ink, hairlines; the picture brings the colour. */
+/* Clock: one dark theme. Black ground, white ink, hairlines; the picture brings the colour. Couch's values for the shared
+   components' variables, once and for all of them. */
 :root {
   --background: #000;
   --foreground: #fff;
@@ -160,10 +133,12 @@
   --popover-foreground: #fff;
   --primary: #fff;
   --primary-foreground: #000;
-  /* A chip's or a filled control's ground, one step up under a pointer (--fill-hover). */
+  /* A chip's or a filled control's ground, one step up under a pointer. */
   --secondary: rgb(255 255 255 / 10%);
   --secondary-foreground: #fff;
-  --fill-hover: rgb(255 255 255 / 16%);
+  --secondary-hover: rgb(255 255 255 / 16%);
+  /* A quiet button answers a pointer with its ink alone; one with a fill of its own writes it as `dark:bg-…` to keep it. */
+  --ghost-hover: transparent;
   /* Toasts' ground; the same colour as the bar's glass without a tone (@property --tone). */
   --bar: #1c1c1e;
   --muted: #171717;
@@ -171,18 +146,30 @@
   /* A list's row under the pointer (menus, the palette, a Select): a quiet fill, the ink unchanged. Keys invert it. */
   --accent: rgb(255 255 255 / 10%);
   --accent-foreground: #fff;
-  --destructive: oklch(0.704 0.191 22.216);
   --border: rgb(255 255 255 / 14%);
   --input: rgb(255 255 255 / 16%);
   --ring: #fff;
+  --overlay: rgb(0 0 0 / 80%);
+  --popup-shadow: 0 0 #0000;
+  --sheet-shadow: 0 0 #0000;
+  --radius: 0.75rem;
+  --dialog-padding: 1.5rem;
+  /* Control heights: a small control, a control (chips too), a verb. */
+  --control-height-sm: 1.75rem;
+  --control-height: 2rem;
+  --control-height-lg: 2.75rem;
+  --control-text-sm: 0.875rem;
   --gutter: clamp(1rem, 4vw, 3rem);
-  color-scheme: dark;
+}
+/* Fingers get 44px targets, as the `touch:` variant says. */
+@media (max-width: 959px), (pointer: coarse) {
+  :root {
+    --control-height-sm: 2.75rem;
+    --control-height: 2.75rem;
+  }
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
   /* One layout scaled proportionally: 1rem is 1/80 of the width (24px on a 1080p TV). */
   html {
     @apply font-sans;
@@ -190,16 +177,11 @@
     font-variant-numeric: tabular-nums;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply subpixel-antialiased;
   }
   button,
   [role="button"] {
     touch-action: manipulation;
-  }
-  /* Whatever a press acts on shows the hand, as links do (Tailwind 4 leaves buttons on the arrow; shadcn's upgrade note). */
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
   }
   :is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
     outline: 2px solid var(--ring);
