@@ -134,6 +134,7 @@ export function createCatalog({ radio, viewing }: Services) {
                 subtitle: saved.subtitle ?? queueEntry.subtitle,
                 description: saved.description ?? queueEntry.description,
                 thumbnail: saved.thumbnail ?? queueEntry.thumbnail,
+                images: saved.images ?? queueEntry.images,
                 collection:
                   queueEntry.collection ??
                   (saved.id === queueEntry.id ? saved.collection : undefined),
@@ -156,6 +157,7 @@ export function createCatalog({ radio, viewing }: Services) {
             playable: true,
             creator: source.creator,
             thumbnail: source.thumbnail,
+            images: source.images,
             subtitle: source.subtitle,
             description: source.description,
             collection: source.collection,

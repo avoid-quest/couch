@@ -162,6 +162,7 @@ async function channelPage(
   return withProviderItem("youtube", url, "channel", {
     title: youtubeChannelTitle(url, label(collection?.title)),
     thumbnail: youtubeThumbnail(collection),
+    images: collection?.images,
     items: [
       ["videos", "Videos"],
       ["playlists", "Playlists"],
@@ -229,6 +230,7 @@ export function createYouTubeBrowser(load = read) {
       title: title ?? (source.kind === "media" ? items[0]?.title : undefined) ?? "YouTube",
       parent: parent?.kind === "channel" ? { title: parent.title, url: parent.url } : undefined,
       thumbnail: youtubeThumbnail(parent),
+      images: parent?.images,
       subtitle: label(parent?.subtitle),
       description: label(parent?.description, 2000),
       count: result.total,

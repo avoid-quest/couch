@@ -151,6 +151,7 @@ function mapListMeta(entity: Extract<SourceItem, { type: "collection" }>) {
     subtitle: label(entity.subtitle, 300),
     description: label(entity.description, 2000),
     thumbnail: safeThumb(entity.images?.[0]?.url),
+    images: entity.images,
   };
 }
 

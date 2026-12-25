@@ -30,6 +30,7 @@ import type { SoundRouteState } from "../shared/sound";
 type Metadata = Pick<
   QueueEntry,
   | "thumbnail"
+  | "images"
   | "duration"
   | "endless"
   | "kind"
@@ -454,6 +455,7 @@ export function createSession(
             ...(details.subtitle ? { subtitle: details.subtitle } : {}),
             ...(details.description ? { description: details.description } : {}),
             ...(details.thumbnail ? { thumbnail: details.thumbnail } : {}),
+            ...(details.images ? { images: details.images } : {}),
             ...(catalogue && details.collection ? { collection: details.collection } : {}),
           })
         )
@@ -463,7 +465,7 @@ export function createSession(
       ...entry,
       ...details,
       ...(!catalogue && entry.thumbnail && (entry.subtitle || entry.description)
-        ? { thumbnail: entry.thumbnail }
+        ? { thumbnail: entry.thumbnail, images: entry.images }
         : {}),
       ...(entry.automaticTitle && title ? { title } : {}),
     };

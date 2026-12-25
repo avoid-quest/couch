@@ -44,6 +44,7 @@ export async function browseRaiPlay(
       count,
       nextCursor: count && items.length && count > items.length ? String(items.length) : undefined,
       thumbnail: item.thumbnail,
+      images: item.images,
       description: item.description,
       parent: item.collection,
     };
@@ -59,7 +60,13 @@ export async function browseRaiPlay(
         ? "On now"
         : (items.find((item) => item.collection?.url === target?.url)?.collection?.title ??
           "RaiPlay");
-  const page = { title, items, nextCursor: result.nextCursor, thumbnail: items[0]?.thumbnail };
+  const page = {
+    title,
+    items,
+    nextCursor: result.nextCursor,
+    thumbnail: items[0]?.thumbnail,
+    images: items[0]?.images,
+  };
   return target ? withProviderItem("raiplay", target.url, "collection", page) : page;
 }
 

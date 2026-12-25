@@ -1,4 +1,5 @@
 import { searchWords } from "@avoid.quest/sources";
+import type { CoverSizes } from "./media";
 
 export interface RadioStation {
   id: string;
@@ -43,6 +44,7 @@ export interface RadioProgrammeDetails {
   provider: "radio" | "xmltv";
   title: string;
   artworkUrl?: string;
+  images?: CoverSizes;
   description?: string;
   genre?: string;
   artist?: string;
@@ -63,6 +65,7 @@ export type RadioScheduleEntry = {
   end: number;
   description?: string;
   artworkUrl?: string;
+  images?: CoverSizes;
   categories?: string[];
 };
 export type RadioGuide = { programmes: RadioScheduleEntry[]; live: RadioProgrammeDetails | null };
@@ -129,6 +132,7 @@ export function radioNow(
     expiresAt: Math.min(scheduled.end, nextStart, matching?.expiresAt ?? scheduled.end),
     description: scheduled.description || matching?.description,
     artworkUrl: scheduled.artworkUrl || matching?.artworkUrl,
+    images: scheduled.images ?? matching?.images,
     categories: radioShowLabels({ categories: scheduled.categories, genre: matching?.genre }),
   };
 }

@@ -12,6 +12,7 @@ import { deviceId } from "./device-id";
 import { couchApp } from "./native-context";
 import { throughWebAudio } from "./renderer";
 import { fxActive } from "../../shared/fx";
+import { coverAt } from "@/cover";
 
 const actions = [
   "play",
@@ -101,7 +102,13 @@ export function useMediaSession() {
           ? ""
           : otherStation
         : (current?.collection?.parent?.title ?? current?.collection?.title ?? "")));
-  const artwork = listening ? null : (programme?.artworkUrl ?? current?.thumbnail ?? null);
+  const artwork = listening
+    ? null
+    : (coverAt(
+        programme?.artworkUrl ?? current?.thumbnail,
+        programme?.images ?? current?.images,
+        512,
+      ) ?? null);
   const live = listening || !!current?.endless || isRadio(current);
   const duration = live
     ? null

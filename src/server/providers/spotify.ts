@@ -112,13 +112,14 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
     const read = Spotify.get(link.url);
     const list = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (list.type !== "collection") throw changed();
-    const { title, thumbnail, subtitle } = sourceItem("spotify", list);
+    const { title, thumbnail, images, subtitle } = sourceItem("spotify", list);
     const items = (list.items ?? []).slice(0, 500).map((value, index) => {
       const artists = label(value.creator?.name);
       return {
         ...sourceItem("spotify", value),
         subtitle: artists ? `${artists}, ${from}` : from,
         thumbnail,
+        images,
         collection: { title, url: link.url, index: value.parent?.index ?? index },
       };
     });
@@ -127,6 +128,7 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
       title,
       subtitle,
       thumbnail,
+      images,
       items,
     });
   }

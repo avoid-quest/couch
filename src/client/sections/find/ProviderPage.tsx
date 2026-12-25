@@ -361,6 +361,7 @@ function CollectionPage({
                         title={hit.title}
                         meta={metaLine(mediaSubtitle(item))}
                         thumbnail={hit.thumbnail}
+                        images={hit.images}
                         source={hit.url}
                         shape="poster"
                         aria-label={`Open ${hit.title}`}
@@ -474,6 +475,7 @@ function CollectionHeader({
       meta={mediaSubtitle({ subtitle: c.subtitle, creator: c.creator, collection: c.context })}
       description={c.description}
       thumbnail={c.thumbnail}
+      images={c.images}
       shape={shape}
       position={c.position}
       duration={c.duration}

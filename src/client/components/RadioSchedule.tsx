@@ -60,7 +60,7 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
           aria-hidden="true"
           className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted [&>*]:size-full [&_img]:object-cover"
         >
-          <MediaArtwork thumbnail={show.artworkUrl} title={show.title} />
+          <MediaArtwork thumbnail={show.artworkUrl} images={show.images} title={show.title} />
         </div>
       )}
       <div className="grid min-w-0 gap-caption">

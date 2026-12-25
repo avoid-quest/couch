@@ -139,6 +139,7 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   return (
     <MediaArtwork
       thumbnail={hit.thumbnail}
+      images={hit.images}
       title={hit.title}
       collection={!!hit.collection && hit.collection !== "Album"}
       className={cn(

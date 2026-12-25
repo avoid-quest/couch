@@ -17,6 +17,7 @@ import type { ArtShape } from "@/art-shape";
 import { metaLine, withoutUrls } from "@/media-caption";
 import { formatDuration } from "@/time-format";
 import { cn } from "@/lib/utils";
+import type { CoverSizes } from "../../shared/media";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
@@ -103,6 +104,7 @@ export function DetailHeader({
   context,
   description,
   thumbnail,
+  images,
   shape = "video",
   fit,
   duration,
@@ -124,6 +126,7 @@ export function DetailHeader({
   context?: ReactNode;
   description?: string | null;
   thumbnail?: string;
+  images?: CoverSizes;
   shape?: ArtShape;
   /** Logos keep their margins: contain them in the frame. */
   fit?: "contain";
@@ -156,7 +159,14 @@ export function DetailHeader({
   const started = !!position && !!duration;
   const line = metaLine(meta, duration != null && !started && formatDuration(duration));
   return (
-    <Stage data-detail-header thumbnail={thumbnail ?? ""} shape={shape} fit={fit} title={title}>
+    <Stage
+      data-detail-header
+      thumbnail={thumbnail ?? ""}
+      images={images}
+      shape={shape}
+      fit={fit}
+      title={title}
+    >
       <div className="grid w-full justify-items-start gap-3">
         {trail}
         <StageTitle title={title}>

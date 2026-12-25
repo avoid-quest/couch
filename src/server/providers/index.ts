@@ -124,6 +124,16 @@ function savedItem(value: unknown): ProviderItem {
     url,
   };
   if (value.thumbnail !== undefined) item.thumbnail = publicUrl(value.thumbnail);
+  if (value.images !== undefined) {
+    if (!Array.isArray(value.images) || value.images.length > 16)
+      throw new ProviderError("Invalid saved item metadata.", 400);
+    const pixels = (size: unknown) => (Number.isSafeInteger(size) ? Number(size) : undefined);
+    item.images = value.images.map((image) => ({
+      url: publicUrl(image?.url),
+      width: pixels(image?.width),
+      height: pixels(image?.height),
+    }));
+  }
   for (const key of ["description", "subtitle"] as const) {
     if (value[key] === undefined) continue;
     if (

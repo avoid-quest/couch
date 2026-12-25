@@ -9,7 +9,7 @@ import { browseSpotify } from "./providers/spotify";
 
 export type ProviderMetadata = Pick<
   QueueEntry,
-  "subtitle" | "description" | "thumbnail" | "collection" | "creator"
+  "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
 >;
 
 // Only catalogue fields enter history. Extractor transport/auth metadata remains private.
@@ -31,6 +31,7 @@ export function providerMetadata(
       const url = new URL(item.thumbnail);
       if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password)
         result.thumbnail = url.href;
+      if (item.images) result.images = item.images;
     } catch {
       /* Optional artwork. */
     }

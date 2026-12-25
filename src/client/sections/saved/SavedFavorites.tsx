@@ -215,6 +215,7 @@ export function SavedFavorites({
             thumbnail={
               favorite.kind === "provider" ? favorite.item.thumbnail : favorite.item.logoUrl
             }
+            images={favorite.kind === "provider" ? favorite.item.images : undefined}
             title={itemTitle}
             collection={favorite.kind === "provider" && favorite.item.kind !== "media"}
           />

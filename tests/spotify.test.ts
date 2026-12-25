@@ -84,6 +84,10 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
       url: "https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2",
       subtitle: "Pitbull, Sensato, plays from YouTube",
       thumbnail: "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb",
+      images: [
+        { url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb", width: 640 },
+        { url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d00004851aaaa", width: 64 },
+      ],
       collection: { title: "Global Warming", url: spotifyAlbum, index: 0 },
       duration: 85.4,
     },
@@ -241,6 +245,15 @@ function spotifyWeb(search: unknown = spotifySearch) {
   }) as typeof fetch;
   return { calls, request };
 }
+
+test("a playlist's tracks, which name no cover, show the playlist's in every size", async () => {
+  const url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
+  const entity = { ...albumEntity, type: "playlist", id: "37i9dQZF1DXcBWIGoYBM5M" };
+  const catalog = createSpotifyCatalog((async () => spotifyPage(entity)) as typeof fetch);
+  const { item, items } = await catalog.browse({ url });
+  expect(item?.images).toHaveLength(2);
+  expect(items[0]).toMatchObject({ thumbnail: item!.thumbnail, images: item!.images });
+});
 
 test("Spotify search reads the web player's results with its anonymous token, top result first", async () => {
   const web = spotifyWeb();

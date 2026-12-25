@@ -9,7 +9,7 @@ import {
 } from "../../shared/providers";
 import { runtime } from "../runtime";
 import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
-import { browseLists, providerFailure } from "./source";
+import { browseLists, cover, providerFailure } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
 
@@ -58,7 +58,7 @@ function sameTarget(value: string, expected: Target): boolean {
     return false;
   }
 }
-export function bcbitsImage(value: unknown): string | undefined {
+function bcbitsImage(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 2_048 || /[\u0000-\u0020\u007f\\]/.test(value))
     return;
   const match =
@@ -68,11 +68,19 @@ export function bcbitsImage(value: unknown): string | undefined {
   if (match) return `https://${match[1]!.toLowerCase()}${match[2]}`;
 }
 
+/** Its cover in every size, when it is on Bandcamp's own picture host. */
+export function bandcampCover(
+  item: Pick<SourceItem, "images">,
+): Pick<ProviderItem, "thumbnail" | "images"> {
+  const thumbnail = bcbitsImage(item.images?.[0]?.url);
+  return thumbnail ? { ...cover(item), thumbnail } : {};
+}
+
 export function mapAlbumTracks(
   source: Target,
   entries: readonly SourceItem[] | undefined,
   albumTitle: string,
-  image: string | undefined,
+  image: Pick<ProviderItem, "thumbnail" | "images">,
   albumArtist: string | undefined,
 ): ProviderItem[] {
   const seen = new Set<string>();
@@ -100,7 +108,7 @@ export function mapAlbumTracks(
       ...(trackArtist
         ? { creator: { title: trackArtist, url: `https://${source.host}/` }, subtitle: trackArtist }
         : {}),
-      ...(image ? { thumbnail: image } : {}),
+      ...image,
       ...(duration !== undefined ? { duration } : {}),
       collection: { title: albumTitle, url: source.url, index: items.length },
     });
@@ -130,7 +138,7 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
     seen.add(source.url);
     const artist =
       label(entry.creator?.name) ?? (entry.kind === "album" ? label(entry.subtitle) : undefined);
-    const image = bcbitsImage(entry.images?.[0]?.url);
+    const image = bandcampCover(entry);
     items.push({
       id: providerItemId("bandcamp", source.url),
       provider: "bandcamp",
@@ -140,7 +148,7 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
       ...(artist
         ? { subtitle: artist, creator: { title: artist, url: `https://${source.host}/` } }
         : {}),
-      ...(image ? { thumbnail: image } : {}),
+      ...image,
     });
     if (items.length >= maxSearchResults) break;
   }
@@ -166,7 +174,7 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
     throw invalidCatalog();
   const title = label(info.title);
   if (!title) throw invalidCatalog();
-  const image = bcbitsImage(info.images?.[0]?.url);
+  const image = bandcampCover(info);
   const subtitle = label(info.creator?.name) ?? label(info.subtitle);
   const description = label(info.description, 2000);
   const items = mapAlbumTracks(source, info.items, title, image, subtitle);
@@ -175,7 +183,7 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
   return withProviderItem("bandcamp", source.url, "collection", {
     title,
     count,
-    thumbnail: image,
+    ...image,
     subtitle,
     description,
     items,
@@ -194,7 +202,7 @@ async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage
   if (!resolved || !sameTarget(resolved.url, source)) throw invalidCatalog();
   const title = label(resolved.title);
   if (!title) throw invalidCatalog();
-  const image = bcbitsImage(resolved.images?.[0]?.url);
+  const image = bandcampCover(resolved);
   const artist = label(resolved.creator?.name);
   const description = label(resolved.description, 1_000);
   const duration = validDuration(resolved.durationSec);
@@ -207,7 +215,7 @@ async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage
     ...(artist
       ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
       : {}),
-    ...(image ? { thumbnail: image } : {}),
+    ...image,
     ...(description ? { description } : {}),
     ...(duration !== undefined ? { duration } : {}),
   };

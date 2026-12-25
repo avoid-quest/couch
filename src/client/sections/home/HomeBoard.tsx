@@ -3,6 +3,7 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList } from "@/components/MediaRow";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { ShelfHeading } from "@/components/Shelf";
+import type { CoverSizes } from "../../../shared/media";
 
 /**
  * Your own rows (Continue, For later, Played recently, Up next) as one board: short lists side by side, sharing the
@@ -56,16 +57,18 @@ export function BoardList({
 /** A board row's thumbnail: the artwork, and how far it got as a line along its foot. */
 export function BoardArt({
   thumbnail,
+  images,
   title,
   progress,
 }: {
   thumbnail?: string;
+  images?: CoverSizes;
   title: string;
   progress?: number;
 }) {
   return (
     <>
-      <MediaArtwork thumbnail={thumbnail} title={title} />
+      <MediaArtwork thumbnail={thumbnail} images={images} title={title} />
       {progress != null && (
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5! bg-black/60">
           <span

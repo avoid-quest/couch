@@ -23,6 +23,7 @@ import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { WhereItPlays } from "./Outputs";
 import type { Action } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
+import { coverAt } from "@/cover";
 
 // Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
 // for a commit during navigation, so the tallest registered one wins.
@@ -153,7 +154,9 @@ export function NowPlayingBar({
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   // The glass takes the playing artwork's colour (docs/design.md, Glass).
-  const light = useArtworkLight(programme?.artworkUrl || current?.thumbnail);
+  const light = useArtworkLight(
+    coverAt(programme?.artworkUrl || current?.thumbnail, programme?.images ?? current?.images, 16),
+  );
   if (!current) return null;
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   const settings =
@@ -180,9 +183,13 @@ export function NowPlayingBar({
   const at = playsOn(state);
   const title = programme?.title || current.title;
   const artwork = programme?.artworkUrl ? (
-    <MediaArtwork thumbnail={programme.artworkUrl} title={programme.title} />
+    <MediaArtwork
+      thumbnail={programme.artworkUrl}
+      images={programme.images}
+      title={programme.title}
+    />
   ) : (
-    <MediaArtwork thumbnail={current.thumbnail} title={current.title} />
+    <MediaArtwork thumbnail={current.thumbnail} images={current.images} title={current.title} />
   );
   // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Where it plays, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target

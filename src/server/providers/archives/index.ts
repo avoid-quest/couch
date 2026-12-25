@@ -60,6 +60,7 @@ async function listArchivePage(
     subtitle: show?.subtitle,
     description: show?.description,
     thumbnail: show?.thumbnail,
+    images: show?.images,
     count: page.total,
     nextCursor: page.nextCursor,
     items: page.items.map((entry, position): ProviderItem => {
@@ -97,6 +98,7 @@ export async function browseArchives(
     title: item.title,
     subtitle: item.subtitle,
     thumbnail: item.thumbnail,
+    images: item.images,
     description: item.description,
     items: [item],
     ...(item.creator ? { parent: item.creator } : {}),

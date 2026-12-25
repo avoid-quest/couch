@@ -82,7 +82,13 @@ export function PlayedSection({
                 key={item.mediaId}
                 data-history-details={item.mediaId}
                 source={item.url}
-                art={<MediaArtwork thumbnail={item.thumbnail} title={item.title} />}
+                art={
+                  <MediaArtwork
+                    thumbnail={item.thumbnail}
+                    images={item.images}
+                    title={item.title}
+                  />
+                }
                 artFit="contain"
                 shape={shape}
                 own={historyShape(item)}

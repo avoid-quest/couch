@@ -1,6 +1,6 @@
 import type { LiveAudioSettings } from "./audio-settings";
 import type { RadioProgrammeDetails } from "./radio";
-import type { CollectionLink, MediaCollection, MediaShape } from "./media";
+import type { CollectionLink, MediaCollection, MediaShape, CoverSizes } from "./media";
 import type { ProviderId, VideoQuality } from "./providers";
 import type { WatchingProfile } from "./viewing";
 import type { TvAppearance } from "./appearance";
@@ -26,6 +26,7 @@ export type QueueEntry = {
   title: string;
   source: string;
   thumbnail?: string;
+  images?: CoverSizes;
   duration?: number;
   // An item with no end: a radio station, a Live TV channel, a stream or a shared capture.
   endless?: boolean;

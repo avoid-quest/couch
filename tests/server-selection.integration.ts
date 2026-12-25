@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
+import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { applyUndo, undoPlan } from "../src/client/session/undo";
@@ -24,18 +25,20 @@ async function until(predicate: () => boolean) {
   }
 }
 
-async function fixture() {
+async function fixture(seed?: (store: ReturnType<typeof openStore>, media: string) => void) {
   const directory = mkdtempSync(join(tmpdir(), "couch-server-selection-")),
     databasePath = join(directory, "couch.sqlite");
-  const store = openStore(databasePath, true);
-  const phoneToken = store.pair(phoneId, "Phone"),
-    speakerToken = store.pair(speakerId, "Speaker");
-  store.close();
   // Hold resolution until shutdown so routing tests never start a decoder or fetch external media.
   const source = createServer(() => {});
   await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
   const address = source.address();
   assert.ok(address && typeof address === "object");
+  const media = `http://127.0.0.1:${address.port}/media`;
+  const store = openStore(databasePath, true);
+  const phoneToken = store.pair(phoneId, "Phone"),
+    speakerToken = store.pair(speakerId, "Speaker");
+  seed?.(store, media);
+  store.close();
   const hub = await createHub({ databasePath, hostToken, hostname: "127.0.0.1", port: 0 });
   const sockets: WebSocket[] = [];
   async function connect(token: string, id: string, sharing = "") {
@@ -85,13 +88,14 @@ async function fixture() {
   const entry = (id: string) => ({
     id,
     title: id,
-    source: `http://127.0.0.1:${address.port}/media`,
+    source: media,
   });
   return {
     hub,
     host,
     phone,
     speaker,
+    speakerToken,
     rest: async (path: string, body?: unknown, token = phoneToken) => {
       const response = await fetch(`${hub.origin}${path}`, {
         method: body === undefined ? "DELETE" : "POST",
@@ -448,6 +452,42 @@ test(
     }
   },
 );
+
+test("a cover that a device may not see reaches it in no size", { timeout: 15_000 }, async () => {
+  const images = [1280, 640, 320].map((width) => ({
+    url: `https://covers.example/${width}.jpg`,
+    width,
+  }));
+  let mediaId = "";
+  const f = await fixture((store, source) => {
+    const film = { id: "film", title: "film", source, thumbnail: images[0]!.url, images };
+    mediaId = playbackMediaId(film)!;
+    store.saveProgress(
+      "household",
+      { mediaId, title: "film", position: 9, duration: 90, watched: false, lastPlayedAt: 1 },
+      film,
+    );
+  });
+  try {
+    await f.rest(
+      `/api/progress/${encodeURIComponent(mediaId)}/play`,
+      { profileId: "household", fromStart: true },
+      f.speakerToken,
+    );
+    const cover = () => f.phone.state.playbacks?.find(({ title }) => title === "film")?.thumbnail;
+    // Another device gets the small one, for a row.
+    await until(() => cover() === images[2]!.url);
+    // It moves to the speaker's own screen, which then stops sharing.
+    await f.speaker.command({ type: "output", deviceId: speakerId, picture: true, level: 30 });
+    await f.speaker.command({ type: "output", deviceId: hostId, picture: false, level: 0 });
+    await f.speaker.command({ type: "sharing", sharing: { audio: false, video: false } });
+    await until(() => !!f.phone.state.playbacks?.some((playback) => playback.private));
+    assert.doesNotMatch(JSON.stringify(f.phone.state), /covers\.example/);
+    assert.match(JSON.stringify(f.speaker.state), /covers\.example/);
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "Playback titles follow the outputs each device may control as sharing changes",

@@ -84,3 +84,19 @@ test("waits as long as a busy station asks, and asks at once when the network is
   expire();
   expect((await get()).programme?.title).toBe("Back");
 });
+
+test("a show and the ones after it have their picture in every size, when there are several", async () => {
+  const images = [
+    { url: "https://media.ntslive.co.uk/1600.jpg", width: 1600 },
+    { url: "https://media.ntslive.co.uk/400.jpg", width: 400 },
+  ];
+  const next = { title: "Next", start: NOW + 5 * MINUTE, end: NOW + 60 * MINUTE };
+  const { get } = station(
+    show("First", { images, programmes: [{ ...next, images }] }),
+    show("Second", { images: images.slice(0, 1) }),
+  );
+  const first = await get();
+  expect(first.programme).toMatchObject({ artworkUrl: images[0]!.url, images });
+  expect(first.programmes[0]).toMatchObject({ artworkUrl: images[0]!.url, images });
+  expect((await get()).programme).not.toHaveProperty("images");
+});

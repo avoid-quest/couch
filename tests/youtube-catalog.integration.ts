@@ -143,6 +143,31 @@ test("channel aliases and search share one new favorite and canonical section li
   }
 });
 
+test("a saved item keeps its cover's sizes, one without them its address, and another site's are refused", async () => {
+  const browse = createYouTubeBrowser(async () => ({ items: [], collection: channelItem }));
+  const providers = catalog(browse);
+  const save = (item: unknown) => providers.handle(post("/api/providers/favorites", { item }));
+  try {
+    const { item } = await browse({ url: channel });
+    const thumbnail = "https://yt3.googleusercontent.com/avatar=s900";
+    const images = [
+      { url: thumbnail, width: 900, height: 900 },
+      { url: "https://yt3.googleusercontent.com/avatar=s176", width: 176, height: 176 },
+    ];
+    for (const wrong of ["large", [{ url: "file:///etc/passwd", width: 1 }], [{ width: 1 }]])
+      assert.equal((await save({ ...item, thumbnail, images: wrong })).status, 400);
+    const saved = async () =>
+      (await (await providers.handle(get("/api/providers/favorites"))).json()).favorites[0];
+    assert.equal((await save({ ...item, thumbnail, images })).status, 200);
+    assert.deepEqual((await saved()).images, images);
+    const other = { ...item, thumbnail, images: undefined };
+    assert.equal((await save(other)).status, 200);
+    assert.equal((await saved()).thumbnail, thumbnail);
+  } finally {
+    providers.close();
+  }
+});
+
 test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
   for (const unavailable of [true, false]) {
     const page = await createYouTubeBrowser(async () => {

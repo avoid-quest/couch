@@ -1,3 +1,8 @@
+import type { MediaImage } from "@avoid.quest/sources";
+
+/** An item's cover in every size its source has, the widest first (kit's `images`), when it has more than one. */
+export type CoverSizes = readonly MediaImage[];
+
 export const audioExtensions = new Set(
   "mp3 flac m4a aac ogg opus wav aiff aif wma alac ape ac3 dts dsf dff".split(" "),
 );

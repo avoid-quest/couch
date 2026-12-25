@@ -74,6 +74,7 @@ import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import { providerForUrl, providerMediaPage, type ProviderId } from "../../../shared/providers";
+import type { CoverSizes } from "../../../shared/media";
 
 /** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
@@ -396,6 +397,7 @@ export function HomePage() {
           />
         }
         thumbnail={show?.artworkUrl ?? current.thumbnail}
+        images={show?.images ?? current.images}
         shape={entryShape(current)}
         title={playing.title}
         meta={playingMeta}
@@ -414,6 +416,7 @@ export function HomePage() {
     <HomeHero
       context={<MediaContext collection={hero.item.collection} creator={hero.item.creator} />}
       thumbnail={hero.item.thumbnail}
+      images={hero.item.images}
       shape={historyShape(hero.item)}
       title={heroCaption.title}
       meta={heroCaption.meta}
@@ -463,6 +466,7 @@ export function HomePage() {
         />
       }
       thumbnail={hero.show.artworkUrl ?? hero.station.logoUrl}
+      images={hero.show.images}
       shape="square"
       title={hero.show.title}
       meta={metaLine(...radioShowLabels(hero.show), radioHost(hero.show))}
@@ -505,6 +509,7 @@ export function HomePage() {
               {...continueCaption(item)}
               source={item.url}
               thumbnail={item.thumbnail}
+              images={item.images}
               progress={item.duration ? item.position / item.duration : undefined}
               aria-label={`Resume ${item.title}`}
               disabled={!resumable(item)}
@@ -539,6 +544,7 @@ export function HomePage() {
               meta={metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)}
               source={item.url}
               thumbnail={item.thumbnail}
+              images={item.images}
               aria-label={`Details ${item.title}`}
               href={itemLocation("saved", item.id)}
               onClick={() => details.open(itemLocation("saved", item.id))}
@@ -563,6 +569,7 @@ export function HomePage() {
               {...recentCaption(item)}
               source={item.url}
               thumbnail={item.thumbnail}
+              images={item.images}
               aria-label={`Details ${item.title}`}
               href={itemLocation("history", item.mediaId)}
               onClick={() => details.open(itemLocation("history", item.mediaId))}
@@ -594,6 +601,7 @@ export function HomePage() {
                 title={station.name}
                 meta={stationMeta(station, show)}
                 thumbnail={show?.artworkUrl ?? station.logoUrl}
+                images={show?.images}
                 source={stationSources(station)}
                 aria-label={on(`Play ${station.name}`)}
                 disabled={!available}
@@ -895,7 +903,7 @@ function UpNextRow({
       shape={shape}
       own={entryShape(entry)}
       title={caption.title}
-      art={<BoardArt thumbnail={entry.thumbnail} title={entry.title} />}
+      art={<BoardArt thumbnail={entry.thumbnail} images={entry.images} title={entry.title} />}
       meta={metaLine(caption.lead, meta)}
       primary={{ label: "Play", disabled, onClick: onPlay }}
       menu={useQueueActions(verbs)}
@@ -910,6 +918,7 @@ function UpNextRow({
  */
 function HomeHero({
   thumbnail,
+  images,
   shape,
   title,
   meta,
@@ -920,6 +929,7 @@ function HomeHero({
   children,
 }: {
   thumbnail?: string;
+  images?: CoverSizes;
   shape: ArtShape;
   title: string;
   meta?: string;
@@ -947,6 +957,7 @@ function HomeHero({
       size="home"
       label={title}
       thumbnail={thumbnail ?? ""}
+      images={images}
       shape={shape}
       title={title}
       onPicture={open}

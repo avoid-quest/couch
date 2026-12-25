@@ -14,7 +14,10 @@ type Options = {
   webMetadata?: (
     url: string,
     collection?: Extract<ForLaterReference, { kind: "web" }>["collection"],
-  ) => Pick<QueueEntry, "subtitle" | "description" | "thumbnail" | "collection" | "creator">;
+  ) => Pick<
+    QueueEntry,
+    "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
+  >;
   reservePlay: (playedBy?: PlaybackActor) => number;
   prepare: (entry: QueueEntry) => Promise<void>;
   enqueue: (
