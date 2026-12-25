@@ -100,6 +100,7 @@ export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaM
   if (typeof input.thumbnail === "string") {
     try {
       metadata.thumbnail = mediaUrl(input.thumbnail);
+      if (input.images && input.images.length > 1) metadata.images = input.images;
     } catch {
       /* An invalid thumbnail must not prevent playback. */
     }
@@ -122,6 +123,7 @@ export function sourceMetadata(
   return sanitizeMetadata({
     title: item?.title,
     thumbnail: item?.images?.[0]?.url,
+    images: item?.images,
     duration: item?.durationSec,
     endless: item?.live,
     creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,

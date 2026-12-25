@@ -21,13 +21,14 @@ import { animeSaturnTitle, animeUnityTitle, movies123Title } from "./providers/v
 import { archiveLink, isArchiveHost } from "../shared/archives";
 import { archiveEpisode } from "./providers/archives";
 import type { SelectedChannels } from "./source-preparation";
-import type { CollectionLink } from "../shared/media";
+import type { CollectionLink, CoverSizes } from "../shared/media";
 import { browseSpotify, matchSpotifyTrack } from "./providers/spotify";
 
 export type WebMediaMetadata = {
   creator?: CollectionLink;
   title?: string;
   thumbnail?: string;
+  images?: CoverSizes;
   duration?: number;
   endless?: boolean;
 };
