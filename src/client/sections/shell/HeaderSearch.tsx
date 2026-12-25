@@ -74,7 +74,7 @@ const sourceOf = (url?: string) => {
 };
 
 /**
- * The header's search field, on every page, as a command palette (shadcn Command). Focused, it lists the kinds to search
+ * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests only what the client already holds.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
  * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;

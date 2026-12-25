@@ -9,9 +9,10 @@ branch. Phones keep a bottom tab bar for thumb reach.
 
 ## Principles
 
-- **Use shadcn components** (`src/client/components/ui`, owned by Couch). Check
-  the [catalog](https://ui.shadcn.com/docs/components) before building anything
-  custom.
+- **Use the shared components** (`@avoid.quest/ui`: buttons, fields, menus,
+  dialogs, sheets). Check what the package has before building anything custom.
+  Couch's look is the values it gives their variables in `index.css`, not
+  classes on each one.
 - **Flat.** Pages, rows, tiles and menus have no Cards or bordered panels: open
   typography, whitespace and divided rows. A tile is a picture and a caption.
   Only what floats casts a shadow: the now-playing bar, toasts, an object on the
@@ -50,11 +51,13 @@ branch. Phones keep a bottom tab bar for thumb reach.
 
 Tokens live in `:root` in `src/client/index.css` (one dark theme). Use the
 Tailwind names, never hex values in components. Couch's scales are in the
-`@theme` block "Couch's scales", and `cn` (`lib/utils.ts`) knows them.
+`@theme` block "Couch's scales", and `cn` (`lib/utils.ts`) knows them. The shared
+components don't: on one of those, write `text-(length:--text-body)` for
+`text-body`.
 
 | Scale | Steps |
 | --- | --- |
-| Radius | what you press or type into is a capsule (`rounded-full`); tiles and menu rows `rounded-md`; surfaces opening over the page `rounded-lg` |
+| Radius | what you press or type into is a capsule (`rounded-full`; the shared ones are by themselves); tiles and menu rows `rounded-md`; surfaces opening over the page `rounded-lg` |
 | Control height | `control-sm`, `control`, `control-lg`, `field`; `touch:` raises each to 44px |
 | Type | `caption`, `meta`, `body`, `title`, `heading`, `page` |
 | Spacing | `caption`, `stack`, `item`, `section`; the page gutter is `px-(--gutter)` |
