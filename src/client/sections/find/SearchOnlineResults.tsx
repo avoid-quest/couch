@@ -206,6 +206,8 @@ type Props = SearchPlaybackProps & {
   onEnqueued: () => void;
   onOpenCollection?: (item: ProviderItem) => void;
   paged?: boolean;
+  /** Reads the page again this often (ms) while it shows. Twitch, whose streams start and stop, has its own pace. */
+  refreshEvery?: number;
   cursor?: string;
   context?: MediaCollection;
   onPlayHistory?: (
@@ -248,7 +250,12 @@ function OnlineResults(props: Props) {
     mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4));
   const request = props.url ? { url: props.url } : { query: props.query };
   // Active controls presentation (Twitch's live refresh), not whether the source is searched.
-  const refetchInterval = provider === "twitch" && props.connected && props.active ? 20_000 : false;
+  const refetchInterval =
+    props.connected && props.active
+      ? provider === "twitch"
+        ? 20_000
+        : (props.refreshEvery ?? false)
+      : false;
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(props, provider, request),
     enabled: props.connected && !props.paged,

@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { defaultHomeRows } from "../src/client/sections/home/home-rows";
+import { toast } from "sonner";
+import {
+  addToHome,
+  defaultHomeRows,
+  removeFromHome,
+  type HomeRow,
+} from "../src/client/sections/home/home-rows";
 import { readSectionRows } from "../src/client/sections/section-rows";
 const saved = (value: unknown) => ({ getItem: () => JSON.stringify(value) });
 const readHomeRows = (storage: ReturnType<typeof saved>) =>
@@ -36,4 +42,54 @@ test("invalid preferences recover defaults and duplicate or obsolete sections ca
   );
   expect(rows[0]).toEqual({ id: "radio", shown: false });
   expect(rows).toHaveLength(defaultHomeRows.length);
+});
+
+// Home as this device keeps it, and the toast's Undo; sonner defers a dismissal to a frame.
+const store = new Map<string, string>();
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+  },
+  window: { dispatchEvent: () => true },
+  requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
+});
+const undo = () => {
+  const action = toast.getToasts().at(-1)?.action;
+  if (action && typeof action === "object" && "onClick" in action) action.onClick({} as never);
+};
+const home = () => readSectionRows("couch.home-rows", defaultHomeRows);
+const change = (rows: HomeRow[]) => store.set("couch.home-rows", JSON.stringify(rows));
+const arsider = "https://radioblackout.org/shows/arsider/";
+const blob = "https://www.raiplay.it/programmi/blob";
+
+test("an added show comes first on Home and keeps its name, place and visibility on reload", () => {
+  store.clear();
+  addToHome(arsider, "ARSIDER");
+  addToHome(blob, "Blob");
+  expect(home().slice(0, 3)).toEqual([
+    { id: blob, name: "Blob", shown: true },
+    { id: arsider, name: "ARSIDER", shown: true },
+    { id: "continue", shown: true },
+  ]);
+  const moved = [...home().slice(1), { id: blob, name: "Il Blob", shown: false } as const];
+  change(moved);
+  expect(home()).toEqual(moved);
+});
+
+test("Undo changes only its own section: what was hidden, moved or added since stays", () => {
+  store.clear();
+  addToHome(arsider, "ARSIDER");
+  addToHome(blob, "Blob");
+  removeFromHome(arsider, "ARSIDER");
+  change(home().map((row) => (row.id === "radio" ? { ...row, shown: false } : row)));
+  undo();
+  expect(home().map((row) => row.id)).toEqual([blob, arsider, ...defaultHomeRows.map((r) => r.id)]);
+  expect(home().find((row) => row.id === "radio")?.shown).toBe(false);
+
+  store.clear();
+  addToHome(arsider, "ARSIDER");
+  change([{ id: blob, name: "Blob", shown: true }, ...home()]);
+  undo();
+  expect(home().map((row) => row.id)).toEqual([blob, ...defaultHomeRows.map((r) => r.id)]);
 });

@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { readSectionRows, useSectionRows } from "../section-rows";
+import { useCallback, useState } from "react";
+import type { MenuAction } from "@/components/RowMenu";
+import { undoable } from "@/toasts";
+import { readSectionRows, saveSectionRows, useSectionRows, type SectionRow } from "../section-rows";
 
 // Home's sections, in the order a fresh device shows them: yours first (what you were watching, saved for later and
 // played, which share one board), then the sources (Discover folded into Home). Each device keeps its own choice.
@@ -22,7 +24,10 @@ export const homeRowLabels = {
   sources: "Sources",
 } as const;
 export type HomeRowId = keyof typeof homeRowLabels;
-export type HomeRow = { id: HomeRowId; shown: boolean };
+/** A section a person added is its page's address: a show, a channel, a list. */
+export type HomePageId = `https://${string}`;
+export const isHomePage = (id: string): id is HomePageId => id.startsWith("https://");
+export type HomeRow = SectionRow<HomeRowId | HomePageId>;
 /** Your own rows, which Home sets as one board of short lists rather than shelves. */
 export const boardRows: readonly HomeRowId[] = ["continue", "later", "recent", "upNext"];
 const sourceRows: HomeRow[] = (Object.keys(homeRowLabels) as HomeRowId[])
@@ -33,7 +38,45 @@ export const defaultHomeRows: HomeRow[] = [
   ...boardRows.map((id) => ({ id, shown: id !== "upNext" })),
   ...readSectionRows("couch.discover-rows", sourceRows),
 ];
-export const useHomeRows = () => useSectionRows("couch.home-rows", defaultHomeRows);
+const storageKey = "couch.home-rows";
+export const useHomeRows = () => useSectionRows(storageKey, defaultHomeRows);
+
+/** Changes one added section, with an Undo that puts back only that section: what changed since stays. */
+function changeSection(id: string, text: string, change: (others: HomeRow[]) => HomeRow[]) {
+  const read = () => readSectionRows(storageKey, defaultHomeRows);
+  const others = () => read().filter((row) => row.id !== id);
+  const before = read();
+  const at = before.findIndex((row) => row.id === id);
+  saveSectionRows(storageKey, change(others()));
+  undoable(text, () =>
+    saveSectionRows(storageKey, at < 0 ? others() : others().toSpliced(at, 0, before[at]!)),
+  );
+}
+
+/** Gives a page's list a section of its own, first on Home, where it is seen; one hidden there comes back the same way. */
+export const addToHome = (id: HomePageId, name: string) =>
+  changeSection(id, `Added ${name} to Home.`, (others) => [{ id, name, shown: true }, ...others]);
+export const removeFromHome = (id: string, name: string) =>
+  changeSection(id, `Removed ${name} from Home.`, (others) => others);
+
+/** A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. */
+export function useHomeVerb() {
+  const { rows } = useHomeRows();
+  return useCallback(
+    ({ url: id, title }: { url: string; title: string }): MenuAction[] => {
+      // A part of a page (RaiPlay's "In Diretta") is that page's; Save doesn't offer it either.
+      if (!isHomePage(id) || id.includes("#")) return [];
+      const row = rows.find((other) => other.id === id);
+      const name = row?.name ?? title;
+      return [
+        row?.shown
+          ? { label: "Remove from Home", run: () => removeFromHome(id, name) }
+          : { label: "Add to Home", run: () => addToHome(id, name) },
+      ];
+    },
+    [rows],
+  );
+}
 
 /** Items in the order Home first showed them: known ones keep their place, new ones follow in their own order. */
 export function keptOrder<T>(

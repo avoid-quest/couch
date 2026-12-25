@@ -1,0 +1,32 @@
+import type { ProviderId, ProviderPage } from "../../../shared/providers";
+
+const season = /\b(?:season|stagione)[\s-]+(\d+)/i;
+const seasonOf = (item: { title: string; url: string }) =>
+  Number(season.exec(`${item.title} ${item.url}`)?.[1] ?? 0);
+
+/**
+ * The part of a page that lists what's new, where the page itself lists its parts: a series' or a programme's latest
+ * season, else a channel's Videos or a programme's first set, its episodes. Any other page is that list itself.
+ */
+export function newestPart(page: Pick<ProviderPage, "items">) {
+  const parts = page.items.filter(
+    (item) =>
+      item.kind === "collection" && (seasonOf(item) || /\/videos$|\/ContentSet-/.test(item.url)),
+  );
+  const latest = Math.max(0, ...parts.map(seasonOf));
+  return parts.find((item) => seasonOf(item) === latest);
+}
+
+const catalogues: ProviderId[] = ["streamingcommunity", "movies123", "animesaturn", "animeunity"];
+
+/**
+ * Whether a list's newest are at its end: the catalogues list a series' episodes from the first. One in pages (a long
+ * anime) keeps its order, as its end isn't read.
+ */
+export const newestLast = (
+  provider: ProviderId,
+  page: Pick<ProviderPage, "items" | "nextCursor">,
+) =>
+  catalogues.includes(provider) &&
+  !page.nextCursor &&
+  page.items.every((item) => item.kind === "media");

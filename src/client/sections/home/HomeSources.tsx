@@ -21,8 +21,8 @@ import type { GuideRow } from "../../../shared/iptv";
 import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
 import { channelMeta, useChannelActions, useChannelLogo } from "./LiveTvPage";
 
-// Live TV samples the guide; its heading opens the rest.
-const shelfLength = 12;
+// A shelf samples a list; its heading opens the rest.
+export const shelfLength = 12;
 // The sources with a home of their own: what's live first, then the catalogues, so wide frames break up the posters.
 export const sourceHomes = [
   "twitch",

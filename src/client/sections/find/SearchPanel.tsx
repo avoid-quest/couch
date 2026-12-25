@@ -676,6 +676,7 @@ export function HitTile({
   shape,
   showCollection = true,
   showSource = true,
+  natural,
   pageFirst,
   className,
 }: {
@@ -684,6 +685,8 @@ export function HitTile({
   showCollection?: boolean;
   /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
+  /** Home's shelves size the frame to the picture itself. */
+  natural?: boolean;
   pageFirst: boolean;
   className?: string;
 }) {
@@ -699,6 +702,7 @@ export function HitTile({
       className={className}
       data-hit-id={hit.id}
       data-page-first={pageFirst || undefined}
+      natural={natural}
       shape={shape}
       own={shapeOf(hit)}
       title={hit.title}
