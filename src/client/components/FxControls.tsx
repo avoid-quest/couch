@@ -16,12 +16,12 @@ import {
   CollapsibleTrigger,
   Label,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Switch,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
 import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
 import type { Action } from "../../shared/protocol";
@@ -230,13 +230,13 @@ export function FxControls({
                 }
               />
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
+            <SelectList>
               {OFFERED_FX_EFFECTS.map(({ name, type }) => (
                 <SelectItem key={type} value={type}>
                   {name}
                 </SelectItem>
               ))}
-            </SelectContent>
+            </SelectList>
           </Select>
         </div>
       </CollapsibleContent>

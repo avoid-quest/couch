@@ -4,15 +4,8 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { soundQuery, soundView, type SoundView } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Spinner,
-} from "@avoid.quest/ui";
+import { Button, Select, SelectItem, SelectTrigger, SelectValue, Spinner } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { TRY_AGAIN } from "@/copy";
 import { DelayControl } from "@/components/DelayControl";
 import type { SoundState } from "../../../../shared/sound";
@@ -93,7 +86,7 @@ export function SoundSettings({
                       }
                     />
                   </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
+                  <SelectList>
                     {state.choices.map((choice) => (
                       <SelectItem key={choice.key} value={choice.key}>
                         {"output" in choice
@@ -101,7 +94,7 @@ export function SoundSettings({
                           : `${choice.profile.name}, pauses playback`}
                       </SelectItem>
                     ))}
-                  </SelectContent>
+                  </SelectList>
                 </Select>
               ) : (
                 <Empty className="py-0">
