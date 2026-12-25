@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
 /**

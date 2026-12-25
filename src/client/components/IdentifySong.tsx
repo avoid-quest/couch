@@ -5,8 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import type { ApiCredentials } from "@/api/client";
 import { IdentifiedSongItem } from "./IdentifiedSongItem";
-import { Button } from "./ui/button";
-import { Spinner } from "./ui/spinner";
+import { Button, Spinner } from "@avoid.quest/ui";
 import type { IdentifiedSong } from "../../shared/identified-song";
 
 export function IdentifySong({

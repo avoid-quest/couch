@@ -29,7 +29,13 @@ import {
   type RefObject,
 } from "react";
 import { isTvPresentation } from "@/session/presentation";
-import { Button } from "@/components/ui/button";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Skeleton,
+} from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Empty,
@@ -58,7 +64,6 @@ import { Shelf } from "@/components/Shelf";
 import { MediaTile } from "@/components/MediaTile";
 import { artAspect, majorityShape, type ArtShape } from "@/art-shape";
 import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { cn } from "@/lib/utils";
 import { SearchRadioResults } from "./SearchRadioResults";
@@ -71,7 +76,6 @@ import { RadioSlot } from "@/components/RadioSchedule";
 import { ArtLevel, useLevel } from "@/components/Level";
 import { DurationBar } from "@/components/DurationBar";
 import { formatDuration } from "@/time-format";
-import { Skeleton } from "@/components/ui/skeleton";
 import { verbRow } from "@/components/DetailHeader";
 import { StageTitle } from "@/components/Stage";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
@@ -98,6 +102,7 @@ import {
   type LinkVerb,
 } from "@/pasted-link";
 import { coverAt } from "@/cover";
+import { ButtonLink } from "@/components/ButtonLink";
 
 export type Props = {
   origin: string;
@@ -602,24 +607,26 @@ function TopResult({ hit }: { hit: SearchHit }) {
         <MediaContext {...hitRelated(hit)} />
       </div>
       <div data-nav-row className={cn("col-span-2 min-w-0 md:col-span-1 md:col-start-2", verbRow)}>
-        <Button
-          data-page-first
-          data-play
-          size="lg"
-          asChild={!!main.href && !main.disabled}
-          disabled={main.disabled}
-          onClick={(event) => {
-            if (
-              main.href &&
-              (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-            )
-              return;
-            if (main.href) event.preventDefault();
-            main.run();
-          }}
-        >
-          {main.href && !main.disabled ? <a href={detailHref(main.href)}>{label}</a> : label}
-        </Button>
+        {main.href && !main.disabled ? (
+          <ButtonLink
+            data-page-first
+            data-play
+            size="lg"
+            href={detailHref(main.href)}
+            onClick={(event) => {
+              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                return;
+              event.preventDefault();
+              main.run();
+            }}
+          >
+            {label}
+          </ButtonLink>
+        ) : (
+          <Button data-page-first data-play size="lg" disabled={main.disabled} onClick={main.run}>
+            {label}
+          </Button>
+        )}
         {queue && (
           <Button variant="ghost" size="lg" disabled={queue.disabled} onClick={queue.run}>
             {queue.label}

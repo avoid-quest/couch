@@ -9,11 +9,19 @@ import {
 } from "@avoid.quest/media/opendaw";
 import { SecureRandom } from "effect/crypto";
 import { ChevronDown, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { Switch } from "@avoid.quest/ui";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+} from "@avoid.quest/ui";
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
 import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
 import type { Action } from "../../shared/protocol";

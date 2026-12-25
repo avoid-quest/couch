@@ -23,13 +23,22 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { apiSend } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+  Input,
+  Label,
+  Switch,
+} from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@avoid.quest/ui";
-import { Label } from "@/components/ui/label";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { ChevronDown, ListMusic, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Action, QueueEntry, VideoQuality } from "../../../shared/protocol";
@@ -41,7 +50,6 @@ import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@avoid.quest/ui";
 import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */

@@ -1,8 +1,18 @@
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
 import { choiceTabIndex } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
 

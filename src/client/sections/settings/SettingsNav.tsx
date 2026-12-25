@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
 import { useSessionGate } from "@/session/session-context";
 import { focusPageControl } from "@/navigation";
 import { useSettingsGroups, type SettingsGroup } from "./settings-scope";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /**
  * Settings' pages under their owners: a rail with the current one marked on wide screens; below md, `/settings` lists the
@@ -31,57 +31,50 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
       {groups.map((group, position) => (
         <Group key={group.title} group={group} index={index}>
           {group.pages.map(({ id, locked }, row) => (
-            <Button
+            <ButtonLink
               key={id}
               variant="ghost"
-              asChild
               className={
                 index
                   ? "h-auto min-h-12 w-full justify-start gap-2 rounded-none px-0 py-3 text-body font-normal"
-                  : "h-control w-full justify-start gap-2 px-3.5 text-body font-normal text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+                  : "h-control w-full justify-start gap-2 px-3.5 text-body font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
               }
+              data-settings-page={id}
+              data-page-first={(index ? position === 0 && row === 0 : current === id) || undefined}
+              aria-current={current === id ? "page" : undefined}
+              render={<Link to={settingsPages[id].path} activeOptions={{ exact: true }} />}
+              onClick={(event) => {
+                if (
+                  index ||
+                  !tvPresentation ||
+                  event.button ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                void navigate({ to: settingsPages[id].path }).then(() => {
+                  const content = document.querySelector<HTMLElement>("[data-settings-content]");
+                  if (content) focusPageControl(content);
+                });
+              }}
             >
-              <Link
-                data-settings-page={id}
-                activeOptions={{ exact: true }}
-                data-page-first={
-                  (index ? position === 0 && row === 0 : current === id) || undefined
-                }
-                aria-current={current === id ? "page" : undefined}
-                to={settingsPages[id].path}
-                onClick={(event) => {
-                  if (
-                    index ||
-                    !tvPresentation ||
-                    event.button ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  void navigate({ to: settingsPages[id].path }).then(() => {
-                    const content = document.querySelector<HTMLElement>("[data-settings-content]");
-                    if (content) focusPageControl(content);
-                  });
-                }}
-              >
-                <span className="min-w-0 truncate">{settingsPages[id].label}</span>
-                {locked && (
-                  <>
-                    <Lock aria-hidden="true" className="ml-auto size-3.5 opacity-65" />
-                    <span className="sr-only">, only an admin can change it</span>
-                  </>
-                )}
-                {index && (
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn("text-muted-foreground", !locked && "ml-auto")}
-                  />
-                )}
-              </Link>
-            </Button>
+              <span className="min-w-0 truncate">{settingsPages[id].label}</span>
+              {locked && (
+                <>
+                  <Lock aria-hidden="true" className="ml-auto size-3.5 opacity-65" />
+                  <span className="sr-only">, only an admin can change it</span>
+                </>
+              )}
+              {index && (
+                <ChevronRight
+                  aria-hidden="true"
+                  className={cn("text-muted-foreground", !locked && "ml-auto")}
+                />
+              )}
+            </ButtonLink>
           ))}
         </Group>
       ))}

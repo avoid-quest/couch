@@ -1,7 +1,7 @@
 import { browserActions } from "@/original-page";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, type CSSProperties, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
 import { useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";

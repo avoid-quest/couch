@@ -2,8 +2,18 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Link } from "@tanstack/react-router";
 import { ScreenShare, SlidersVertical, Square, Users, X } from "lucide-react";
 import { Level } from "@/components/Level";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@avoid.quest/ui";
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+  Switch,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
@@ -18,16 +28,6 @@ import { liveTitle } from "../../../shared/live-input";
 import { LiveClock } from "@/components/LiveClock";
 import { LiveMetadataEditor } from "./LiveMetadata";
 import { formatClock } from "@/time-format";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from "@avoid.quest/ui";
 
 /**
  * The header's Share (docs/live-inputs.md): a button that opens the Share dialog on a device that can capture, and,

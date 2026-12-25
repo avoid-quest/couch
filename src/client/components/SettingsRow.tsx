@@ -7,13 +7,13 @@ import {
   FieldLegend,
   FieldSet,
   FieldTitle,
-} from "@/components/ui/field";
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
 /**
  * A label on the left and its control on the right, divided from the next row. Side by side, a one-line label centres on
  * its control's line; every control starts on the column's edge: a ghost button's text, and a choice's label with its
- * check hung in the gutter.
+ * check hung in the gutter. A button whose menu is open has the menu's focus guard before it, which isn't counted.
  */
 export function SettingsRow({
   label,
@@ -49,7 +49,7 @@ export function SettingsRow({
         )}
       </FieldContent>
       {Children.toArray(children).length > 0 && (
-        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-2 @2xl:-mt-[0.3125rem] @2xl:touch:mt-0 [&>[data-slot=toggle-group]]:-ml-2 @2xl:[&>[data-slot=toggle-group]]:-ml-8 [&>[data-variant=ghost]:first-child]:-ml-2.5">
+        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-2 @2xl:-mt-[0.3125rem] @2xl:touch:mt-0 [&>[data-slot=toggle-group]]:-ml-2 @2xl:[&>[data-slot=toggle-group]]:-ml-8 [&>[data-variant=ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:-ml-2.5">
           {children}
         </div>
       )}
@@ -59,7 +59,8 @@ export function SettingsRow({
 
 // A label's line is 1.375rem and a control's 2rem: the control rises by half the difference. Touch controls are taller,
 // so there the label's line grows to theirs instead.
-const labelLine = "text-body font-medium @2xl:touch:min-h-11";
+const labelLine =
+  "text-(length:--text-body)/(--text-body--line-height) font-medium @2xl:touch:min-h-11";
 
 /**
  * A titled group of settings. Rows sit flush and divided; anything else
@@ -79,7 +80,7 @@ export function SettingsSection({
   return (
     <FieldSet className={cn("min-w-0 gap-2 [overflow-wrap:anywhere]", className)} {...props}>
       {title && (
-        <FieldLegend className="mb-0 font-heading data-[variant=legend]:text-heading font-semibold">
+        <FieldLegend className="mb-0 font-heading leading-7 font-semibold tracking-[-0.015em] data-[variant=legend]:text-(length:--text-heading)">
           {title}
         </FieldLegend>
       )}

@@ -11,7 +11,7 @@ import { useSessionGate } from "@/session/session-context";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { RelatedCollection } from "@/components/RelatedCollection";
 import { FilterBar, FilterInput } from "@/components/ContentFilters";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { BrowsePagination } from "@/components/BrowsePagination";
 import { MediaTile } from "@/components/MediaTile";
 import {
@@ -39,6 +39,7 @@ import { useSettingsScope } from "@/sections/settings/settings-scope";
 import type { CollectionLink } from "../../../shared/media";
 import type { ProviderId } from "../../../shared/providers";
 import { movies123Origin } from "../../../shared/movies123";
+import { ButtonLink } from "@/components/ButtonLink";
 
 export function ProviderPage() {
   const state = useOwnSearch(readCollectionSearch);
@@ -285,45 +286,54 @@ function CollectionPage({
                 />
               )}
               {provider === "twitch" && !url && (
-                <Button variant="ghost" asChild>
-                  <Link
-                    to={keepSection(
-                      collectionLocation({ provider, url: "https://www.twitch.tv/directory" }),
-                      section,
-                    )}
-                  >
-                    Categories
-                  </Link>
-                </Button>
+                <ButtonLink
+                  variant="ghost"
+                  render={
+                    <Link
+                      to={keepSection(
+                        collectionLocation({ provider, url: "https://www.twitch.tv/directory" }),
+                        section,
+                      )}
+                    />
+                  }
+                >
+                  Categories
+                </ButtonLink>
               )}
               {provider === "movies123" && posterCatalogue && (
                 <>
-                  <Button variant="ghost" asChild>
-                    <Link
-                      to={keepSection(
-                        collectionLocation({
-                          provider,
-                          url: `${url ? new URL(url).origin : movies123Origin}/movies/`,
-                        }),
-                        section,
-                      )}
-                    >
-                      Movies
-                    </Link>
-                  </Button>
-                  <Button variant="ghost" asChild>
-                    <Link
-                      to={keepSection(
-                        collectionLocation({
-                          provider,
-                          url: `${url ? new URL(url).origin : movies123Origin}/tv-series/`,
-                        }),
-                        section,
-                      )}
-                    >
-                      TV series
-                    </Link>
-                  </Button>
+                  <ButtonLink
+                    variant="ghost"
+                    render={
+                      <Link
+                        to={keepSection(
+                          collectionLocation({
+                            provider,
+                            url: `${url ? new URL(url).origin : movies123Origin}/movies/`,
+                          }),
+                          section,
+                        )}
+                      />
+                    }
+                  >
+                    Movies
+                  </ButtonLink>
+                  <ButtonLink
+                    variant="ghost"
+                    render={
+                      <Link
+                        to={keepSection(
+                          collectionLocation({
+                            provider,
+                            url: `${url ? new URL(url).origin : movies123Origin}/tv-series/`,
+                          }),
+                          section,
+                        )}
+                      />
+                    }
+                  >
+                    TV series
+                  </ButtonLink>
                 </>
               )}
             </FilterBar>
@@ -523,9 +533,14 @@ function MovedSource({
       <AlertDescription>{message}</AlertDescription>
       <AlertAction className="flex gap-2">
         {administrator && (
-          <Button data-page-first variant="ghost" size="sm" asChild>
-            <Link to="/settings/couch/sources/streaming-community">Set site address</Link>
-          </Button>
+          <ButtonLink
+            data-page-first
+            variant="ghost"
+            size="sm"
+            render={<Link to="/settings/couch/sources/streaming-community" />}
+          >
+            Set site address
+          </ButtonLink>
         )}
         <Button variant="ghost" size="sm" onClick={() => retry?.()}>
           {TRY_AGAIN}

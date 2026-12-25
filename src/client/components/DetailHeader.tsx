@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Stage, StageTitle } from "@/components/Stage";
 import { ContentLink } from "@/components/ContentLink";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { ProgressLine } from "@/components/DurationBar";
 import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";

@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import { couchApp } from "@/session/native-context";
 import { errorText } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";

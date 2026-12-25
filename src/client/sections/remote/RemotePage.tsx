@@ -11,14 +11,18 @@ import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
 import { hasUpNext } from "@/sections/now/QueuePanel";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import {
+  Button,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "@/components/ui/input-group";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import {
   PlaybackTimeline,
   PlaybackTransport,
@@ -27,6 +31,7 @@ import {
 import { CouchPlayer } from "@/components/CouchPlayer";
 import type { Action } from "../../../shared/protocol";
 import type { RemoteTextField } from "../../../shared/remote";
+import { ButtonLink } from "@/components/ButtonLink";
 
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run, error, setError } = useSessionGate();
@@ -252,9 +257,13 @@ export function RemotePage() {
         </>
       )}
       {!target && (
-        <Button variant="outline" className="justify-self-start" asChild>
-          <Link to="/settings/couch/devices">Open Devices</Link>
-        </Button>
+        <ButtonLink
+          variant="outline"
+          className="justify-self-start"
+          render={<Link to="/settings/couch/devices" />}
+        >
+          Open Devices
+        </ButtonLink>
       )}
     </div>
   );

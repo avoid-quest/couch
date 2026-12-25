@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import { Keyboard, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { PairingDialog } from "@/components/PairingDialog";
 import { useSessionGate } from "@/session/session-context";
 import { CouchChoice } from "@/sections/settings/this-device/CouchChoice";
 import { deviceName } from "@/copy";
 import type { Credentials } from "@/session/session";
 import { CouchMark } from "@/components/CouchMark";
-import { Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 
 /**
  * The header switches the Couch this window shows, from where the TV names itself and muted like that name. Playback

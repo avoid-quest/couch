@@ -12,8 +12,7 @@ import {
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button, Spinner } from "@avoid.quest/ui";
 import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
 import { Confirm } from "@/components/Confirm";
