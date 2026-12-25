@@ -221,7 +221,6 @@ export function useSession(
       // A remembered pairing belongs to this origin. Advertised aliases are
       // address guidance, not permission to send a credential elsewhere.
       const origin = credentials?.origin ?? location.origin;
-      let iceServers: RTCIceServer[] = [];
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]);
         const response = await fetch(`${origin}/api/connection`, { signal, redirect: "error" });
@@ -240,13 +239,13 @@ export function useSession(
         if (authenticate && credentials) {
           const { token } = credentials;
           // A paired read: a refused pairing pairs again, and a rejected Device says so.
-          const read = async (path: string, init?: RequestInit) => {
+          const read = async (path: string) => {
             const response = await fetch(`${origin}${path}`, {
-              ...init,
               headers: { Authorization: `Bearer ${token}` },
               signal,
             });
-            if (disposed) return;
+            // The other read may have found the pairing refused already.
+            if (disposed || !authenticate) return;
             if (response.status === 401) {
               pairingRequired();
               return;
@@ -259,9 +258,13 @@ export function useSession(
             return response.json();
           };
           const asset = buildKey(loadedBuild);
+          // Together: each round trip to Core holds back everything a phone waits for.
+          const [build, caller] = await Promise.all([
+            asset ? read("/api/build") : null,
+            read("/api/devices/me"),
+          ]);
+          if (build === undefined || disposed) return;
           if (asset) {
-            const build = await read("/api/build");
-            if (build === undefined || disposed) return;
             const current = buildKey(build);
             if (current !== asset) {
               setStatus("build-mismatch");
@@ -282,13 +285,9 @@ export function useSession(
               /* Storage is optional after the build matches. */
             }
           }
-          const caller = await read("/api/devices/me");
-          if (caller === undefined || disposed) return;
+          if (caller === undefined) return;
           setIdentity(caller);
           setCredentialRejected(false);
-          const ice = await read("/api/live/ice-servers", { redirect: "error" });
-          if (ice === undefined || disposed) return;
-          iceServers = ice;
         }
       } catch {
         if (!disposed) {
@@ -356,7 +355,8 @@ export function useSession(
           return upload.href;
         };
         live.current = createLiveSession({
-          iceServers,
+          // Core sends its servers as the socket opens, before anything else (hub.ts).
+          iceServers: [],
           send: (message) => {
             if (isCurrent() && connection.readyState === WebSocket.OPEN)
               connection.send(JSON.stringify(message));
