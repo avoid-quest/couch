@@ -1,18 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ScreenShare } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { dismiss, stillSharing } from "@/toasts";
 import { viewersOf } from "./share";
+import { ShareDialog } from "./ShareDialog";
+import { SharingCapsule } from "./SharingCapsule";
 import { useShowShare } from "./show-share";
-
-// Both come after the page around them, which they would only hold up.
-const ShareDialog = lazy(() =>
-  import("./ShareDialog").then(({ ShareDialog }) => ({ default: ShareDialog })),
-);
-const SharingCapsule = lazy(() =>
-  import("./SharingCapsule").then(({ SharingCapsule }) => ({ default: SharingCapsule })),
-);
 
 /**
  * The header's Share (docs/live-inputs.md): a button that opens the Share dialog on a device that can capture, and,
@@ -61,9 +55,7 @@ export function ShareControl() {
       </div>
       {sharing && (
         <div className="app-header-sharing min-w-0">
-          <Suspense fallback={null}>
-            <SharingCapsule sharing={sharing} viewers={viewers} stop={stop} tv={tvPresentation} />
-          </Suspense>
+          <SharingCapsule sharing={sharing} viewers={viewers} stop={stop} tv={tvPresentation} />
         </div>
       )}
     </>
@@ -95,9 +87,7 @@ export function ShareButton({
       >
         {children}
       </Button>
-      <Suspense fallback={null}>
-        <ShareDialog open={open} onOpenChange={setOpen} tv={tv} openerRef={opener} />
-      </Suspense>
+      <ShareDialog open={open} onOpenChange={setOpen} tv={tv} openerRef={opener} />
     </>
   );
 }
