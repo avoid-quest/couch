@@ -52,7 +52,8 @@ export function PageShelf({
   const [summary, setSummary] = useState<SearchResultSummary>();
   const report = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
   const loading = !summary?.page && !summary?.error;
-  const all = summary?.hits ?? [];
+  // An offline Twitch channel's page lists the channel itself first, which the heading opens.
+  const all = summary?.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
   const newestFirst = summary?.page && newestLast(provider, summary.page) ? all.toReversed() : all;
   // A tile stays enabled while its press starts it: a remote would lose its place on Home with it.
   const hits = newestFirst
