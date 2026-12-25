@@ -8,10 +8,13 @@ const seasonOf = (item: { title: string; url: string }) =>
  * The part of a page that lists what's new, where the page itself lists its parts: a series' or a programme's latest
  * season, else a channel's Videos or a programme's first set, its episodes. Any other page is that list itself.
  */
-export function newestPart(page: Pick<ProviderPage, "items">) {
+export function newestPart(page: Pick<ProviderPage, "item" | "items">) {
   const parts = page.items.filter(
     (item) =>
-      item.kind === "collection" && (seasonOf(item) || /\/videos$|\/ContentSet-/.test(item.url)),
+      item.kind === "collection" &&
+      // Under the page's own address: a Bandcamp fan's album can be called "Season 2" too.
+      item.url.startsWith(`${page.item?.url}/`) &&
+      (seasonOf(item) || /\/videos$|\/ContentSet-/.test(item.url)),
   );
   const latest = Math.max(0, ...parts.map(seasonOf));
   return parts.find((item) => seasonOf(item) === latest);
