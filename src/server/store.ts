@@ -30,7 +30,7 @@ import {
 } from "@avoid.quest/media/effects";
 import type { SavedSoundProfile } from "../shared/sound";
 import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
-import { parseFxSettings } from "./fx";
+import { readFxSettings } from "./fx";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   watched: number;
@@ -620,7 +620,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         fx(): FxSettings {
           try {
             const value: unknown = JSON.parse(row()?.fx ?? "null");
-            return parseFxSettings(value) ?? DEFAULT_FX_SETTINGS;
+            return readFxSettings(value) ?? DEFAULT_FX_SETTINGS;
           } catch {
             return DEFAULT_FX_SETTINGS;
           }

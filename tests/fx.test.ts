@@ -3,22 +3,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createDefaultEffectConfig, getEffectMidiParamDefs } from "@avoid.quest/media/opendaw";
+import {
+  effect,
+  isContainerType,
+  knobsOf,
+  OPENDAW_EFFECTS,
+  WRAPPER_PARAMETERS,
+} from "@avoid.quest/media/opendaw";
 import { createFxSaves, type FxSave } from "../src/client/components/fx-saves";
 import { createFrontend } from "../src/server/frontend";
-import { parseFxSettings } from "../src/server/fx";
+import { parseFxSettings, readFxSettings } from "../src/server/fx";
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
-import {
-  DEFAULT_FX_SETTINGS,
-  FX_EFFECT_TYPES,
-  MAX_FX_EFFECTS,
-  snapFxParam,
-  type FxSettings,
-} from "../src/shared/fx";
+import { DEFAULT_FX_SETTINGS, MAX_FX_EFFECTS, type FxSettings } from "../src/shared/fx";
+import { FX_EFFECTS, isBandOff, turnKnob } from "../src/shared/fx-effects";
 
-const delay = { ...createDefaultEffectConfig("delay", "delay-1", 0), enabled: true };
-const reverb = createDefaultEffectConfig("plateReverb", "reverb-1", 1);
+const delay = effect("Delay", "delay-1");
+const reverb = effect("DattorroReverb", "reverb-1", { enabled: false, order: 1 });
 const command = (settings: unknown) =>
   JSON.stringify({
     type: "command",
@@ -50,25 +51,21 @@ test("FX commands admit complete chains of offered effects and refuse anything t
     chain([Object.fromEntries(Object.entries(delay).filter(([key]) => key !== "feedback"))]),
     chain([{ ...delay, id: "../escape" }]),
     chain([delay, { ...reverb, id: delay.id }]),
-    chain([{ ...createDefaultEffectConfig("werkstatt", "code", 0), enabled: true }]),
+    chain([effect("Werkstatt", "code")]),
+    chain([effect("AudioEffectComposite", "split")]),
     // Fields kit's decoder would fill in or normalize are not what the controls write.
     chain([{ ...delay, delayMillis: null, cross: null, delayMusical: null }]),
     chain([{ ...delay, delayMillis: null }]),
     chain([{ ...delay, delayMusical: "1/8" }]),
-    chain([
-      {
-        ...createDefaultEffectConfig("maximizer", "max", 0),
-        ceiling: {},
-        lookahead: "wrong",
-        release: 999999,
-      },
-    ]),
-    chain([{ ...createDefaultEffectConfig("maximizer", "max", 0), release: 999999 }]),
+    chain([{ ...delay, delayMusical: 99 }]),
+    chain([{ ...effect("Maximizer", "max"), lookahead: 1 }]),
+    chain([{ ...delay, sidechain: { channelId: "other" } }]),
     chain([{ ...delay, feedback: Number.POSITIVE_INFINITY }]),
     chain([{ ...delay, feedback: -0.01 }]),
     chain([{ ...delay, enabled: 1 }]),
     chain([{ ...delay, order: 3 }]),
-    chain([{ ...delay, type: "plateReverb" }]),
+    chain([{ ...delay, type: "DattorroReverb" }]),
+    chain([{ ...delay, type: "delay" }]),
     chain(
       Array.from({ length: MAX_FX_EFFECTS + 1 }, (_, order) => ({
         ...delay,
@@ -169,36 +166,217 @@ test("FX settings come back rebuilt from checked fields, never as the object tha
   expect(parseCommand(command(input)).action).not.toHaveProperty("settings", input.effects);
 });
 
-test("every knob of every offered effect, at its ends and default, writes settings Core takes", () => {
-  for (const type of FX_EFFECT_TYPES) {
-    const params = getEffectMidiParamDefs(type);
-    expect(params.length).toBeGreaterThan(0);
-    for (const param of params) {
-      const fallback: unknown = Reflect.get(createDefaultEffectConfig(type, "x", 0), param.key);
-      for (const knob of [
-        param.min,
-        typeof fallback === "number" ? fallback : param.min,
-        param.max,
-      ]) {
-        const value = snapFxParam(knob, param);
-        expect(value).toBeGreaterThanOrEqual(param.min);
-        expect(value).toBeLessThanOrEqual(param.max);
-        const settings = {
-          enabled: true,
-          effects: [
-            { ...createDefaultEffectConfig(type, "fx-1", 0), enabled: true, [param.key]: value },
-          ],
-        };
-        expect(parseFxSettings(settings), `${type} ${param.key} = ${value}`).toEqual(settings);
-        expect(() => parseCommand(command(settings))).not.toThrow();
-      }
+test("FX offers all that openDAW has, but what stands in fx-effects.ts with its reason", () => {
+  const offered = FX_EFFECTS.map(({ type }) => type);
+  const missing = OPENDAW_EFFECTS.map(({ type }) => type).filter(
+    (type) => !offered.includes(type) && !isContainerType(type),
+  );
+  expect(missing).toEqual(["Autotune", "PitchShifter", "NeuralAmp", "Werkstatt"]);
+  expect(offered).toContain("Corrode");
+});
+
+test("turning a knob of a band that openDAW starts off switches it on, and Core takes that", () => {
+  const eq = effect("Revamp", "eq");
+  const knob = (of: Parameters<typeof knobsOf>[0], name: string) => {
+    const found = knobsOf(of).find(({ key }) => key === name);
+    if (!found) throw new Error(`No ${name}`);
+    return found;
+  };
+  const gain = knob("Revamp", "midBell.gain");
+  expect(isBandOff(eq, gain)).toBe(true);
+  const turned = turnKnob(eq, gain, 3);
+  expect(turned).toEqual({ ...eq, "midBell.gain": 3, "midBell.enabled": true });
+  expect(isBandOff(turned, gain)).toBe(false);
+  expect(parseFxSettings({ enabled: true, effects: [turned] })?.effects).toEqual([turned]);
+  // A knob without a band moves alone, and one of whole numbers stays whole.
+  expect(isBandOff(eq, knob("Revamp", "dryWet"))).toBe(false);
+  expect(turnKnob(eq, knob("Revamp", "dryWet"), 0.4)).toEqual({ ...eq, dryWet: 0.4 });
+  const bits = turnKnob(effect("Crusher", "c"), knob("Crusher", "bits"), 7.6);
+  expect(bits).toMatchObject({ bits: 8 });
+});
+
+test("Core takes every setting of every offered effect at its ends and choices, and nothing past them", () => {
+  for (const { type, parameters } of FX_EFFECTS) {
+    const started = effect(type, "fx-1");
+    for (const parameter of [...parameters, ...WRAPPER_PARAMETERS]) {
+      const accepts = (value: unknown) => {
+        const settings = { enabled: true, effects: [{ ...started, [parameter.key]: value }] };
+        const parsed = parseFxSettings(settings);
+        if (parsed) expect(parsed).toEqual(settings as FxSettings);
+        return parsed !== undefined;
+      };
+      const right =
+        parameter.kind === "number"
+          ? [parameter.min, parameter.rest, parameter.max]
+          : parameter.kind === "choice"
+            ? parameter.options.map(({ value }) => value)
+            : [true, false];
+      expect([type, parameter.key, right.filter((value) => !accepts(value))]).toEqual([
+        type,
+        parameter.key,
+        [],
+      ]);
+      const wrong = parameter.kind === "number" ? [parameter.min - 100, parameter.max + 100] : [];
+      expect([null, "x", ...wrong].filter(accepts)).toEqual([]);
     }
   }
-  // The range that ends off its steps: rounding 0.999999 to 0.001s would make 1.
-  const diffusion = getEffectMidiParamDefs("plateReverb").find(
-    (param) => param.key === "decayDiffusion1",
-  );
-  expect(diffusion && snapFxParam(diffusion.max, diffusion)).toBe(0.999999);
+});
+
+test("a chain saved under kit's own names opens under openDAW's, as loud and as far turned as it was", () => {
+  // Written by Couch in December 2026, with knobs turned to where openDAW's own don't go.
+  const shared = { enabled: true, dryWet: 0.5, inputGain: 1, outputGain: 2 };
+  const saved = {
+    enabled: true,
+    effects: [
+      {
+        bandwidth: 0.9999,
+        damping: 0.005,
+        decay: 0.5,
+        decayDiffusion1: 0.7,
+        decayDiffusion2: 0.5,
+        dry: -6,
+        excursionDepth: 2,
+        excursionRate: 0.5,
+        inputDiffusion1: 0.75,
+        inputDiffusion2: 0.625,
+        preDelayMillis: 40,
+        type: "plateReverb",
+        wet: 12,
+        id: "plateReverb",
+        order: 0,
+        ...shared,
+      },
+      {
+        cross: 1,
+        crossFeedback: 0,
+        delayMillis: 250,
+        delayMusical: "1/4",
+        delayTime: 0.3,
+        dry: -72,
+        feedback: 0.5,
+        filter: 0,
+        filterFrequency: 12000,
+        lfoDepth: 0,
+        lfoRate: 0,
+        lfoSpeed: 0.1,
+        preDelay: 0,
+        preMillisTimeLeft: 0,
+        preMillisTimeRight: 0,
+        preSyncTimeLeft: "1/16",
+        preSyncTimeRight: "Off",
+        tempoDivision: "1/4",
+        tempoSync: false,
+        type: "delay",
+        wet: 6,
+        id: "delay",
+        order: 1,
+        ...shared,
+      },
+      {
+        highBellEnabled: true,
+        highBellFrequency: 5000,
+        highBellGain: 0,
+        highBellQ: 0.7071067811865476,
+        highPassEnabled: true,
+        highPassFrequency: 80,
+        highPassOrder: 1,
+        highPassQ: 0.7071067811865476,
+        highShelfEnabled: true,
+        highShelfFrequency: 10000,
+        highShelfGain: 0,
+        lowBellEnabled: true,
+        lowBellFrequency: 200,
+        lowBellGain: 0,
+        lowBellQ: 0.7071067811865476,
+        lowPassEnabled: true,
+        lowPassFrequency: 20000,
+        lowPassOrder: 1,
+        lowPassQ: 0.7071067811865476,
+        lowShelfEnabled: true,
+        lowShelfFrequency: 80,
+        lowShelfGain: 0,
+        midBellEnabled: true,
+        midBellFrequency: 1000,
+        midBellGain: 36,
+        midBellQ: 25,
+        type: "revamp",
+        id: "revamp",
+        order: 2,
+        ...shared,
+      },
+      {
+        attack: 2,
+        autoAttack: false,
+        autoattack: false,
+        autoMakeup: true,
+        automakeup: true,
+        autoRelease: false,
+        autorelease: false,
+        inputgain: 0,
+        knee: 6,
+        lookahead: false,
+        makeup: 6,
+        mix: 1,
+        ratio: 4,
+        release: 140,
+        threshold: -24,
+        type: "compressor",
+        id: "compressor",
+        order: 3,
+        ...shared,
+      },
+      {
+        ceiling: -0.1,
+        lookahead: 5,
+        lookaheadEnabled: true,
+        release: 100,
+        threshold: -12,
+        type: "maximizer",
+        id: "maximizer",
+        order: 4,
+        ...shared,
+      },
+      {
+        channelOffset: 0,
+        depth: 0.4,
+        offset: 90,
+        rate: 1,
+        rateDivision: "1/4",
+        slope: -0.25,
+        symmetry: 0.5,
+        tempoDivision: "1/4",
+        tempoSync: true,
+        type: "tidal",
+        id: "tidal",
+        order: 5,
+        ...shared,
+      },
+    ],
+  };
+  const read = readFxSettings(saved);
+  expect(read?.effects).toMatchObject([
+    { type: "DattorroReverb", wet: 12, dry: -6, excursionDepth: 2, preDelay: 40 },
+    { type: "Delay", wet: 6, delayMillis: 250, delayMusical: 14, preSyncTimeLeft: 8 },
+    {
+      type: "Revamp",
+      "midBell.gain": 36,
+      "midBell.q": 25,
+      "highPass.frequency": 80,
+      "highPass.enabled": true,
+      "highPass.order": 0,
+    },
+    { type: "Compressor", threshold: -24, makeup: 6, automakeup: true },
+    { type: "Maximizer", threshold: -12, lookahead: true },
+    { type: "Tidal", depth: 0.4, offset: 90, rate: 3 },
+  ]);
+  for (const { id, order } of saved.effects)
+    expect(read?.effects[order]).toMatchObject({ ...shared, id, order });
+  // Read again as they are, and Core takes them back from a page.
+  expect(readFxSettings(read)).toEqual(read);
+  expect(parseFxSettings(read)).toEqual(read);
+  // But only as far as those knobs went.
+  const [reverb] = read?.effects ?? [];
+  expect(parseFxSettings({ enabled: true, effects: [{ ...reverb, wet: 13 }] })).toBeUndefined();
 });
 
 const saving = () => {
