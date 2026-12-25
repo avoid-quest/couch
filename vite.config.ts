@@ -129,7 +129,8 @@ export default defineConfig(({ command }) => ({
           "assets/@opendaw/**",
           "assets/vendor-opendaw-studio-*",
           "assets/vendor-audio-*",
-          // The bridge that starts openDAW (session/opendaw-fx.ts) and anything else named for it.
+          // kit's runtime that starts openDAW, and anything else named for it.
+          "assets/runtime-*",
           "assets/opendaw-*",
           "assets/*opendaw*",
           "client/**",

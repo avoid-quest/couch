@@ -29,22 +29,21 @@ const check = (source: string, realPictureClock = false) => {
         return () => { stop(); pictureRead = undefined; };
       } }));
     } else mock.module("./src/client/session/picture-clock.ts", () => ({ followClock: (_video, read) => { pictureRead = read; return () => { pictureRead = undefined; }; } }));
-    const contexts = [], graphs = [], inserts = [], gains = [];
+    const contexts = [], graphs = [], gains = [];
     mock.module("@avoid.quest/media/effects", () => ({ createCompressor: () => {
-      const graph = { input: {}, output: { connect() {} }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
+      const graph = { input: {}, output: { targets: new Set(), connect(target) { this.targets.add(target); } }, set() {}, setVolume(value) { this.level = value; }, dispose() { this.closed = true; } };
       graphs.push(graph); return graph;
-    }, createInsertSwitch: (source, destination) => {
-      inserts.push({ source, destination });
-      return { connect() {}, disconnect() {}, switchTo() {}, dispose() {} };
     } }));
     globalThis.AudioContext = class {
       state = "suspended"; destination = {};
       constructor() { contexts.push(this); }
       createMediaElementSource(element) { return this.source = { element, connect() {}, disconnect() { this.disconnected = true; } }; }
       createGain() {
-        const node = { gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect(target) { node.target = target; }, disconnect() { node.target = undefined; } };
+        const targets = new Set();
+        const node = { context: this, targets, gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect(target) { targets.add(target); }, disconnect(target) { if (target) targets.delete(target); else targets.clear(); } };
         gains.push(node); return node;
       }
+      createConstantSource() { return { offset: { value: 1 }, connect() {}, disconnect() {}, start() {}, stop() {} }; }
       resume() { this.state = "running"; return Promise.resolve(); }
       suspend() { this.state = "suspended"; return Promise.resolve(); }
       close() { this.state = "closed"; return Promise.resolve(); }
@@ -89,6 +88,12 @@ const check = (source: string, realPictureClock = false) => {
       set src(value) { this.attributes.set("src", value); }
       get src() { return this.attributes.get("src") ?? ""; }
       hasAttribute(name) { return this.attributes.has(name); }
+      appendChild(child) { this.append(child); return child; }
+      getAttribute(name) { return this.attributes.get(name) ?? null; }
+      // A browser only says canplay once it has the media.
+      dispatchEvent(event) { if (event.type === "canplay") this.readyState = 4; return super.dispatchEvent(event); }
+      get ownerDocument() { return document; }
+      get [Symbol.toStringTag]() { return this.tagName === "video" ? "HTMLVideoElement" : "HTMLElement"; }
       removeAttribute(name) { this.attributes.delete(name); }
       load() {}
       play() { this.paused = false; return Promise.resolve(); }
@@ -128,7 +133,7 @@ const check = (source: string, realPictureClock = false) => {
     }
     mock.module("hls.js", () => ({ default: Hls }));
     mock.module("mpegts.js", () => ({ default: {
-      getFeatureList: () => ({ mseLivePlayback: true }), Events: { ERROR: "error" }, ErrorTypes: { MEDIA_ERROR: "media" },
+      isSupported: () => true, getFeatureList: () => ({ mseLivePlayback: true }), Events: { ERROR: "error" }, ErrorTypes: { MEDIA_ERROR: "media" },
       createPlayer(input, config) {
         const player = { input, config, on(_event, callback) { this.error = callback; }, attachMediaElement(element) { this.media = element; }, load() {}, destroy() { this.destroyed = true; } };
         transports.push(player); return player;
@@ -370,11 +375,13 @@ test("replacing compressed split audio disposes its graph and restores native me
   play({ type: "volume", playbackId: "playback", volume: 40 });
   // Volume sits after the compressor and FX: element → compressor → FX insert → volume → speakers.
   assert.equal(graphs[0].level, undefined, "the compressor's output stays at unity");
-  assert.equal(inserts[0].source, graphs[0].output);
-  assert.equal(inserts[0].destination.target, contexts[0].destination);
-  assert.equal(inserts[0].destination.gain.value, .4);
+  const level = gains.find(({ targets }) => targets.has(contexts[0].destination));
+  const reaches = (node) => node === level || [...node.targets ?? []].some(reaches);
+  assert.ok(reaches(graphs[0].output), "the compressor's sound reaches the volume through the FX insert");
+  assert.ok(!graphs[0].output.targets.has(level));
+  assert.equal(level.gain.value, .4);
   play({ type: "volume", playbackId: "playback", volume: 0 });
-  assert.equal(inserts[0].destination.gain.value, 0, "muting silences what FX plays too");
+  assert.equal(level.gain.value, 0, "muting silences what FX plays too");
   play({ type: "volume", playbackId: "playback", volume: 40 });
   load({ playbackId: "replacement", source: "https://couch.example/next.mp4" });
   await flush();
