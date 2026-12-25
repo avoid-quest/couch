@@ -57,7 +57,7 @@ const Toaster = ({
             // Floats like the bar: its solid surface and shadow, no backdrop filter (docs/design.md, Glass). It hugs its
             // message (index.css), which wraps, with the verb beside it as a small capsule; an error leads with its icon.
             toast:
-              "flex items-center gap-3 rounded-xl bg-bar py-3 pr-4 pl-4 text-sm text-foreground shadow-(--float-shadow) has-[[data-button]]:py-2 has-[[data-button]]:pr-2 has-[[data-icon]]:pl-3",
+              "flex items-center gap-3 rounded-2xl bg-bar py-3 pr-4 pl-4 text-sm text-foreground shadow-(--float-shadow) has-[[data-button]]:py-2 has-[[data-button]]:pr-2 has-[[data-icon]]:pl-3",
             icon: "flex shrink-0",
             content: "min-w-0",
             title: "font-medium leading-snug wrap-anywhere",
