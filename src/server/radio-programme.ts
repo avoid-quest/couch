@@ -1,21 +1,20 @@
+import { watchLiveStatus } from "@avoid.quest/sources";
+import { Effect, Stream } from "effect";
 import type { RadioProgramme, SessionState } from "../shared/protocol";
 import type { RadioProgrammeDetails } from "../shared/radio";
+import { runtime } from "./runtime";
 
-// Requests and timers belong to each independent Playback. The metadata hub still
+// Each independent Playback is followed by itself. The metadata hub still
 // shares downloads when several outputs listen to the same station.
 export function createRadioProgramme({
   station,
   publish,
-  now = Date.now,
-  schedule = setTimeout,
-  cancel = clearTimeout,
+  run = runtime,
   metadata,
 }: {
   station: (source: string) => { id: string; streamUrl: string } | null;
   publish: (playbackId: string, programme: RadioProgramme | null) => void;
-  now?: () => number;
-  schedule?: typeof setTimeout;
-  cancel?: typeof clearTimeout;
+  run?: Pick<typeof runtime, "runFork">;
   metadata: {
     get(
       stationId: string,
@@ -29,7 +28,6 @@ export function createRadioProgramme({
     stationId: string;
     streamUrl: string;
     controller: AbortController;
-    timer?: ReturnType<typeof setTimeout>;
   };
   const active = new Map<string, Active>();
   const loaded = new Map<string, { playbackId: string; source: string; streamUrl: string }>();
@@ -38,44 +36,27 @@ export function createRadioProgramme({
     const current = active.get(key);
     active.delete(key);
     current?.controller.abort();
-    if (current?.timer) cancel(current.timer);
     return current;
   }
 
-  async function refresh(key: string, current: Active) {
-    let delay = 60_000,
-      expiry = 0;
-    const valid = () =>
-      !closed && active.get(key) === current && !current.controller.signal.aborted;
-    if (!valid()) return;
-    try {
-      const result = await metadata.get(
-        current.stationId,
-        current.streamUrl,
-        current.controller.signal,
-      );
-      if (!valid()) return;
-      delay = result.retryAt - now();
-      expiry = result.programme?.expiresAt ?? 0;
-      publish(
-        current.playbackId,
-        result.programme && expiry > now()
-          ? { ...result.programme, playbackId: current.playbackId }
-          : null,
-      );
-    } catch {
-      /* Programme metadata never interrupts audio playback. */
-    } finally {
-      if (valid())
-        current.timer = schedule(
-          () => {
-            current.timer = undefined;
-            if (expiry && expiry <= now()) publish(current.playbackId, null);
-            void refresh(key, current);
-          },
-          Math.max(1, Math.min(delay, expiry ? expiry - now() : Infinity)),
-        );
-    }
+  // Programme metadata never interrupts audio playback: kit asks again when a show ends or a read failed.
+  function follow({ playbackId, stationId, streamUrl, controller: { signal } }: Active) {
+    const read = Effect.tryPromise({
+      try: (reading) => metadata.get(stationId, streamUrl, reading),
+      catch: () => "unread" as const,
+    });
+    run.runFork(
+      watchLiveStatus(
+        Effect.map(read, ({ programme, retryAt }) => ({ programme, expiresAt: retryAt })),
+      ).pipe(
+        Stream.runForEach((answer) =>
+          Effect.sync(() =>
+            publish(playbackId, answer?.programme ? { ...answer.programme, playbackId } : null),
+          ),
+        ),
+      ),
+      { signal },
+    );
   }
 
   return {
@@ -110,7 +91,7 @@ export function createRadioProgramme({
           controller: new AbortController(),
         };
         active.set(key, current);
-        void refresh(key, current);
+        follow(current);
       }
       if (stopped) publish(stopped.playbackId, null);
     },

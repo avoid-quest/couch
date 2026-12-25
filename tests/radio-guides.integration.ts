@@ -223,6 +223,98 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
   }
 });
 
+test("a slow station holds up nobody: the others' shows come first, and its own with a change", async () => {
+  const slow = Promise.withResolvers<Response>();
+  const silent = Promise.withResolvers<Response>();
+  let changes = 0;
+  const radio = createRadio({
+    databasePath: ":memory:",
+    onChange: () => changes++,
+    fetch: async (input) => {
+      const { hostname } = new URL(String(input));
+      if (hostname === "www.nts.live")
+        return Response.json({
+          results: [{ channel_name: "1", now: { broadcast_title: "Quick show" } }],
+        });
+      if (hostname === "ch2.radioalhara.net") return slow.promise;
+      if (hostname === "radioblackout.org") return silent.promise;
+      return new Response(null, { status: 404 });
+    },
+  });
+  const titles = async () =>
+    Object.values(await radio.programmes())
+      .map(({ live }) => live?.title)
+      .sort();
+  try {
+    await radio.avoid();
+    changes = 0;
+    const start = Date.now();
+    assert.deepEqual(await titles(), ["Quick show"]);
+    const waited = Date.now() - start;
+    assert.ok(waited >= 900 && waited < 3_000, `${waited} ms`);
+    assert.equal(changes, 0);
+
+    slow.resolve(Response.json({ title: "Slow show" }));
+    silent.resolve(new Response(null, { status: 404 }));
+    while (!changes) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(await titles(), ["Quick show", "Slow show"]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(changes, 1, "a list that has everything announces nothing");
+  } finally {
+    radio.close();
+  }
+});
+
+test("a station whose service got slow and broken keeps its coming shows, and is not asked in a loop", async () => {
+  let reads = 0,
+    looks = 0,
+    broken = false;
+  const hour = (offset: number) =>
+    `${new Date(Date.now() + offset * 3_600_000).toISOString().slice(0, 19)}Z`;
+  const ends = `${new Date(Date.now() + 1_500).toISOString().slice(0, 19)}Z`;
+  const radio = createRadio({
+    databasePath: ":memory:",
+    // As Home does: a change of the catalog asks for the shows again.
+    onChange: () => void look(),
+    fetch: async (input) => {
+      if (new URL(String(input)).hostname !== "www.nts.live")
+        return new Response(null, { status: 404 });
+      reads++;
+      if (broken) {
+        await new Promise((resolve) => setTimeout(resolve, 1_100));
+        return new Response(null, { status: 500 });
+      }
+      return Response.json({
+        results: [
+          {
+            channel_name: "1",
+            now: { broadcast_title: "Now", start_timestamp: hour(-1), end_timestamp: ends },
+            next: { broadcast_title: "Later", start_timestamp: hour(1), end_timestamp: hour(2) },
+          },
+        ],
+      });
+    },
+  });
+  const look = async () => {
+    looks++;
+    const guides = Object.values(await radio.programmes());
+    return guides.flatMap(({ programmes }) => programmes.map(({ title }) => title));
+  };
+  try {
+    await radio.avoid();
+    await look();
+    await new Promise((resolve) => setTimeout(resolve, 1_600));
+    broken = true;
+    reads = looks = 0;
+    assert.ok((await look()).includes("Later"), "a slow answer hides nothing that is known");
+    await new Promise((resolve) => setTimeout(resolve, 2_400));
+    assert.ok(looks <= 2, `${looks} looks`);
+    assert.ok(reads <= 2, `${reads} reads`);
+  } finally {
+    radio.close();
+  }
+});
+
 test("a forced avoid radio refresh after a finished one reads its stations again", async () => {
   let changes = 0;
   const radio = createRadio({

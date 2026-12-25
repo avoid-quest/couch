@@ -1,34 +1,21 @@
-import { isSourceError } from "@avoid.quest/sources";
-import type { Radio } from "@avoid.quest/sources/radio";
-import type { Effect } from "effect";
+import { isSourceError, type LiveStatus } from "@avoid.quest/sources";
 import type { RadioProgrammeDetails, RadioScheduleEntry } from "../shared/radio";
 import { radioHttpUrl } from "./radio-playlists";
 
-/** Kit's live status for a curated station, with its programmes. */
-export type RadioLiveStatus = NonNullable<Effect.Success<ReturnType<typeof Radio.getLiveStatus>>>;
+const DAY = 24 * 60 * 60_000;
+const RETRY = 60_000;
+const MAX_RETRY = 15 * RETRY;
 
 const text = (value: string | undefined, limit: number) =>
   value && value.length <= limit && value.trim() ? value.trim() : undefined;
 
 function programme(
-  status: RadioLiveStatus,
+  status: LiveStatus,
   stationId: string,
-  streamUrl: string,
   now: number,
 ): RadioProgrammeDetails | null {
   const title = text(status.title, 500);
-  if (
-    !status.isLive ||
-    !title ||
-    (status.channelUrl !== undefined && radioHttpUrl(status.channelUrl) !== streamUrl) ||
-    !Number.isFinite(status.sampledAt) ||
-    status.sampledAt > now + 60_000 ||
-    !Number.isFinite(status.expiresAt) ||
-    status.expiresAt <= now ||
-    status.expiresAt <= status.sampledAt ||
-    status.expiresAt > now + 24 * 60 * 60_000
-  )
-    return null;
+  if (!status.isLive || !title || status.expiresAt <= now) return null;
   const artworkUrl = radioHttpUrl(status.images?.[0]?.url);
   const programmeUrl = radioHttpUrl(status.itemUrl);
   const description = text(status.description, 10_000);
@@ -38,16 +25,9 @@ function programme(
       return value ? [[key, value]] : [];
     }),
   );
-  const bitrate =
-    status.bitrate !== undefined &&
-    Number.isFinite(status.bitrate) &&
-    status.bitrate > 0 &&
-    status.bitrate <= 10_000
-      ? status.bitrate
-      : undefined;
   return {
     ...details,
-    ...(bitrate ? { bitrate } : {}),
+    ...(status.bitrate ? { bitrate: status.bitrate } : {}),
     stationId,
     provider: "radio",
     title,
@@ -59,120 +39,97 @@ function programme(
   };
 }
 
-// The next day of a station's schedule, at most 48 shows.
-function schedule(status: RadioLiveStatus, now: number): RadioScheduleEntry[] {
-  const rows: RadioScheduleEntry[] = [];
-  for (const row of status.programmes ?? []) {
-    const title = text(row.title, 500);
-    if (
-      !title ||
-      row.start === undefined ||
-      row.end === undefined ||
-      row.end <= now ||
-      row.start > now + 24 * 60 * 60_000
-    )
-      continue;
-    const artworkUrl = radioHttpUrl(row.images?.[0]?.url);
-    const description = text(row.description, 10_000);
-    rows.push({
-      id: `${row.start}-${row.end}`,
-      title,
-      start: row.start,
-      end: row.end,
-      ...(description ? { description } : {}),
-      ...(artworkUrl ? { artworkUrl } : {}),
-      ...(row.categories?.length ? { categories: [...row.categories] } : {}),
-    });
-    if (rows.length >= 48) break;
-  }
-  return rows;
-}
+// The next day of a station's schedule, at most 48 shows. Kit has cleaned and sorted it.
+const schedule = (status: LiveStatus, now: number): RadioScheduleEntry[] =>
+  (status.programmes ?? [])
+    .flatMap(({ title, start, end, images, description, categories }) => {
+      if (start === undefined || end === undefined || end <= now || start > now + DAY) return [];
+      const artworkUrl = radioHttpUrl(images?.[0]?.url);
+      return [
+        {
+          id: `${start}-${end}`,
+          title,
+          start,
+          end,
+          ...(description ? { description } : {}),
+          ...(artworkUrl ? { artworkUrl } : {}),
+          ...(categories?.length ? { categories: [...categories] } : {}),
+        },
+      ];
+    })
+    .slice(0, 48);
 
-type Result = {
+export type RadioShows = {
   programme: RadioProgrammeDetails | null;
   programmes: RadioScheduleEntry[];
-  retryAt: number;
 };
+type Result = RadioShows & { retryAt: number };
 
-// Kit reads each station's own service. This hub shares its validated answer
-// between discovery and active playback.
-export function createRadioMetadata({
-  read,
-  now = Date.now,
-  signal,
-}: {
-  read: (stationId: string, signal: AbortSignal) => Promise<RadioLiveStatus | null>;
-  now?: () => number;
-  signal?: AbortSignal;
-}) {
-  const cache = new Map<string, Result>();
+const shaped = (status: LiveStatus, stationId: string, now: number): RadioShows => ({
+  programme: programme(status, stationId, now),
+  programmes: schedule(status, now),
+});
+
+const retryAfter = (error: unknown) =>
+  isSourceError(error) && error._tag === "RateLimited" && error.retryAfterMs
+    ? Math.min(Math.max(error.retryAfterMs, RETRY), MAX_RETRY)
+    : RETRY;
+
+/**
+ * What kit's stations play, in Couch's shape. `read` is kit's own, which keeps each answer until its show can change.
+ * Everybody who asks while a read is on its way waits for that one, and nobody who leaves ends it for the others.
+ */
+export function createRadioMetadata(read: (stationId: string) => Promise<LiveStatus | null>) {
+  const last = new Map<string, LiveStatus>();
+  // Kit doesn't keep a failure. Without these, every look at a list would ask a broken station again.
+  const failedUntil = new Map<string, number>();
   const pending = new Map<string, Promise<Result>>();
-  const empty = (): Result => ({ programme: null, programmes: [], retryAt: now() });
 
-  async function wait(work: Promise<Result>, callerSignal?: AbortSignal): Promise<Result> {
-    if (!callerSignal) return work;
-    const canceled = Promise.withResolvers<Result>();
-    const cancel = () => canceled.resolve(empty());
-    callerSignal.addEventListener("abort", cancel, { once: true });
-    if (callerSignal.aborted) cancel();
+  /** What is known without asking: a show that is still on stays, and so do the coming ones. */
+  function known(stationId: string): RadioShows {
+    const status = last.get(stationId);
+    if (!status) return { programme: null, programmes: [] };
+    return shaped(
+      { ...status, expiresAt: status.endsAt ?? status.expiresAt },
+      stationId,
+      Date.now(),
+    );
+  }
+
+  function whileFailing(stationId: string, until: number): Result {
+    const now = known(stationId);
+    return { ...now, retryAt: Math.min(until, now.programme?.expiresAt ?? until) };
+  }
+
+  async function load(stationId: string): Promise<Result> {
     try {
-      return await Promise.race([work, canceled.promise]);
-    } finally {
-      callerSignal.removeEventListener("abort", cancel);
+      const status = await read(stationId);
+      if (status) last.set(stationId, status);
+      else last.delete(stationId);
+      const now = Date.now();
+      return {
+        ...(status ? shaped(status, stationId, now) : { programme: null, programmes: [] }),
+        retryAt: status && status.expiresAt > now ? status.expiresAt : now + RETRY,
+      };
+    } catch (error) {
+      // Programme metadata never prevents browsing or playback.
+      const until = Date.now() + retryAfter(error);
+      failedUntil.set(stationId, until);
+      return whileFailing(stationId, until);
     }
   }
 
   return {
-    /** Reads again on the next request (one may have failed while the network was down), keeping what loaded. */
-    expire() {
-      for (const [key, result] of cache) cache.set(key, { ...result, retryAt: 0 });
-    },
-    async get(stationId: string, streamUrl: string, callerSignal?: AbortSignal): Promise<Result> {
-      if (signal?.aborted || callerSignal?.aborted) return empty();
-      const key = `${stationId}\0${streamUrl}`;
-      const cached = cache.get(key);
-      if (cached && cached.retryAt > now()) return cached;
-      const existing = pending.get(key);
-      if (existing) return wait(existing, callerSignal);
-      const work = (async () => {
-        // A failed read keeps the shows that haven't ended yet.
-        let result: Result = {
-          programme:
-            cached?.programme && cached.programme.expiresAt > now() ? cached.programme : null,
-          programmes: cached?.programmes.filter((row) => row.end > now()) ?? [],
-          retryAt: now() + 60_000,
-        };
-        try {
-          const deadline = AbortSignal.any(
-            [signal, AbortSignal.timeout(10_000)].filter((value): value is AbortSignal => !!value),
-          );
-          const status = await read(stationId, deadline);
-          if (status) {
-            const current = programme(status, stationId, streamUrl, now());
-            const programmes = schedule(status, now());
-            const fresh = Math.min(status.expiresAt, now() + 15 * 60_000);
-            result = {
-              programme: current,
-              programmes,
-              retryAt: current?.expiresAt ?? (fresh > now() ? fresh : result.retryAt),
-            };
-          }
-        } catch (error) {
-          /* Programme metadata never prevents browsing or audio playback. */
-          if (isSourceError(error) && error._tag === "RateLimited" && error.retryAfterMs)
-            result.retryAt = now() + Math.min(Math.max(error.retryAfterMs, 60_000), 15 * 60_000);
-        }
-        if (!signal?.aborted) {
-          if (cache.size >= 100) cache.delete(cache.keys().next().value!);
-          cache.set(key, result);
-        }
-        return result;
-      })().finally(() => {
-        pending.delete(key);
-      });
-      pending.set(key, work);
-      // A caller can leave without canceling another listener's shared fetch.
-      return wait(work, callerSignal);
+    known,
+    /** Reads that failed run again on the next request. */
+    expire: () => failedUntil.clear(),
+    get(stationId: string): Promise<Result> {
+      const until = failedUntil.get(stationId) ?? 0;
+      if (until > Date.now()) return Promise.resolve(whileFailing(stationId, until));
+      const work =
+        pending.get(stationId) ?? load(stationId).finally(() => pending.delete(stationId));
+      pending.set(stationId, work);
+      return work;
     },
   };
 }
