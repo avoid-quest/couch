@@ -1,34 +1,33 @@
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { spawn } from "node:child_process";
-import type { RadioRecognitionEntry } from "../shared/radio-recognition";
+import type { HeardIn, IdentifiedSong } from "../shared/identified-song";
 import type { PlaybackActor } from "../shared/protocol";
 import { openDatabase } from "./sqlite";
 import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
 import { createPublicMediaProxy } from "./public-media-proxy";
-import { RadioError } from "./radio";
 import { recognizeSong, SongRecognitionError } from "./song-recognition";
 
 const sampleSeconds = 12;
 const sampleRate = 16_000;
 const sampleLimit = 512 * 1024;
 const sampleError = () =>
-  new SongRecognitionError(
-    "Couldn't sample this station. Identification needs a reachable public radio stream.",
-  );
+  new SongRecognitionError("Couldn't listen to this. Its source may be protected or busy.");
 
-type RadioSample = { pcm: Buffer; sampledAt: number };
+/** One of Core's signed relay addresses, which of its sound tracks plays, and from which second to listen. */
+export type AudibleSource = { source: string; audioStream?: number; position?: number };
+type Sample = { pcm: Buffer; sampledAt: number };
 
-/** Read a short independent excerpt; this never changes the playing stream. */
-export async function sampleRadio(
-  source: string,
+/** Read a short independent excerpt; this never changes what plays. */
+export async function sampleSound(
+  { source, audioStream = 0, position }: AudibleSource,
   signal: AbortSignal,
   {
     helper = useHelper,
     proxy: createProxy = createPublicMediaProxy,
   }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {},
-): Promise<RadioSample> {
+): Promise<Sample> {
   signal.throwIfAborted();
   // Provisioning is shared with playback and can outlive this request. Stop
   // waiting on cancel, and release a lease that arrives after we have left.
@@ -51,7 +50,7 @@ export async function sampleRadio(
   let proxy: Awaited<ReturnType<typeof createPublicMediaProxy>> | undefined;
   try {
     signal.throwIfAborted();
-    proxy = await createProxy(signal);
+    proxy = await createProxy(signal, source);
     signal.throwIfAborted();
     const sampledAt = Date.now();
     const pcm = await new Promise<Buffer>((resolve, reject) => {
@@ -71,13 +70,12 @@ export async function sampleRadio(
           "10000000",
           "-http_proxy",
           proxy!.url,
-          ...(new URL(source).pathname.toLowerCase().endsWith(".m3u8")
-            ? ["-live_start_index", "-1"]
-            : []),
+          // Without it FFmpeg reads an MP3 from its beginning: 100 MB for the last minutes of a radio show.
+          ...(position ? ["-fflags", "+fastseek", "-ss", String(position)] : []),
           "-i",
           source,
           "-map",
-          "0:a:0",
+          `0:a:${audioStream}`,
           "-vn",
           "-sn",
           "-dn",
@@ -142,40 +140,47 @@ export async function sampleRadio(
   }
 }
 
-export function createRadioRecognition({
+export function createSongIdentification({
   databasePath,
   onChange,
-  station,
-  authorizeStation,
-  programme,
+  authorizePlayback,
+  playing,
   signal: shutdown,
-  sample = sampleRadio,
+  sample = sampleSound,
   recognize = recognizeSong,
 }: {
   databasePath: string;
   onChange: () => void;
-  authorizeStation: (
-    target: { stationId: string } | { playbackId: string },
+  authorizePlayback: (
+    playbackId: string,
     actor: PlaybackActor,
     authorize: () => void,
   ) => () => void;
-  station: (
-    target: { stationId: string } | { playbackId: string },
-  ) => Promise<{ id: string; source: string; title: string }>;
-  programme?: (
-    stationId: string,
-    source: string,
-    sampledAt: number,
+  playing: (
+    playbackId: string,
     signal: AbortSignal,
-  ) => Promise<string | undefined>;
+  ) => Promise<{ sound: Omit<AudibleSource, "position">; heardIn: HeardIn }>;
   signal: AbortSignal;
-  sample?: (source: string, signal: AbortSignal) => Promise<RadioSample>;
+  sample?: (sound: AudibleSource, signal: AbortSignal) => Promise<Sample>;
   recognize?: typeof recognizeSong;
 }) {
   const db = openDatabase(databasePath, { timeout: 2_000 });
+  // Named when only stations could be identified. What anything was heard in is still kept as a `station`, so that a
+  // Couch from then reads its songs, too.
   db.exec(
     "CREATE TABLE IF NOT EXISTS radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
   );
+  const kept = ({ heardIn: { title, ...place }, ...found }: IdentifiedSong) => ({
+    ...found,
+    ...place,
+    station: { id: "", name: title },
+  });
+  const read = (row: string): IdentifiedSong => {
+    const { station, programme, mediaId, position, ...found } = JSON.parse(row) as ReturnType<
+      typeof kept
+    >;
+    return { ...found, heardIn: { title: station.name, programme, mediaId, position } };
+  };
   // Manual requests only. One decoder/recognizer at a time bounds Core's work.
   let busy = false;
   return {
@@ -189,77 +194,58 @@ export function createRadioRecognition({
       const signal = AbortSignal.any([request.signal, shutdown, AbortSignal.timeout(45_000)]);
       try {
         authorize();
-        if (new URL(request.url).pathname === "/api/radio/recognitions") {
-          if (request.method !== "GET")
-            return new Response(null, { status: 405, headers: { Allow: "GET" } });
+        if (request.method === "GET") {
           const items = db
             .query<{ entry: string }, []>(
               "SELECT entry FROM radio_recognitions ORDER BY sampledAt DESC, id DESC",
             )
             .all()
-            .map((row) => JSON.parse(row.entry) as RadioRecognitionEntry);
+            .map((row) => read(row.entry));
           return json({ items });
         }
         if (request.method !== "POST")
-          return new Response(null, { status: 405, headers: { Allow: "POST" } });
+          return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
         if (
           request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
           "application/json"
         )
-          throw new RadioError("Send a JSON object.", 415);
+          throw new SongRecognitionError("Send a JSON object.", 415);
         const body: unknown = await request.json().catch(() => {
-          throw new RadioError("Invalid JSON body.");
+          throw new SongRecognitionError("Invalid JSON body.", 400);
         });
         authorize();
-        if (!Predicate.isObject(body) || Object.keys(body).length !== 1)
-          throw new RadioError("Choose a radio station to identify.");
-        let target: { stationId: string } | { playbackId: string };
         if (
-          "stationId" in body &&
-          typeof body.stationId === "string" &&
-          body.stationId.length <= 80
+          !Predicate.isObject(body) ||
+          Object.keys(body).length !== 1 ||
+          typeof body.playbackId !== "string"
         )
-          target = { stationId: body.stationId };
-        else if (
-          "playbackId" in body &&
-          typeof body.playbackId === "string" &&
-          body.playbackId.length <= 80
-        )
-          target = { playbackId: body.playbackId };
-        else throw new RadioError("Choose a radio station to identify.");
-        authorize = authorizeStation(target, requestedBy, authorize);
-        authorize();
-        const { id, source, title } = await station(target);
+          throw new SongRecognitionError("Choose what plays to identify its song.", 400);
+        authorize = authorizePlayback(body.playbackId, requestedBy, authorize);
         authorize();
         const requester = { ...requestedBy };
-        signal.throwIfAborted();
         if (busy)
           return json({ error: "A song is already being identified. Try again shortly." }, 429);
         busy = acquired = true;
-        const { pcm, sampledAt } = await sample(source, signal);
+        const { sound, heardIn } = await playing(body.playbackId, signal);
         signal.throwIfAborted();
         authorize();
-        // Programme metadata is optional; a guide outage must not lose a match.
-        const programmeTitle = await programme?.(id, source, sampledAt, signal).catch(
-          () => undefined,
-        );
+        const { pcm, sampledAt } = await sample({ ...sound, position: heardIn.position }, signal);
         signal.throwIfAborted();
         authorize();
         const track = await recognize(pcm, signal, undefined, authorize);
         signal.throwIfAborted();
         authorize();
-        const entry: RadioRecognitionEntry = {
+        const entry: IdentifiedSong = {
           id: SecureRandom.uuidV4Unsafe(),
           track,
           sampledAt,
-          station: { id, name: title },
+          heardIn,
           requestedBy: requester,
-          ...(programmeTitle ? { programme: programmeTitle } : {}),
         };
         db.query("INSERT INTO radio_recognitions (id, sampledAt, entry) VALUES (?, ?, ?)").run(
           entry.id,
           sampledAt,
-          JSON.stringify(entry),
+          JSON.stringify(kept(entry)),
         );
         onChange();
         return json(entry);
@@ -270,11 +256,7 @@ export function createRadioRecognition({
         } catch (rejected) {
           error = rejected;
         }
-        if (
-          error instanceof ControllerError ||
-          error instanceof RadioError ||
-          error instanceof SongRecognitionError
-        )
+        if (error instanceof ControllerError || error instanceof SongRecognitionError)
           return json({ error: error.message }, error.status);
         if (signal.aborted)
           return json(

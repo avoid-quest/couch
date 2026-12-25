@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { identifyRadioSong, radioRecognitionsQuery } from "@/api/radio";
+import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import type { ApiCredentials } from "@/api/client";
-import { RadioRecognitionItem } from "./RadioRecognitionItem";
+import { IdentifiedSongItem } from "./IdentifiedSongItem";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
-import type { RadioRecognitionEntry } from "../../shared/radio-recognition";
+import type { IdentifiedSong } from "../../shared/identified-song";
 
-export function RadioRecognition({
+export function IdentifySong({
   credentials,
   playbackId,
   connected,
@@ -22,7 +22,7 @@ export function RadioRecognition({
 }) {
   const request = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<RadioRecognitionEntry | null>(null);
+  const [result, setResult] = useState<IdentifiedSong | null>(null);
   const client = useQueryClient();
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,7 +35,7 @@ export function RadioRecognition({
     trigger.current?.focus();
   }, [pending]);
 
-  // The player keys this component to the Couch, station and playback. Leaving it stops the request.
+  // The player keys this component to the Couch, item and playback. Leaving it stops the request.
   useEffect(
     () => () => {
       request.current?.abort();
@@ -60,10 +60,10 @@ export function RadioRecognition({
     setResult(null);
     setError("");
     try {
-      const found = await identifyRadioSong(credentials, playbackId, controller.signal);
+      const found = await identifySong(credentials, playbackId, controller.signal);
       if (request.current === controller && !controller.signal.aborted) {
         setResult(found);
-        void client.invalidateQueries({ queryKey: radioRecognitionsQuery(credentials).queryKey });
+        void client.invalidateQueries({ queryKey: identifiedSongsQuery(credentials).queryKey });
       }
     } catch (reason) {
       if (request.current !== controller || controller.signal.aborted) return;
@@ -99,7 +99,7 @@ export function RadioRecognition({
     <>
       {controls &&
         createPortal(
-          <div data-radio-recognition-controls className="flex items-center gap-0.5">
+          <div data-identify-song-controls className="flex items-center gap-0.5">
             <Button
               ref={trigger}
               variant="ghost"
@@ -130,7 +130,7 @@ export function RadioRecognition({
         )}
       {(pending || result || error) && (
         <div
-          data-radio-recognition
+          data-identify-song
           className="my-3 grid max-w-md min-w-0 gap-2 text-sm text-pretty"
           aria-busy={pending}
         >
@@ -141,7 +141,7 @@ export function RadioRecognition({
                 {result &&
                   (result.track
                     ? `${result.track.title}${result.track.artist ? `, ${result.track.artist}` : ""}`
-                    : "No song identified. Try another part of the stream.")}
+                    : "No song identified. Try another moment.")}
               </div>
               {error && (
                 <p role="alert" className="text-destructive">
@@ -161,7 +161,7 @@ export function RadioRecognition({
               </Button>
             )}
           </div>
-          {result?.track && <RadioRecognitionItem entry={result} onDismiss={clearResult} />}
+          {result?.track && <IdentifiedSongItem entry={result} onDismiss={clearResult} />}
         </div>
       )}
     </>

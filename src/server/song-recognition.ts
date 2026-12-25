@@ -1,7 +1,7 @@
 import { AudioRecognizeError } from "@avoid.quest/media";
 import { lookupShazam } from "@avoid.quest/media/recognize";
 import { Schema } from "effect";
-import type { RecognizedSong } from "../shared/radio-recognition";
+import type { RecognizedSong } from "../shared/identified-song";
 import { generateShazamSignature } from "./shazam-signature";
 import { StatusError } from "./messages";
 import { runtime } from "./runtime";

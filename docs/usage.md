@@ -20,14 +20,15 @@ screen or sound.
   Couch follows StreamingCommunity when its address moves through a redirect or
   its published address pages; otherwise an administrator sets the new address
   in **Settings → Sources**. See [providers](providers.md).
-- **Radio**: avoid radio, M3U radio playlists and Radio Browser search. While a
-  station plays, **Identify song** recognizes a short excerpt
-  ([song recognition](radio-recognition.md)).
+- **Radio**: avoid radio, M3U radio playlists and Radio Browser search.
 - **AirPlay** sound from Apple devices, on a Couch that runs on Linux
   ([Receive AirPlay](airplay.md)).
 - **Live TV**: M3U playlists with an optional XMLTV guide, in
   **Settings → Sources → Live TV**. Channels that need custom headers or DRM are
   skipped.
+
+While something plays, **Identify song** recognizes a short excerpt of it
+([song recognition](identify-song.md)).
 
 Local files, media folders, the music library and Jellyfin were removed.
 

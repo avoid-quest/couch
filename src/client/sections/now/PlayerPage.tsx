@@ -62,12 +62,13 @@ import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { titleFit, titleLength } from "@/components/Stage";
 import { Link, useLocation } from "@tanstack/react-router";
 import { RadioNext, RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
-import { RadioRecognition } from "@/components/RadioRecognition";
+import { IdentifySong } from "@/components/IdentifySong";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioStationQuery } from "@/api/radio";
 import { useQuery } from "@tanstack/react-query";
 import { isRadio, radioShowNames, radioNext, type RadioGuide } from "../../../shared/radio";
 import { useRadioClock } from "@/radio-clock";
 import { linkTarget } from "../../../shared/providers";
+import { canIdentify } from "../../../shared/identified-song";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
@@ -219,7 +220,7 @@ export function PlayerPage({
     setInfoFor(null);
   }, [infoKey]);
   const infoToggle = useRef<HTMLButtonElement>(null);
-  const [recognitionControls, setRecognitionControls] = useState<HTMLDivElement | null>(null);
+  const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
   const infoRegion = useRef<HTMLDivElement>(null);
   // What Info hides takes its focus with it (a synopsis' More, the trail's links): Info's button, else the picture, takes it.
   const wasInfo = useRef(info);
@@ -757,6 +758,23 @@ export function PlayerPage({
     </div>
   );
 
+  const identifySong = current && player?.playbackId && canIdentify(current) && (
+    <IdentifySong
+      key={JSON.stringify([
+        credentials.origin,
+        credentials.token,
+        state?.playback,
+        player.playbackId,
+        current.id,
+        current.source,
+      ])}
+      credentials={credentials}
+      playbackId={player.playbackId}
+      connected={connected}
+      controls={identifyControls}
+    />
+  );
+
   return (
     <section
       ref={root}
@@ -865,6 +883,11 @@ export function PlayerPage({
         )}
       </Container>
       {osd && statusView}
+      {osd && identifySong && (
+        <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
+          {identifySong}
+        </div>
+      )}
       {pictureUnmapped && (
         <p
           role="status"
@@ -909,7 +932,7 @@ export function PlayerPage({
 
             <div className="ml-auto flex shrink-0 items-center gap-3">
               <LiveSharingStatus />
-              <div ref={setRecognitionControls} className="empty:hidden" />
+              <div ref={setIdentifyControls} className="empty:hidden" />
               {current && artworkStage && infoButton}
             </div>
           </div>
@@ -931,6 +954,7 @@ export function PlayerPage({
               {sharing && <LiveSharingStatus />}
               {!radio && <PlayerEndTime state={state} />}
               {tvPresentation && <DigitalClock />}
+              <div ref={setIdentifyControls} className="self-center empty:hidden" />
               {tvPresentation && <span className="self-center">{infoButton}</span>}
             </div>
             {(byline || context) && (
@@ -978,22 +1002,7 @@ export function PlayerPage({
                 {separateWindow && (
                   <p className="text-sm text-muted-foreground">In a separate window</p>
                 )}
-                {radio && player?.playbackId && (
-                  <RadioRecognition
-                    key={JSON.stringify([
-                      credentials.origin,
-                      credentials.token,
-                      state?.playback,
-                      player?.playbackId,
-                      current.id,
-                      current.source,
-                    ])}
-                    credentials={credentials}
-                    playbackId={player.playbackId}
-                    connected={connected}
-                    controls={recognitionControls}
-                  />
-                )}
+                {identifySong}
                 <div
                   ref={infoRegion}
                   id="player-info"

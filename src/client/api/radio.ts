@@ -7,40 +7,12 @@ import {
   type RadioGuide,
   type RadioStation,
 } from "../../shared/radio";
-import type { RadioRecognitionEntry } from "../../shared/radio-recognition";
 import { apiFetch, type ApiCredentials } from "./client";
 
 const radioRequest = (credentials: ApiCredentials, path: string, init: RequestInit = {}) =>
   apiFetch(credentials, `/api/radio/${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
-  });
-
-// Recognition samples a live stream before looking it up, so it needs more than a normal read's deadline.
-export const identifyRadioSong = (
-  credentials: ApiCredentials,
-  playbackId: string,
-  signal: AbortSignal,
-) =>
-  apiFetch(
-    credentials,
-    "/api/radio/recognize",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playbackId }),
-      signal,
-    },
-    60_000,
-  ).then((response) => response.json() as Promise<RadioRecognitionEntry>);
-
-export const radioRecognitionsQuery = (credentials: ApiCredentials) =>
-  queryOptions({
-    queryKey: ["radio", "recognitions", credentials.origin, credentials.token] as const,
-    queryFn: ({ signal }) =>
-      apiFetch(credentials, "/api/radio/recognitions", { signal }).then(
-        (response) => response.json() as Promise<{ items: RadioRecognitionEntry[] }>,
-      ),
   });
 
 export const radioStationQuery = (credentials: ApiCredentials, id: string) =>

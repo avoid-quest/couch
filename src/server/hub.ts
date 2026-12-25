@@ -71,10 +71,10 @@ import { AIRPLAY_PUBLISHER, heldOutOf, liveTitle, type LiveSource } from "../sha
 import { serveLiveStun } from "./live-stun";
 import { createLiveStreams, type LiveRendition } from "./live-stream";
 import { createContinuationResolver } from "./continuation";
-import { createRadio, RadioError } from "./radio";
-import { isRadio } from "../shared/radio";
+import { createRadio } from "./radio";
+import { freshRadioProgramme } from "../shared/radio";
 import { createRadioProgramme } from "./radio-programme";
-import { createRadioRecognition } from "./radio-recognition";
+import { createSongIdentification } from "./identify-song";
 import { createRadioSettings } from "./radio-settings";
 import { createCatalog, type Viewing } from "./catalog";
 import { createProviderMetadata, providerMetadata } from "./provider-metadata";
@@ -121,7 +121,10 @@ import type { HelperUpdates } from "../shared/helper-updates";
 import type { UpdateAction, UpdateState, UpdateTarget } from "../shared/app-bridge";
 import { createSendspin, type SyncedLoad } from "./sendspin";
 import { sendspinGroup } from "./sendspin-group";
-import { createSourcePreparation, prepareSource } from "./source-preparation";
+import { audioInput, createSourcePreparation, prepareSource } from "./source-preparation";
+import { SongRecognitionError } from "./song-recognition";
+import { lookupPublic, PublicNetworkError } from "./public-network";
+import { positionAt } from "@avoid.quest/media/sync";
 import {
   playbackActionAllowed,
   playbackControls,
@@ -2054,6 +2057,49 @@ export async function createHub(options: HubOptions) {
       },
     };
   };
+  // What a listener hears now, to read a second time: the sound track that plays, always through Core's relay, which
+  // knows its headers and renews its links. Only from the public internet: a paired device names this address.
+  const audibleSource = async (
+    playback: Playback,
+    entry: QueueEntry,
+    playbackId: string,
+    signal: AbortSignal,
+  ) => {
+    const sound = { picture: false, sound: true };
+    // A live link can die within a minute (RaiPlay's): the one that plays is spent, and a decoder waits for its renewals.
+    const { headers = {}, ...media } = await (entry.endless
+      ? resolveEntry(entry, playbackId, signal, null, playback, sound)
+      : (
+          cachedResolution(playback, playbackId, sound) ??
+          sharedResolution(playback, entry, playbackId, sound, null, signal)
+        ).media);
+    await lookupPublic(new URL(media.source).hostname.replace(/^\[|\]$/g, "")).catch((error) => {
+      throw error instanceof PublicNetworkError
+        ? new SongRecognitionError(
+            "This plays from a private address, so Couch can't listen in.",
+            409,
+          )
+        : error;
+    });
+    const selection = sourceSelection(playback);
+    const selected = await createSourcePreparation(signal, passThrough.reader(playbackId)).select(
+      { ...media, headers },
+      sound,
+      selection,
+    );
+    const { source, audioSource = source } = await passThrough.prepare(
+      playbackId,
+      { ...selected, publicNetwork: true, mpv: false },
+      headers,
+      { origin: await passThrough.coreOrigin(), userAgent: "Couch", relay: true },
+      signal,
+      true,
+    );
+    return audioInput(audioSource, {}, signal, false, true, undefined, selection);
+  };
+  // People ask about what they just heard, so a recording is heard from a little earlier.
+  const heardFrom = ({ session }: Playback) =>
+    Math.max(0, Math.floor(session.clock ? positionAt(session.clock, Date.now()) : 0) - 8);
   // Delivery follows from outputs (#644 Delivery): one Device plays directly; outputs that span
   // Devices are Synced, and the Playback's Sendspin group takes over its sound where it is.
   const reconcile = (playback: Playback) => {
@@ -3669,36 +3715,37 @@ export async function createHub(options: HubOptions) {
     databasePath: options.databasePath,
     onChange: () => invalidate("radio"),
   });
-  const radioRecognition = createRadioRecognition({
+  const songIdentification = createSongIdentification({
     databasePath: options.databasePath,
-    onChange: () => invalidate("radio"),
-    authorizeStation: (target, actor, authorize) => {
-      if ("stationId" in target) return authorize;
-      // Look the Playback up on every check: one that ended while sampling grants nothing.
-      return () => {
-        const playback = playing(target.playbackId);
-        if (!playback) throw new RadioError("Choose a playing radio station to identify.", 404);
-        authorizePlayback(playback, authorize, actor.deviceId)();
-      };
+    onChange: () => invalidate("identified"),
+    // Look the Playback up on every check: one that ended while sampling grants nothing.
+    authorizePlayback: (playbackId, actor, authorize) => () => {
+      const playback = playing(playbackId);
+      if (!playback) throw new SongRecognitionError("This isn't playing anymore.", 404);
+      authorizePlayback(playback, authorize, actor.deviceId)();
     },
-    station: async (target) => {
-      if ("stationId" in target)
-        return { id: target.stationId, ...radio.getPlayable(target.stationId) };
-      const playback = playing(target.playbackId);
-      const state = playback && stateOf(playback);
-      const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
-      if (!current || !isRadio(current))
-        throw new RadioError("Choose a playing radio station to identify.", 404);
-      if (current.source.startsWith("radio:")) {
-        const id = current.source.slice(6);
-        return { id, ...radio.getPlayable(id) };
-      }
-      const station = await radio.getStationByUrl(current.source);
-      return { id: station.id, source: station.url, title: station.name };
+    playing: async (playbackId, signal) => {
+      const playback = playing(playbackId)!;
+      const state = stateOf(playback);
+      const entry = state.queue.find((item) => item.id === state.currentEntryId)!;
+      if (entry.liveSourceId)
+        throw new SongRecognitionError(
+          "This comes straight from the device that shares it, so Couch can't listen in.",
+          409,
+        );
+      const programme =
+        freshRadioProgramme(state.radioProgramme)?.title ??
+        entry.collection?.parent?.title ??
+        entry.collection?.title;
+      const mediaId = playbackMediaId(entry);
+      const heardIn = {
+        title: entry.title,
+        ...(programme ? { programme } : {}),
+        ...(mediaId ? { mediaId, position: heardFrom(playback) } : {}),
+      };
+      return { sound: await audibleSource(playback, entry, playbackId, signal), heardIn };
     },
     signal: shutdown.signal,
-    programme: async (id, source, sampledAt, signal) =>
-      (await radio.metadata.get(id, source, signal, sampledAt)).programme?.title,
   });
   // A Live TV channel's programme comes from its guide; it changes when the next one starts.
   const channelProgramme = (source: string) => {
@@ -4780,8 +4827,8 @@ export async function createHub(options: HubOptions) {
             )
           )
             return cors(request, await radioSettings.handle(request, currentIdentity));
-          if (["/api/radio/recognize", "/api/radio/recognitions"].includes(url.pathname))
-            return cors(request, await radioRecognition.handle(request, authorize, playedBy!));
+          if (url.pathname === "/api/identified-songs")
+            return cors(request, await songIdentification.handle(request, authorize, playedBy!));
           if (/^\/api\/for-later(?:\/|$)/.test(url.pathname))
             return cors(request, await forLater.handle(request, authorize, playedBy));
           if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
@@ -6073,7 +6120,7 @@ export async function createHub(options: HubOptions) {
       forLater.close();
       hidden.close();
       radioProgramme?.close();
-      radioRecognition.close();
+      songIdentification.close();
       radio.close();
       // Start every producer's shutdown before waiting for any one producer.
       const results = await Promise.allSettled([
