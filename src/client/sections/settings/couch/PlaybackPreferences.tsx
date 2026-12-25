@@ -4,14 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-} from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue, Switch } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import type { WatchingProfile } from "../../../../shared/viewing";
 import type {
   Action,
@@ -85,7 +79,7 @@ export function PlaybackPreferences({
         >
           <SelectValue placeholder="More languages" />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectList>
           {playbackLanguages(value)
             .filter((item) => !choices.some((choice) => choice.value === choiceValue(item.code)))
             .map((item) => (
@@ -93,7 +87,7 @@ export function PlaybackPreferences({
                 {item.name}
               </SelectItem>
             ))}
-        </SelectContent>
+        </SelectList>
       </Select>
     </SettingsRow>
   );

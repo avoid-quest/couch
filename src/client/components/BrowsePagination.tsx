@@ -5,11 +5,11 @@ import {
   PaginationContent,
   PaginationItem,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ButtonLink";
 
@@ -67,14 +67,14 @@ export function BrowsePagination({
             >
               <SelectValue>{pages ? `Page ${page} of ${pages}` : `Page ${page}`}</SelectValue>
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
+            <SelectList>
               {Array.from({ length: pages ?? page }, (_, index) => (
                 <SelectItem key={index} value={index + 1}>
                   Page {index + 1}
                   {pages ? ` of ${pages}` : ""}
                 </SelectItem>
               ))}
-            </SelectContent>
+            </SelectList>
           </Select>
         </PaginationItem>
         {step(next, "Next page", <ChevronRight aria-hidden="true" />)}

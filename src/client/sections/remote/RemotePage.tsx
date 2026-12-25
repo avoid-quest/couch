@@ -18,11 +18,11 @@ import {
   InputGroupButton,
   InputGroupInput,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import {
   PlaybackTimeline,
   PlaybackTransport,
@@ -127,7 +127,7 @@ export function RemotePage() {
             <SelectTrigger aria-label="TV to control" className="min-h-11 w-full">
               <SelectValue placeholder="Choose a TV" />
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
+            <SelectList>
               {tvs.map((tv) => (
                 <SelectItem
                   key={tv.id}
@@ -143,7 +143,7 @@ export function RemotePage() {
                       : ""}
                 </SelectItem>
               ))}
-            </SelectContent>
+            </SelectList>
           </Select>
         ) : (
           <p className="min-w-0 break-words text-lg font-medium">
