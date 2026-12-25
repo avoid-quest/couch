@@ -14,6 +14,7 @@ import {
   type SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
 import { createSendspin } from "../src/server/sendspin";
+import { sendspinGroup } from "../src/server/sendspin-group";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
@@ -239,8 +240,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
             frame.bytes,
             "both devices must receive identical samples with identical play times",
           );
-        assert.equal(first.groups.at(-1), "live-clock");
-        assert.equal(second.groups.at(-1), "live-clock");
+        assert.equal(first.groups.at(-1), sendspinGroup("live-clock"));
+        assert.equal(second.groups.at(-1), sendspinGroup("live-clock"));
       };
       assertShared();
       // Metadata's timestamp maps picture PTS to exactly the audio packet clock.

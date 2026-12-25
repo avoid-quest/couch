@@ -209,6 +209,12 @@ test("Live listeners play with Couch's player and relaxed sound with the SDK's",
   expect(players.at(-1)!.options.minBufferMs).toBe(0);
 });
 
+test("a Device name longer than Sendspin allows is cut between characters", async () => {
+  listen(true, false, credentials, `a${"🎵".repeat(29)}`);
+  await settle();
+  expect(players.at(-1)!.options.clientName).toBe(`a${"🎵".repeat(15)}`);
+});
+
 test("clock-only watch reuses the player and declares nothing before it has measured", async () => {
   listen(true, true, credentials, "Fixture", { codec: "pcm" });
   await settle();

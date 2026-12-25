@@ -1,30 +1,28 @@
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { sentryDefines, uploadSourceMaps } from "./sentry";
 import { watch } from "node:fs";
-import { SentryCli } from "@sentry/cli";
-import { readFile, rm } from "node:fs/promises";
+import createSentrySDK from "sentry";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 // Bundles Core and its audio worker for Node and the app's utilityProcess.
 export const coreBundle = "build/core.mjs";
 
-// Bun writes a debug ID comment, but Node and Electron need the SDK's runtime snippet too.
+// Bun writes a debug ID comment, but Node and Electron need the SDK's runtime snippet too. The upload adds it to
+// the bundle, and takes a directory: one of its own holds only this bundle and its map.
 async function bunBundleText(result: Bun.BuildOutput, output: string, project: string) {
   const bundle = await result.outputs[0]!.text();
   const map = result.outputs.find((file) => file.kind === "sourcemap");
   if (!map) return bundle;
-  const mapPath = `${output}.map`;
-  const cli = new SentryCli(null, {});
+  const directory = await mkdtemp(join(tmpdir(), "couch-sourcemaps-"));
   try {
-    await Bun.write(output, bundle.replace(/^\/\/# debugId=.*$/m, ""));
-    await Bun.write(mapPath, map);
-    await cli.execute(["sourcemaps", "inject", output, mapPath], true);
-    await cli.execute(
-      ["sourcemaps", "upload", "--project", project, "--wait", output, mapPath],
-      true,
-    );
-    return await Bun.file(output).text();
+    const file = join(directory, basename(output));
+    await Bun.write(file, bundle);
+    await Bun.write(`${file}.map`, map);
+    await createSentrySDK({ project }).sourcemap.upload({ directory });
+    return await Bun.file(file).text();
   } finally {
-    await rm(mapPath, { force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }
 

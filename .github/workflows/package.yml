@@ -59,7 +59,7 @@ jobs:
         with:
           # The relay's bytes depend on Go's version; Windows takes app-only
           # updates only while they match (app/app-update.ts), so bump it deliberately.
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: native/live-relay/go.sum
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
@@ -81,6 +81,7 @@ jobs:
         env:
           SENTRY_ORG: avoidquest
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_CLI_NO_TELEMETRY: "1"
           COUCH_SENTRY_DESKTOP_DSN: ${{ vars.COUCH_SENTRY_DESKTOP_DSN }}
           COUCH_SENTRY_CORE_DSN: ${{ vars.COUCH_SENTRY_CORE_DSN }}
           COUCH_SENTRY_CLIENT_DSN: ${{ vars.COUCH_SENTRY_CLIENT_DSN }}

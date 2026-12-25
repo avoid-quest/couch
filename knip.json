@@ -16,8 +16,7 @@
         "tests/fixtures/*.ts"
       ],
       "project": ["src/**/*.{ts,tsx}", "app/**/*.ts", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
-      "ignore": ["src/client/routeTree.gen.ts"],
-      "ignoreBinaries": ["go", "mkfifo", "setpriv", "unshare"]
+      "ignoreBinaries": ["go", "setpriv", "unshare"]
     },
     "apps/web": {
       "ignoreDependencies": ["tailwindcss"]

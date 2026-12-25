@@ -2,6 +2,7 @@ import type { PlaybackPreview } from "../shared/playback-preview";
 import { PNG } from "image-size/types/png";
 import { JPG } from "image-size/types/jpg";
 import { WEBP } from "image-size/types/webp";
+import { View } from "image-size/types/view";
 import { createArtworkCache } from "./artwork";
 import { boundedBytes } from "./iptv-feeds";
 import { publicFetch } from "./public-network";
@@ -21,18 +22,17 @@ const positiveInteger = (value: unknown): value is number =>
 // Header inspection bounds decoded raster size without decoding it in Core.
 function dimensions(bytes: Uint8Array) {
   try {
+    const header = View.from(bytes.subarray(0, 64 * 1024));
     const [type, format] =
-      bytes[0] === 0x89 && PNG.validate(bytes)
+      bytes[0] === 0x89 && PNG.validate(header)
         ? ["image/png", PNG]
-        : JPG.validate(bytes)
+        : JPG.validate(header)
           ? ["image/jpeg", JPG]
-          : WEBP.validate(bytes)
+          : WEBP.validate(header)
             ? ["image/webp", WEBP]
             : [];
     if (!format) return;
-    const size = format.calculate(
-      Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, 64 * 1024)),
-    );
+    const size = format.calculate(header);
     if (
       positiveInteger(size.width) &&
       positiveInteger(size.height) &&

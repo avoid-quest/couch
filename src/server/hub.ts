@@ -120,6 +120,7 @@ import { createReleaseHistory } from "./release-notes";
 import type { HelperUpdates } from "../shared/helper-updates";
 import type { UpdateAction, UpdateState, UpdateTarget } from "../shared/app-bridge";
 import { createSendspin, type SyncedLoad } from "./sendspin";
+import { sendspinGroup } from "./sendspin-group";
 import { createSourcePreparation, prepareSource } from "./source-preparation";
 import {
   playbackActionAllowed,
@@ -1576,7 +1577,7 @@ export async function createHub(options: HubOptions) {
   };
   // The clock a screen of this Playback follows: the source's timestamps for a live item.
   const followOf = (playback: Playback): Follow => ({
-    group: playback.id,
+    group: sendspinGroup(playback.id),
     pts: !!playback.media?.live,
     timeline: {
       kind: playback.media?.live ? "source-pts" : "position",

@@ -134,7 +134,7 @@ export function KeyboardShortcuts({
     { hotkey: "P", enabled: !!current, action: () => shell.openPlayer() },
     { hotkey: "Q", enabled: hasUpNext(state), action: () => shell.openPlayer("queue") },
     {
-      hotkey: "Shift+?",
+      hotkey: "?",
       action: () => {
         openerRef.current = document.activeElement as HTMLElement;
         onOpenChange(true);
