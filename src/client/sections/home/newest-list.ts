@@ -20,8 +20,8 @@ export function newestPart(page: Pick<ProviderPage, "items">) {
 const catalogues: ProviderId[] = ["streamingcommunity", "movies123", "animesaturn", "animeunity"];
 
 /**
- * Whether a list's newest are at its end: the catalogues list a series' episodes from the first. One in pages (a long
- * anime) keeps its order, as its end isn't read.
+ * Whether a list's newest are at its end: the catalogues list a series' episodes from the first, a long anime's in
+ * pages (`lastCursor`).
  */
 export const newestLast = (
   provider: ProviderId,

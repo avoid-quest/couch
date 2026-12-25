@@ -160,9 +160,10 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
   const first = await browseAnimeSaturn({ url: titleUrl }, undefined, fixture(route, requests));
   assert.equal(first.items.length, 50);
   assert.equal(first.nextCursor, "1");
+  assert.equal(first.lastCursor, "23");
   assert.equal(requests.length, 1);
   const last = await browseAnimeSaturn(
-    { url: titleUrl, cursor: "23" },
+    { url: titleUrl, cursor: first.lastCursor },
     undefined,
     fixture(route, requests),
   );

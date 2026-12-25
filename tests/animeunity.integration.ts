@@ -295,6 +295,11 @@ test("title rows carry ordered episode identities, exact known indices and paren
 
 test("queue lists collect bounded ranges and never silently truncate a long anime", async () => {
   const rows = Array.from({ length: 120 }, (_, index) => ep(index + 1));
+  const lastPage = async (count: number) =>
+    (await browseAnimeUnity({ url: anime }, undefined, fixture(titleHtml(rows, count)))).lastCursor;
+  assert.equal(await lastPage(120), undefined);
+  assert.equal(await lastPage(240), "121");
+  assert.equal(await lastPage(1180), "1081");
   const page = await loadAnimeUnityList(
     anime,
     undefined,

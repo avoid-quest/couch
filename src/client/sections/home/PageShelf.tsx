@@ -70,6 +70,7 @@ export function PageShelf({
           provider={provider}
           query=""
           url={part?.url ?? url}
+          cursor={page.data?.lastCursor}
           paged
           refreshEvery={refreshEvery}
           onOpenCollection={openProvider}

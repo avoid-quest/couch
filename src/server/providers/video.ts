@@ -87,8 +87,13 @@ function videoCatalogue(provider: VideoSite) {
     const read = source.get(url.href, options);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     const result = sourcePage(provider, value);
-    if (chunk && (result.count ?? 0) > chunk)
-      result.nextCursor = String(provider === "animeunity" ? chunk + 1 : 1);
+    const count = result.count ?? 0;
+    if (chunk && count > chunk) {
+      // AnimeUnity's pages go by their first episode, AnimeSaturn's by their place.
+      const cursor = (page: number) => String(provider === "animeunity" ? page * chunk + 1 : page);
+      result.nextCursor = cursor(1);
+      result.lastCursor = cursor(Math.ceil(count / chunk) - 1);
+    }
     return result;
   }
 
