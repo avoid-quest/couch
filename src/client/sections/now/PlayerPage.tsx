@@ -1187,8 +1187,8 @@ export function PlayerPage({
                     onClick={() => setQueueOpen(!queueOpen)}
                   />
                   {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
-                    turns subtitles on and off. It opens over the picture above the gear. */}
-                  {!livePlayback(state) && (
+                    turns subtitles on and off. It opens over the picture above the gear. A capture has none of these. */}
+                  {!livePlayback(state) && !current?.liveSourceId && (
                     <Popover
                       open={panel === "settings"}
                       onOpenChange={(open) => setPanel(open ? "settings" : null)}
