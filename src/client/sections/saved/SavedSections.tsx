@@ -20,9 +20,7 @@ import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { upcomingQueue } from "../../../shared/queue";
 import { ButtonLink } from "@/components/ButtonLink";
-
-export const savedTabs = ["later", "channels", "lists", "played", "identified"] as const;
-export type SavedTab = (typeof savedTabs)[number];
+import type { SavedTab } from "./saved-tabs";
 
 /** Saved's sections the way Settings shows its pages: a rail on wide screens, a Select on narrow ones. */
 export function SavedSections({

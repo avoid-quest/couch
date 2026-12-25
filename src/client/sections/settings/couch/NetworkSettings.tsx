@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
-import { lanHttpQuery, originDomainQuery } from "@/api/settings";
+import { lanHttpQuery, originDomainQuery, sharingMutationKey } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input, Switch } from "@avoid.quest/ui";
@@ -24,9 +24,6 @@ type Props = {
 };
 
 // Plain HTTP to another computer; the host's own window uses loopback, which never loses HTTP.
-/** Keys Share on network's save so first-run setup can wait for it and read what it saved. */
-export const sharingMutationKey = ["settings", "sharing"];
-
 const overHttp = (origin: string) => {
   const url = new URL(origin);
   return url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);

@@ -4,7 +4,7 @@ import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { QueueEntry } from "../shared/protocol";
 import { isTvPresentation } from "./session/presentation";
 import { focusPageControl } from "./navigation";
-import { detailFrom, sectionForPath } from "../shared/page-paths";
+import { detailFrom, readFrom, sectionForPath } from "../shared/page-paths";
 
 type FocusTarget = { selector: string; index: number };
 type PageOpener = { href: string; index: number };
@@ -17,8 +17,26 @@ declare module "@tanstack/react-router" {
   }
 }
 
-export const itemLocation = (kind: "history" | "saved" | "radio" | "queue", id: string) =>
+const itemKinds = ["history", "saved", "radio", "queue"] as const;
+export type ItemKind = (typeof itemKinds)[number];
+
+export const itemLocation = (kind: ItemKind, id: string) =>
   `/item${defaultStringifySearch({ kind, id })}`;
+export function readItemSearch(search: Record<string, unknown>): {
+  kind?: ItemKind;
+  id?: string;
+  from?: string;
+} {
+  const kind = itemKinds.find((kind) => kind === search.kind);
+  const from = readFrom(search.from);
+  return {
+    ...(kind && typeof search.id === "string" && search.id.trim() && search.id.length <= 2048
+      ? { kind, id: search.id }
+      : {}),
+    ...(from ? { from } : {}),
+  };
+}
+
 export const collectionLocation = (
   item: Pick<ProviderItem, "provider" | "url" | "collection">,
   search: { cursors?: string[]; page?: number; filter?: string } = {},
