@@ -173,10 +173,10 @@ export function MediaArtwork({
           <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
         ) : (
           <>
-            <span className="mt-auto m-[7cqi] line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold tracking-[-.03em] text-balance break-words @max-[5rem]:hidden in-[.rounded-full]:hidden">
+            <span className="mt-auto m-[7cqi] line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold tracking-[-.03em] text-balance break-words @max-[6rem]:hidden in-[.rounded-full]:hidden">
               {title.replace(/([/?&])/g, "$1\u200b")}
             </span>
-            <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[5rem]:block in-[.rounded-full]:block">
+            <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[6rem]:block in-[.rounded-full]:block">
               {title.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()}
             </span>
           </>
