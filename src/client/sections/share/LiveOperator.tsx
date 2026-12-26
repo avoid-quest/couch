@@ -19,6 +19,7 @@ import { SelectList } from "@/components/SelectList";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
+import { isTouch } from "@/session/presentation";
 import { errorText, useSessionGate } from "@/session/session-context";
 import {
   nativeInputBufferFrames,
@@ -51,7 +52,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
               {viewerLine(viewer, undefined)}
             </span>
           </div>
-          <DropdownMenu loopFocus={false} modal={false}>
+          <DropdownMenu loopFocus={false} modal={isTouch()}>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon" />}
               disabled={!connected || pending === viewer.device.id}

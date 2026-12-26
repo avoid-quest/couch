@@ -21,7 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronRight, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
-import { Button, Popover, PopoverTrigger, Spinner } from "@avoid.quest/ui";
+import { Button, Popover, PopoverTrigger, Spinner, useCloseOnBack } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { mediaSubtitle } from "@/components/MediaContext";
 import {
@@ -208,7 +208,8 @@ export function PlayerPage({
   );
   const artworkStage = audioOnly || !picture;
   const canFullscreen = !tvPresentation && fullscreen.supported;
-  const queueBeside = useSyncExternalStore(subscribeWide, isWide) && artworkStage;
+  const wide = useSyncExternalStore(subscribeWide, isWide);
+  const queueBeside = wide && artworkStage;
   // Now playing is calm: artwork, title and where it comes from. Info shows the rest in place (a show's genres and host,
   // its broadcast, synopsis and the next show; an item's trail and end). It belongs to what this Playback shows, so
   // another entry or Playback starts calm, while a new programme on the same station keeps it open.
@@ -218,6 +219,12 @@ export function PlayerPage({
   // Over a picture only the TV has Info, its remote's Info key and the top line's button.
   const info = (artworkStage || tvPresentation) && !!infoKey && infoFor === infoKey;
   const infoOverPicture = info && !artworkStage;
+  // On a phone each covers the player, so Back closes it first. A remote's Up next opens the player on the list, and Back
+  // returns to that remote.
+  const [cameForQueue, setCameForQueue] = useState(queueOpen);
+  if (cameForQueue && !queueOpen) setCameForQueue(false);
+  useCloseOnBack(queueOpen && !wide && !cameForQueue, closeQueue);
+  useCloseOnBack(info && !wide, () => setInfoFor(null));
   useEffect(() => {
     setInfoFor(null);
   }, [infoKey]);
@@ -273,6 +280,8 @@ export function PlayerPage({
   useEffect(() => {
     if (queueOpen) return;
     const frame = requestAnimationFrame(() => {
+      // An open panel keeps the keys, also while its own control is busy: one more OK would press Stop beneath it.
+      if (document.querySelector(openLayer)) return;
       if (
         document.activeElement instanceof HTMLElement &&
         root.current?.contains(document.activeElement) &&

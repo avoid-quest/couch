@@ -278,7 +278,8 @@
 
 /* Couch focus: the focused control inverts. It is the only focus treatment and reads from the sofa.
    Unlayered on purpose so it wins over component rings and hover backgrounds. */
-:is(button, a, [data-slot="input"], [role="tab"], [role="slider"]):is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
+/* A switch that is off keeps its track, and shows the focus by its ring: inverted, its knob would be white on white. */
+:is(button:where(:not([role="switch"][data-unchecked])), a, [data-slot="input"], [role="tab"], [role="slider"]):is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
 /* A menu's or a Select's row takes the focus under the pointer too, and Chromium calls that :focus-visible, so
    only the keys' row inverts (data-keyboard, navigation.ts); the pointer's keeps the quiet fill (--accent). */
 :where([data-keyboard]) :is([role="option"], [role^="menuitem"]):is(:focus-visible, :where(.tv-presentation) :focus) {
@@ -1259,6 +1260,15 @@ html:has([data-slot="popover-content"]) .player-next-up {
   }
   [data-player-audio-copy] [data-player-ends] {
     font-size: 1.125rem;
+  }
+}
+@media (max-width: 959px) and (max-height: 500px) {
+  /* Between the two bands a phone on its side has no room for a single row, so Up next takes theirs until it closes. */
+  [data-artwork-stage][data-queue-open] .player-workspace {
+    inset-block: 0.5rem;
+  }
+  [data-artwork-stage][data-queue-open] :is(.player-top, .player-band) {
+    display: none;
   }
 }
 

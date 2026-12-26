@@ -1,4 +1,5 @@
 import { createRouter } from "@tanstack/react-router";
+import { scrollKey } from "./detail-navigation";
 import { routeTree } from "./routeTree.gen";
 
 // SessionGate supplies the current client and identity through RouterProvider.
@@ -7,6 +8,7 @@ export const router = createRouter({
   routeTree,
   context: { queryClient: undefined!, identity: null, localHost: false, connected: false },
   scrollRestoration: true,
+  getScrollRestorationKey: scrollKey,
   scrollToTopSelectors: [".tv-browser", ".app-page"],
   defaultPreload: "intent",
 });

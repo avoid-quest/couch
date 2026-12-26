@@ -20,3 +20,5 @@ const tv =
   couchApp?.tvPresentation === true ||
   (typeof COUCH_TV_OVERRIDE !== "undefined" && COUCH_TV_OVERRIDE && optedIn());
 export const isTvPresentation = () => tv;
+/** Whether a finger is what people point with here (`touch:` in index.css). */
+export const isTouch = () => matchMedia("(pointer: coarse)").matches;

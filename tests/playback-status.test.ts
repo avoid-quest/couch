@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
+import { playbackStatus } from "../src/client/playback-status";
 import { playbackControls } from "../src/shared/playback-policy";
 
 const state = (status: ClientSessionState["player"]["status"], extra: object = {}) =>
@@ -14,6 +16,27 @@ const state = (status: ClientSessionState["player"]["status"], extra: object = {
     player: { status, playbackId: "playback", error: null },
     ...extra,
   }) as ClientSessionState;
+
+test("a pause that Core gives a reason for says it, and one that somebody pressed stays quiet", () => {
+  const error = "The selected audio output is unavailable.";
+  const lost = state("paused", { player: { status: "paused", playbackId: "playback", error } });
+  expect(playbackStatus(lost, true)).toEqual({ label: "Paused", detail: error, busy: false });
+  expect(playbackStatus(state("paused"), true).quiet).toBe(true);
+});
+
+test("a device that can't play what other devices play says why, and theirs don't", async () => {
+  await loadDeviceId();
+  const error = "Failed to open media";
+  const other = { deviceId: "kitchen", picture: false, sound: true };
+  const here = { deviceId: deviceId(), picture: true, sound: true };
+  const told = (outputs: object[]) => playbackStatus(state("playing", { outputs }), true);
+  expect(told([other, { ...here, error }])).toEqual({
+    label: "Can't play here",
+    detail: error,
+    busy: false,
+  });
+  expect(told([{ ...other, error }, here]).quiet).toBe(true);
+});
 
 test("Next can recover from loading or failure, but never acts while offline or unavailable", () => {
   for (const status of ["loading", "error", "ended"] as const) {

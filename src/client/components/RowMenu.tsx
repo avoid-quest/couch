@@ -22,6 +22,7 @@ import {
 } from "@avoid.quest/ui";
 import { startHold } from "@/hold";
 import { deviceId } from "@/session/device-id";
+import { isTouch } from "@/session/presentation";
 import { PlayOnGroup, usePlayOn } from "./PlayOn";
 import { isByKeys } from "@/navigation";
 
@@ -258,7 +259,8 @@ export function ItemMenu({
   return (
     <DropdownMenu
       loopFocus={false}
-      modal={false}
+      // A finger beside it only closes it, as in an app; a mouse also presses what is there.
+      modal={menu.open && isTouch()}
       open={menu.open}
       onOpenChange={(open, { reason }) => {
         if (open) menu.opener.current = null;

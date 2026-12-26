@@ -68,6 +68,61 @@ function focus(element: HTMLElement | undefined) {
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+/**
+ * A control that disables itself while it saves drops the focus. By keys it gets it back once it is enabled again, unless
+ * somebody has moved on meanwhile.
+ */
+export function returnFocus({
+  target,
+  relatedTarget,
+}: Pick<FocusEvent, "target" | "relatedTarget">) {
+  if (relatedTarget || !(target instanceof HTMLElement) || !target.matches(":disabled")) return;
+  const saved = new MutationObserver(() => {
+    if (target.matches(":disabled")) return;
+    saved.disconnect();
+    if (isByKeys() && document.activeElement === document.body) focus(target);
+  });
+  saved.observe(target, { attributeFilter: ["disabled"] });
+}
+
+/**
+ * What plays leaves its shelf, and what is removed its list, with the focus on it. On a TV the control now nearest to that
+ * place takes it. A page that opens, a list and the bar have rules of their own, which go first.
+ */
+export function keepFocus() {
+  let last: { element: Element; page: Element | null; path: string; place: DOMRect } | null = null;
+  const remember = () => {
+    const element = document.activeElement;
+    if (element && element !== document.body)
+      last = {
+        element,
+        page: element.closest("[data-page]"),
+        path: location.pathname,
+        place: box(element),
+      };
+  };
+  const removed = new MutationObserver(() => {
+    if (!last || last.element.isConnected || document.activeElement !== document.body) return;
+    const { page, path, place } = last;
+    last = null;
+    requestAnimationFrame(() => {
+      // The address changes before its page does, so a control of the old page may have been focused at the new one.
+      const isElsewhere = path !== location.pathname || page?.isConnected === false;
+      if (isElsewhere || document.activeElement !== document.body) return;
+      const distance = (element: Element) =>
+        Math.hypot(box(element).left - place.left, box(element).top - place.top);
+      focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
+    });
+  });
+  // A press comes after the focus has scrolled into view, so it knows the place.
+  for (const event of ["focusin", "click"]) window.addEventListener(event, remember, true);
+  removed.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    for (const event of ["focusin", "click"]) window.removeEventListener(event, remember, true);
+    removed.disconnect();
+  };
+}
+
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */
 export function focusPageControl(scope: HTMLElement) {
   focus(
@@ -518,6 +573,8 @@ export function useNavigation(onBack: () => void) {
     window.addEventListener("keydown", okDown, true);
     window.addEventListener("keyup", okUp, true);
     window.addEventListener("focusout", release, true);
+    window.addEventListener("focusout", returnFocus, true);
+    const letGo = isTvPresentation() ? keepFocus() : undefined;
     window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("keydown", keydown);
     return () => {
@@ -528,6 +585,8 @@ export function useNavigation(onBack: () => void) {
       window.removeEventListener("keyup", okUp, true);
       press?.hold.release();
       window.removeEventListener("focusout", release, true);
+      window.removeEventListener("focusout", returnFocus, true);
+      letGo?.();
       window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("keydown", keydown);
     };

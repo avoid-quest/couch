@@ -33,6 +33,9 @@ let playbackId: string | null = null;
 let streamError: string | null = null;
 /** How fast the shared programme goes, also while it is paused, once its clock has said so. */
 let sharedSpeed: number | undefined;
+/** The item that last followed a shared clock, and when another took its place, until the clock is where that one starts. */
+let followed: Load | undefined;
+let changedAt: number | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
 
@@ -145,6 +148,14 @@ const clock = () => {
   if (!load?.follow) return null;
   const sample = soundClock(load.follow.group);
   if (!sample) return null;
+  // The clock comes on a connection of its own and tells of the last item for a moment, often of a place past this one's
+  // end. Chromium's own HLS never comes back from there.
+  if (changedAt !== undefined) {
+    const isHere = Math.abs(sample.position - (load.startPosition ?? 0)) < 1;
+    if (!isHere && performance.now() - changedAt < 2000) return null;
+    changedAt = undefined;
+  }
+  followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
   return { ...sample, isAired: needsTimestamps(load) };
@@ -155,6 +166,13 @@ const put = (next: Channel<Item> | null) => {
   const load = next?.source?.load;
   streamError = null;
   sharedSpeed = undefined;
+  changedAt = undefined;
+  if (load?.follow) {
+    const isNext =
+      followed?.follow?.group === load.follow.group && followed.playbackId !== load.playbackId;
+    // A broadcast's clock tells its own time, whatever the last one's was.
+    if (isNext && !needsTimestamps(load)) changedAt = performance.now();
+  }
   change(null);
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
@@ -430,14 +448,17 @@ const showLoaded = () =>
       : null,
   );
 
+const fxProblems: Record<string, string> = {
+  unsupported: "This browser can't run FX here, so this item plays without it.",
+  // The compressor rests, too.
+  "too-slow": "This device is too slow for these effects, so this item plays without them.",
+};
 let fxProblem: string | undefined;
 const tellFxProblem = () => {
   const problem = now()?.effectsProblem;
   if (problem && problem !== fxProblem)
     failed(
-      problem === "unsupported"
-        ? "This browser can't run FX here, so this item plays without it."
-        : "FX couldn't run in this browser, so this item plays without it.",
+      fxProblems[problem] ?? "FX couldn't run in this browser, so this item plays without it.",
     );
   fxProblem = problem;
 };

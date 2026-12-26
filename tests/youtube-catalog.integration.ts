@@ -438,14 +438,39 @@ test("complete playlist contexts preserve duplicate positions and continuation u
   );
 });
 
-test("list validation still rejects incomplete, unavailable, empty and mismatched playlists", async () => {
+test("a list goes on from a video whose place in it has shifted", async () => {
+  const load = createYouTubePlaylistLoader(
+    runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")])),
+  );
+  const { items } = await load(playlist);
+  const played = items[1]!;
+  const rest = await createContinuationResolver(async () => ({ title: "List", items }))(
+    {
+      id: "played",
+      source: `web:${played.url}`,
+      title: played.title,
+      // Its page also counted one that is gone.
+      collection: { ...played.collection!, index: 2 },
+    },
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    rest?.entries.map((item) => item.source),
+    [`web:${items[2]!.url}`],
+  );
+});
+
+test("a playlist plays what it still has, and an empty or mismatched one is rejected", async () => {
+  const all = playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]);
+  const gaps = { ...all, items: [all.items[0]!, channelItem, all.items[2]!], unavailable: true };
+  const page = await createYouTubePlaylistLoader(runner(gaps))(playlist);
+  assert.deepEqual(
+    page.items.map((item) => item.collection?.index),
+    [0, 1],
+  );
   for (const [raw, error] of [
-    [playlistPage([video()], { total: 2 }), /incomplete/],
-    [{ ...playlistPage([video()]), unavailable: true }, /unavailable/],
-    [{ ...playlistPage([video(), video()]), items: [video(), channelItem] }, /unavailable/],
     [playlistPage([]), /empty/],
     [playlistPage([video()], { url: `${playlist}X` }), /different playlist/],
-    [playlistPage([video()], { total: 501 }), /incomplete/],
   ] as const)
     await assert.rejects(createYouTubePlaylistLoader(runner(raw))(playlist), error);
   const full = await createYouTubePlaylistLoader(

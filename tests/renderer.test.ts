@@ -417,6 +417,33 @@ test("a picture of shared sound is silent, follows its clock and reports the pro
   expect(clock).toBeUndefined();
 });
 
+test("the next item doesn't go where the clock says that the last one was", () => {
+  let at = 0;
+  const time = spyOn(performance, "now").mockImplementation(() => at);
+  load({ playbackId: "song" });
+  // A second room joins.
+  tell({ follow: follow(), playbackId: "song", type: "follow" });
+  shared = { position: 209, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 209 });
+  // The film's load overtakes what Core still said of the song's end.
+  load({ follow: follow(), playbackId: "film", startPosition: 0 });
+  expect(clock?.()).toBeNull();
+  shared = { position: 210, speed: 0 };
+  expect(clock?.()).toBeNull();
+  shared = { position: 0, speed: 0 };
+  expect(clock?.()).toMatchObject({ position: 0 });
+  shared = { position: 30, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 30 });
+  // One whose sound starts elsewhere than it said is followed there all the same.
+  load({ follow: follow(), playbackId: "other", startPosition: 60 });
+  expect(clock?.()).toBeNull();
+  at = 2000;
+  expect(clock?.()).toMatchObject({ position: 30 });
+  tell({ playbackId: "other", type: "stop" });
+  shared = null;
+  time.mockRestore();
+});
+
 test("what plays follows without loading again, unless only hls.js can tell the broadcast's time", () => {
   load();
   tell({ speed: 1.5, type: "speed" });
@@ -603,4 +630,13 @@ test("FX that can't run is told once", () => {
   says({ effectsProblem: "unsupported" });
   says({ ...plays, effectsProblem: "unsupported" });
   expect(failed).toEqual(["This browser can't run FX here, so this item plays without it."]);
+});
+
+test("a device too slow for its effects says that, not that the browser can't run them", () => {
+  failed.length = 0;
+  load();
+  says({ ...plays, effectsProblem: "too-slow" });
+  expect(failed).toEqual([
+    "This device is too slow for these effects, so this item plays without them.",
+  ]);
 });
