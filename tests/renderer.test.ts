@@ -412,6 +412,13 @@ test("what plays goes on while Core sends it again for the compressor or FX, and
   expect(again({ paused: true })).toBe("none");
   expect(again({ playbackId: "another" })).toBe("none");
   expect(again({}, { status: "failed" })).toBe("none");
+  Object.assign(document, { hidden: true });
+  expect(again({})).toBe("mix");
+  Object.assign(globalThis, { GestureEvent: class {} });
+  expect(again({})).toBe("none");
+  Object.assign(document, { hidden: false });
+  expect(again({})).toBe("mix");
+  Reflect.deleteProperty(globalThis, "GestureEvent");
 });
 
 test("the page learns what this Device's player can't do, and how it plays", () => {

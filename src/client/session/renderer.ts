@@ -174,11 +174,15 @@ const clock = () => {
   return { ...sample, isAired: needsTimestamps(load) };
 };
 
-/** What plays goes on until it is heard from its new address. An iPhone lets no Web Audio begin while Couch is out of sight. */
+/**
+ * What plays goes on until it is heard from its new address. Not in Safari out of sight: an iPhone lets no Web Audio begin
+ * there, and iOS 27 ends a song that has to begin muted beside the one that plays.
+ */
 const isMoving = (load: Load) => {
   const { load: last, stream } = channel()?.source ?? {};
   return (
     now()?.status === "playing" &&
+    !(document.hidden && "GestureEvent" in globalThis) &&
     !stream &&
     last?.playbackId === load.playbackId &&
     !(last.follow || load.follow || load.paused) &&

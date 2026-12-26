@@ -1788,6 +1788,14 @@ export async function createHub(options: HubOptions) {
   const webAudio = (playback: Playback) => playback.compressor.enabled || fxActive(playback.fx);
   const webAudioLoad = (load: Extract<PlaybackCommand, { type: "load" }> | undefined) =>
     !!load?.compressor?.enabled || fxActive(load?.fx);
+  // A page may read what it already plays through Core. Loading that again would only interrupt it.
+  const needsReadable = (tab: Socket<SocketData>, playbackId: string) => {
+    const load = browserLoads.get(tab);
+    return (
+      !webAudioLoad(load) &&
+      (!load || passThrough.direct(playbackId, [load.source, load.audioSource]))
+    );
+  };
   // Prepare CORS-readable bytes without changing Direct into a Sendspin group.
   const directMedia = async (
     playback: Playback,
@@ -5673,7 +5681,7 @@ export async function createHub(options: HubOptions) {
               renderer = target.renderer;
             const direct = !target.synced && mpvPlayback !== target;
             const media =
-              settings.enabled && direct && renderer && !webAudioLoad(browserLoads.get(renderer))
+              settings.enabled && direct && renderer && needsReadable(renderer, action.playbackId)
                 ? await compressionMedia(target, renderer, action.playbackId)
                 : undefined;
             permitted();
@@ -5708,7 +5716,7 @@ export async function createHub(options: HubOptions) {
               { settings } = action,
               renderer = target.renderer;
             const media =
-              fxActive(settings) && renderer && !webAudioLoad(browserLoads.get(renderer))
+              fxActive(settings) && renderer && needsReadable(renderer, action.playbackId)
                 ? await compressionMedia(target, renderer, action.playbackId)
                 : undefined;
             permitted();
