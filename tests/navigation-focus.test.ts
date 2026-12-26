@@ -2,8 +2,24 @@ import { afterEach, expect, test } from "bun:test";
 import { keepFocus, returnFocus } from "../src/client/navigation";
 
 // As much of a page as the focus needs: a control that can be disabled, and what is told of it.
-const { document, getComputedStyle, HTMLElement, location, MutationObserver, window } = globalThis;
-const real = { document, getComputedStyle, HTMLElement, location, MutationObserver, window };
+const {
+  document,
+  getComputedStyle,
+  HTMLElement,
+  location,
+  MutationObserver,
+  requestAnimationFrame,
+  window,
+} = globalThis;
+const real = {
+  document,
+  getComputedStyle,
+  HTMLElement,
+  location,
+  MutationObserver,
+  requestAnimationFrame,
+  window,
+};
 afterEach(() => void Object.assign(globalThis, real));
 
 function page({ byKeys = true } = {}) {
@@ -72,6 +88,8 @@ test("the focus stays where somebody took it meanwhile, and a pointer's is left 
 /** A shelf of tiles beside each other, on a page whose focus is on one of them. */
 function shelf(names: string[]) {
   let changed = () => {};
+  let frame = () => {};
+  const page = { isConnected: true };
   const listeners = new Map<string, () => void>();
   const tiles: Tile[] = [];
   class Tile {
@@ -80,7 +98,7 @@ function shelf(names: string[]) {
     get isConnected() {
       return tiles.includes(this);
     }
-    closest = () => null;
+    closest = (selector: string) => (selector === "[data-page]" ? page : null);
     matches = () => false;
     getClientRects = () => [{}];
     getBoundingClientRect = () => ({ left: tiles.indexOf(this) * 300, top: 500 });
@@ -99,6 +117,7 @@ function shelf(names: string[]) {
     HTMLElement: Tile,
     getComputedStyle: () => ({ visibility: "visible" }),
     location: { pathname: "/" },
+    requestAnimationFrame: (callback: () => void) => (frame = callback),
     window: {
       addEventListener: (event: string, listener: () => void) => listeners.set(event, listener),
       removeEventListener: (event: string) => listeners.delete(event),
@@ -116,15 +135,20 @@ function shelf(names: string[]) {
     tiles.find((tile) => tile.name === name)!.focus();
     listeners.get("click")!();
   };
-  const leave = (name: string) => {
+  /** It leaves, and before the next frame the page's own rules may do something. */
+  const leave = (name: string, own: () => unknown = () => {}) => {
+    frame = () => {};
     tiles.splice(
       tiles.findIndex((tile) => tile.name === name),
       1,
     );
     document.activeElement = body;
     changed();
+    own();
+    frame();
   };
-  return { focused: () => document.activeElement.name, leave, press };
+  const take = (name: string) => void tiles.find((tile) => tile.name === name)!.focus();
+  return { focused: () => document.activeElement.name, leave, page, press, take };
 }
 
 test("a station that starts and leaves its shelf hands the focus to the one in its place", () => {
@@ -136,6 +160,27 @@ test("a station that starts and leaves its shelf hands the focus to the one in i
   press("NTS");
   globalThis.location.pathname = "/now";
   leave("NTS");
+  expect(focused()).toBe("body");
+  stop();
+});
+
+test("a page's own rule for the focus goes before the neighbour", () => {
+  const { focused, leave, press, take } = shelf(["Resume", "Lyl", "Stop", "NTS"]);
+  const stop = keepFocus();
+  press("Stop");
+  // As the bar's (NowPlayingBar.tsx): only a focus that is lost goes to the page's first control.
+  leave("Stop", () => focused() === "body" && take("Resume"));
+  expect(focused()).toBe("Resume");
+  stop();
+});
+
+test("a page that opens has the focus to itself, also when its address came before it", () => {
+  const { focused, leave, page, press } = shelf(["Home", "Resume song", "Resume podcast"]);
+  const stop = keepFocus();
+  globalThis.location.pathname = "/item";
+  press("Resume podcast");
+  page.isConnected = false;
+  leave("Resume podcast");
   expect(focused()).toBe("body");
   stop();
 });
