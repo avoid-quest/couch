@@ -2,11 +2,15 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Progress } from "@/components/ui/progress";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  Button,
+  Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Progress,
+  Spinner,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { errorText, useSessionGate } from "@/session/session-context";
@@ -185,7 +189,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                   checked={choices[target.id] !== false}
                   disabled={disabled}
                   onCheckedChange={(checked) => {
-                    setChoices((previous) => ({ ...previous, [target.id]: checked === true }));
+                    setChoices((previous) => ({ ...previous, [target.id]: checked }));
                     setConfirmation(null);
                   }}
                 />
@@ -229,11 +233,9 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           onOpenChange={setNotes}
           className="**:scroll-mb-[calc(var(--update-actions)+.5rem)]"
         >
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="-ml-3">
-              What’s new
-              <ChevronDown aria-hidden="true" className={cn(notes && "rotate-180")} />
-            </Button>
+          <CollapsibleTrigger render={<Button variant="ghost" className="-ml-3" />}>
+            What’s new
+            <ChevronDown aria-hidden="true" className={cn(notes && "rotate-180")} />
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-3">
             {notes && <ReleaseNotes targets={ready} />}

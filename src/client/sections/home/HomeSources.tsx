@@ -1,9 +1,9 @@
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
-import { type ComponentProps, type MouseEvent, useSyncExternalStore } from "react";
+import { type HTMLAttributes, useSyncExternalStore } from "react";
 import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { iptvGuideQuery } from "@/api/iptv";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
 import { majorityShape, providerItemShape } from "@/art-shape";
 import { metaLine } from "@/media-caption";
@@ -20,7 +20,8 @@ import { TRY_AGAIN } from "@/copy";
 import type { GuideRow } from "../../../shared/iptv";
 import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
 import { useHomeVerb } from "./home-rows";
-import { channelMeta, useChannelActions, useChannelLogo } from "./LiveTvPage";
+import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
+import { ButtonLink } from "@/components/ButtonLink";
 
 // A shelf samples a list; its heading opens the rest.
 export const shelfLength = 12;
@@ -252,15 +253,17 @@ function SourceChip({
   href,
   onClick,
   menu = [],
+  disabled,
   ...props
 }: {
   title: string;
   meta?: string;
   failing?: boolean;
+  disabled?: boolean;
   href?: string;
   onClick: () => void;
   menu?: MenuAction[];
-} & Omit<ComponentProps<typeof Button>, "title" | "onClick" | "children">) {
+} & Omit<HTMLAttributes<HTMLElement>, "title" | "onClick" | "children">) {
   const options = useItemMenu(menu);
   const body = (
     <>
@@ -275,33 +278,39 @@ function SourceChip({
   // A label replaces the chip's words, so it says the failure too.
   const label =
     props["aria-label"] && failing ? `${props["aria-label"]}, couldn't load` : props["aria-label"];
+  const press = {
+    variant: "secondary",
+    ...options.target,
+    ...props,
+    "aria-label": label,
+    className: cn(
+      "h-auto min-h-control min-w-0 max-w-full flex-wrap text-(length:--text-body) font-normal whitespace-normal [overflow-wrap:anywhere]",
+      options.shown.length && "pr-10",
+    ),
+  } as const;
   return (
     <li
       {...options.item}
       className={cn("relative flex min-w-0 max-w-full", options.item.className)}
     >
-      <Button
-        variant="secondary"
-        {...options.target}
-        {...props}
-        aria-label={label}
-        asChild={!!href}
-        className={cn(
-          "h-auto min-h-control min-w-0 max-w-full flex-wrap text-body font-normal whitespace-normal [overflow-wrap:anywhere]",
-          options.shown.length && "pr-10",
-        )}
-        onClick={(event: MouseEvent<HTMLElement>) => {
-          if (
-            href &&
-            (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          )
-            return;
-          event.preventDefault();
-          onClick();
-        }}
-      >
-        {href ? <a href={detailHref(href)}>{body}</a> : body}
-      </Button>
+      {href ? (
+        <ButtonLink
+          {...press}
+          href={detailHref(href)}
+          onClick={(event) => {
+            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+              return;
+            event.preventDefault();
+            onClick();
+          }}
+        >
+          {body}
+        </ButtonLink>
+      ) : (
+        <Button {...press} disabled={disabled} onClick={onClick}>
+          {body}
+        </Button>
+      )}
       <ItemMenu menu={options} title={title} className="absolute top-0 right-1 size-control" />
     </li>
   );

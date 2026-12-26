@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@avoid.quest/ui";
 import { canSetReporting, saveReporting, useErrorReporting } from "@/error-reporting";
 
 export function ErrorReportingSetting() {
@@ -14,6 +14,7 @@ export function ErrorReportingSetting() {
       description="Share error messages, stack traces, Couch version, system details, performance timings and startup logs with Sentry in Germany. Error text can contain private details. Sentry sees the sending IP address."
     >
       <Switch
+        size="sm"
         id="error-reporting"
         checked={enabled}
         onCheckedChange={(value) => saving.mutate(value)}

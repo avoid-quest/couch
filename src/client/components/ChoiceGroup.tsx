@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
 export type Choice<T extends string> = {
@@ -9,6 +9,16 @@ export type Choice<T extends string> = {
   count?: ReactNode;
   disabled?: boolean;
 };
+
+/** The `tabIndex` of a group's option: Tab and a remote's arrows enter at the chosen one, not at the first. */
+export function choiceTabIndex(
+  options: { value: string; disabled?: boolean }[],
+  chosen: string,
+  own: string,
+) {
+  if (!options.some((option) => option.value === chosen && !option.disabled)) return undefined;
+  return own === chosen ? 0 : -1;
+}
 
 /**
  * Inline choices where the selected option carries a check (Clock). Focus
@@ -33,17 +43,14 @@ export function ChoiceGroup<T extends string>({
 }) {
   return (
     <ToggleGroup
-      type="single"
       aria-label={label}
       orientation={orientation}
-      spacing={0}
-      value={value}
+      loopFocus={false}
+      value={[value]}
       disabled={disabled}
-      onValueChange={(next) => {
-        if (next) onValueChange(next as T);
-      }}
+      onValueChange={([next]) => next && onValueChange(next)}
       className={cn(
-        "flex-wrap",
+        "flex-wrap gap-0",
         orientation === "vertical" && "w-full flex-col items-stretch",
         className,
       )}
@@ -53,7 +60,8 @@ export function ChoiceGroup<T extends string>({
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="justify-start gap-2 font-normal data-[state=on]:bg-transparent"
+          tabIndex={choiceTabIndex(options, value, option.value)}
+          className="justify-start gap-2 px-2 font-normal aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
           <Check aria-hidden="true" className={option.value === value ? "" : "invisible"} />
           {option.label}

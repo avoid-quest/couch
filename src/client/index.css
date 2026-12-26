@@ -3,13 +3,13 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "@avoid.quest/ui/bare.css";
 @import "@fontsource-variable/inter-tight";
 /* The display face (docs/design.md, Type): Mona Sans, with its width and weight axes. */
 @import "@fontsource-variable/mona-sans/wdth.css";
-/* Kit's audio knob reads Couch's own palette variables (--border, --foreground, --muted, --ring). */
+/* The styles of the shared components that Couch uses. One that isn't named here has none. */
 @source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
+@source "../../node_modules/@avoid.quest/ui/dist/primitives/{alert-dialog,breadcrumb,button,button-group,checkbox,collapsible,dialog,dropdown-menu,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
 
 @layer components {
   /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (now-playing bar, phone tabs). */
@@ -37,33 +37,21 @@
   a {
     text-underline-offset: 4px;
   }
-  /* Per-client interface size (Settings, Appearance). */
-  :root {
-    --interface-scale: 1;
-  }
   body {
     min-width: 0;
   }
-  /* Radix positions portal wrappers in viewport pixels. Scale their contents. */
-  #root,
-  [data-slot="dialog-content"],
-  [data-slot="select-content"],
-  [data-slot="popover-content"],
-  [data-slot="dropdown-menu-content"] {
+  /* What opens over the page follows by itself. */
+  #root {
     zoom: var(--interface-scale);
   }
-
-  /* Dialog and AlertDialog share this cap. Callers can request a smaller limit without replacing the zoom-aware bound. */
-  [data-slot="dialog-content"] {
-    max-height: min(var(--dialog-max-height, 100dvh), calc(100dvh / var(--interface-scale) - 2rem));
-  }
-  [data-slot="popover-content"],
-  [data-slot="dropdown-menu-content"] {
-    max-width: calc((100vw - 2rem) / var(--interface-scale));
+  /* A quiet button's ink waits a step back and comes up to white under a pointer, and while what it opens is open.
+     (`group/button`: a button that opens something calls itself by that, so its slot doesn't tell.) */
+  .group\/button[data-variant="ghost"],
+  :is([data-slot="toggle"], [data-slot="toggle-group-item"]):not([aria-pressed="true"]) {
+    color: color-mix(in srgb, var(--foreground) 80%, transparent);
   }
 }
 
-@custom-variant dark (&:is(.dark *));
 /* Phones and narrow windows get 44px targets; Mira stays compact elsewhere. */
 @custom-variant touch {
   @media (max-width: 959px) {
@@ -90,38 +78,16 @@
   --font-heading: var(--font-display);
   --font-sans: "Inter Tight Variable", sans-serif;
   --font-display: "Mona Sans Variable", "Inter Tight Variable", sans-serif;
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --color-fill-hover: var(--fill-hover);
   --color-bar: var(--bar);
 }
-/* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule (rounded-full); a picture or a row
-   inside a surface has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl). */
+/* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule; a picture or a row inside a surface
+   has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl), a toast the largest (2xl). */
 @theme {
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  /* Control heights: a small control, a control (chips too), a verb, the header's search field. Touch raises each to 44px. */
-  --spacing-control-sm: 1.75rem;
-  --spacing-control: 2rem;
-  --spacing-control-lg: 2.75rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  /* The header's search field. */
   --spacing-field: 3rem;
   /* Spacing rhythm: inside a caption, heading to its content, between items, between sections. */
   --spacing-caption: 0.125rem;
@@ -150,7 +116,8 @@
   --default-transition-timing-function: var(--ease-out);
 }
 
-/* Clock: one dark theme. Black ground, white ink, hairlines; the picture brings the colour. */
+/* Clock: one dark theme. Black ground, white ink, hairlines; the picture brings the colour. Couch's values for the shared
+   components' variables, once and for all of them. */
 :root {
   --background: #000;
   --foreground: #fff;
@@ -160,10 +127,12 @@
   --popover-foreground: #fff;
   --primary: #fff;
   --primary-foreground: #000;
-  /* A chip's or a filled control's ground, one step up under a pointer (--fill-hover). */
+  /* A chip's or a filled control's ground, one step up under a pointer. */
   --secondary: rgb(255 255 255 / 10%);
   --secondary-foreground: #fff;
-  --fill-hover: rgb(255 255 255 / 16%);
+  --secondary-hover: rgb(255 255 255 / 16%);
+  /* A quiet button answers a pointer with its ink alone; one with a fill of its own writes it as `dark:bg-…` to keep it. */
+  --ghost-hover: transparent;
   /* Toasts' ground; the same colour as the bar's glass without a tone (@property --tone). */
   --bar: #1c1c1e;
   --muted: #171717;
@@ -171,18 +140,30 @@
   /* A list's row under the pointer (menus, the palette, a Select): a quiet fill, the ink unchanged. Keys invert it. */
   --accent: rgb(255 255 255 / 10%);
   --accent-foreground: #fff;
-  --destructive: oklch(0.704 0.191 22.216);
   --border: rgb(255 255 255 / 14%);
   --input: rgb(255 255 255 / 16%);
   --ring: #fff;
+  --overlay: rgb(0 0 0 / 80%);
+  --popup-shadow: 0 0 #0000;
+  --sheet-shadow: 0 0 #0000;
+  --radius: 0.75rem;
+  --dialog-padding: 1.5rem;
+  /* Control heights: a small control, a control (chips too), a verb. */
+  --control-height-sm: 1.75rem;
+  --control-height: 2rem;
+  --control-height-lg: 2.75rem;
+  --control-text-sm: 0.875rem;
   --gutter: clamp(1rem, 4vw, 3rem);
-  color-scheme: dark;
+}
+/* Fingers get 44px targets, as the `touch:` variant says. */
+@media (max-width: 959px), (pointer: coarse) {
+  :root {
+    --control-height-sm: 2.75rem;
+    --control-height: 2.75rem;
+  }
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
   /* One layout scaled proportionally: 1rem is 1/80 of the width (24px on a 1080p TV). */
   html {
     @apply font-sans;
@@ -190,34 +171,119 @@
     font-variant-numeric: tabular-nums;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply subpixel-antialiased;
   }
   button,
   [role="button"] {
     touch-action: manipulation;
   }
-  /* Whatever a press acts on shows the hand, as links do (Tailwind 4 leaves buttons on the arrow; shadcn's upgrade note). */
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
   :is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* What hover, a press or leaving focus changes on a control eases over 150 ms, as the shadcn primitives' own
+  /* What hover, a press or leaving focus changes on a control eases over 150 ms, as the shared components' own
      transition-* utilities do (those win, being utilities). Muted text and a tile's caption ease with it. */
   :is(a, button, [role="tab"], [role="option"], [role^="menuitem"], .text-muted-foreground) {
     @apply motion-safe:transition-colors;
   }
 }
 
+/* What one presses or types into is a capsule. */
+:is(
+  .group\/button,
+  [data-slot="input"],
+  [data-slot="input-group"],
+  [data-slot="select-trigger"],
+  [data-slot="toggle"],
+  [data-slot="toggle-group-item"],
+  [data-sonner-toast] [data-button]
+) {
+  --radius: 9999px;
+}
+/* iOS zooms the page in on a field with smaller text than this, also on a phone held sideways. */
+@media (pointer: coarse) {
+  :is([data-slot="input"], [data-slot="input-group-control"], [data-slot="textarea"]) {
+    --text-sm: 1rem;
+  }
+}
+/* A verb's words are a step larger, and an icon that stands alone too. */
+.group\/button[data-size="lg"] {
+  --text-sm: var(--text-body);
+}
+.group\/button[data-size="icon-lg"] {
+  --control-height-lg: 2.5rem;
+}
+@media (max-width: 959px), (pointer: coarse) {
+  .group\/button[data-size="icon-lg"] {
+    --control-height-lg: 2.75rem;
+  }
+}
+:where(.group\/button[data-size="lg"]) > svg:where(:not([class*="size-"])) {
+  width: 1.15em;
+  height: 1.15em;
+}
+:where(.group\/button[data-size="icon-lg"]) > svg:where(:not([class*="size-"])) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* An outlined button is clear: only its edge shows, until it is pressed. */
+:where(.group\/button[data-variant="outline"]:not(:active)) {
+  background-color: transparent;
+}
+/* The edge of a field or an outlined button brightens under a pointer. */
+@media (hover: hover) {
+  :is(
+      .group\/button[data-variant="outline"],
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-slot="input-group"]
+    ):where(:not(.tv-presentation *)):hover:not(
+      :focus-visible,
+      :disabled,
+      [aria-invalid="true"],
+      :has(:focus-visible, :disabled, [aria-invalid="true"])
+    ) {
+    border-color: rgb(255 255 255 / 45%);
+  }
+}
+[data-slot="kbd"] {
+  font-size: 0.625rem;
+}
+/* A switch's knob is white, on and off its track. */
+[data-slot="switch-thumb"] {
+  --muted-foreground: var(--foreground);
+}
+/* The one backdrop filter on a page is the bar's glass. A sheet leaves more of its page to see than a dialog does. */
+[data-slot$="-overlay"] {
+  backdrop-filter: none;
+}
+[data-slot="sheet-overlay"] {
+  --overlay: rgb(0 0 0 / 60%);
+}
+/* A dialog's or a sheet's title is display type, a step over what it says. */
+:is([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) {
+  --text-base: 1.125rem;
+  --font-weight-medium: 600;
+  letter-spacing: -0.025em;
+}
+/* The rows of menus and lists are as high as a control, with room at either end. */
+[data-slot="dropdown-menu-content"] {
+  min-width: 11rem;
+}
+:is([data-slot^="dropdown-menu-"][data-slot$="item"], [data-slot="select-item"]) {
+  min-height: var(--control-height);
+  padding-left: 0.625rem;
+}
+
 /* Couch focus: the focused control inverts. It is the only focus treatment and reads from the sofa.
    Unlayered on purpose so it wins over component rings and hover backgrounds. */
 :is(button, a, [data-slot="input"], [role="tab"], [role="slider"]):is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
-/* A menu's or a Select's row takes the focus under the pointer too (Radix), and Chromium calls that :focus-visible, so
+/* A menu's or a Select's row takes the focus under the pointer too, and Chromium calls that :focus-visible, so
    only the keys' row inverts (data-keyboard, navigation.ts); the pointer's keeps the quiet fill (--accent). */
 :where([data-keyboard]) :is([role="option"], [role^="menuitem"]):is(:focus-visible, :where(.tv-presentation) :focus) {
+  /* What a row sets in the menus' own ink turns with it. */
+  --accent-foreground: var(--background);
   outline: none;
   box-shadow: none;
   background: var(--foreground);
@@ -232,21 +298,30 @@
   )::placeholder {
   color: color-mix(in srgb, var(--background) 65%, transparent);
 }
-[data-slot="button"][data-variant="default"]:is(
+.group\/button[data-variant="default"]:is(
     :focus-visible,
     :where([data-keyboard] .tv-presentation) :focus
   ),
 [data-sonner-toast]
   [data-button]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
-:is([role="slider"], [role="switch"], [role="checkbox"], [role="radio"]):is(
+:is([role="slider"], [role="switch"], [role="checkbox"]):is(
   :focus-visible,
   :where([data-keyboard] .tv-presentation) :focus
 ) {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
+/* A shared slider's focus is on the input in its thumb. */
+[data-slot="slider-thumb"]:has(
+  :is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
+) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 /* A TV fader that OK handed Up/Down to (navigation.ts). */
-[role="slider"][data-adjusting] {
+[role="slider"][data-adjusting],
+[data-slot="slider-thumb"]:has([data-adjusting]) {
   scale: 1.75;
 }
 /* The palette keeps focus in its field, so its rows can't be :focus-visible: a row the keys select inverts as focus does,
@@ -442,8 +517,10 @@
 [data-window-controls=""] .window-controls-inset {
   padding-left: calc(90px / var(--interface-scale));
 }
-/* 90pt is where the first control's box starts, so the Couch switch keeps its hit area inside it. */
-[data-window-controls=""] .window-controls-inset > :first-child {
+/* 90pt is where the first control's box starts, so the Couch switch keeps its hit area inside it, while open too. */
+[data-window-controls=""]
+  .window-controls-inset
+  > :nth-child(1 of :not([data-base-ui-focus-guard])) {
   margin-left: 0;
 }
 /* Windows/Linux overlay geometry and drag regions ship in preload.ts for older remote renderers too. */
@@ -608,17 +685,12 @@ html.electron,
   scroll-padding-top: calc(var(--top-bar, 0px) + 1rem);
   scroll-padding-bottom: 1rem;
 }
-/* Radix keeps native scrolling, with an overlaid thumb below the header instead of a
-   classic scrollbar's reserved gutter. Its content wrapper must retain the page's flex layout. */
-.electron .app-page > div {
-  display: flex !important;
-  flex-direction: column;
-  min-height: 100%;
-}
-/* Keep the track in viewport pixels: Radix measures drag events with clientY. */
+/* The scroll area keeps native scrolling, with an overlaid thumb below the header instead of a
+   classic scrollbar's reserved gutter. The track stays in viewport pixels: it measures drag events with clientY. */
 .electron .app-page-scroll > [data-slot="scroll-area-scrollbar"] {
   zoom: calc(1 / var(--interface-scale));
   top: calc(var(--top-bar, 0px) * var(--interface-scale)) !important;
+  height: auto;
   width: 10px;
   padding: 0 2px;
   app-region: no-drag;

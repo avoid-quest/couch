@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { Keyboard, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { PairingDialog } from "@/components/PairingDialog";
 import { useSessionGate } from "@/session/session-context";
 import { CouchChoice } from "@/sections/settings/this-device/CouchChoice";
@@ -32,41 +31,45 @@ export function CouchSwitch({
   const [open, setOpen] = useState(false);
   const [pairing, setPairing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const { host, remoteControlEnabled } = useSessionGate();
   const canPair = !!host && remoteControlEnabled;
   const name = deviceName(installationName);
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+        <PopoverTrigger
+          ref={trigger}
+          render={
+            inline ? (
+              <Button
+                variant="link"
+                className="h-auto p-0 text-sm font-normal text-foreground underline"
+                aria-label="Change Couch"
+              />
+            ) : (
+              <Button
+                variant="ghost"
+                className="-ml-2.5 min-w-0 shrink gap-2 text-lg font-semibold tracking-tight touch:min-w-11"
+                aria-label={`${name}: ${status}`}
+              />
+            )
+          }
+        >
           {inline ? (
-            <Button
-              ref={trigger}
-              variant="link"
-              className="h-auto p-0 text-sm font-normal text-foreground underline"
-              aria-label="Change Couch"
-            >
-              Change
-            </Button>
+            "Change"
           ) : (
-            <Button
-              ref={trigger}
-              variant="ghost"
-              className="-ml-2.5 min-w-0 shrink gap-2 text-lg font-semibold tracking-tight touch:min-w-11"
-              aria-label={`${name}: ${status}`}
-            >
+            <>
               <CouchMark connected={connected} />
               <span className="max-w-40 truncate max-sm:max-w-24">{name}</span>
-            </Button>
+            </>
           )}
         </PopoverTrigger>
         <PopoverContent
+          ref={panel}
           align="start"
-          className="max-h-[calc(var(--radix-popover-content-available-height)/var(--interface-scale))] w-96 max-w-[calc(100vw-1rem)] overflow-y-auto [&_[data-slot=field]]:grid-cols-1"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus();
-          }}
+          className="w-96 gap-4 p-3 [&_[data-slot=field]]:grid-cols-1"
+          initialFocus={panel}
         >
           <CouchChoice credentials={credentials} installationName={installationName} />
           {canPair && (

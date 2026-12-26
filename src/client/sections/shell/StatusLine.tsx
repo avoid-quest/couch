@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
 /** One quiet line under the header for connection and player state. */

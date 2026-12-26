@@ -18,24 +18,31 @@ import {
   VolumeOff,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Progress } from "@/components/ui/progress";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Toggle } from "@/components/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FilterInput } from "@/components/ContentFilters";
+  Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Progress,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+  Slider,
+  Switch,
+  Toggle,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
+import { FilterInput, underlined } from "@/components/ContentFilters";
 import { RangeControl } from "@/components/RangeControl";
 import { CompressorControls } from "@/components/CompressorControls";
 import { useHere } from "@/session/here";
@@ -67,6 +74,7 @@ import {
   type Row,
 } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
+import { sliders } from "@/navigation";
 
 type Props = {
   state: ClientSessionState;
@@ -111,7 +119,7 @@ function Panel({
   const tv = isTvPresentation();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
   const { cantCompress, cantRunFx } = useHere(state.player.playbackId);
-  // Radix's controlled open state: a changed defaultOpen would not open a mounted panel. The session remembers the
+  // A controlled open state: a changed defaultOpen would not open a mounted panel. The session remembers the
   // closed request, so the now-playing bar and Now Playing each open it at most once. Core's request opens every
   // window viewing the playback; this window's own request opens only here.
   const gate = useContext(SessionGateContext);
@@ -176,26 +184,23 @@ function Panel({
     />
   );
   // It opens on the first device on the TV, else on the Volume, never on a control that changes where it plays.
-  const focusFirst = (event: Event) => {
-    const target = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
-      tv ? "[data-device-row]" : '[aria-label="Volume"] [role="slider"], [data-device-row]',
-    );
-    if (target) {
-      event.preventDefault();
-      target.focus({ preventScroll: true });
-    }
-  };
+  const panel = useRef<HTMLDivElement>(null);
+  const first = () =>
+    panel.current?.querySelector<HTMLElement>(
+      tv ? "[data-device-row]" : `[aria-label="Volume"] :is(${sliders}), [data-device-row]`,
+    ) ?? true;
   if (side === "popover")
     return (
       <Popover open={open} onOpenChange={change}>
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        <PopoverTrigger render={trigger} />
         {/* The rows scroll under the first line, so the panel keeps one surface rather than a sticky line painted over it. */}
         {open && (
           <PopoverContent
+            ref={panel}
             {...toolPanel(button.current)}
             aria-label="Where it plays"
-            onOpenAutoFocus={focusFirst}
-            className="max-h-[min(40rem,calc(var(--radix-popover-content-available-height)-var(--player-top,0px)-1rem))] w-[min(32rem,calc(100vw-2rem))] gap-0 overflow-hidden p-3"
+            initialFocus={first}
+            className="max-h-[min(40rem,calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem))] w-[min(32rem,calc(100vw-2rem))] gap-0 overflow-hidden p-3"
           >
             <SyncScope>{body()}</SyncScope>
           </PopoverContent>
@@ -204,33 +209,29 @@ function Panel({
     );
   return (
     <Sheet open={open} onOpenChange={change}>
-      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetTrigger render={trigger} />
       <SheetContent
+        ref={panel}
         side={side === "right" ? "right" : "bottom"}
-        aria-describedby={undefined}
-        onOpenAutoFocus={focusFirst}
+        initialFocus={first}
         showCloseButton={false}
         className={cn(
-          "gap-0 overflow-y-auto px-(--gutter) pb-8",
-          side === "right"
-            ? "data-[side=right]:w-[min(34rem,100vw)] data-[side=right]:sm:max-w-[34rem]"
-            : "max-h-[85dvh] items-center",
+          "gap-0 overflow-y-auto bg-background px-(--gutter) pb-8",
+          side === "right" ? "w-[min(34rem,100vw)] sm:max-w-[34rem]" : "items-center",
         )}
       >
         <SheetTitle className="sr-only">Where it plays</SheetTitle>
         <SyncScope>
           <div className="grid w-full max-w-3xl bg-inherit">
             {body(
-              <SheetClose asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  className="-mr-2.5 size-11 shrink-0"
-                  aria-label="Close"
-                  title="Close"
-                >
-                  <X aria-hidden="true" />
-                </Button>
+              <SheetClose
+                render={
+                  <Button variant="ghost" size="icon-lg" className="-mr-2.5 size-11 shrink-0" />
+                }
+                aria-label="Close"
+                title="Close"
+              >
+                <X aria-hidden="true" />
               </SheetClose>,
             )}
           </div>
@@ -324,6 +325,7 @@ function Mixer({
               In sync
             </Label>
             <Switch
+              size="sm"
               id="where-it-plays-in-sync"
               checked={inSync}
               disabled={!connected}
@@ -335,19 +337,15 @@ function Mixer({
           (many ? (
             <ToggleGroup
               data-nav-row
-              type="single"
               aria-label="Show"
               spacing={1}
-              value={offered ?? ""}
-              onValueChange={(next) => onFilter?.(next ? (next as Filter) : null)}
+              loopFocus={false}
+              value={offered ? [offered] : []}
+              onValueChange={([next]) => onFilter?.(next ?? null)}
               className="-ml-2 max-w-full flex-wrap"
             >
               {summary.map((item) => (
-                <ToggleGroupItem
-                  key={item.filter}
-                  value={item.filter}
-                  className="rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
-                >
+                <ToggleGroupItem key={item.filter} value={item.filter} className={underlined}>
                   {item.label} <span className="tabular-nums">{item.count}</span>
                 </ToggleGroupItem>
               ))}
@@ -520,7 +518,7 @@ function deviceRow({
       pressed={channel.on}
       disabled={!connected || !channel.enabled}
       onPressedChange={() => void send(run, row, channel.action)}
-      className="size-11 data-[state=off]:text-muted-foreground data-[state=on]:bg-transparent"
+      className="size-11 text-muted-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-pressed:bg-transparent"
     >
       {channel.on ? on : off}
     </Toggle>
@@ -591,18 +589,20 @@ function deviceRow({
         />
       )}
       {output && row.sync && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              className="col-start-4 row-start-1 -mr-2.5 size-11 justify-self-end sm:col-start-5"
-              aria-label={`Options for ${device.name}`}
-              title="Options"
-              disabled={!connected}
-            >
-              <Ellipsis aria-hidden="true" />
-            </Button>
+        <DropdownMenu loopFocus={false}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                className="col-start-4 row-start-1 -mr-2.5 size-11 justify-self-end sm:col-start-5"
+              />
+            }
+            aria-label={`Options for ${device.name}`}
+            title="Options"
+            disabled={!connected}
+          >
+            <Ellipsis aria-hidden="true" />
           </DropdownMenuTrigger>
           <Options id={device.id} sync="Sync…" />
         </DropdownMenu>
@@ -637,57 +637,62 @@ function tvRow({
   };
   return (
     <li key={device.id} data-nav-row data-device={device.id} className="grid">
-      <DropdownMenu>
+      <DropdownMenu loopFocus={false}>
         {/* A horizontal slider outside a Volume, so Left/Right reach it and Up/Down move on (navigation.ts). */}
-        <DropdownMenuTrigger asChild disabled={!connected}>
-          <div
-            data-device-row
-            role="slider"
-            tabIndex={connected ? 0 : -1}
-            aria-disabled={!connected}
-            aria-label={device.name}
-            aria-describedby={row.status ? `where-it-plays-${device.id}` : undefined}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={level.value}
-            aria-valuetext={level.sound ? `${Math.round(level.value)} percent` : "No sound"}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                event.preventDefault();
-                step(event.key === "ArrowLeft" ? -5 : 5);
-              }
-            }}
-            className="-mx-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto_minmax(0,11rem)_3ch_auto] items-center gap-x-3 px-2.5 py-2 outline-none aria-disabled:opacity-50"
-          >
-            <span className="grid min-w-0">
-              {deviceName(row, playing)}
-              {statusLine(row)}
-            </span>
-            {picture.on ? (
-              <Monitor aria-hidden="true" className="size-5" />
-            ) : (
-              <MonitorOff aria-hidden="true" className="size-5 opacity-50" />
-            )}
-            {sound.on ? (
-              <Volume2 aria-hidden="true" className="size-5" />
-            ) : (
-              <VolumeOff aria-hidden="true" className="size-5 opacity-50" />
-            )}
-            {level.sound ? (
-              <Progress
-                value={level.value}
-                aria-hidden="true"
-                className="bg-current/20 [&_[data-slot=progress-indicator]]:bg-current"
-              />
-            ) : (
-              <span />
-            )}
-            <span className="text-right tabular-nums">
-              {level.sound ? Math.round(level.value) : ""}
-            </span>
-            {/* OK opens its options, as a tile's held OK does; the "…" says so without being a stop of its own. */}
-            <Ellipsis aria-hidden="true" className="size-5 text-muted-foreground" />
-          </div>
+        <DropdownMenuTrigger
+          nativeButton={false}
+          disabled={!connected}
+          render={
+            <div
+              data-device-row
+              role="slider"
+              tabIndex={connected ? 0 : -1}
+              aria-disabled={!connected}
+              aria-label={device.name}
+              aria-describedby={row.status ? `where-it-plays-${device.id}` : undefined}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={level.value}
+              aria-valuetext={level.sound ? `${Math.round(level.value)} percent` : "No sound"}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  step(event.key === "ArrowLeft" ? -5 : 5);
+                }
+              }}
+              className="-mx-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto_minmax(0,11rem)_3ch_auto] items-center gap-x-3 px-2.5 py-2 outline-none aria-disabled:opacity-50"
+            />
+          }
+        >
+          <span className="grid min-w-0">
+            {deviceName(row, playing)}
+            {statusLine(row)}
+          </span>
+          {picture.on ? (
+            <Monitor aria-hidden="true" className="size-5" />
+          ) : (
+            <MonitorOff aria-hidden="true" className="size-5 opacity-50" />
+          )}
+          {sound.on ? (
+            <Volume2 aria-hidden="true" className="size-5" />
+          ) : (
+            <VolumeOff aria-hidden="true" className="size-5 opacity-50" />
+          )}
+          {level.sound ? (
+            <Progress
+              value={level.value}
+              aria-hidden="true"
+              className="**:data-[slot=progress-track]:bg-current/20"
+              indicatorClassName="bg-current"
+            />
+          ) : (
+            <span />
+          )}
+          <span className="text-right tabular-nums">
+            {level.sound ? Math.round(level.value) : ""}
+          </span>
+          {/* OK opens its options, as a tile's held OK does; the "…" says so without being a stop of its own. */}
+          <Ellipsis aria-hidden="true" className="size-5 text-muted-foreground" />
         </DropdownMenuTrigger>
         <Options id={device.id} sync={row.sync && "Sync…"}>
           {channelItems({ row, connected, run })}
@@ -743,7 +748,7 @@ function channelItems({
           <DropdownMenuItem
             aria-label={`Move here: ${device.name}`}
             disabled={!connected || !row.move.enabled}
-            onSelect={() => void run({ type: "solo", deviceId: device.id })}
+            onClick={() => void run({ type: "solo", deviceId: device.id })}
           >
             Move here
             <Why {...row.move} />
@@ -772,11 +777,10 @@ function Options({ id, sync, children }: { id: string; sync?: string; children?:
   return (
     <DropdownMenuContent
       align="end"
-      onCloseAutoFocus={(event) => {
-        if (!picked.current) return;
+      finalFocus={() => {
+        const sync = picked.current;
         picked.current = false;
-        event.preventDefault();
-        document.querySelector<HTMLElement>(`[data-sync-line="${id}"] [role="slider"]`)?.focus();
+        return sync ? document.querySelector<HTMLElement>(syncSlider(id)) : true;
       }}
     >
       {children}
@@ -784,8 +788,7 @@ function Options({ id, sync, children }: { id: string; sync?: string; children?:
         <>
           {children && <DropdownMenuSeparator />}
           <DropdownMenuItem
-            className="pl-8"
-            onSelect={() => {
+            onClick={() => {
               picked.current = true;
               reveal(id);
             }}
@@ -797,6 +800,8 @@ function Options({ id, sync, children }: { id: string; sync?: string; children?:
     </DropdownMenuContent>
   );
 }
+
+const syncSlider = (id: string) => `[data-sync-line="${id}"] :is(${sliders})`;
 
 /** A disabled menu item's one-word reason, at its end. */
 const Why = ({ reason }: Control) =>
@@ -829,14 +834,12 @@ function Delay({
   const shown = revealed.id === id || draft !== null;
   const hides = shown && !delay;
   // Back or Esc on a revealed slider still at 0 hides it, with focus back on the row's options, rather than closing
-  // the panel. Radix listens on the document, so this listens on the window first.
+  // the panel, which listens on the document, so this listens on the window first.
   useEffect(() => {
     if (!hides) return;
     const hide = (event: KeyboardEvent) => {
       const slider =
-        event.target instanceof HTMLElement
-          ? event.target.closest(`[data-sync-line="${id}"] [role="slider"]`)
-          : null;
+        event.target instanceof HTMLElement ? event.target.closest(syncSlider(id)) : null;
       if (event.key !== "Escape" || event.defaultPrevented || !slider) return;
       event.preventDefault();
       event.stopPropagation();
@@ -858,15 +861,13 @@ function Delay({
       <Slider
         aria-label={label}
         aria-valuetext={`${value} milliseconds earlier`}
-        value={[value]}
+        value={value}
         min={0}
         max={500}
         step={10}
         disabled={disabled}
-        onValueChange={([next]) => setDraft(next!)}
-        onValueCommit={([next]) => {
-          if (!disabled) onCommit(next!);
-        }}
+        onValueChange={setDraft}
+        onValueCommitted={(next) => onCommit(next)}
         onBlur={() => setDraft(null)}
       />
     </div>

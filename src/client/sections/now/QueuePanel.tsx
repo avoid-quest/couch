@@ -16,30 +16,29 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type Ref,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { apiSend } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+  Input,
+  Label,
+  Switch,
+} from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, ListMusic, Play, X } from "lucide-react";
+import { ChevronDown, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Action, QueueEntry, VideoQuality } from "../../../shared/protocol";
 import type { Credentials } from "../../session/session";
@@ -50,6 +49,7 @@ import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, RowOptions, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
+import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
 export const entryShape = (entry: QueueEntry): ArtShape =>
@@ -88,49 +88,6 @@ export function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);
-}
-
-/**
- * Whether Up next has anything to show: a queued or played row, Autoplay's picks or its search, or a queue error.
- * Empty, it isn't offered as a panel that only says so.
- */
-export function hasUpNext(state: ClientSessionState | null | undefined) {
-  return (
-    !!state &&
-    playbackControls(state).queue &&
-    (state.queue.some((entry) => entry.id !== state.currentEntryId) ||
-      !!state.autoplay?.upcoming.length ||
-      (!!state.autoplay?.enabled && !!state.autoplay.pending) ||
-      !!state.queueError)
-  );
-}
-
-/**
- * Up next's button in the band and the now-playing bar. While there is nothing to show it keeps its slot, disabled, and
- * says so as its tooltip (a disabled button takes no pointer, so its slot holds the tooltip).
- */
-export function UpNextButton({
-  state,
-  className,
-  ...props
-}: ComponentProps<typeof Button> & { state: ClientSessionState | null }) {
-  if (!playbackControls(state).queue) return null;
-  const empty = !hasUpNext(state) && props["aria-expanded"] !== true;
-  return (
-    <span title={empty ? "Nothing queued" : undefined} className={cn("inline-flex", className)}>
-      <Button
-        data-panel="queue"
-        variant="ghost"
-        size="icon-lg"
-        aria-label="Up next"
-        title="Up next"
-        disabled={empty}
-        {...props}
-      >
-        <ListMusic aria-hidden="true" />
-      </Button>
-    </span>
-  );
 }
 
 export function QueuePanel({
@@ -317,6 +274,7 @@ export function QueuePanel({
                 Autoplay
               </Label>
               <Switch
+                size="sm"
                 id={autoplayId}
                 checked={autoplay.enabled}
                 disabled={!connected || autoplaySave.isPending}
@@ -338,10 +296,10 @@ export function QueuePanel({
             </Button>
           )}
         </div>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
+        <DialogContent size="lg">
+          <LayerHeader>
             <DialogTitle>Save as list</DialogTitle>
-          </DialogHeader>
+          </LayerHeader>
           <form
             className="grid gap-4"
             onSubmit={(event) => {
@@ -365,19 +323,15 @@ export function QueuePanel({
                 </AlertDescription>
               </Alert>
             )}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="ghost">
-                  Cancel
-                </Button>
-              </DialogClose>
+            <LayerActions>
+              <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
               <Button
                 type="submit"
                 disabled={!connected || keeping || !upNext.length || !listName.trim()}
               >
                 {keeping ? "Saving…" : "Save list"}
               </Button>
-            </DialogFooter>
+            </LayerActions>
           </form>
         </DialogContent>
         {/* Its rows' controls pull back past the text (Save as list, Played, a row's "…"), so the scroller pads for them, with a
@@ -411,17 +365,14 @@ export function QueuePanel({
                       {doneIn == null ? "" : `, until ${formatEndTime(doneIn)}`}
                     </h3>
                     <div className="-mr-2.5 flex items-center">
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          disabled={!connected}
-                          onClick={() => {
-                            keep.reset();
-                            setListName("");
-                          }}
-                        >
-                          Save as list
-                        </Button>
+                      <DialogTrigger
+                        render={<Button variant="ghost" disabled={!connected} />}
+                        onClick={() => {
+                          keep.reset();
+                          setListName("");
+                        }}
+                      >
+                        Save as list
                       </DialogTrigger>
                       {/* Up next's menu: Clear Up next, undone from its toast as Remove is. Its "…" goes with
                           the list, so the focus waits on the heading. */}
@@ -506,11 +457,11 @@ export function QueuePanel({
           )}
           {wholeQueue && previous.length > 0 && (
             <Collapsible className="grid gap-2">
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="-mx-2.5 justify-between text-base">
-                  Played
-                  <ChevronDown aria-hidden="true" />
-                </Button>
+              <CollapsibleTrigger
+                render={<Button variant="ghost" className="-mx-2.5 justify-between text-base" />}
+              >
+                Played
+                <ChevronDown aria-hidden="true" />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <ul aria-label="Played" className="m-0 list-none divide-y border-y p-0">

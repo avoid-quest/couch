@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { couchApp } from "@/session/native-context";
 
 export function QuitAppSettings({ host, couch }: { host: boolean; couch: string }) {

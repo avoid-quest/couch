@@ -2,18 +2,18 @@ import { useState, type FormEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsSection } from "@/components/SettingsRow";
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   Dialog,
   DialogContent,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+  Field,
+  FieldLabel,
+  Input,
+  Switch,
+} from "@avoid.quest/ui";
 import type { SectionRow, useSectionRows } from "../section-rows";
+import { LayerActions, LayerHeader } from "@/components/Layer";
 
 /**
  * Home's device-owned visibility and order controls: each section's Switch beside its name, its moves at the row's end,
@@ -39,13 +39,14 @@ export function SectionRowsSettings<Id extends string>({
           <li key={row.id}>
             <Field orientation="horizontal" className="gap-3 border-b py-2">
               <Switch
+                size="sm"
                 id={`${page.toLowerCase()}-row-${row.id}`}
                 checked={row.shown}
                 onCheckedChange={(checked) => layout.toggle(row.id, checked)}
               />
               <FieldLabel
                 htmlFor={`${page.toLowerCase()}-row-${row.id}`}
-                className="min-h-8 items-center text-body font-normal touch:min-h-11"
+                className="min-h-8 items-center text-(length:--text-body) font-normal touch:min-h-11"
               >
                 {nameOf(row)}
               </FieldLabel>
@@ -125,44 +126,35 @@ function RenameSection({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(name);
-  // The row's "…", which holds the focus as its menu closes, gets it back.
-  const [opener] = useState(() => document.activeElement);
   const next = draft.trim();
   function submit(event: FormEvent) {
     event.preventDefault();
     onRename(next);
   }
   return (
-    <DialogContent
-      aria-describedby={undefined}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        if (opener instanceof HTMLElement) opener.focus();
-      }}
-    >
-      <DialogHeader>
+    <DialogContent size="lg">
+      <LayerHeader>
         <DialogTitle className="wrap-anywhere">Rename {name}</DialogTitle>
-      </DialogHeader>
+      </LayerHeader>
       <form className="grid gap-4" onSubmit={submit}>
         <Field>
           <FieldLabel htmlFor="section-name">Name</FieldLabel>
           <Input
             id="section-name"
-            autoFocus
             autoComplete="off"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             required
           />
         </Field>
-        <DialogFooter>
+        <LayerActions>
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="submit" disabled={!next || next === name}>
             Save
           </Button>
-        </DialogFooter>
+        </LayerActions>
       </form>
     </DialogContent>
   );

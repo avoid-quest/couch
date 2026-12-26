@@ -1,11 +1,10 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useEffect, useState } from "react";
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { defaultStringifySearch, useLocation, useNavigate } from "@tanstack/react-router";
 import { offline, TRY_AGAIN } from "@/copy";
-import { apiSend } from "@/api/client";
-import { iptvGuideQuery, iptvLogoQuery } from "@/api/iptv";
+import { iptvGuideQuery } from "@/api/iptv";
 import { providerPageSize } from "../../../shared/providers";
 import { BrowsePagination } from "@/components/BrowsePagination";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -13,91 +12,22 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
-import { playOnQuery, usePlayOn } from "@/components/PlayOn";
-import type { MenuAction } from "@/components/RowMenu";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { FilterBar, FilterInput, FilterSelect } from "@/components/ContentFilters";
+import { FilterBar, FilterInput } from "@/components/ContentFilters";
+import { FilterSelect } from "@/components/FilterSelect";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
-import type { GuideChannel, GuideRow } from "../../../shared/iptv";
+import type { GuideChannel } from "../../../shared/iptv";
 import { searchError } from "@/sections/find/SearchOnlineResults";
-import { formatClock } from "@/time-format";
+import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 
 type LiveTvSearch = { page?: number; filter?: string; group?: string };
 const liveTvLocation = ({ page = 1, filter = "", group = "" }: LiveTvSearch = {}) =>
   `/live-tv${defaultStringifySearch({ group: group || undefined, page: page > 1 ? page : undefined, filter: filter || undefined })}`;
 // Guide groups are display text without control characters, so this can't name one.
 const allGroups = "\u0000";
-/** What's on a channel now and next, then its group where the list mixes them. */
-export const channelMeta = (channel: GuideRow, group = "") =>
-  [
-    channel.now?.title,
-    channel.next && `${formatClock(channel.next.start)} ${channel.next.title}`,
-    !group && channel.group,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-/** A channel has no page: its press plays it, and its menu holds Play on and Queue. */
-export function useChannelActions() {
-  const { credentials, available } = useShell();
-  const { connected, queue } = useSessionGate();
-  const { play } = usePlayOn();
-  const action = useMutation({
-    mutationFn: ({
-      channel,
-      playNow,
-      deviceId,
-    }: {
-      channel: GuideChannel;
-      playNow: boolean;
-      deviceId?: string;
-    }) =>
-      playNow
-        ? play(
-            (on) => apiSend(credentials, `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`),
-            deviceId,
-          )
-        : queue(channel.name, () => apiSend(credentials, `/api/iptv/channels/${channel.id}/queue`)),
-    onError: (reason, { channel, playNow }) =>
-      failed(`Couldn't ${playNow ? "play" : "queue"} ${channel.name}.`, reason),
-  });
-  const disabled = !available || action.isPending;
-  return (channel: GuideChannel): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({
-    disabled,
-    play: () => action.mutate({ channel, playNow: true }),
-    menu: [
-      {
-        label: "Play on",
-        disabled,
-        playOn: (deviceId) => action.mutate({ channel, playNow: true, deviceId }),
-      },
-      {
-        label: "Queue",
-        disabled: !connected || action.isPending,
-        run: () => action.mutate({ channel, playNow: false }),
-      },
-    ],
-  });
-}
-
-/** A channel's logo, which Core serves behind the device's credentials, as an object URL. */
-export function useChannelLogo(channel: GuideChannel) {
-  const { credentials } = useShell();
-  const logo = useQuery({ ...iptvLogoQuery(credentials, channel.id), enabled: channel.hasLogo });
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    if (!logo.data) return;
-    const url = URL.createObjectURL(logo.data);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [logo.data]);
-  return src;
-}
-
 /** Every Live TV channel, which Home's Live TV heading opens: the guide's channels with what's on now and next, a page at a time. */
 export function LiveTvPage() {
   const { credentials } = useShell();

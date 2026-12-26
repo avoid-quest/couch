@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { formatDuration, formatRuntime } from "@/time-format";
-import { Progress } from "@/components/ui/progress";
+import { Progress } from "@avoid.quest/ui";
 
 let now = Date.now();
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -52,7 +52,7 @@ export function DurationBar({
     <span className="grid w-full min-w-0 gap-2 text-sm text-muted-foreground">
       {started && (
         <Progress
-          className="mt-1 h-1 w-full max-w-64 rounded-none"
+          className="mt-1 w-full max-w-64 **:data-[slot=progress-track]:rounded-none"
           value={Math.min(100, (position / duration) * 100)}
           aria-label={`Playback progress: ${label}`}
         />
@@ -76,7 +76,7 @@ export function ProgressLine({
   return (
     <div className="flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground tabular-nums">
       <Progress
-        className="h-0.5 flex-1 rounded-none bg-foreground/25"
+        className="flex-1 **:data-[slot=progress-track]:h-0.5 **:data-[slot=progress-track]:rounded-none **:data-[slot=progress-track]:bg-foreground/25"
         value={Math.min(100, Math.max(0, (position / duration) * 100))}
         aria-label={`Playback progress: ${label}`}
       />

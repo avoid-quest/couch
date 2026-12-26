@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiJson } from "@/api/client";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
+  Spinner,
+} from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import type { UpdateCenterTarget } from "@/session/update-center";
@@ -132,17 +134,17 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   return (
     <div className="max-w-[72ch] space-y-5">
       {ranges.size > 1 && (
-        <Select value={target?.id} onValueChange={setSelected}>
+        <Select value={target?.id ?? null} onValueChange={(id) => id && setSelected(id)}>
           <SelectTrigger aria-label="Release notes for device" className="w-full sm:w-72">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectList>
             {choices.map((item) => (
               <SelectItem value={item.id} key={item.id}>
                 {item.name}
               </SelectItem>
             ))}
-          </SelectContent>
+          </SelectList>
         </Select>
       )}
       {/* Above the notes, so expanding adds them beneath the focus rather than moving it to their end. */}
@@ -197,10 +199,8 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       )}
       {(history.length > 0 || query.hasNextPage) && (
         <Collapsible open={older} onOpenChange={setOlder}>
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="-ml-3">
-              {older ? "Hide release history" : "Release history"}
-            </Button>
+          <CollapsibleTrigger render={<Button variant="ghost" className="-ml-3" />}>
+            {older ? "Hide release history" : "Release history"}
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-6 pt-3">
             {history.map((release) => (

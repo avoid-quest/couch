@@ -9,22 +9,20 @@ import { Link } from "@tanstack/react-router";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
-import { hasUpNext } from "@/sections/now/QueuePanel";
+import { hasUpNext } from "@/sections/now/UpNextButton";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
+  Button,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "@/components/ui/input-group";
+  Select,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
+import { SelectList } from "@/components/SelectList";
 import {
   PlaybackTimeline,
   PlaybackTransport,
@@ -33,6 +31,7 @@ import {
 import { CouchPlayer } from "@/components/CouchPlayer";
 import type { Action } from "../../../shared/protocol";
 import type { RemoteTextField } from "../../../shared/remote";
+import { ButtonLink } from "@/components/ButtonLink";
 
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run, error, setError } = useSessionGate();
@@ -118,6 +117,7 @@ export function RemotePage() {
           <Select
             value={targetId}
             onValueChange={(value) => {
+              if (!value) return;
               setBinding(null);
               setError(null);
               setChosen(value);
@@ -127,7 +127,7 @@ export function RemotePage() {
             <SelectTrigger aria-label="TV to control" className="min-h-11 w-full">
               <SelectValue placeholder="Choose a TV" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectList>
               {tvs.map((tv) => (
                 <SelectItem
                   key={tv.id}
@@ -143,7 +143,7 @@ export function RemotePage() {
                       : ""}
                 </SelectItem>
               ))}
-            </SelectContent>
+            </SelectList>
           </Select>
         ) : (
           <p className="min-w-0 break-words text-lg font-medium">
@@ -257,9 +257,13 @@ export function RemotePage() {
         </>
       )}
       {!target && (
-        <Button variant="outline" className="justify-self-start" asChild>
-          <Link to="/settings/couch/devices">Open Devices</Link>
-        </Button>
+        <ButtonLink
+          variant="outline"
+          className="justify-self-start"
+          render={<Link to="/settings/couch/devices" />}
+        >
+          Open Devices
+        </ButtonLink>
       )}
     </div>
   );

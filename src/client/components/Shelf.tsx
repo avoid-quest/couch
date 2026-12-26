@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { detailHref, useDetailNavigation } from "@/detail-navigation";
+import { ButtonLink } from "@/components/ButtonLink";
 
 /**
  * A shelf of MediaTiles under its heading: native overflow, with paging controls when a mouse needs them. Its padding keeps
@@ -117,35 +118,25 @@ export function ShelfHeading({
     <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
       <h2 className="min-w-0 text-heading font-semibold wrap-anywhere">
         {href ? (
-          <Button
-            asChild
+          <ButtonLink
             variant="ghost"
             className="group/heading -ml-3.5 h-auto min-h-11 gap-1 text-left text-heading font-semibold whitespace-normal text-foreground"
+            // An id restores focus here when Back returns from what it opened.
+            id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
+            href={detailHref(href)}
+            onClick={(event) => {
+              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                return;
+              event.preventDefault();
+              details.open(href);
+            }}
           >
-            {/* An id restores focus here when Back returns from what it opened. */}
-            <a
-              id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
-              href={detailHref(href)}
-              onClick={(event) => {
-                if (
-                  event.button ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey
-                )
-                  return;
-                event.preventDefault();
-                details.open(href);
-              }}
-            >
-              {title}
-              <ChevronRight
-                aria-hidden="true"
-                className="text-muted-foreground group-hover/heading:text-foreground"
-              />
-            </a>
-          </Button>
+            {title}
+            <ChevronRight
+              aria-hidden="true"
+              className="size-[1.15em] text-muted-foreground group-hover/heading:text-foreground"
+            />
+          </ButtonLink>
         ) : (
           title
         )}

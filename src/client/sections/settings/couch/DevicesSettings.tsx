@@ -8,24 +8,14 @@ import { PairingDialog } from "@/components/PairingDialog";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Input } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 import { formatSeen } from "@/time-format";
 import { Laptop, MonitorSmartphone, Smartphone, Tv } from "lucide-react";
 import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
 import { cn } from "@/lib/utils";
 import { RenameCouch } from "./RenameCouch";
+import { Confirm } from "@/components/Confirm";
 
 /** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
 function DeviceName({
@@ -388,33 +378,24 @@ export function DevicesSettings({
           )}
         </SettingsSection>
       )}
-      <AlertDialog
+      <Confirm
         open={removing.length > 0}
-        onOpenChange={(open) => {
-          if (!open) setRemoving([]);
+        title={
+          removing.length > 1
+            ? `Forget ${removing.length} older duplicates?`
+            : `Forget ${removing[0]?.name}?`
+        }
+        description={
+          removing.length > 1 ? "They will need to pair again." : "It will need to pair again."
+        }
+        verb="Forget"
+        destructive
+        onCancel={() => setRemoving([])}
+        onConfirm={() => {
+          setRemoving([]);
+          act(removing, "remove");
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {removing.length > 1
-                ? `Forget ${removing.length} older duplicates?`
-                : `Forget ${removing[0]?.name}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {removing.length > 1
-                ? "They will need to pair again."
-                : "It will need to pair again."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => act(removing, "remove")}>
-              Forget
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </>
   );
 }

@@ -7,7 +7,7 @@ Reviewers apply these to every PR. A finding names the rule it breaks.
 - The diff does what the PR says and nothing more: no unrequested features, settings, refactors or clean-ups on the side.
 - Every constant, limit, cap, timeout or threshold has a reason given in the code or the PR. Prefer the library's default.
 - No speculative generality: an option, hook, parameter or abstraction needs a second real caller.
-- Reuse what exists (Couch's helpers, the library's API, shadcn components) before adding a new one.
+- Reuse what exists (Couch's helpers, the library's API, the shared components in `@avoid.quest/ui`) before adding a new one.
 
 ## Code
 

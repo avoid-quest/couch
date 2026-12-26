@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,21 +8,22 @@ import {
   type HTMLAttributes,
   type MouseEvent,
   type PointerEvent,
-  type ReactNode,
+  type ReactElement,
   type TouchEvent,
 } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@avoid.quest/ui";
 import { startHold } from "@/hold";
 import { deviceId } from "@/session/device-id";
 import { PlayOnGroup, usePlayOn } from "./PlayOn";
+import { isByKeys } from "@/navigation";
 
 /** One verb in a menu. playOn makes it "Play on", a group of the online Devices; node is its own item, such as a link. */
 export type MenuAction = {
@@ -29,7 +31,7 @@ export type MenuAction = {
   disabled?: boolean;
   pressed?: boolean;
   run?: () => void;
-  node?: ReactNode;
+  node?: ReactElement;
   playOn?: (deviceId: string) => void;
   sharingDeviceId?: string;
   liveAudio?: boolean;
@@ -47,9 +49,7 @@ function Items({
 }) {
   return actions.map((action, index) =>
     action.node ? (
-      <DropdownMenuItem key={action.label} asChild>
-        {action.node}
-      </DropdownMenuItem>
+      <DropdownMenuItem key={action.label} render={action.node} />
     ) : action.playOn ? (
       <Fragment key={action.label}>
         <PlayOnGroup
@@ -65,7 +65,7 @@ function Items({
       <DropdownMenuItem
         key={action.label}
         disabled={action.disabled}
-        onSelect={() => select(action.run)}
+        onClick={() => select(action.run)}
       >
         {action.label === "Play" || action.label === "Resume" ? on(action.label) : action.label}
       </DropdownMenuItem>
@@ -209,6 +209,8 @@ export function ItemMenu({
   runAfterClose?: boolean;
 } & ComponentProps<typeof Button>) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const place = useRef<HTMLSpanElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
   const acted = useRef(false);
   const deferred = useRef<(() => void) | undefined>(undefined);
@@ -221,6 +223,16 @@ export function ItemMenu({
       run?.();
     }
   };
+  // Opened by the keys (a held OK, the menu key), it lands on its first verb, as from its "…".
+  useEffect(() => {
+    if (!menu.open || !menu.opener.current || !isByKeys()) return;
+    const frame = requestAnimationFrame(() =>
+      content.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
+        ?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [menu.open]);
   // A verb that takes its own item away (Remove, Saved) leaves focus with the item's neighbour in its list or shelf, on
   // the same control where it has one; a list with its own rule (Up next, Library) has moved it already.
   useLayoutEffect(
@@ -245,53 +257,45 @@ export function ItemMenu({
   if (!menu.shown.length) return null;
   return (
     <DropdownMenu
+      loopFocus={false}
       modal={false}
       open={menu.open}
-      onOpenChange={(open) => {
+      onOpenChange={(open, { reason }) => {
         if (open) menu.opener.current = null;
+        outside.current = reason === "outside-press";
         menu.setOpen(open);
       }}
+      // A settings confirmation opens once the menu is gone and, a turn later, gave the focus back: so the confirmation
+      // keeps it, and Cancel returns to the row.
+      onOpenChangeComplete={() => {
+        const run = deferred.current;
+        deferred.current = undefined;
+        if (run) setTimeout(run);
+      }}
     >
-      <DropdownMenuTrigger asChild>
-        {hidden ? (
-          <span
-            aria-hidden="true"
-            aria-label={`Options for ${title}`}
-            className="pointer-events-none absolute inset-0"
-          />
-        ) : (
-          <Button
-            ref={trigger}
-            data-row-options
-            variant="ghost"
-            size="icon"
-            aria-label={`Options for ${title}`}
-            className={className}
-            {...props}
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
-        )}
-      </DropdownMenuTrigger>
-      {/* Radix lands a keyboard or a remote (whose keys it hears) on the first verb, and leaves a pointer on the menu itself. */}
+      {hidden ? (
+        <span ref={place} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+      ) : (
+        <DropdownMenuTrigger
+          ref={trigger}
+          render={<Button variant="ghost" size="icon" className={className} {...props} />}
+          data-row-options
+          aria-label={`Options for ${title}`}
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent
+        ref={content}
         align="end"
+        anchor={hidden ? place : undefined}
         data-tv-local-only={
           trigger.current?.closest("[data-tv-local-only], .tv-local-only") ? "" : undefined
         }
-        onInteractOutside={() => {
-          outside.current = true;
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          // Back to the item or its "…", unless a press went elsewhere or Remove took the row away (its list moves focus on).
+        // Back to the item or its "…", unless a press went elsewhere or Remove took the row away (its list moves focus on).
+        finalFocus={() => {
           const to = menu.opener.current ?? trigger.current;
-          if (!outside.current && to?.isConnected) to.focus();
-          outside.current = false;
-          // A settings confirmation opens after the menu releases its focus scope, so Cancel returns to the row.
-          const run = deferred.current;
-          deferred.current = undefined;
-          run?.();
+          return !outside.current && to?.isConnected ? to : false;
         }}
       >
         <Items actions={menu.shown} on={menu.on} select={select} />

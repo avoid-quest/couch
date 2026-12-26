@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@avoid.quest/ui";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
