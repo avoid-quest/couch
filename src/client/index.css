@@ -1151,6 +1151,10 @@ html:has([data-slot="popover-content"]) .player-next-up {
   }
 }
 @media (max-width: 959px) {
+  /* On phones Up next lies over the middle of the picture, and what the status says would show through its rows. */
+  .player-page[data-osd][data-queue-open] .player-status {
+    visibility: hidden;
+  }
   /* On phones audio's Up next replaces the artwork. */
   [data-artwork-stage][data-queue-open] .player-workspace {
     inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1rem);
