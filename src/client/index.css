@@ -1271,7 +1271,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   [data-artwork-stage][data-queue-open] .player-workspace {
     inset-block: 0.5rem;
   }
-  [data-artwork-stage][data-queue-open] :is(.player-top, .player-band) {
+  :is([data-artwork-stage], [data-osd])[data-queue-open] :is(.player-top, .player-band) {
     display: none;
   }
 }
