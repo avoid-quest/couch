@@ -31,11 +31,26 @@ const actions = [
 // At volume 0, unmuted, the element still counts as media for Now Playing but opens no audio stream, so the
 // computer can still sleep while a controller window holds it; without a source it leaves Now Playing.
 const nowPlaying = createNowPlayingHold();
-const holdNowPlaying = (hold: "playing" | "paused" | null) => {
+type Hold = "playing" | "paused" | null;
+const holdNowPlaying = (hold: Hold) => {
   if (hold === "playing") nowPlaying.start();
   else if (hold === "paused") nowPlaying.pause();
   else nowPlaying.stop();
 };
+
+/**
+ * What that element does for a Playback that sounds here; undefined leaves it as it is.
+ * With the screen off Android cuts the network of a page where nothing plays. Core stops one song before it sends the
+ * next, so there the element plays along with every song, and while the next one loads.
+ */
+export function holdOf(
+  now: { ownElement: boolean; playing: boolean; loading: boolean },
+  isAndroid = /android/i.test(navigator.userAgent),
+): Hold | undefined {
+  if (now.ownElement && !isAndroid) return null;
+  if (now.playing) return "playing";
+  return isAndroid && now.loading ? undefined : "paused";
+}
 
 // Media Session feeds the system's media keys and Now Playing with the Playback this page plays or, in the desktop
 // app, controls.
@@ -193,15 +208,14 @@ export function useMediaSession() {
     !fxActive(state?.fx) &&
     !throughWebAudio &&
     !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.sound);
+  const loading = player?.status === "loading";
   const hold =
-    !playbackId || ownElement
-      ? null
-      : !here && (!couchApp || couchApp.tvPresentation)
-        ? null
-        : listening || playing
-          ? "playing"
-          : "paused";
-  useEffect(() => holdNowPlaying(hold), [hold]);
+    playbackId && (here || (couchApp && !couchApp.tvPresentation))
+      ? holdOf({ ownElement, playing: listening || playing, loading })
+      : null;
+  useEffect(() => {
+    if (hold !== undefined) holdNowPlaying(hold);
+  }, [hold]);
   useEffect(() => () => holdNowPlaying(null), []);
   useEffect(() => {
     for (const action of actions)
