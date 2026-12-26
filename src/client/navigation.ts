@@ -68,6 +68,23 @@ function focus(element: HTMLElement | undefined) {
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+/**
+ * A control that disables itself while it saves drops the focus. By keys it gets it back once it is enabled again, unless
+ * somebody has moved on meanwhile.
+ */
+export function returnFocus({
+  target,
+  relatedTarget,
+}: Pick<FocusEvent, "target" | "relatedTarget">) {
+  if (relatedTarget || !(target instanceof HTMLElement) || !target.matches(":disabled")) return;
+  const saved = new MutationObserver(() => {
+    if (target.matches(":disabled")) return;
+    saved.disconnect();
+    if (isByKeys() && document.activeElement === document.body) focus(target);
+  });
+  saved.observe(target, { attributeFilter: ["disabled"] });
+}
+
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */
 export function focusPageControl(scope: HTMLElement) {
   focus(
@@ -518,6 +535,7 @@ export function useNavigation(onBack: () => void) {
     window.addEventListener("keydown", okDown, true);
     window.addEventListener("keyup", okUp, true);
     window.addEventListener("focusout", release, true);
+    window.addEventListener("focusout", returnFocus, true);
     window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("keydown", keydown);
     return () => {
@@ -528,6 +546,7 @@ export function useNavigation(onBack: () => void) {
       window.removeEventListener("keyup", okUp, true);
       press?.hold.release();
       window.removeEventListener("focusout", release, true);
+      window.removeEventListener("focusout", returnFocus, true);
       window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("keydown", keydown);
     };
