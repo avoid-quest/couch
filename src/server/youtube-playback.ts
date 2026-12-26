@@ -107,13 +107,22 @@ export async function selectYouTubeMedia(
         v.resolution &&
         (!v.codecs || /avc1|h264/.test(v.codecs) || (options.vp9 && /vp0?9/.test(v.codecs))),
     );
-    const sizes = variants.map((v) => ({
+    const isVp9 = (url: string) => /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
+    const all = variants.map((v) => ({
       url: v.url,
       height: Math.min(v.resolution!.height, v.resolution!.width),
       width: Math.max(v.resolution!.height, v.resolution!.width),
       fps: v.frameRate ?? 0,
       bandwidth: v.bandwidth,
     }));
+    // VP9 comes before H.264 of its size, as among files: Chromium fails on some of YouTube's H.264 after a seek.
+    const sizes = all.filter(
+      (size) =>
+        isVp9(size.url) ||
+        !all.some(
+          (other) => isVp9(other.url) && other.height === size.height && other.fps === size.fps,
+        ),
+    );
     if (!sizes.length) throw new ExtractionError("YouTube offers no compatible HLS format.");
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;

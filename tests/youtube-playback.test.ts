@@ -142,6 +142,23 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   expect(sound.source).toBe(audio.url);
 });
 
+test("HLS gives a device with VP9 that picture, though H.264 of its size has more bits, and others H.264", async () => {
+  const text = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="Default",DEFAULT=YES,URI="sound.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=7200000,RESOLUTION=1920x1080,FRAME-RATE=60,CODECS="avc1.64002A,mp4a.40.2",AUDIO="sound"
+avc.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=5500000,RESOLUTION=1920x1080,FRAME-RATE=60,CODECS="vp09.00.41.08,mp4a.40.2",AUDIO="sound"
+vp9.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,FRAME-RATE=30,CODECS="avc1.4D401F,mp4a.40.2",AUDIO="sound"
+small.m3u8`;
+  const fetch = Object.assign(async () => new Response(text), { preconnect: () => {} });
+  const picture = async (more: object) =>
+    (await selectYouTubeMedia(delivery, { ...options, fetch, ...more })).hlsSelection?.video;
+  expect(await picture({})).toEndWith("/vp9.m3u8");
+  expect(await picture({ quality: "480p" })).toEndWith("/small.m3u8");
+  expect(await picture({ vp9: false })).toEndWith("/avc.m3u8");
+});
+
 test("without VP9 and without HLS, an H.264 picture plays with its AAC sound beside it", async () => {
   const aac: StreamFormat = { ...audio, url: `${audio.url}-aac`, codec: "mp4a.40.2" };
   const video = [picture(3840, 2160), picture(1920, 1080, "avc1"), picture(640, 360, "avc1")];
