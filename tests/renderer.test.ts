@@ -54,6 +54,7 @@ const player = {
     player.change((now) => kit.set(now, address, value)),
   play: () => {
     asked.push("play");
+    says({ paused: false });
     return Effect.void;
   },
   pause: () => asked.push("pause"),
@@ -374,6 +375,18 @@ test("the compressor comes before FX, and neither is asked for where the sound p
   expect(effects()).toEqual([]);
   load({ compressor, fx, liveSourceId: "screen" });
   expect(effects()).toEqual([]);
+});
+
+test("Pause silences what FX still ring with, whoever paused, and Play is heard from its start", () => {
+  const effect = { enabled: true, id: "echo", type: "Delay" };
+  load({ fx: { enabled: true, effects: [effect] } as unknown as Load["fx"] });
+  says(plays);
+  expect(channel()?.muted).toBe(false);
+  says({ paused: true, status: "paused" });
+  expect(channel()?.muted).toBe(true);
+  asked = [];
+  tell({ type: "pause", paused: false });
+  expect([asked, channel()?.muted]).toEqual([["mix", "play"], false]);
 });
 
 test("what plays goes on while Core sends it again for the compressor or FX, and Core hears that it plays", () => {

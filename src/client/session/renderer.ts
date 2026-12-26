@@ -143,7 +143,17 @@ const channel = () => player.mix.channels[CHANNEL];
 const now = () => player.state.channels[CHANNEL];
 const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
 const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
-const start = () => void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
+/** Pause means silence, but an echo would ring on. */
+const hush = (isPaused = !!now()?.paused) => {
+  const { muted, source } = channel() ?? {};
+  if (!source) return;
+  const isHushed = isSilent(source.load) || (isPaused && fxActive(source.load.fx));
+  if (muted !== isHushed) change({ muted: isHushed });
+};
+const start = () => {
+  hush(false);
+  void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
+};
 
 /** Where the shared sound is. A picture that can't find that place only plays and pauses along. */
 const clock = () => {
@@ -514,6 +524,7 @@ const describe = () => {
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
+  hush();
   describe();
   reportBehind({ picture: !!channel()?.source?.load.follow && !!now()?.buffering });
   setPlayerBlocked(now()?.status === "blocked");
