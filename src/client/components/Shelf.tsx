@@ -81,16 +81,16 @@ export function Shelf({
           </div>
         )}
       </div>
-      {/* It scrolls by wheel, trackpad, scrollbar or focus, out to the window's edges, so a long shelf runs off the right
-        of the screen rather than stopping at the gutter; its padding holds a lit tile's glow, its ring and, on the TV, the
-        lifted tile, clear of the clip. The TV, which moves by focus, hides the scrollbar. */}
+      {/* It scrolls by wheel, trackpad, touch, focus or the buttons above, out to the window's edges, so a long shelf runs
+        off the right of the screen rather than stopping at the gutter; its padding holds a lit tile's glow, its ring and, on
+        the TV, the lifted tile, clear of the clip. */}
       <ol
         ref={row}
         id={id}
         data-nav-row
         data-shelf-row
         aria-label={label}
-        className="-mx-(--gutter) -my-6 flex scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-color:rgb(255_255_255/20%)_transparent] [scrollbar-width:thin] tv:[scrollbar-width:none]"
+        className="-mx-(--gutter) -my-6 flex scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-width:none]"
       >
         {children}
       </ol>
