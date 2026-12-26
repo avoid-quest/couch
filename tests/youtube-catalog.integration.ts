@@ -438,6 +438,28 @@ test("complete playlist contexts preserve duplicate positions and continuation u
   );
 });
 
+test("a list goes on from a video whose place in it has shifted", async () => {
+  const load = createYouTubePlaylistLoader(
+    runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")])),
+  );
+  const { items } = await load(playlist);
+  const played = items[1]!;
+  const rest = await createContinuationResolver(async () => ({ title: "List", items }))(
+    {
+      id: "played",
+      source: `web:${played.url}`,
+      title: played.title,
+      // Its page also counted one that is gone.
+      collection: { ...played.collection!, index: 2 },
+    },
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    rest?.entries.map((item) => item.source),
+    [`web:${items[2]!.url}`],
+  );
+});
+
 test("a playlist plays what it still has, and an empty or mismatched one is rejected", async () => {
   const all = playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]);
   const gaps = { ...all, items: [all.items[0]!, channelItem, all.items[2]!], unavailable: true };
