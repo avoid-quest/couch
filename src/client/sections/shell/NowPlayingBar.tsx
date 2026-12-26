@@ -259,7 +259,7 @@ export function NowPlayingBar({
                       ? { id: current.source.slice(6), title: current.title }
                       : undefined
                   }
-                  className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta whitespace-nowrap [&_a]:-my-1 [&_a]:min-h-0 [&_a]:py-1"
+                  className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
                 />
               </PlaysOnLine>
               <span
