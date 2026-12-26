@@ -604,3 +604,12 @@ test("FX that can't run is told once", () => {
   says({ ...plays, effectsProblem: "unsupported" });
   expect(failed).toEqual(["This browser can't run FX here, so this item plays without it."]);
 });
+
+test("a device too slow for its effects says that, not that the browser can't run them", () => {
+  failed.length = 0;
+  load();
+  says({ ...plays, effectsProblem: "too-slow" });
+  expect(failed).toEqual([
+    "This device is too slow for these effects, so this item plays without them.",
+  ]);
+});
