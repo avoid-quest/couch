@@ -255,18 +255,15 @@ export function createYouTubePlaylistLoader(load = read) {
       /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname);
     if (!isYouTubePlaylistUrl(source.url) && !section)
       throw new ProviderError("Choose a YouTube playlist or channel list link.", 400);
-    const { collection, items, total, unavailable } = await load(source, 0, 500, signal);
+    const { collection, items: rows, total } = await load(source, 0, 500, signal);
     signal?.throwIfAborted();
     if (!section && collection?.url !== source.url)
       throw new ProviderError("YouTube returned a different playlist.");
-    if (unavailable || items.some((item) => item.type !== "media"))
-      throw new ProviderError(
-        "Some videos in this playlist are unavailable. Add the available videos individually.",
-      );
-    if (!section && total !== undefined && Math.min(total, 500) !== Math.min(items.length, 500))
-      throw new ProviderError(
-        "YouTube returned an incomplete playlist. Try again or add individual videos.",
-      );
+    // Nearly every list has videos that are gone: YouTube counts them in its total and leaves them out. The others
+    // close ranks, as the list goes on from an item's place in it (continuation.ts).
+    const items = rows
+      .filter((item) => item.type === "media")
+      .map((item, index) => (item.parent ? { ...item, parent: { ...item.parent, index } } : item));
     if (!items.length) throw new ProviderError("This playlist is empty.");
     return {
       title: label(collection?.title) ?? (section ? "YouTube channel" : "YouTube playlist"),
