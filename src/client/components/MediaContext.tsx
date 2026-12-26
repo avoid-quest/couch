@@ -59,12 +59,10 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
         href: collectionLocation(item),
       })),
     ...(radio ? [{ title: radio.title, href: itemLocation("radio", radio.id) }] : []),
-  ].filter(
+  ]
+    .filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index)
     // A profile's own page comes after a search for its name, and says the same.
-    ({ href, title }, index, all) =>
-      all.findIndex((other) => other.href === href) === index &&
-      all.findLastIndex((other) => other.title === title) === index,
-  );
+    .filter((link, index, all) => all.findLastIndex((o) => o.title === link.title) === index);
   return { links, sourceHref };
 }
 

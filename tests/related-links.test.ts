@@ -12,4 +12,9 @@ test("a name that is both who made it and the list it came from shows once, as t
   expect(links[0]!.href).toStartWith("/collection");
   const other = relatedLinks({ collection: profile, creator: { title: "Burial", url } });
   expect(other.links.map(({ title }) => title)).toEqual(["Burial", "Hyperdub Records"]);
+  // A creator with a page of its own, which is the list's too.
+  const page = "https://www.mixcloud.com/NTSRadio/";
+  const nts = { provider: "mixcloud" as const, title: "NTS Radio", url: page };
+  const same = relatedLinks({ collection: nts, creator: { title: "NTS Radio", url: page } });
+  expect(same.links.map(({ title }) => title)).toEqual(["NTS Radio"]);
 });
