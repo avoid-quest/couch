@@ -21,7 +21,7 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
     case "NotFound":
-      return new UnavailableError("This video is unavailable or was removed.");
+      return new UnavailableError("This item is unavailable or was removed.");
     case "PlaybackUnavailable":
       if (error.reason === "offline")
         return new UnavailableError("This live stream is offline or has not started yet.");
@@ -37,7 +37,7 @@ function mapSourceError(error: SourceError): ExtractionError {
         error.reason === "js-challenge"
       )
         return new ExtractionError("The website changed its player or this item is unavailable.");
-      return new UnavailableError("This video is unavailable or was removed.");
+      return new UnavailableError("This item is unavailable or was removed.");
     case "Blocked":
       if (error.reason === "geo")
         return new UnavailableError("This isn't available in your region.");
@@ -169,7 +169,7 @@ export async function fetchHlsMaster(
       throw new UnavailableError(
         live
           ? "This live stream is offline or has not started yet."
-          : "This video is unavailable or was removed.",
+          : "This item is unavailable or was removed.",
       );
     if (response.status === 401 || response.status === 403)
       throw new UnavailableError(

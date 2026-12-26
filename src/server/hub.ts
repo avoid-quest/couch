@@ -5251,8 +5251,7 @@ export async function createHub(options: HubOptions) {
                   ? passThrough.refused(player.playbackId, loaded.audioSource)
                   : undefined))
               : undefined;
-          if (refused)
-            player.error = `The media server refused this stream (HTTP ${refused}). Try again to request a fresh stream.`;
+          if (refused) player.error = `The media server refused this stream (HTTP ${refused}).`;
           const playback = all().find(
             (item) => item.renderer === socket || item.screens.has(socket),
           );
