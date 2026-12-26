@@ -2443,7 +2443,12 @@ export async function createHub(options: HubOptions) {
             playbackId,
             selected,
             headers,
-            tab?.data.origin ? deviceTarget(tab, playbackId) : null,
+            tab?.data.origin
+              ? deviceTarget(tab, playbackId)
+              : // Its Device left while this resolved. The load says so, unless it is back by then and plays this through Core.
+                selected.publicNetwork
+                ? { origin: await passThrough.coreOrigin(), userAgent: "Couch", relay: true }
+                : null,
             signal,
             webAudio(playback),
           );
