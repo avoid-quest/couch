@@ -1896,6 +1896,8 @@ export function createSession(
       }
       if (["unavailable", "error", "idle"].includes(player.status)) {
         state.playedBy = undefined;
+        if (player.broken)
+          persistProgress(() => progress.stepBack(loaded?.startPosition ?? 0, player.duration));
         finishProgress();
       }
       radioRetry.observe(player);
@@ -1908,6 +1910,7 @@ export function createSession(
         ["playing", "paused"].includes(player.status);
       state.player = {
         ...player,
+        broken: undefined, // Only for the place, above.
         ...(options.systemAudio
           ? { volume: state.systemAudio?.volume ?? state.player.volume }
           : {}),

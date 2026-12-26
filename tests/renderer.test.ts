@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { AudioPlaybackError } from "@avoid.quest/media";
 import * as kit from "@avoid.quest/media/player";
 import { Effect } from "effect";
+import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 
 // The renderer turns Core's commands into a mix, and what kit's player says of it into Core's reports. Kit tests that
@@ -568,6 +569,24 @@ test.each([
   expect(asked).toEqual([]);
   load();
   expect(last()).toMatchObject({ error: null, status: "loading" });
+});
+
+test("Core hears that a decoder broke, not of an address or a server that refused", () => {
+  load({ startPosition: 62 });
+  const notSupported = { code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" };
+  fails(notSupported);
+  expect(last()?.broken).toBeUndefined();
+  for (const [error, broken] of [
+    [notSupported, true],
+    [{ code: "MEDIA_ERR_DECODE", message: "", reason: "decode" }, true],
+    [{ code: "MEDIA_ERR_NETWORK", message: "", reason: "network" }, undefined],
+    [{ code: "HLS_fragLoadError", message: "", status: 403 }, undefined],
+  ] as const) {
+    load({ startPosition: 62 });
+    says(plays);
+    fails(error);
+    expect(parsePlayer(JSON.stringify({ type: "player", state: last() }))?.broken).toBe(broken);
+  }
 });
 
 test("trouble that the player still gets over is no error to Core", () => {

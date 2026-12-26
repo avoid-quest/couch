@@ -466,6 +466,7 @@ export function parsePlayer(message: string): PlayerState | null {
     volume,
     seekable,
     error,
+    broken,
     speed,
     tracks = [],
     audioDelay,
@@ -502,6 +503,7 @@ export function parsePlayer(message: string): PlayerState | null {
     volume,
     seekable,
     error: error === null ? null : safePlaybackError(error),
+    ...(broken === true ? { broken } : {}),
     speed,
     tracks: tracks.map(({ id, index, kind, label, language, selected }) => ({
       id,

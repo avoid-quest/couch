@@ -102,6 +102,8 @@ export type PlayerState = {
   error: string | null;
   /** The error won't pass by trying again now: the source can't play here (DRM, region, sign-in, removed, offline). */
   lasting?: boolean;
+  /** Its decoder broke at this place, and would there again. */
+  broken?: boolean;
   tracks?: MediaTrack[];
   chapters?: Chapter[];
   speed?: number;

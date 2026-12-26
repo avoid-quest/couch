@@ -13,6 +13,9 @@ export function playbackMediaId(entry: QueueEntry): string | null {
   return null;
 }
 
+// Beyond the start of an HLS segment, which most sites cut every 2 to 10 seconds: the decoder begins with one it can read.
+const BEFORE_BREAK_S = 10;
+
 type ActiveProgress = {
   playbackId: string;
   profileId: string;
@@ -103,6 +106,17 @@ export function createProgress(store: Store, committed: (final: boolean) => void
         active.entry = { ...entry };
         active.lastSaved = "";
       }
+    },
+    /** Its decoder broke where it is and would there again, so the next start is a little earlier. */
+    stepBack(startedAt: number, duration: number | null) {
+      if (!active) return;
+      const { item, observed, seek } = active;
+      // The report can't tell the place: a player that is still on its way there says 0.
+      const place = seek?.target ?? (observed ? item.position : startedAt);
+      item.position = Math.max(0, place - BEFORE_BREAK_S);
+      item.duration ??= duration;
+      item.lastPlayedAt = now();
+      active.observed = true;
     },
     seek(position: number) {
       if (active) active.seek = { target: position, from: active.item.position };

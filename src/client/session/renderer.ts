@@ -352,6 +352,18 @@ const wordsOf = (error: AudioError | undefined) => {
 };
 const failure = () => streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
 
+/** What it had read could not be played. Chromium also says "not supported" of that, as of an address it can't reach. */
+const isBroken = (item: Item) => {
+  const { error, status } = now() ?? {};
+  return (
+    status === "failed" &&
+    isKnown(item) &&
+    error?._tag === "AudioPlaybackError" &&
+    error.status === undefined &&
+    error.reason !== "network"
+  );
+};
+
 /** A station, or a stream with no end. */
 const isLive = ({ load, stream }: Item) => !stream && !!(load.radio || load.mpegts || now()?.live);
 /** Whether its media has said what it is. Until then it loads, also while it is paused. */
@@ -420,6 +432,7 @@ const state = (): PlayerState => {
     volume: Math.round((player.mix.outputs?.main?.volume ?? 1) * 100),
     seekable: duration !== undefined,
     error: failure(),
+    broken: (item && isBroken(item)) || undefined,
     speed: (follow && sharedSpeed) || speed,
     tracks: item && isKnown(item) ? tracksOf(item) : [],
     // Only sound that comes apart from its picture moves against it.
