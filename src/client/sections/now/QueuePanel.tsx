@@ -589,7 +589,7 @@ const QueueRow = memo(function QueueRow({
           aria-label={`Play ${entry.title}`}
           disabled={disabled}
           onClick={() => onPlay(entry)}
-          className="group text-foreground h-auto min-w-0 flex-1 justify-start gap-3 p-0 text-left font-normal whitespace-normal"
+          className="group -my-1.5 -ml-1.5 text-foreground h-auto min-w-0 flex-1 justify-start gap-3 rounded-md p-1.5 pr-2.5 text-left font-normal whitespace-normal"
         >
           {content}
         </Button>
