@@ -125,6 +125,18 @@ picture.m3u8`;
   ).rejects.toThrow("no compatible");
 });
 
+test("without VP9 and without HLS, an H.264 picture plays with its AAC sound beside it", async () => {
+  const aac: StreamFormat = { ...audio, url: `${audio.url}-aac`, codec: "mp4a.40.2" };
+  const video = [picture(3840, 2160), picture(1920, 1080, "avc1"), picture(640, 360, "avc1")];
+  const selected = await selectYouTubeMedia(
+    { ...delivery, video, audio: [audio, aac] },
+    { ...options, vp9: false },
+  );
+  expect(selected.source).toEndWith("/avc1-1920x1080-30");
+  expect(selected.audioSource).toBe(aac.url);
+  expect(selected.videoQualities).toMatchObject({ best: "1080p", "480p": "360p" });
+});
+
 test("a refused picture falls back once and reuses the successful audio probe", async () => {
   const calls: string[] = [];
   const selected = await selectYouTubeMedia(
