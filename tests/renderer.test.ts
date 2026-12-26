@@ -375,6 +375,31 @@ test("the compressor comes before FX, and neither is asked for where the sound p
   expect(effects()).toEqual([]);
 });
 
+test("what plays goes on while Core sends it again for the compressor or FX, and Core hears that it plays", () => {
+  const source = "https://couch.example/readable.mp4";
+  load();
+  says(plays);
+  asked = [];
+  reports.length = 0;
+  load({ compressor, source, startPosition: 12 });
+  expect(asked).toEqual(["mix"]);
+  expect(address()).toMatchObject({ url: source });
+  expect(channel()?.effects).toMatchObject([{ id: "compressor", enabled: true }]);
+  expect(reports).toMatchObject([{ playbackId: "playback", status: "playing" }]);
+  // Any other load of it begins anew, such as in another quality, or when it is paused or has failed.
+  const again = (changes: Partial<Load>, heard: Partial<Heard> = plays) => {
+    load();
+    says(heard);
+    asked = [];
+    load({ compressor, source, ...changes });
+    return asked[0];
+  };
+  expect(again({ compressor: undefined })).toBe("none");
+  expect(again({ paused: true })).toBe("none");
+  expect(again({ playbackId: "another" })).toBe("none");
+  expect(again({}, { status: "failed" })).toBe("none");
+});
+
 test("the page learns what this Device's player can't do, and how it plays", () => {
   load({ compressor });
   expect(now()).toMatchObject({

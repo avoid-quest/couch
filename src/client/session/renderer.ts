@@ -93,6 +93,9 @@ const subtitleTrackOf = ({ preferences, subtitleTrack }: Load) => {
   return preferences?.subtitles === "off" ? undefined : preferences?.subtitleLanguage;
 };
 
+/** The compressor and FX play it through Web Audio, for which Core sends it again from an address that the page may read. */
+const needsWebAudio = ({ compressor, fx }: Load) => !!compressor?.enabled || fxActive(fx);
+
 const itemOf = (load: Load, stream?: MediaStream): Item => ({
   id: load.playbackId,
   load,
@@ -161,6 +164,19 @@ const clock = () => {
   return { ...sample, isAired: needsTimestamps(load) };
 };
 
+/** What plays goes on until it is heard from its new address. An iPhone lets no Web Audio begin while Couch is out of sight. */
+const isMoving = (load: Load) => {
+  const { load: last, stream } = channel()?.source ?? {};
+  return (
+    now()?.status === "playing" &&
+    !stream &&
+    last?.playbackId === load.playbackId &&
+    !(last.follow || load.follow || load.paused) &&
+    needsWebAudio(load) &&
+    !needsWebAudio(last)
+  );
+};
+
 /** Plays this in the place of the last one, which stops at once. */
 const put = (next: Channel<Item> | null) => {
   const load = next?.source?.load;
@@ -190,7 +206,11 @@ const act = (command: PlaybackCommand) => {
     audioDelay = command.preferences?.audioDelay ?? 0;
     // A Device that only shows the picture doesn't fetch YouTube's separate sound.
     const load = { ...command, audioSource: isSilent(command) ? undefined : audioSource };
-    put(output && !output.picture && !output.sound ? null : channelOf(load));
+    if (isMoving(load)) {
+      // Core waits to hear that this load plays, though nothing else is new.
+      reported = "";
+      change(channelOf(load));
+    } else put(output && !output.picture && !output.sound ? null : channelOf(load));
     return;
   }
   if (command.type === "stop") {
