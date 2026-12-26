@@ -18,7 +18,7 @@ export type Related = {
 };
 
 /** An item's named relationships (its source, creator, series and season, station) as destinations. */
-function relatedLinks({ collection, creator, radio, source }: Related) {
+export function relatedLinks({ collection, creator, radio, source }: Related) {
   const creatorProvider = creator && providerForUrl(creator.url);
   const provider = (Object.keys(providerNames) as ProviderId[]).find(
     (id) => providerNames[id] === source,
@@ -59,7 +59,12 @@ function relatedLinks({ collection, creator, radio, source }: Related) {
         href: collectionLocation(item),
       })),
     ...(radio ? [{ title: radio.title, href: itemLocation("radio", radio.id) }] : []),
-  ].filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index);
+  ].filter(
+    // A profile's own page comes after a search for its name, and says the same.
+    ({ href, title }, index, all) =>
+      all.findIndex((other) => other.href === href) === index &&
+      all.findLastIndex((other) => other.title === title) === index,
+  );
   return { links, sourceHref };
 }
 
