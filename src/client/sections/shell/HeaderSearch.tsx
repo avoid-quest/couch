@@ -152,7 +152,14 @@ export function HeaderSearch({ className }: { className?: string }) {
     setRecents(installationId ? readSearchRecents(installationId) : []);
   }, [installationId]);
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
-    if (!query && !results) return;
+    if (!query && !results) {
+      // OK on the TV's magnifier, which stands before the field.
+      if (action === "submit") {
+        input.current?.focus();
+        show();
+      }
+      return;
+    }
     const href = query
       ? searchLocation({ query, ...(isLink(query) ? { source: "All" } : scope) })
       : "/";
