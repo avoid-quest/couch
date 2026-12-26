@@ -809,7 +809,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                     />
                   )}
                 </div>
-                {/* Phones keep the sections in the bottom tab bar, for thumb reach; a narrow TV has no touch, so it keeps them here. */}
+                {/* Phones keep the sections in the bottom tab bar, for thumb reach, unless held sideways (index.css); a narrow TV has no touch, so it keeps them here. */}
                 <SectionTabs className="app-header-nav flex items-center gap-1 touch:hidden tv:flex" />
                 {/* Share keeps a compact entry slot. Its active capsule occupies its own grid row, so neither it nor
                   variable status text can move or resize navigation and search. HeaderSearch stays mounted. */}

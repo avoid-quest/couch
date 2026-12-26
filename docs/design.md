@@ -5,7 +5,8 @@ Couch is one app on three kinds of screen: the TV (a remote), a desktop window
 plays. **One layout**: the TV's layout is Couch's layout everywhere, one
 component tree. Screens differ only where input demands it, through the `tv:`
 and `touch:` variants and, where keys or focus differ, a `tvPresentation`
-branch. Phones keep a bottom tab bar for thumb reach.
+branch. Phones keep a bottom tab bar for thumb reach; held sideways, where height
+is scarce, their tabs stand in the header.
 
 ## Principles
 
