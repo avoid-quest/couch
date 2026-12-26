@@ -5,6 +5,7 @@ import {
   canReturn,
   linkOf,
   searchLocation,
+  answering,
   searchRelevance,
   type SearchRouteState,
 } from "../../search";
@@ -230,9 +231,14 @@ export function SearchPanel(props: Props) {
         ] as ProviderId[]
       ).filter((provider) => inScope(providerNames[provider]));
   const pending = (source: string) => !summaries[source] || summaries[source].loading;
-  // What the search asked for, and what merely came back: a hit is close when it mentions every word of the query.
-  const { close } = searchRelevance(query);
   const { order, hits, within } = useSourceHits(resultsKey, summaries, query);
+  const asking = sourceOrder.filter((source) => inScope(source) && pending(source));
+  // Once every source in the scope has answered, asking one of them again takes nothing away that shows.
+  const scopeKey = JSON.stringify([resultsKey, kind, filter]);
+  const [answered, setAnswered] = useState("");
+  if (!asking.length && answered !== scopeKey) setAnswered(scopeKey);
+  // What the search asked for, and what merely came back: a hit is close when it mentions every word of the query.
+  const close = answering(hits, searchRelevance(query).close, answered === scopeKey);
   const focusedHit = useRef<string | null>(null);
   // The kind and source are the header field's scope, chosen before or after the results. The filters come from what
   // was found, so no choice made here can come up empty: a kind is offered once it has a hit, and inside a kind, a
@@ -240,7 +246,6 @@ export function SearchPanel(props: Props) {
   const isFound = (hit: SearchHit) =>
     close(hit) && (kind !== "audio" || canReturn(hit.source, kind));
   const found = hits.filter(isFound);
-  const asking = sourceOrder.filter((source) => inScope(source) && pending(source));
   const scoped = within(filter, kind);
   const relevant = scoped.filter(close);
   const loose = scoped.filter((hit) => !close(hit));

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
+import { answering, foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
 import { completeScope } from "../src/client/search-palette";
 import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
 import { scopedHits, topRank } from "../src/client/sections/find/search-hits";
@@ -63,6 +63,17 @@ test("a word of a script without spaces is found inside a name", () => {
   expect(searchRelevance("掘").close({ title: "Diggin掘 w/ Kun", meta: "HKCR" })).toBe(true);
   expect(searchRelevance("丛林").strength("北京丛林探险队 P.J.E.T.")).toBe(2);
   expect(searchRelevance("掘").close({ title: "Museifu Dystopia", meta: "HKCR" })).toBe(false);
+});
+
+test("what the sources found shows when no hit has every word, once all of them have answered", () => {
+  const { close } = searchRelevance("techno mix playlist");
+  const mix = { title: "Techno Mix 2026" };
+  const playlist = { title: "Techno mix, the playlist" };
+  const shown = (hits: { title: string }[], answered: boolean) =>
+    hits.filter(answering(hits, close, answered));
+  expect(shown([mix], true)).toEqual([mix]);
+  expect(shown([mix], false)).toEqual([]);
+  expect(shown([mix, playlist], true)).toEqual([playlist]);
 });
 
 test("title strength: the query itself, then every word, then some word", () => {
