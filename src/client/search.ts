@@ -202,6 +202,13 @@ export function typedRow(text: string, connected: boolean) {
   return linkTarget(pasted)?.shape === "page" ? "link:open" : "link:play";
 }
 
+/**
+ * Whether a hit counts as an answer to the query, among all that came back: it mentions its every word (`close`), or no
+ * hit does and every source has `answered`, so that what they did find shows rather than nothing.
+ */
+export const answering = <Hit>(hits: Hit[], close: (hit: Hit) => boolean, answered: boolean) =>
+  answered && !hits.some(close) ? () => true : close;
+
 // Chinese, Japanese and Thai put no spaces between words.
 const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 /**

@@ -97,7 +97,7 @@ export function MediaTile({
   const level = useLevel(source);
   const light = useItemLight(coverAt(thumbnail, images, 16));
   const mark = useArtwork(logo ? thumbnail : undefined);
-  const [artRef, ratio] = useArtRatio(natural ? thumbnail : undefined, shapeRatio[own]);
+  const [artRef, ratio] = useArtRatio(natural ? thumbnail : undefined, shapeRatio[own], images);
   const body = (
     <>
       <span

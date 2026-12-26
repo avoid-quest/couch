@@ -1237,14 +1237,14 @@ export function PlayerPage({
                       )}
                     </Popover>
                   )}
-                  {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork. The TV is
-                    already fullscreen; only its picture keeps an empty slot so the tools stay in place. */}
-                  {!tvPresentation ? (
+                  {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork; an iPhone's
+                    pages can't have it. The TV is already fullscreen; only its picture keeps an empty slot so the tools
+                    stay in place. */}
+                  {canFullscreen ? (
                     <Button
                       data-player-last
                       variant="ghost"
                       size="icon-lg"
-                      disabled={!canFullscreen}
                       aria-label={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                       title={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                       onClick={() => void fullscreen.toggle()}
@@ -1256,6 +1256,7 @@ export function PlayerPage({
                       )}
                     </Button>
                   ) : (
+                    tvPresentation &&
                     !artworkStage && (
                       <span
                         data-player-last

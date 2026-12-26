@@ -198,13 +198,15 @@ const href = (src: string | undefined) => {
 };
 /**
  * The picture's own proportions (width over height), read from the image inside the element once it has loaded, so
- * the Stage and the player size it whole at its true shape; `fallback` (its kind's shape) until then, or when the
- * picture tells none (a vector logo without a size).
+ * the Stage and the player size it whole at its true shape. Until then they are what its source says of its `images`, else
+ * `fallback` (its kind's shape), which also stands when the picture tells none (a vector logo without a size).
  */
-export function useArtRatio(src: string | undefined, fallback: number) {
+export function useArtRatio(src: string | undefined, fallback: number, images?: CoverSizes) {
   const [measured, setMeasured] = useState<{ src: string; ratio: number }>();
   const url = href(src);
-  const natural = measured?.src === url ? measured.ratio : (shown.get(url) ?? fallback);
+  const { width, height } = coverSizes(src, images)?.find((image) => image.height) ?? {};
+  const told = width && height ? width / height : fallback;
+  const natural = measured?.src === url ? measured.ratio : (shown.get(url) ?? told);
   // YouTube's 4:3 thumbnails (hqdefault) are its 16:9 frame between black bars: they show at 16:9, their bars cropped.
   const ratio = Math.abs(natural - 4 / 3) < 0.01 && letterboxed.test(url) ? 16 / 9 : natural;
   const ref = useCallback(

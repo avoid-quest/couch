@@ -65,11 +65,27 @@ export function PageShelf({
       primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
+  // Its titles decide how tall it stands, and they arrive after the rows below are drawn: until then it is as tall as it
+  // last was on this device, so those rows stay where they are.
+  const heightKey = `couch.section-height:${url}`;
+  const filled = hits.length > 0;
+  useEffect(() => {
+    if (!filled) return;
+    const observer = new ResizeObserver(([entry]) =>
+      localStorage.setItem(heightKey, String(entry!.borderBoxSize[0]!.blockSize)),
+    );
+    observer.observe(root.current!);
+    return () => observer.disconnect();
+  }, [filled, heightKey]);
   return (
     // Placeholders below the view hold still: their pulse is styled anew in every frame the page draws, such as a scroll's.
     <div
       ref={root}
-      className={cn("grid min-w-0 gap-2", !near && "**:data-[slot=skeleton]:animate-none")}
+      className={cn(
+        "grid min-w-0 content-start gap-2",
+        !near && "**:data-[slot=skeleton]:animate-none",
+      )}
+      style={loading ? { minHeight: Number(localStorage.getItem(heightKey)) } : undefined}
     >
       {near && (
         <SearchOnlineResults

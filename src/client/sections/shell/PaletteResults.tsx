@@ -383,7 +383,7 @@ export function PaletteFoot({
   return (
     <div
       className={cn(
-        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-popover px-2.5 pt-2 pb-3 text-caption text-muted-foreground touch:bg-background tv:bg-background tv:text-sm",
+        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-popover px-2.5 pt-2 pb-3 text-caption text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
         // Only a screen with a pointer shows the keys; elsewhere the foot is there only while it has a status.
         status.length ? "flex" : "hidden pointer-fine:flex touch:hidden tv:hidden",
       )}
