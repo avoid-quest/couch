@@ -519,7 +519,8 @@ export function PlaybackMenu({
       collisionPadding={16}
       aria-label={view ? viewTitles[view] : "Playback"}
       flush
-      className="max-h-[calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem)] overflow-hidden"
+      // A phone on its side has no room for it below the title, so there it may cover the title.
+      className="max-h-[calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem)] overflow-hidden [@media(max-height:500px)]:max-h-[calc(var(--available-height)/var(--interface-scale))]"
       // Back in a submenu returns to the menu, as on YouTube and a TV's own menus; Back on the menu closes it.
       onKeyDown={(event) => {
         if (event.key === "Escape" && view) {
