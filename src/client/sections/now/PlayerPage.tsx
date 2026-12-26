@@ -280,6 +280,8 @@ export function PlayerPage({
   useEffect(() => {
     if (queueOpen) return;
     const frame = requestAnimationFrame(() => {
+      // An open panel keeps the keys, also while its own control is busy: one more OK would press Stop beneath it.
+      if (document.querySelector(openLayer)) return;
       if (
         document.activeElement instanceof HTMLElement &&
         root.current?.contains(document.activeElement) &&
