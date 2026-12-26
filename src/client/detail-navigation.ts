@@ -270,7 +270,10 @@ export function DetailFocusRestoration() {
       window.removeEventListener("focusin", chosen, true);
     };
     const timer = home ? undefined : setTimeout(stop, 15_000);
-    const unsubscribe = router.subscribe("onBeforeNavigate", stop);
+    // The router's first load says so too, of the page that is already here.
+    const unsubscribe = router.subscribe("onBeforeNavigate", ({ toLocation }) => {
+      if (toLocation.state.__TSR_key !== location.state.__TSR_key) stop();
+    });
     observer.observe(document.body, {
       childList: true,
       subtree: true,
