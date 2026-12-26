@@ -5269,16 +5269,15 @@ export async function createHub(options: HubOptions) {
             if (!failures.has(socket)) failures.set(socket, new Set());
             failures.get(socket)!.add(failure);
           }
-          // A screen that plays its item's picture has joined.
+          // A screen that plays its item's picture has joined; one that can't says why.
           const screen = playback?.screens.get(socket);
-          if (
-            screen &&
-            !screen.started &&
-            screen.playbackId === player.playbackId &&
-            player.status === "playing"
-          ) {
-            screen.started = true;
-            broadcast();
+          if (screen?.playbackId === player.playbackId) {
+            const started = screen.started || player.status === "playing";
+            const error = player.status === "error" ? (player.error ?? undefined) : undefined;
+            if (started !== screen.started || error !== screen.error) {
+              Object.assign(screen, { started, error });
+              broadcast();
+            }
           }
           // Only a report with a picture is a screen's: one still loading, or just reconnected, has no tracks yet.
           if (playback?.synced) {
