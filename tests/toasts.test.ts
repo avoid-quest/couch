@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { toast, type ToastT } from "sonner";
-import { dismiss, queued, waitingForTap } from "../src/client/toasts";
+import { dismiss, isInToast, queued, waitingForTap } from "../src/client/toasts";
 
 // sonner defers a dismissal's notice to a frame; there is no Toaster here to hear it.
 globalThis.requestAnimationFrame ??= (callback) => setTimeout(callback, 0) as unknown as number;
@@ -37,4 +37,21 @@ test("once a kind's toast is leaving, its repeat takes a new id, so that exit ca
       .filter((each) => each.id === third || each.id === again)
       .map((each) => each.title),
   ).toEqual(["Queued Film", "Sound is waiting for a tap"]);
+});
+
+test("a press on a toast's button, or on its words, is told from one beside it", () => {
+  const real = globalThis.Element;
+  class Element {
+    constructor(private parents: string[]) {}
+    closest = (selector: string) => (this.parents.includes(selector) ? this : null);
+  }
+  globalThis.Element = Element as unknown as typeof real;
+  try {
+    expect(isInToast(new Element(["[data-sonner-toaster]"]) as unknown as EventTarget)).toBe(true);
+    expect(isInToast(new Element([]) as unknown as EventTarget)).toBe(false);
+    // The focus goes nowhere.
+    expect(isInToast(null)).toBe(false);
+  } finally {
+    globalThis.Element = real;
+  }
 });

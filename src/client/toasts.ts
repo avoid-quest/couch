@@ -62,6 +62,10 @@ export function dismiss(kind: Kind) {
   }
 }
 
+/** Whether this is a toast, or in one. */
+export const isInToast = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest("[data-sonner-toaster]");
+
 /** Feedback and actions for the previous item or controlled device no longer apply. */
 export function dismissPlaybackFeedback(controlling?: string) {
   dismiss("queued");

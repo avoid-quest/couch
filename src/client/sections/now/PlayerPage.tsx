@@ -73,6 +73,7 @@ import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
 import { openLayer } from "@/navigation";
+import { isInToast } from "@/toasts";
 import { ButtonLink } from "@/components/ButtonLink";
 
 const feedback =
@@ -309,7 +310,7 @@ export function PlayerPage({
       opened ||
       (!tvPresentation &&
         root.current?.querySelector(":focus-visible:not([data-player-surface])")) ||
-      document.activeElement?.closest("[data-sonner-toaster]")
+      isInToast(document.activeElement)
     )
       return;
     // Hidden bands are inert; their focus goes to the picture rather than to the page.
@@ -366,8 +367,7 @@ export function PlayerPage({
           return;
         if (document.querySelector(openLayer)) return;
         // Back on a toast's action only leaves it (navigation.ts).
-        if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
-          return;
+        if (isInToast(event.target)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (panel) setPanelState(null);
@@ -814,7 +814,11 @@ export function PlayerPage({
       aria-label="Player"
       onPointerMove={wake}
       onFocus={wake}
-      onBlur={wake}
+      // A press on a toast takes the focus from the picture. The controls would push the toast away from under the finger,
+      // and "Tap to hear" would hear nothing.
+      onBlur={(event) => {
+        if (!isInToast(event.relatedTarget)) wake();
+      }}
     >
       {/* Video keeps black letterbox bars in every view. Artwork stands in its room. */}
       {current && artworkStage && <div aria-hidden="true" className="room" />}
