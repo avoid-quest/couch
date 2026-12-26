@@ -121,7 +121,11 @@ export async function createPublicMediaProxy(
         });
       if (!source) return;
       response.writeHead(source.statusCode, forwarded(source.headers));
+      let missing = Number(source.headers["content-length"]);
+      source.body.on("data", (bytes: Buffer) => (missing -= bytes.length));
       source.body.once("error", () => {
+        // A connection reset just after the last byte: the retry asks for the rest of nothing and is refused.
+        if (missing === 0) return void response.end();
         if (incoming.method === "GET" && !closed && !signal.aborted && !cancellation.signal.aborted)
           failure.resolve(new Error("The media stream was interrupted and could not be resumed."));
         response.destroy();
