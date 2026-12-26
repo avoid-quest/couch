@@ -83,8 +83,7 @@ export async function selectYouTubeMedia(
       (/^(avc1|h264)/.test(row.codec ?? "") || (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
       (!row.videoOnly || audio || pictureOnly),
   );
-  // Without VP9, HLS comes before a picture and its sound in two files. Keep the original audio
-  // paired with its variant instead of letting the master pick a dub.
+  // Keep the original audio paired with its variant instead of letting the master pick a dub.
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
     const manifest = await fetchHlsMaster(
@@ -167,7 +166,8 @@ export async function selectYouTubeMedia(
     return matches.find((row) => /^vp0?9/.test(row.codec ?? "")) ?? matches[0];
   };
 
-  if (hls && (delivery.live || ((!soundOnly || !audio) && (!options.vp9 || !sizes.length)))) {
+  // YouTube sends HLS as fast as the line goes. A file comes hardly faster than it plays, and is refused at times.
+  if (hls && (delivery.live || !soundOnly || !audio)) {
     if (delivery.live || !sizes.length) return fromHls(hls);
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;

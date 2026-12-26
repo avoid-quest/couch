@@ -125,6 +125,23 @@ picture.m3u8`;
   ).rejects.toThrow("no compatible");
 });
 
+test("HLS comes before files, which YouTube sends hardly faster than they play, but not for sound alone", async () => {
+  const text = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="Original",DEFAULT=YES,URI="original.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=3840x2160,CODECS="vp09.00",AUDIO="sound"
+2160.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,CODECS="vp09.00",AUDIO="sound"
+1080.m3u8`;
+  const fetch = Object.assign(async () => new Response(text), { preconnect: () => {} });
+  const both = await selectYouTubeMedia(delivery, { ...options, fetch });
+  expect(both.source).toBe(master.url);
+  expect(both.hlsSelection?.video).toBe("https://manifest.googlevideo.com/1080.m3u8");
+  expect(both.videoQualities).toMatchObject({ best: "2160p", "1080p": "1080p" });
+  const output = { sound: true, picture: false };
+  const sound = await selectYouTubeMedia(delivery, { ...options, fetch, output });
+  expect(sound.source).toBe(audio.url);
+});
+
 test("without VP9 and without HLS, an H.264 picture plays with its AAC sound beside it", async () => {
   const aac: StreamFormat = { ...audio, url: `${audio.url}-aac`, codec: "mp4a.40.2" };
   const video = [picture(3840, 2160), picture(1920, 1080, "avc1"), picture(640, 360, "avc1")];
@@ -183,7 +200,7 @@ test("a login requirement is reported without invoking an extractor or sending a
   expect(seenUrls.some((target) => target.includes("googlevideo.com"))).toBe(false);
 });
 
-test("a refused audio stream tries a second compatible audio before HLS and falls back to muxed when all audio fails", async () => {
+test("where HLS fails, a refused audio stream tries a second compatible audio, and muxed when all audio fails", async () => {
   const aac: StreamFormat = {
     url: "https://cdn.googlevideo.com/audio-aac",
     codec: "mp4a.40.2",
@@ -199,7 +216,7 @@ test("a refused audio stream tries a second compatible audio before HLS and fall
     videoOnly: false,
   };
 
-  // 1. Valid picture + refused first audio + valid second audio recovers without re-probing picture or requesting HLS.
+  // 1. Valid picture + refused first audio + valid second audio recovers without re-probing picture or HLS.
   const calls1: string[] = [];
   const recovered = await selectYouTubeMedia(
     {
@@ -222,8 +239,12 @@ test("a refused audio stream tries a second compatible audio before HLS and fall
   );
   expect(recovered.source).toEndWith("/vp9-1920x1080-30");
   expect(recovered.audioSource).toBe(aac.url);
-  expect(calls1).toEqual(["https://cdn.googlevideo.com/vp9-1920x1080-30", audio.url, aac.url]);
-  expect(calls1).not.toContain(master.url);
+  expect(calls1).toEqual([
+    master.url,
+    "https://cdn.googlevideo.com/vp9-1920x1080-30",
+    audio.url,
+    aac.url,
+  ]);
 
   // 2. When every separate audio candidate is refused and there is no HLS master, fall back to muxed video+audio.
   const calls2: string[] = [];
