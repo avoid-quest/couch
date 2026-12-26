@@ -389,7 +389,10 @@ export type PlaybackClock = Pick<PlayerState, "playbackId" | "position" | "durat
   at: number;
   rate: number;
 };
+/** A page asks with it whether Core is still there, and Core answers with the same. */
+export const aliveMessage = JSON.stringify({ type: "alive" });
 export type ServerMessage =
+  | { type: "alive" }
   | { type: "liveIceServers"; iceServers: RTCIceServer[] }
   | LiveSignalMessage
   // upload: Core needs the publisher's encoded capture, for a playback in sync or a receiver it relays to.

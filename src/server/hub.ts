@@ -30,20 +30,21 @@ import { SecureRandom } from "effect/crypto";
 import { hostname as machineName, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { isIP } from "node:net";
-import type {
-  Action,
-  Domain,
-  Follow,
-  Output,
-  PlaybackActor,
-  PlaybackClock,
-  PlaybackCommand,
-  PlaybackSummary,
-  PlayerState,
-  QueueEntry,
-  ReceiverState,
-  ServerMessage,
-  SessionState,
+import {
+  aliveMessage,
+  type Action,
+  type Domain,
+  type Follow,
+  type Output,
+  type PlaybackActor,
+  type PlaybackClock,
+  type PlaybackCommand,
+  type PlaybackSummary,
+  type PlayerState,
+  type QueueEntry,
+  type ReceiverState,
+  type ServerMessage,
+  type SessionState,
 } from "../shared/protocol";
 import type { WatchingProfile } from "../shared/viewing";
 import {
@@ -5179,6 +5180,10 @@ export async function createHub(options: HubOptions) {
         }
         if (++socket.data.count > 60) {
           socket.close(1008, "Too many commands.");
+          return;
+        }
+        if (message === aliveMessage) {
+          send(socket, aliveMessage);
           return;
         }
         if (clientUpdates.has(socket)) {
