@@ -1275,10 +1275,20 @@ export function createSession(
     },
     // No output is online: the Playback pauses where it is and waits (#644 Offline). The wait
     // supersedes a Play its output never confirmed; only a later Play resumes it.
-    wait(message: string) {
-      if (!["loading", "playing", "paused"].includes(state.player.status)) return;
+    // brokeOff: its last word was an error of its own leaving, not of the item, which may not have come to its place yet.
+    wait(message: string, brokeOff = false) {
+      const { status } = state.player;
+      if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
+        return;
       pendingPause = null;
-      state.player = { ...state.player, status: "paused", buffering: false, error: message };
+      const position = state.player.position || (brokeOff && loaded?.startPosition) || 0;
+      state.player = {
+        ...state.player,
+        status: "paused",
+        buffering: false,
+        error: message,
+        position,
+      };
       broadcast();
     },
     // Solo (#644 ticket 9): `switchOver` hands the outputs to another Device, and the current

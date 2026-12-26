@@ -188,6 +188,9 @@ const originDomainUrl = (value: string, port: number, legacy = false) => {
     throw new ControllerError("Enter a DNS hostname for this computer.");
   return url.origin;
 };
+// Safari breaks off what a page loads as soon as someone reloads it, and the page still tells of it: an error this soon
+// before its end is not the item's. On a busy Mac a page took up to 2.6 s to go.
+const LEAVING_MS = 5_000;
 // vp9: the tab's engine is Chromium, which plays YouTube's VP9 (#644 ticket 1); others get H.264.
 // origin and userAgent: what the tab sends when it fetches a source (Pass-through, #644 ticket 7).
 // sendspin: this tab plays its Device's synced sound (#644 ticket 10), or follows its clock for a picture (ticket 11).
@@ -204,6 +207,8 @@ type SocketData = {
   window: number;
   count: number;
   sendspin?: string;
+  /** Since when its player says that it failed. */
+  failedAt?: number;
   speedHold?: { playbackId: string; release: () => void };
   signaling?: {
     window: number;
@@ -2361,7 +2366,11 @@ export async function createHub(options: HubOptions) {
   };
   // A Playback plays on while one of its outputs is online, and pauses and waits when none is,
   // however the last one left: its tab closed, or its Device moved to another Playback (#644 Offline).
-  const offline = (playback: Playback, deviceId = playback.outputs[0]?.deviceId) => {
+  const offline = (
+    playback: Playback,
+    deviceId = playback.outputs[0]?.deviceId,
+    brokeOff = false,
+  ) => {
     if (
       intentOf(playback) === "live" ||
       !deviceId ||
@@ -2373,7 +2382,7 @@ export async function createHub(options: HubOptions) {
     if (playback.synced && playbackId)
       playback.synced.send({ type: "pause", playbackId, paused: true });
     if (playback.groupPreparation) playback.groupPreparation.transport.paused = true;
-    playback.session.wait(`${nameOf(deviceId)} is offline.`);
+    playback.session.wait(`${nameOf(deviceId)} is offline.`, brokeOff);
   };
   const createPlayback = (id: string = SecureRandom.uuidV4Unsafe()) => {
     const saved = store.playback(id);
@@ -5113,6 +5122,11 @@ export async function createHub(options: HubOptions) {
         const receiving = new Set(
           all().filter((playback) => live.receivers(playback.id).includes(socket)),
         );
+        const { failedAt } = socket.data;
+        const brokeOff =
+          failedAt !== undefined && Date.now() - failedAt < LEAVING_MS
+            ? all().find((playback) => playback.renderer === socket)
+            : undefined;
         live.disconnect(socket);
         for (const playback of all())
           if (sourceOf(playback) && (playback.renderer === socket || receiving.has(playback)))
@@ -5124,7 +5138,7 @@ export async function createHub(options: HubOptions) {
           } else if (playback.screens.delete(socket)) show(playback);
         for (const playback of all())
           if (playback.outputs.some((output) => output.deviceId === deviceOf(socket)))
-            offline(playback, deviceOf(socket));
+            offline(playback, deviceOf(socket), playback === brokeOff);
         broadcast();
         if (socket.data.deviceId)
           void options
@@ -5248,6 +5262,8 @@ export async function createHub(options: HubOptions) {
         }
         const player = parsePlayer(message);
         if (player) {
+          socket.data.failedAt =
+            player.status === "error" ? (socket.data.failedAt ?? Date.now()) : undefined;
           // A browser can't tell a relayed source's refusal from a format it can't play.
           const loaded = browserLoads.get(socket);
           if (player.playbackId && relaying.get(socket) === player.playbackId) return;
