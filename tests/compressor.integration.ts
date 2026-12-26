@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { liveFixture, until } from "./live-input.fixture";
 import { openStore } from "../src/server/store";
 import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
+import { effect } from "@avoid.quest/media/opendaw";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,6 +106,38 @@ test(
       assert.equal(resumed.ok, true, resumed.error ?? "");
       assert.equal(restored.state.compressor?.threshold, -24);
       assert.equal(restored.state.compressor?.enabled, true);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "what plays through Core already isn't loaded again for the compressor or FX",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      // A secure page can't read plain HTTP, so Core passes it through.
+      const client = await f.connect(0, "", true);
+      const entry = { id: "song", title: "Song", source: `${f.hub.origin}/api/health` };
+      await client.command({ type: "enqueue", playNow: true, deviceId: client.id, entry });
+      await until(() => client.load()?.source.includes("/api/relay/") === true);
+      const { playbackId, source } = client.load()!;
+      client.report({ status: "playing", playbackId, position: 12.5, duration: 100 });
+      await until(() => client.state.player.status === "playing");
+      const sent = () =>
+        client.messages.flatMap((message) =>
+          message.type === "player" ? [message.command.type] : [],
+        );
+      const before = sent().length;
+      const fx = { enabled: true, effects: [effect("Delay", "delay-1")] };
+      await client.command({ type: "compressor", playbackId, settings: { enabled: true } });
+      await client.command({ type: "compressor", playbackId, settings: { enabled: false } });
+      assert.equal((await client.command({ type: "fx", playbackId, settings: fx })).ok, true);
+      await until(() => sent().length >= before + 3);
+      assert.deepEqual(sent().slice(before), ["compressor", "compressor", "fx"]);
+      assert.equal(client.load()!.source, source);
     } finally {
       await f.close();
     }
