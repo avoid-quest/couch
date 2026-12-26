@@ -151,7 +151,7 @@ mock.module("@sendspin/sendspin-js", () => ({
 mock.module("../src/client/session/live-player", () => ({ LivePlayer: FixtureLivePlayer }));
 mock.module("../src/client/api/client", () => ({ apiFetch: async () => {} }));
 mock.module("../src/client/toasts", () => ({ failed: () => {} }));
-mock.module("../src/client/session/renderer", () => ({ waitForTap: () => {} }));
+mock.module("../src/client/session/tap-to-hear", () => ({ waitForTap: () => {} }));
 // Whether this device last told Core its speaker is behind.
 let soundBehind = false;
 mock.module("../src/client/session/behind", () => ({

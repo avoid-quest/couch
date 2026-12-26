@@ -112,7 +112,7 @@ test("Kit's sources leave Core's runtime through Kit's pinned client, which neve
       (error: unknown) =>
         error instanceof RadioError &&
         isSourceError(error.cause) &&
-        /non-public/i.test(String(error.cause.details)),
+        /non-public/i.test(error.cause.message),
     );
   }
   assert.equal(hits, 0);

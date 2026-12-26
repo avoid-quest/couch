@@ -15,7 +15,7 @@ import {
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { helper, startHelpers } from "../src/server/helpers";
-import { deviceId } from "../src/client/session/device-id";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type {
   Action,
   PlaybackCommand,
@@ -167,12 +167,14 @@ setInterval(() => {}, 1000);
           id = key.peerId;
         return { key, id, token: store.pair(id, name) };
       });
-      if (local)
+      if (local) {
+        await loadDeviceId();
         identities.push({
           key: Identity.generate(),
           id: deviceId(),
           token: store.pair(deviceId(), "Local"),
         });
+      }
     } finally {
       store.close();
     }

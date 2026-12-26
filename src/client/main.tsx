@@ -8,12 +8,20 @@ import { SessionGate, useSessionGate } from "./session/session-context";
 import { registerAppShellWorker } from "./register-sw";
 import { router } from "./router";
 import { listenForKeyPresses } from "./key-presses";
+import { loadDeviceId } from "./session/device-id";
+import { couchApp } from "./session/native-context";
+import { catchEarlyTaps, loadPlayer } from "./session/parts";
+import { isTvPresentation } from "./session/presentation";
+import { StartFailed } from "./StartFailed";
 import "./index.css";
 
 document.documentElement.classList.add("dark");
 registerAppShellWorker();
 // Before anything renders, so it hears each key ahead of the app's own listeners.
 listenForKeyPresses();
+catchEarlyTaps();
+// These are there to play; elsewhere the session knows whether this Device may (session.ts).
+if (couchApp || isTvPresentation()) void loadPlayer().catch(() => {});
 
 function SessionRouter() {
   const { queryClient, identity, localHost, connected } = useSessionGate();
@@ -27,16 +35,24 @@ function SessionRouter() {
   );
 }
 
+const hasId = await loadDeviceId().then(
+  () => true,
+  () => false,
+);
 createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
-    <NativeModeGate>
-      <SessionGate
-        upNext={(targetDeviceId) =>
-          void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
-        }
-      >
-        <SessionRouter />
-      </SessionGate>
-    </NativeModeGate>
+    {hasId ? (
+      <NativeModeGate>
+        <SessionGate
+          upNext={(targetDeviceId) =>
+            void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
+          }
+        >
+          <SessionRouter />
+        </SessionGate>
+      </NativeModeGate>
+    ) : (
+      <StartFailed />
+    )}
   </StrictMode>,
 );

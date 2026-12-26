@@ -6,6 +6,7 @@ import {
 } from "@avoid.quest/media/video";
 import type { Action, MediaTrack, PlaybackClock, PlayerState } from "../../shared/protocol";
 import { coreNow } from "../core-clock";
+import type { LocalMedia } from "./buffered";
 
 /** What Couch knows about the Playback this window controls, as the player's controls read it. */
 export type CouchMediaSource = {
@@ -29,7 +30,7 @@ export type CouchMediaSource = {
   /** Where this device's own element has loaded to (buffered.ts). */
   loaded: number | null;
   /** This device's own element, when it plays this Playback: its time beats the anchor's. */
-  local: HTMLMediaElement | null;
+  local: LocalMedia | null;
 };
 
 type Run = (action: Action) => Promise<boolean>;

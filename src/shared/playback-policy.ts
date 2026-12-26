@@ -56,7 +56,7 @@ export function playbackControls({
     seek: programme && !!seekable,
     speed: programme && !capture,
     audioDelay: programme && audioDelay !== undefined && !scheduled && !mpv && !capture,
-    subtitleDelay: programme && !mpv && (!capture || !!scheduled),
+    subtitleDelay: programme && !mpv && !capture,
     leave: receiving,
   };
 }

@@ -17,9 +17,32 @@ test("full storage keeps the SDK identity stable", () =>
   globalThis.window = new EventTarget();
   globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: () => { throw new Error("QuotaExceededError"); } };
   const identity = await import("./src/client/session/device-id.ts");
+  await identity.loadDeviceId();
   assert.match(identity.deviceId(), /^[A-Za-z0-9_-]{43}$/);
   const { loadSendspinClientIdentity } = await import("@sendspin/sendspin-js");
   assert.equal(identity.deviceId(), loadSendspinClientIdentity(identity.storage).clientId);
+`));
+
+test("a device keeps its id, and works it out again only for another key", () =>
+  check(`
+  import assert from "node:assert/strict";
+  import { mock } from "bun:test";
+  const values = new Map();
+  globalThis.window = new EventTarget();
+  globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const { loadSendspinClientIdentity } = await import("@sendspin/sendspin-js");
+  let worked = 0;
+  mock.module("./src/client/session/client-identity.ts", () => ({ loadSendspinClientIdentity: storage => { worked++; return loadSendspinClientIdentity(storage); } }));
+  const visit = async (name) => { const identity = await import("./src/client/session/device-id.ts?" + name); await identity.loadDeviceId(); return identity.deviceId(); };
+  const first = await visit("first");
+  assert.equal(first, loadSendspinClientIdentity(localStorage).clientId);
+  assert.equal(await visit("second"), first);
+  assert.equal(worked, 1);
+  values.delete("sendspin-identity-sk");
+  const other = await visit("after the key was cleared");
+  assert.notEqual(other, first);
+  assert.equal(other, loadSendspinClientIdentity(localStorage).clientId);
+  assert.equal(worked, 2);
 `));
 
 test("the Couch app shares one choice from Main with every Couch it joins", () =>

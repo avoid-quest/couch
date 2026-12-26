@@ -91,8 +91,17 @@ Every Device renders the same way (`src/client/session/renderer.ts`). Core sends
 `{ type: "player", command }` over the Device's WebSocket and listens only to the
 tab it chose (the newest one). The Device fetches the source itself:
 
-- URLs play in `<video>`; YouTube's separate audio plays in an `<audio>` that
-  follows it. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
+- Kit's `createPlayer` plays it. Core's `load` is the one channel of its mix, each
+  later command changes that channel, and the reports are what the player says of
+  it. The player tries nothing again by itself: Core decides that.
+- The player, synced sound and live sharing load apart from the first page
+  (`src/client/session/parts.ts`): at once in the app and on a TV, ahead of the
+  first Play on a Device that controls itself or shares its screen or speakers, and
+  otherwise when Core sends something to play. A phone that is only a remote never
+  loads them. Until the player is there, the page tells Core that an item loads, or
+  why it can't (`player-connection.ts`).
+- YouTube's separate audio is the clock its picture follows, so the audio delay
+  moves the picture. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
   cross-origin HLS prefers native, because provider segments may not allow CORS.
   Raw MPEG-TS uses mpegts.js; in a group with a screen, Core repackages it once
   into HLS with FFmpeg, copying its packets (`ts-repack.ts`), and every screen
@@ -108,7 +117,8 @@ tab it chose (the newest one). The Device fetches the source itself:
   choice.
 - In the app, Main caps googlevideo's open-ended `Range` requests at 10 MB,
   because YouTube sends those at about playback speed.
-- A browser that needs a gesture plays muted and shows "Tap to hear".
+- A browser that needs a gesture plays muted and shows "Tap to hear"; any tap
+  will do. A Device that has only the sound waits for it.
 - A station or a live stream pauses like anything else and resumes at its live
   edge: the Device loads it again (mpv loads the channel again), and synced
   sound's FFmpeg starts again near the live edge, as it does when it first
@@ -142,9 +152,8 @@ except on Android and iOS, where it keeps the official player ([Live audio](live
   volume and delay.
 - Pause, seek and speed restart FFmpeg where the Playback is.
 - Screens showing a synced picture fetch the video themselves, play it muted and
-  follow Sendspin's clock with kit's `followClock`
-  (`src/client/session/picture-clock.ts`): small drift by playback rate, a large
-  one by one seek into buffered picture. A picture with no data where the sound is
+  follow Sendspin's clock with the player's `follow`: small drift by playback
+  rate, a large one by one seek into buffered picture. A picture with no data where the sound is
   waits a little ahead for the clock instead of chasing it.
 - For an endless URL stream (Twitch or YouTube live, Live TV; Live audio captures
   are separate, see [Live audio](live-audio.md)) the position is the source's own

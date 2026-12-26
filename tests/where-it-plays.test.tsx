@@ -15,14 +15,11 @@ mock.module("../src/client/components/ui/sheet", () => ({
     return real.Sheet(props);
   },
 }));
-// The player builds media elements on import; this panel only asks it whether it can compress here.
-mock.module("../src/client/session/renderer", () => ({
-  cantCompressHere: () => false,
-  cantRunFxHere: () => false,
-}));
 const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
+const { loadDeviceId } = await import("../src/client/session/device-id");
+await loadDeviceId();
 
 const devices = [
   { id: "mac", name: "Mac", online: true, volume: 50, muted: false },
@@ -38,6 +35,7 @@ const devices = [
 const waiting = (choosing: number, sharing = devices) =>
   ({
     playback: "p",
+    player: { playbackId: null },
     outputs: [],
     queue: [{ id: "e", title: "Mac · Screen", source: "live:s", liveSourceId: "s" }],
     currentEntryId: "e",

@@ -12,7 +12,7 @@ import {
   emptyPlaybackClock,
   type PlaybackClock,
 } from "../src/client/session/playback-clock";
-import { deviceId } from "../src/client/session/device-id";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { isTvPresentation } from "../src/client/session/presentation";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
 import type { Action } from "../src/shared/protocol";
@@ -86,6 +86,7 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
   });
+  await loadDeviceId();
   const id = deviceId();
   const actions: Action[] = [];
   window.fetch = async (input, init) => {

@@ -7,7 +7,8 @@ import {
   type SendspinPlayerConfig,
 } from "@sendspin/sendspin-js";
 import { apiFetch } from "../api/client";
-import { waitForTap } from "./renderer";
+import { setSoundClock } from "./sound-clock";
+import { waitForTap } from "./tap-to-hear";
 import type { Credentials } from "./session";
 import { storage } from "./device-id";
 import { failed } from "../toasts";
@@ -360,11 +361,10 @@ export function listen(
     .catch(() => {});
 }
 
-// Where the sound of Playback `id` is now, on this Device's synced clock: what a picture follows.
-export function soundClock(id: string) {
+setSoundClock((id) => {
   const progress =
     connected?.isConnected && connected.timeSyncInfo.synced && group === id
       ? connected.trackProgress
       : null;
   return progress ? { position: progress.positionMs / 1000, speed: progress.playbackSpeed } : null;
-}
+});
