@@ -430,14 +430,17 @@ const showLoaded = () =>
       : null,
   );
 
+const fxProblems: Record<string, string> = {
+  unsupported: "This browser can't run FX here, so this item plays without it.",
+  // The compressor rests, too.
+  "too-slow": "This device is too slow for these effects, so this item plays without them.",
+};
 let fxProblem: string | undefined;
 const tellFxProblem = () => {
   const problem = now()?.effectsProblem;
   if (problem && problem !== fxProblem)
     failed(
-      problem === "unsupported"
-        ? "This browser can't run FX here, so this item plays without it."
-        : "FX couldn't run in this browser, so this item plays without it.",
+      fxProblems[problem] ?? "FX couldn't run in this browser, so this item plays without it.",
     );
   fxProblem = problem;
 };
