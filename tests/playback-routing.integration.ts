@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 import { helper, startHelpers } from "../src/server/helpers";
+import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
 import { youtubeFixture } from "./youtube.fixture";
@@ -86,6 +87,45 @@ test("a broadcast saved while live seeks on two speakers after it becomes a reco
     assert.ok(join.ok, join.error);
     await until(() => f.heard(2) > 0 && receiver.state.player.status === "playing");
     assert.equal(receiver.state.controls?.seek, true);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a video whose phone left while Core resolved it says so, and plays once the phone is back", async (t) => {
+  const f = await webFixture(t);
+  try {
+    const { fetch } = catalogueTransport,
+      asked = Promise.withResolvers<void>(),
+      answer = Promise.withResolvers<void>();
+    t.mock.method(catalogueTransport, "fetch", async (...request: Parameters<typeof fetch>) => {
+      asked.resolve();
+      await answer.promise;
+      return fetch(...request);
+    });
+    const phone = await f.connect(2, "&video=1&audio=1&vp9=1");
+    void phone.command({
+      type: "enqueueWeb",
+      entryId: "video",
+      url: "https://www.youtube.com/watch?v=abcdefghijk",
+      title: "Video",
+      playNow: true,
+    });
+    await asked.promise;
+    phone.socket.close();
+    await until(
+      () => !f.receiver.state.devices.some(({ id, online }) => id === phone.id && online),
+    );
+    answer.resolve();
+    await until(() => f.receiver.state.playbacks!.some(({ status }) => status === "unavailable"));
+    const back = await f.connect(2, "&video=1&audio=1&vp9=1");
+    assert.equal(back.state.player.error, "Other is offline.");
+    // A page says at once that nothing plays in it.
+    back.report({ playbackId: null, status: "idle", error: null });
+    await until(() => back.state.player.error === null);
+    const play = await back.command({ type: "play", entryId: "video" });
+    assert.ok(play.ok, play.error);
+    await until(() => !!back.load());
   } finally {
     await f.close();
   }

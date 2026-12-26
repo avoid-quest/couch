@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { defaultStringifySearch, useLocation, useRouter, useSearch } from "@tanstack/react-router";
+import {
+  defaultStringifySearch,
+  useLocation,
+  useRouter,
+  useSearch,
+  type ParsedLocation,
+} from "@tanstack/react-router";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { QueueEntry } from "../shared/protocol";
 import { isTvPresentation } from "./session/presentation";
@@ -14,6 +20,8 @@ declare module "@tanstack/react-router" {
     detailFocus?: FocusTarget;
     pageOpener?: PageOpener;
     playerInfo?: boolean;
+    // The entry's key before it kept its opener, which gives it another; the router knows its scroll by it.
+    scrollKey?: string;
   }
 }
 
@@ -109,6 +117,10 @@ function opener(selector?: string): FocusTarget | undefined {
   return { selector, index: [...document.querySelectorAll(selector)].indexOf(active) };
 }
 
+/** Under which key the router keeps a page's scroll, so Back finds it where it was. */
+export const scrollKey = ({ href, state }: Pick<ParsedLocation, "href" | "state">) =>
+  state.scrollKey ?? state.__TSR_key ?? href;
+
 export function restoreDetailFocus(target?: FocusTarget) {
   const element = target && document.querySelectorAll<HTMLElement>(target.selector)[target.index];
   if (!element || element.matches(":disabled") || element.closest("[inert]")) return false;
@@ -124,7 +136,11 @@ export function useDetailNavigation() {
       const location = router.state.location;
       const focus = opener(focusSelector);
       if (focus) {
-        router.history.replace(location.href, { ...location.state, detailFocus: focus });
+        router.history.replace(location.href, {
+          ...location.state,
+          detailFocus: focus,
+          scrollKey: scrollKey(location),
+        });
         router.history.flush();
       }
       // An item or collection page keeps the section it was opened from: its tab, breadcrumb and Back's fallback.
@@ -254,7 +270,10 @@ export function DetailFocusRestoration() {
       window.removeEventListener("focusin", chosen, true);
     };
     const timer = home ? undefined : setTimeout(stop, 15_000);
-    const unsubscribe = router.subscribe("onBeforeNavigate", stop);
+    // The router's first load says so too, of the page that is already here.
+    const unsubscribe = router.subscribe("onBeforeNavigate", ({ toLocation }) => {
+      if (toLocation.state.__TSR_key !== location.state.__TSR_key) stop();
+    });
     observer.observe(document.body, {
       childList: true,
       subtree: true,

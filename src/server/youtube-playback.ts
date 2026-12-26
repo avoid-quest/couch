@@ -81,10 +81,9 @@ export async function selectYouTubeMedia(
     (row) =>
       row.protocol === "progressive" &&
       (/^(avc1|h264)/.test(row.codec ?? "") || (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
-      (!row.videoOnly || (options.vp9 && (audio || pictureOnly))),
+      (!row.videoOnly || audio || pictureOnly),
   );
-  // WebKit needs HLS for separate picture and sound. Keep the original audio
-  // paired with its variant instead of letting the master pick a dub.
+  // Keep the original audio paired with its variant instead of letting the master pick a dub.
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
     const manifest = await fetchHlsMaster(
@@ -108,13 +107,22 @@ export async function selectYouTubeMedia(
         v.resolution &&
         (!v.codecs || /avc1|h264/.test(v.codecs) || (options.vp9 && /vp0?9/.test(v.codecs))),
     );
-    const sizes = variants.map((v) => ({
+    const isVp9 = (url: string) => /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
+    const all = variants.map((v) => ({
       url: v.url,
       height: Math.min(v.resolution!.height, v.resolution!.width),
       width: Math.max(v.resolution!.height, v.resolution!.width),
       fps: v.frameRate ?? 0,
       bandwidth: v.bandwidth,
     }));
+    // VP9 comes before H.264 of its size, as among files: Chromium fails on some of YouTube's H.264 after a seek.
+    const sizes = all.filter(
+      (size) =>
+        isVp9(size.url) ||
+        !all.some(
+          (other) => isVp9(other.url) && other.height === size.height && other.fps === size.fps,
+        ),
+    );
     if (!sizes.length) throw new ExtractionError("YouTube offers no compatible HLS format.");
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
@@ -167,7 +175,8 @@ export async function selectYouTubeMedia(
     return matches.find((row) => /^vp0?9/.test(row.codec ?? "")) ?? matches[0];
   };
 
-  if (hls && (delivery.live || ((!soundOnly || !audio) && (!options.vp9 || !sizes.length)))) {
+  // YouTube sends HLS as fast as the line goes. A file comes hardly faster than it plays, and is refused at times.
+  if (hls && (delivery.live || !soundOnly || !audio)) {
     if (delivery.live || !sizes.length) return fromHls(hls);
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;

@@ -83,15 +83,11 @@ export function createContinuationResolver(loadList = loadProviderList) {
       );
     };
     const matches = page.items.flatMap((item, index) => (sameItem(item.url) ? [index] : []));
-    const index = collection.index ?? (matches.length === 1 ? matches[0] : undefined);
-    if (
-      index === undefined ||
-      !Number.isSafeInteger(index) ||
-      index < 0 ||
-      !page.items[index] ||
-      !sameItem(page.items[index]!.url)
-    )
-      return null;
+    // A video that is gone, or a list that changed, moves an item: where there is only one of it, it's still that one.
+    const index =
+      matches.find((match) => match === collection.index) ??
+      (matches.length === 1 ? matches[0] : undefined);
+    if (index === undefined) return null;
     const title = page.title ?? collection.title;
     return {
       title,

@@ -40,7 +40,7 @@ import {
   type SearchScope,
 } from "@/search-palette";
 import { ScopeChips } from "@/sections/find/ScopeChips";
-import { isTvPresentation } from "@/session/presentation";
+import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -152,13 +152,24 @@ export function HeaderSearch({ className }: { className?: string }) {
     setRecents(installationId ? readSearchRecents(installationId) : []);
   }, [installationId]);
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
-    if (!query && !results) return;
+    if (!query && !results) {
+      // OK on the TV's magnifier, which stands before the field.
+      if (action === "submit") {
+        input.current?.focus();
+        show();
+      }
+      return;
+    }
     const href = query
       ? searchLocation({ query, ...(isLink(query) ? { source: "All" } : scope) })
       : "/";
     if (query && !isLink(query) && installationId)
       setRecents(rememberSearch(installationId, query));
-    if (action !== "clear") setOpen(false);
+    if (action !== "clear") {
+      setOpen(false);
+      // The on-screen keyboard would cover the results.
+      if (isTouch()) input.current?.blur();
+    }
     // Submission goes on to the results; clearing keeps focus here (on the TV too).
     if (href !== pathname + searchStr)
       void router.navigate({

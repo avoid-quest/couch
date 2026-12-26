@@ -3,7 +3,9 @@ import { execFile, execFileSync } from "node:child_process";
 import { createServer, request } from "node:http";
 import { connect, createServer as createTcpServer, type Server, type Socket } from "node:net";
 import { test } from "node:test";
+import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { RetryAgent } from "undici";
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
 
@@ -202,6 +204,33 @@ test("an interrupted POST upload is never replayed", async () => {
     assert.deepEqual(f.failures, []);
   } finally {
     await f.close();
+  }
+});
+
+test("a read that fails after its last byte is whole, and one that fails before it ends the playback", async (t) => {
+  // undici counts every byte but misses the end when the reader pauses right there, then asks for "bytes=8-7".
+  let length = 8;
+  t.mock.method(RetryAgent.prototype, "request", async () => ({
+    statusCode: 200,
+    headers: { "content-length": String(length) },
+    body: Readable.from(
+      (async function* () {
+        yield Buffer.from("segments");
+        throw new Error("Request failed with status 416");
+      })(),
+    ),
+  }));
+  const proxy = await createPublicMediaProxy(new AbortController().signal, undefined, async () => [
+    { address: "127.0.0.1", family: 4 },
+  ]);
+  try {
+    assert.equal((await get(proxy.url, "http://public.test/whole.ts")).body, "segments");
+    assert.equal(await Promise.race([proxy.failure, delay(50, "plays on")]), "plays on");
+    length = 9;
+    void get(proxy.url, "http://public.test/cut.ts").catch(() => {});
+    assert.match((await proxy.failure).message, /interrupted/);
+  } finally {
+    await proxy.close();
   }
 });
 

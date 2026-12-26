@@ -106,3 +106,21 @@ test(
     );
   },
 );
+
+test(
+  "a screen that can't show its picture says why while the sound plays on, until it plays",
+  { timeout: 20_000 },
+  async (t) => {
+    const f = await fixture(t);
+    const output = () => f.receiver.state.outputs?.find(({ deviceId }) => deviceId === f.screen.id);
+    await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: true });
+    await until(() => loads(f.screen.messages) === 1);
+    f.screen.report({ status: "error", error: "This media couldn't play here." });
+    await until(() => output()?.state === "cant-play");
+    assert.equal(output()!.error, "This media couldn't play here.");
+    assert.equal(f.receiver.state.player.status, "playing");
+    f.screen.report({ status: "playing", error: null });
+    await until(() => output()?.state === "playing");
+    assert.equal(output()!.error, undefined);
+  },
+);

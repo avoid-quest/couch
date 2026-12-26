@@ -21,7 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronRight, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
-import { Button, Popover, PopoverTrigger, Spinner } from "@avoid.quest/ui";
+import { Button, Popover, PopoverTrigger, Spinner, useCloseOnBack } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { mediaSubtitle } from "@/components/MediaContext";
 import {
@@ -73,6 +73,7 @@ import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
 import { openLayer } from "@/navigation";
+import { isInToast } from "@/toasts";
 import { ButtonLink } from "@/components/ButtonLink";
 
 const feedback =
@@ -208,7 +209,8 @@ export function PlayerPage({
   );
   const artworkStage = audioOnly || !picture;
   const canFullscreen = !tvPresentation && fullscreen.supported;
-  const queueBeside = useSyncExternalStore(subscribeWide, isWide) && artworkStage;
+  const wide = useSyncExternalStore(subscribeWide, isWide);
+  const queueBeside = wide && artworkStage;
   // Now playing is calm: artwork, title and where it comes from. Info shows the rest in place (a show's genres and host,
   // its broadcast, synopsis and the next show; an item's trail and end). It belongs to what this Playback shows, so
   // another entry or Playback starts calm, while a new programme on the same station keeps it open.
@@ -218,6 +220,12 @@ export function PlayerPage({
   // Over a picture only the TV has Info, its remote's Info key and the top line's button.
   const info = (artworkStage || tvPresentation) && !!infoKey && infoFor === infoKey;
   const infoOverPicture = info && !artworkStage;
+  // On a phone each covers the player, so Back closes it first. A remote's Up next opens the player on the list, and Back
+  // returns to that remote.
+  const [cameForQueue, setCameForQueue] = useState(queueOpen);
+  if (cameForQueue && !queueOpen) setCameForQueue(false);
+  useCloseOnBack(queueOpen && !wide && !cameForQueue, closeQueue);
+  useCloseOnBack(info && !wide, () => setInfoFor(null));
   useEffect(() => {
     setInfoFor(null);
   }, [infoKey]);
@@ -273,6 +281,8 @@ export function PlayerPage({
   useEffect(() => {
     if (queueOpen) return;
     const frame = requestAnimationFrame(() => {
+      // An open panel keeps the keys, also while its own control is busy: one more OK would press Stop beneath it.
+      if (document.querySelector(openLayer)) return;
       if (
         document.activeElement instanceof HTMLElement &&
         root.current?.contains(document.activeElement) &&
@@ -300,7 +310,7 @@ export function PlayerPage({
       opened ||
       (!tvPresentation &&
         root.current?.querySelector(":focus-visible:not([data-player-surface])")) ||
-      document.activeElement?.closest("[data-sonner-toaster]")
+      isInToast(document.activeElement)
     )
       return;
     // Hidden bands are inert; their focus goes to the picture rather than to the page.
@@ -357,8 +367,7 @@ export function PlayerPage({
           return;
         if (document.querySelector(openLayer)) return;
         // Back on a toast's action only leaves it (navigation.ts).
-        if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
-          return;
+        if (isInToast(event.target)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (panel) setPanelState(null);
@@ -805,7 +814,11 @@ export function PlayerPage({
       aria-label="Player"
       onPointerMove={wake}
       onFocus={wake}
-      onBlur={wake}
+      // A press on a toast takes the focus from the picture. The controls would push the toast away from under the finger,
+      // and "Tap to hear" would hear nothing.
+      onBlur={(event) => {
+        if (!isInToast(event.relatedTarget)) wake();
+      }}
     >
       {/* Video keeps black letterbox bars in every view. Artwork stands in its room. */}
       {current && artworkStage && <div aria-hidden="true" className="room" />}

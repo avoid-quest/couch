@@ -1,5 +1,6 @@
 import type { ClientSessionState } from "./session/session";
 import { deviceName } from "./copy";
+import { deviceId } from "./session/device-id";
 
 /**
  * One vocabulary for the player, its compact bar, Home and Up next. `quiet` marks the plain states (Playing, Paused,
@@ -48,6 +49,13 @@ export function playbackStatus(
     return state?.autoplay?.enabled && state.autoplay.pending
       ? { label: "Finding the next item…", detail: "", busy: true }
       : { label: "Finished", detail: "Replay to play it again.", busy: false };
+  // Core paused it, as when the chosen speaker is gone: only its words say why.
+  if (player.status === "paused" && player.error)
+    return { label: "Paused", detail: player.error, busy: false };
+  // It plays on elsewhere, and this device has no picture or no sound of it.
+  const here = state?.outputs?.find((output) => output.deviceId === deviceId())?.error;
+  if (player.status === "playing" && here)
+    return { label: "Can't play here", detail: here, busy: false };
   return {
     label:
       player.status === "paused"
