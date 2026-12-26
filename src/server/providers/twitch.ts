@@ -11,7 +11,8 @@ export async function browseTwitch(
   const search = request.query?.trim() ?? "";
   if (search.length > 200 || /[\u0000-\u001f\u007f]/.test(search))
     throw new ProviderError("Use a Twitch search of up to 200 characters.", 400);
-  if (request.cursor && (!search || !/^[a-z\d+/]{1,510}={0,2}$/i.test(request.cursor)))
+  // Twitch gives other sites one page, of a search as of its streams.
+  if (request.cursor)
     throw new ProviderError(
       "Search for a channel or choose a Twitch category to narrow the results.",
       400,
@@ -19,14 +20,11 @@ export async function browseTwitch(
   if (search && request.url)
     throw new ProviderError("Search Twitch or enter a channel URL, one at a time.", 400);
   if (search || !request.url) {
-    const read = search
-      ? Twitch.search(search, { filter: "channels", cursor: request.cursor })
-      : Twitch.list();
+    const read = search ? Twitch.search(search, { filter: "channels", limit: 50 }) : Twitch.list();
     const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     return {
       title: search ? `Twitch: ${search}` : "Live on Twitch",
       items: result.items.map((row) => sourceItem("twitch", row)),
-      nextCursor: result.nextCursor,
     };
   }
   const ref = Twitch.parseUrl(request.url);
