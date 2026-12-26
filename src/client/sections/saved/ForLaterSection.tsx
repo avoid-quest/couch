@@ -234,7 +234,7 @@ export function ForLaterSection({
 
 /** A justified row's item grows by its picture's proportions, read as its tile reads them, so the row shares one height. */
 function SavedItem({ item, children }: { item: ForLaterItem; children: ReactNode }) {
-  const [ref, ratio] = useArtRatio(item.thumbnail, shapeRatio[savedShape(item)]);
+  const [ref, ratio] = useArtRatio(item.thumbnail, shapeRatio[savedShape(item)], item.images);
   return (
     <li ref={ref} style={{ "--tile-ratio": ratio } as CSSProperties}>
       {children}
