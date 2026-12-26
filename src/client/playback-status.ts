@@ -48,6 +48,9 @@ export function playbackStatus(
     return state?.autoplay?.enabled && state.autoplay.pending
       ? { label: "Finding the next item…", detail: "", busy: true }
       : { label: "Finished", detail: "Replay to play it again.", busy: false };
+  // Core paused it, as when the chosen speaker is gone: only its words say why.
+  if (player.status === "paused" && player.error)
+    return { label: "Paused", detail: player.error, busy: false };
   return {
     label:
       player.status === "paused"
