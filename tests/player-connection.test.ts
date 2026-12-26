@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import { beforeEach, expect, jest, mock, test } from "bun:test";
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 
@@ -42,6 +42,8 @@ const live = {
 };
 void mock.module("../src/client/session/parts", () => ({ loadPlayer: () => loading("player") }));
 void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Phone" }));
+const page = { hidden: false };
+Object.assign(globalThis, { document: page });
 const { connectPlayer, connectSharing } = await import("../src/client/session/player-connection");
 
 let reports: PlayerState[] = [];
@@ -130,6 +132,52 @@ test("a player that can't load is an error of the item that wants it, and the ne
   answers[2]!.resolve(renderer);
   await settle();
   expect(happened.slice(-2)).toEqual(["player load", "player reports"]);
+});
+
+test("in Safari an error waits until a page that is being left is gone, but not on a hidden page", async () => {
+  jest.useFakeTimers();
+  try {
+    const player = connect();
+    let report = (_state: PlayerState) => {};
+    player.play(load("a"));
+    await Promise.resolve();
+    answers[0]!.resolve({
+      ...renderer,
+      connectRenderer: (listener: typeof report) => {
+        report = listener;
+        return () => {};
+      },
+    });
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    const loading = { ...playing, status: "loading" as const };
+    const broken = { ...playing, error: "This media couldn't load.", status: "error" as const };
+    report(broken);
+    expect(told().at(-1)).toEqual(["a", "error"]);
+    Object.assign(globalThis, { GestureEvent: Event });
+    report(loading);
+    report(broken);
+    expect(told().at(-1)).toEqual(["a", "loading"]);
+    jest.advanceTimersByTime(1_000);
+    expect(told().at(-1)).toEqual(["a", "error"]);
+    // What plays by then has no error.
+    report(broken);
+    report(playing);
+    jest.advanceTimersByTime(1_000);
+    expect(told().at(-1)).toEqual(["a", "playing"]);
+    page.hidden = true;
+    report(broken);
+    expect(told().at(-1)).toEqual(["a", "error"]);
+    page.hidden = false;
+    report(broken);
+    const { length } = reports;
+    player.close();
+    jest.advanceTimersByTime(1_000);
+    expect(reports).toHaveLength(length);
+  } finally {
+    Reflect.deleteProperty(globalThis, "GestureEvent");
+    page.hidden = false;
+    jest.useRealTimers();
+  }
 });
 
 test("a shared screen's signals wait for the receiver that they are for", async () => {

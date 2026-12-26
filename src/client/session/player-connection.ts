@@ -18,6 +18,9 @@ const nothing: PlayerState = {
   speed: 1,
 };
 
+/** How long an error waits in Safari, in which a page that is being left goes. */
+const LEAVING_MS = 1_000;
+
 /**
  * What Core sends this Device's player and its live session, in Core's order also while one of them loads. Until the
  * player reports itself, Core hears here that an item loads, or why it can't.
@@ -36,12 +39,22 @@ export function connectPlayer(options: {
       if (!closed) await work().catch(failed);
     });
   };
-  options.report(nothing);
+  // Safari breaks off whatever loads as soon as its page is reloaded or left, before it tells the page, which can still
+  // talk to Core. Core would keep that as an error of the item. A hidden page may sleep before a timer ends. Only Safari
+  // has GestureEvent.
+  let held: ReturnType<typeof setTimeout> | undefined;
+  const report = (state: PlayerState) => {
+    clearTimeout(held);
+    if (state.status === "error" && "GestureEvent" in globalThis && !document.hidden)
+      held = setTimeout(() => options.report(state), LEAVING_MS);
+    else options.report(state);
+  };
+  report(nothing);
   return {
     play(command: PlaybackCommand) {
       if (command.type === "load") {
         ({ playbackId } = command);
-        if (!disconnect) options.report({ ...nothing, playbackId, status: "loading" });
+        if (!disconnect) report({ ...nothing, playbackId, status: "loading" });
       }
       // Nothing played here since it connected, so there is nothing to change or stop.
       if (!playbackId) return;
@@ -54,12 +67,12 @@ export function connectPlayer(options: {
               : options.live();
           if (closed) return;
           if (!live?.play(command)) renderer.play(command);
-          disconnect ??= renderer.connectRenderer(options.report);
+          disconnect ??= renderer.connectRenderer(report);
         },
         () => {
           // Another load follows, which Core waits for.
           if (closed || command.type !== "load" || command.playbackId !== playbackId) return;
-          options.report({
+          report({
             ...nothing,
             playbackId,
             status: "error",
@@ -79,6 +92,7 @@ export function connectPlayer(options: {
     },
     close() {
       closed = true;
+      clearTimeout(held);
       disconnect?.();
     },
   };
