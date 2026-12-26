@@ -87,23 +87,32 @@ export function returnFocus({
 
 /**
  * What plays leaves its shelf, and what is removed its list, with the focus on it. On a TV the control now nearest to that
- * place takes it. A page that changed has a focus of its own (detail-navigation.ts).
+ * place takes it. A page that opens, a list and the bar have rules of their own, which go first.
  */
 export function keepFocus() {
-  let last: { element: Element; place: DOMRect; page: string } | null = null;
+  let last: { element: Element; page: Element | null; path: string; place: DOMRect } | null = null;
   const remember = () => {
     const element = document.activeElement;
     if (element && element !== document.body)
-      last = { element, place: box(element), page: location.pathname };
+      last = {
+        element,
+        page: element.closest("[data-page]"),
+        path: location.pathname,
+        place: box(element),
+      };
   };
   const removed = new MutationObserver(() => {
     if (!last || last.element.isConnected || document.activeElement !== document.body) return;
-    const { page, place } = last;
+    const { page, path, place } = last;
     last = null;
-    if (page !== location.pathname) return;
-    const distance = (element: Element) =>
-      Math.hypot(box(element).left - place.left, box(element).top - place.top);
-    focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
+    requestAnimationFrame(() => {
+      // The address changes before its page does, so a control of the old page may have been focused at the new one.
+      const isElsewhere = path !== location.pathname || page?.isConnected === false;
+      if (isElsewhere || document.activeElement !== document.body) return;
+      const distance = (element: Element) =>
+        Math.hypot(box(element).left - place.left, box(element).top - place.top);
+      focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
+    });
   });
   // A press comes after the focus has scrolled into view, so it knows the place.
   for (const event of ["focusin", "click"]) window.addEventListener(event, remember, true);
