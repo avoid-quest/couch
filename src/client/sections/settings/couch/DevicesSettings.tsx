@@ -14,6 +14,7 @@ import { formatSeen } from "@/time-format";
 import { Laptop, MonitorSmartphone, Smartphone, Tv } from "lucide-react";
 import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
 import { cn } from "@/lib/utils";
+import { isTouch } from "@/session/presentation";
 import { RenameCouch } from "./RenameCouch";
 import { Confirm } from "@/components/Confirm";
 
@@ -128,7 +129,7 @@ export function DevicesSettings({
       : device.role === "host"
         ? ("computer" as const)
         : device.id === selfId
-          ? matchMedia("(pointer: coarse)").matches
+          ? isTouch()
             ? ("phone" as const)
             : ("computer" as const)
           : null;
