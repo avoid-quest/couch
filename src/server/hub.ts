@@ -2672,13 +2672,14 @@ export async function createHub(options: HubOptions) {
   const mediaPlayback = (actor: PlaybackActor | undefined, playNow: boolean) =>
     playNow ? own(actor) : viewed(actor);
   // A saved Playback with no outputs starts where ordinary Play would: on the selected Device's
-  // whole mix, moved at once so none of it reloads on the way, or on that Device alone.
+  // whole mix, moved at once so none of it reloads on the way, or on that Device alone, as with Play on.
   const present = (playback: Playback, actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
     requirePlayback(playback, actorId);
     if (!playback.outputs.length) {
-      const deviceId = selected(actorId),
-        mix = servedBy(deviceId),
+      const on = actor && playOn.get(actor),
+        deviceId = on ?? selected(actorId),
+        mix = on ? undefined : servedBy(deviceId),
         outputs = mix?.outputs ?? [outputFor(deviceId, actorId)];
       requireControl(deviceId, actorId);
       for (const output of outputs) requireReplacement(output.deviceId, actorId);
@@ -2688,6 +2689,7 @@ export async function createHub(options: HubOptions) {
       }
       assign(playback, outputs);
       if (mix) reconcile(playback);
+      if (on) selectDevice(actorId, on);
     }
     playback.outputs = playback.outputs.map((output) => ({
       ...output,
@@ -3441,8 +3443,9 @@ export async function createHub(options: HubOptions) {
     const cursor = state.queue.findIndex(
       (entry) => entry.id === (state.currentEntryId ?? state.queueCursorEntryId),
     );
+    // After a restart, what Autoplay had left waits with its item.
     const done =
-      state.currentEntryId === null ||
+      (state.currentEntryId === null && !state.autoplay?.total) ||
       (state.player.status === "ended" && !state.autoplay?.pending);
     if (!done || state.queue.length > cursor + 1) return;
     restoreControllers(playback);
@@ -3575,7 +3578,15 @@ export async function createHub(options: HubOptions) {
           .find((entry) => playbackMediaId(entry) === mediaId) ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
         throw new ViewingError("Open this item from its source again.", 409);
-      const playback = own(playedBy);
+      // The item a waiting list stopped at goes on with that list.
+      const waiting = selection
+        ? undefined
+        : all().findLast((playback) => {
+            const { queue, queueCursorEntryId } = stateOf(playback);
+            const place = queue.find((entry) => entry.id === queueCursorEntryId);
+            return !playback.outputs.length && place && playbackMediaId(place) === mediaId;
+          });
+      const playback = waiting ? present(waiting, playedBy) : own(playedBy);
       playback.session.playHistory(
         mediaId,
         startAt,

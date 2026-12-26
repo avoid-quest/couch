@@ -1546,7 +1546,11 @@ export function createSession(
       authorize();
       available();
       if (!store.sharedProgress(mediaId)) throw new ViewingError("History item not found.", 404);
-      const existing = state.queue.find((entry) => playbackMediaId(entry) === mediaId);
+      const place = Queue.current(queue);
+      const atPlace = !!place && playbackMediaId(place) === mediaId;
+      const existing = atPlace
+        ? place
+        : state.queue.find((entry) => playbackMediaId(entry) === mediaId);
       const saved = existing ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
         throw new ViewingError("Open this item from its source again.", 409);
@@ -1565,7 +1569,18 @@ export function createSession(
                   }
                 : {}),
             };
-      if (existing && !selection) play(entry.id, startAt, "play", authorize, playedBy);
+      // Where the list is, Autoplay goes on with what it had left.
+      if (existing && !selection)
+        play(
+          entry.id,
+          startAt,
+          "play",
+          authorize,
+          playedBy,
+          [],
+          queue,
+          (atPlace && continuation) || undefined,
+        );
       else playNewEntries([entry], { startAt, authorize, playedBy });
     },
     close() {

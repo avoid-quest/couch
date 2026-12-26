@@ -65,7 +65,7 @@ Playback at a time.
   their own. Remote and its Up next select the TV only while open:
   leaving them or disconnecting restores the previous Playback when it still
   runs and may be controlled, else the same fallback. A restart restores queues
-  without outputs.
+  without outputs; Resume of the item a queue stopped at goes on with that queue.
 - **Play on** a Device isolates that Device; ordinary Play keeps the current mix.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
