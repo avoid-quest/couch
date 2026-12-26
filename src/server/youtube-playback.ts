@@ -81,9 +81,9 @@ export async function selectYouTubeMedia(
     (row) =>
       row.protocol === "progressive" &&
       (/^(avc1|h264)/.test(row.codec ?? "") || (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
-      (!row.videoOnly || (options.vp9 && (audio || pictureOnly))),
+      (!row.videoOnly || audio || pictureOnly),
   );
-  // WebKit needs HLS for separate picture and sound. Keep the original audio
+  // Without VP9, HLS comes before a picture and its sound in two files. Keep the original audio
   // paired with its variant instead of letting the master pick a dub.
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
