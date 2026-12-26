@@ -85,6 +85,35 @@ export function returnFocus({
   saved.observe(target, { attributeFilter: ["disabled"] });
 }
 
+/**
+ * What plays leaves its shelf, and what is removed its list, with the focus on it. On a TV the control now nearest to that
+ * place takes it. A page that changed has a focus of its own (detail-navigation.ts).
+ */
+export function keepFocus() {
+  let last: { element: Element; place: DOMRect; page: string } | null = null;
+  const remember = () => {
+    const element = document.activeElement;
+    if (element && element !== document.body)
+      last = { element, place: box(element), page: location.pathname };
+  };
+  const removed = new MutationObserver(() => {
+    if (!last || last.element.isConnected || document.activeElement !== document.body) return;
+    const { page, place } = last;
+    last = null;
+    if (page !== location.pathname) return;
+    const distance = (element: Element) =>
+      Math.hypot(box(element).left - place.left, box(element).top - place.top);
+    focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
+  });
+  // A press comes after the focus has scrolled into view, so it knows the place.
+  for (const event of ["focusin", "click"]) window.addEventListener(event, remember, true);
+  removed.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    for (const event of ["focusin", "click"]) window.removeEventListener(event, remember, true);
+    removed.disconnect();
+  };
+}
+
 /** Use the same enabled, visible controls for page entry as for D-pad movement. */
 export function focusPageControl(scope: HTMLElement) {
   focus(
@@ -536,6 +565,7 @@ export function useNavigation(onBack: () => void) {
     window.addEventListener("keyup", okUp, true);
     window.addEventListener("focusout", release, true);
     window.addEventListener("focusout", returnFocus, true);
+    const letGo = isTvPresentation() ? keepFocus() : undefined;
     window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("keydown", keydown);
     return () => {
@@ -547,6 +577,7 @@ export function useNavigation(onBack: () => void) {
       press?.hold.release();
       window.removeEventListener("focusout", release, true);
       window.removeEventListener("focusout", returnFocus, true);
+      letGo?.();
       window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("keydown", keydown);
     };
