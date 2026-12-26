@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { openStore } from "../src/server/store";
+import { aliveMessage } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
 
 async function fixture(t: TestContext) {
@@ -104,3 +105,13 @@ test(
     assert.deepEqual(first.state.outputs, second.state.outputs);
   },
 );
+
+test("Core answers a page that asks whether it is still there", { timeout: 10_000 }, async (t) => {
+  const { first } = await fixture(t);
+  const answers: string[] = [];
+  first.socket.on("message", (data) => {
+    if (String(data) === aliveMessage) answers.push(String(data));
+  });
+  first.socket.send(aliveMessage);
+  await until(() => answers.length === 1);
+});

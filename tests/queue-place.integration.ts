@@ -3,8 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import WebSocket from "ws";
+import { createHub } from "../src/server/hub";
+import { playbackMediaId } from "../src/server/progress";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
+import type { ServerMessage, SessionState } from "../src/shared/protocol";
+import { withState } from "./whole-state.fixture";
 
 const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
 
@@ -131,3 +136,119 @@ test("a saved place that is gone, or an id saved twice, does not stop Couch from
     store.close();
   }
 });
+
+test(
+  "after a restart, Resume goes on with the whole list, on the device that asks",
+  { timeout: 15_000 },
+  async () => {
+    const directory = mkdtempSync(join(tmpdir(), "couch-queue-resume-"));
+    const databasePath = join(directory, "couch.sqlite");
+    const store = openStore(databasePath, true);
+    const phone = "p".repeat(43),
+      kitchen = "k".repeat(43);
+    const token = store.pair(phone, "Phone"),
+      kitchenToken = store.pair(kitchen, "Kitchen");
+    // What a Core that stopped while two lists played leaves behind: one queued by hand, one an album's.
+    const local = (id: string) => ({ id, title: id, source: `http://127.0.0.1:9/${id}.mp4` });
+    const queued = store.playback("queued");
+    queued.saveQueue(["one", "two", "three"].map(local), "two");
+    const album = store.playback("album");
+    album.saveQueue([local("track")], "track");
+    album.savePlaybackContinuation({ title: "Album", entries: [local("later"), local("last")] });
+    for (const id of ["two", "track"])
+      store.saveProgress(
+        store.activeProfile().id,
+        {
+          mediaId: playbackMediaId(local(id))!,
+          title: id,
+          position: 45,
+          duration: 100,
+          watched: false,
+          lastPlayedAt: 1,
+        },
+        local(id),
+      );
+    const profileId = store.activeProfile().id;
+    store.close();
+    const hub = await createHub({
+      databasePath,
+      hostToken: "h".repeat(64),
+      hostname: "127.0.0.1",
+      port: 0,
+    });
+    const sockets: WebSocket[] = [];
+    const connect = async (id: string, token: string) => {
+      const socket = new WebSocket(
+        `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&audio=1&video=1`,
+        { headers: { Origin: hub.origin } },
+      );
+      sockets.push(socket);
+      const window: { state?: SessionState } = {};
+      socket.onmessage = (event) => {
+        const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+        if (message.type === "state") window.state = message.state;
+      };
+      await until(() => !!window.state);
+      socket.send(
+        JSON.stringify({
+          type: "command",
+          requestId: "sharing",
+          action: { type: "sharing", sharing: { audio: true, video: true } },
+        }),
+      );
+      return window;
+    };
+    const until = async (condition: () => boolean) => {
+      const deadline = Date.now() + 3_000;
+      while (!condition()) {
+        assert.ok(Date.now() < deadline, "Core did not publish the expected state");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    const resume = async (id: string, on = "") => {
+      const response = await fetch(
+        `${hub.origin}/api/progress/${encodeURIComponent(playbackMediaId(local(id))!)}/play${on}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Origin: hub.origin,
+            "X-Couch-Device": phone,
+          },
+          body: JSON.stringify({ profileId }),
+        },
+      );
+      assert.equal(response.status, 200, JSON.stringify(await response.json()));
+    };
+    try {
+      const window = await connect(phone, token);
+      await connect(kitchen, kitchenToken);
+      assert.equal(window.state!.currentEntryId, null, "nothing starts without a press");
+      await resume("two");
+      await until(() => window.state!.currentEntryId === "two");
+      assert.deepEqual(
+        window.state!.queue.map((item) => item.id),
+        ["one", "two", "three"],
+      );
+      assert.deepEqual(
+        window.state!.outputs?.map((output) => output.deviceId),
+        [phone],
+      );
+      await resume("track", `?on=${kitchen}`);
+      await until(() => window.state!.currentEntryId === "track");
+      assert.deepEqual(
+        window.state!.autoplay?.upcoming.map((item) => item.id),
+        ["later", "last"],
+      );
+      assert.deepEqual(
+        window.state!.outputs?.map((output) => output.deviceId),
+        [kitchen],
+      );
+    } finally {
+      for (const socket of sockets) socket.terminate();
+      await hub.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

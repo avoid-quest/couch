@@ -6,7 +6,7 @@ import { openStore } from "../src/server/store";
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
 import { ControllerError } from "../src/server/devices";
-import type { PlaybackCommand, QueueEntry } from "../src/shared/protocol";
+import type { PlaybackCommand, PlayerState, QueueEntry } from "../src/shared/protocol";
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
 const collection = {
@@ -304,6 +304,64 @@ for (const reloads of [false, true])
       session.observe({ ...report, status: "paused", position: 42, error: null });
       const current = session.state.queue.find((item) => item.id === session.state.currentEntryId)!;
       assert.equal(store.sharedProgress(playbackMediaId(current)!)?.position, 42);
+    } finally {
+      session.close();
+      store.close();
+    }
+  });
+
+// Chromium can't decode some places when it starts there, though it plays through them from a little earlier. A player
+// that is still on its way to a place reports 0.
+for (const [when, startsAt, reported] of [
+  ["where it started", 62, 62],
+  ["on the way to its start", 62, 0],
+  ["on the way to where someone sought", 0, 0],
+] as const)
+  test(`an item whose decoder broke ${when} starts a little earlier the next time`, async () => {
+    const store = openStore(":memory:"),
+      commands: PlaybackCommand[] = [];
+    const entry = { id: "film", title: "Film", source: "https://media.example/film.mp4" };
+    const mediaId = playbackMediaId(entry)!;
+    const session = createSession(
+      { ...store, ...store.playback("broken") },
+      (command) => commands.push(command),
+      () => {},
+    );
+    const start = () => commands.findLast((command) => command.type === "load")?.startPosition;
+    const report = (changes: Partial<PlayerState>) =>
+      session.observe({ ...session.state.player, duration: 600, seekable: true, ...changes });
+    const play = () => session.command({ type: "play", entryId: "film" });
+    try {
+      session.command({ type: "enqueue", entry });
+      store.saveProgress(
+        store.activeProfile().id,
+        {
+          mediaId,
+          title: "Film",
+          position: startsAt,
+          duration: 600,
+          watched: false,
+          lastPlayedAt: 1,
+        },
+        entry,
+      );
+      play();
+      if (!startsAt) {
+        report({ status: "playing", position: 5 });
+        session.command({
+          type: "seek",
+          playbackId: session.state.player.playbackId!,
+          position: 62,
+        });
+      }
+      report({ status: "error", position: reported, error: "Can't play", broken: true });
+      play();
+      assert.equal(start(), 52);
+      assert.equal(store.sharedProgress(mediaId)?.duration, 600);
+      // Any other error leaves the place alone.
+      report({ status: "error", position: reported, error: "Can't play" });
+      play();
+      assert.equal(start(), 52);
     } finally {
       session.close();
       store.close();

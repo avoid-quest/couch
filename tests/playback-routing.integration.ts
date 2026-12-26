@@ -131,6 +131,41 @@ test("a video whose phone left while Core resolved it says so, and plays once th
   }
 });
 
+for (const [when, secondsLater, status] of [
+  ["just before", 0, "paused"],
+  ["long before", 60, "error"],
+] as const)
+  test(`an error that a page told ${when} it went ${status === "error" ? "stays the item's" : "isn't the item's"}`, async (t) => {
+    const f = await webFixture(t);
+    try {
+      const phone = await f.connect(2, "&video=1&audio=1&vp9=1");
+      const play = await phone.command({
+        type: "enqueueWeb",
+        entryId: "video",
+        url: "https://www.youtube.com/watch?v=abcdefghijk",
+        title: "Video",
+        playNow: true,
+      });
+      assert.ok(play.ok, play.error);
+      await until(() => !!phone.load());
+      phone.report({ status: "error", position: 0, error: "This media couldn't load." });
+      await until(() => phone.state.player.status === "error");
+      const { now } = Date;
+      t.mock.method(Date, "now", () => now() + secondsLater * 1000);
+      phone.socket.close();
+      await until(
+        () => !f.receiver.state.devices.some(({ id, online }) => id === phone.id && online),
+      );
+      const back = await f.connect(2, "&video=1&audio=1&vp9=1");
+      assert.equal(back.state.player.status, status);
+      if (status === "error") return;
+      await until(() => !!back.load());
+      assert.equal(back.load()!.paused, true, "nothing plays by itself");
+    } finally {
+      await f.close();
+    }
+  });
+
 test(
   "private HLS keeps every sample when a shared programme loses a segment connection",
   { timeout: 35_000 },

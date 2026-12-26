@@ -238,6 +238,14 @@ describe("Picture and Sound", () => {
     });
   });
 
+  test("a device that waits paused elsewhere isn't playing", () => {
+    const status = (status: PlaybackSummary["status"]) =>
+      row(session({ others: [{ id: "x", title: "Song", status, outputs: [both("tv")] }] }), "tv")
+        .status;
+    expect(status("playing")).toBe("Playing Song");
+    expect(status("paused")).toBe("Paused");
+  });
+
   test("a held publisher's private output counts as its place in that playback", () => {
     const state = session({
       devices: [device("phone", { sharing: { audio: true, video: false } })],

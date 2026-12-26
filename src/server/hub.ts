@@ -30,20 +30,21 @@ import { SecureRandom } from "effect/crypto";
 import { hostname as machineName, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { isIP } from "node:net";
-import type {
-  Action,
-  Domain,
-  Follow,
-  Output,
-  PlaybackActor,
-  PlaybackClock,
-  PlaybackCommand,
-  PlaybackSummary,
-  PlayerState,
-  QueueEntry,
-  ReceiverState,
-  ServerMessage,
-  SessionState,
+import {
+  aliveMessage,
+  type Action,
+  type Domain,
+  type Follow,
+  type Output,
+  type PlaybackActor,
+  type PlaybackClock,
+  type PlaybackCommand,
+  type PlaybackSummary,
+  type PlayerState,
+  type QueueEntry,
+  type ReceiverState,
+  type ServerMessage,
+  type SessionState,
 } from "../shared/protocol";
 import type { WatchingProfile } from "../shared/viewing";
 import {
@@ -187,6 +188,9 @@ const originDomainUrl = (value: string, port: number, legacy = false) => {
     throw new ControllerError("Enter a DNS hostname for this computer.");
   return url.origin;
 };
+// Safari breaks off what a page loads as soon as someone reloads it, and the page still tells of it: an error this soon
+// before its end is not the item's. On a busy Mac a page took up to 2.6 s to go.
+const LEAVING_MS = 5_000;
 // vp9: the tab's engine is Chromium, which plays YouTube's VP9 (#644 ticket 1); others get H.264.
 // origin and userAgent: what the tab sends when it fetches a source (Pass-through, #644 ticket 7).
 // sendspin: this tab plays its Device's synced sound (#644 ticket 10), or follows its clock for a picture (ticket 11).
@@ -203,6 +207,8 @@ type SocketData = {
   window: number;
   count: number;
   sendspin?: string;
+  /** Since when its player says that it failed. */
+  failedAt?: number;
   speedHold?: { playbackId: string; release: () => void };
   signaling?: {
     window: number;
@@ -2360,7 +2366,11 @@ export async function createHub(options: HubOptions) {
   };
   // A Playback plays on while one of its outputs is online, and pauses and waits when none is,
   // however the last one left: its tab closed, or its Device moved to another Playback (#644 Offline).
-  const offline = (playback: Playback, deviceId = playback.outputs[0]?.deviceId) => {
+  const offline = (
+    playback: Playback,
+    deviceId = playback.outputs[0]?.deviceId,
+    brokeOff = false,
+  ) => {
     if (
       intentOf(playback) === "live" ||
       !deviceId ||
@@ -2372,7 +2382,7 @@ export async function createHub(options: HubOptions) {
     if (playback.synced && playbackId)
       playback.synced.send({ type: "pause", playbackId, paused: true });
     if (playback.groupPreparation) playback.groupPreparation.transport.paused = true;
-    playback.session.wait(`${nameOf(deviceId)} is offline.`);
+    playback.session.wait(`${nameOf(deviceId)} is offline.`, brokeOff);
   };
   const createPlayback = (id: string = SecureRandom.uuidV4Unsafe()) => {
     const saved = store.playback(id);
@@ -2672,13 +2682,14 @@ export async function createHub(options: HubOptions) {
   const mediaPlayback = (actor: PlaybackActor | undefined, playNow: boolean) =>
     playNow ? own(actor) : viewed(actor);
   // A saved Playback with no outputs starts where ordinary Play would: on the selected Device's
-  // whole mix, moved at once so none of it reloads on the way, or on that Device alone.
+  // whole mix, moved at once so none of it reloads on the way, or on that Device alone, as with Play on.
   const present = (playback: Playback, actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
     requirePlayback(playback, actorId);
     if (!playback.outputs.length) {
-      const deviceId = selected(actorId),
-        mix = servedBy(deviceId),
+      const on = actor && playOn.get(actor),
+        deviceId = on ?? selected(actorId),
+        mix = on ? undefined : servedBy(deviceId),
         outputs = mix?.outputs ?? [outputFor(deviceId, actorId)];
       requireControl(deviceId, actorId);
       for (const output of outputs) requireReplacement(output.deviceId, actorId);
@@ -2688,6 +2699,7 @@ export async function createHub(options: HubOptions) {
       }
       assign(playback, outputs);
       if (mix) reconcile(playback);
+      if (on) selectDevice(actorId, on);
     }
     playback.outputs = playback.outputs.map((output) => ({
       ...output,
@@ -3441,8 +3453,9 @@ export async function createHub(options: HubOptions) {
     const cursor = state.queue.findIndex(
       (entry) => entry.id === (state.currentEntryId ?? state.queueCursorEntryId),
     );
+    // After a restart, what Autoplay had left waits with its item.
     const done =
-      state.currentEntryId === null ||
+      (state.currentEntryId === null && !state.autoplay?.total) ||
       (state.player.status === "ended" && !state.autoplay?.pending);
     if (!done || state.queue.length > cursor + 1) return;
     restoreControllers(playback);
@@ -3575,7 +3588,15 @@ export async function createHub(options: HubOptions) {
           .find((entry) => playbackMediaId(entry) === mediaId) ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
         throw new ViewingError("Open this item from its source again.", 409);
-      const playback = own(playedBy);
+      // The item a waiting list stopped at goes on with that list.
+      const waiting = selection
+        ? undefined
+        : all().findLast((playback) => {
+            const { queue, queueCursorEntryId } = stateOf(playback);
+            const place = queue.find((entry) => entry.id === queueCursorEntryId);
+            return !playback.outputs.length && place && playbackMediaId(place) === mediaId;
+          });
+      const playback = waiting ? present(waiting, playedBy) : own(playedBy);
       playback.session.playHistory(
         mediaId,
         startAt,
@@ -5101,6 +5122,11 @@ export async function createHub(options: HubOptions) {
         const receiving = new Set(
           all().filter((playback) => live.receivers(playback.id).includes(socket)),
         );
+        const { failedAt } = socket.data;
+        const brokeOff =
+          failedAt !== undefined && Date.now() - failedAt < LEAVING_MS
+            ? all().find((playback) => playback.renderer === socket)
+            : undefined;
         live.disconnect(socket);
         for (const playback of all())
           if (sourceOf(playback) && (playback.renderer === socket || receiving.has(playback)))
@@ -5112,7 +5138,7 @@ export async function createHub(options: HubOptions) {
           } else if (playback.screens.delete(socket)) show(playback);
         for (const playback of all())
           if (playback.outputs.some((output) => output.deviceId === deviceOf(socket)))
-            offline(playback, deviceOf(socket));
+            offline(playback, deviceOf(socket), playback === brokeOff);
         broadcast();
         if (socket.data.deviceId)
           void options
@@ -5168,6 +5194,10 @@ export async function createHub(options: HubOptions) {
         }
         if (++socket.data.count > 60) {
           socket.close(1008, "Too many commands.");
+          return;
+        }
+        if (message === aliveMessage) {
+          send(socket, aliveMessage);
           return;
         }
         if (clientUpdates.has(socket)) {
@@ -5232,6 +5262,8 @@ export async function createHub(options: HubOptions) {
         }
         const player = parsePlayer(message);
         if (player) {
+          socket.data.failedAt =
+            player.status === "error" ? (socket.data.failedAt ?? Date.now()) : undefined;
           // A browser can't tell a relayed source's refusal from a format it can't play.
           const loaded = browserLoads.get(socket);
           if (player.playbackId && relaying.get(socket) === player.playbackId) return;

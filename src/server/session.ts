@@ -1275,10 +1275,20 @@ export function createSession(
     },
     // No output is online: the Playback pauses where it is and waits (#644 Offline). The wait
     // supersedes a Play its output never confirmed; only a later Play resumes it.
-    wait(message: string) {
-      if (!["loading", "playing", "paused"].includes(state.player.status)) return;
+    // brokeOff: its last word was an error of its own leaving, not of the item, which may not have come to its place yet.
+    wait(message: string, brokeOff = false) {
+      const { status } = state.player;
+      if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
+        return;
       pendingPause = null;
-      state.player = { ...state.player, status: "paused", buffering: false, error: message };
+      const position = state.player.position || (brokeOff && loaded?.startPosition) || 0;
+      state.player = {
+        ...state.player,
+        status: "paused",
+        buffering: false,
+        error: message,
+        position,
+      };
       broadcast();
     },
     // Solo (#644 ticket 9): `switchOver` hands the outputs to another Device, and the current
@@ -1546,7 +1556,11 @@ export function createSession(
       authorize();
       available();
       if (!store.sharedProgress(mediaId)) throw new ViewingError("History item not found.", 404);
-      const existing = state.queue.find((entry) => playbackMediaId(entry) === mediaId);
+      const place = Queue.current(queue);
+      const atPlace = !!place && playbackMediaId(place) === mediaId;
+      const existing = atPlace
+        ? place
+        : state.queue.find((entry) => playbackMediaId(entry) === mediaId);
       const saved = existing ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
         throw new ViewingError("Open this item from its source again.", 409);
@@ -1565,7 +1579,18 @@ export function createSession(
                   }
                 : {}),
             };
-      if (existing && !selection) play(entry.id, startAt, "play", authorize, playedBy);
+      // Where the list is, Autoplay goes on with what it had left.
+      if (existing && !selection)
+        play(
+          entry.id,
+          startAt,
+          "play",
+          authorize,
+          playedBy,
+          [],
+          queue,
+          (atPlace && continuation) || undefined,
+        );
       else playNewEntries([entry], { startAt, authorize, playedBy });
     },
     close() {
@@ -1881,6 +1906,8 @@ export function createSession(
       }
       if (["unavailable", "error", "idle"].includes(player.status)) {
         state.playedBy = undefined;
+        if (player.broken)
+          persistProgress(() => progress.stepBack(loaded?.startPosition ?? 0, player.duration));
         finishProgress();
       }
       radioRetry.observe(player);
@@ -1893,6 +1920,7 @@ export function createSession(
         ["playing", "paused"].includes(player.status);
       state.player = {
         ...player,
+        broken: undefined, // Only for the place, above.
         ...(options.systemAudio
           ? { volume: state.systemAudio?.volume ?? state.player.volume }
           : {}),

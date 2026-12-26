@@ -143,7 +143,17 @@ const channel = () => player.mix.channels[CHANNEL];
 const now = () => player.state.channels[CHANNEL];
 const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
 const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
-const start = () => void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
+/** Pause means silence, but an echo would ring on. */
+const hush = (isPaused = !!now()?.paused) => {
+  const { muted, source } = channel() ?? {};
+  if (!source) return;
+  const isHushed = isSilent(source.load) || (isPaused && fxActive(source.load.fx));
+  if (muted !== isHushed) change({ muted: isHushed });
+};
+const start = () => {
+  hush(false);
+  void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
+};
 
 /** Where the shared sound is. A picture that can't find that place only plays and pauses along. */
 const clock = () => {
@@ -352,6 +362,18 @@ const wordsOf = (error: AudioError | undefined) => {
 };
 const failure = () => streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
 
+/** What it had read could not be played. Chromium also says "not supported" of that, as of an address it can't reach. */
+const isBroken = (item: Item) => {
+  const { error, status } = now() ?? {};
+  return (
+    status === "failed" &&
+    isKnown(item) &&
+    error?._tag === "AudioPlaybackError" &&
+    error.status === undefined &&
+    error.reason !== "network"
+  );
+};
+
 /** A station, or a stream with no end. */
 const isLive = ({ load, stream }: Item) => !stream && !!(load.radio || load.mpegts || now()?.live);
 /** Whether its media has said what it is. Until then it loads, also while it is paused. */
@@ -420,6 +442,7 @@ const state = (): PlayerState => {
     volume: Math.round((player.mix.outputs?.main?.volume ?? 1) * 100),
     seekable: duration !== undefined,
     error: failure(),
+    broken: (item && isBroken(item)) || undefined,
     speed: (follow && sharedSpeed) || speed,
     tracks: item && isKnown(item) ? tracksOf(item) : [],
     // Only sound that comes apart from its picture moves against it.
@@ -501,6 +524,7 @@ const describe = () => {
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
+  hush();
   describe();
   reportBehind({ picture: !!channel()?.source?.load.follow && !!now()?.buffering });
   setPlayerBlocked(now()?.status === "blocked");

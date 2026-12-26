@@ -65,7 +65,7 @@ Playback at a time.
   their own. Remote and its Up next select the TV only while open:
   leaving them or disconnecting restores the previous Playback when it still
   runs and may be controlled, else the same fallback. A restart restores queues
-  without outputs.
+  without outputs; Resume of the item a queue stopped at goes on with that queue.
 - **Play on** a Device isolates that Device; ordinary Play keeps the current mix.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
@@ -235,7 +235,9 @@ keeps the previous run as `couch.1.log`; a run past 5 MB rotates to
 Phones and laptops use Couch as a PWA (`vite-plugin-pwa`; navigation fallback
 covers only frontend routes). `src/client/register-sw.ts` registers `/sw.js` only
 in production browsers with a secure context, never in the app window. Nothing
-keeps a backgrounded page alive, so the client relies on reconnecting. **Keep
+keeps a backgrounded page alive, so the client relies on reconnecting. A page in
+sight asks Core for a sign of life (`src/client/session/alive.ts`), since a network that
+died can leave its connection open for minutes. **Keep
 screen awake** holds a Screen Wake Lock while this device plays.
 
 ## Build

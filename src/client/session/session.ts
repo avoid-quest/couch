@@ -2,14 +2,16 @@ import { Hex } from "effect/encoding";
 import { dismissPlaybackFeedback, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type {
-  Action,
-  ClientMessage,
-  NavigationKey,
-  PlayerMessage,
-  ServerMessage,
-  SessionState,
+import {
+  aliveMessage,
+  type Action,
+  type ClientMessage,
+  type NavigationKey,
+  type PlayerMessage,
+  type ServerMessage,
+  type SessionState,
 } from "../../shared/protocol";
+import { connectAlive } from "./alive";
 import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
@@ -155,6 +157,7 @@ export function useSession(
     let textInput: ReturnType<typeof connectRemoteText> | undefined;
     let player: ReturnType<typeof connectPlayer> | undefined;
     let stopBehind: (() => void) | undefined;
+    let alive: ReturnType<typeof connectAlive> | undefined;
     let rendererStatus: SessionState["player"]["status"] = "idle";
     let syncedStatus: SessionState["player"]["status"] = "idle";
     let publishing = false;
@@ -199,6 +202,8 @@ export function useSession(
       setLocalLiveSourceId(null);
       player?.close();
       stopBehind?.();
+      alive?.close();
+      alive = undefined;
       listen(false, false, credentials, "Couch");
       rendererStatus = syncedStatus = "idle";
       reportPlayback();
@@ -404,6 +409,7 @@ export function useSession(
       };
       connection.onmessage = (event: MessageEvent<string>) => {
         if (!isCurrent()) return;
+        alive?.heard();
         let message: ServerMessage;
         try {
           message = JSON.parse(event.data) as ServerMessage;
@@ -456,6 +462,12 @@ export function useSession(
             rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
           });
           setStatus("connected");
+          // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
+          alive ??= connectAlive({
+            ask: () => connection.send(aliveMessage),
+            silent: () => setStatus("reconnecting"),
+            back: () => setStatus("connected"),
+          });
         } else if (message.type === "clock") {
           if (
             !(message.playbackId === null || typeof message.playbackId === "string") ||
