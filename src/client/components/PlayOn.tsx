@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@avoid.quest/ui";
 import { announcePlay, deviceId } from "@/session/device-id";
+import { isTouch } from "@/session/presentation";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { playOnTargets } from "@/session/where-it-plays";
 import { playbackControls } from "@/session/playback-controls";
@@ -126,7 +127,7 @@ export function PlayOnMenu({
 }) {
   if (!usePlayOn().devices.length) return null;
   return (
-    <DropdownMenu loopFocus={false} modal={false}>
+    <DropdownMenu loopFocus={false} modal={isTouch()}>
       <DropdownMenuTrigger
         render={<Button variant="ghost" size={size} disabled={disabled} />}
         aria-label={`Play ${title} on`}
