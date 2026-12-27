@@ -588,7 +588,9 @@ export function createScheduledAudio(options: {
         // pictures follow. Raw MPEG-TS screens can't map them, so those keep the plain timeline.
         const clock = !!current.live && !current.radio && !current.mpegts;
         if (((!members.length && !clock) || current.hasAudio === false) && !current.liveSourceId) {
-          timelineOnly(current, joining(leadUs / 1000));
+          // A picture already playing has no sound to buffer. Advancing by the lead could skip its end.
+          if (since !== undefined) timelineOnly(current, joining(0), serverNowUs());
+          else timelineOnly(current);
           return;
         }
         if (current.liveSourceId && sources.has(current.liveSourceId)) {
