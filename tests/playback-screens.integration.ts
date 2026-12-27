@@ -466,3 +466,30 @@ test(
     }
   },
 );
+
+test(
+  "mute silences both sounds while a room goes back to playing alone",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, told, from, playbackId } = await joined(f);
+      await until(() => told(from).some((command) => command.type === "follow"));
+      tv.report({ playbackId, position: 12, duration: 100 });
+      await until(
+        () => tv.state.outputs?.find((output) => output.deviceId === tv.id)?.state === "playing",
+      );
+      const back = tv.messages.length;
+      await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 });
+      await until(() => told(back).some((command) => command.type === "follow" && !command.follow));
+      const muted = await tv.command({ type: "mute", deviceId: tv.id, muted: true });
+      assert.ok(muted.ok, muted.error);
+      await until(() => !!tv.state.devices?.find((device) => device.id === tv.id)?.muted);
+      assert.ok(told(back).some((command) => command.type === "volume" && command.volume === 0));
+      const sound = tv.messages.findLast((message) => message.type === "sendspin");
+      assert.ok(sound?.type === "sendspin" && !sound.listen);
+    } finally {
+      await f.close();
+    }
+  },
+);

@@ -1588,6 +1588,7 @@ export async function createHub(options: HubOptions) {
   };
   const release = (playback: Playback, deviceId: string, wait = true) => {
     live.closePlayback(playback.id, deviceId);
+    if (playback.leaving?.deviceId === deviceId) playback.leaving.end();
     playback.outputs = playback.outputs.filter((output) => output.deviceId !== deviceId);
     playback.privateTrims.delete(deviceId);
     if (mpvPlayback === playback && deviceId === hostId()) {
@@ -3064,7 +3065,11 @@ export async function createHub(options: HubOptions) {
       return;
     store.saveDeviceSound(deviceId, change);
     const playback = servedBy(deviceId);
-    if (playback) level(playback);
+    if (playback) {
+      // The old group would keep playing at its previous level through a mute.
+      playback.leaving?.end();
+      level(playback);
+    }
     broadcast();
   };
   // Several Devices move together: the loudest reaches `volume`, the others keep their proportion.
@@ -3102,6 +3107,7 @@ export async function createHub(options: HubOptions) {
     playback.mixTrim = trim;
     playback.trimActor = actor;
     store.playback(playback.id).saveMixTrim(trim);
+    playback.leaving?.end();
     level(playback);
     broadcast();
   };
