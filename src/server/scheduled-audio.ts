@@ -42,6 +42,8 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   duration?: number;
   audioSelection?: AudioSelection;
   credentialOrigin?: string;
+  // It plays on one Device already, which was at startPosition at this time (ms): the group joins it at the same place.
+  since?: number;
 };
 export type Member = { deviceId: string; level: number };
 // Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
@@ -73,6 +75,10 @@ type Run = {
   cursors: Map<SendspinSession, { start: number; sent?: number; measuring?: boolean }>;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
+  // When its first sample would be due beside the Device that plays it already; and when the group is first heard.
+  joins?: number;
+  catchUpUntil?: number;
+  opens?: number;
   // A buffered source can resume after a gap. Earlier sound keeps its original play times.
   clock?: { at: number; offset: number }[];
   released: number;
@@ -426,9 +432,22 @@ export function createScheduledAudio(options: {
         buffering: !!next && elapsed >= next.offset,
       };
     };
+    // The Device that plays the item already goes on from state.position while its source is prepared for the group.
+    let playedSince: number | undefined;
+    const playedOn = () =>
+      state.position +
+      (playedSince === undefined ? 0 : ((Date.now() - playedSince) / 1000) * (state.speed ?? 1));
     const position = () => {
-      if (!run || run.base === undefined) return state.position;
-      const { elapsed } = soundClock(run, serverNowUs());
+      if (!run) return Math.min(state.duration ?? Infinity, playedOn());
+      const now = serverNowUs();
+      // Before the group starts, Pause and speed changes act where the first room is playing.
+      if (run.joins !== undefined && (run.base === undefined || now < run.joins))
+        return Math.min(
+          state.duration ?? Infinity,
+          run.start + ((now - run.joins) / 1e6) * run.speed,
+        );
+      if (run.base === undefined) return playedOn();
+      const { elapsed } = soundClock(run, now);
       const heard = run.sourceTimed
         ? elapsed
         : Math.min(elapsed, run.released, run.decodedEnd ?? Infinity);
@@ -480,6 +499,7 @@ export function createScheduledAudio(options: {
     // A pause ends the player stream and keeps the cover (Sendspin stream/end); Play starts a new one.
     const halt = (how: "clear" | "pause" | "end" = "clear") => {
       generation++;
+      playedSince = undefined;
       if (!run) return;
       clearInterval(run.timer);
       run.child?.kill("SIGKILL");
@@ -495,17 +515,23 @@ export function createScheduledAudio(options: {
     };
     // Plays the timeline with no decoder: a picture-only item, or a live one whose pictures can't
     // follow its timestamps.
-    const timelineOnly = (current: SyncedLoad) => {
+    const timelineOnly = (
+      current: SyncedLoad,
+      start = state.position,
+      base = serverNowUs() + leadUs,
+      joins?: number,
+    ) => {
       const next: Run = {
         timelineOnly: true,
-        start: state.position,
+        start,
+        joins,
         anchored: true,
         speed: state.speed ?? 1,
         queues: { opus: [], pcm: [] },
         sent: { opus: [], pcm: [] },
         cursors: new Map(),
         pipes: {},
-        base: serverNowUs() + leadUs,
+        base,
         released: Infinity,
         timer: setInterval(() => tick(next), 50),
       };
@@ -545,9 +571,20 @@ export function createScheduledAudio(options: {
       state = { ...state, position: at };
       await start();
     };
-    const start = async () => {
+    const start = async (since?: number) => {
       const current = load!,
         attempt = ++generation;
+      playedSince = since;
+      // Where the Device that plays it already will be once a group that starts now is heard.
+      const joining = (aheadMs: number) =>
+        playedOn() + (since === undefined ? 0 : (aheadMs / 1000) * (state.speed ?? 1));
+      // The item has no sound track at all, which only its decoder could tell: its pictures play on the plain timeline.
+      const startSilent = () => {
+        halt();
+        load = { ...current, hasAudio: false };
+        state = { ...state, tracks: [] };
+        void start(since);
+      };
       // A decoder that runs again (a speaker joined a picture-only run) gives back its timestamps.
       state = { ...state, status: "loading", buffering: false, error: null, timeline: undefined };
       const signal = AbortSignal.timeout(15_000);
@@ -566,7 +603,9 @@ export function createScheduledAudio(options: {
         // pictures follow. Raw MPEG-TS screens can't map them, so those keep the plain timeline.
         const clock = !!current.live && !current.radio && !current.mpegts;
         if (((!members.length && !clock) || current.hasAudio === false) && !current.liveSourceId) {
-          timelineOnly(current);
+          // A picture already playing has no sound to buffer. Advancing by the lead could skip its end.
+          if (since !== undefined) timelineOnly(current, joining(0), serverNowUs());
+          else timelineOnly(current);
           return;
         }
         if (current.liveSourceId && sources.has(current.liveSourceId)) {
@@ -699,13 +738,23 @@ export function createScheduledAudio(options: {
           return;
         }
         const speed = state.speed ?? 1,
-          start = state.position,
-          live = !!current.live && !current.radio;
+          live = !!current.live && !current.radio,
+          ahead = sendAhead();
+        const joins =
+          since !== undefined && current.duration ? serverNowUs() + ahead * 1000 : undefined;
+        const start = joins === undefined ? state.position : joining(ahead);
+        // It is over before the group would be heard: the Device that plays it goes on to the end.
+        if (joins !== undefined && start >= current.duration!) {
+          await proxy?.close();
+          if (attempt === generation) timelineOnly(current, start, joins, joins);
+          return;
+        }
         const seek =
-          start > 0 &&
-          !current.radio &&
-          !live &&
-          (state.duration !== null || !!current.startPosition);
+          joins !== undefined ||
+          (start > 0 &&
+            !current.radio &&
+            !live &&
+            (state.duration !== null || !!current.startPosition));
         // A live run keeps the source's timestamps and prints its first one with ashowinfo.
         const compressed = current.compressor?.enabled && !current.liveSourceId;
         const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", "aformat=channel_layouts=stereo", ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
@@ -814,6 +863,7 @@ export function createScheduledAudio(options: {
         const next: Run = {
           child,
           start,
+          joins,
           anchored: !live,
           sourceTimed: live,
           speed,
@@ -834,6 +884,19 @@ export function createScheduledAudio(options: {
           const lines = (partial + text).split("\n");
           partial = lines.pop()!;
           for (const line of lines) {
+            // Where the sound comes apart, or from a playlist's own choice, a missing track is a failure.
+            if (
+              !live &&
+              !current.radio &&
+              !current.audioSource &&
+              source === inputUrl &&
+              /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/.test(
+                line,
+              )
+            ) {
+              startSilent();
+              return;
+            }
             // HLS can skip an inaccessible segment and still exit successfully.
             // Keep its retries and live catch-up, but never silently shorten a recording.
             if (
@@ -875,6 +938,9 @@ export function createScheduledAudio(options: {
             );
         });
         const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
+          // A slow connection can take the whole lead to open. Give the decoder one lead from its
+          // first output to catch up, so a source that only arrives in real time can still play.
+          if (next.joins !== undefined) next.catchUpUntil ??= serverNowUs() + sendAhead() * 1000;
           const list = next.queues[wire];
           list.push(chunk);
           if (list.at(-1)!.offset - list[0]!.offset > aheadUs) pipe.pause();
@@ -955,13 +1021,43 @@ export function createScheduledAudio(options: {
         }
         return;
       }
-      const first = Math.min(
-        ...Object.values(current.queues).map((list) => list[0]?.offset ?? Infinity),
-      );
+      const lists = Object.values(current.queues);
+      const joins =
+        current.base === undefined &&
+        current.catchUpUntil !== undefined &&
+        now < current.catchUpUntil
+          ? current.joins
+          : undefined;
+      if (joins !== undefined) {
+        const needed = now + sendAhead() * 1000 - joins;
+        for (const wire of wires) {
+          const list = current.queues[wire];
+          while (list[0] && list[0].offset < needed) list.shift();
+          // A long wait can put even the whole read-ahead buffer in the past.
+          if (!list.length && current.pipes[wire]?.isPaused()) current.pipes[wire].resume();
+        }
+      }
+      const firsts = lists.map((list) => list[0]?.offset ?? Infinity),
+        first = Math.min(...firsts);
       if (current.base === undefined) {
-        if (first === Infinity || !current.anchored) return;
+        // A join can seek past the sound or discard its last samples. The picture still has an end.
+        if (
+          first === Infinity &&
+          current.exit === 0 &&
+          load?.duration &&
+          !load.live &&
+          !load.radio
+        ) {
+          halt();
+          timelineOnly(load, current.start, current.joins ?? now);
+          return;
+        }
+        // The speakers of both wires take over from the Device that plays it.
+        const last = joins === undefined ? first : Math.max(...firsts);
+        if (last === Infinity || !current.anchored) return;
         // Chunk timestamps are shared by the group; each player adds its own delay.
-        current.base = now + sendAhead() * 1000 - first;
+        current.base = joins ?? now + sendAhead() * 1000 - first;
+        if (joins !== undefined) current.opens = joins + last;
         if (!current.fixed && !current.sourceTimed)
           current.clock = [{ at: current.base, offset: 0 }];
         // From any time on: the other wire's first chunk can still come, a little earlier than this one.
@@ -1097,7 +1193,9 @@ export function createScheduledAudio(options: {
       const starving =
         (current.exit === undefined && drained) || soundClock(current, now).buffering;
       const status =
-        now >= current.base && (!starving || current.sourceTimed) ? "playing" : "loading";
+        now >= (current.opens ?? current.base) && (!starving || current.sourceTimed)
+          ? "playing"
+          : "loading";
       if (current.exit === 0 && drained) {
         const at = position();
         halt("end");
@@ -1235,7 +1333,7 @@ export function createScheduledAudio(options: {
             };
             for (const member of members) begin(member.deviceId);
             if (command.paused) report();
-            else void start();
+            else void start(load.since);
             break;
           case "pause":
             if (command.paused) pause();

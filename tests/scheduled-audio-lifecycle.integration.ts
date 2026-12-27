@@ -161,3 +161,24 @@ test("a live picture-only group plays on its plain timeline when the decoder for
   assert.equal(states.at(-1)!.timeline, undefined);
   children[1]!.emit("close", 1);
 });
+
+test("a picture without sound still plays its last second when a room joins", async (t) => {
+  const states: PlayerState[] = [];
+  const audio = createScheduledAudio({ name: "Couch", admit: () => false, changed() {} });
+  const group = audio.group("film", (state) => states.push(state));
+  t.after(async () => {
+    group.close();
+    await audio.close();
+  });
+  group.send({
+    type: "load",
+    playbackId: "film",
+    source: "https://media.example/film.mp4",
+    hasAudio: false,
+    duration: 10,
+    startPosition: 9.25,
+    since: Date.now(),
+  });
+  await until(() => states.at(-1)?.status !== "loading");
+  assert.equal(states.at(-1)?.status, "playing");
+});

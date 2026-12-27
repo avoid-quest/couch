@@ -1266,7 +1266,12 @@ export function createSession(
       };
       send({
         ...command,
-        ...(live ? {} : { startPosition: position }),
+        ...(live
+          ? {}
+          : {
+              startPosition:
+                held && pendingSeek?.playbackId === playbackId ? pendingSeek.position : position,
+            }),
         paused: pendingPause ?? (held?.pauses === pauses ? held.paused : status === "paused"),
         subtitles: withAdded(command.subtitles),
         ...carried(state.player),
@@ -1422,6 +1427,15 @@ export function createSession(
           send({ type: "speed", playbackId, speed: hold.speed });
         },
       };
+    },
+    // A group can still be reporting the state from before its last command.
+    get pendingTransport() {
+      const { playbackId } = state.player;
+      return (
+        pendingPause !== null ||
+        rate?.playbackId === playbackId ||
+        pendingSeek?.playbackId === playbackId
+      );
     },
     get pauses() {
       return pauses;
