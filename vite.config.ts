@@ -160,6 +160,8 @@ export default defineConfig(({ command }) => ({
           "assets/{sendspin,client-identity,dist}-*",
           "assets/live-{player,feed,buffer,worklet,pcm,video}-*",
           "assets/live-????????.js",
+          // Only where error reports are on (src/client/error-reporting.ts).
+          "assets/sentry-*",
           "client/**",
         ],
       },

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ErrorInfo } from "react";
 import { couchApp } from "./session/native-context";
 import { sentryDsn } from "../shared/sentry";
 
@@ -49,5 +49,24 @@ export function subscribeReporting(listener: () => void) {
 }
 
 export const isReportingEnabled = () => enabled;
+
+// Reports are off until somebody turns them on, so most Devices never load Sentry.
+let sentry: typeof import("./sentry") | undefined;
+/** Loads what reports errors, if they are to be reported. Without it Couch works on, and tries again at the next start. */
+export async function loadReporting() {
+  if (sentryDsn && enabled) sentry ??= await import("./sentry").catch(() => undefined);
+}
+subscribeReporting(() => void loadReporting());
+
+const reportReactError = (error: unknown, info: ErrorInfo) =>
+  (sentry?.reportReactError ?? console.error)(error, info);
+export const reactErrorOptions = sentryDsn
+  ? {
+      onCaughtError: reportReactError,
+      onRecoverableError: reportReactError,
+      onUncaughtError: reportReactError,
+    }
+  : undefined;
+
 export const useErrorReporting = () =>
   useSyncExternalStore(subscribeReporting, isReportingEnabled, () => false);

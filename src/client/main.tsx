@@ -1,5 +1,5 @@
 import "./console-errors";
-import { reactErrorOptions } from "./sentry";
+import { loadReporting, reactErrorOptions } from "./error-reporting";
 import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
@@ -35,10 +35,14 @@ function SessionRouter() {
   );
 }
 
-const hasId = await loadDeviceId().then(
-  () => true,
-  () => false,
-);
+const [hasId] = await Promise.all([
+  loadDeviceId().then(
+    () => true,
+    () => false,
+  ),
+  // There before anything renders, so it hears of the first error too.
+  loadReporting(),
+]);
 createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
     {hasId ? (
