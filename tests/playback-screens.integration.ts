@@ -406,3 +406,39 @@ test("returning to one room keeps the speed chosen together", { timeout: 20_000 
     await f.close();
   }
 });
+
+for (const action of [
+  { type: "pause", paused: true },
+  { type: "speed", speed: 1.5 },
+  { type: "seek", position: 65 },
+] as const)
+  test(
+    `a ${action.type} sent just before a room leaves reaches the one left`,
+    { timeout: 20_000 },
+    async () => {
+      const f = await liveFixture();
+      try {
+        const { tv, told, from, playbackId } = await joined(f);
+        await until(() => told(from).some((command) => command.type === "follow"));
+        tv.report({ playbackId, position: 12, duration: 100, seekable: true });
+        await until(
+          () =>
+            tv.state.outputs?.find((output) => output.deviceId === tv.id)?.state === "playing" &&
+            tv.state.player.seekable,
+        );
+        const back = tv.messages.length;
+        const results = await Promise.all([
+          f.receiver.command({ ...action, playbackId }),
+          f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 }),
+        ]);
+        for (const result of results) assert.ok(result.ok, result.error);
+        await until(() => told(back).some((command) => command.type === "load"));
+        const load = tv.load();
+        if (action.type === "pause") assert.equal(load?.paused, true);
+        if (action.type === "speed") assert.equal(load?.preferences?.speed, action.speed);
+        if (action.type === "seek") assert.equal(load?.startPosition, action.position);
+      } finally {
+        await f.close();
+      }
+    },
+  );

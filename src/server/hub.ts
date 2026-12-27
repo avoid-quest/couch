@@ -2088,6 +2088,7 @@ export async function createHub(options: HubOptions) {
       screen = playback.screens.get(tab);
     return (
       !playback.carrying &&
+      !playback.session.pendingTransport &&
       player.status === "playing" &&
       !player.buffering &&
       !!screen?.started &&
