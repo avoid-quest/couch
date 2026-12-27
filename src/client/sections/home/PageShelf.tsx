@@ -65,9 +65,11 @@ export function PageShelf({
       primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
-  // Its titles decide how tall it stands, and they arrive after the rows below are drawn: until then it is as tall as it
-  // last was on this device, so those rows stay where they are.
+  // Its titles decide how tall it stands, and they arrive after the rows below are drawn. Until then it is as tall as it
+  // last was on this device. The first time nobody knows, so the rows below wait for it out of sight (index.css), but not
+  // for long, as its site may not answer.
   const heightKey = `couch.section-height:${url}`;
+  const lastHeight = Number(localStorage.getItem(heightKey));
   const filled = hits.length > 0;
   useEffect(() => {
     if (!filled) return;
@@ -77,6 +79,12 @@ export function PageShelf({
     observer.observe(root.current!);
     return () => observer.disconnect();
   }, [filled, heightKey]);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!near) return;
+    const timer = setTimeout(() => setLate(true), 4_000);
+    return () => clearTimeout(timer);
+  }, [near]);
   return (
     // Placeholders below the view hold still: their pulse is styled anew in every frame the page draws, such as a scroll's.
     <div
@@ -85,7 +93,8 @@ export function PageShelf({
         "grid min-w-0 content-start gap-2",
         !near && "**:data-[slot=skeleton]:animate-none",
       )}
-      style={loading ? { minHeight: Number(localStorage.getItem(heightKey)) } : undefined}
+      data-unsettled={(loading && !lastHeight && !late) || undefined}
+      style={loading ? { minHeight: lastHeight } : undefined}
     >
       {near && (
         <SearchOnlineResults

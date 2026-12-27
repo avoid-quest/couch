@@ -196,17 +196,29 @@ const href = (src: string | undefined) => {
     return "";
   }
 };
+// The shapes that no source told, such as NTS's: the next time these covers have them from the start.
+const untoldKey = "couch.art-ratios";
+const untold = new Map<string, number>(
+  JSON.parse(globalThis.localStorage?.getItem(untoldKey) ?? "[]"),
+);
+function remember(url: string, ratio: number) {
+  untold.delete(url);
+  untold.set(url, ratio);
+  localStorage.setItem(untoldKey, JSON.stringify([...untold].slice(-100)));
+}
 /**
  * The picture's own proportions (width over height), read from the image inside the element once it has loaded, so
- * the Stage and the player size it whole at its true shape. Until then they are what its source says of its `images`, else
- * `fallback` (its kind's shape), which also stands when the picture tells none (a vector logo without a size).
+ * the Stage and the player size it whole at its true shape. Until then they are what this device last read, what its
+ * source says of its `images`, or `fallback` (its kind's shape), which also stands when the picture tells none (a vector
+ * logo without a size).
  */
 export function useArtRatio(src: string | undefined, fallback: number, images?: CoverSizes) {
   const [measured, setMeasured] = useState<{ src: string; ratio: number }>();
   const url = href(src);
   const { width, height } = coverSizes(src, images)?.find((image) => image.height) ?? {};
   const told = width && height ? width / height : fallback;
-  const natural = measured?.src === url ? measured.ratio : (shown.get(url) ?? told);
+  const natural =
+    measured?.src === url ? measured.ratio : (shown.get(url) ?? untold.get(url) ?? told);
   // YouTube's 4:3 thumbnails (hqdefault) are its 16:9 frame between black bars: they show at 16:9, their bars cropped.
   const ratio = Math.abs(natural - 4 / 3) < 0.01 && letterboxed.test(url) ? 16 / 9 : natural;
   const ref = useCallback(
@@ -223,7 +235,9 @@ export function useArtRatio(src: string | undefined, fallback: number, images?: 
           image.naturalHeight &&
           image.naturalWidth / image.naturalHeight !== natural
         ) {
-          setMeasured({ src: url, ratio: image.naturalWidth / image.naturalHeight });
+          const own = image.naturalWidth / image.naturalHeight;
+          setMeasured({ src: url, ratio: own });
+          if (!letterboxed.test(url)) remember(url, own);
         }
       };
       // A load doesn't bubble, but it passes the element on its way down.

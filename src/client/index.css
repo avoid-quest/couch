@@ -1728,6 +1728,15 @@ html[data-stage-under-header] .app-header {
 [data-nav-rail] a[aria-current="page"] {
   font-weight: 600;
 }
+/* Until a row knows how tall it stands, what is below it loads out of sight, so that nothing moves that people see
+   (PageShelf.tsx). */
+:is(
+    .home-shelves > :is([data-unsettled], [aria-busy="true"]),
+    .home-shelves:has(> :is([data-unsettled], [aria-busy="true"]))
+  )
+  ~ * {
+  visibility: hidden;
+}
 /* Personal shelves use one full-width rhythm, in the chosen Home order. */
 .home-shelves {
   display: grid;
