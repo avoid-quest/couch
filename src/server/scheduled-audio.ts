@@ -500,7 +500,11 @@ export function createScheduledAudio(options: {
     };
     // Plays the timeline with no decoder: a picture-only item, or a live one whose pictures can't
     // follow its timestamps.
-    const timelineOnly = (current: SyncedLoad, start = state.position) => {
+    const timelineOnly = (
+      current: SyncedLoad,
+      start = state.position,
+      base = serverNowUs() + leadUs,
+    ) => {
       const next: Run = {
         timelineOnly: true,
         start,
@@ -510,7 +514,7 @@ export function createScheduledAudio(options: {
         sent: { opus: [], pcm: [] },
         cursors: new Map(),
         pipes: {},
-        base: serverNowUs() + leadUs,
+        base,
         released: Infinity,
         timer: setInterval(() => tick(next), 50),
       };
@@ -985,6 +989,12 @@ export function createScheduledAudio(options: {
       const firsts = lists.map((list) => list[0]?.offset ?? Infinity),
         first = Math.min(...firsts);
       if (current.base === undefined) {
+        // A join can seek past the sound or discard its last samples. The picture still has an end.
+        if (first === Infinity && current.exit === 0 && current.joins !== undefined && load) {
+          halt();
+          timelineOnly(load, current.start, current.joins);
+          return;
+        }
         // The speakers of both wires take over from the Device that plays it.
         const last = joins === undefined ? first : Math.max(...firsts);
         if (last === Infinity || !current.anchored) return;

@@ -746,3 +746,27 @@ for (const [opusLate, startPosition] of [
       assert.ok(told >= 0 && told < 100, `told ${told} ms after its first sound`);
     },
   );
+
+test(
+  "a group that joins past the last audio sample still ends",
+  { timeout: 10_000, skip },
+  async (t) => {
+    const { group, states, counts, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    // The picture lasts 32 seconds, but the sound ends at 30, before the group can be heard.
+    group.send({
+      type: "load",
+      playbackId: "count",
+      source: counts,
+      duration: 32,
+      startPosition: 29.3,
+      since: Date.now(),
+    });
+    await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+    assert.ok(
+      states.some(({ status }) => status === "playing"),
+      "The last picture was skipped.",
+    );
+  },
+);
