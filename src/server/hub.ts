@@ -5427,7 +5427,11 @@ export async function createHub(options: HubOptions) {
               broadcast();
             }
           }
-          if (playback && (playback.renderer === socket || playback.carrying === socket))
+          if (
+            playback &&
+            player.playbackId === playback.loaded?.playbackId &&
+            (playback.renderer === socket || playback.carrying === socket)
+          )
             playback.place =
               player.status === "playing" && !player.buffering
                 ? { position: player.position, at: Date.now() }

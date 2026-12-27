@@ -295,6 +295,8 @@ test(
       assert.deepEqual(told(from), []);
       // It plays on, and so does what everybody sees.
       tv.report({ playbackId, position: 40, duration: 100 });
+      // A late tick for the preceding item cannot move the group's starting point.
+      tv.report({ playbackId: "previous", position: 75, duration: 100 });
       await until(() => f.receiver.state.player.position >= 40);
       const statuses = new Set<string>();
       await until(() => {
