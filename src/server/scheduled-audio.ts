@@ -77,6 +77,7 @@ type Run = {
   base?: number;
   // When its first sample would be due beside the Device that plays it already; and when the group is first heard.
   joins?: number;
+  catchUpUntil?: number;
   opens?: number;
   // A buffered source can resume after a gap. Earlier sound keeps its original play times.
   clock?: { at: number; offset: number }[];
@@ -896,6 +897,9 @@ export function createScheduledAudio(options: {
             );
         });
         const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
+          // A slow connection can take the whole lead to open. Give the decoder one lead from its
+          // first output to catch up, so a source that only arrives in real time can still play.
+          if (next.joins !== undefined) next.catchUpUntil ??= serverNowUs() + sendAhead() * 1000;
           const list = next.queues[wire];
           list.push(chunk);
           if (list.at(-1)!.offset - list[0]!.offset > aheadUs) pipe.pause();
@@ -977,15 +981,21 @@ export function createScheduledAudio(options: {
         return;
       }
       const lists = Object.values(current.queues);
-      // What is due before anybody can hear the group is left out. A source that hasn't made up for that by the time
-      // its first sample is due starts late instead.
       const joins =
-        current.base === undefined && current.joins && now < current.joins
+        current.base === undefined &&
+        current.catchUpUntil !== undefined &&
+        now < current.catchUpUntil
           ? current.joins
           : undefined;
-      if (joins !== undefined)
-        for (const list of lists)
-          while (list[0] && joins + list[0].offset < now + sendAhead() * 1000) list.shift();
+      if (joins !== undefined) {
+        const needed = now + sendAhead() * 1000 - joins;
+        for (const wire of wires) {
+          const list = current.queues[wire];
+          while (list[0] && list[0].offset < needed) list.shift();
+          // A long wait can put even the whole read-ahead buffer in the past.
+          if (!list.length && current.pipes[wire]?.isPaused()) current.pipes[wire].resume();
+        }
+      }
       const firsts = lists.map((list) => list[0]?.offset ?? Infinity),
         first = Math.min(...firsts);
       if (current.base === undefined) {

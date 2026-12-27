@@ -29,20 +29,26 @@ async function until(predicate: () => boolean, message: string, timeout = 5_000)
 
 // Core and a WAV server for one test: receivers connect as Sendspin players with the codec they ask for.
 // opusLate: FFmpeg's Opus reaches Core 300 ms after its PCM.
-async function fixture(t: TestContext, { opusLate = false } = {}) {
+async function fixture(t: TestContext, { opusLate = false, decoderLate = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "couch-sendspin-ahead-"));
   const late = join(directory, "ffmpeg-opus-late");
   // It becomes FFmpeg, so stopping it leaves nothing running.
-  writeFileSync(late, `#!/bin/bash\nexec "${ffmpeg}" "$@" > >(exec 3>&-; sleep 0.3; exec cat)\n`, {
-    mode: 0o755,
-  });
+  writeFileSync(
+    late,
+    decoderLate
+      ? `#!/bin/bash\nsleep 1.2\nexec "${ffmpeg}" "$@"\n`
+      : `#!/bin/bash\nexec "${ffmpeg}" "$@" > >(exec 3>&-; sleep 0.3; exec cat)\n`,
+    {
+      mode: 0o755,
+    },
+  );
   const clients: SendspinClient[] = [];
   const keys = [Identity.generate(), Identity.generate()];
   const core = createSendspin({
     name: "Ahead fixture",
     admit: (id) => keys.some((key) => key.peerId === id),
     changed: () => {},
-    ffmpeg: async () => (opusLate ? late : ffmpeg),
+    ffmpeg: async () => (opusLate || decoderLate ? late : ffmpeg),
   });
   const states: { at: number; status: PlayerState["status"] }[] = [];
   const group = core.group("ahead", ({ status }) => states.push({ at: serverNowUs(), status }));
@@ -709,16 +715,17 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
 
 // Somebody hears the song on one Device already. When others join, that Device plays on until the group is heard, so
 // the group has to be where that Device is by then, however long FFmpeg took to begin.
-for (const [opusLate, startPosition] of [
-  [false, 5],
-  [true, 5],
-  [false, 0],
+for (const [startPosition, delay, description] of [
+  [5, {}, ""],
+  [5, { opusLate: true }, ", also when Opus begins late"],
+  [5, { decoderLate: true }, ", also when decoding takes longer than the lead"],
+  [0, {}, ""],
 ] as const)
   test(
-    `a group joins a song where the Device that plays it is, from ${startPosition} s${opusLate ? ", also when FFmpeg begins late" : ""}`,
+    `a group joins a song where the Device that plays it is, from ${startPosition} s${description}`,
     { timeout: 20_000, skip },
     async (t) => {
-      const { group, states, counts, receiver } = await fixture(t, { opusLate });
+      const { group, states, counts, receiver } = await fixture(t, delay);
       const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
       group.members([{ deviceId: speaker.id, level: 100 }]);
       const since = Date.now() - 400;
