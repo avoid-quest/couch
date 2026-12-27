@@ -1259,6 +1259,11 @@ export async function createHub(options: HubOptions) {
       if (command.type === "load") {
         failures.delete(playback.renderer);
         browserLoads.set(playback.renderer, command);
+      } else if (command.type === "speed") {
+        // This is the speed the tab returns to when it stops following the group.
+        const load = browserLoads.get(playback.renderer);
+        if (load?.playbackId === command.playbackId)
+          browserLoads.set(playback.renderer, transportLoad(load, command));
       }
       send(playback.renderer, playerCommand(command));
     }

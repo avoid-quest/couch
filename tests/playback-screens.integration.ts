@@ -262,7 +262,7 @@ test(
 
 // Someone hears a film on the TV and adds a speaker. The TV's own sound goes on until the group is heard, a second later:
 // told to follow it before, the TV would be silent for that long. Back alone, it is in step already and only opens its sound.
-const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0) => {
+const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0, speed = 1) => {
   const tv = await f.connect(2, "&video=1&audio=1");
   await f.speaker(1);
   await f.speaker(2);
@@ -278,6 +278,11 @@ const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0
   await new Promise((resolve) => setTimeout(resolve, loadsForMs));
   tv.report({ playbackId, position: 10, duration: 100, seekable: true });
   await until(() => f.receiver.state.player.status === "playing");
+  if (speed !== 1) {
+    await f.receiver.command({ type: "speed", playbackId, speed });
+    tv.report({ playbackId, position: 10, duration: 100, seekable: true, speed });
+    await until(() => f.receiver.state.player.speed === speed);
+  }
   const told = (from: number) =>
     tv.messages.slice(from).flatMap((m) => (m.type === "player" ? [m.command] : []));
   const from = tv.messages.length;
@@ -374,6 +379,29 @@ test("a group formed as a film begins is where the film is", { timeout: 20_000 }
     assert.equal(tv.state.player.status, "playing");
     const { position } = tv.state.player;
     assert.ok(position >= 11 && position < 11.5, `at ${position}`);
+  } finally {
+    await f.close();
+  }
+});
+
+test("returning to one room keeps the speed chosen together", { timeout: 20_000 }, async () => {
+  const f = await liveFixture();
+  try {
+    const { tv, told, from, playbackId } = await joined(f, 0, 1.5);
+    await until(() => told(from).some((command) => command.type === "follow"));
+    await f.receiver.command({ type: "speed", playbackId, speed: 1 });
+    await until(() => tv.state.player.status === "playing" && tv.state.player.speed === 1);
+    tv.report({ playbackId, position: 14, duration: 100, speed: 1 });
+    await until(
+      () => tv.state.outputs?.find((output) => output.deviceId === tv.id)?.state === "playing",
+    );
+    const back = tv.messages.length;
+    await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 });
+    await until(() =>
+      told(back).some((command) => command.type === "load" || command.type === "speed"),
+    );
+    const speed = told(back).find((command) => command.type === "load" || command.type === "speed");
+    assert.equal(speed?.type === "load" ? speed.preferences?.speed : speed?.speed, 1);
   } finally {
     await f.close();
   }
