@@ -519,10 +519,12 @@ export function createScheduledAudio(options: {
       current: SyncedLoad,
       start = state.position,
       base = serverNowUs() + leadUs,
+      joins?: number,
     ) => {
       const next: Run = {
         timelineOnly: true,
         start,
+        joins,
         anchored: true,
         speed: state.speed ?? 1,
         queues: { opus: [], pcm: [] },
@@ -738,12 +740,15 @@ export function createScheduledAudio(options: {
         const speed = state.speed ?? 1,
           live = !!current.live && !current.radio,
           ahead = sendAhead();
-        // It would be over by then.
         const joins =
-          since !== undefined && joining(ahead) < (current.duration ?? 0)
-            ? serverNowUs() + ahead * 1000
-            : undefined;
+          since !== undefined && current.duration ? serverNowUs() + ahead * 1000 : undefined;
         const start = joins === undefined ? state.position : joining(ahead);
+        // It is over before the group would be heard: the Device that plays it goes on to the end.
+        if (joins !== undefined && start >= current.duration!) {
+          await proxy?.close();
+          if (attempt === generation) timelineOnly(current, start, joins, joins);
+          return;
+        }
         const seek =
           joins !== undefined ||
           (start > 0 &&
