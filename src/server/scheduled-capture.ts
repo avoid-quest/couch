@@ -248,7 +248,7 @@ export function createScheduledCapture(
         if (packet.sampleRate !== format!.sampleRate || packet.channels !== format!.channels)
           throw new Error("Capture format changed without a new generation.");
         const gap = packet.samplePosition - nextSample;
-        if (packet.sequence <= sequence || gap < 0 || gap > packet.sampleRate * 0.04)
+        if (packet.sequence <= sequence || gap < 0 || gap > packet.sampleRate)
           throw new Error("Capture samples are missing or out of order.");
         const blocks = gap
           ? [

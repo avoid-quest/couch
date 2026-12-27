@@ -10,39 +10,41 @@ const until = async (check: () => boolean) => {
   }
 };
 
-test("a bounded browser capture gap becomes silence without ending the source", async (t) => {
-  const errors: string[] = [],
-    pcm: Buffer[] = [];
-  const source = createScheduledCapture(
-    async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-    (error) => errors.push(error),
-  );
-  t.after(() => source.close());
-  source.subscribe((event) => {
-    if (event.type === "chunk" && event.wire === "pcm") pcm.push(event.data);
-  });
-  for (let sequence = 0; sequence < 120; sequence++) {
-    if (sequence === 2) continue; // The browser worker reports the skipped sample position.
-    assert.equal(
-      source.write({
-        generation: "gap",
-        sequence,
-        samplePosition: sequence * 480,
-        capturedAtUs: 1_000_000 + sequence * 10_000,
-        sampleRate: 48000,
-        channels: 2,
-        pcm: new Float32Array(960).fill(0.25),
-      }),
-      true,
+for (const lost of [1, 50])
+  test(`a browser's capture gap of ${lost * 10} ms becomes silence without ending the source`, async (t) => {
+    const errors: string[] = [],
+      pcm: Buffer[] = [];
+    const source = createScheduledCapture(
+      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      (error) => errors.push(error),
     );
-  }
-  await until(() => errors.length > 0 || Buffer.concat(pcm).length > 1440 * 4 + 1);
-  assert.deepEqual(errors, []);
-  const bytes = Buffer.concat(pcm);
-  assert.equal(bytes.readInt16LE(960 * 4), 0);
-  assert.equal(bytes.readInt16LE(1439 * 4), 0);
-  assert.equal(bytes.readInt16LE(1440 * 4), 8192);
-});
+    t.after(() => source.close());
+    source.subscribe((event) => {
+      if (event.type === "chunk" && event.wire === "pcm") pcm.push(event.data);
+    });
+    for (let sequence = 0; sequence < 120 + lost; sequence++) {
+      if (sequence >= 2 && sequence < 2 + lost) continue; // The browser worker reports the skipped sample position.
+      assert.equal(
+        source.write({
+          generation: "gap",
+          sequence,
+          samplePosition: sequence * 480,
+          capturedAtUs: 1_000_000 + sequence * 10_000,
+          sampleRate: 48000,
+          channels: 2,
+          pcm: new Float32Array(960).fill(0.25),
+        }),
+        true,
+      );
+    }
+    const end = 960 + lost * 480;
+    await until(() => errors.length > 0 || Buffer.concat(pcm).length > end * 4 + 1);
+    assert.deepEqual(errors, []);
+    const bytes = Buffer.concat(pcm);
+    assert.equal(bytes.readInt16LE(960 * 4), 0);
+    assert.equal(bytes.readInt16LE((end - 1) * 4), 0);
+    assert.equal(bytes.readInt16LE(end * 4), 8192);
+  });
 
 test(
   "FFmpeg converts native mono/stereo rates to PCM and Opus and retires old capture generations",
