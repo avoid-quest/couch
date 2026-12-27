@@ -37,6 +37,8 @@ export const loadShare = part(async () => {
   return { ShareDialog, SharingCapsule };
 });
 
+export const loadQr = part(() => import("qrcode.react"));
+
 /** A part of the page, there once `ask` has loaded it. */
 export function usePart<T>(load: () => Promise<T>) {
   const [loaded, setLoaded] = useState<T>();
