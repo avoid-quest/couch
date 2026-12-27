@@ -57,7 +57,10 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
   const server = createServer((request, response) => {
     response.setHeader("Content-Type", "audio/wav");
     if (request.url !== "/count.wav") {
-      response.end(readFileSync(join(directory, "tone.wav")));
+      if (request.url === "/silent.mp4") response.setHeader("Content-Type", "video/mp4");
+      response.end(
+        readFileSync(join(directory, request.url === "/silent.mp4" ? "silent.mp4" : "tone.wav")),
+      );
       return;
     }
     // FFmpeg reads ahead before it goes to its place, so it has to ask for that again.
@@ -96,6 +99,12 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
       "2",
       join(directory, "tone.wav"),
     ],
+    { stdio: "pipe" },
+  );
+  execFileSync(
+    ffmpeg,
+    // prettier-ignore
+    ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10", "-t", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(directory, "silent.mp4")],
     { stdio: "pipe" },
   );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -141,7 +150,14 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
       },
     };
   }
-  return { group, states, source: `${origin}/tone.wav`, counts: `${origin}/count.wav`, receiver };
+  return {
+    group,
+    states,
+    source: `${origin}/tone.wav`,
+    counts: `${origin}/count.wav`,
+    silent: `${origin}/silent.mp4`,
+    receiver,
+  };
 }
 // Every sample says which millisecond it is.
 const counting = (seconds: number) => {
@@ -806,5 +822,32 @@ test(
       paused !== undefined && Math.abs(paused - at) < 0.2,
       `paused at ${paused} instead of ${at}`,
     );
+  },
+);
+
+// Core has only the address of a film, and its sound is asked for: only FFmpeg finds that there is none. The Device that
+// shows it already plays on, and the group keeps its time.
+test(
+  "a film without a sound track plays on when a room joins",
+  { timeout: 10_000, skip },
+  async (t) => {
+    const { group, states, silent, counts, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    const since = Date.now() - 400;
+    const film = { type: "load", playbackId: "silent", source: silent, duration: 30 } as const;
+    group.send({ ...film, startPosition: 5, since });
+    await until(() => states.at(-1)?.status === "playing", "The film never played.");
+    const { position } = states.at(-1)!,
+      at = 5 + (Date.now() - since) / 1000;
+    assert.ok(Math.abs(position - at) < 0.2, `at ${position} instead of ${at}`);
+    // A level, or another speaker, doesn't ask for its sound again.
+    group.members([{ deviceId: speaker.id, level: 50 }]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(!states.some(({ status }) => status === "error"));
+    assert.equal(states.at(-1)?.status, "playing");
+    // Sound that comes apart from its picture has to be there.
+    group.send({ ...film, playbackId: "apart", source: counts, audioSource: silent });
+    await until(() => states.at(-1)?.status === "error", "The missing sound was hidden.");
   },
 );

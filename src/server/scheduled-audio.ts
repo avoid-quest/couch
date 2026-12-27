@@ -570,6 +570,13 @@ export function createScheduledAudio(options: {
       const joining = (aheadMs: number) =>
         state.position +
         (since === undefined ? 0 : ((Date.now() + aheadMs - since) / 1000) * (state.speed ?? 1));
+      // The item has no sound track at all, which only its decoder could tell: its pictures play on the plain timeline.
+      const startSilent = () => {
+        halt();
+        load = { ...current, hasAudio: false };
+        state = { ...state, tracks: [] };
+        void start(since);
+      };
       // A decoder that runs again (a speaker joined a picture-only run) gives back its timestamps.
       state = { ...state, status: "loading", buffering: false, error: null, timeline: undefined };
       const signal = AbortSignal.timeout(15_000);
@@ -866,6 +873,19 @@ export function createScheduledAudio(options: {
           const lines = (partial + text).split("\n");
           partial = lines.pop()!;
           for (const line of lines) {
+            // Where the sound comes apart, or from a playlist's own choice, a missing track is a failure.
+            if (
+              !live &&
+              !current.radio &&
+              !current.audioSource &&
+              source === inputUrl &&
+              /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/.test(
+                line,
+              )
+            ) {
+              startSilent();
+              return;
+            }
             // HLS can skip an inaccessible segment and still exit successfully.
             // Keep its retries and live catch-up, but never silently shorten a recording.
             if (
