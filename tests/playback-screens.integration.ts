@@ -261,7 +261,7 @@ test(
 );
 
 // Someone hears a film on the TV and adds a speaker. The TV's own sound goes on until the group is heard, a second later:
-// told to follow it before, the TV would be silent for that long.
+// told to follow it before, the TV would be silent for that long. Back alone, it is in step already and only opens its sound.
 const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0) => {
   const tv = await f.connect(2, "&video=1&audio=1");
   await f.speaker(1);
@@ -285,35 +285,61 @@ const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0
   await until(() => !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed"));
   return { tv, playbackId, told, from };
 };
-test("the Device that plays goes on until its group is heard", { timeout: 20_000 }, async () => {
-  const f = await liveFixture();
-  try {
-    const { tv, playbackId, told, from } = await joined(f);
-    assert.deepEqual(told(from), []);
-    // It plays on, and so does what everybody sees.
-    tv.report({ playbackId, position: 40, duration: 100 });
-    await until(() => f.receiver.state.player.position >= 40);
-    const statuses = new Set<string>();
-    await until(() => {
-      statuses.add(f.receiver.state.player.status);
-      return told(from).length === 2;
-    });
-    assert.deepEqual([...statuses], ["playing"]);
-    assert.deepEqual(
-      told(from).map((command) => [command.type, command.type === "volume" && command.volume]),
-      [
-        ["follow", false],
-        ["volume", 0],
-      ],
-    );
-    // The group began at least the second later that it took to be heard.
-    await until(() => f.receiver.state.player.position !== 40);
-    assert.ok(f.receiver.state.player.position >= 41);
-    assert.ok(f.receiver.state.player.position < 41.5);
-  } finally {
-    await f.close();
-  }
-});
+test(
+  "the Device that plays goes on until its group is heard, and when it is alone again",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId, told, from } = await joined(f);
+      assert.deepEqual(told(from), []);
+      // It plays on, and so does what everybody sees.
+      tv.report({ playbackId, position: 40, duration: 100 });
+      await until(() => f.receiver.state.player.position >= 40);
+      const statuses = new Set<string>();
+      await until(() => {
+        statuses.add(f.receiver.state.player.status);
+        return told(from).length === 2;
+      });
+      assert.deepEqual([...statuses], ["playing"]);
+      assert.deepEqual(
+        told(from).map((command) => [command.type, command.type === "volume" && command.volume]),
+        [
+          ["follow", false],
+          ["volume", 0],
+        ],
+      );
+      // The group began at least the second later that it took to be heard.
+      await until(() => f.receiver.state.player.position !== 40);
+      assert.ok(f.receiver.state.player.position >= 41);
+      assert.ok(f.receiver.state.player.position < 41.5);
+      tv.report({ playbackId, position: 42, duration: 100, status: "playing" });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const back = tv.messages.length;
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        level: 0,
+        picture: false,
+      });
+      await until(() => told(back).length > 0);
+      // Its group's sound ends a moment after its own begins.
+      const listens = () =>
+        tv.messages.findLast((m) => m.type === "sendspin" && m.listen) ===
+        tv.messages.findLast((m) => m.type === "sendspin");
+      const opened = performance.now();
+      await until(() => !listens());
+      assert.ok(performance.now() - opened > 100);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const [follow, ...more] = told(back);
+      assert.ok(follow?.type === "follow" && follow.follow === null);
+      assert.ok(more.length > 0);
+      for (const volume of more) assert.ok(volume.type === "volume" && volume.volume > 0);
+    } finally {
+      await f.close();
+    }
+  },
+);
 test(
   "a seek before the group is heard silences the Device that still plays alone",
   { timeout: 20_000 },

@@ -438,6 +438,8 @@ export async function createHub(options: HubOptions) {
     carrying?: Socket<SocketData>;
     // Where the tab that plays it alone last said it was, and when; none while it stands.
     place?: { position: number; at: number };
+    // The group it just left, still heard on the Device that plays on alone (retire).
+    leaving?: { deviceId: string; end: () => void };
     next?: Socket<SocketData>;
     joining?: Output;
     state?: SessionState;
@@ -1173,6 +1175,7 @@ export async function createHub(options: HubOptions) {
     return liveStreams.ready(source.id, signal);
   };
   const newGroup = (playback: Playback) => {
+    playback.leaving?.end();
     playback.unmapped = undefined;
     const group = sendspin.group(playback.id, (player) => {
       if (playback.synced !== group) return;
@@ -1273,6 +1276,7 @@ export async function createHub(options: HubOptions) {
   });
   const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
     playback.place = undefined;
+    playback.leaving?.end();
     const preparing = playback.groupPreparation;
     if (command.type === "load" || command.type === "stop") {
       if (command.type === "load" && preparing?.loaded.playbackId === command.playbackId)
@@ -2050,6 +2054,48 @@ export async function createHub(options: HubOptions) {
     );
     send(tab, playerCommand({ type: "volume", volume: 0 }));
   };
+  // The Device that plays on alone shows its picture in step with the group, so its own sound only opens. Both are
+  // heard for a moment: neither begins or ends at once.
+  const overlapMs = 150;
+  const retire = (
+    playback: Playback,
+    group: NonNullable<Playback["synced"]>,
+    tab: Socket<SocketData>,
+  ) => {
+    group.members(members(playback));
+    const end = () => {
+      if (playback.leaving !== leaving) return;
+      playback.leaving = undefined;
+      group.close();
+    };
+    const leaving = { deviceId: deviceOf(tab), end };
+    playback.leaving = leaving;
+    setTimeout(() => {
+      if (closed) return;
+      end();
+      broadcast();
+    }, overlapMs);
+  };
+  // Whether its tab has the sound of what it shows, too, and plays it as the group did here.
+  const canGoOn = (playback: Playback, tab: Socket<SocketData>) => {
+    const { player } = stateOf(playback),
+      load = browserLoads.get(tab),
+      screen = playback.screens.get(tab);
+    return (
+      !playback.carrying &&
+      player.status === "playing" &&
+      !player.buffering &&
+      !!screen?.started &&
+      !screen.error &&
+      screen.playbackId === player.playbackId &&
+      load?.playbackId === player.playbackId &&
+      !load.follow &&
+      !!load.output?.sound &&
+      sendspin.started(deviceOf(tab)) &&
+      webAudioLoad(load) === webAudio(playback) &&
+      (load.preferences?.speed ?? 1) === (player.speed ?? 1)
+    );
+  };
   // A level reaches every player: a group's speakers, each receiver of a Direct live input at its own, else the renderer.
   const level = (playback: Playback) => {
     const sourceId = sourceOf(playback);
@@ -2345,11 +2391,13 @@ export async function createHub(options: HubOptions) {
         paused: stateOf(playback).player.status === "paused",
         pauses: playback.session.pauses,
       };
-      relieve(playback);
-      playback.synced.close();
-      playback.synced = undefined;
       const device = playback.outputs[0]?.deviceId;
       const tab = device && newest(device);
+      const goesOn = !!tab && !source && canGoOn(playback, tab);
+      relieve(playback);
+      if (goesOn) retire(playback, playback.synced, tab);
+      else playback.synced.close();
+      playback.synced = undefined;
       // A screen on the Device left plays on, with its sound; any other screen stops.
       const { playbackId } = stateOf(playback).player;
       if (tab && !source && playback.screens.get(tab)?.playbackId === playbackId)
@@ -2357,6 +2405,16 @@ export async function createHub(options: HubOptions) {
       show(playback);
       if (tab && !source) {
         playback.renderer = tab;
+        if (goesOn) {
+          deliver(playback, {
+            type: "follow",
+            playbackId: playbackId!,
+            follow: null,
+            compressor: playback.compressor,
+            fx: playback.fx,
+          });
+          level(playback);
+        }
         const generation = playback.generation;
         if (
           playbackId &&
@@ -2377,11 +2435,12 @@ export async function createHub(options: HubOptions) {
               ) {
                 playback.resolved = resolved;
                 playback.media = media;
-                playback.session.reload(prepared, false, held);
+                if (!goesOn) playback.session.reload(prepared, false, held);
               }
             },
             (error) => {
               if (
+                !goesOn &&
                 !playback.synced &&
                 playback.renderer === tab &&
                 playback.generation === generation &&
@@ -3342,9 +3401,10 @@ export async function createHub(options: HubOptions) {
       return projected.get(deviceId)!;
     };
     const hearing = new Set(
-      all().flatMap((playback) =>
-        playback.synced ? members(playback).map((member) => member.deviceId) : [],
-      ),
+      all().flatMap((playback) => [
+        ...(playback.synced ? members(playback).map((member) => member.deviceId) : []),
+        ...(playback.leaving ? [playback.leaving.deviceId] : []),
+      ]),
     );
     for (const socket of sockets) {
       try {
