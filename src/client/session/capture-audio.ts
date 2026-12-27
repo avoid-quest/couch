@@ -27,7 +27,8 @@ export async function prepareCaptureAudio(
 ) {
   const Processor = processor();
   if (!Processor) throw new Error("This browser cannot provide timestamped audio capture.");
-  const source = new Processor({ track, maxBufferSize: 4 });
+  // A page that is busy for a moment, as when its dialog closes, must not lose what comes meanwhile.
+  const source = new Processor({ track, maxBufferSize: 16 });
   const reader = source.readable.getReader();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -116,7 +117,7 @@ export function uploadCaptureAudio(
               frame.close();
               break;
             }
-            if (++queued > 8) {
+            if (++queued > 32) {
               frame.close();
               throw new Error("The capture worker cannot keep up with this input.");
             }

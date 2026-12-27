@@ -55,7 +55,7 @@ self.onmessage = async (event) => {
         view.setUint32(8, rate, true);
         view.setUint32(12, sequence++, true);
         view.setBigUint64(16, BigInt(step.position + start), true);
-        view.setBigInt64(24, BigInt(Math.round(timestamp + (start / rate) * 1e6)), true);
+        view.setBigInt64(24, BigInt(Math.round(step.timestamp + (start / rate) * 1e6)), true);
         view.setUint32(32, frames, true);
         new Float32Array(buffer, 40).set(samples.subarray(start * sent, (start + frames) * sent));
         if (connection.bufferedAmount + buffer.byteLength > 192_000)
