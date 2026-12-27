@@ -756,29 +756,30 @@ for (const [startPosition, delay, description] of [
     },
   );
 
-test(
-  "a group that joins past the last audio sample still ends",
-  { timeout: 10_000, skip },
-  async (t) => {
-    const { group, states, counts, receiver } = await fixture(t);
-    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
-    group.members([{ deviceId: speaker.id, level: 100 }]);
-    // The picture lasts 32 seconds, but the sound ends at 30, before the group can be heard.
-    group.send({
-      type: "load",
-      playbackId: "count",
-      source: counts,
-      duration: 32,
-      startPosition: 29.3,
-      since: Date.now(),
-    });
-    await until(() => states.at(-1)?.status === "ended", "The group never finished.");
-    assert.ok(
-      states.some(({ status }) => status === "playing"),
-      "The last picture was skipped.",
-    );
-  },
-);
+for (const startPosition of [29.3, 30.1])
+  test(
+    `a group that joins past the last audio sample still ends from ${startPosition} s`,
+    { timeout: 10_000, skip },
+    async (t) => {
+      const { group, states, counts, receiver } = await fixture(t);
+      const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+      group.members([{ deviceId: speaker.id, level: 100 }]);
+      // The picture lasts 32 seconds, but the sound ends at 30, before the group can be heard.
+      group.send({
+        type: "load",
+        playbackId: "count",
+        source: counts,
+        duration: 32,
+        startPosition,
+        since: Date.now(),
+      });
+      await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+      assert.ok(
+        states.some(({ status }) => status === "playing"),
+        "The last picture was skipped.",
+      );
+    },
+  );
 
 test(
   "pausing during a join holds the place heard on the original device",

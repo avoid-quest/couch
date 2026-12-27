@@ -1008,9 +1008,15 @@ export function createScheduledAudio(options: {
         first = Math.min(...firsts);
       if (current.base === undefined) {
         // A join can seek past the sound or discard its last samples. The picture still has an end.
-        if (first === Infinity && current.exit === 0 && current.joins !== undefined && load) {
+        if (
+          first === Infinity &&
+          current.exit === 0 &&
+          load?.duration &&
+          !load.live &&
+          !load.radio
+        ) {
           halt();
-          timelineOnly(load, current.start, current.joins);
+          timelineOnly(load, current.start, current.joins ?? now);
           return;
         }
         // The speakers of both wires take over from the Device that plays it.
