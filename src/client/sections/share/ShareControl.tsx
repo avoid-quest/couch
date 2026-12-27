@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ScreenShare } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { loadShare, usePart } from "@/session/parts";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { dismiss, stillSharing } from "@/toasts";
 import { viewersOf } from "./share";
-import { ShareDialog } from "./ShareDialog";
-import { SharingCapsule } from "./SharingCapsule";
 import { useShowShare } from "./show-share";
 
 /**
@@ -21,6 +20,11 @@ export function ShareControl() {
   const viewers = source ? viewersOf(state, source.id) : [];
   const stop = useStop();
   const { shown } = useShowShare();
+  const [share, askForShare] = usePart(loadShare);
+  const isSharing = !!sharing;
+  useEffect(() => {
+    if (isSharing) askForShare();
+  }, [isSharing]);
   // The capture keeps running once nobody watches: one toast, each time the last viewer leaves, gone once a viewer
   // returns or the share ends; its Stop stops only the share it spoke of.
   const watched = useRef(false);
@@ -53,9 +57,14 @@ export function ShareControl() {
           </ShareButton>
         )}
       </div>
-      {sharing && (
+      {sharing && share && (
         <div className="app-header-sharing min-w-0">
-          <SharingCapsule sharing={sharing} viewers={viewers} stop={stop} tv={tvPresentation} />
+          <share.SharingCapsule
+            sharing={sharing}
+            viewers={viewers}
+            stop={stop}
+            tv={tvPresentation}
+          />
         </div>
       )}
     </>
@@ -74,6 +83,7 @@ export function ShareButton({
 }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const [share, askForShare] = usePart(loadShare);
   return (
     <>
       <Button
@@ -83,11 +93,14 @@ export function ShareButton({
         className={className}
         aria-label="Share screen or sound"
         title="Share screen or sound"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          askForShare();
+        }}
       >
         {children}
       </Button>
-      <ShareDialog open={open} onOpenChange={setOpen} tv={tv} openerRef={opener} />
+      {share && <share.ShareDialog open={open} onOpenChange={setOpen} tv={tv} openerRef={opener} />}
     </>
   );
 }

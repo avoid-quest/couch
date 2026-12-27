@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { pairingCodeQuery } from "@/api/devices";
-import { QRCodeSVG } from "qrcode.react";
+import { Qr } from "@/components/Qr";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Spinner } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
@@ -40,7 +40,7 @@ export function SetupQr({
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">
       <div className="rounded-sm bg-foreground p-3 shadow-(--object-shadow)">
-        <QRCodeSVG
+        <Qr
           value={link.href}
           size={256}
           marginSize={2}

@@ -30,10 +30,4 @@ function updateReporting() {
 subscribeReporting(updateReporting);
 updateReporting();
 
-export const reactErrorOptions = sentryDsn
-  ? {
-      onCaughtError: Sentry.reactErrorHandler(console.error),
-      onRecoverableError: Sentry.reactErrorHandler(console.error),
-      onUncaughtError: Sentry.reactErrorHandler(console.error),
-    }
-  : undefined;
+export const reportReactError = Sentry.reactErrorHandler(console.error);
