@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { coverSizes, coverWidth } from "@/cover";
 import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
+import { storage } from "@/session/device-id";
 import type { CoverSizes } from "../../shared/media";
 
 /**
@@ -198,13 +199,18 @@ const href = (src: string | undefined) => {
 };
 // The shapes that no source told, such as NTS's: the next time these covers have them from the start.
 const untoldKey = "couch.art-ratios";
-const untold = new Map<string, number>(
-  JSON.parse(globalThis.localStorage?.getItem(untoldKey) ?? "[]"),
-);
+const readUntold = (): [string, number][] => {
+  try {
+    return JSON.parse(storage.getItem(untoldKey) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+const untold = new Map(readUntold());
 function remember(url: string, ratio: number) {
   untold.delete(url);
   untold.set(url, ratio);
-  localStorage.setItem(untoldKey, JSON.stringify([...untold].slice(-100)));
+  storage.setItem(untoldKey, JSON.stringify([...untold].slice(-100)));
 }
 /**
  * The picture's own proportions (width over height), read from the image inside the element once it has loaded, so

@@ -10,6 +10,7 @@ import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { useShell } from "@/sections/shell/shell-context";
+import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { shelfLength } from "./HomeSources";
@@ -34,11 +35,16 @@ export function PageShelf({
   const { credentials, available, openProvider } = useShell();
   const { connected, run, videoQualityPreference } = useSessionGate();
   const root = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  // Undefined until the browser says so.
+  const [near, setNear] = useState<boolean>();
+  const [late, setLate] = useState(false);
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+        const { boundingClientRect, isIntersecting } = entries.at(-1)!;
+        setNear((was) => was || isIntersecting);
+        // It is above what people see, where it may grow unseen: they went past it, or come up to it.
+        if (boundingClientRect.top < 0) setLate(true);
       },
       { rootMargin: "200px" },
     );
@@ -47,7 +53,7 @@ export function PageShelf({
   }, []);
   const page = useQuery({
     ...providerPageQuery(credentials, provider, { url }),
-    enabled: connected && near,
+    enabled: connected && !!near,
   });
   const part = page.data && newestPart(page.data);
   const [summary, setSummary] = useState<SearchResultSummary>();
@@ -66,20 +72,19 @@ export function PageShelf({
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
   // Its titles decide how tall it stands, and they arrive after the rows below are drawn. Until then it is as tall as it
-  // last was on this device. The first time nobody knows, so the rows below wait for it out of sight (index.css), but not
-  // for long, as its site may not answer.
+  // last was on this device. The first time nobody knows, so the rows below wait for it out of sight (index.css) once it
+  // comes near, but not for long, as its site may not answer.
   const heightKey = `couch.section-height:${url}`;
-  const lastHeight = Number(localStorage.getItem(heightKey));
+  const lastHeight = Number(storage.getItem(heightKey));
   const filled = hits.length > 0;
   useEffect(() => {
     if (!filled) return;
     const observer = new ResizeObserver(([entry]) =>
-      localStorage.setItem(heightKey, String(entry!.borderBoxSize[0]!.blockSize)),
+      storage.setItem(heightKey, String(entry!.borderBoxSize[0]!.blockSize)),
     );
     observer.observe(root.current!);
     return () => observer.disconnect();
   }, [filled, heightKey]);
-  const [late, setLate] = useState(false);
   useEffect(() => {
     if (!near) return;
     const timer = setTimeout(() => setLate(true), 4_000);
@@ -93,7 +98,7 @@ export function PageShelf({
         "grid min-w-0 content-start gap-2",
         !near && "**:data-[slot=skeleton]:animate-none",
       )}
-      data-unsettled={(loading && !lastHeight && !late) || undefined}
+      data-unsettled={(near !== false && loading && !lastHeight && !late) || undefined}
       style={loading ? { minHeight: lastHeight } : undefined}
     >
       {near && (
