@@ -433,8 +433,16 @@ export function createScheduledAudio(options: {
       };
     };
     const position = () => {
-      if (!run || run.base === undefined) return state.position;
-      const { elapsed } = soundClock(run, serverNowUs());
+      if (!run) return state.position;
+      const now = serverNowUs();
+      // Before the group starts, Pause and speed changes act where the first room is playing.
+      if (run.joins !== undefined && (run.base === undefined || now < run.joins))
+        return Math.min(
+          state.duration ?? Infinity,
+          run.start + ((now - run.joins) / 1e6) * run.speed,
+        );
+      if (run.base === undefined) return state.position;
+      const { elapsed } = soundClock(run, now);
       const heard = run.sourceTimed
         ? elapsed
         : Math.min(elapsed, run.released, run.decodedEnd ?? Infinity);

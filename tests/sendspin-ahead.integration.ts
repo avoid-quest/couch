@@ -50,8 +50,10 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
     changed: () => {},
     ffmpeg: async () => (opusLate || decoderLate ? late : ffmpeg),
   });
-  const states: { at: number; status: PlayerState["status"] }[] = [];
-  const group = core.group("ahead", ({ status }) => states.push({ at: serverNowUs(), status }));
+  const states: { at: number; status: PlayerState["status"]; position: number }[] = [];
+  const group = core.group("ahead", ({ status, position }) =>
+    states.push({ at: serverNowUs(), status, position }),
+  );
   const server = createServer((request, response) => {
     response.setHeader("Content-Type", "audio/wav");
     if (request.url !== "/count.wav") {
@@ -774,6 +776,34 @@ test(
     assert.ok(
       states.some(({ status }) => status === "playing"),
       "The last picture was skipped.",
+    );
+  },
+);
+
+test(
+  "pausing during a join holds the place heard on the original device",
+  { timeout: 10_000, skip },
+  async (t) => {
+    const { group, states, counts, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    const since = Date.now() - 400;
+    group.send({
+      type: "load",
+      playbackId: "count",
+      source: counts,
+      duration: 30,
+      startPosition: 5,
+      since,
+    });
+    await until(() => speaker.frames.length > 0, "The speaker got no sound.");
+    const at = 5 + (Date.now() - since) / 1000;
+    group.send({ type: "pause", playbackId: "count", paused: true });
+    await until(() => states.at(-1)?.status === "paused", "The group never paused.");
+    const paused = states.at(-1)?.position;
+    assert.ok(
+      paused !== undefined && Math.abs(paused - at) < 0.2,
+      `paused at ${paused} instead of ${at}`,
     );
   },
 );
