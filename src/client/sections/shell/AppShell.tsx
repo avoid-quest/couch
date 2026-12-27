@@ -929,9 +929,10 @@ function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
     const element = ref.current;
     if (!element || !shown) return;
     const root = document.documentElement.style;
-    const observer = new ResizeObserver(([entry]) => {
-      root.setProperty("--top-bar", `${Math.round(entry!.borderBoxSize[0]!.blockSize)}px`);
-    });
+    // At once as well: the observer tells a frame later, and the page would move by the difference.
+    const publish = () => root.setProperty("--top-bar", `${element.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
     observer.observe(element, { box: "border-box" });
     return () => {
       observer.disconnect();

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { coverSizes, coverWidth } from "@/cover";
 import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
+import { storage } from "@/session/device-id";
 import type { CoverSizes } from "../../shared/media";
 
 /**
@@ -196,17 +197,34 @@ const href = (src: string | undefined) => {
     return "";
   }
 };
+// The shapes that no source told, such as NTS's: the next time these covers have them from the start.
+const untoldKey = "couch.art-ratios";
+const readUntold = (): [string, number][] => {
+  try {
+    return JSON.parse(storage.getItem(untoldKey) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+const untold = new Map(readUntold());
+function remember(url: string, ratio: number) {
+  untold.delete(url);
+  untold.set(url, ratio);
+  storage.setItem(untoldKey, JSON.stringify([...untold].slice(-100)));
+}
 /**
  * The picture's own proportions (width over height), read from the image inside the element once it has loaded, so
- * the Stage and the player size it whole at its true shape. Until then they are what its source says of its `images`, else
- * `fallback` (its kind's shape), which also stands when the picture tells none (a vector logo without a size).
+ * the Stage and the player size it whole at its true shape. Until then they are what this device last read, what its
+ * source says of its `images`, or `fallback` (its kind's shape), which also stands when the picture tells none (a vector
+ * logo without a size).
  */
 export function useArtRatio(src: string | undefined, fallback: number, images?: CoverSizes) {
   const [measured, setMeasured] = useState<{ src: string; ratio: number }>();
   const url = href(src);
   const { width, height } = coverSizes(src, images)?.find((image) => image.height) ?? {};
   const told = width && height ? width / height : fallback;
-  const natural = measured?.src === url ? measured.ratio : (shown.get(url) ?? told);
+  const natural =
+    measured?.src === url ? measured.ratio : (shown.get(url) ?? untold.get(url) ?? told);
   // YouTube's 4:3 thumbnails (hqdefault) are its 16:9 frame between black bars: they show at 16:9, their bars cropped.
   const ratio = Math.abs(natural - 4 / 3) < 0.01 && letterboxed.test(url) ? 16 / 9 : natural;
   const ref = useCallback(
@@ -216,22 +234,25 @@ export function useArtRatio(src: string | undefined, fallback: number, images?: 
         const image = element.querySelector("img");
         // The image shows its address, or the picture Core read for it (MediaArtwork).
         if (
-          image &&
-          (image.src === url || (!!url && image.src === pictureRead(url))) &&
-          image.complete &&
-          image.naturalWidth &&
-          image.naturalHeight &&
-          image.naturalWidth / image.naturalHeight !== natural
-        ) {
-          setMeasured({ src: url, ratio: image.naturalWidth / image.naturalHeight });
-        }
+          !image ||
+          (image.src !== url && (!url || image.src !== pictureRead(url))) ||
+          !image.complete ||
+          !image.naturalWidth ||
+          !image.naturalHeight
+        )
+          return;
+        const own = image.naturalWidth / image.naturalHeight;
+        if (own !== natural) setMeasured({ src: url, ratio: own });
+        // Told sizes are rounded.
+        const isTold = Math.abs(own - (untold.get(url) ?? told)) < 0.02;
+        if (!isTold && !letterboxed.test(url)) remember(url, own);
       };
       // A load doesn't bubble, but it passes the element on its way down.
       element.addEventListener("load", read, true);
       read();
       return () => element.removeEventListener("load", read, true);
     },
-    [url, natural],
+    [url, natural, told],
   );
   return [ref, ratio] as const;
 }

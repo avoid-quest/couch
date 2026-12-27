@@ -63,7 +63,7 @@ export function Stage({
   children: ReactNode;
 } & Omit<ComponentProps<"section">, "title" | "children">) {
   const art = useArtwork(coverAt(thumbnail, images, 16));
-  const [picture, naturalRatio] = useArtRatio(thumbnail, shapeRatio[shape]);
+  const [picture, naturalRatio] = useArtRatio(thumbnail, shapeRatio[shape], images);
   const ratio = shape === "round" ? 1 : naturalRatio;
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
