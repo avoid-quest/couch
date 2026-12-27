@@ -64,6 +64,15 @@ const devIsolation = {
     });
   },
 } satisfies Plugin;
+// cmdk also brings a dialog of Radix's. Couch has its own, and with this the build sees that nothing uses that one.
+const leaveOutCmdkDialog = {
+  name: "couch-leave-out-cmdk-dialog",
+  transform: {
+    filter: { id: /\/cmdk\/dist\/index\.mjs$/ },
+    handler: (code) =>
+      code.replaceAll(/\b(?:Object\.assign|t\.forwardRef)\(/g, "/* @__PURE__ */ $&"),
+  },
+} satisfies Plugin;
 export default defineConfig(({ command }) => ({
   clearScreen: false,
   root: "src/client",
@@ -78,6 +87,7 @@ export default defineConfig(({ command }) => ({
       generatedRouteTree: "./routeTree.gen.ts",
     }),
     react(),
+    leaveOutCmdkDialog,
     command === "build" &&
       uploadSourceMaps &&
       sentryVitePlugin({
