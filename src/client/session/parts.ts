@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { catchTaps } from "@avoid.quest/media/player";
 import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
@@ -27,6 +28,24 @@ export const loadPlayer = part(async () => {
 });
 export const loadLive = part(() => import("./live"));
 const loadSyncedSound = part(() => import("./sendspin"));
+/** Sharing from this Device. What stops it comes with what starts it, so it is there while it is needed. */
+export const loadShare = part(async () => {
+  const [{ ShareDialog }, { SharingCapsule }] = await Promise.all([
+    import("../sections/share/ShareDialog"),
+    import("../sections/share/SharingCapsule"),
+  ]);
+  return { ShareDialog, SharingCapsule };
+});
+
+/** A part of the page, there once `ask` has loaded it. */
+export function usePart<T>(load: () => Promise<T>) {
+  const [loaded, setLoaded] = useState<T>();
+  const ask = () =>
+    void load().then(setLoaded, (error: Error) => {
+      failed(error.message, error);
+    });
+  return [loaded, ask] as const;
+}
 
 /** Loads a part ahead of its first use, once the page has nothing better to do. A failure waits for that use. */
 export const prepare = (load: () => Promise<unknown>) => {

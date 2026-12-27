@@ -1,6 +1,6 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { QRCodeSVG } from "qrcode.react";
+import { Qr } from "@/components/Qr";
 import { ApiError } from "@/api/client";
 import { CouchMark } from "@/components/CouchMark";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
@@ -117,7 +117,7 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
       {/* The QR keeps a light ground so every phone camera can read it. */}
       {link && (
         <div className="bg-foreground p-3">
-          <QRCodeSVG
+          <Qr
             value={link}
             size={336}
             marginSize={2}
