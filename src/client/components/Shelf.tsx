@@ -34,11 +34,12 @@ export function Shelf({
         old.previous === previous && old.next === next ? old : { previous, next },
       );
     };
+    // It also tells once by itself, after the browser's own layout. Measured here, at every render, each shelf would
+    // have the whole page laid out at once, also while a song starts.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     element.addEventListener("scroll", measure, { passive: true });
-    measure();
     return () => {
       observer.disconnect();
       element.removeEventListener("scroll", measure);
