@@ -79,6 +79,7 @@ import { ShareControl } from "@/sections/share/ShareControl";
 import { useNativeWindowTitle } from "@/native-window-title";
 import { useTrayStatus } from "./tray-status";
 import { useMediaSession } from "@/session/media-session";
+import { whenIdle } from "@/session/parts";
 import { reloadAppShell } from "@/register-sw";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { showsPicture } from "@/session/device-id";
@@ -237,7 +238,9 @@ function useShellValue() {
       (newlySelected || explicitlyStarted) &&
       section !== "Now"
     )
-      openPlayer();
+      // Changing the page is one long piece of work, and the browser is just reading what is to be heard: that goes first.
+      // A busy page is never idle, but within 50 ms the browser has what it needs.
+      whenIdle(() => openPlayer(), { timeout: 50 });
     current.picture = picture;
   }, [picture, presentation, pictured, !!state?.playedBy, !!state]);
   // The header's field, which the player hides: from there, its page comes back first.

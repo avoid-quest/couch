@@ -20,7 +20,7 @@ void mock.module("../src/client/session/renderer", () => {
     },
   };
 });
-const { listen, loadPlayer, renderInto } = await import("../src/client/session/parts");
+const { listen, loadPlayer, renderInto, whenIdle } = await import("../src/client/session/parts");
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const credentials = { origin: "https://couch.example", token: "t" };
@@ -79,4 +79,12 @@ test("the picture shows once the player is there, also at a later try, and never
   expect(third.shows).toBe(1);
   leaveThird?.();
   expect(third.shows).toBe(0);
+});
+
+test("Safari has no idle callback, and what waits for an idle page still runs there", async () => {
+  expect("requestIdleCallback" in globalThis).toBe(false);
+  let runs = 0;
+  whenIdle(() => runs++, { timeout: 50 });
+  await settle();
+  expect(runs).toBe(1);
 });

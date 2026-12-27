@@ -49,12 +49,15 @@ export function usePart<T>(load: () => Promise<T>) {
   return [loaded, ask] as const;
 }
 
-/** Loads a part ahead of its first use, once the page has nothing better to do. A failure waits for that use. */
-export const prepare = (load: () => Promise<unknown>) => {
-  // Safari has no idle callback.
-  const whenIdle = window.requestIdleCallback ?? setTimeout;
-  whenIdle(() => void load().catch(() => {}));
+/** Once the page has nothing better to do. Safari has no idle callback. */
+export const whenIdle = (work: () => void, options?: IdleRequestOptions) => {
+  if ("requestIdleCallback" in globalThis) requestIdleCallback(work, options);
+  else setTimeout(work);
 };
+
+/** Loads a part ahead of its first use, once the page has nothing better to do. A failure waits for that use. */
+export const prepare = (load: () => Promise<unknown>) =>
+  whenIdle(() => void load().catch(() => {}));
 
 // An iPhone lets only the elements play that were there at a tap, so a tap before the player is there is for these.
 let stopCatching: ReturnType<typeof catchTaps> = () => [];
