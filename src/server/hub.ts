@@ -470,7 +470,13 @@ export async function createHub(options: HubOptions) {
     hostMpv?: Set<string>;
     screens: Map<
       Socket<SocketData>,
-      { playbackId: string; generation?: number; error?: string; started?: boolean }
+      {
+        playbackId: string;
+        generation?: number;
+        error?: string;
+        started?: boolean;
+        playing?: boolean;
+      }
     >;
     heard?: PlayerState;
     // The item whose group clock has no source timestamps (scheduled-audio's timeline-only run).
@@ -2091,7 +2097,7 @@ export async function createHub(options: HubOptions) {
       !playback.session.pendingTransport &&
       player.status === "playing" &&
       !player.buffering &&
-      !!screen?.started &&
+      !!screen?.playing &&
       !screen.error &&
       screen.playbackId === player.playbackId &&
       load?.playbackId === player.playbackId &&
@@ -5426,6 +5432,7 @@ export async function createHub(options: HubOptions) {
           // A screen that plays its item's picture has joined; one that can't says why.
           const screen = playback?.screens.get(socket);
           if (screen?.playbackId === player.playbackId) {
+            screen.playing = player.status === "playing" && !player.buffering;
             const started = screen.started || player.status === "playing";
             const error = player.status === "error" ? (player.error ?? undefined) : undefined;
             if (started !== screen.started || error !== screen.error) {

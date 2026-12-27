@@ -442,3 +442,27 @@ for (const action of [
       }
     },
   );
+
+test(
+  "a screen that ran out of picture restarts where the group is",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&audio=1" });
+    try {
+      const { tv, told, from, playbackId } = await joined(f);
+      await until(() => told(from).some((command) => command.type === "follow"));
+      tv.report({ playbackId, position: 12, duration: 100 });
+      await until(
+        () => tv.state.outputs?.find((output) => output.deviceId === tv.id)?.state === "playing",
+      );
+      tv.report({ playbackId, status: "ended", position: 13, duration: 13 });
+      const back = tv.messages.length;
+      const result = await tv.command({ type: "output", deviceId: f.receiver.id, level: 0 });
+      assert.ok(result.ok, result.error);
+      await until(() => told(back).some((command) => command.type === "load"));
+      assert.equal(tv.load()?.paused, false);
+    } finally {
+      await f.close();
+    }
+  },
+);
