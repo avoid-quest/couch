@@ -118,6 +118,52 @@ const capAndroidHorizon = (sendspin: typeof Sendspin) => {
     return latencyHint ? Math.min(sec, androidHorizonSec) : sec;
   };
 };
+// A context says that it runs before its output does: until then its clock stands or leaps and it tells no output
+// latency, so the player would time its first sound up to 0.16 s wrong and play it so for seconds. Relaxed sound
+// waits in the player's queue, where Core sends it 0.8 s ahead, until the clock has run for a few steps and was
+// read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. It waits no longer
+// than Core is ahead: in a hidden tab the player looks only once a second, and by then every output is open.
+const steadySteps = 8;
+const freshSec = 0.002;
+const mostWaitMs = 700;
+const clocks = new WeakMap<
+  AudioContext,
+  { since: number; time: number; leads: number[]; runs: boolean }
+>();
+const clockRuns = (context: AudioContext) => {
+  const clock = clocks.get(context) ?? {
+    since: performance.now(),
+    time: 0,
+    leads: [],
+    runs: false,
+  };
+  clocks.set(context, clock);
+  clock.runs ||= performance.now() - clock.since > mostWaitMs;
+  if (clock.runs || context.currentTime <= clock.time) return clock.runs;
+  clock.time = context.currentTime;
+  const lead = clock.time - performance.now() / 1000;
+  clock.leads = [...clock.leads, lead].slice(-steadySteps);
+  clock.runs = clock.leads.length === steadySteps && lead >= Math.max(...clock.leads) - freshSec;
+  return clock.runs;
+};
+let clockAwaited = false;
+const waitForClock = (sendspin: typeof Sendspin) => {
+  // Its timer is a private method: wrapped only where the SDK still has it.
+  const scheduling = sendspin.AudioScheduler?.prototype as unknown as
+    | (Pick<Sendspin.AudioScheduler, "getAudioContext" | "processAudioQueue"> & {
+        scheduleQueueProcessing?: () => void;
+      })
+    | undefined;
+  if (clockAwaited || !scheduling?.scheduleQueueProcessing) return;
+  clockAwaited = true;
+  const batch = scheduling.processAudioQueue;
+  scheduling.processAudioQueue = function (...args) {
+    const context = this.getAudioContext();
+    const waits = latencyHint && context?.state === "running" && !clockRuns(context);
+    if (waits) this.scheduleQueueProcessing?.();
+    else batch.apply(this, args);
+  };
+};
 // The player chains each chunk where the last one ended, between two frames. Chrome then renders the
 // frame where they meet without part of it: a one-frame notch per chunk that clicks on loud transients.
 // Starting a chunk on its nearest frame moves it by at most half a sample and joins it exactly.
@@ -262,6 +308,7 @@ export function listen(
     .then(async ([sendspin, livePlayer]) => {
       alignStartsToFrames();
       capAndroidHorizon(sendspin);
+      waitForClock(sendspin);
       if (sdkLive) {
         countLiveLoss(sendspin, () => (connected && !isLive(connected) ? connected : null));
         measureLiveArrivals(declaredBufferMs === undefined);

@@ -78,6 +78,8 @@ class FixtureScheduler {
     buffer.getChannelData(0);
     this.queue.push({ buffer, stampUs: chunk.serverTimeUs });
   }
+  // Looks at the queue again soon.
+  scheduleQueueProcessing() {}
   processAudioQueue(outputUs: number) {
     for (const [index, { buffer, stampUs }] of this.queue.splice(0).entries()) {
       if (stampUs - outputUs < Math.max(serverNowUs, this.guardUs)) continue;
@@ -207,6 +209,52 @@ test("Live listeners play with Couch's player and relaxed sound with the SDK's",
   await settle();
   expect(players.at(-1)).not.toBeInstanceOf(FixtureLivePlayer);
   expect(players.at(-1)!.options.minBufferMs).toBe(0);
+});
+
+test("relaxed sound starts only once its output's clock runs, by a fresh reading of it", async () => {
+  useWebAudio();
+  listen(true, false, credentials, "Fixture");
+  await settle();
+  const context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  const started = spyOn(FixtureSource.prototype, "start"),
+    again = spyOn(scheduler, "scheduleQueueProcessing"),
+    now = spyOn(performance, "now");
+  const look = (atMs: number, clockMs: number) => {
+    now.mockReturnValue(atMs);
+    context.currentTime = clockMs / 1000;
+    scheduler.processAudioQueue(0);
+  };
+  try {
+    scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
+    // The context says that it runs, but its output is still opening: the clock took one buffer and stands.
+    for (let at = 15; at < 300; at += 15) look(at, 11);
+    // The output runs: the clock leaps and goes on in steps of 20 ms.
+    for (let step = 0; step < 7; step++) look(300 + 20 * step, 80 + 20 * step);
+    // Read 15 ms after its last step.
+    look(455, 220);
+    expect(started).not.toHaveBeenCalled();
+    expect(again).toHaveBeenCalledTimes(27);
+    look(461, 240);
+    expect(started).toHaveBeenCalledTimes(1);
+
+    // A hidden tab looks once a second: the second look plays, whatever the clock's steps say.
+    const hidden = new Context();
+    const inHidden = new FixtureScheduler(hidden as unknown as BaseAudioContext);
+    inHidden.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
+    for (const [at, clock] of [
+      [1000, 0.011],
+      [2000, 0.98],
+    ] as const) {
+      now.mockReturnValue(at);
+      hidden.currentTime = clock;
+      inHidden.processAudioQueue(0);
+      expect(started).toHaveBeenCalledTimes(at / 1000);
+    }
+  } finally {
+    started.mockRestore();
+    now.mockRestore();
+  }
 });
 
 test("a Firefox that can freeze over it is never asked how late its sound is", async () => {
