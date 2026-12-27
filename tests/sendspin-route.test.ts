@@ -260,14 +260,14 @@ test("relaxed sound starts only once its output's clock runs, by a fresh reading
 
     // Its clock moves in steps so long that eight of them would take longer than Core is ahead.
     const slow = open();
-    for (const at of [0, 100, 200, 300, 400, 500]) {
+    for (const at of [0, 100, 200, 300, 400]) {
       now.mockReturnValue(2000 + at);
       if (at) plays(slow.context, at);
       else slow.scheduler.processAudioQueue(0);
       expect(started).toHaveBeenCalledTimes(1);
     }
-    now.mockReturnValue(2610);
-    plays(slow.context, 610);
+    now.mockReturnValue(2510);
+    plays(slow.context, 510);
     expect(started).toHaveBeenCalledTimes(2);
   } finally {
     started.mockRestore();

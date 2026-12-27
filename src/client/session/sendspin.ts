@@ -122,10 +122,10 @@ const capAndroidHorizon = (sendspin: typeof Sendspin) => {
 // latency, so the player would time its first sound up to 0.16 s wrong and play it so for seconds. Relaxed sound
 // waits in the player's queue, where Core sends it 0.8 s ahead, until the clock has run for a few steps and was
 // read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. Where the steps
-// are longer, it goes by what it has seen in 0.4 s.
+// are longer, it goes by what it has seen in 0.3 s.
 const steadySteps = 8;
 const freshSec = 0.002;
-const mostSteadyMs = 400;
+const mostSteadyMs = 300;
 const clocks = new WeakMap<
   AudioContext,
   { since: number; time: number; leads: number[]; runs: boolean; isAwaited: boolean }
