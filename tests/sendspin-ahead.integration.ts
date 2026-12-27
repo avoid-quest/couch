@@ -777,6 +777,30 @@ for (const [startPosition, delay, description] of [
     },
   );
 
+test(
+  "a group that joins just before the end plays what is left, not the last second twice",
+  { timeout: 10_000, skip },
+  async (t) => {
+    const { group, states, counts, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    const since = Date.now();
+    group.send({
+      type: "load",
+      playbackId: "count",
+      source: counts,
+      duration: 30,
+      startPosition: 28.3,
+      since,
+    });
+    await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+    const took = (Date.now() - since) / 1000;
+    assert.ok(Math.abs(took - 1.7) < 0.4, `it ended after ${took} s`);
+    const ms = speaker.frames[0]!.bytes.readInt16LE(0);
+    assert.ok(ms > 29_200, `the group began at ${ms}`);
+  },
+);
+
 for (const startPosition of [29.3, 30.1])
   test(
     `a group that joins past the last audio sample still ends from ${startPosition} s`,

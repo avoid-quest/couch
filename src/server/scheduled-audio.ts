@@ -738,9 +738,9 @@ export function createScheduledAudio(options: {
         const speed = state.speed ?? 1,
           live = !!current.live && !current.radio,
           ahead = sendAhead();
-        // What is about to end would be over by then.
+        // It would be over by then.
         const joins =
-          since !== undefined && joining(2 * ahead) < (current.duration ?? 0)
+          since !== undefined && joining(ahead) < (current.duration ?? 0)
             ? serverNowUs() + ahead * 1000
             : undefined;
         const start = joins === undefined ? state.position : joining(ahead);
