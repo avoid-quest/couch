@@ -1,7 +1,15 @@
 import { Hex } from "effect/encoding";
 import { dismissPlaybackFeedback, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   aliveMessage,
   type Action,
@@ -452,16 +460,19 @@ export function useSession(
             )?.status ?? "idle";
           reportPlayback();
           const { position, duration, ...player } = whole.player;
-          setState({ ...whole, player });
-          // The state's position is Core's anchor: where it was at positionAt, moving at its speed while it plays.
-          setClock({
-            playbackId: player.playbackId,
-            position,
-            duration,
-            at: whole.positionAt ?? coreNow(),
-            rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
+          // Drawn in one piece, a state holds up the load that follows it, and then the browser's request for the media.
+          startTransition(() => {
+            setState({ ...whole, player });
+            // The state's position is Core's anchor: where it was at positionAt, moving at its speed while it plays.
+            setClock({
+              playbackId: player.playbackId,
+              position,
+              duration,
+              at: whole.positionAt ?? coreNow(),
+              rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
+            });
+            setStatus("connected");
           });
-          setStatus("connected");
           // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
           alive ??= connectAlive({
             ask: () => connection.send(aliveMessage),
