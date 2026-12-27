@@ -432,8 +432,13 @@ export function createScheduledAudio(options: {
         buffering: !!next && elapsed >= next.offset,
       };
     };
+    // The Device that plays the item already goes on from state.position while its source is prepared for the group.
+    let playedSince: number | undefined;
+    const playedOn = () =>
+      state.position +
+      (playedSince === undefined ? 0 : ((Date.now() - playedSince) / 1000) * (state.speed ?? 1));
     const position = () => {
-      if (!run) return state.position;
+      if (!run) return Math.min(state.duration ?? Infinity, playedOn());
       const now = serverNowUs();
       // Before the group starts, Pause and speed changes act where the first room is playing.
       if (run.joins !== undefined && (run.base === undefined || now < run.joins))
@@ -441,7 +446,7 @@ export function createScheduledAudio(options: {
           state.duration ?? Infinity,
           run.start + ((now - run.joins) / 1e6) * run.speed,
         );
-      if (run.base === undefined) return state.position;
+      if (run.base === undefined) return playedOn();
       const { elapsed } = soundClock(run, now);
       const heard = run.sourceTimed
         ? elapsed
@@ -494,6 +499,7 @@ export function createScheduledAudio(options: {
     // A pause ends the player stream and keeps the cover (Sendspin stream/end); Play starts a new one.
     const halt = (how: "clear" | "pause" | "end" = "clear") => {
       generation++;
+      playedSince = undefined;
       if (!run) return;
       clearInterval(run.timer);
       run.child?.kill("SIGKILL");
@@ -566,10 +572,10 @@ export function createScheduledAudio(options: {
     const start = async (since?: number) => {
       const current = load!,
         attempt = ++generation;
+      playedSince = since;
       // Where the Device that plays it already will be once a group that starts now is heard.
       const joining = (aheadMs: number) =>
-        state.position +
-        (since === undefined ? 0 : ((Date.now() + aheadMs - since) / 1000) * (state.speed ?? 1));
+        playedOn() + (since === undefined ? 0 : (aheadMs / 1000) * (state.speed ?? 1));
       // The item has no sound track at all, which only its decoder could tell: its pictures play on the plain timeline.
       const startSilent = () => {
         halt();

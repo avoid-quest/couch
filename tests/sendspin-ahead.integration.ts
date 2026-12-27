@@ -54,7 +54,11 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
   const group = core.group("ahead", ({ status, position }) =>
     states.push({ at: serverNowUs(), status, position }),
   );
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
+    if (request.url?.startsWith("/late/")) {
+      request.url = request.url.slice(5);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
     response.setHeader("Content-Type", "audio/wav");
     if (request.url !== "/count.wav") {
       if (request.url === "/silent.mp4") response.setHeader("Content-Type", "video/mp4");
@@ -155,6 +159,7 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
     states,
     source: `${origin}/tone.wav`,
     counts: `${origin}/count.wav`,
+    countsLate: `${origin}/late/count.wav`,
     silent: `${origin}/silent.mp4`,
     receiver,
   };
@@ -797,33 +802,38 @@ for (const startPosition of [29.3, 30.1])
     },
   );
 
-test(
-  "pausing during a join holds the place heard on the original device",
-  { timeout: 10_000, skip },
-  async (t) => {
-    const { group, states, counts, receiver } = await fixture(t);
-    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
-    group.members([{ deviceId: speaker.id, level: 100 }]);
-    const since = Date.now() - 400;
-    group.send({
-      type: "load",
-      playbackId: "count",
-      source: counts,
-      duration: 30,
-      startPosition: 5,
-      since,
-    });
-    await until(() => speaker.frames.length > 0, "The speaker got no sound.");
-    const at = 5 + (Date.now() - since) / 1000;
-    group.send({ type: "pause", playbackId: "count", paused: true });
-    await until(() => states.at(-1)?.status === "paused", "The group never paused.");
-    const paused = states.at(-1)?.position;
-    assert.ok(
-      paused !== undefined && Math.abs(paused - at) < 0.2,
-      `paused at ${paused} instead of ${at}`,
-    );
-  },
-);
+for (const [when, address] of [
+  ["", "counts"],
+  [", also while Core still waits for its source", "countsLate"],
+] as const)
+  test(
+    `pausing during a join holds the place heard on the original device${when}`,
+    { timeout: 10_000, skip },
+    async (t) => {
+      const { group, states, receiver, ...sources } = await fixture(t);
+      const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+      group.members([{ deviceId: speaker.id, level: 100 }]);
+      const since = Date.now() - 400;
+      group.send({
+        type: "load",
+        playbackId: "count",
+        source: sources[address],
+        duration: 30,
+        startPosition: 5,
+        since,
+      });
+      if (when) await new Promise((resolve) => setTimeout(resolve, 700));
+      else await until(() => speaker.frames.length > 0, "The speaker got no sound.");
+      const at = 5 + (Date.now() - since) / 1000;
+      group.send({ type: "pause", playbackId: "count", paused: true });
+      await until(() => states.at(-1)?.status === "paused", "The group never paused.");
+      const paused = states.at(-1)?.position;
+      assert.ok(
+        paused !== undefined && Math.abs(paused - at) < 0.2,
+        `paused at ${paused} instead of ${at}`,
+      );
+    },
+  );
 
 // Core has only the address of a film, and its sound is asked for: only FFmpeg finds that there is none. The Device that
 // shows it already plays on, and the group keeps its time.
