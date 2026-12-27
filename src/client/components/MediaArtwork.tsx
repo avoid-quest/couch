@@ -234,24 +234,25 @@ export function useArtRatio(src: string | undefined, fallback: number, images?: 
         const image = element.querySelector("img");
         // The image shows its address, or the picture Core read for it (MediaArtwork).
         if (
-          image &&
-          (image.src === url || (!!url && image.src === pictureRead(url))) &&
-          image.complete &&
-          image.naturalWidth &&
-          image.naturalHeight &&
-          image.naturalWidth / image.naturalHeight !== natural
-        ) {
-          const own = image.naturalWidth / image.naturalHeight;
-          setMeasured({ src: url, ratio: own });
-          if (!letterboxed.test(url)) remember(url, own);
-        }
+          !image ||
+          (image.src !== url && (!url || image.src !== pictureRead(url))) ||
+          !image.complete ||
+          !image.naturalWidth ||
+          !image.naturalHeight
+        )
+          return;
+        const own = image.naturalWidth / image.naturalHeight;
+        if (own !== natural) setMeasured({ src: url, ratio: own });
+        // Told sizes are rounded.
+        const isTold = Math.abs(own - (untold.get(url) ?? told)) < 0.02;
+        if (!isTold && !letterboxed.test(url)) remember(url, own);
       };
       // A load doesn't bubble, but it passes the element on its way down.
       element.addEventListener("load", read, true);
       read();
       return () => element.removeEventListener("load", read, true);
     },
-    [url, natural],
+    [url, natural, told],
   );
   return [ref, ratio] as const;
 }
