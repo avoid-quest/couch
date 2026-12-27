@@ -259,3 +259,94 @@ test(
     }
   },
 );
+
+// Someone hears a film on the TV and adds a speaker. The TV's own sound goes on until the group is heard, a second later:
+// told to follow it before, the TV would be silent for that long.
+const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0) => {
+  const tv = await f.connect(2, "&video=1&audio=1");
+  await f.speaker(1);
+  await f.speaker(2);
+  await f.receiver.command({
+    type: "enqueue",
+    entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+    playNow: true,
+    deviceId: tv.id,
+  });
+  await until(() => !!tv.load());
+  const { playbackId } = tv.load()!;
+  tv.report({ playbackId, status: "loading", position: 10 });
+  await new Promise((resolve) => setTimeout(resolve, loadsForMs));
+  tv.report({ playbackId, position: 10, duration: 100, seekable: true });
+  await until(() => f.receiver.state.player.status === "playing");
+  const told = (from: number) =>
+    tv.messages.slice(from).flatMap((m) => (m.type === "player" ? [m.command] : []));
+  const from = tv.messages.length;
+  await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 50 });
+  await until(() => !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed"));
+  return { tv, playbackId, told, from };
+};
+test("the Device that plays goes on until its group is heard", { timeout: 20_000 }, async () => {
+  const f = await liveFixture();
+  try {
+    const { tv, playbackId, told, from } = await joined(f);
+    assert.deepEqual(told(from), []);
+    // It plays on, and so does what everybody sees.
+    tv.report({ playbackId, position: 40, duration: 100 });
+    await until(() => f.receiver.state.player.position >= 40);
+    const statuses = new Set<string>();
+    await until(() => {
+      statuses.add(f.receiver.state.player.status);
+      return told(from).length === 2;
+    });
+    assert.deepEqual([...statuses], ["playing"]);
+    assert.deepEqual(
+      told(from).map((command) => [command.type, command.type === "volume" && command.volume]),
+      [
+        ["follow", false],
+        ["volume", 0],
+      ],
+    );
+    // The group began at least the second later that it took to be heard.
+    await until(() => f.receiver.state.player.position !== 40);
+    assert.ok(f.receiver.state.player.position >= 41);
+    assert.ok(f.receiver.state.player.position < 41.5);
+  } finally {
+    await f.close();
+  }
+});
+test(
+  "a seek before the group is heard silences the Device that still plays alone",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId, told, from } = await joined(f);
+      assert.deepEqual(told(from), []);
+      const asked = Date.now();
+      await f.receiver.command({ type: "seek", playbackId, position: 70 });
+      await until(() => told(from).length === 2);
+      assert.ok(Date.now() - asked < 500);
+      assert.deepEqual(
+        told(from).map(({ type }) => type),
+        ["follow", "volume"],
+      );
+      assert.equal(tv.load()!.playbackId, playbackId);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+// Its place counts from when it plays there, not from when it said that it loads there.
+test("a group formed as a film begins is where the film is", { timeout: 20_000 }, async () => {
+  const f = await liveFixture();
+  try {
+    const { tv, told, from } = await joined(f, 700);
+    await until(() => told(from).length === 2);
+    assert.equal(tv.state.player.status, "playing");
+    const { position } = tv.state.player;
+    assert.ok(position >= 11 && position < 11.5, `at ${position}`);
+  } finally {
+    await f.close();
+  }
+});

@@ -279,7 +279,8 @@ test(
       deviceId: f.receiver.id,
     });
     await until(() => !!f.receiver.load());
-    f.receiver.report({ position: 0, duration: 10, seekable: true });
+    // It doesn't say how long it is, so the group plays it from there on and not from where the receiver is by then.
+    f.receiver.report({ position: 0, duration: null, seekable: true });
     await until(() => f.receiver.state.player.status === "playing");
     const other = await f.connect(2, "&video=1&audio=1");
     assert.equal(

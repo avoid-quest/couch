@@ -44,10 +44,22 @@ async function fixture(t: TestContext, { opusLate = false } = {}) {
     changed: () => {},
     ffmpeg: async () => (opusLate ? late : ffmpeg),
   });
-  const group = core.group("ahead", () => {});
-  const server = createServer((_request, response) => {
+  const states: { at: number; status: PlayerState["status"] }[] = [];
+  const group = core.group("ahead", ({ status }) => states.push({ at: serverNowUs(), status }));
+  const server = createServer((request, response) => {
     response.setHeader("Content-Type", "audio/wav");
-    response.end(readFileSync(join(directory, "tone.wav")));
+    if (request.url !== "/count.wav") {
+      response.end(readFileSync(join(directory, "tone.wav")));
+      return;
+    }
+    // FFmpeg reads ahead before it goes to its place, so it has to ask for that again.
+    const wav = counting(30),
+      from = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
+    response.writeHead(206, {
+      "Content-Length": wav.length - from,
+      "Content-Range": `bytes ${from}-${wav.length - 1}/${wav.length}`,
+    });
+    response.end(wav.subarray(from));
   });
   const sockets = new WebSocketServer({ server, path: "/sendspin" });
   sockets.on("connection", (socket, request) => core.accept(socket, request));
@@ -121,8 +133,31 @@ async function fixture(t: TestContext, { opusLate = false } = {}) {
       },
     };
   }
-  return { group, source: `${origin}/tone.wav`, receiver };
+  return { group, states, source: `${origin}/tone.wav`, counts: `${origin}/count.wav`, receiver };
 }
+// Every sample says which millisecond it is.
+const counting = (seconds: number) => {
+  const rate = 48_000,
+    wav = Buffer.alloc(44 + seconds * rate * 4);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(2, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  for (let frame = 0; frame < seconds * rate; frame++) {
+    const ms = Math.floor((frame * 1000) / rate);
+    wav.writeInt16LE(ms, 44 + frame * 4);
+    wav.writeInt16LE(ms, 46 + frame * 4);
+  }
+  return wav;
+};
 const skip = !available && "Set COUCH_TEST_FFMPEG to run the send-ahead test.";
 
 // A locked Android phone runs its page's timers late and its Wi-Fi dozes. Speakers are filled toward
@@ -669,5 +704,45 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
       t.diagnostic(
         `late ${codec}: first packet ${lead.toFixed(0)} ms after stream/start; ${second.frames.length} packets buffered`,
       );
+    },
+  );
+
+// Somebody hears the song on one Device already. When others join, that Device plays on until the group is heard, so
+// the group has to be where that Device is by then, however long FFmpeg took to begin.
+for (const [opusLate, startPosition] of [
+  [false, 5],
+  [true, 5],
+  [false, 0],
+] as const)
+  test(
+    `a group joins a song where the Device that plays it is, from ${startPosition} s${opusLate ? ", also when FFmpeg begins late" : ""}`,
+    { timeout: 20_000, skip },
+    async (t) => {
+      const { group, states, counts, receiver } = await fixture(t, { opusLate });
+      const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+      group.members([{ deviceId: speaker.id, level: 100 }]);
+      const since = Date.now() - 400;
+      group.send({
+        type: "load",
+        playbackId: "count",
+        source: counts,
+        duration: 30,
+        startPosition,
+        since,
+      });
+      await until(() => speaker.frames.length > 0, "The speaker got no sound.");
+      const wall = Date.now() * 1000 - serverNowUs(),
+        first = speaker.frames[0]!;
+      const due = (first.timestamp + wall) / 1000 - since + startPosition * 1000;
+      assert.ok(
+        Math.abs(first.bytes.readInt16LE(0) - due) <= 3,
+        `${first.bytes.readInt16LE(0)} at ${due}`,
+      );
+      const lead = (first.timestamp - serverNowUs()) / 1000;
+      assert.ok(lead > 850, `its first sound came only ${lead} ms ahead`);
+      // It says that it plays once it is heard, not when the song would have begun.
+      await until(() => states.at(-1)?.status === "playing", "The group never played.");
+      const told = (states.find(({ status }) => status === "playing")!.at - first.timestamp) / 1000;
+      assert.ok(told >= 0 && told < 100, `told ${told} ms after its first sound`);
     },
   );
