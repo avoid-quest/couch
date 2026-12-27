@@ -121,46 +121,65 @@ const capAndroidHorizon = (sendspin: typeof Sendspin) => {
 // A context says that it runs before its output does: until then its clock stands or leaps and it tells no output
 // latency, so the player would time its first sound up to 0.16 s wrong and play it so for seconds. Relaxed sound
 // waits in the player's queue, where Core sends it 0.8 s ahead, until the clock has run for a few steps and was
-// read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. It waits no longer
-// than Core is ahead: in a hidden tab the player looks only once a second, and by then every output is open.
+// read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. Where the steps
+// are longer, it goes by what it has seen in 0.4 s.
 const steadySteps = 8;
 const freshSec = 0.002;
-const mostWaitMs = 700;
+const mostSteadyMs = 400;
 const clocks = new WeakMap<
   AudioContext,
-  { since: number; time: number; leads: number[]; runs: boolean }
+  { since: number; time: number; leads: number[]; runs: boolean; isAwaited: boolean }
 >();
-const clockRuns = (context: AudioContext) => {
+const clockOf = (context: AudioContext) => {
   const clock = clocks.get(context) ?? {
-    since: performance.now(),
+    since: Infinity,
     time: 0,
     leads: [],
     runs: false,
+    isAwaited: false,
   };
   clocks.set(context, clock);
-  clock.runs ||= performance.now() - clock.since > mostWaitMs;
+  return clock;
+};
+const clockRuns = (context: AudioContext) => {
+  const clock = clockOf(context),
+    now = performance.now();
   if (clock.runs || context.currentTime <= clock.time) return clock.runs;
   clock.time = context.currentTime;
-  const lead = clock.time - performance.now() / 1000;
+  const lead = clock.time - now / 1000;
   clock.leads = [...clock.leads, lead].slice(-steadySteps);
-  clock.runs = clock.leads.length === steadySteps && lead >= Math.max(...clock.leads) - freshSec;
+  // Chromium takes its first step before its output is open.
+  if (clock.leads.length === 2) clock.since = now;
+  const isSteady =
+    clock.leads.length === steadySteps && lead >= Math.max(...clock.leads) - freshSec;
+  clock.runs = isSteady || now - clock.since > mostSteadyMs;
   return clock.runs;
+};
+// Looks again once the output has played 20 ms of silence. A hidden tab's timers come only once a second, this in time.
+const afterNextStep = (context: AudioContext, look: () => void) => {
+  const clock = clockOf(context);
+  if (clock.isAwaited) return;
+  clock.isAwaited = true;
+  const silence = context.createConstantSource();
+  silence.offset.value = 0;
+  silence.connect(context.destination);
+  silence.onended = () => {
+    clock.isAwaited = false;
+    look();
+  };
+  silence.start();
+  silence.stop(context.currentTime + 0.02);
 };
 let clockAwaited = false;
 const waitForClock = (sendspin: typeof Sendspin) => {
-  // Its timer is a private method: wrapped only where the SDK still has it.
-  const scheduling = sendspin.AudioScheduler?.prototype as unknown as
-    | (Pick<Sendspin.AudioScheduler, "getAudioContext" | "processAudioQueue"> & {
-        scheduleQueueProcessing?: () => void;
-      })
-    | undefined;
-  if (clockAwaited || !scheduling?.scheduleQueueProcessing) return;
+  const scheduling = sendspin.AudioScheduler?.prototype;
+  if (clockAwaited || !scheduling) return;
   clockAwaited = true;
   const batch = scheduling.processAudioQueue;
   scheduling.processAudioQueue = function (...args) {
     const context = this.getAudioContext();
-    const waits = latencyHint && context?.state === "running" && !clockRuns(context);
-    if (waits) this.scheduleQueueProcessing?.();
+    if (latencyHint && context?.state === "running" && !clockRuns(context))
+      afterNextStep(context, () => this.processAudioQueue(...args));
     else batch.apply(this, args);
   };
 };
