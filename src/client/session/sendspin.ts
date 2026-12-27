@@ -118,6 +118,71 @@ const capAndroidHorizon = (sendspin: typeof Sendspin) => {
     return latencyHint ? Math.min(sec, androidHorizonSec) : sec;
   };
 };
+// A context says that it runs before its output does: until then its clock stands or leaps and it tells no output
+// latency, so the player would time its first sound up to 0.16 s wrong and play it so for seconds. Relaxed sound
+// waits in the player's queue, where Core sends it 0.8 s ahead, until the clock has run for a few steps and was
+// read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. Where the steps
+// are longer, it goes by what it has seen in 0.3 s.
+const steadySteps = 8;
+const freshSec = 0.002;
+const mostSteadyMs = 300;
+const clocks = new WeakMap<
+  AudioContext,
+  { since: number; time: number; leads: number[]; runs: boolean; isAwaited: boolean }
+>();
+const clockOf = (context: AudioContext) => {
+  const clock = clocks.get(context) ?? {
+    since: Infinity,
+    time: 0,
+    leads: [],
+    runs: false,
+    isAwaited: false,
+  };
+  clocks.set(context, clock);
+  return clock;
+};
+const clockRuns = (context: AudioContext) => {
+  const clock = clockOf(context),
+    now = performance.now();
+  if (clock.runs || context.currentTime <= clock.time) return clock.runs;
+  clock.time = context.currentTime;
+  const lead = clock.time - now / 1000;
+  clock.leads = [...clock.leads, lead].slice(-steadySteps);
+  // Chromium takes its first step before its output is open.
+  if (clock.leads.length === 2) clock.since = now;
+  const isSteady =
+    clock.leads.length === steadySteps && lead >= Math.max(...clock.leads) - freshSec;
+  clock.runs = isSteady || now - clock.since > mostSteadyMs;
+  return clock.runs;
+};
+// Looks again once the output has played 20 ms of silence. A hidden tab's timers come only once a second, this in time.
+const afterNextStep = (context: AudioContext, look: () => void) => {
+  const clock = clockOf(context);
+  if (clock.isAwaited) return;
+  clock.isAwaited = true;
+  const silence = context.createConstantSource();
+  silence.offset.value = 0;
+  silence.connect(context.destination);
+  silence.onended = () => {
+    clock.isAwaited = false;
+    look();
+  };
+  silence.start();
+  silence.stop(context.currentTime + 0.02);
+};
+let clockAwaited = false;
+const waitForClock = (sendspin: typeof Sendspin) => {
+  const scheduling = sendspin.AudioScheduler?.prototype;
+  if (clockAwaited || !scheduling) return;
+  clockAwaited = true;
+  const batch = scheduling.processAudioQueue;
+  scheduling.processAudioQueue = function (...args) {
+    const context = this.getAudioContext();
+    if (latencyHint && context?.state === "running" && !clockRuns(context))
+      afterNextStep(context, () => this.processAudioQueue(...args));
+    else batch.apply(this, args);
+  };
+};
 // The player chains each chunk where the last one ended, between two frames. Chrome then renders the
 // frame where they meet without part of it: a one-frame notch per chunk that clicks on loud transients.
 // Starting a chunk on its nearest frame moves it by at most half a sample and joins it exactly.
@@ -262,6 +327,7 @@ export function listen(
     .then(async ([sendspin, livePlayer]) => {
       alignStartsToFrames();
       capAndroidHorizon(sendspin);
+      waitForClock(sendspin);
       if (sdkLive) {
         countLiveLoss(sendspin, () => (connected && !isLive(connected) ? connected : null));
         measureLiveArrivals(declaredBufferMs === undefined);

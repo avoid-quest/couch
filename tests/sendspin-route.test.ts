@@ -110,8 +110,16 @@ class Context extends EventTarget {
   state = "running";
   sampleRate = 48_000;
   currentTime = 0;
+  destination = {};
+  // The silences that wait for this output to play them.
+  silences: { onended?: () => void }[] = [];
   createBuffer(_channels: number, length: number) {
     return new FixtureBuffer(length);
+  }
+  createConstantSource() {
+    const silence = { offset: { value: 1 }, connect() {}, start() {}, stop() {} };
+    this.silences.push(silence);
+    return silence;
   }
   // The context stops running and runs again, as on a phone call or a hidden page.
   suspendFor(run: () => void) {
@@ -207,6 +215,64 @@ test("Live listeners play with Couch's player and relaxed sound with the SDK's",
   await settle();
   expect(players.at(-1)).not.toBeInstanceOf(FixtureLivePlayer);
   expect(players.at(-1)!.options.minBufferMs).toBe(0);
+});
+
+// The output plays the silence it was given: its clock is there, and Couch looks again.
+const plays = (context: Context, clockMs: number) => {
+  context.currentTime = clockMs / 1000;
+  for (const { onended } of context.silences.splice(0)) onended?.();
+};
+test("relaxed sound starts only once its output's clock runs, by a fresh reading of it", async () => {
+  useWebAudio();
+  listen(true, false, credentials, "Fixture");
+  await settle();
+  const started = spyOn(FixtureSource.prototype, "start"),
+    now = spyOn(performance, "now");
+  const open = () => {
+    const context = new Context(),
+      scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+    scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
+    return { context, scheduler };
+  };
+  try {
+    const { context, scheduler } = open();
+    // The context says that it runs, but its output is still opening: the clock took one buffer and stands. However
+    // long that lasts, no sound could be heard.
+    context.currentTime = 0.011;
+    for (let at = 15; at < 1500; at += 15) {
+      now.mockReturnValue(at);
+      scheduler.processAudioQueue(0);
+    }
+    expect(context.silences).toHaveLength(1);
+    // The output runs: the clock leaps and goes on in steps of 20 ms.
+    for (let step = 0; step < 7; step++) {
+      now.mockReturnValue(1500 + 20 * step);
+      plays(context, 80 + 20 * step);
+    }
+    // Read 15 ms after its last step.
+    now.mockReturnValue(1655);
+    plays(context, 220);
+    expect(started).not.toHaveBeenCalled();
+    now.mockReturnValue(1661);
+    plays(context, 240);
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(context.silences).toHaveLength(0);
+
+    // Its clock moves in steps so long that eight of them would take longer than Core is ahead.
+    const slow = open();
+    for (const at of [0, 100, 200, 300, 400]) {
+      now.mockReturnValue(2000 + at);
+      if (at) plays(slow.context, at);
+      else slow.scheduler.processAudioQueue(0);
+      expect(started).toHaveBeenCalledTimes(1);
+    }
+    now.mockReturnValue(2510);
+    plays(slow.context, 510);
+    expect(started).toHaveBeenCalledTimes(2);
+  } finally {
+    started.mockRestore();
+    now.mockRestore();
+  }
 });
 
 test("a Firefox that can freeze over it is never asked how late its sound is", async () => {
