@@ -58,7 +58,7 @@ wrong clock still shows the right time.
 
   | Device | Player | Why |
   |---|---|---|
-  | Desktop browsers (Chrome, Edge, Firefox, Safari) | Couch's `LivePlayer` | It plays the chunks as one sound and follows its clock by changing speed. The SDK's player starts each chunk as its own buffer and follows its clock by adding or dropping a sample in it, a click each time. For Live there's no 15 ms batch either: on the rig's Linux listener it plays at 112–117 ms after capture, where the SDK's player played at 131–157 ms. |
+  | Desktop browsers (Chrome, Edge, Firefox, Safari) | Couch's `LivePlayer` | It plays the chunks as one sound and follows its clock by changing speed. The SDK's player starts each chunk as its own buffer, which leaves more to go wrong where two meet (below). For Live there's no 15 ms batch either: on the rig's Linux listener it plays at 112–117 ms after capture, where the SDK's player played at 131–157 ms. |
   | Android | The SDK's `SendspinPlayer` | Chrome on Android plays a context that has an AudioWorklet through a FIFO filled from the worklet's thread (desktop Chrome bypasses it). Each time the FIFO runs dry the output plays a callback of silence and keeps that much more queued from then on, but `getOutputTimestamp()` still counts those silent frames as the context's (Chromium's `audio_destination.cc`, `push_pull_fifo.cc`). On the rig's phone `LivePlayer` ran up 56–60 ms of underruns (`AudioContext.playbackStats.underrunDuration`) in its first minute, its declared lead rose from about 39 to 99 ms, and it ended placed at 185 ms. The SDK's player has no worklet: on the same phone it ran up no such delay and played within about 1 ms of its placement. |
   | iOS | The SDK's `SendspinPlayer` | iOS plays a context's sound through a media element (so the silent switch doesn't mute it), fed by a `MediaStreamDestination` whose delay the context doesn't report. The SDK's player adds its own allowance for it (`IOS_UNREPORTED_OUTPUT_LATENCY_MS`, 55 ms) to where it plays and to `syncInfo.outputLatencyMs`; `LivePlayer` would play that much before its placement. |
   | Any page on Couch's plain HTTP address | The SDK's `SendspinPlayer` | Browsers offer AudioWorklet only to secure pages: Couch's `https://` address, or this computer's own. |
@@ -105,12 +105,19 @@ wrong clock still shows the right time.
   seek, an empty queue), what was heard last fades into what follows over 5 ms, so
   nothing clicks. Core fades the sound it cuts itself when it starts an item
   anywhere but at its beginning. Volume is the SDK player's.
-- In a group `LivePlayer` also declares what it needs from a packet to its sound,
-  as both `requiredLeadTimeMs` and `minBufferMs` (`sendspin.ts`
-  `declareRoomNeed`): its output, plus the lateness of its packets, decoded, that
-  recurred in its last minute. The next player starts with that, or with the
-  second Core sends ahead where it's less, and measures anew. A page that never
-  measured, and the SDK's player, leave the SDK's 250 ms.
+- In a group a page also declares what it needs from a packet to its sound, as both
+  `requiredLeadTimeMs` and `minBufferMs` (`sendspin.ts` `declareRoomNeed`): its
+  output, plus the lateness of its packets, decoded, that recurred in its last
+  minute. For the SDK's player the output also counts what its render clock runs
+  ahead of the clock it places by, and its 15 ms batch (`room-arrivals.ts`). The
+  next player starts with that, or with the second Core sends ahead where it's
+  less, and measures anew. A page that never measured leaves the SDK's 250 ms.
+- The SDK's player follows its clock by speed only, in Live and in a group
+  (`correctionThresholds`): by itself it would add or drop a sample in a chunk, a
+  click each time. A chunk at another speed ends between two frames, and where
+  the next one starts there, a frame plays in part or twice. So Couch has every
+  chunk play whole frames, right after the last one's, at the speed that fits it in
+  (`fillWholeFrames`).
 - Each Receiver declares only its own need through the SDK's `minBufferMs`, read
   only once its sound is unlocked (a suspended context reports its base latency
   only):
@@ -203,9 +210,8 @@ wrong clock still shows the right time.
   stays 30 ms or more for 0.4 s (a guarded cutover). Either is a gap as long as
   the step. A step shows as that sync error at once, so with the SDK's player a
   step is asked of Core 10 ms at a time: each part once Core applied the last
-  and the player slewed to within 8 ms of it (where it stops changing its rate
-  and corrects a sample at a time), so it never has more than 18 ms to slew. A
-  part takes two to four seconds, 130 ms under a minute. Loss while the parts
+  and the player slewed to within 8 ms of it, so it never has more than 18 ms to
+  slew. A part takes three to four seconds, 130 ms under a minute. Loss while the parts
   are asked and slewed to happens short of the step and isn't judged: the step
   is judged from once the player slewed to its last part. A player still 8 ms
   or more off ten seconds after a part (30 ms slews to 8 in under 8 s) is off
@@ -279,6 +285,15 @@ wrong clock still shows the right time.
   plays on Cast receivers: Couch hides `AudioContext.getOutputTimestamp()` from
   the page, the case the SDK falls back from. Live keeps them: the SDK's player
   places by them, which on the rig's phone matched its placement within 1 ms.
+  That estimate follows what `currentTime` reads, and a phone's output takes 1,024
+  frames at a time at uneven gaps, so it reads up to 30 ms late and the player hunts
+  after it. Couch gives it the highest reading of the last two seconds instead, of a
+  look after each step of the output (`sendspin.ts` `steadyClock`), which also comes
+  while a browser holds the page's timers back. It also asks for a `playback` context, which opens Android's
+  power saving output. Every other hint opens the low latency one, whose buffer Chrome
+  keeps at two pieces of 4 ms (`aaudio_stream_wrapper.cc`): its callback comes
+  later than that now and then, and the sound falls behind each time. The power saving output is heard later than Android tells: 29 ms on that
+  phone, which Couch allows for (`untoldMs`). No other phone has been measured.
 - On macOS, desktop listeners request Chromium's `audio-buffer-size=128`. Linux
   keeps the default until measured there; Windows keeps its device period because
   WASAPI can glitch with mismatched sizes.

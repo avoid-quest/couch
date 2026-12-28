@@ -17,6 +17,7 @@ import {
   declareLiveBuffer,
   limitMs,
   measuredLateMs,
+  median,
   nextLateSteps,
   recurringLateMs,
   noLateSteps,
@@ -36,6 +37,7 @@ import {
   sampleLiveArrival,
   sampleLiveLoss,
 } from "./live-loss";
+import { measureRoomArrivals, roomOutputMs, sampleRoomArrival } from "./room-arrivals";
 
 // Synced sound (#644 ticket 10): while Core asks, this tab plays its Device's sound over Sendspin, with
 // Couch's stable Device ID. Couch's own player on the SDK's connection, clock and decoding plays it
@@ -52,6 +54,10 @@ const sdkPlays = () => isAndroid() || detectIsIOS() || !("audioWorklet" in Audio
 // Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
 // computer. Its platform still tells (Chromium's navigator_base.cc).
 const isAndroid = () => detectIsAndroid() || navigator.platform === "Linux armv81";
+// The SDK's player corrects small errors by adding or dropping a sample in a chunk, a click each time, and 0.8 % with a
+// native input's 128-frame PCM blocks, where Sendspin lets a player stray 0.5 % from normal speed. Here it plays 0.3 %
+// slower or faster instead, as Couch's own player does.
+const correction = { sync: { samplesBelowMs: 0, rate1AboveMs: 1 } };
 let player: Promise<Player> | null = null;
 let connected: Player | null = null;
 let group: string | undefined;
@@ -87,10 +93,9 @@ if (typeof AudioContext !== "undefined" && firefox && Number(firefox[1]) < 164)
     getOutputTimestamp: { configurable: true, value: undefined },
   });
 // On Android, relaxed sound also asks for a "playback" context, which the SDK's player can't ask for
-// itself: Chrome then renders it in longer buffers than the default's low-latency ones, so a busy phone
-// has more time before it misses one. Each miss is a gap, and the time it costs makes the player correct.
-// Relaxed sound plays 1 s or more ahead anyway, and the player measures the longer output latency.
-// Live, and any other sound, keeps the default.
+// itself: it plays on Android's power saving output. Any other hint, a number too, opens the low latency one, which
+// has 8 ms in hand, and now and then a phone wakes Chrome's sound up to 25 ms late, however little the page does.
+// Each time is a gap, and leaves the phone that much behind. Live, and any other sound, keeps the default.
 let latencyHint: AudioContextLatencyCategory | undefined;
 if (AndroidAudioContext)
   globalThis.AudioContext = class extends AndroidAudioContext {
@@ -103,6 +108,10 @@ if (AndroidAudioContext)
 const playRelaxed = (relaxed: boolean) => {
   latencyHint = relaxed ? "playback" : undefined;
 };
+// The power saving output is heard this much later than Android tells Chrome, and Chrome the page. Measured on one phone,
+// against another device in its group. The SDK's player makes such an allowance for iOS (unreportedOutputLatencySec).
+// Firefox takes no hint, so it plays on the other output.
+const untoldMs = /Firefox/.test(globalThis.navigator?.userAgent ?? "") ? 0 : 29;
 // On Android, relaxed sound also starts chunks at most 1.5 s ahead, the SDK's horizon on Cast receivers
 // (sendspin-js #83, #89), instead of up to 20 s. Chrome renders every started chunk on each pass, even one
 // that plays later: 500 of them cost a phone enough to miss a buffer now and then, a 20 ms gap. The rest
@@ -174,38 +183,105 @@ const afterNextStep = (context: AudioContext, look: () => void) => {
   silence.start();
   silence.stop(context.currentTime + 0.02);
 };
-let clockAwaited = false;
+// A phone's output takes 1,024 frames at a time at uneven gaps, so its clock reads up to 30 ms late, by how long ago that
+// was. The player follows what it reads, 20 times a second, and two phones stray up to 10 ms from each other. The highest
+// reading is the clock: over two seconds of a look after each step of the output it's steady to a millisecond. Not a
+// timer's look: a browser runs those once a second in a page nobody sees, such as a phone's in a pocket.
+const looksMs = 2000;
+const steadied = new WeakSet<AudioContext>();
+const steadyClock = (scheduler: unknown, context: AudioContext) => {
+  // Private, as above: set only where the SDK still has it.
+  const { clockSource } = scheduler as {
+    clockSource?: { getEstimatedTime?: (timeSec: number, nowMs: number) => number };
+  };
+  if (!clockSource?.getEstimatedTime || steadied.has(context)) return;
+  steadied.add(context);
+  let looks: { at: number; lead: number }[] = [];
+  const look = () => {
+    const at = performance.now();
+    looks.push({ at, lead: context.currentTime - at / 1000 });
+    while (at - looks[0]!.at >= looksMs) looks.shift();
+  };
+  const follow = () => {
+    if (context.state !== "running") return;
+    look();
+    afterNextStep(context, follow);
+  };
+  // Once it stopped, its clock stands elsewhere.
+  context.addEventListener("statechange", () => {
+    looks = [];
+    follow();
+  });
+  follow();
+  clockSource.getEstimatedTime = (_timeSec, nowMs) => {
+    look();
+    return nowMs / 1000 + Math.max(...looks.map(({ lead }) => lead));
+  };
+};
+// Whether the player is starting its chunks right now.
+let startsChunks = false;
+let batchWrapped = false;
 const waitForClock = (sendspin: typeof Sendspin) => {
   const scheduling = sendspin.AudioScheduler?.prototype;
-  if (clockAwaited || !scheduling) return;
-  clockAwaited = true;
+  if (batchWrapped || !scheduling) return;
+  batchWrapped = true;
   const batch = scheduling.processAudioQueue;
   scheduling.processAudioQueue = function (...args) {
     const context = this.getAudioContext();
+    if (AndroidAudioContext && latencyHint)
+      Object.assign(this, { unreportedOutputLatencySec: untoldMs / 1000 });
     if (latencyHint && context?.state === "running" && !clockRuns(context))
-      afterNextStep(context, () => this.processAudioQueue(...args));
-    else batch.apply(this, args);
+      return afterNextStep(context, () => this.processAudioQueue(...args));
+    // afterNextStep keeps one caller: first the queue that waits for the clock to run, then the looks at it. A look
+    // before that would keep the queue's sound from ever starting, and one while it still waits would be the last.
+    if (
+      AndroidAudioContext &&
+      latencyHint &&
+      context?.state === "running" &&
+      !clockOf(context).isAwaited
+    )
+      steadyClock(this, context);
+    startsChunks = true;
+    try {
+      batch.apply(this, args);
+    } finally {
+      startsChunks = false;
+    }
   };
 };
-// The player chains each chunk where the last one ended, between two frames. Chrome then renders the
-// frame where they meet without part of it: a one-frame notch per chunk that clicks on loud transients.
-// Starting a chunk on its nearest frame moves it by at most half a sample and joins it exactly.
-// A chunk the player speeds up or slows down has a fractional length, so it keeps its own start.
-let framesAligned = false;
-const alignStartsToFrames = () => {
-  if (framesAligned || typeof AudioBufferSourceNode === "undefined") return;
-  framesAligned = true;
+// The player starts each chunk where the last one ended, between two frames, and one it speeds up or slows down ends
+// between two as well. The frame where they meet is then played by neither in full, or by both: a click. So each chunk
+// plays whole frames, from the one after the last chunk's to the nearest to its own end, at the speed that fits it in.
+const chunkEnds = new WeakMap<BaseAudioContext, number>();
+let startWrapped = false;
+const fillWholeFrames = () => {
+  if (startWrapped || typeof AudioBufferSourceNode === "undefined") return;
+  startWrapped = true;
   const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (
-    this: AudioBufferSourceNode,
-    when?: number,
-    offset = 0,
-    ...rest
-  ) {
-    const rate = this.context.sampleRate,
-      speed = this.playbackRate.value;
-    const aligned = when === undefined || speed !== 1 ? when : Math.round(when * rate) / rate;
-    return start.call(this, aligned, offset, ...rest);
+  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args) {
+    const [when, offset = 0] = args,
+      { buffer, context, playbackRate } = this;
+    if (!startsChunks || !buffer || when === undefined) return start.apply(this, args);
+    const rate = context.sampleRate,
+      frames = (buffer.duration - offset) * rate,
+      starts = when * rate,
+      last = chunkEnds.get(context);
+    const from = last !== undefined && Math.abs(starts - last) < 1 ? last : Math.round(starts),
+      isWhole = playbackRate.value === 1 && !offset,
+      to = isWhole ? from + buffer.length : Math.round(starts + frames / playbackRate.value);
+    // A cutover can leave less than a frame of a chunk, which browsers don't play: the next one takes its place.
+    if (frames < 1 || to <= from) {
+      chunkEnds.set(context, from);
+      return start.call(this, from / rate, buffer.duration);
+    }
+    chunkEnds.set(context, to);
+    if (!isWhole) {
+      // Chrome plays a chunk's first block at the speed the player set, unless that is taken back. And a speed that
+      // 32 bits round down leaves a part of a frame at the end, which plays over the next chunk: hence the millionth.
+      playbackRate.cancelScheduledValues(0);
+      playbackRate.setValueAtTime((frames / (to - from)) * (1 + 1e-6), 0);
+    }
+    return start.call(this, from / rate, offset);
   };
 };
 // Sendspin allows a client's name 64 bytes of UTF-8 and Core hangs up on a longer one, but a Device name of 60
@@ -284,18 +360,23 @@ const needKey = "couch.sound-need";
 const mostAtFirstMs = 1000;
 const roomSeconds = 60;
 let roomNeedMs: number | undefined;
-const declareRoomNeed = (room: LivePlayer) => {
-  const arrival = room.sampleArrival(),
-    outputMs = room.outputMs();
+const declareRoomNeed = (room: Player) => {
+  if (sounding !== room) return;
+  const own = isOwn(room),
+    arrival = own ? room.sampleArrival() : sampleRoomArrival(),
+    outputMs = own ? room.outputMs() : roomOutputMs(room);
   if (arrival === undefined || outputMs === undefined) return;
   arrivals = [...arrivals, arrival].slice(-roomSeconds);
+  latencyReadings = [...latencyReadings, outputMs].slice(-roomSeconds);
   const lateMs = recurringLateMs(arrivals);
   if (lateMs === undefined) return;
-  const next = Math.min(limitMs, Math.ceil(outputMs + lateMs));
+  const next = Math.min(limitMs, Math.ceil(median(latencyReadings)! + lateMs));
   if (Math.abs(next - (roomNeedMs ?? Infinity)) <= liveStepMs) return;
   roomNeedMs = next;
   storage.setItem(needKey, String(next));
-  room.setNeedMs(next);
+  if (own) return room.setNeedMs(next);
+  room.setRequiredLeadTimeMs(next);
+  room.setMinBufferMs(next);
 };
 export function listen(
   on: boolean,
@@ -351,15 +432,23 @@ export function listen(
   ])
     .then(async ([sendspin, livePlayer]) => {
       if (!livePlayer) {
-        alignStartsToFrames();
+        fillWholeFrames();
         capAndroidHorizon(sendspin);
         waitForClock(sendspin);
+        measureRoomArrivals(sendspin, () =>
+          connected && !isOwn(connected) && !liveSettings ? connected : null,
+        );
       }
       if (sdkLive) {
         countLiveLoss(sendspin, () => (connected && !isOwn(connected) ? connected : null));
         measureLiveArrivals(declaredBufferMs === undefined);
       }
       await apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" });
+      if (!live) {
+        arrivals = [];
+        latencyReadings = [];
+        roomNeedMs = Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) || undefined;
+      }
       // Electron ships BoringSSL without ChaCha20-Poly1305; both SDKs support AES-GCM.
       const options = {
         suite: "aesgcm",
@@ -369,23 +458,18 @@ export function listen(
         ...(live?.codec && live.codec !== "auto"
           ? { codecs: live.codec === "opus" ? ["opus", "pcm"] : ["pcm"] }
           : {}),
-        ...(live ? { minBufferMs: declaredBufferMs ?? 0 } : {}),
+        ...(live
+          ? { minBufferMs: declaredBufferMs ?? 0 }
+          : { requiredLeadTimeMs: roomNeedMs, minBufferMs: roomNeedMs }),
         onStateChange: (state) => {
           if (player === current) group = state.groupState.group_id;
         },
       } satisfies SendspinPlayerConfig;
-      if (!live) {
-        arrivals = [];
-        roomNeedMs = Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) || undefined;
-      }
+      // The SDK's player would start from the latency the last one stored, whatever output that played on.
+      storage.setItem("sendspin-output-latency-us", "");
       const created = livePlayer
-        ? new livePlayer.LivePlayer(
-            live
-              ? options
-              : { ...options, requiredLeadTimeMs: roomNeedMs, minBufferMs: roomNeedMs },
-            Boolean(live),
-          )
-        : new sendspin.SendspinPlayer(options);
+        ? new livePlayer.LivePlayer(options, Boolean(live))
+        : new sendspin.SendspinPlayer({ ...options, correctionThresholds: correction });
       if (player !== current) return created;
       connected = created;
       if (livePlayer && created instanceof livePlayer.LivePlayer) {
@@ -397,7 +481,7 @@ export function listen(
         if (live) created.onCorrected = () => updateBuffer(created, false, true);
       }
       if (live) bufferTimer = setInterval(() => updateBuffer(created, true), 1000);
-      else if (isOwn(created)) bufferTimer = setInterval(() => declareRoomNeed(created), 1000);
+      else bufferTimer = setInterval(() => declareRoomNeed(created), 1000);
       void created.connect().catch(() => {});
       return created;
     })

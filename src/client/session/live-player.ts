@@ -14,8 +14,8 @@ import { sendspinPower } from "../../shared/volume";
 // adding or dropping a sample in a chunk: a click each time. This page keeps the AudioContext, its output
 // readings, volume and what a Live listener declares, none of which waits on a chunk.
 
-// The SDK's storage keys (its identity, volume, Sync delay, pairing and output latency stores). The feed
-// reads them once; what it saves comes back here.
+// The storage keys of the SDK's core (its identity, volume, Sync delay and pairing stores). The feed reads them
+// once; what it saves comes back here.
 const sdkKeys = [
   "sendspin-identity-sk",
   "sendspin-volume",
@@ -24,7 +24,6 @@ const sdkKeys = [
   "sendspin-pairing-psk",
   "sendspin-pair-failures",
   "sendspin-static-delay-ms-v2",
-  "sendspin-output-latency-us",
 ];
 
 // Chromium's getOutputTimestamp() gives the frame being heard and when; Firefox and Safari give the
