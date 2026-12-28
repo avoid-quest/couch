@@ -9,7 +9,10 @@ import {
 import { SecureRandom } from "effect/crypto";
 let socket: WebSocket | undefined,
   stopped = false;
-let sequence = 0;
+let sequence = 0,
+  // When a block was last lost, and since when blocks are: four seconds without a loss end the trouble.
+  lostAt = -Infinity,
+  troubleAt = 0;
 const sequencer = createAudioDataSequencer();
 const fail = (reason: unknown) => {
   if (!stopped)
@@ -58,9 +61,16 @@ self.onmessage = async (event) => {
         view.setBigInt64(24, BigInt(Math.round(step.timestamp + (start / rate) * 1e6)), true);
         view.setUint32(32, frames, true);
         new Float32Array(buffer, 40).set(samples.subarray(start * sent, (start + frames) * sent));
-        if (connection.bufferedAmount + buffer.byteLength > 192_000)
-          throw new Error("The connection cannot keep up with audio capture.");
-        connection.send(buffer);
+        // A Core or connection that stands still takes nothing: what there is no room for is lost, and the sample count
+        // says so. One that still loses sound four seconds later is too slow for this input.
+        if (connection.bufferedAmount + buffer.byteLength <= 192_000) connection.send(buffer);
+        else {
+          const now = performance.now();
+          if (now - lostAt > 4000) troubleAt = now;
+          lostAt = now;
+          if (now - troubleAt > 4000)
+            throw new Error("The connection cannot keep up with audio capture.");
+        }
       }
       postMessage({ consumed: true });
     } catch (error) {

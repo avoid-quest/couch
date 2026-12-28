@@ -415,10 +415,11 @@ test(
   },
 );
 
-for (const [when, sampleRate, atStart] of [
-  ["for a moment", 48_000, false],
-  ["just as the source begins", 48_000, true],
-  ["with a source at 96 kHz", 96_000, false],
+for (const [when, sampleRate, atStart, twice] of [
+  ["for a moment", 48_000, false, false],
+  ["twice", 48_000, false, true],
+  ["just as the source begins", 48_000, true, false],
+  ["with a source at 96 kHz", 96_000, false, false],
 ] as const)
   test(
     `a Core that stood still ${when} goes on with the sound that is new, but not after five seconds`,
@@ -426,6 +427,7 @@ for (const [when, sampleRate, atStart] of [
     async (t) => {
       const errors: string[] = [],
         stamps: number[] = [];
+      let read: number | undefined;
       const source = createScheduledCapture(
         async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
         (error) => errors.push(error),
@@ -447,6 +449,11 @@ for (const [when, sampleRate, atStart] of [
         if (atStart)
           socket.on("message", (data) => {
             if (String(data).startsWith('{"type":"start"')) standStill(3000);
+          });
+        // Again, before Core read all that waited.
+        if (twice)
+          socket.on("message", () => {
+            if (read !== undefined && ++read === 20) standStill(1100);
           });
       });
       server.listen(0, "127.0.0.1");
@@ -496,9 +503,12 @@ for (const [when, sampleRate, atStart] of [
       await until(() => errors.length > 0 || stamps.length > 50);
       assert.deepEqual(errors, []);
       standStill(3000);
+      read = 0;
       // Sound goes on for the second in which its rate counts, and it's the newest.
       const from = serverNowUs();
-      await until(() => errors.length > 0 || stamps.at(-1)! > from + 1_200_000);
+      await until(
+        () => errors.length > 0 || stamps.at(-1)! > from + (twice ? 2_400_000 : 1_200_000),
+      );
       assert.deepEqual(errors, []);
       // A computer that slept doesn't send its microphone again by itself.
       standStill(5500);

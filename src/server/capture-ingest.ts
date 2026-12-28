@@ -48,8 +48,8 @@ export function acceptCaptureUpload(
       // Core stood still, and its timer with it: a computer that slept doesn't go on by itself.
       if (now - heardAt > silentMs * 1000) throw new Error(silent);
       if (now - windowAt > 1e6) {
-        // What was sent while Core stood still comes at once.
-        bytes = 1_600_000 - (now - windowAt) * 1.6;
+        // What was sent while Core stood still comes at once, also after a second stop.
+        bytes = Math.max(bytes - (now - windowAt) * 1.6, -1600 * silentMs);
         windowAt = now;
         pings = 0;
       }
