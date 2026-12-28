@@ -15,7 +15,6 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { streamingCommunityOrigin } from "../src/shared/streamingcommunity";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
-import { sendspinVolume } from "../src/shared/volume";
 import { withState } from "./whole-state.fixture";
 
 // Only startup discovery is synthetic. Core, SQLite, playback HTTP and Sendspin are real.
@@ -203,8 +202,8 @@ test(
       await b!.command({ type: "output", deviceId: b!.id, level: 40 });
       const levels = await Promise.all([f.speaker(0), f.speaker(1)]);
       await until(() => levels.every((wire) => wire.length > 0));
-      assert.equal(levels[1]!.at(-1), sendspinVolume(40));
-      assert.equal(levels[0]!.at(-1), sendspinVolume(14));
+      assert.equal(levels[1]!.at(-1), 40);
+      assert.equal(levels[0]!.at(-1), 14);
       assert.equal(b!.state.mixTrim, 20);
     } finally {
       await f.close();
