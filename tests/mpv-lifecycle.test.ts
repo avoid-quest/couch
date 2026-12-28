@@ -75,10 +75,12 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     assert.equal(reports.at(-1).buffering,false);
     player.send({...load,playbackId:"lost-ipc"});
     pending.pop()("mpv");await settle();
-    const start=Number(launches.at(-1).find(arg=>arg.startsWith("--volume=")).slice(9));
-    assert.ok(Math.abs(plays(start)-0.5)<1e-9,"mpv starts at the same gain");
+    // Muted after mpv started and before its socket connected: it loads the file silent.
+    player.send({type:"volume",volume:0});
     const lost=connections.at(-1);
     lost.emit("connect");
+    const loading=commands.findLastIndex(command=>command[0]==="loadfile");
+    assert.deepEqual(commands.slice(0,loading).findLast(command=>command[1]==="volume"),["set_property","volume",0]);
     lost.destroy(new Error("fixture reset"));
     await settle();
     assert.equal(reports.at(-1).status,"error","an IPC reset stops the player without crashing Core");
