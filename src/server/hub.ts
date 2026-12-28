@@ -1169,6 +1169,7 @@ export async function createHub(options: HubOptions) {
   const newGroup = (playback: Playback) => {
     playback.leaving?.end();
     playback.unmapped = undefined;
+    playback.heard = undefined;
     const group = sendspin.group(playback.id, (player) => {
       if (playback.synced !== group) return;
       const mapped = followOf(playback).timeline?.mapping;
@@ -1177,6 +1178,8 @@ export async function createHub(options: HubOptions) {
       playback.unmapped =
         (player.timeline?.mapping === "unavailable" && player.playbackId) || undefined;
       observeSynced(playback);
+      // Left alone and silent anyway, a Device goes on by itself: a group needs its lead to be heard again.
+      if (player.status === "paused" && !grouped(playback)) return reconcile(playback);
       // Core's decoder for the clock alone failed, and the group plays on (scheduled-audio.ts):
       // its screens stop mapping timestamps, and a speaker that joins needs a resolution with sound.
       // Once that speaker's decoder runs, they map them again.
@@ -1197,9 +1200,10 @@ export async function createHub(options: HubOptions) {
     });
     return group;
   };
-  // A speaker's Sendspin delay applies only while its sound plays in this Playback's group.
+  // A speaker's Sendspin delay applies only while its sound plays in this Playback's group, with others.
   const syncing = (playback: Playback, deviceId: string) =>
     !!playback.synced &&
+    grouped(playback) &&
     sendspin.connected(deviceId) &&
     playback.outputs.some((output) => output.deviceId === deviceId && output.sound);
   const members = (playback: Playback) =>
@@ -2095,6 +2099,25 @@ export async function createHub(options: HubOptions) {
       (load.preferences?.speed ?? 1) === (player.speed ?? 1)
     );
   };
+  // Whether the group plays here now, and so plays on when the others leave: loading the item would interrupt it. It
+  // stays a group, for one Device, until something needs another load. FX play only by themselves, and pictures of raw
+  // MPEG-TS follow only while there are more.
+  const playsInGroup = (playback: Playback, output: Output | undefined) => {
+    const { player } = stateOf(playback),
+      { heard, loaded, screens } = playback,
+      tab = output && newest(output.deviceId);
+    return (
+      !!tab &&
+      !sourceOf(playback) &&
+      !playback.session.pendingTransport &&
+      !fxActive(playback.fx) &&
+      !(output.picture && loaded?.mpegts) &&
+      player.status === "playing" &&
+      heard?.playbackId === player.playbackId &&
+      heard.status === "playing" &&
+      (output.sound ? sendspin.started(output.deviceId) : !!screens.get(tab)?.started)
+    );
+  };
   // A level reaches every player: a group's speakers, each receiver of a Direct live input at its own, else the renderer.
   const level = (playback: Playback) => {
     const sourceId = sourceOf(playback);
@@ -2221,7 +2244,7 @@ export async function createHub(options: HubOptions) {
     Math.max(0, Math.floor(session.clock ? positionAt(session.clock, Date.now()) : 0) - 8);
   // Delivery follows from outputs (#644 Delivery): one Device plays directly; outputs that span
   // Devices are Synced, and the Playback's Sendspin group takes over its sound where it is.
-  const reconcile = (playback: Playback) => {
+  const reconcile = (playback: Playback, keepsGroup = true) => {
     refreshTrims(playback);
     const sourceId = sourceOf(playback),
       source = sourceId && live.source(sourceId);
@@ -2389,10 +2412,19 @@ export async function createHub(options: HubOptions) {
       const held = {
         paused: stateOf(playback).player.status === "paused",
         pauses: playback.session.pauses,
+        position: playback.session.position,
       };
-      const device = playback.outputs[0]?.deviceId;
-      const tab = device && newest(device);
+      const [output] = playback.outputs;
+      const tab = output && newest(output.deviceId);
       const goesOn = !!tab && !source && canGoOn(playback, tab);
+      const staysInGroup = !goesOn && keepsGroup && playsInGroup(playback, output);
+      // Nothing is loaded now, so nobody waits for what a speaker that left was to play.
+      if (goesOn || staysInGroup) playback.groupPreparation = undefined;
+      if (staysInGroup) {
+        syncMembers(playback);
+        show(playback);
+        return;
+      }
       relieve(playback);
       if (goesOn) retire(playback, playback.synced, tab);
       else playback.synced.close();
@@ -2846,6 +2878,26 @@ export async function createHub(options: HubOptions) {
     if (mpvPlayback === playback)
       throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
     if (playback.outputs.length === 1 && playback.outputs[0]!.deviceId === output.deviceId) return;
+    // Where the group plays already just as it should, the others only leave. Subtitles are each screen's own.
+    const here = playback.outputs.find(({ deviceId }) => deviceId === output.deviceId),
+      { subtitleDelay, tracks } = stateOf(playback).player;
+    if (
+      playback.synced &&
+      here?.picture === output.picture &&
+      here.sound &&
+      output.sound &&
+      !(here.picture && playback.screens.get(tab)?.error) &&
+      !subtitleDelay &&
+      !tracks?.some((track) => track.kind === "subtitle" && track.selected) &&
+      playsInGroup(playback, here)
+    ) {
+      for (const { deviceId } of playback.outputs)
+        if (deviceId !== output.deviceId) release(playback, deviceId);
+      playback.outputs = [output];
+      reconcile(playback);
+      broadcast();
+      return;
+    }
     // The output chosen for a waiting shared source starts it rather than resuming a pause it never had.
     const { playbackId } = stateOf(playback).player;
     if (playback.choosing && playbackId)
@@ -3177,9 +3229,12 @@ export async function createHub(options: HubOptions) {
       const trimChanged = refreshTrims(playback);
       if (changed || trimChanged) {
         playback.generation = (playback.generation ?? 0) + 1;
+        // What it needs after a group, reconcile loads: the last load was for another Device.
+        const wasGroup = !!playback.synced;
         reconcile(playback);
         if (
           changed &&
+          !wasGroup &&
           !playback.choosing &&
           !playback.synced &&
           playback.outputs.length &&
@@ -3351,7 +3406,8 @@ export async function createHub(options: HubOptions) {
           running: isRunning(playback) || undefined,
           status: state.player.status,
           outputs: outputViews.get(playback)!,
-          delivery: deliveryOf(playback),
+          // A room left alone still hears its group (playsInGroup), not its own player.
+          delivery: playback.synced ? "scheduled" : deliveryOf(playback),
           mode:
             intentOf(playback) === "live"
               ? "live"
@@ -5828,6 +5884,8 @@ export async function createHub(options: HubOptions) {
             if (target.loaded) target.loaded.compressor = settings;
             if (media || (!settings.enabled && stateOf(target).player.status === "error"))
               target.session.reload(media, !settings.enabled);
+            else if (target.media?.live && target.synced && !grouped(target))
+              reconcile(target, false);
             else
               sendPlayer(target, { type: "compressor", playbackId: action.playbackId, settings });
             broadcast();
@@ -5839,7 +5897,7 @@ export async function createHub(options: HubOptions) {
             permitted();
             if (sourceOf(target)) throw new Error("FX is unavailable for live sharing.");
             // openDAW runs in the browser that plays the sound; Core's synced and mpv sound has no FX.
-            if (target.synced || mpvPlayback === target)
+            if (grouped(target) || mpvPlayback === target)
               throw new Error("FX plays only where a device plays this item by itself.");
             const edit = (target.fxEdits = (target.fxEdits ?? 0) + 1),
               { settings } = action,
@@ -5853,7 +5911,7 @@ export async function createHub(options: HubOptions) {
               lookedAt(deviceId) !== target ||
               stateOf(target).player.playbackId !== action.playbackId ||
               renderer !== target.renderer ||
-              target.synced ||
+              grouped(target) ||
               mpvPlayback === target
             )
               throw new Error("Playback changed while preparing the audio. Try again.");
@@ -5864,6 +5922,7 @@ export async function createHub(options: HubOptions) {
               target.fx = settings;
               if (target.loaded) target.loaded.fx = settings;
               if (media) target.session.reload(media);
+              else if (target.synced) reconcile(target);
               else sendPlayer(target, { type: "fx", playbackId: action.playbackId, settings });
               broadcast();
             }

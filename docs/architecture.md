@@ -156,6 +156,10 @@ address, play it with the SDK's own player ([Live audio](live-audio.md)).
   encoder per source with 5 ms Opus frames and 5 ms PCM chunks ([Live audio](live-audio.md)). Every speaker gets the same timestamped chunk and applies its own
   volume and delay.
 - Pause, seek and speed restart FFmpeg where the Playback is.
+- A Device that hears the group and is left alone keeps it, with its seek and speed,
+  until it pauses or something needs another load: the next item, FX, a move, or a
+  station's compressor. Then it plays the item itself. One whose tab already plays the
+  item muted beside the group opens that sound instead.
 - Screens showing a synced picture fetch the video themselves, play it muted and
   follow Sendspin's clock with the player's `follow`: small drift by playback
   rate, a large one by one seek into buffered picture. A picture with no data where the sound is
