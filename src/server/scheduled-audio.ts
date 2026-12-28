@@ -105,9 +105,10 @@ const leadUs = 1_000_000;
 // hold, so a page whose timers stall or a radio that dozes (a locked Android phone) keeps playing.
 const sendUs = 30_000_000;
 // A speaker that starts gets this much beyond its own lead, then fillRate seconds more each second until it's sendUs
-// ahead. All of it at once fills a weak Wi-Fi: a seek and the clock sync wait behind it on the same connection.
+// ahead. All of it at once fills a weak Wi-Fi: a seek and the clock sync wait behind it on the same connection. With
+// 50 speakers and little processor, 4 made their clocks worse than no pace at all, 1 and 2 didn't.
 const startUs = 3_000_000;
-const fillRate = 4;
+const fillRate = 2;
 const aheadUs = 8_000_000; // Decoded audio that may wait in Core before FFmpeg is held back.
 const pcmBytes = 19_200; // 100 ms of 48 kHz 16-bit stereo.
 const emptyMetadata = {
@@ -1148,6 +1149,7 @@ export function createScheduledAudio(options: {
           // ended (an unavailable player) took its held audio along, so that audio goes again.
           if (!session.getActiveStreams().includes("player")) {
             cursor.sent = undefined;
+            cursor.since = now;
             session.sendStreamStart(wireFormat(wire));
             if (!session.getActiveStreams().includes("player")) continue;
           }

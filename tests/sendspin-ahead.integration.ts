@@ -191,9 +191,10 @@ const skip = !available && "Set COUCH_TEST_FFMPEG to run the send-ahead test.";
 
 // A locked Android phone runs its page's timers late and its Wi-Fi dozes. Speakers are filled toward
 // their buffer_capacity, up to 30 s, and a speaker that joins late gets that sound too. A speaker never
-// holds more than its buffer_capacity: 512 KiB is under 3 s of PCM.
+// holds more than its buffer_capacity: 512 KiB is under 3 s of PCM. The song has 30 s: at the pace speakers are filled,
+// 12 s ahead is as far as both get before it ends.
 const cases = [
-  { codec: AudioCodec.OPUS, capacity: 2_000_000, lead: 20_000_000, interval: 60_000 },
+  { codec: AudioCodec.OPUS, capacity: 2_000_000, lead: 12_000_000, interval: 60_000 },
   { codec: AudioCodec.PCM, capacity: 512 * 1024, lead: 2_000_000, interval: 100_000 },
 ];
 for (const { codec, capacity, lead, interval } of cases)
@@ -205,12 +206,6 @@ for (const { codec, capacity, lead, interval } of cases)
       const first = await receiver(0, codec, capacity, interval);
       group.members([{ deviceId: first.id, level: 100 }]);
       group.send({ type: "load", playbackId: "ahead", source });
-      await until(() => first.frames.length > 0, "The first speaker was sent nothing");
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      assert.ok(
-        first.frames.at(-1)!.timestamp - serverNowUs() < 5_000_000,
-        "a speaker that starts must not be sent all its sound at once",
-      );
       await until(
         () => (first.frames.at(-1)?.timestamp ?? 0) - serverNowUs() > lead,
         "Speakers were not sent sound seconds ahead",
@@ -232,6 +227,11 @@ for (const { codec, capacity, lead, interval } of cases)
         "A late speaker was not sent the sound others hold",
         10_000,
       );
+      if (codec === AudioCodec.OPUS)
+        assert.ok(
+          serverNowUs() - joinedAt > 3_000_000,
+          "a speaker that starts must not be sent all its sound at once",
+        );
       assert.ok(
         second.frames[0]!.timestamp - joinedAt < 500_000,
         "a late speaker must start with the sound that plays next",
@@ -730,8 +730,13 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
         ["start"],
         "joining must not restart or pause existing sound",
       );
+      const late = [...second.frames];
+      await until(
+        () => first.frames.at(-1)!.timestamp >= late.at(-1)!.timestamp,
+        "The first speaker was not sent the sound the late one has",
+      );
       const original = new Map(first.frames.map((frame) => [frame.timestamp, frame.bytes]));
-      for (const frame of second.frames)
+      for (const frame of late)
         assert.deepEqual(
           original.get(frame.timestamp),
           frame.bytes,
