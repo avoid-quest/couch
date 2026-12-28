@@ -380,12 +380,18 @@ const sampleEvery = (created: Player, everyMs: number) => {
 const needKey = "couch.sound-need";
 const mostAtFirstMs = 1000;
 let roomNeedMs: number | undefined;
+// On a phone's new output, sound waits until the clock can be read (waitForClock): a group needs that much more to start
+// with it. One that plays already doesn't wait for it, and the phone is heard as soon as its output lets it.
+const opensMs = AndroidAudioContext ? mostSteadyMs : 0;
+let opens = false;
 const declareRoomNeed = (room: Player) => {
   if (sounding !== room) return;
   const own = isOwn(room),
     arrival = own ? room.sampleArrival() : sampleRoomArrival(),
     outputMs = own ? room.outputMs() : roomOutputMs(room);
   if (arrival === undefined || outputMs === undefined) return;
+  if (opens && !own && roomNeedMs) room.setRequiredLeadTimeMs(roomNeedMs);
+  opens = false;
   arrivals = [...arrivals, arrival].slice(-windowSeconds);
   latencyReadings = [...latencyReadings, outputMs].slice(-windowSeconds);
   const lateMs = recurringLateMs(arrivals);
@@ -404,6 +410,7 @@ export function listen(
   credentials: Credentials | null,
   name: string,
   live?: LiveAudioSettings & { sourceId?: string },
+  joins = false,
 ) {
   const scope =
     live && (on || watch)
@@ -471,6 +478,7 @@ export function listen(
         arrivals = [];
         latencyReadings = [];
         roomNeedMs = Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) || undefined;
+        opens = opensMs > 0 && !joins;
       }
       // Electron ships BoringSSL without ChaCha20-Poly1305; both SDKs support AES-GCM.
       const options = {
@@ -480,7 +488,10 @@ export function listen(
         storage,
         ...(live
           ? { codecs: liveCodecs(live.codec), minBufferMs: declaredBufferMs ?? 0 }
-          : { requiredLeadTimeMs: roomNeedMs, minBufferMs: roomNeedMs }),
+          : {
+              requiredLeadTimeMs: opens ? (roomNeedMs ?? 250) + opensMs : roomNeedMs,
+              minBufferMs: roomNeedMs,
+            }),
         onStateChange: (state) => {
           if (player === current) group = state.groupState.group_id;
         },
