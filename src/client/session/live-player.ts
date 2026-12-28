@@ -86,6 +86,7 @@ export class LivePlayer {
   onStopped: ((reason: Error) => void) | undefined;
   // Told when it corrected the latency it keeps: what it needs may have grown.
   onCorrected: (() => void) | undefined;
+  private isLive: boolean;
   private worker: Worker;
   private storage: SendspinCoreConfig["storage"];
   private onStateChange: SendspinCoreConfig["onStateChange"];
@@ -123,6 +124,7 @@ export class LivePlayer {
 
   constructor(config: SendspinCoreConfig, isLive: boolean) {
     const { storage, onStateChange, ...rest } = config;
+    this.isLive = isLive;
     this.storage = storage;
     this.onStateChange = onStateChange;
     this.measure = !config.minBufferMs;
@@ -274,6 +276,9 @@ export class LivePlayer {
     if (this.context) return this.context;
     const context = new AudioContext({
       sampleRate: this.feed?.sampleRate ?? 48_000,
+      // A group plays later than it has to, so a busy computer gets more time for each callback: 1,024 frames in
+      // Chrome, instead of 512 on Linux and 128 in the Mac app.
+      latencyHint: this.isLive ? "interactive" : "playback",
     });
     this.context = context;
     const release = (this.release = holdAudioSession("playback"));

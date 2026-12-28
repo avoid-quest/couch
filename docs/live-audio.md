@@ -294,6 +294,10 @@ wrong clock still shows the right time.
   keeps at two pieces of 4 ms (`aaudio_stream_wrapper.cc`): its callback comes
   later than that now and then, and the sound falls behind each time. The power saving output is heard later than Android tells: 29 ms on that
   phone, which Couch allows for (`untoldMs`). No other phone has been measured.
+- On computers, a group's player asks for a `playback` context and Live's for an
+  `interactive` one. In Chrome and Couch's app that is 1,024 frames against 512 on
+  Linux and 128 in the Mac app: with 512, a group loses sound beside heavy work. A group
+  is sent ahead, so the delay costs it nothing. Firefox and Safari don't use the hint.
 - On macOS, desktop listeners request Chromium's `audio-buffer-size=128`. Linux
   keeps the default until measured there; Windows keeps its device period because
   WASAPI can glitch with mismatched sizes.
