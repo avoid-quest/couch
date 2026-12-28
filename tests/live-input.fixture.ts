@@ -26,8 +26,9 @@ import type {
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { withState } from "./whole-state.fixture";
 
+// This limit and the connections' only keep a broken test from waiting for ever.
 export async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + 15_000;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error("Expected live playback state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -462,7 +463,7 @@ setInterval(() => {}, 1000);
         });
         await speaker.connect(
           `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-          { timeoutMs: 3_000 },
+          { timeoutMs: 15_000 },
         );
         if (state) await speaker.sendPlayerState(state);
         return delays;

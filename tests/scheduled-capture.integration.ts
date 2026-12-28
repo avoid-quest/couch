@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createSendspin } from "../src/server/sendspin";
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
-import { createLiveLead } from "../src/server/live-lead";
 import type { PlayerState } from "../src/shared/protocol";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (check: () => boolean, message: string, ms = 5000) => {
@@ -119,27 +118,18 @@ test(
       async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
       (error) => errors.push(error),
     );
-    // A rise needs half a minute of slow seconds, so the silence gets its own lead from 3 s on:
-    // its first reading is the silence's second second, as the noise's is.
-    const lead = createLiveLead(),
-      silent = createLiveLead();
-    const nowUs = () => (performance.timeOrigin + performance.now()) * 1000;
-    let first: number | undefined;
+    t.after(() => source.close());
+    let encodedUs = -Infinity;
     source.subscribe((event) => {
-      if (event.type !== "chunk") return;
-      first ??= Date.now();
-      lead.arrived(event.wire, event.at, nowUs());
-      if (Date.now() >= first + 3000) silent.arrived(event.wire, event.at, nowUs());
+      if (event.type === "chunk" && event.wire === "opus") encodedUs = event.at + event.duration;
     });
-    // A sound card's 128-frame blocks, each sent once its last sample is captured: two seconds of
-    // noise, then digital silence.
+    // A sound card's 128-frame blocks.
     const rate = 48_000,
       block = 128,
-      startUs = nowUs();
+      startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e6;
     let position = 0;
-    const timer = setInterval(() => {
-      while (startUs + ((position + block) / rate) * 1e6 < nowUs()) {
-        const noise = position < 2 * rate;
+    const capture = (seconds: number, level: number) => {
+      for (const end = position + seconds * rate; position < end; position += block)
         source.write({
           generation: "silence",
           sequence: position / block,
@@ -147,22 +137,19 @@ test(
           capturedAtUs: Math.round(startUs + (position / rate) * 1e6),
           sampleRate: rate,
           channels: 2,
-          pcm: new Float32Array(block * 2).map(() => (noise ? Math.random() * 0.2 - 0.1 : 0)),
+          pcm: new Float32Array(block * 2).map(() => (Math.random() * 2 - 1) * level),
         });
-        position += block;
-      }
-    }, 1);
-    t.after(() => {
-      clearInterval(timer);
-      source.close();
-    });
-    await until(() => first !== undefined, "the encoder sent nothing");
-    await sleep(first! + 2500 - Date.now());
-    const noise = lead.leadMs("noise", "opus", 0);
-    await sleep(first! + 5300 - Date.now());
+    };
+    const heldMs = () => (startUs + (position / rate) * 1e6 - encodedUs) / 1000;
+    // Nothing follows until the encoder has sent all but a frame. The muxer gathered up to 120 ms
+    // of silence, which never comes then, however long the wait.
+    capture(1, 0.1);
+    for (let i = 0; i < 25; i++) {
+      await until(() => heldMs() < 10, "the encoder held sound back").catch((error) => {
+        throw new Error(`${error.message}: ${heldMs()} ms after ${i * 20} ms of silence`);
+      });
+      capture(0.02, 0);
+    }
     assert.deepEqual(errors, []);
-    // Silence gathered in the muxer made it ~100 ms later; a busy host moves it a few 5 ms steps.
-    const silence = silent.leadMs("silence", "opus", 0);
-    assert.ok(silence <= noise + 25, `silence plays at ${silence} ms, noise at ${noise} ms`);
   },
 );

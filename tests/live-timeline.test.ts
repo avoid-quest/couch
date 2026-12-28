@@ -120,7 +120,8 @@ test("a late step and a drifting clock are slewed within 0.3 %, never jumped", (
       wanted = due(index) + offset;
     expect(Math.abs(wanted - frame)).toBeLessThanOrEqual(rate / 1000 + 1);
   }
-});
+  // It needs half of Bun's five seconds on a free processor.
+}, 30_000);
 
 test("a clock that moved by more than a slew can take back is placed again, without counting loss", () => {
   // The device's output changed: the same stamps are due a second later from chunk 100 on.

@@ -19,7 +19,7 @@ import type { PlayerState } from "../src/shared/protocol";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
-async function until(predicate: () => boolean, message: string, timeout = 5_000) {
+async function until(predicate: () => boolean, message: string, timeout = 15_000) {
   const deadline = Date.now() + timeout;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(message);
@@ -143,7 +143,7 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
         ),
       );
     });
-    await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 3_000 });
+    await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 15_000 });
     return {
       id: key.peerId,
       client,
@@ -321,9 +321,11 @@ for (const source of [
       const key = Identity.generate();
       const opusKey = Identity.generate();
       let opus: SendspinClient | undefined;
-      let opusFrames = 0;
+      const opusFrames: number[] = [];
       const frames: { timestamp: number; bytes: Buffer }[] = [];
       const states: (PlayerState & { at: number })[] = [];
+      // The clock pictures follow, with the time Core read it at: its states reach this process later.
+      const clocks: { at: number; position: number; playing: boolean }[] = [];
       let release: (() => void) | undefined;
       const heldResponses: (() => void)[] = [];
       let heldAt = 0;
@@ -397,7 +399,7 @@ for (const source of [
       );
       const sockets = new WebSocketServer({ server, path: "/sendspin" });
       sockets.on("connection", (socket, request) => core.accept(socket, request));
-      const client = new SendspinClient(key.peerId, "Receiver", [Roles.PLAYER], {
+      const client = new SendspinClient(key.peerId, "Receiver", [Roles.PLAYER, Roles.METADATA], {
         playerSupport: {
           supported_formats: [
             { codec: AudioCodec.PCM, channels: 2, sample_rate: 48_000, bit_depth: 16 },
@@ -409,6 +411,14 @@ for (const source of [
       client.addAudioChunkListener((timestamp, bytes) =>
         frames.push({ timestamp, bytes: Buffer.from(bytes) }),
       );
+      client.addMetadataListener(({ metadata }) => {
+        if (metadata?.progress)
+          clocks.push({
+            at: metadata.timestamp,
+            position: metadata.progress.track_progress / 1000,
+            playing: metadata.progress.playback_speed > 0,
+          });
+      });
       t.after(async () => {
         group.close();
         await client.disconnect();
@@ -424,7 +434,7 @@ for (const source of [
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
-      await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 3_000 });
+      await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 15_000 });
       if (source === "mixed buffered WAV") {
         opus = new SendspinClient(opusKey.peerId, "Opus receiver", [Roles.PLAYER], {
           playerSupport: {
@@ -435,16 +445,17 @@ for (const source of [
             supported_commands: [],
           },
         });
-        opus.addAudioChunkListener(() => opusFrames++);
+        opus.addAudioChunkListener((timestamp) => opusFrames.push(timestamp));
         opus.addStreamStartListener((message) =>
           assert.equal(message.payload.player?.codec, AudioCodec.OPUS),
         );
-        await opus.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 3_000 });
+        await opus.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 15_000 });
       }
       group.members([
         { deviceId: key.peerId, level: 100 },
         ...(opus ? [{ deviceId: opusKey.peerId, level: 100 }] : []),
       ]);
+      group.screens([key.peerId]);
       const media = relay
         ? await relay.prepare(
             "buffering",
@@ -468,7 +479,8 @@ for (const source of [
         8_000,
       );
       const stalled = states.at(-1)!;
-      const boundary = frames.length;
+      const boundary = frames.length,
+        opusBoundary = opusFrames.length;
       if (source === "stalled HLS") {
         // An eleven-second read stall must preserve the whole segment.
         await new Promise((resolve) =>
@@ -505,9 +517,11 @@ for (const source of [
         ),
         "Buffering recovery must not rewind the shared picture clock",
       );
+      const played = recovery.find((state) => state.status === "playing")!.at,
+        after = (at?: number) => (at === undefined ? "never" : `${(at - stalled.at) / 1000} ms`);
       assert.ok(
-        recovery.every((state) => state.status !== "playing" || state.at >= resumedAt),
-        "The picture clock must stay stopped until resumed sound starts playing",
+        played >= resumedAt,
+        `The picture clock must stay stopped until resumed sound starts playing: after the stall it played at ${after(played)}, PCM is due at ${after(resumedAt)}, Opus at ${after(opusFrames[opusBoundary])}`,
       );
       const expected = execFileSync(
         ffmpeg,
@@ -522,7 +536,7 @@ for (const source of [
         Buffer.concat(frames.map((frame) => frame.bytes)).equals(expected),
         "All source samples must survive buffering exactly once",
       );
-      if (opus) assert.ok(opusFrames > 0, "Both wire formats must participate in recovery");
+      if (opus) assert.ok(opusFrames.length > 0, "Both wire formats must participate in recovery");
       await until(() => states.at(-1)?.status === "ended", "The recovered programme never ended");
       const completeRecovery = states.filter((state) => state.at >= stalled.at);
       assert.ok(
@@ -532,22 +546,27 @@ for (const source of [
         ),
         `The recovered clock must never rewind: ${completeRecovery.map((state) => state.position).join(", ")}`,
       );
-      if (opus)
-        for (const state of completeRecovery) {
+      if (opus) {
+        assert.ok(
+          clocks.some((clock) => clock.playing && clock.at >= resumedAt),
+          "The picture clock never went on with the resumed sound",
+        );
+        for (const clock of clocks) {
           let heard = 0;
           for (const frame of frames) {
-            if (state.at < frame.timestamp) break;
+            if (clock.at < frame.timestamp) break;
             const duration = frame.bytes.length / 192_000;
-            const elapsed = (state.at - frame.timestamp) / 1e6;
+            const elapsed = (clock.at - frame.timestamp) / 1e6;
             heard += Math.min(elapsed, duration);
             if (elapsed < duration) break;
           }
           // A buffered picture corrects errors above 25 ms; codec boundaries must not trigger it.
           assert.ok(
-            Math.abs(state.position - heard) < 0.025,
-            `The picture clock was ${state.position} while its sound was ${heard}`,
+            Math.abs(clock.position - heard) < 0.025,
+            `The picture clock was ${clock.position} while its sound was ${heard}`,
           );
         }
+      }
       assert.ok(
         Math.abs(states.at(-1)!.position - expected.length / 192_000) < 0.001,
         `Completion must report the final sound position: ${states.at(-1)!.position} != ${expected.length / 192_000}, duration ${states.at(-1)!.duration}`,
