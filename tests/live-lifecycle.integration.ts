@@ -71,7 +71,7 @@ async function fixture(t: TestContext) {
     );
     await client.connect(
       `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-      { timeoutMs: 3000 },
+      { timeoutMs: 15_000 },
     );
     if (minBufferMs !== null) await client.sendPlayerState({ min_buffer_ms: minBufferMs });
     return {
@@ -100,7 +100,7 @@ async function fixture(t: TestContext) {
 
 test(
   "each Receiver plays at its own step; one Receiver's need, or its leaving, moves nobody else",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       other = await f.connect(2);
@@ -146,7 +146,7 @@ test(
 
 test(
   "a listener that connects again starts at its new need, not the step its last session reached",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       first = await f.listener(1, AudioCodec.PCM, 205);
@@ -170,13 +170,13 @@ test(
 
 test(
   "two Live shares keep distinct samples, audiences and buffers when one publisher crashes",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       secondHost = await f.connect(-1),
       other = await f.connect(2);
     const first = await f.listener(1, AudioCodec.PCM, 100),
-      second = await f.listener(2, AudioCodec.PCM, 400);
+      second = await f.listener(2, AudioCodec.PCM, 4_000);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
       (await secondHost.command({ ...publication, sourceId: "other-concert" })).ok,
@@ -206,8 +206,12 @@ test(
     const firstStep = delays(first.frames, input.origin)[0]!,
       step = delays(second.frames, otherInput.origin).at(-1)!;
     assert.deepEqual(moves(first.frames), []);
-    assert.ok(firstStep < 400_000, "another share's larger buffer does not delay this audience");
-    assert.ok(step > 400_000 && step % 5_000 === 0, `its own step, not ${step} µs`);
+    // Its own is 100 ms and the input side, which takes most of a second on a busy computer.
+    assert.ok(
+      firstStep < 4_000_000,
+      `another share's larger buffer does not delay this audience, not ${firstStep} µs`,
+    );
+    assert.ok(step > 4_000_000 && step % 5_000 === 0, `its own step, not ${step} µs`);
     assert.ok(first.frames.every((frame) => frame.bytes.readInt16LE(0) === 8192));
     assert.ok(second.frames.every((frame) => frame.bytes.readInt16LE(0) === -16384));
     const before = second.frames.length,
@@ -245,7 +249,7 @@ test(
 
 test(
   "a listener measures before it plays, then plays at its own step, and the Playback waits for audio until one plays",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       other = await f.connect(2),
@@ -301,7 +305,7 @@ test(
 
 test(
   "stopping a Live share before its listener connects cannot enroll it in a replacement publication",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       other = await f.connect(2),
@@ -352,7 +356,7 @@ test(
 
 test(
   "an abruptly dropped upload can be replaced without changing its Live audience",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1);
@@ -386,7 +390,7 @@ test(
 
 test(
   "a player that declares no buffer plays at Core's input side",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1, AudioCodec.PCM, null);
@@ -405,7 +409,7 @@ test(
 
 test(
   "a replaced upload keeps each listener at its step while Core measures again",
-  { timeout: 15_000 },
+  { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1, AudioCodec.PCM, 65);

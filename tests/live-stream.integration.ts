@@ -10,6 +10,8 @@ import { createLiveStreams } from "../src/server/live-stream";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
+// libvpx makes the recordings here on one thread: left to choose, it takes ten times the processor
+// time, which is most of the test's.
 const run = (args: string[]) =>
   new Promise<Buffer>((resolve, reject) =>
     execFile(ffmpeg, args, { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 }, (error, stdout) =>
@@ -145,6 +147,8 @@ test(
       "18",
       "-c:v",
       "libvpx",
+      "-threads",
+      "1",
       "-deadline",
       "realtime",
       "-cpu-used",
@@ -294,6 +298,8 @@ for (const rate of [10, 60])
         "4",
         "-c:v",
         "libvpx",
+        "-threads",
+        "1",
         "-deadline",
         "realtime",
         "-cpu-used",
@@ -422,6 +428,8 @@ test(
       "4",
       "-c:v",
       "libvpx",
+      "-threads",
+      "1",
       "-deadline",
       "realtime",
       "-cpu-used",

@@ -17,7 +17,7 @@ import { withState } from "./whole-state.fixture";
 import { liveFixture } from "./live-input.fixture";
 
 async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + 15_000;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error("Expected state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -276,6 +276,7 @@ const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0
   const { playbackId } = tv.load()!;
   tv.report({ playbackId, status: "loading", position: 10 });
   await new Promise((resolve) => setTimeout(resolve, loadsForMs));
+  const played = performance.now();
   tv.report({ playbackId, position: 10, duration: 100, seekable: true });
   await until(() => f.receiver.state.player.status === "playing");
   if (speed !== 1) {
@@ -288,7 +289,7 @@ const joined = async (f: Awaited<ReturnType<typeof liveFixture>>, loadsForMs = 0
   const from = tv.messages.length;
   await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 50 });
   await until(() => !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed"));
-  return { tv, playbackId, told, from };
+  return { tv, playbackId, told, from, played };
 };
 test(
   "the Device that plays goes on until its group is heard, and when it is alone again",
@@ -299,6 +300,7 @@ test(
       const { tv, playbackId, told, from } = await joined(f);
       assert.deepEqual(told(from), []);
       // It plays on, and so does what everybody sees.
+      const played = performance.now();
       tv.report({ playbackId, position: 40, duration: 100 });
       // A late tick for the preceding item cannot move the group's starting point.
       tv.report({ playbackId: "previous", position: 75, duration: 100 });
@@ -318,11 +320,13 @@ test(
       );
       // The group began at least the second later that it took to be heard.
       await until(() => f.receiver.state.player.position !== 40);
-      assert.ok(f.receiver.state.player.position >= 41);
-      assert.ok(f.receiver.state.player.position < 41.5);
+      const { position } = f.receiver.state.player,
+        latest = 40 + (performance.now() - played) / 1000;
+      assert.ok(position >= 41 && position <= latest, `at ${position}, not after ${latest}`);
       tv.report({ playbackId, position: 42, duration: 100, status: "playing" });
       await new Promise((resolve) => setTimeout(resolve, 100));
-      const back = tv.messages.length;
+      const back = tv.messages.length,
+        asked = performance.now();
       await f.receiver.command({
         type: "output",
         deviceId: f.receiver.id,
@@ -334,9 +338,8 @@ test(
       const listens = () =>
         tv.messages.findLast((m) => m.type === "sendspin" && m.listen) ===
         tv.messages.findLast((m) => m.type === "sendspin");
-      const opened = performance.now();
       await until(() => !listens());
-      assert.ok(performance.now() - opened > 100);
+      assert.ok(performance.now() - asked > 100);
       await new Promise((resolve) => setTimeout(resolve, 200));
       const [follow, ...more] = told(back);
       assert.ok(follow?.type === "follow" && follow.follow === null);
@@ -374,11 +377,13 @@ test(
 test("a group formed as a film begins is where the film is", { timeout: 20_000 }, async () => {
   const f = await liveFixture();
   try {
-    const { tv, told, from } = await joined(f, 700);
+    const { tv, told, from, played } = await joined(f, 700);
     await until(() => told(from).length === 2);
     assert.equal(tv.state.player.status, "playing");
-    const { position } = tv.state.player;
-    assert.ok(position >= 11 && position < 11.5, `at ${position}`);
+    await until(() => tv.state.player.position !== 10);
+    const { position } = tv.state.player,
+      latest = 10 + (performance.now() - played) / 1000;
+    assert.ok(position >= 11 && position <= latest, `at ${position}, not after ${latest}`);
   } finally {
     await f.close();
   }

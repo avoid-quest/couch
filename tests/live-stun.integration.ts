@@ -57,9 +57,11 @@ test(
       local.bind(0, "127.0.0.1");
       outside.bind(0, outsideAddress);
       await Promise.all([once(local, "listening"), once(outside, "listening")]);
-      const replies: Buffer[] = [];
-      local.on("message", (response) => replies.push(response));
-      outside.on("message", (response) => replies.push(response));
+      const replies: string[] = [];
+      local.on("message", (response) => replies.push(response.toString("hex", 8, 20)));
+      const signal = AbortSignal.timeout(10_000),
+        routed = once(outside, "message", { signal }),
+        answered = once(local, "message", { signal });
       const request = Buffer.from("000100002112a4420102030405060708090a0b0c", "hex");
       outside.send(request, server.port, "127.0.0.1");
       for (const malformed of [
@@ -69,8 +71,16 @@ test(
         Buffer.from("000100082112a4420102030405060708090a0b0c0006000461626364", "hex"),
       ])
         local.send(malformed, server.port, "127.0.0.1");
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      assert.equal(replies.length, 1);
+      // Core answers in turn: the first reply here belongs to this one if it ignored the others.
+      local.send(
+        Buffer.from("000100002112a442ffffffffffffffffffffffff", "hex"),
+        server.port,
+        "127.0.0.1",
+      );
+      const [reply] = (await routed) as [Buffer];
+      assert.equal(reply.toString("hex", 8, 20), request.toString("hex", 8, 20));
+      await answered;
+      assert.deepEqual(replies, ["f".repeat(24)]);
     } finally {
       local.close();
       outside.close();
