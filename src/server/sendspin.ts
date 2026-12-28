@@ -492,10 +492,6 @@ export function createSendspin(options: {
       post({ type: "ticket", ticket, sourceId: id, epoch });
       return `ws://127.0.0.1:${port}/?${new URLSearchParams({ source: id, ticket })}`;
     },
-    /** The source goes on without its upload (it plays through the forwarding relay). */
-    endUpload(id: string) {
-      post({ type: "endUpload", sourceId: id, epoch: sources.get(id)?.epoch });
-    },
     endSource(id: string) {
       const epoch = sources.get(id)?.epoch;
       sources.delete(id);
