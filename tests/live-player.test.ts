@@ -11,6 +11,7 @@ import { sendspinVolume } from "../src/shared/volume";
 
 // The SDK's protocol layer, as far as the Live player reaches it.
 class FixtureCore {
+  config!: { onStateChange(state: unknown): void };
   onStreamClear = () => {};
   onSyncDelayChange = () => {};
   onVolumeUpdate = () => {};
@@ -46,8 +47,9 @@ class FixtureCore {
 let cores: FixtureCore[] = [];
 mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: class extends FixtureCore {
-    constructor() {
+    constructor(config: FixtureCore["config"]) {
       super();
+      this.config = config;
       cores.push(this);
     }
   },
@@ -528,6 +530,22 @@ test("a new Sync delay, another output and a context that stopped move all the s
     expect(node.frames).toEqual([]);
     passes(readsMs);
     expect(node.frames.length).toBeGreaterThan(60);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a song that starts in a moment is before its beginning until then", async () => {
+  const { player, core } = await room();
+  try {
+    core.runFrom(5_000_000);
+    const progress = { track_progress: -250, track_duration: 60_000, playback_speed: 1000 };
+    core.config.onStateChange({ serverState: { metadata: { timestamp: 5_000_000, progress } } });
+    expect(player.trackProgress!.positionMs).toBeCloseTo(-250);
+    passes(210);
+    expect(player.trackProgress!.positionMs).toBeCloseTo(-40);
+    passes(140);
+    expect(player.trackProgress!.positionMs).toBeCloseTo(100);
   } finally {
     player.destroy();
   }

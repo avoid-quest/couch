@@ -437,15 +437,19 @@ export function createScheduledAudio(options: {
       for (const screen of screens) sessions.get(screen)?.sendMetadata(metadata());
     };
     // Where the sound is on the Sendspin clock (Sendspin metadata progress): pictures follow it.
-    // None until a live source has given its first timestamp.
-    const timeline = () =>
-      !load || (run ? !run.anchored : load.live && !load.radio && !state.position)
-        ? null
-        : {
-            track_progress: Math.round(position() * 1000),
-            track_duration: Math.round((state.duration ?? 0) * 1000),
-            playback_speed: state.status === "playing" ? Math.round((run?.speed ?? 1) * 1000) : 0,
-          };
+    // None until a live source has given its first timestamp. Sound that has its time but isn't heard yet is told as
+    // far before its place as it's early, so that they start with it.
+    const timeline = () => {
+      if (!load || (run ? !run.anchored : load.live && !load.radio && !state.position)) return null;
+      const speed = run?.speed ?? 1,
+        early = run?.joins === undefined && run?.base !== undefined ? run.base - serverNowUs() : 0,
+        isDue = state.status === "loading" && early > 0;
+      return {
+        track_progress: Math.round((position() - (isDue ? (early / 1e6) * speed : 0)) * 1000),
+        track_duration: Math.round((state.duration ?? 0) * 1000),
+        playback_speed: state.status === "playing" || isDue ? Math.round(speed * 1000) : 0,
+      };
+    };
     const metadata = () => {
       const source = sources.get(load?.liveSourceId ?? "")?.details;
       return source?.intent === "live"
@@ -1185,6 +1189,7 @@ export function createScheduledAudio(options: {
         // From any time on: the other wire's first chunk can still come, a little earlier than this one.
         for (const member of members) begin(member.deviceId, 0);
         if (run !== current) return;
+        report();
       } else if (!current.fixed && !current.sourceTimed) {
         const ahead = waitAhead() * 1000,
           first = Math.min(...heardLists(current).map(startOf));
