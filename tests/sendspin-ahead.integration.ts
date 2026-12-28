@@ -199,15 +199,22 @@ const cases = [
 for (const { codec, capacity, lead, interval } of cases)
   test(
     `synced ${codec} goes out seconds ahead, also to a late speaker`,
-    { timeout: 20_000, skip },
+    { timeout: 30_000, skip },
     async (t) => {
       const { group, source, receiver } = await fixture(t);
       const first = await receiver(0, codec, capacity, interval);
       group.members([{ deviceId: first.id, level: 100 }]);
       group.send({ type: "load", playbackId: "ahead", source });
+      await until(() => first.frames.length > 0, "The first speaker was sent nothing");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      assert.ok(
+        first.frames.at(-1)!.timestamp - serverNowUs() < 5_000_000,
+        "a speaker that starts must not be sent all its sound at once",
+      );
       await until(
         () => (first.frames.at(-1)?.timestamp ?? 0) - serverNowUs() > lead,
         "Speakers were not sent sound seconds ahead",
+        10_000,
       );
       await until(
         () => serverNowUs() > first.frames[0]!.timestamp + 1_000_000,
@@ -223,6 +230,7 @@ for (const { codec, capacity, lead, interval } of cases)
       await until(
         () => (second.frames.at(-1)?.timestamp ?? 0) - serverNowUs() > lead,
         "A late speaker was not sent the sound others hold",
+        10_000,
       );
       assert.ok(
         second.frames[0]!.timestamp - joinedAt < 500_000,

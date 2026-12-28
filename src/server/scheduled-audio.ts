@@ -77,7 +77,10 @@ type Run = {
   queues: Record<Wire, Chunk[]>;
   sent: Record<Wire, { at: number; end: number; data: Buffer }[]>;
   // measuring: it hasn't declared its need, and plays none of the chunks it's sent.
-  cursors: Map<SendspinSession, { start: number; sent?: number; measuring?: boolean }>;
+  cursors: Map<
+    SendspinSession,
+    { start: number; since: number; sent?: number; measuring?: boolean }
+  >;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
   // When its first sample would be due beside the Device that plays it already; and when the group is first heard.
@@ -101,6 +104,10 @@ const leadUs = 1_000_000;
 // filling buffered streams near capacity, and sendspin-js sizes it for 30 s. Players schedule what they
 // hold, so a page whose timers stall or a radio that dozes (a locked Android phone) keeps playing.
 const sendUs = 30_000_000;
+// A speaker that starts gets this much beyond its own lead, then fillRate seconds more each second until it's sendUs
+// ahead. All of it at once fills a weak Wi-Fi: a seek and the clock sync wait behind it on the same connection.
+const startUs = 3_000_000;
+const fillRate = 4;
 const aheadUs = 8_000_000; // Decoded audio that may wait in Core before FFmpeg is held back.
 const pcmBytes = 19_200; // 100 ms of 48 kHz 16-bit stereo.
 const emptyMetadata = {
@@ -492,6 +499,7 @@ export function createScheduledAudio(options: {
         // A relaxed receiver warms up against existing timestamps; skipped sound
         // never consumes its buffer or moves the other receivers' programme.
         start: notBefore ?? serverNowUs() + warmup,
+        since: serverNowUs(),
       });
     };
     const each = (action: (session: SendspinSession) => void) => {
@@ -1156,7 +1164,10 @@ export function createScheduledAudio(options: {
           const delay = (session.getPlayerTiming().staticDelayMs ?? 0) * 1000;
           const before = cursor.sent;
           let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
+          const until =
+            now + playerLead(session, 0) * 1000 + startUs + (now - cursor.since) * fillRate;
           for (const chunk of sent) {
+            if (chunk.at > until) break;
             if (chunk.at < cursor.start) continue;
             if (cursor.sent !== undefined && chunk.at <= cursor.sent) continue;
             if (chunk.at + lateUs - delay <= now) continue;
