@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createLiveLead } from "../src/server/live-lead";
 import { createSendspin } from "../src/server/sendspin";
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
@@ -108,6 +109,49 @@ test(
     assert.equal(states.at(-1)!.duration, 0.2);
   },
 );
+
+test("an input whose blocks get longer and shorter again leaves listeners where they were", (t) => {
+  const lead = createLiveLead(),
+    source = createScheduledCapture(
+      () => new Promise(() => {}),
+      () => {},
+    );
+  t.after(() => source.close());
+  source.subscribe((event) => {
+    if (event.type === "reset") lead.restart(event.longerUs);
+  });
+  const begin = (generation: number, block: number) =>
+    source.write({
+      generation: `blocks-${generation}`,
+      sequence: 0,
+      samplePosition: 0,
+      capturedAtUs: 0,
+      sampleRate: 48_000,
+      channels: 2,
+      pcm: new Float32Array(block * 2),
+    });
+  const measure = (ms: number) => {
+    for (let second = 0; second <= 2; second++)
+      lead.arrived("pcm", second * 1e6, second * 1e6 + ms * 1000);
+  };
+  begin(0, 128);
+  measure(4);
+  assert.equal(lead.leadMs("phone", "pcm", 5), 10);
+  // Each before Core has measured the input again.
+  for (let round = 0; round < 3; round++) {
+    begin(round * 2 + 1, 1024);
+    assert.equal(lead.leadMs("phone", "pcm", 5), 30, "a longer block arrives that much later");
+    begin(round * 2 + 2, 128);
+    assert.equal(lead.leadMs("phone", "pcm", 5), 10);
+  }
+  // Shorter blocks needn't come as much sooner as they are shorter: listeners keep their place until it's measured.
+  begin(7, 1024);
+  measure(24);
+  begin(8, 128);
+  assert.equal(lead.leadMs("phone", "pcm", 0), 25);
+  measure(6);
+  assert.equal(lead.leadMs("laptop", "pcm", 0), 10);
+});
 
 test(
   "Live Opus leaves the encoder frame by frame through silence, so Core's input side doesn't rise",

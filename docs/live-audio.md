@@ -32,7 +32,7 @@ What people do with it is in
 |---|---|
 | Acquisition: timestamped f32 PCM | The browser SDK has no capture API. Main owns Live capture of inputs: the Mac native helper for **Native** inputs, a hidden capture page otherwise. Live **System audio** is the window's own timestamped capture, as relaxed System audio's. |
 | Upload: validated `CaptureAudioPacket` per source epoch | The Node SDK has no public source start/end to declare a format. Publication tokens and epochs retire stale work. |
-| Encoding: 48 kHz stereo PCM16 and Opus | One FFmpeg per source: 64-tap `aresample`, Opus at a constant 320 kbps in 5 ms frames and PCM in 5 ms chunks, so a frame's fill adds little to every listener's delay. Opus goes in MPEG-TS so each frame leaves as it's encoded (Ogg holds a page until the next, and the TS muxer holds packets under 170 bytes). |
+| Encoding: 48 kHz stereo PCM16 and Opus | A Live capture at 48 kHz is already at the wire's rate: the worker sends each block's PCM whole as it arrives (a native input's blocks are 128 frames, 2.7 ms, or the buffer size chosen, up to 1024; an upload's can have 4,096). Cut up, a block's tail could be stamped past the next block, and the SDK's player plays by stamp. When the worker falls behind, the blocks waiting for it share chunks of up to 10 ms, so many listeners can't hold the capture up. Mono plays at full level on both sides. One FFmpeg per source does the rest: 64-tap `aresample`, PCM in 5 ms chunks at other rates, and Opus at a constant 320 kbps in 5 ms frames, so a frame's fill adds little to every listener's delay. Opus goes in MPEG-TS so each frame leaves as it's encoded (Ogg holds a page until the next, and the TS muxer holds packets under 170 bytes). |
 | Capture-time mapping | The Node SDK timestamps at send time; Couch maps encoded offsets (with Opus pre-skip) back to measured capture blocks. |
 | Group scheduling | Public `getPlayerTiming`, `sendStreamStart`, `sendPcmAudioFrame`, metadata and volume APIs. |
 
@@ -249,8 +249,7 @@ wrong clock still shows the right time.
   pauses from 24 s again, but not the hour: a step can halve the loss by
   chance, and what a step added comes back only as it falls out of the hour. A step after which loss doesn't recur is
   never doubted. Pauses last only as long as the listen. The worklet takes a
-  step by playing 0.3 % slower: 10 ms later every 3.3 s. The SDK's player plays
-  0.3 % slower while it's over 8 ms off, then corrects a sample at a time.
+  step by playing 0.3 % slower: 10 ms later every 3.3 s. So does the SDK's player.
 - Each listen starts with no late steps and learns its own: nothing is
   remembered across listens, so a step one listen needed never holds a later
   one back, and loss no step cures can't climb across joins.

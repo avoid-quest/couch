@@ -56,6 +56,7 @@ const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
 // offset and duration are microseconds of audio from where this FFmpeg started.
 type Chunk = { offset: number; duration: number; data: Buffer };
+type SentChunk = { at: number; end: number; data: Buffer };
 // start: the position of the first sample, which a live run learns from FFmpeg (the source's timestamp).
 // sent: released chunks that have not played yet, at their play times, so a speaker that joins late gets them too.
 // cursors: each speaker's startup deadline and last transmitted chunk; skipped warmup is never buffered.
@@ -66,6 +67,8 @@ type Run = {
   // A relaxed capture's send-ahead, which only rises; Live audio keeps its own.
   captureLead?: number;
   live?: ReturnType<typeof createLiveLead>;
+  // Its sound is stamped with a time still to come, so it plays before its input side is measured.
+  senderTimed?: boolean;
   timelineOnly?: boolean;
   // An endless URL stream (Twitch, Live TV; not Live audio, which captures) keeps the source's time:
   // a gap is silence on every speaker while the clock and its pictures run on, and audio that
@@ -75,11 +78,11 @@ type Run = {
   anchored: boolean;
   speed: number;
   queues: Record<Wire, Chunk[]>;
-  sent: Record<Wire, { at: number; end: number; data: Buffer }[]>;
+  sent: Record<Wire, SentChunk[]>;
   // measuring: it hasn't declared its need, and plays none of the chunks it's sent.
   cursors: Map<
     SendspinSession,
-    { start: number; since: number; sent?: number; measuring?: boolean }
+    { start: number; since: number; sent?: SentChunk; measuring?: boolean }
   >;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
@@ -96,7 +99,7 @@ type Run = {
 };
 
 // A speaker has been sent sound to play, not chunks to measure.
-const soundSent = (cursor: { sent?: number; measuring?: boolean }) =>
+const soundSent = (cursor: { sent?: SentChunk; measuring?: boolean }) =>
   cursor.sent !== undefined && !cursor.measuring;
 // Relaxed's least send-ahead: screens follow the clock too, and they declare nothing. Live has none.
 const leadUs = 1_000_000;
@@ -637,6 +640,7 @@ export function createScheduledAudio(options: {
           const next: Run = {
             fixed: true,
             live: live || details?.senderTimed ? createLiveLead(log) : undefined,
+            senderTimed: details?.senderTimed,
             start: 0,
             anchored: true,
             speed: 1,
@@ -661,7 +665,7 @@ export function createScheduledAudio(options: {
               next.cursors.clear();
               next.base = undefined;
               next.released = 0;
-              next.live?.restart();
+              next.live?.restart(event.longerUs);
               if (!next.live) next.captureLead = sendAhead();
               each((session) => session.sendStreamClear());
               report();
@@ -679,7 +683,8 @@ export function createScheduledAudio(options: {
               duration: event.duration,
               data: event.data,
             });
-            tick(next); // Live audio goes out as it arrives; the timer only keeps status.
+            // It goes out as it arrives, to the listeners on its wire; the timer only keeps status.
+            tick(next, event.wire);
           });
           report();
           return;
@@ -1020,7 +1025,8 @@ export function createScheduledAudio(options: {
       }
     };
     // Sends every chunk that is due to every speaker on its wire: one write per speaker.
-    const tick = (current: Run) => {
+    // arrived: a captured chunk's wire, which only its own listeners wait for.
+    const tick = (current: Run, arrived?: Wire) => {
       const now = serverNowUs();
       for (const session of current.cursors.keys())
         if (sessions.get(session.getClientId()!) !== session) current.cursors.delete(session);
@@ -1093,7 +1099,7 @@ export function createScheduledAudio(options: {
       }
       // How much later than its capture the latest Live listener plays.
       let latest = 0;
-      for (const wire of wires) {
+      for (const wire of arrived ? [arrived] : wires) {
         const list = current.queues[wire],
           sent = current.sent[wire];
         // Each Live listener gets the same chunks, stamped later by its own step.
@@ -1115,7 +1121,6 @@ export function createScheduledAudio(options: {
             undeclared = session.getPlayerTiming().minBufferMs === 0;
           if (undeclared && available) {
             measuring.add(session);
-            // Before the input side is known every chunk would be late: it gets none.
             const ms = current.live.measureMs(wire);
             later.set(session, ms === undefined ? 0 : (ms + playerLead(session, 0)) * 1000);
             continue;
@@ -1128,6 +1133,10 @@ export function createScheduledAudio(options: {
           );
           later.set(session, ms * 1000);
         }
+        // Until the wire's input side is measured a Live listener has no place, so it gets no chunk, not even
+        // one whose capture time a clock measured a little ahead puts in the future.
+        const unplaced =
+          !!current.live && !current.senderTimed && current.live.measureMs(wire) === undefined;
         // Chunks stay until the latest listener on this wire has played them, or measured them.
         const kept = Math.max(0, ...later.values());
         // How late the latest listener that plays them plays.
@@ -1171,10 +1180,13 @@ export function createScheduledAudio(options: {
           let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
           const until =
             now + playerLead(session, 0) * 1000 + startUs + (now - cursor.since) * fillRate;
-          for (const chunk of sent) {
+          // What follows the last chunk it got, in order: measured capture times can step back a little.
+          // One that has played already left the list, and everything in it follows.
+          for (const chunk of unplaced
+            ? []
+            : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
             if (chunk.at > until) break;
             if (chunk.at < cursor.start) continue;
-            if (cursor.sent !== undefined && chunk.at <= cursor.sent) continue;
             if (chunk.at + lateUs - delay <= now) continue;
             if (
               session.timeUntilPlayerCapacityUs(chunk.data.length + session.getAudioHeaderSize()) >
@@ -1189,7 +1201,7 @@ export function createScheduledAudio(options: {
               timestampUs: chunk.at + lateUs,
               durationUs: chunk.end - chunk.at,
             });
-            cursor.sent = chunk.at;
+            cursor.sent = chunk;
           }
           // A speaker at level 0 is silent, so Chrome may run a hidden tab's timers once a minute
           // (intensive throttling) and space its bursts far apart: quiet doesn't count for it.
@@ -1207,6 +1219,7 @@ export function createScheduledAudio(options: {
         )
           current.pipes[wire]!.resume();
       }
+      if (arrived) return;
       // Waiting for the source: the speakers, Live listeners at their steps, have played everything they were sent.
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&

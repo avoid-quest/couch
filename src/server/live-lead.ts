@@ -9,8 +9,7 @@ const logEveryMs = 10_000;
 const inputReadings = 30;
 // A rise reaches listeners one 5 ms step every two seconds, never at once: each listener's step
 // then moves at most 5 ms at a time, which both players slew through within those two seconds
-// (Couch's at 0.3 %, the SDK's a sample per 5 ms chunk). That stays well under the SDK's 30 ms
-// re-place, so a rise is never a jump or a gap.
+// (at 0.3 %). That stays well under the SDK's 30 ms re-place, so a rise is never a jump or a gap.
 const inputPartSeconds = 2;
 // Couch's own listener declares no need until it has measured how late chunks reach it, before its
 // first sound (live-buffer.ts measuredLateMs). Meanwhile Core stamps its chunks this far past the
@@ -30,8 +29,8 @@ const measureMs = 1000;
 export function createLiveLead(log: (line: string) => void = () => {}, nowMs = () => Date.now()) {
   // Each wire has its own input-side time: its frames take their own time to fill. ms: what
   // listeners are placed with; risen: what the readings call for, which ms climbs to in parts
-  // (partSecond: the last one). held: kept from before the capture restarted, until the new
-  // encoder's is measured.
+  // (partSecond: the last one). held: what was last measured before the capture restarted, which stands
+  // in until the new encoder's is measured, and how much longer blocks have got since.
   type Input = {
     second: number;
     highest: number;
@@ -40,7 +39,8 @@ export function createLiveLead(log: (line: string) => void = () => {}, nowMs = (
     risen?: number;
     partSecond?: number;
   };
-  const inputs = new Map<Wire, Input & { firstUs?: number; held?: boolean }>();
+  type Held = { ms: number; longerUs: number };
+  const inputs = new Map<Wire, Input & { firstUs?: number; held?: Held }>();
   const listeners = new Map<string, { step: number; declared: number }>();
   const logged = new Map<string, { step: number; atMs: number }>();
   return {
@@ -62,7 +62,7 @@ export function createLiveLead(log: (line: string) => void = () => {}, nowMs = (
           // The first reading places listeners at once (after a restart too: they're placed again).
           if (input.ms === undefined || input.held) {
             input.ms = input.risen = risenNeed(undefined, input.readings)!;
-            input.held = false;
+            input.held = undefined;
           } else {
             input.risen = risenNeed(input.risen, input.readings, 0, inputReadings)!;
             if (
@@ -114,10 +114,17 @@ export function createLiveLead(log: (line: string) => void = () => {}, nowMs = (
     },
     // The capture restarted (a new generation): its encoder starts again and every listener is
     // placed again. Until the new input side is measured (about two seconds), the last one stands
-    // in, so listeners keep playing at their steps instead of waiting at 0.
-    restart() {
+    // in, so listeners keep playing at their steps instead of waiting at 0. A block arrives once it's
+    // full, so longer ones than it was measured with (longerUs) make room for the difference at once.
+    // Shorter ones needn't arrive that much sooner: they take nothing away before they're measured.
+    restart(longerUs = 0) {
       for (const input of inputs.values()) {
-        const held = input.ms !== undefined;
+        let held: Held | undefined;
+        if (input.ms !== undefined) {
+          const since = input.held ?? { ms: input.ms, longerUs: 0 };
+          held = { ms: since.ms, longerUs: since.longerUs + longerUs };
+          input.ms = held.ms + Math.ceil(Math.max(0, held.longerUs) / 1000);
+        }
         Object.assign(input, {
           firstUs: undefined,
           second: 0,
