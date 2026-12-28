@@ -51,6 +51,9 @@ export type Member = { deviceId: string; level: number };
 const volumeCommand = (level: number) => ({
   player: { command: PlayerCommand.VOLUME, volume: sendspinVolume(level) },
 });
+// FFmpeg's own conversion plays mono 3 dB quieter than a browser does alone, so mono is copied to both sides.
+// Everything else becomes stereo as FFmpeg mixes it; "downmix" is a stereo pair with other channel names.
+const toStereo = "aformat=channel_layouts=stereo|mono|downmix,pan=stereo|FL<FL+FC+DL|FR<FR+FC+DR";
 // Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
 const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
@@ -762,7 +765,7 @@ export function createScheduledAudio(options: {
             (state.duration !== null || !!current.startPosition));
         // A live run keeps the source's timestamps and prints its first one with ashowinfo.
         const compressed = current.compressor?.enabled && !current.liveSourceId;
-        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", "aformat=channel_layouts=stereo", ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
+        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
         const shape = (wire: Wire) => [
           "-map",
           `[${wire}]`,
