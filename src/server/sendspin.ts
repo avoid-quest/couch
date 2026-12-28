@@ -40,14 +40,36 @@ export function createSendspin(options: {
     },
   });
   // Keep each group's current item so worker failure reaches the Playback that was loading/playing.
-  const groups = new Map<
-      string,
-      { epoch: string; observe: (state: PlayerState) => void; playbackId?: string }
-    >(),
+  type Group = {
+    epoch: string;
+    observe: (state: PlayerState) => void;
+    playbackId?: string;
+    members: Member[];
+    live?: boolean;
+  };
+  const groups = new Map<string, Group>(),
     sources = new Map<string, { epoch: string; queued: number; error?: string }>();
   const connections = new Set<WebSocket | Socket>();
   const devices = new Map<Socket, string>();
   const uploads = new Map<string, WebSocket>();
+  // Wi-Fi sends a Live listener's sound as voice (DSCP class 6), ahead of other traffic. The mark goes
+  // on the TCP socket: the TLS one over it (Node's `_parent` leads down) accepts it and sends without.
+  const prioritize = () => {
+    const live = new Set(
+      [...groups.values()].flatMap((group) =>
+        group.live ? group.members.map((member) => member.deviceId) : [],
+      ),
+    );
+    for (const [socket, deviceId] of devices)
+      try {
+        // Node has it from 24.15.
+        ((socket as { _parent?: Socket | null })._parent ?? socket).setTypeOfService?.(
+          live.has(deviceId) ? 0xc0 : 0,
+        );
+      } catch {
+        // Sound plays without it.
+      }
+  };
   let clients = new Set<string>(),
     delays = new Map<string, number>(),
     receivers = new Map<string, { error: string; group: string; epoch: string }>(),
@@ -319,6 +341,7 @@ export function createSendspin(options: {
     socket.pause();
     connections.add(socket);
     if (deviceId !== undefined) devices.set(socket, deviceId);
+    prioritize();
     socket.once("close", () => {
       connections.delete(socket);
       devices.delete(socket);
@@ -369,7 +392,7 @@ export function createSendspin(options: {
     accept,
     upgrade,
     group(id: string, observe: (state: PlayerState) => void) {
-      const group = { epoch: randomUUID(), observe, playbackId: undefined as string | undefined };
+      const group: Group = { epoch: randomUUID(), observe, members: [] };
       groups.set(id, group);
       const call = (method: string, ...args: unknown[]) => {
         if (groups.get(id) === group)
@@ -378,11 +401,17 @@ export function createSendspin(options: {
       call("create");
       return {
         members(next: Member[]) {
+          group.members = next;
+          prioritize();
           call("members", next);
         },
         screens: (next: string[]) => call("screens", next),
         send(command: SyncedLoad | PlaybackCommand) {
           if (groups.get(id) !== group) return;
+          if (command.type === "load" || command.type === "stop") {
+            group.live = "captureIntent" in command && command.captureIntent === "live";
+            prioritize();
+          }
           if (command.type === "load") {
             group.playbackId = command.playbackId;
             if (failed && !closed)
@@ -405,6 +434,7 @@ export function createSendspin(options: {
         close() {
           call("close");
           if (groups.get(id) === group) groups.delete(id);
+          prioritize();
         },
       };
     },

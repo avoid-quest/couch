@@ -25,6 +25,10 @@ intercept its transport or parse its logs. What people do with it is in
   `/api/audio/<token>/sendspin`. The upgrade binds the Device to
   `client/init.client_id` and must identify within ten seconds; revocation closes
   the transport even mid-handshake.
+- While a Device plays Live, Core marks this connection's packets as voice (DSCP
+  CS6), so Wi-Fi sends them ahead of other traffic. The mark goes on the TCP
+  socket: Node accepts one on the TLS socket over it, but the packets leave
+  without it.
 
 ## Pipeline
 
