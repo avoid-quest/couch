@@ -768,6 +768,9 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
     },
   );
 
+// Which millisecond of the counting song a chunk begins with, read 5 ms into it: Core fades in what it cuts.
+const beginsAt = ({ bytes }: { bytes: Buffer }) => bytes.readInt16LE(240 * 4) - 5;
+
 // Somebody hears the song on one Device already. When others join, that Device plays on until the group is heard, so
 // the group has to be where that Device is by then, however long FFmpeg took to begin.
 for (const [startPosition, delay, description] of [
@@ -796,10 +799,7 @@ for (const [startPosition, delay, description] of [
       const wall = Date.now() * 1000 - serverNowUs(),
         first = speaker.frames[0]!;
       const due = (first.timestamp + wall) / 1000 - since + startPosition * 1000;
-      assert.ok(
-        Math.abs(first.bytes.readInt16LE(0) - due) <= 3,
-        `${first.bytes.readInt16LE(0)} at ${due}`,
-      );
+      assert.ok(Math.abs(beginsAt(first) - due) <= 3, `${beginsAt(first)} at ${due}`);
       const lead = (first.timestamp - serverNowUs()) / 1000;
       assert.ok(lead > 850, `its first sound came only ${lead} ms ahead`);
       // It says that it plays once it is heard, not when the song would have begun.
@@ -828,7 +828,7 @@ test(
     await until(() => states.at(-1)?.status === "ended", "The group never finished.");
     const took = (Date.now() - since) / 1000;
     assert.ok(Math.abs(took - 1.7) < 0.4, `it ended after ${took} s`);
-    const ms = speaker.frames[0]!.bytes.readInt16LE(0);
+    const ms = beginsAt(speaker.frames[0]!);
     assert.ok(ms > 29_200, `the group began at ${ms}`);
   },
 );

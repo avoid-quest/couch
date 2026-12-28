@@ -3,10 +3,10 @@ import { liveLateStepMs, liveReadings, risenNeed } from "../../shared/live-need"
 // What a listener declares is its own output-side need; Core adds its measured input-side time and
 // plays it at that need rounded up to a step. The need is how far ahead of its time a sample has to
 // reach the player:
-// - Couch's Live player: the most the context's render clock runs ahead of what's heard
+// - Couch's player: the most the context's render clock runs ahead of what's heard
 //   (LivePlayer.outputMs, the output's latency and its render callback). Nothing for the player
 //   itself: it hands each decoded chunk to the worklet at once.
-// - The SDK's player, which Live uses on Android and iOS (sendspin.ts): syncInfo.outputLatencyMs, plus its
+// - The SDK's player, where it plays (sendspin.ts sdkPlays): syncInfo.outputLatencyMs, plus its
 //   scheduling batch: it handles received chunks 15 ms after the first of them (scheduler.js
 //   scheduleQueueProcessing, setTimeout(..., 15)), so a chunk may wait that long.
 // Plus how late chunks reach it, measured before its first sound (measuredLateMs). A listener whose
@@ -14,7 +14,7 @@ import { liveLateStepMs, liveReadings, risenNeed } from "../../shared/live-need"
 // (nextLateSteps).
 export const sdkBatchMs = 15;
 // Core and Sendspin bound declarations to 5 s.
-const limitMs = 5000;
+export const limitMs = 5000;
 
 // Before its first sound a listener declares 0, and Core sends it its chunks stamped well past any
 // need (live-lead.ts measureMs). It plays none of them: it measures how late each reached its player,
@@ -39,21 +39,31 @@ const measureSeconds = liveReadings;
 // measurement can't place it later than recurring loss could; steps learn anything beyond.
 // Undefined until it has measured that long.
 export function measuredLateMs(seconds: number[]) {
-  const last = seconds.slice(-measureSeconds);
-  if (last.length < measureSeconds) return undefined;
+  const lateMs = recurringLateMs(seconds.slice(-measureSeconds));
+  return lateMs === undefined ? undefined : Math.min(firstHourMs, lateMs);
+}
+// The same of all these seconds, and as late as it gets.
+export function recurringLateMs(seconds: number[]) {
+  if (seconds.length < measureSeconds) return undefined;
   let lateMs = 0;
-  for (let i = 0; i < last.length; i++)
-    for (let j = i + 2; j < last.length; j++)
-      lateMs = Math.max(lateMs, Math.min(last[i]!, last[j]!));
-  return Math.min(firstHourMs, Math.round(lateMs));
+  for (let i = 0; i < seconds.length; i++)
+    for (let j = i + 2; j < seconds.length; j++)
+      lateMs = Math.max(lateMs, Math.min(seconds[i]!, seconds[j]!));
+  return Math.round(lateMs);
 }
 
+// atOnce: the latest reading counts by itself, and each rise a player keeps: LivePlayer corrects its latency by 3 ms
+// or more (live-player.ts).
+const atOnceRiseMs = 2;
 export function declareLiveBuffer(
   declaredMs: number | undefined,
   latencyMs: number[] = [],
   allowanceMs = 0,
+  atOnce = false,
 ) {
-  const need = risenNeed(declaredMs, latencyMs, allowanceMs);
+  const need = atOnce
+    ? risenNeed(declaredMs, latencyMs, allowanceMs, 1, atOnceRiseMs)
+    : risenNeed(declaredMs, latencyMs, allowanceMs);
   return need === undefined ? undefined : Math.min(limitMs, need);
 }
 

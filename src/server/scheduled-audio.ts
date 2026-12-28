@@ -771,7 +771,10 @@ export function createScheduledAudio(options: {
             (state.duration !== null || !!current.startPosition));
         // A live run keeps the source's timestamps and prints its first one with ashowinfo.
         const compressed = current.compressor?.enabled && !current.liveSourceId;
-        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
+        // Sound that starts in the middle of a wave clicks. A player's own fade can't cure that in Opus, which starts
+        // with 6.5 ms of the encoder's silence.
+        const begins = seek || current.radio ? ["afade=t=in:d=0.005"] : [];
+        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", ...begins, toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
         const shape = (wire: Wire) => [
           "-map",
           `[${wire}]`,

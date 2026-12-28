@@ -1,11 +1,17 @@
-import { afterEach, expect, mock, test } from "bun:test";
-import type { FromFeed, LiveFeed as Feed, ToFeed } from "../src/client/session/live-feed";
-import { noStats, type LiveMessage, type LiveStats } from "@avoid.quest/media/sync";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import type {
+  FromFeed,
+  LiveFeed as Feed,
+  ToFeed,
+  WorkletMessage,
+} from "../src/client/session/live-feed";
+import { noStats, pageClock, type LiveStats } from "@avoid.quest/media/sync";
 import { sendspinVolume } from "../src/shared/volume";
 
 // The SDK's protocol layer, as far as the Live player reaches it.
 class FixtureCore {
   onStreamClear = () => {};
+  onSyncDelayChange = () => {};
   onVolumeUpdate = () => {};
   onAudioData = (_chunk: unknown) => {};
   timeSyncInfo = { synced: true };
@@ -14,17 +20,26 @@ class FixtureCore {
   currentFormat = { sample_rate: 48_000 };
   // The synced clock (server time, µs).
   nowUs = 0;
+  syncDelayMs = 0;
   // Still connecting: nothing in these tests reaches Core.
   connect() {
     return new Promise<void>(() => {});
   }
   disconnect() {}
   handleBinaryMessage(_data: ArrayBuffer) {}
+  // Where a test lets it run on with the page's clock: since when (ms).
+  runsSince: number | undefined;
+  runFrom(nowUs: number) {
+    this.nowUs = nowUs;
+    this.runsSince = performance.now();
+  }
   getCurrentServerTimeUs() {
-    return this.nowUs;
+    return this.runsSince === undefined
+      ? this.nowUs
+      : this.nowUs + (performance.now() - this.runsSince) * 1000;
   }
   getSyncDelayMs() {
-    return 0;
+    return this.syncDelayMs;
   }
 }
 let cores: FixtureCore[] = [];
@@ -69,8 +84,12 @@ class FixtureWorker {
   postMessage(message: ToFeed) {
     if (unloadable) return;
     if (message.type === "start")
-      this.feed = new LiveFeed(message.config, message.stored, message.pageMs, (data) =>
-        this.onmessage({ data }),
+      this.feed = new LiveFeed(
+        message.config,
+        message.stored,
+        message.pageMs,
+        message.isLive,
+        (data) => this.onmessage({ data }),
       );
     else this.feed?.handle(message);
   }
@@ -85,11 +104,13 @@ class FixtureNode {
     postMessage: ({ port }: { port: FixturePort }) => {
       this.feed = port;
       port.onmessage = ({ data }) => {
-        const message = data as LiveMessage;
-        if (message.type === "reset") this.epoch = message.epoch;
-        else {
+        const message = data as WorkletMessage;
+        if (message.type === "reset") {
+          this.epoch = message.epoch;
+          this.frames = [];
+        } else {
           this.chunks++;
-          this.frames.push(message.chunk.frame);
+          this.frames.push(message.chunk.frame + message.offset);
         }
       };
     },
@@ -106,11 +127,18 @@ class FixtureNode {
 let nodes: FixtureNode[] = [];
 // Each gain the page's player moves to.
 let gains: number[] = [];
+let contexts: FixtureContext[] = [];
 let loaded = () => {};
 let loadFailed = (_error: Error) => {};
 class FixtureContext {
   state = "running";
-  currentTime = 0;
+  // What a test makes it: when it's read (ms), how far it renders ahead of what's heard and how far it says so (s).
+  now = () => performance.now();
+  rendersAhead = 0.05;
+  told = 0.05;
+  get currentTime() {
+    return 1 + this.rendersAhead + this.now() / 1000;
+  }
   sampleRate = 48_000;
   destination = {};
   audioWorklet = {
@@ -123,9 +151,15 @@ class FixtureContext {
   createGain() {
     return { connect() {}, gain: { setTargetAtTime: (value: number) => gains.push(value) } };
   }
-  addEventListener() {}
+  stateChanged = () => {};
+  addEventListener(_type: string, listener: () => void) {
+    this.stateChanged = listener;
+  }
+  constructor() {
+    contexts.push(this);
+  }
   getOutputTimestamp() {
-    return { contextTime: 1, performanceTime: performance.now() };
+    return { contextTime: this.currentTime - this.told, performanceTime: this.now() };
   }
   resume() {}
   close() {
@@ -133,6 +167,7 @@ class FixtureContext {
   }
 }
 Object.assign(globalThis, {
+  document: { hidden: false },
   AudioContext: FixtureContext,
   AudioWorkletNode: FixtureNode,
   MessageChannel: FixtureChannel,
@@ -140,33 +175,70 @@ Object.assign(globalThis, {
 });
 const { LiveFeed } = await import("../src/client/session/live-feed");
 const { LivePlayer } = await import("../src/client/session/live-player");
+const config = { playerId: "fixture", baseUrl: "http://localhost" };
+const live = (minBufferMs = 0) => new LivePlayer({ ...config, minBufferMs }, true);
 // The feed reports at once when the volume changes, as it does ten times a second.
 const flush = (core: FixtureCore) => core.onVolumeUpdate();
-// The page reads its output every 20 ms; the feed maps stamps with the first reading.
-const reading = () => new Promise((resolve) => setTimeout(resolve, 25));
+// The page places its sound once it read its output for 60 ms.
+const readsMs = 150;
+
+// The page's clock and its timers, which only a test moves on: real ones come late on a busy computer.
+let nowMs = 0;
+let timers: { run: () => void; everyMs: number; dueMs: number }[] = [];
+let spies: { mockRestore(): void }[] = [];
+const passes = (ms: number) => {
+  const endMs = nowMs + ms;
+  for (;;) {
+    const [next] = timers.toSorted((a, b) => a.dueMs - b.dueMs);
+    if (!next || next.dueMs > endMs) break;
+    nowMs = next.dueMs;
+    next.dueMs += next.everyMs;
+    next.run();
+  }
+  nowMs = endMs;
+};
+beforeEach(() => {
+  nowMs = 1000;
+  timers = [];
+  const every = (run: () => void, everyMs: number) => {
+    const timer = { run, everyMs, dueMs: nowMs + everyMs };
+    timers.push(timer);
+    return timer;
+  };
+  const clear = (timer: unknown) => {
+    timers = timers.filter((other) => other !== timer);
+  };
+  spies = [
+    spyOn(performance, "now").mockImplementation(() => nowMs),
+    spyOn(globalThis, "setInterval").mockImplementation(every as unknown as typeof setInterval),
+    spyOn(globalThis, "clearInterval").mockImplementation(clear as typeof clearInterval),
+  ];
+});
 
 afterEach(() => {
+  for (const spy of spies) spy.mockRestore();
   cores = [];
   nodes = [];
   workers = [];
   gains = [];
+  contexts = [];
 });
 
 test("a Worker whose script doesn't load tells its owner, and connecting fails", async () => {
   unloadable = true;
-  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  const player = live();
   const stopped: Error[] = [];
   player.onStopped = (reason) => stopped.push(reason);
   const connecting = player.connect();
   workers[0]!.onerror({ message: "Failed to fetch" });
-  await expect(connecting).rejects.toThrow("The Live player stopped.");
+  await expect(connecting).rejects.toThrow("Couch's player stopped.");
   expect(stopped).toHaveLength(1);
   player.destroy();
   unloadable = false;
 });
 
 test("an error in a running Worker doesn't stop its player", () => {
-  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  const player = live();
   const stopped: Error[] = [];
   player.onStopped = (reason) => stopped.push(reason);
   const logged = console.error;
@@ -178,11 +250,7 @@ test("an error in a running Worker doesn't stop its player", () => {
 });
 
 test("a tap after a failed worklet load starts sound on the same Live player", async () => {
-  const player = new LivePlayer({
-    playerId: "fixture",
-    baseUrl: "http://localhost",
-    minBufferMs: 60,
-  });
+  const player = live(60);
   try {
     const first = player.unlock();
     loadFailed(new Error("Couldn't load the worklet"));
@@ -190,7 +258,7 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
     const retry = player.unlock();
     loaded();
     await retry;
-    await reading();
+    passes(readsMs);
     cores[0]!.onAudioData({
       serverTimeUs: 100_000,
       sampleRate: 48_000,
@@ -205,7 +273,7 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
 test("the page says that it plays only while its Live player has a context", async () => {
   const session = { type: "auto" };
   Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
-  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  const player = live();
   try {
     const failing = player.unlock();
     expect(session.type).toBe("playback");
@@ -224,7 +292,7 @@ test("the page says that it plays only while its Live player has a context", asy
 });
 
 test("a stream cleared while the worklet loads still counts the loss the worklet reports", async () => {
-  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  const player = live();
   const unlocked = player.unlock();
   cores[0]!.onStreamClear();
   loaded();
@@ -236,7 +304,7 @@ test("a stream cleared while the worklet loads still counts the loss the worklet
 });
 
 test("a Live listener plays the volume Core sends as loud as a lone Device, and silent when muted", async () => {
-  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  const player = live();
   try {
     const unlocked = player.unlock();
     loaded();
@@ -256,11 +324,7 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
 });
 
 test("a player with no need measures how late chunks arrive and plays none until Core places it", async () => {
-  const player = new LivePlayer({
-    playerId: "fixture",
-    baseUrl: "http://localhost",
-    minBufferMs: 0,
-  });
+  const player = live(0);
   const unlocked = player.unlock();
   loaded();
   await unlocked;
@@ -303,20 +367,311 @@ test("a player with no need measures how late chunks arrive and plays none until
   core.onStreamClear();
   flush(core);
   expect(player.measuring).toBe(false);
-  await reading();
+  passes(readsMs);
   chunk(102, 100);
   expect(node.chunks).toBe(1);
   flush(core);
-  expect(player.sampleArrival()).toBeUndefined();
+  expect(player.sampleArrival()).toBe(2);
   player.destroy();
 });
 
+test("a Live chunk that comes after its time still reaches the worklet, which tells how late it was", async () => {
+  const player = live(60);
+  try {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    passes(readsMs);
+    const core = cores[0]!,
+      node = nodes[0]!,
+      chunk = (ms: number) =>
+        core.onAudioData({
+          sampleRate: 48_000,
+          serverTimeUs: ms * 1000,
+          samples: [new Float32Array(240)],
+        });
+    core.nowUs = 1_000_000;
+    chunk(1050);
+    expect(node.chunks).toBe(1);
+    // The network got 120 ms slower.
+    core.nowUs = 1_125_000;
+    chunk(1055);
+    expect(node.chunks).toBe(2);
+    expect(player.sampleLoss(true)).toMatchObject({ lost: 0 });
+    // One it already has goes once its time has passed.
+    chunk(1200);
+    expect(workers[0]!.feed!["kept"]).toHaveLength(1);
+  } finally {
+    player.destroy();
+  }
+});
+
 test("a player created with a need plays at once", async () => {
-  const player = new LivePlayer({
-    playerId: "fixture",
-    baseUrl: "http://localhost",
-    minBufferMs: 60,
-  });
+  const player = live(60);
   expect(player.measuring).toBe(false);
   player.destroy();
 });
+
+// A room in a group: Core sends its sound far ahead, in chunks of 60 ms, and never again.
+async function room() {
+  const player = new LivePlayer(config, false),
+    core = cores.at(-1)!;
+  const unlock = async () => {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    return nodes.at(-1)!;
+  };
+  const send = (fromMs: number, toMs: number) => {
+    for (let ms = fromMs; ms < toMs; ms += 60)
+      core.onAudioData({
+        serverTimeUs: ms * 1000,
+        sampleRate: 48_000,
+        samples: [new Float32Array(2880), new Float32Array(2880)],
+      });
+  };
+  return { player, core, unlock, send };
+}
+// Where a chunk stamped `ms` belongs, on a context whose clock runs a second ahead of the page's.
+const frameOf = (core: FixtureCore, ms: number) =>
+  (1 + (core.runsSince! + ms - core.nowUs / 1000) / 1000) * 48_000;
+
+test("a room plays what came before its output ran, or before a tap allowed sound", async () => {
+  const { player, core, unlock, send } = await room();
+  try {
+    send(0, 30_000);
+    // The tap comes ten seconds later.
+    core.runFrom(10_000_000);
+    const node = await unlock();
+    passes(readsMs);
+    // What has passed is gone, the next four seconds are with the worklet, each chunk at its time.
+    const first = Math.round((node.frames[0]! - frameOf(core, 0)) / 2880);
+    expect(first).toBeGreaterThanOrEqual(166);
+    expect(node.frames.length).toBeWithin(66, 76);
+    for (const [i, frame] of node.frames.entries())
+      expect(Math.abs(frame - frameOf(core, (first + i) * 60))).toBeLessThan(48);
+    // The rest follows as its time comes.
+    core.runFrom(12_000_000);
+    passes(readsMs);
+    expect(node.chunks).toBeWithin(99, 107);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a room plays by its first readings, and slides to those of half a second without getting it all again", async () => {
+  const { player, core, unlock, send } = await room();
+  try {
+    core.runFrom(0);
+    const node = await unlock(),
+      context = contexts.at(-1)!;
+    // Its output reports 10 ms less at first than it settles on.
+    context.told = 0.04;
+    send(0, 30_000);
+    passes(readsMs);
+    const { epoch } = node,
+      early = node.chunks;
+    // How far the last chunk it got lies from where its stamp belongs (ms).
+    const off = () => {
+      const ms = (node.frames.at(-1)! - frameOf(core, 0)) / 48;
+      return ms - Math.round(ms / 60) * 60;
+    };
+    expect(early).toBeGreaterThan(60);
+    expect(off()).toBeCloseTo(10, 0);
+    expect(player.outputMs()).toBeUndefined();
+    context.told = 0.05;
+    passes(600);
+    expect(node.epoch).toBe(epoch);
+    expect(node.chunks - early).toBeWithin(8, 16);
+    // What it now tells the worklet moved by those 10 ms, and it knows what to declare.
+    expect(off()).toBeCloseTo(0, 0);
+    expect(player.outputMs()).toBeWithin(49, 53);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a room that isn't allowed to play for ten minutes holds no more than Core sent ahead", async () => {
+  const { player, core, send } = await room();
+  try {
+    let most = 0;
+    const page = player as unknown as { sendAheads: number[] };
+    for (let ms = 0; ms < 600_000; ms += 60) {
+      core.nowUs = ms * 1000;
+      const header = new DataView(new ArrayBuffer(13));
+      header.setUint8(0, 4);
+      header.setBigInt64(1, BigInt((ms + 30_000) * 1000));
+      core.handleBinaryMessage(header.buffer);
+      send(ms + 30_000, ms + 30_060);
+      if (ms % 6000 === 0) flush(core);
+      most = Math.max(most, workers[0]!.feed!["kept"].length);
+    }
+    expect(most).toBeWithin(500, 503);
+    expect(page.sendAheads).toEqual([]);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a new Sync delay, another output and a context that stopped move all the sound a room holds", async () => {
+  const { player, core, unlock, send } = await room();
+  try {
+    core.runFrom(0);
+    const node = await unlock();
+    send(0, 30_000);
+    passes(readsMs);
+    // How far each chunk the worklet holds lies from where its stamp belongs (ms): the same for all of them.
+    const off = () => {
+      const first = Math.round((node.frames[0]! - frameOf(core, 0)) / 2880),
+        all = node.frames.map((frame, i) => (frame - frameOf(core, (first + i) * 60)) / 48);
+      expect(Math.max(...all) - Math.min(...all)).toBeLessThan(1);
+      return { ms: Math.round(all[0]!) + 0, chunks: all.length };
+    };
+    expect(off().ms).toBe(0);
+    core.syncDelayMs = 12;
+    core.onSyncDelayChange();
+    expect(off().ms).toBe(-12);
+    expect(off().chunks).toBeGreaterThan(60);
+    // It plays on a slower output: its clock stands 150 ms further back.
+    const feed = workers[0]!.feed!,
+      held = node.frames[0]!;
+    feed.handle({
+      type: "clock",
+      clock: { ...feed["clock"]!, offset: feed["clock"]!.offset - 0.15 },
+      pageMs: performance.now(),
+    });
+    // The first one it holds may have passed meanwhile.
+    expect((((held - node.frames[0]!) / 48 + 6000) % 60) - 30).toBeCloseTo(0, 0);
+    // Its context stops and runs again, with nothing new from Core.
+    contexts[0]!.stateChanged();
+    expect(node.frames).toEqual([]);
+    passes(readsMs);
+    expect(node.frames.length).toBeGreaterThan(60);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a page that only shows a room's picture still tells its Worker its clock", async () => {
+  const player = new LivePlayer(config, false);
+  try {
+    const feed = workers[0]!.feed!;
+    // The Worker's script took half a second to load: its first message waited that long.
+    feed["page"] = pageClock();
+    feed["page"].saw(performance.now() - 500);
+    flush(cores[0]!);
+    expect(feed["page"].pageMs() - performance.now()).toBeWithin(-20, 1);
+  } finally {
+    player.destroy();
+  }
+});
+
+// A player whose output a test makes report. `placed` is the latency it plays by (ms).
+async function timed() {
+  const player = live(60),
+    corrected: number[] = [];
+  player.onCorrected = () => corrected.push(Math.round(player.outputMs()!));
+  const unlocked = player.unlock();
+  loaded();
+  await unlocked;
+  const context = contexts.at(-1)!;
+  return {
+    player,
+    corrected,
+    context,
+    node: nodes.at(-1)!,
+    // Its output says that it's this late from now on, and it goes on for as long.
+    says: (latencyMs: number, forMs: number) => {
+      context.told = latencyMs / 1000;
+      passes(forMs);
+    },
+    // The same where the page's own timers don't run, and only its Worker reports.
+    reports: (everyMs: number) => {
+      nowMs += everyMs;
+      flush(cores.at(-1)!);
+    },
+    placed: () => {
+      const offset = player["offset"];
+      return offset && Math.round((1 + context.rendersAhead - offset) * 1000);
+    },
+    end: () => player.destroy(),
+  };
+}
+
+test("a player keeps its place while its output's report wanders, and corrects it once it settled", async () => {
+  const { says, placed, corrected, node, end } = await timed();
+  try {
+    says(50, 520);
+    expect(placed()).toBe(50);
+    const { epoch } = node;
+    // A report that settles 2 ms away isn't worth moving for, whatever it said as the output started.
+    says(68, 18_000);
+    says(52, 60_000);
+    expect(placed()).toBe(50);
+    // One that's off for ten seconds isn't settled.
+    says(80, 10_000);
+    expect(placed()).toBe(50);
+    expect(corrected).toEqual([50]);
+    // It tells what it corrected at once, and glides there.
+    says(55, 30_000);
+    expect(corrected).toEqual([50, 55]);
+    expect(placed()).toBe(55);
+    expect(node.epoch).toBe(epoch);
+  } finally {
+    end();
+  }
+});
+
+test("a player that moves to another output is placed there within a few seconds, not glided", async () => {
+  const { says, placed, corrected, node, end } = await timed();
+  try {
+    says(50, 5000);
+    const { epoch } = node;
+    // Four seconds of it may be a report that swings.
+    says(220, 3900);
+    says(50, 3000);
+    expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 50, epoch });
+    says(220, 6000);
+    expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 220, epoch: epoch + 1 });
+    expect(corrected).toEqual([50, 220]);
+  } finally {
+    end();
+  }
+});
+
+test("a player that resumes on another output begins there, not where the old one stood", async () => {
+  const { player, context, says, placed, corrected, end } = await timed();
+  try {
+    // Long enough for the old output's reports to have settled.
+    says(50, 45_000);
+    context.stateChanged();
+    // A stamp from before the output ran is seconds ahead of what's rendered.
+    says(-7000, 60);
+    expect(placed()).toBeUndefined();
+    // It plays once it read for 60 ms, and corrects that once, to what it read over half a second.
+    says(70, 4 * 17);
+    expect(placed()).toBeUndefined();
+    says(70, 17);
+    expect(placed()).toBe(70);
+    expect(player.outputMs()).toBeUndefined();
+    says(72, 2500);
+    expect(placed()).toBe(72);
+    expect(corrected).toEqual([50, 72]);
+  } finally {
+    end();
+  }
+});
+
+test.each([100, 1001])(
+  "a page whose own timers barely run reads its output as its feed reports, every %d ms",
+  async (everyMs) => {
+    const { player, reports, placed, end } = await timed();
+    try {
+      for (let report = 0; report < 7; report++) reports(everyMs);
+      expect(player.outputMs()).toBeCloseTo(50);
+      expect(placed()).toBe(50);
+    } finally {
+      end();
+    }
+  },
+);

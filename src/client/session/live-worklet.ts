@@ -1,6 +1,7 @@
-import { createLiveTimeline, type LiveMessage } from "@avoid.quest/media/sync";
+import { createLiveTimeline } from "@avoid.quest/media/sync";
+import type { WorkletMessage } from "./live-feed";
 
-// The Live player's audio thread (AudioWorkletGlobalScope), which TypeScript's DOM types don't cover.
+// The audio thread of Couch's player (AudioWorkletGlobalScope), which TypeScript's DOM types don't cover.
 declare const sampleRate: number;
 declare const currentFrame: number;
 declare function registerProcessor(name: string, processor: new () => object): void;
@@ -17,6 +18,7 @@ registerProcessor(
     // Allow Core's 30 s send window plus the 5 s listener delay, in 5 ms chunks.
     private timeline = createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
     private epoch = 0;
+    private offset = 0;
     private next = currentFrame;
     private reported = currentFrame;
     // The feed's port (live-feed.ts): chunks come from its Worker and reports go back to it, past the
@@ -26,8 +28,11 @@ registerProcessor(
       super();
       this.port.onmessage = ({ data }: MessageEvent<{ port: MessagePort }>) => {
         this.feed = data.port;
-        this.feed.onmessage = ({ data }: MessageEvent<LiveMessage>) => {
-          if (data.type === "chunk") return this.timeline.push(data.chunk, this.next);
+        this.feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
+          if (data.type === "chunk") {
+            this.offset = data.offset;
+            return this.timeline.push(data.chunk, this.next - this.offset);
+          }
           this.timeline.reset();
           if (data.type === "reset") this.epoch = data.epoch;
         };
@@ -35,7 +40,7 @@ registerProcessor(
     }
     process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
       const output = outputs[0]!;
-      this.timeline.render(currentFrame, output);
+      this.timeline.render(currentFrame - this.offset, output);
       this.next = currentFrame + (output[0]?.length ?? 0);
       if (this.next - this.reported >= reportFrames) {
         this.reported = this.next;

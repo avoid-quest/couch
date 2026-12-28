@@ -10,6 +10,8 @@ import {
 const rate = 48_000;
 const chunkFrames = 240;
 const quantum = 128;
+// Where sound starts, stops or jumps the timeline smooths it for up to 5 ms: tests look at the sound after that.
+const smoothed = 240;
 // Each sample's value is its place in the stream, so the output shows which sample played when. The
 // output keeps what the timeline computes exactly: a 32-bit float can't tell 1.003 from 1 there.
 type Sent = { index: number; frame: number; arrival: number; stampUs: number };
@@ -55,7 +57,7 @@ const steady = (
 test("each sample is heard at its own frame, on every channel", () => {
   const { left, right, stats } = play(steady(400), startFrame + 400 * chunkFrames);
   expect(left.subarray(0, startFrame).every((sample) => sample === 0)).toBe(true);
-  for (let frame = startFrame; frame < left.length; frame++)
+  for (let frame = startFrame + smoothed; frame < left.length; frame++)
     expect(left[frame]).toBe(frame - startFrame);
   expect(right).toEqual(left);
   expect(stats).toMatchObject({ chunks: 400, lost: 0, skipped: 0, filled: 0, corrections: 0 });
@@ -72,8 +74,7 @@ test("a chunk that comes late is lost and its passed samples skipped, and the ti
   expect(stats).toMatchObject({ chunks: 400, lost: 1, skipped: passed, filled: passed });
   // How late it came: what a step must add for it to come in time.
   expect(stats.slack).toBe(-passed);
-  expect(left.subarray(late, late + passed).every((sample) => sample === 0)).toBe(true);
-  for (let frame = late + passed; frame < left.length; frame++)
+  for (let frame = late + passed + smoothed; frame < left.length; frame++)
     expect(left[frame]).toBe(frame - startFrame);
 });
 
@@ -104,7 +105,7 @@ test("a late step and a drifting clock are slewed within 0.3 %, never jumped", (
   expect(stats).toMatchObject({ lost: 0, skipped: 0, filled: 0 });
   let fastest = 1,
     slowest = 1;
-  for (let frame = startFrame + 1; frame < left.length; frame++) {
+  for (let frame = startFrame + smoothed + 1; frame < left.length; frame++) {
     const step = left[frame]! - left[frame - 1]!;
     fastest = Math.max(fastest, step);
     slowest = Math.min(slowest, step);
@@ -132,7 +133,7 @@ test("a clock that moved by more than a slew can take back is placed again, with
   expect(stats).toMatchObject({ lost: 0, skipped: 0 });
   const replaced = sent[100]!.frame;
   expect(left[replaced - 1]).toBe(0);
-  expect(left[replaced]).toBe(100 * chunkFrames);
+  expect(left[replaced + smoothed]).toBe(100 * chunkFrames + smoothed);
 });
 
 test("the feed's Worker maps an instant to the frame the page's clock puts it at, however far apart their clocks read", () => {
@@ -150,4 +151,51 @@ test("the feed's Worker maps an instant to the frame the page's clock puts it at
   // An instant the Worker reads at 5000 − apart is 5000 on the page, to the quickest message's delay.
   expect(page.pageMs(5000 - apartMs)).toBeCloseTo(5000 - 0.3, 6);
   expect(contextFrame(clock, 5000)).toBeCloseTo((2.5 + 5) * rate, 6);
+});
+
+test("sound the worklet got seconds before follows a clock that moved since", async () => {
+  type Port = { onmessage?: (event: { data: unknown }) => void; postMessage(): void };
+  type Processor = { port: Port; process(inputs: [], outputs: Float32Array[][]): boolean };
+  let Worklet!: new () => Processor;
+  // The audio thread's own globals.
+  const scope = {
+    sampleRate: rate,
+    currentFrame: 1000,
+    AudioWorkletProcessor: class {
+      port = {};
+    },
+    registerProcessor: (_name: string, processor: new () => Processor) => (Worklet = processor),
+  };
+  Object.assign(globalThis, scope);
+  try {
+    await import("../src/client/session/live-worklet");
+    const worklet = new Worklet(),
+      feed: Port = { postMessage() {} },
+      output = [new Float32Array(quantum), new Float32Array(quantum)];
+    worklet.port.onmessage!({ data: { port: feed } });
+    // Each sample tells its frame, and `offset` how many the context is ahead of the synced clock.
+    const send = (frame: number, offset: number) => {
+      const channels = [Float32Array.from({ length: 2880 }, (_, i) => frame + i)],
+        chunk = { frame, stampUs: (frame / rate) * 1e6, channels };
+      feed.onmessage!({ data: { type: "chunk", chunk, offset } });
+    };
+    const play = (frames: number) => {
+      const end = scope.currentFrame + frames;
+      for (; scope.currentFrame < end; scope.currentFrame += quantum) {
+        Object.assign(globalThis, { currentFrame: scope.currentFrame });
+        worklet.process([], [output]);
+      }
+    };
+    for (let frame = 0; frame < 2 * rate; frame += 2880) send(frame, 1000);
+    play(4800);
+    expect(output[0]![0]).toBe(scope.currentFrame - quantum - 1000);
+    // The output lost a buffer: what's heard now is 480 frames behind. One new chunk tells it.
+    send(2 * rate, 1480);
+    const from = output[0]![0]!;
+    play(rate);
+    // It plays 0.3 % slower at once, not once the new chunk's turn comes.
+    expect(rate - (output[0]![0]! - from)).toBeWithin(130, 160);
+  } finally {
+    for (const name of Object.keys(scope)) Reflect.deleteProperty(globalThis, name);
+  }
 });
