@@ -149,7 +149,8 @@ export const cachedArt = (src: string) => cache.get(src) ?? null;
 const pending = new Map<string, Promise<Art | null>>();
 
 // A browser has six connections to Core, and Core waits up to ten seconds for a picture's host. Without internet each
-// picture on a page comes to that, so they take three of the six: sound and lists never wait behind them.
+// picture on a page comes to that, so they take three of the six: sound and lists never wait behind them. The newest
+// goes first, or a page's pictures would wait behind those of the page before it.
 const mostReads = 3;
 let reads = 0;
 const queued: (() => void)[] = [];
@@ -164,7 +165,7 @@ const throughCore = async (src: string, credentials: ApiCredentials) => {
     return await response.blob();
   } finally {
     // Its place goes to the next.
-    const next = queued.shift();
+    const next = queued.pop();
     if (next) next();
     else reads--;
   }

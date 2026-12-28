@@ -82,11 +82,11 @@ test("the room and the bar's tone keep muted ink at 7:1 over the brightest colou
 
 test("pictures leave connections to Core for sound while their hosts don't answer, and all turn up once they do", async () => {
   // Without internet the browser gets none of a page's pictures, so each is read through Core, which waits for its host.
-  const answers = new Map<string, (response: Response | Promise<Response>) => void>();
+  const asked: { url: string; answer: (response: Response | Promise<Response>) => void }[] = [];
   const { fetch } = globalThis;
   globalThis.fetch = ((url: string) =>
-    new Promise<Response>((resolve) => answers.set(url, resolve))) as unknown as typeof fetch;
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    new Promise<Response>((answer) => asked.push({ url, answer }))) as unknown as typeof fetch;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const reads = Array.from({ length: 12 }, (_, index) =>
@@ -97,15 +97,18 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     );
     await settle();
     // A browser has six connections to Core.
-    expect(answers.size).toBeLessThanOrEqual(3);
-    // A read that fails or is refused makes room too.
-    const [first, second] = answers.values();
-    first!(Promise.reject(new TypeError("Failed to fetch")));
-    second!(new Response("{}", { status: 502 }));
-    for (let round = 0; round < 12; round++) {
+    expect(asked).toHaveLength(3);
+    // One that fails or is refused makes room too, each for one other.
+    const failures = [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => new Response("{}", { status: 502 }),
+    ];
+    for (let done = 0; done < 12; done++) {
+      asked[done]!.answer(failures[done]?.() ?? new Response("picture"));
       await settle();
-      for (const answer of answers.values()) answer(new Response("picture"));
+      expect(asked).toHaveLength(Math.min(12, done + 4));
     }
+    expect(asked[3]!.url).toContain("11.jpg"); // The newest.
     const urls = await Promise.all(reads);
     expect(urls.filter((url) => url === "failed")).toHaveLength(2);
     expect(urls.filter((url) => url.startsWith("blob:"))).toHaveLength(10);
