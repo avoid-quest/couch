@@ -2,6 +2,7 @@ import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
 import { median, type LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
+import { createLiveRing } from "./live-ring";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 import { sendspinPower } from "../../shared/volume";
@@ -316,9 +317,10 @@ export class LivePlayer {
     node.connect(gain);
     this.node = node;
     // Chunks and the worklet's reports pass between the feed and the worklet directly.
-    const { port1, port2 } = new MessageChannel();
-    node.port.postMessage({ port: port1 }, [port1]);
-    this.send({ type: "port", port: port2 }, [port2]);
+    const { port1, port2 } = new MessageChannel(),
+      ring = createLiveRing();
+    node.port.postMessage({ port: port1, ring }, [port1]);
+    this.send({ type: "port", port: port2, ring }, [port2]);
     this.sendClock();
     context.addEventListener("statechange", () => this.interrupt());
     this.reader = setInterval(() => this.read(), readingMs);

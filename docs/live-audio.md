@@ -74,7 +74,11 @@ wrong clock still shows the right time.
 
 - `LivePlayer` runs the SDK's `SendspinCore` in its own Worker
   (`live-feed.ts`), which hands each decoded chunk straight to an AudioWorklet
-  (`live-worklet.ts`) through a `MessagePort`. The worklet uses the timeline
+  (`live-worklet.ts`) through a ring of shared memory (`live-ring.ts`). A
+  message per chunk leaves garbage on the audio thread, and Chrome takes longer
+  to collect it than a 128-frame callback has: a gap. Only cross-origin isolated
+  pages may share memory (`server/frontend.ts`), so in Safari chunks go through a
+  `MessagePort`, as the worklet's reports always do. The worklet uses the timeline
   from `@avoid.quest/media/sync`. Each chunk is due at its stamp on the synced
   clock, less the Sync delay, mapped to the frame heard then. The Worker keeps
   every chunk until its time has passed, and hands it over once it's due within
@@ -184,7 +188,8 @@ wrong clock still shows the right time.
   it ran out and its stamp follows on from that sound's (Core sent nothing in
   between). A lost chunk also measures how late it was: how long after its
   first sample was due it reached the worklet, network, decoding and the page's
-  own work included.
+  own work included. A chunk the shared ring has no room for until its time, as
+  the worklet stopped reading it, is lost too.
 - The SDK's player drops a late chunk silently, so with it Couch
   counts them chunk by chunk (`live-loss.ts`), wrapping the SDK's exported `AudioScheduler`
   and Web Audio's `createBuffer`, `getChannelData` and `start`. A chunk is lost
