@@ -44,6 +44,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     const event=async message=>{socket.push(JSON.stringify(message)+"\\n");await settle();};
     // mpv's curve is cubic: it is sent the number that plays at the gain a lone Device plays.
     const plays=volume=>(volume/100)**3;
+    const setBeforeFile=()=>commands.slice(0,commands.findLastIndex(command=>command[0]==="loadfile")).findLast(command=>command[1]==="volume");
     player.send({type:"volume",volume:50});
     assert.equal(commands.at(-1)[1],"volume");
     assert.ok(Math.abs(plays(commands.at(-1)[2])-0.5)<1e-9,"a volume plays as loud in mpv");
@@ -75,12 +76,13 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     assert.equal(reports.at(-1).buffering,false);
     player.send({...load,playbackId:"lost-ipc"});
     pending.pop()("mpv");await settle();
-    // Muted after mpv started and before its socket connected: it loads the file silent.
-    player.send({type:"volume",volume:0});
+    // It starts at the volume set before, and one changed until its socket connects is set before the file loads.
+    const started=Number(launches.at(-1).find(arg=>arg.startsWith("--volume=")).slice(9));
+    assert.ok(Math.abs(plays(started)-0.5)<1e-9,"mpv starts as loud as a lone Device plays");
+    player.send({type:"volume",volume:20});
     const lost=connections.at(-1);
     lost.emit("connect");
-    const loading=commands.findLastIndex(command=>command[0]==="loadfile");
-    assert.deepEqual(commands.slice(0,loading).findLast(command=>command[1]==="volume"),["set_property","volume",0]);
+    assert.ok(Math.abs(plays(setBeforeFile()[2])-0.2)<1e-9,"a volume changed during the launch is set before the file loads");
     lost.destroy(new Error("fixture reset"));
     await settle();
     assert.equal(reports.at(-1).status,"error","an IPC reset stops the player without crashing Core");

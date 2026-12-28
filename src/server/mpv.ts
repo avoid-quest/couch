@@ -85,7 +85,7 @@ export function createMpv(report: (state: PlayerState) => void) {
       }
       socket = connection;
       applyCompressor();
-      // mpv starts idle: the volume, which may have changed since the launch, is set before the file loads.
+      // The volume may have changed since the launch: it's set again before the file loads.
       command("set_property", "volume", mpvVolume(volume));
       for (const [id, name] of [
         "time-pos",
@@ -224,6 +224,7 @@ export function createMpv(report: (state: PlayerState) => void) {
                   "--keep-open=no",
                   "--idle=once",
                   "--title=Couch",
+                  `--volume=${mpvVolume(volume)}`,
                   `--speed=${speed}`,
                   ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
                   ...(message.paused ? ["--pause"] : []),

@@ -122,10 +122,10 @@ test(
         "capture time mapping survives source clock drift",
       );
       const bytes = Buffer.concat(pcm.map((chunk) => chunk.data));
-      // Skip converter startup and inspect native channel order/mono upmix. The
-      // mono signal avoids a one-LSB rounding boundary in FFmpeg's float rematrix.
-      assert.equal(bytes.readInt16LE(4096), channels === 1 ? Math.round(16384 / Math.SQRT2) : 8192);
-      assert.equal(bytes.readInt16LE(4098), channels === 1 ? bytes.readInt16LE(4096) : -16384);
+      // Skip converter startup and inspect native channel order. Mono plays on both sides at its own
+      // level, as it does on a lone Device.
+      assert.equal(bytes.readInt16LE(4096), channels === 1 ? 16384 : 8192);
+      assert.equal(bytes.readInt16LE(4098), channels === 1 ? 16384 : -16384);
       generation++;
     }
     assert.equal(

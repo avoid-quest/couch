@@ -9,6 +9,11 @@ type Event =
   | { type: "reset" }
   | { type: "error"; error: string };
 
+// FFmpeg's own conversion plays mono 3 dB quieter than a browser does alone, so mono is copied to both sides.
+// Everything else becomes stereo as FFmpeg mixes it; "downmix" is a stereo pair with other channel names.
+export const toStereo =
+  "aformat=channel_layouts=stereo|mono|downmix,pan=stereo|FL<FL+FC+DL|FR<FR+FC+DR";
+
 // Streaming IEEE float WAV declares the acquired format and lets the demuxer
 // emit ordinary-sized packets instead of raw PCM's fixed 4096-frame reads.
 function captureWaveHeader(sampleRate: number, channels: number) {
@@ -124,7 +129,7 @@ export function createScheduledCapture(
           "-i",
           "pipe:0",
           "-filter_complex",
-          "[0:a]aresample=48000:filter_size=64,aformat=channel_layouts=stereo,asplit=2[opus][pcm]",
+          `[0:a]aresample=48000:filter_size=64,${toStereo},asplit=2[opus][pcm]`,
           "-map",
           "[opus]",
           "-c:a",

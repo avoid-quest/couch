@@ -20,7 +20,7 @@ import { ffmpegErrorLog, logPlaybackError, safePlaybackError } from "./playback-
 import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
-import { createScheduledCapture, type Ffmpeg } from "./scheduled-capture";
+import { createScheduledCapture, toStereo, type Ffmpeg } from "./scheduled-capture";
 import { createLiveLead } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
@@ -51,9 +51,6 @@ export type Member = { deviceId: string; level: number };
 const volumeCommand = (level: number) => ({
   player: { command: PlayerCommand.VOLUME, volume: sendspinVolume(level) },
 });
-// FFmpeg's own conversion plays mono 3 dB quieter than a browser does alone, so mono is copied to both sides.
-// Everything else becomes stereo as FFmpeg mixes it; "downmix" is a stereo pair with other channel names.
-const toStereo = "aformat=channel_layouts=stereo|mono|downmix,pan=stereo|FL<FL+FC+DL|FR<FR+FC+DR";
 // Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
 const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
