@@ -1,9 +1,11 @@
 import { beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { AudioPlaybackError } from "@avoid.quest/media";
 import * as kit from "@avoid.quest/media/player";
+import { AudioScheduler } from "@sendspin/sendspin-js";
 import { Effect } from "effect";
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
+import { sendspinVolume } from "../src/shared/volume";
 
 // The renderer turns Core's commands into a mix, and what kit's player says of it into Core's reports. Kit tests that
 // its player plays a mix, so here a stand-in keeps the mix and says what each test tells it to.
@@ -180,6 +182,33 @@ test("a command for another item changes nothing", () => {
   const before = mix;
   tell({ type: "speed", playbackId: "old", speed: 2 });
   expect(mix).toBe(before);
+});
+
+// Every other player (a group's speakers, mpv) is sent the number that plays at this gain.
+test("a lone Device plays volume v at gain v/100", () => {
+  for (const volume of [100, 80, 50, 30, 10, 0]) {
+    renderer.play({ type: "volume", volume });
+    // An output the mix doesn't name plays at its rest, 1.
+    expect(mix.outputs?.main?.volume ?? 1).toBe(volume / 100);
+  }
+});
+
+// What the official Sendspin player plays a volume at, with its own code.
+const sdkGain = (volume: number) => {
+  const gainNode = { gain: { value: Number.NaN } };
+  const scheduler = { gainNode, stateManager: { volume, muted: false }, useHardwareVolume: false };
+  AudioScheduler.prototype.updateVolume.call(scheduler as unknown as AudioScheduler);
+  return gainNode.gain.value;
+};
+const dB = (gain: number, wanted: number) => Math.abs(20 * Math.log10(gain / wanted));
+
+// A lone Device plays volume v at gain v/100. The player takes whole numbers, which cost at most 0.3 dB from 10 up.
+test("a speaker in a group plays a volume as loud as a lone Device does", () => {
+  expect(sdkGain(sendspinVolume(0))).toBe(0);
+  for (let volume = 10; volume <= 100; volume++)
+    expect(dB(sdkGain(sendspinVolume(volume)), volume / 100)).toBeLessThan(0.3);
+  for (let volume = 1; volume < 10; volume++)
+    expect(dB(sdkGain(sendspinVolume(volume)), volume / 100)).toBeLessThan(1);
 });
 
 test("the same state is reported once; ticks, seeks and a new connection say it again", () => {
@@ -632,6 +661,7 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   };
   renderer.attachStream(capture, stream);
   expect(last()).toMatchObject({ playbackId: "live", speed: 1, volume: 75 });
+  expect(mix.outputs?.main?.volume).toBe(0.75);
   expect(localMedia("live")).toBeNull();
   const empty = channel()?.source;
   tracks.push({ id: "v", kind: "video", label: "" });

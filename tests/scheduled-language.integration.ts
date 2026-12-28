@@ -235,7 +235,14 @@ for (const choice of cases)
       assert.equal(selected?.index, choice.expected === "it" ? 1 : 0);
     };
     assertLanguage();
-    if (!choice.muxed) {
+    if (choice.muxed) {
+      // Its tones are mono, at 1/8 of full scale: a group plays them at that level, as a browser alone does.
+      const samples = new Int16Array(new Uint8Array(Buffer.concat(chunks.slice(0, 8))).buffer);
+      for (const side of [0, 1]) {
+        const peak = Math.max(...samples.filter((_sample, index) => index % 2 === side));
+        assert.ok(Math.abs(peak - 32768 / 8) < 10, `side ${side} peaks at ${peak}`);
+      }
+    } else {
       assert.ok(requested.includes(`/${choice.expected}.aac`));
       assert.ok(!requested.includes(`/${choice.expected === "it" ? "en" : "it"}.aac`));
       assert.ok(!requested.includes("/picture.m3u8"));

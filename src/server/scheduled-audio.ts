@@ -20,12 +20,13 @@ import { ffmpegErrorLog, logPlaybackError, safePlaybackError } from "./playback-
 import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
-import { createScheduledCapture, type Ffmpeg } from "./scheduled-capture";
+import { createScheduledCapture, toStereo, type Ffmpeg } from "./scheduled-capture";
 import { createLiveLead } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { compressorFilter } from "../shared/compressor";
 import { liveTitle, type LiveSource } from "../shared/live-input";
+import { sendspinVolume } from "../shared/volume";
 
 // Synced sound (#644 Delivery). Every Device plays sound over Sendspin with the official JS player;
 // Core runs the server. One FFmpeg per Playback decodes the source once and encodes it once per
@@ -46,6 +47,10 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   since?: number;
 };
 export type Member = { deviceId: string; level: number };
+// A speaker's level plays as it does on a lone Device: the player's own curve gets the number for that gain.
+const volumeCommand = (level: number) => ({
+  player: { command: PlayerCommand.VOLUME, volume: sendspinVolume(level) },
+});
 // Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
 const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
@@ -757,7 +762,7 @@ export function createScheduledAudio(options: {
             (state.duration !== null || !!current.startPosition));
         // A live run keeps the source's timestamps and prints its first one with ashowinfo.
         const compressed = current.compressor?.enabled && !current.liveSourceId;
-        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", "aformat=channel_layouts=stereo", ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
+        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
         const shape = (wire: Wire) => [
           "-map",
           `[${wire}]`,
@@ -1267,9 +1272,7 @@ export function createScheduledAudio(options: {
           const session = sessions.get(member.deviceId),
             old = before.find((item) => item.deviceId === member.deviceId);
           if (session && old?.level !== member.level)
-            session.sendServerCommand({
-              player: { command: PlayerCommand.VOLUME, volume: member.level },
-            });
+            session.sendServerCommand(volumeCommand(member.level));
           if (session && !old) session.sendMetadata(metadata());
           begin(member.deviceId);
         }
@@ -1291,9 +1294,7 @@ export function createScheduledAudio(options: {
         if (screens.includes(clientId)) watch(clientId);
         const member = members.find((item) => item.deviceId === clientId);
         if (!member) return;
-        sessions
-          .get(clientId)
-          ?.sendServerCommand({ player: { command: PlayerCommand.VOLUME, volume: member.level } });
+        sessions.get(clientId)?.sendServerCommand(volumeCommand(member.level));
         sessions.get(clientId)?.sendMetadata(metadata());
         begin(clientId);
       },

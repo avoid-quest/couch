@@ -14,6 +14,7 @@ import {
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import { sendspinVolume } from "../src/shared/volume";
 import { routes, withState } from "./whole-state.fixture";
 
 // Keep origin discovery local; playback requests still go through the real HTTP server.
@@ -182,24 +183,24 @@ test(
     try {
       await f.device.command({ type: "sharing", sharing: { audio: true, video: false } });
       await f.device.command({ type: "output", deviceId: f.deviceId, level: 40 });
-      await until(() => f.levels[1]!.at(-1) === 40);
+      await until(() => f.levels[1]!.at(-1) === sendspinVolume(40));
       await f.admin.command({ type: "allSpeakers", level: 0 });
       await until(() => f.levels[1]!.at(-1) === 0);
       const outputs = routes(f.device.state.outputs);
       for (const audio of [false, true, false]) {
         await f.device.command({ type: "sharing", sharing: { audio, video: false } });
-        await until(() => f.levels[1]!.at(-1) === (audio ? 0 : 40));
+        await until(() => f.levels[1]!.at(-1) === sendspinVolume(audio ? 0 : 40));
         assert.deepEqual(routes(f.device.state.outputs), outputs);
         assert.equal(f.levels[0]!.at(-1), 0);
       }
       // A Device's own All remains its choice even when it subsequently revokes sharing.
       await f.device.command({ type: "sharing", sharing: { audio: true, video: false } });
       await f.device.command({ type: "allSpeakers", level: 25 });
-      await until(() => f.levels[1]!.at(-1) === 10);
+      await until(() => f.levels[1]!.at(-1) === sendspinVolume(10));
       await f.device.command({ type: "sharing", sharing: { audio: false, video: false } });
       await f.admin.command({ type: "allSpeakers", level: 0 });
       await until(() => f.levels[0]!.at(-1) === 0);
-      assert.equal(f.levels[1]!.at(-1), 10);
+      assert.equal(f.levels[1]!.at(-1), sendspinVolume(10));
     } finally {
       await f.close();
     }
