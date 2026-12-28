@@ -83,6 +83,13 @@ wrong clock still shows the right time.
   `getOutputTimestamp()` gives the frame being heard and when; Firefox and
   Safari give the frame being rendered, so their reported `baseLatency` and
   `outputLatency` stand in.
+  On a Linux computer Couch adds half the context's buffer to what Chromium tells.
+  PipeWire's Pulse server counts a whole step of sound as played when it takes it
+  (`do_process_done()` in its `pulse-server.c`), half a step too early on average, and
+  its step is that buffer, unless another app asks for a shorter one. With 1,024 frames
+  that's 11 ms, by which a group's Linux computer would be heard behind the others.
+  A PulseAudio server counts what it still holds when it's asked
+  (`protocol-native.c`), so there the sound should come half a buffer early; not measured.
   Firefox before 164 on Linux and Mac can freeze when asked
   ([bug 2087988](https://bugzilla.mozilla.org/show_bug.cgi?id=2087988)), so there
   Couch counts on the SDK's 40 ms, for relaxed sound too.

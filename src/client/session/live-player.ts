@@ -14,6 +14,11 @@ import { sendspinPower } from "../../shared/volume";
 // adding or dropping a sample in a chunk: a click each time. This page keeps the AudioContext, its output
 // readings, volume and what a Live listener declares, none of which waits on a chunk.
 
+// Chromium on a Linux computer asks its Pulse server how late sound is. PipeWire's counts a whole step of sound as played
+// when it takes it (its pulse-server.c, do_process_done()), so it tells half a step too little on average. That step is
+// the context's own buffer, unless another app asks for a shorter one.
+const linuxChromium = /X11; Linux.*Chrome\//;
+
 // The storage keys of the SDK's core (its identity, volume, Sync delay and pairing stores). The feed reads them
 // once; what it saves comes back here.
 const sdkKeys = [
@@ -112,6 +117,8 @@ export class LivePlayer {
   private offset: number | undefined;
   private ahead: number | undefined;
   private measured = false;
+  // What the output's reports leave out (s).
+  private untold = 0;
   private reader: ReturnType<typeof setInterval> | undefined;
   private interrupted = false;
   // What the feed reported since the last samples.
@@ -281,6 +288,7 @@ export class LivePlayer {
       latencyHint: this.isLive ? "interactive" : "playback",
     });
     this.context = context;
+    this.untold = linuxChromium.test(navigator.userAgent) ? context.baseLatency / 2 : 0;
     const release = (this.release = holdAudioSession("playback"));
     this.ready = this.attach(context).catch((error) => {
       // A worklet caches a failed module fetch. A tap needs a fresh context to fetch it again.
@@ -367,7 +375,7 @@ export class LivePlayer {
     while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
       this.readings.shift();
     const clock = context.currentTime - now / 1000;
-    this.readings.push({ at: now, clock, latency: reading.latency });
+    this.readings.push({ at: now, clock, latency: reading.latency + this.untold });
     const before = this.ahead === undefined ? undefined : this.latency,
       readMs = now - this.readings[0]!.at,
       full = readMs >= startMs;
