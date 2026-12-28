@@ -285,9 +285,13 @@ wrong clock still shows the right time.
   `interactive` one. In Chrome and Couch's app that is 1,024 frames against 512 on
   Linux and 128 in the Mac app: with 512, a group loses sound beside heavy work. A group
   is sent ahead, so the delay costs it nothing. Firefox and Safari don't use the hint.
-- On macOS, desktop listeners request Chromium's `audio-buffer-size=128`. Linux
-  keeps the default until measured there; Windows keeps its device period because
-  WASAPI can glitch with mismatched sizes.
+- On macOS, the Couch app plays Live and FX in 128-frame buffers (Chromium's
+  `audio-buffer-size=128`). A media element on its own keeps
+  Chromium's 1,024 frames, and one that plays a live track 10 ms. With the
+  `AudioOutputControllerRequestBeforeRead` feature, every sound plays in the
+  callback that asked for it, not one of its buffers later. Linux
+  keeps Chromium's size: at 256 frames Live and songs had gaps. Windows keeps its
+  device period because WASAPI can glitch with mismatched sizes.
 - Mac native inputs with more than two channels offer **Input channels**: an
   adjacent stereo pair or one channel as mono, selected with PortAudio's
   `PaMacCore_SetupChannelMap`. An unavailable selection fails; it never
