@@ -50,7 +50,7 @@ the password check and one sender at a time.
   (ALAC): payload type 97, each RTP timestamp that time on the computer's wall
   clock in 1/44100 s modulo 2^32. Core hands the sound on as it arrives, stamped
   with that time on its own clock, and the speakers play it then, like a Live
-  room with no delay (`live-lead.ts`): one whose need doesn't fit plays a step
+  room with no delay (`live-lead.ts`): one whose need doesn't fit plays a little
   later. Mirroring's sound (AAC-ELD, payload type 96) has a budget of about
   0.17 s, too short for the speakers, so it keeps Couch's own timing: a quarter
   second after it arrives, plus the relaxed send-ahead. So does a sender's time

@@ -21,7 +21,7 @@ import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
 import { createScheduledCapture, opusBitrate, toStereo, type Ffmpeg } from "./scheduled-capture";
-import { createLiveLead } from "./live-lead";
+import { createLiveLead, measureMs } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { compressorFilter } from "../shared/compressor";
@@ -1165,8 +1165,7 @@ export function createScheduledAudio(options: {
             undeclared = session.getPlayerTiming().minBufferMs === 0;
           if (undeclared && available) {
             measuring.add(session);
-            const ms = current.live.measureMs(wire);
-            later.set(session, ms === undefined ? 0 : (ms + playerLead(session, 0)) * 1000);
+            later.set(session, (measureMs + playerLead(session, 0)) * 1000);
             continue;
           }
           const ms = current.live.leadMs(
@@ -1175,12 +1174,11 @@ export function createScheduledAudio(options: {
             undeclared || !available ? undefined : playerLead(session, 0),
             session.getClientName() ?? clientId,
           );
-          later.set(session, ms * 1000);
+          later.set(session, Math.round(ms * 1000));
         }
-        // Until the wire's input side is measured a Live listener has no place, so it gets no chunk, not even
+        // Until the wire's input side is measured a Live listener has no place, so it gets no chunk to play, not even
         // one whose capture time a clock measured a little ahead puts in the future.
-        const unplaced =
-          !!current.live && !current.senderTimed && current.live.measureMs(wire) === undefined;
+        const unplaced = !!current.live && !current.senderTimed && !current.live.isMeasured(wire);
         if (current.playsUs) {
           // The longest need in the group: relaxed speakers play by it from the encoder's next sound on, and a Live
           // listener that has no place yet hardly later.
@@ -1236,7 +1234,7 @@ export function createScheduledAudio(options: {
             now + playerLead(session, 0) * 1000 + startUs + (now - cursor.since) * fillRate;
           // What follows the last chunk it got, in order: measured capture times can step back a little.
           // One that has played already left the list, and everything in it follows.
-          for (const chunk of unplaced
+          for (const chunk of unplaced && !measuring.has(session)
             ? []
             : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
             if (chunk.at > until) break;

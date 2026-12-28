@@ -15,26 +15,24 @@ import { storage } from "./device-id";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import {
-  declareLiveBuffer,
+  followArrivals,
+  followLoss,
   limitMs,
-  measuredLateMs,
-  median,
-  nextLateSteps,
+  measureEveryMs,
+  noLoss,
   recurringLateMs,
-  noLateSteps,
-  sdkLateSteps,
-  withLateSteps,
 } from "./live-buffer";
-import { liveReadings, liveStepMs } from "../../shared/live-need";
+import { calmMs, median, steadyMs, windowSeconds } from "../../shared/live-need";
 import type { LivePlayer } from "./live-player";
 import {
   countingLiveLoss,
   countLiveLoss,
   declaredLive,
   liveMeasuring,
+  liveOutputMs,
   measureLiveArrivals,
   reportsOutputLatency,
-  sampleLiveArrival,
+  sampleLiveArrivals,
   sampleLiveLoss,
   liveJumpMs,
 } from "./live-loss";
@@ -301,73 +299,79 @@ const sendspinName = (name: string) =>
   new TextDecoder().decode(new TextEncoder().encode(name).subarray(0, 64), { stream: true });
 let liveSettings: LiveAudioSettings | undefined;
 let bufferScope: string | undefined;
-let needMs: number | undefined;
 let declaredBufferMs: number | undefined;
 let latencyReadings: number[] = [];
 let lastLatency: number | undefined;
-// Before its first sound: how late the latest chunk of each second it measured arrived, and what its
-// need adds for that once declared (live-buffer.ts measuredLateMs).
+// How late the latest packet of each second arrived, and of each tenth before Live's first sound.
 let arrivals: number[] = [];
+// What a Live listener's need is made of (live-buffer.ts), and whether each of its last seconds lost chunks.
+let outputMs: number | undefined;
 let networkMs: number | undefined;
-let lateSteps = noLateSteps;
+let loss = noLoss;
+let lossy: boolean[] = [];
 let bufferTimer: ReturnType<typeof setInterval> | undefined;
 // The player whose sound this tab unlocked. Until then its context is suspended and reports only
 // its base latency, too little a need, so readings come from a running context. Its first
 // declaration places it, so that one has to be right.
 let sounding: Player | undefined;
-// sample: add this second's readings. atOnce: what it reads now counts by itself, as LivePlayer corrected its latency
-// or the SDK's player just dropped a late chunk.
-const updateBuffer = (created: Player, sample = false, atOnce = false) => {
+const lossySeconds = 5;
+// Once a second, and more often while a Live listener measures before its first sound.
+const updateBuffer = (created: Player) => {
   if (connected !== created || !liveSettings) return;
   const worklet = isOwn(created);
   const playing =
-    (sample || atOnce) &&
     hearing &&
     sounding === created &&
     created.isConnected &&
     created.isPlaying &&
     created.timeSyncInfo.synced;
-  const output = worklet ? created.outputMs() : created.syncInfo.outputLatencyMs;
-  const latency = playing ? output : undefined;
-  // The first declaration waits for a reading the context has settled on: one that includes its
-  // output latency, or the same reading twice (a browser that reports none). LivePlayer reads its own.
-  const measured = worklet || reportsOutputLatency();
-  const settled = needMs !== undefined || measured || latency === lastLatency;
-  lastLatency = latency;
-  if (settled && latency !== undefined && latency >= 0)
-    latencyReadings = [...latencyReadings, latency].slice(-liveReadings);
-  const measuring = worklet ? created.measuring : liveMeasuring();
-  if (sample) {
-    const arrival = worklet ? created.sampleArrival() : sampleLiveArrival();
-    if (playing && measuring && arrival !== undefined) arrivals = [...arrivals, arrival];
-    // A suspended context handles nothing: what it received isn't late, and it plays nothing. Nor
-    // does a player that measures.
-    const counted = playing && !measuring;
-    const second = worklet ? created.sampleLoss(counted) : sampleLiveLoss(created, counted);
-    if (second) lateSteps = nextLateSteps(lateSteps, second);
-    // Losing chunks in most of the last few seconds is what makes it step later: until then it is
-    // behind. A step that lands starts its seconds again.
-    const lossy = lateSteps.seconds.slice(-liveReadings).filter((counted) => counted.lost > 0);
-    reportBehind({ sound: lossy.length > liveReadings / 2 });
+  // A suspended context handles nothing: what it received isn't late, and it plays nothing. Nor does a player that
+  // measures, or waits for Core to place it.
+  const counted = playing && !(worklet ? created.measuring : liveMeasuring());
+  const arrived = worklet ? created.sampleArrivals() : sampleLiveArrivals();
+  const lost = worklet ? created.sampleLoss(counted) : sampleLiveLoss(created, counted);
+  if (declaredBufferMs === undefined) {
+    if (!arrived) arrivals = [];
+    else if (playing) arrivals = [...arrivals, ...arrived];
+  } else if (lost !== undefined) {
+    if (arrived?.length) arrivals = [...arrivals, Math.max(...arrived)].slice(-windowSeconds);
+    loss = followLoss(loss, lost > 0);
+    lossy = [...lossy, lost > 0].slice(-lossySeconds);
   }
-  // The first declaration waits for the measurement too.
-  const network = networkMs ?? measuredLateMs(arrivals);
-  if (network === undefined) return;
-  needMs = declareLiveBuffer(
-    needMs,
-    latencyReadings,
-    network + (worklet ? 0 : liveJumpMs()),
-    atOnce,
-  );
-  if (needMs !== undefined) networkMs = network;
-  const next = needMs === undefined ? undefined : withLateSteps(needMs, lateSteps.lateMs);
-  if (next === undefined || next === declaredBufferMs) return;
+  // Losing chunks in most of the last few seconds: it's behind.
+  reportBehind({ sound: lossy.filter(Boolean).length > lossySeconds / 2 });
+  if (outputMs === undefined && playing) {
+    // The first declaration waits for a reading the context has settled on: one that includes its
+    // output latency, or the same reading twice (a browser that reports none). LivePlayer reads its own.
+    const latency = worklet ? created.outputMs() : liveOutputMs(created);
+    if (worklet || reportsOutputLatency() || latency === lastLatency) outputMs = latency;
+    lastLatency = latency;
+  }
+  if (outputMs === undefined) return;
+  networkMs = followArrivals(networkMs, arrivals);
+  declareNeed(created);
+};
+// As soon as any part of it has moved: the output's by more than every listener has to spare.
+const declareNeed = (created: Player) => {
+  if (connected !== created || outputMs === undefined || networkMs === undefined) return;
+  const worklet = isOwn(created),
+    readMs = worklet ? created.outputMs() : liveOutputMs(created);
+  if (readMs !== undefined && Math.abs(readMs - outputMs) > calmMs) outputMs = readMs;
+  const needMs = outputMs + networkMs + loss.addedMs + (worklet ? 0 : liveJumpMs()),
+    next = Math.min(limitMs, Math.ceil(needMs));
+  if (next === declaredBufferMs) return;
   if (declaredBufferMs === undefined) {
     if (worklet) created.declared();
     else declaredLive();
+    arrivals = [];
+    sampleEvery(created, 1000);
   }
   declaredBufferMs = next;
   created.setMinBufferMs(next);
+};
+const sampleEvery = (created: Player, everyMs: number) => {
+  clearInterval(bufferTimer);
+  bufferTimer = setInterval(() => updateBuffer(created), everyMs);
 };
 // What a room in a group needs from a packet to its sound: its output, and how late packets reach it, decoded, in
 // its last minute. Core starts the group, and a room that joins it, that far ahead. The next player starts with it, or
@@ -375,7 +379,6 @@ const updateBuffer = (created: Player, sample = false, atOnce = false) => {
 // never measured leaves Sendspin's own 250 ms.
 const needKey = "couch.sound-need";
 const mostAtFirstMs = 1000;
-const roomSeconds = 60;
 let roomNeedMs: number | undefined;
 const declareRoomNeed = (room: Player) => {
   if (sounding !== room) return;
@@ -383,12 +386,12 @@ const declareRoomNeed = (room: Player) => {
     arrival = own ? room.sampleArrival() : sampleRoomArrival(),
     outputMs = own ? room.outputMs() : roomOutputMs(room);
   if (arrival === undefined || outputMs === undefined) return;
-  arrivals = [...arrivals, arrival].slice(-roomSeconds);
-  latencyReadings = [...latencyReadings, outputMs].slice(-roomSeconds);
+  arrivals = [...arrivals, arrival].slice(-windowSeconds);
+  latencyReadings = [...latencyReadings, outputMs].slice(-windowSeconds);
   const lateMs = recurringLateMs(arrivals);
   if (lateMs === undefined) return;
   const next = Math.min(limitMs, Math.ceil(median(latencyReadings)! + lateMs));
-  if (Math.abs(next - (roomNeedMs ?? Infinity)) <= liveStepMs) return;
+  if (Math.abs(next - (roomNeedMs ?? Infinity)) <= steadyMs) return;
   roomNeedMs = next;
   storage.setItem(needKey, String(next));
   if (own) return room.setNeedMs(next);
@@ -409,12 +412,11 @@ export function listen(
   const sdkLive = Boolean(live) && sdkPlays();
   if (scope !== bufferScope) {
     bufferScope = scope;
-    latencyReadings = [];
     lastLatency = undefined;
     arrivals = [];
-    networkMs = undefined;
-    lateSteps = sdkLive ? sdkLateSteps : noLateSteps;
-    needMs = declaredBufferMs = undefined;
+    loss = noLoss;
+    lossy = [];
+    outputMs = networkMs = declaredBufferMs = undefined;
   }
   liveSettings = live;
   countingLiveLoss(sdkLive && (on || watch));
@@ -460,7 +462,7 @@ export function listen(
         countLiveLoss(
           sendspin,
           () => (connected && !isOwn(connected) ? connected : null),
-          (losing) => connected && updateBuffer(connected, false, losing),
+          () => connected && declareNeed(connected),
         );
         measureLiveArrivals(declaredBufferMs === undefined);
       }
@@ -495,10 +497,9 @@ export function listen(
           stopped(reason);
           dispose(created);
         };
-        // A group's need is read once a second (declareRoomNeed).
-        if (live) created.onCorrected = () => updateBuffer(created, false, true);
+        if (live) created.onOutput = () => declareNeed(created);
       }
-      if (live) bufferTimer = setInterval(() => updateBuffer(created, true), 1000);
+      if (live) sampleEvery(created, declaredBufferMs === undefined ? measureEveryMs : 1000);
       else bufferTimer = setInterval(() => declareRoomNeed(created), 1000);
       void created.connect().catch(() => {});
       return created;
@@ -520,11 +521,6 @@ export function listen(
       if (configuration === next) listen(on, watch, credentials, name, live);
     });
   }
-  void current
-    .then((created) => {
-      if (player === current) updateBuffer(created);
-    })
-    .catch(() => {});
   if (!hear) return;
   void current
     .then((created) => {

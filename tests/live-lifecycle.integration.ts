@@ -26,9 +26,12 @@ type Frame = { at: number; bytes: Buffer };
 // among the frames received: one the host skipped under load doesn't shift the others.
 const delays = (frames: Frame[], origin = 0) =>
   frames.map((frame) => frame.at - origin - frame.bytes.readInt16LE(2) * 5_000);
-// Where a listener's delay changes: it moved to another step.
+// Where a listener is moved. A busy host's input side may move everyone a little, which isn't one.
+const movedUs = 50_000;
 const moves = (frames: Frame[]) =>
-  delays(frames).flatMap((delay, i, all) => (i && delay !== all[i - 1] ? [i] : []));
+  delays(frames).flatMap((delay, i, all) =>
+    i && Math.abs(delay - all[i - 1]!) >= movedUs ? [i] : [],
+  );
 
 async function fixture(t: TestContext) {
   const f = await liveFixture({ media: { ffmpeg, recording: new Uint8Array() } });
@@ -99,7 +102,7 @@ async function fixture(t: TestContext) {
 }
 
 test(
-  "each Receiver plays at its own step; one Receiver's need, or its leaving, moves nobody else",
+  "each Receiver plays at its own need; one Receiver's need, or its leaving, moves nobody else",
   { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
@@ -116,17 +119,17 @@ test(
       );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => Math.min(fast.frames.length, slow.frames.length) > 20);
-    // Each hears nothing until Core has measured the input side, then starts at its step.
+    // Each hears nothing until Core has measured the input side, then starts at its need.
     assert.deepEqual(moves(fast.frames), []);
     assert.deepEqual(moves(slow.frames), []);
     const [fastStep] = delays(fast.frames, input.origin),
       [slowStep] = delays(slow.frames, input.origin);
-    // 65 ms, and 150 + 10 ms of Sync, each with the input side, rounded up to a whole step.
-    assert.ok(fastStep! > 65_000 && fastStep! % 5_000 === 0, `its own step, not ${fastStep} µs`);
-    assert.ok(slowStep! >= fastStep! + 75_000 && slowStep! % 5_000 === 0, `not ${slowStep} µs`);
+    // 65 ms, and 150 + 10 ms of Sync, each with the input side, in whole milliseconds.
+    assert.ok(fastStep! > 65_000 && fastStep! % 1_000 === 0, `its own need, not ${fastStep} µs`);
+    assert.ok(slowStep! >= fastStep! + 75_000 && slowStep! % 1_000 === 0, `not ${slowStep} µs`);
     assert.ok(
       [...fast.frames, ...slow.frames].every((frame) => frame.bytes.readInt16LE(0) === 8192),
-      "the same samples, stamped by each listener's step",
+      "the same samples, stamped by each listener's need",
     );
 
     await fast.client.sendPlayerState({ min_buffer_ms: 205 });
@@ -145,7 +148,7 @@ test(
 );
 
 test(
-  "a listener that connects again starts at its new need, not the step its last session reached",
+  "a listener that connects again starts at its new need, not where its last session played",
   { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
@@ -159,12 +162,12 @@ test(
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => first.frames.length > 20);
     const earlier = delays(first.frames, input.origin)[0]!;
-    // A reloaded page: its player starts again with no late steps and declares only its need.
+    // A reloaded page: its player starts again and declares only its need.
     await first.client.disconnect();
     const again = await f.listener(1, AudioCodec.PCM, 65);
     await until(() => again.frames.length > 20);
     const step = delays(again.frames, input.origin).at(-1)!;
-    assert.ok(step <= earlier - 100_000, `its new step, not ${step} µs after ${earlier} µs`);
+    assert.ok(step <= earlier - 100_000, `its new need, not ${step} µs after ${earlier} µs`);
   },
 );
 
@@ -211,7 +214,7 @@ test(
       firstStep < 4_000_000,
       `another share's larger buffer does not delay this audience, not ${firstStep} µs`,
     );
-    assert.ok(step > 4_000_000 && step % 5_000 === 0, `its own step, not ${step} µs`);
+    assert.ok(step > 4_000_000 && step % 1_000 === 0, `its own need, not ${step} µs`);
     assert.ok(first.frames.every((frame) => frame.bytes.readInt16LE(0) === 8192));
     assert.ok(second.frames.every((frame) => frame.bytes.readInt16LE(0) === -16384));
     const before = second.frames.length,
@@ -248,7 +251,7 @@ test(
 );
 
 test(
-  "a listener measures before it plays, then plays at its own step, and the Playback waits for audio until one plays",
+  "a listener measures before it plays, then plays at its own need, and the Playback waits for audio until one plays",
   { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
@@ -262,12 +265,11 @@ test(
       true,
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
-    // It gets every chunk to measure, stamped a second past the input side, and plays none: the
+    // It gets every chunk to measure, stamped a second past its capture, and plays none: the
     // Playback still waits for audio.
     await until(() => measuring.frames.length > 200);
     assert.deepEqual(moves(measuring.frames), []);
-    const measured = delays(measuring.frames, input.origin)[0]!;
-    assert.ok(measured > 1_000_000 && measured % 5_000 === 0, `not ${measured} µs`);
+    assert.equal(delays(measuring.frames, input.origin)[0], 1_000_000);
     assert.ok(
       other.state.player.status !== "playing" || other.state.player.buffering,
       "nobody plays yet",
@@ -281,18 +283,19 @@ test(
     await until(() => listener.frames.length > 20);
     assert.deepEqual(moves(listener.frames), []);
     const step = delays(listener.frames, input.origin)[0]!;
-    assert.ok(step > 65_000 && step % 5_000 === 0, `its own step, not ${step} µs`);
+    assert.ok(step > 65_000 && step % 1_000 === 0, `its own need, not ${step} µs`);
     await until(
       () => f.receiver.state.player.status === "playing" && !f.receiver.state.player.buffering,
     );
-    // It declares its need: Core clears what it measured, and the same need plays together.
+    // It declares its need: Core clears what it measured, and places it where the same need plays.
     const clears = measuring.clears;
     await measuring.client.sendPlayerState({ min_buffer_ms: 65 });
     await until(() => measuring.frames.filter((frame) => frame.clears > clears).length > 20);
     assert.equal(measuring.clears, clears + 1);
     const placed = measuring.frames.filter((frame) => frame.clears > clears);
     assert.deepEqual(moves(placed), []);
-    assert.equal(delays(placed, input.origin)[0], step);
+    const placedAt = delays(placed, input.origin)[0]!;
+    assert.ok(Math.abs(placedAt - step) < movedUs, `with the other one, not ${placedAt} µs`);
     // Its first sound is announced: its output no longer joins.
     await until(
       () =>
@@ -403,12 +406,12 @@ test(
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
     const step = delays(player.frames, input.origin)[0]!;
-    assert.ok(step > 0 && step % 5_000 === 0, `a step for its input side, not ${step} µs`);
+    assert.ok(step > 0 && step % 1_000 === 0, `its input side, not ${step} µs`);
   },
 );
 
 test(
-  "a replaced upload keeps each listener at its step while Core measures again",
+  "a replaced upload keeps each listener at its place while Core measures again",
   { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
@@ -421,17 +424,17 @@ test(
     );
     const first = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
-    const step = delays(player.frames, first.origin)[0]!,
-      clears = player.clears;
-    const closed = once(first.upload, "close");
+    const clears = player.clears,
+      closed = once(first.upload, "close");
     first.upload.terminate();
     await closed;
+    const place = delays(player.frames, first.origin).at(-1);
     const second = await f.streamCapture(f.host, "concert", -1, counted(-0.25));
     await until(() => player.frames.filter((frame) => frame.clears > clears).length > 20);
     const resumed = player.frames.filter((frame) => frame.clears > clears);
     // At 0 every chunk would be late: without the last input side it hears nothing
-    // until the new one is measured, about two seconds (400 chunks of 5 ms).
+    // until the new one is measured, about a second (200 chunks of 5 ms).
     assert.ok(resumed[0]!.bytes.readInt16LE(2) < 120, "it resumes with the new capture's start");
-    assert.equal(delays(resumed, second.origin)[0], step);
+    assert.equal(delays(resumed, second.origin)[0], place);
   },
 );

@@ -294,9 +294,11 @@ test(
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
     // The samples count themselves: the left channel their low 15 bits, the right the rest.
-    // senderTimed: AirPlay's kind, whose sender stamps the sound a second before it's due.
-    const listen = async (block: number, senderTimed = false) => {
-      const id = `buffer-${block}${senderTimed ? "-timed" : ""}`,
+    // timed: AirPlay's kind, whose sender stamps the sound a second before it's due. measuring: a listener that hasn't
+    // declared a need yet.
+    const listen = async (block: number, kind?: "timed" | "measuring") => {
+      const senderTimed = kind === "timed",
+        id = `buffer-${block}-${kind}`,
         samples: number[] = [],
         chunks: { at: number; frames: number }[] = [],
         late = new Set<number>();
@@ -320,7 +322,7 @@ test(
           samples.push(data.readInt16LE(i) + data.readInt16LE(i + 2) * 32768);
       });
       await client.connect(url);
-      await client.sendPlayerState({ min_buffer_ms: 2000 });
+      await client.sendPlayerState({ min_buffer_ms: kind === "measuring" ? 0 : 2000 });
       audio.registerSource(id, { ...liveCapture, id, senderTimed });
       const group = audio.group(id, () => {});
       group.members([{ deviceId: id, level: 100 }]);
@@ -373,13 +375,14 @@ test(
         chunks.map(({ at }) => at),
         `${block} frames: the SDK's player plays the chunks in the order Core sent them`,
       );
-      // The first two seconds measure the input side (live-lead.ts). Only sender-timed sound has its place before.
+      // The first second measures the input side (live-lead.ts). Only sender-timed sound has its place before, and a
+      // listener that measures plays none of it.
       const firstMs = (firstAt! - writtenAt!) / 1000;
-      if (senderTimed) assert.ok(firstMs < 1900, `sender-timed sound came after ${firstMs} ms`);
-      else assert.ok(firstMs > 1900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
+      if (kind) assert.ok(firstMs < 900, `${kind}: the first sound came after ${firstMs} ms`);
+      else assert.ok(firstMs > 900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
     };
     await Promise.all([128, 256, 512, 1024].map((block) => listen(block)));
-    await listen(256, true);
+    await Promise.all([listen(256, "timed"), listen(256, "measuring")]);
   },
 );
 
@@ -461,8 +464,8 @@ test(
     block = 4096;
     sequence = 0;
     from = origin = serverNowUs();
-    // Core takes two seconds to measure the input again. This is sound from before that.
-    to = from + 1_500_000;
+    // Core takes a second to measure the input again. This is sound from before that.
+    to = from + 900_000;
     heard.pcm = heard.opus = 0;
     await until(() => heard.pcm > 0 && heard.opus > 0, 10_000);
   },
@@ -481,6 +484,18 @@ test(
       { mode: 0o755 },
     );
     let path = ffmpeg;
+    // How far each one's listeners were moved later as its sound came later, by Core's log (ms).
+    const moved: Record<string, number> = {},
+      last: Record<string, number> = {},
+      print = console.log;
+    t.mock.method(console, "log", (line: string) => {
+      const [, id, ms] = / (\S+) live input side opus: (-?\d+) ms/.exec(line) ?? [];
+      if (id) {
+        moved[id] = (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
+        last[id] = Number(ms);
+      }
+      print(line);
+    });
     const encoders: ChildProcess[] = [];
     const audio = createScheduledAudio({
       name: "Behind",
@@ -580,19 +595,21 @@ test(
     }));
     await until(() => back.every(({ packets, before }) => packets.length > before + 20), 10_000);
     // Stamps say when sound is due. It may only be missing if what follows it came later than that, as on a very busy
-    // computer. The relaxed group's is due four seconds later since the hold.
-    for (const [name, packets, us, laterUs] of [
-      ["Live", late, 5000, 0],
-      ["Live without a place yet", early, 5000, 0],
-      ["sender-timed", timed, 60_000, 0],
-      ["relaxed", relaxed, 60_000, 4e6],
+    // computer. The relaxed group's is due four seconds later since the hold, and Live's as much later as Core moved it.
+    for (const [name, packets, us, laterUs, id] of [
+      ["Live", late, 5000, 0, "late"],
+      ["Live without a place yet", early, 5000, 0, "early"],
+      ["sender-timed", timed, 60_000, 0, "timed"],
+      ["relaxed", relaxed, 60_000, 4e6, "relaxed"],
     ] as const)
       assert.deepEqual(
         packets.slice(1).flatMap(({ at, came }, i) => {
           const due = packets[i]!.at + us,
-            moved = at - due < laterUs ? 0 : laterUs,
-            missing = at - due - moved;
-          return missing > 2000 && came < due + moved ? [Math.round(missing / 1000)] : [];
+            waitedUs = at - due < laterUs ? 0 : laterUs,
+            missing = at - due - waitedUs;
+          return missing > 2000 + (moved[id] ?? 0) * 1000 && came < due + waitedUs
+            ? [Math.round(missing / 1000)]
+            : [];
         }),
         [],
         `${name}: ms missing that could still be heard`,

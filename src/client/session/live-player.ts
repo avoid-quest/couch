@@ -1,10 +1,10 @@
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
-import { median, type LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
 import { createLiveRing } from "./live-ring";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
+import { median } from "../../shared/live-need";
 import { sendspinPower } from "../../shared/volume";
 
 // Couch's player for all synced sound, Live and a group's, except where the SDK's plays (sendspin.ts
@@ -48,8 +48,8 @@ const readingMs = 17;
 const windowMs = 1000;
 // An output's latency stays the same number: on a tape, six fresh outputs each kept their place to 0.2 ms, while
 // Chrome's report of it wandered by up to 25 ms in its first ten seconds and by a few ms after. So it's read over
-// half a second to start with, and then only corrected, to the median of thirty seconds that leave out the first
-// ten, once that is 3 ms away: 1 ms from where the reports settled on average, in twelve runs of a minute.
+// half a second to start with, and in a group then only corrected, to the median of thirty seconds that leave out the
+// first ten, once that is 3 ms away: 1 ms from where the reports settled on average, in twelve runs of a minute.
 const startMs = 500;
 const settlingSeconds = 10;
 const reportSeconds = 30;
@@ -90,8 +90,8 @@ function reported(context: AudioContext): Latency {
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
-  // Told when it corrected the latency it keeps: what it needs may have grown.
-  onCorrected: (() => void) | undefined;
+  // Told as it reads its output.
+  onOutput: (() => void) | undefined;
   private isLive: boolean;
   private worker: Worker;
   private storage: SendspinCoreConfig["storage"];
@@ -124,8 +124,9 @@ export class LivePlayer {
   private interrupted = false;
   // What the feed reported since the last samples.
   private second = noStats();
-  private sendAheads: number[] = [];
+  // How late the latest chunk since the last sample arrived in a group, and for Live that of each of its reports.
   private arrival: number | undefined;
+  private arrivals: number[] = [];
   // Whether it measures or waits to be placed (live-feed.ts): what the feed last said, from the start
   // a player created with no need measures.
   private measure: boolean;
@@ -218,38 +219,33 @@ export class LivePlayer {
   declared() {
     this.send({ type: "declared" });
   }
-  // Once a second while it measures: how late the latest chunk since the last sample arrived.
+  // Once a second, in a group: how late the latest chunk since the last sample arrived.
   sampleArrival() {
     const arrival = this.arrival;
     this.arrival = undefined;
     return arrival;
   }
+  // For Live: how late the latest chunk of each tenth of a second since the last sample arrived, as a hidden tab may
+  // sample only once a second. Undefined when its context didn't run throughout: a page that stood still reads them
+  // late.
+  sampleArrivals() {
+    const late = this.arrivals.splice(0);
+    return this.interrupted || this.context?.state !== "running" ? undefined : late;
+  }
 
-  // Once a second: the chunks received since the last sample, those lost, how far ahead of their
-  // stamps Core sent them, and how late the latest lost chunk reached the worklet. Only a lost chunk
-  // has negative slack; one lost because the sound before it ran out early has none, so no lateness.
-  // Undefined when the second can't be counted: the listener wasn't playing on a context that ran
-  // throughout it.
-  sampleLoss(counted: boolean): LossSecond | undefined {
+  // Once a second: the chunks lost since the last sample. Undefined when the second can't be counted: the listener
+  // wasn't playing on a context that ran throughout it.
+  sampleLoss(counted: boolean) {
     const sounding =
       counted &&
       !this.interrupted &&
       this.timeSyncInfo.synced &&
       this.context?.state === "running" &&
       !!this.node;
-    const { chunks, lost, slack } = this.second;
-    const sendAheadMs = median(this.sendAheads);
+    const { lost } = this.second;
     this.second = noStats();
-    this.sendAheads = [];
     this.interrupted = false;
-    if (!sounding) return undefined;
-    const rate = this.context!.sampleRate;
-    return {
-      chunks,
-      lost,
-      sendAheadMs,
-      lateMs: slack < 0 ? (-slack / rate) * 1000 : undefined,
-    };
+    return sounding ? lost : undefined;
   }
 
   private send(message: FeedMessage, transfer: Transferable[] = []) {
@@ -269,9 +265,11 @@ export class LivePlayer {
       volumeChanged = status.volume !== this.feed?.volume || status.muted !== this.feed?.muted;
     this.feed = status;
     this.measure = status.measuring;
-    if (status.arrival !== undefined)
-      this.arrival = Math.max(this.arrival ?? -Infinity, status.arrival);
-    this.sendAheads.push(...status.sendAheads);
+    if (status.arrivals.length) {
+      const latest = Math.max(...status.arrivals);
+      if (this.isLive) this.arrivals.push(latest);
+      else this.arrival = Math.max(this.arrival ?? -Infinity, latest);
+    }
     addStats(this.second, status.stats);
     if (volumeChanged) this.updateVolume();
     // A silent page in a hidden tab gets its own timers once a second, but its Worker's messages ten times.
@@ -356,9 +354,14 @@ export class LivePlayer {
   }
 
   // An output begins: what plays next is placed by its own latency, not glided there from the last one's.
+  // Live keeps the first it read, on any output: its need has the same number in it, so when it's heard doesn't depend
+  // on it, and another would only move its sound before Core has moved its place.
   private begin() {
-    this.reports = [];
-    this.latency = this.offset = this.ahead = undefined;
+    if (!this.isLive) {
+      this.reports = [];
+      this.latency = undefined;
+    }
+    this.offset = this.ahead = undefined;
     this.sendClock();
     this.send({ type: "reset" });
   }
@@ -371,28 +374,30 @@ export class LivePlayer {
     // What it read before the context reported its output's latency doesn't count.
     if (reading.measured && !this.measured) {
       this.readings = [];
-      this.reports = [];
+      if (!this.isLive) this.reports = [];
     }
     this.measured = reading.measured;
     while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
       this.readings.shift();
     const clock = context.currentTime - now / 1000;
     this.readings.push({ at: now, clock, latency: reading.latency + this.untold });
-    const before = this.ahead === undefined ? undefined : this.latency,
-      readMs = now - this.readings[0]!.at,
+    const readMs = now - this.readings[0]!.at,
       full = readMs >= startMs;
-    if (full && (!this.reports.length || this.reported !== Math.floor(now / windowMs)))
+    if (readMs < firstMs) return;
+    if (!this.reports.length && !full) this.latency = this.told();
+    else if (!this.reports.length || (!this.isLive && this.reported !== Math.floor(now / windowMs)))
       this.report(now);
-    else if (this.ahead === undefined && readMs >= firstMs) this.latency = this.told();
     if (this.latency === undefined) return;
     const clocks = this.readings.map(({ clock }) => clock);
     const offset = median(clocks)! - this.latency;
-    if (full) this.ahead = Math.max(...clocks) - offset;
+    if (full) {
+      this.ahead = Math.max(...clocks) - offset;
+      this.onOutput?.();
+    }
     if (offset !== this.offset) {
       this.offset = offset;
       this.sendClock();
     }
-    if (full && this.latency !== before) this.onCorrected?.();
   }
 
   private told() {
