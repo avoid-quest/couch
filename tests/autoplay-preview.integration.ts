@@ -412,3 +412,48 @@ test("Pause and Play pressed while the next item is resolved hold for it", async
     store.close();
   }
 });
+
+test("what is told to come next, in an item's last seconds, is what plays after it", async () => {
+  const store = openStore(":memory:");
+  const told: string[] = [];
+  const session = createSession(
+    { ...store, ...store.playback("next") },
+    () => {},
+    () => {},
+    {
+      resolveSource: ({ source }) => ({ source, metadata: { endless: source.includes("live") } }),
+      resolveContinuation: ({ id }) =>
+        id === "one" ? { title: "Album", entries: [entry("pick"), entry("last")] } : null,
+      comesNext: ({ id }) => told.push(id),
+    },
+  );
+  const plays = (position: number, duration: number | null = 100) => {
+    session.observe({ ...session.state.player, status: "playing", position, duration });
+    return told.splice(0).join();
+  };
+  const ends = () =>
+    session.observe({ ...session.state.player, status: "ended", position: 100, duration: 100 });
+  try {
+    session.command({ type: "enqueue", entry: entry("one"), playNow: true });
+    await flush();
+    session.command({ type: "enqueue", entry: entry("queued") });
+    assert.equal(plays(79), "");
+    assert.equal(plays(500, null), "", "how long it lasts isn't known");
+    assert.equal(plays(81), "queued");
+    ends();
+    assert.equal(session.state.currentEntryId, "queued");
+    assert.equal(plays(81), "pick");
+    ends();
+    assert.equal(session.state.currentEntryId, "pick");
+    assert.equal(plays(81), "last");
+    ends();
+    assert.equal(plays(81), "", "nothing follows");
+    session.command({ type: "enqueue", entry: entry("live"), playNow: true });
+    await flush();
+    session.command({ type: "enqueue", entry: entry("after") });
+    assert.equal(plays(81), "", "a broadcast has no last seconds");
+  } finally {
+    session.close();
+    store.close();
+  }
+});

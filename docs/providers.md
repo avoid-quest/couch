@@ -54,7 +54,9 @@ radio sources keep LAN access.
   positions in Kit's catalogue and stay out of Couch's playback queue.
 - `couch.log` records `media resolve`, `media resolved` and `media response`
   lines per attempt, with hosts and fingerprints but no signed URLs, cookies or
-  IPs. To report a failure, send those lines for one failure and one Try again.
+  IPs. What Couch resolves in an item's last seconds, to follow it sooner, has
+  `ahead` for its ID. To report a failure, send those lines for one failure and
+  one Try again.
 
 ## Previews
 
