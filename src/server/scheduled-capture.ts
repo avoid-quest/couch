@@ -353,12 +353,13 @@ export function createScheduledCapture(
         if (packet.sampleRate !== format!.sampleRate || packet.channels !== format!.channels)
           throw new Error("Capture format changed without a new generation.");
         const gap = packet.samplePosition - nextSample;
-        if (packet.sequence <= sequence || gap < 0 || gap > packet.sampleRate)
+        if (packet.sequence <= sequence || gap < 0)
           throw new Error("Capture samples are missing or out of order.");
-        // Silence for missing samples, a Live frame at a time: a listener can still play the end of a long one.
+        // Silence for missing samples, a Live frame at a time: a listener can still play the end of a long one. Past a
+        // second it's sound a Core that stood still skipped: players place what follows by its time.
         const blocks: CaptureAudioPacket[] = [],
           frame = Math.floor(packet.sampleRate / 200);
-        for (let left = gap; left > 0; left -= frame)
+        for (let left = gap > packet.sampleRate ? 0 : gap; left > 0; left -= frame)
           blocks.push({
             ...packet,
             samplePosition: packet.samplePosition - left,

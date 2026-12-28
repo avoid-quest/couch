@@ -176,13 +176,14 @@ export async function prepareNativeCapture(
         const packet = pending.subarray(0, bytes);
         if (packet.readUInt32LE(12) !== sequence || packet.readBigUInt64LE(16) !== BigInt(position))
           throw new Error("Native PCM lost its sample order.");
-        if (socket.bufferedAmount + bytes > 192_000)
-          throw new Error("The connection cannot keep up with native capture.");
-        const outgoing = muted ? Buffer.from(packet) : packet;
-        if (muted) outgoing.fill(0, 40); // Deliberate user mute preserves the sample clock.
-        socket.send(outgoing, (error) => {
-          if (error) fail(new Error("The native capture upload disconnected."));
-        });
+        // A Core that stands still takes nothing: what there is no room for is lost, and the sample count says so.
+        if (socket.bufferedAmount + bytes <= 192_000) {
+          const outgoing = muted ? Buffer.from(packet) : packet;
+          if (muted) outgoing.fill(0, 40); // Deliberate user mute preserves the sample clock.
+          socket.send(outgoing, (error) => {
+            if (error) fail(new Error("The native capture upload disconnected."));
+          });
+        }
         sequence++;
         position += frames;
         pending = pending.subarray(bytes);

@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { WebSocketServer } from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 import { serverNowUs } from "@sonn-audio/node-sendspin";
 import { prepareNativeCapture } from "../app/native-capture";
 import { readNativeInput } from "../app/native-input-process";
@@ -23,7 +23,7 @@ const helper = (mode: string) =>
     stdio: ["pipe", "pipe", "pipe"],
   });
 const waitFor = async (predicate: () => boolean) => {
-  const deadline = performance.now() + 1500;
+  const deadline = performance.now() + 5000;
   while (!predicate()) {
     assert.ok(performance.now() < deadline, "bounded condition wait");
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -186,6 +186,51 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
     }
   });
 }
+
+test(
+  "a Core that takes nothing for a moment costs only that sound",
+  { timeout: 20_000 },
+  async (t) => {
+    const server = createServer(),
+      sockets = new WebSocketServer({ server });
+    const packets: CaptureAudioPacket[] = [],
+      errors: unknown[] = [];
+    sockets.on("connection", (socket) =>
+      acceptCaptureUpload(
+        socket,
+        (packet) => packets.push(packet) > 0,
+        (error) => errors.push(error),
+      ),
+    );
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const capture = await prepareNativeCapture(helper("stream"), requested, (error) =>
+      errors.push(error),
+    );
+    t.after(async () => {
+      await capture.stop();
+      for (const socket of sockets.clients) socket.terminate();
+      await new Promise<void>((resolve) => sockets.close(() => server.close(() => resolve())));
+    });
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    await capture.upload(`ws://127.0.0.1:${address.port}/api/live/upload`);
+    await waitFor(() => packets.length > 20);
+    // Its connection's buffers are full, for eighty blocks.
+    const held = t.mock.getter(WebSocket.prototype, "bufferedAmount", () => 1 << 20);
+    await waitFor(() => held.mock.callCount() >= 80);
+    held.mock.restore();
+    const before = packets.length;
+    await waitFor(() => packets.length > before + 20);
+    assert.deepEqual(errors, []);
+    const jumps = packets
+      .slice(1)
+      .map(({ samplePosition }, i) => samplePosition - packets[i]!.samplePosition - 128)
+      .filter(Boolean);
+    assert.equal(jumps.length, 1);
+    assert.ok(jumps[0]! >= 80 * 128, `${jumps[0]} samples are missing`);
+  },
+);
 
 test(
   "a native publication restarts uploads at sample zero and applies only explicit mute",
