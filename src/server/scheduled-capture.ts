@@ -42,12 +42,10 @@ function captureWaveHeader(sampleRate: number, channels: number) {
 // times the packets and encrypted writes per listener, and the player's per-chunk sync correction
 // four times as often.
 const liveFrameMs = { opus: 5, pcm: 5 };
-// Constant bitrate: variable bitrate encodes silence as 3-byte packets, and FFmpeg's MPEG-TS muxer
-// gathers Opus packets until 170 bytes or 120 ms, so after any silence every frame left about 100 ms
-// late and Core's input side (which only rises) kept that for the run. A Live 5 ms frame at 320 kb/s
-// is 200 bytes and leaves at once; at 160 kb/s (100 bytes) each waited for the next. A relaxed
-// capture's 60 ms frames are 1200 bytes at 160 kb/s.
-const liveOpusBitrate = "320k";
+// Every speaker's Opus, whether of a capture or of a song or film in a group (scheduled-audio.ts).
+export const opusBitrate = "320k";
+// A capture's is constant: FFmpeg's MPEG-TS muxer holds packets under 170 bytes for up to 120 ms, as variable
+// bitrate's in silence are, and Core's input side, which only rises, would keep that delay.
 // Couch reads the Opus stream from the one MPEG-TS PID it asks FFmpeg for.
 const opusPid = 0x100;
 
@@ -136,7 +134,7 @@ export function createScheduledCapture(
           "libopus",
           ...(relaxed ? [] : ["-application", "lowdelay"]),
           "-b:a",
-          relaxed ? "160k" : liveOpusBitrate,
+          opusBitrate,
           "-vbr",
           "off",
           "-frame_duration",
