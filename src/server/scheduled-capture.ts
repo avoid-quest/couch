@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
+import { serverNowUs } from "@sonn-audio/node-sendspin";
 import { validateCapturePacket, type CaptureAudioPacket } from "./capture-audio";
 import { opusDuration, tsOpusPackets } from "./audio-packets";
 
 export type Ffmpeg = () => Promise<string | { path: string; release: () => void }>;
+type Wire = "opus" | "pcm";
 type Event =
-  | { type: "chunk"; wire: "opus" | "pcm"; at: number; duration: number; data: Buffer }
+  | { type: "chunk"; wire: Wire; at: number; duration: number; data: Buffer }
   // longerUs: how much longer this capture's blocks take to fill than the last one's did; negative when shorter.
   | { type: "reset"; longerUs: number }
   | { type: "error"; error: string };
@@ -50,6 +52,8 @@ export const opusBitrate = "320k";
 // Couch reads the Opus stream from the one MPEG-TS PID it asks FFmpeg for.
 const opusPid = 0x100;
 const wireRate = 48_000;
+// An encoder that gives nothing back for this long has crashed or stands still.
+const stuckMs = 5000;
 // Capture times this far off the sample count are jitter: the players follow stamps only past 1 ms.
 const joinUs = 1000;
 
@@ -78,7 +82,11 @@ export function createScheduledCapture(
   // Opus has, and 100 ms of PCM: far fewer writes per speaker than Live's.
   const opusMs = relaxed ? 60 : liveFrameMs.opus,
     pcmMs = relaxed ? 100 : liveFrameMs.pcm;
-  const listeners = new Set<(event: Event) => void>();
+  // How far past its output the encoder is fed: more than the frame it's filling, so it never waits for sound that is
+  // there, and little that it still has to finish when late.
+  const aheadUs = relaxed ? 250_000 : 50_000;
+  // Each with how long after its capture it still plays a wire's sound, in µs; -Infinity: nobody there.
+  const listeners = new Map<(event: Event) => void, (wire: Wire) => number>();
   let child: ChildProcess | undefined,
     starting = false,
     closed = false,
@@ -87,19 +95,26 @@ export function createScheduledCapture(
   let format: CaptureAudioPacket | undefined,
     nextSample = 0,
     sequence = -1;
-  let pending: CaptureAudioPacket[] = [],
-    queuedBytes = 0;
-  let anchors: { offset: number; at: number }[] = [];
+  // Sound the encoder hasn't been given: it gets another block while it has less than aheadUs to encode.
+  let waiting: CaptureAudioPacket[] = [],
+    fedFrames = 0,
+    fedTo = 0,
+    encodedUs = 0,
+    movedAt = 0;
+  // What was encoded when sound was first dropped, until the encoder has caught up.
+  let behindUs: number | undefined;
+  // cut: sound is missing before it.
+  let anchors: { offset: number; at: number; cut: boolean }[] = [];
   const passesPcm = () => !relaxed && format!.sampleRate === wireRate;
   const emit = (event: Event) => {
-    for (const listener of listeners) listener(event);
+    for (const listener of listeners.keys()) listener(event);
   };
   const fail = (message: string) => {
     if (closed || error) return;
     error = message;
     child?.kill("SIGKILL");
     child = undefined;
-    pending = [];
+    waiting = [];
     arrived = [];
     anchors = [];
     emit({ type: "error", error });
@@ -107,15 +122,42 @@ export function createScheduledCapture(
   };
   // Map encoded sample offsets back to actual capture blocks. A nominal sample
   // timeline alone drifts away from the input's hardware clock over a long share.
-  const capturedAt = (offset: number) => {
-    const anchor = anchors.findLast((block) => block.offset <= offset) ?? anchors[0]!;
-    return Math.round(anchor.at + offset - anchor.offset);
-  };
-  const write = (packet: CaptureAudioPacket) => {
-    const stdin = child!.stdin!;
-    if (stdin.writableLength > packet.sampleRate * packet.channels * 4 * 2)
-      return fail("The capture encoder cannot keep up with audio.");
-    stdin.write(Buffer.from(packet.pcm.buffer, packet.pcm.byteOffset, packet.pcm.byteLength));
+  // (Offsets in µs of whole samples are equal within one.)
+  const anchorAt = (offset: number) =>
+    anchors.findLast((block) => block.offset <= offset + 1) ?? anchors[0]!;
+  const cutAfter = (offset: number) =>
+    anchors.find((block) => block.cut && block.offset > offset + 1)?.offset ?? Infinity;
+  // On a busy computer the encoder falls behind. Sound that nobody can play any more is dropped before it, oldest
+  // first: what follows keeps its capture time, so listeners miss that much and are in time again. If sound still gets
+  // too old once the encoder has worked through what it held, it can't keep up, and all it gave would come just too late:
+  // then all but the newest goes. PCM that needs no encoder goes on. An encoder that gives nothing back ends the share.
+  const feed = () => {
+    if (waiting.length && performance.now() - movedAt > stuckMs)
+      return fail(`The capture encoder ${child ? "cannot keep up with audio" : "did not start"}.`);
+    const us = 1e6 / format!.sampleRate,
+      encoded: Wire[] = passesPcm() ? ["opus"] : ["opus", "pcm"],
+      latestUs = Math.max(...[...listeners.values()].flatMap((playsUs) => encoded.map(playsUs))),
+      // With no listener there, a second: one may come, and Core measures the input side with it.
+      keptUs = latestUs === -Infinity ? 1e6 : latestUs;
+    // By its end: a long block's last sound can still play when its first can't.
+    const endUs = ({ pcm, channels, capturedAtUs }: CaptureAudioPacket) =>
+      capturedAtUs + (pcm.length / channels) * us;
+    while (waiting.length > 1 && endUs(waiting[0]!) + keptUs <= serverNowUs()) {
+      behindUs ??= encodedUs;
+      waiting = waiting.slice(encodedUs - behindUs > aheadUs ? -1 : 1);
+    }
+    while (child && waiting.length && fedFrames * us - encodedUs < aheadUs) {
+      const { pcm, channels, capturedAtUs, samplePosition } = waiting.shift()!;
+      anchors.push({
+        offset: fedFrames * us,
+        at: capturedAtUs,
+        cut: fedFrames > 0 && samplePosition !== fedTo,
+      });
+      child.stdin!.write(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength));
+      fedFrames += pcm.length / channels;
+      fedTo = samplePosition + pcm.length / channels;
+    }
+    if (!waiting.length) behindUs = undefined;
   };
   // Each block leaves alone and whole: it has arrived, so cutting it saves no time, and its tail's stamp could
   // pass the next block's by the jitter of capture times, which the SDK's player would play in that order.
@@ -219,19 +261,24 @@ export function createScheduledCapture(
         pcm: Buffer = Buffer.alloc(0);
       const output = (wire: "opus" | "pcm", offset: number, duration: number, data: Buffer) => {
         if (child !== process) return;
-        emit({ type: "chunk", wire, at: capturedAt(offset), duration, data });
+        const { offset: from, at } = anchorAt(offset);
+        // A packet has one time, so one with sound from both sides of a cut is left out. (PCM ends at a cut.)
+        if (cutAfter(offset) >= offset + duration - 1 || wire === "pcm")
+          emit({ type: "chunk", wire, at: Math.round(at + offset - from), duration, data });
+        if (wire === "opus") opusOffset += duration;
+        else pcmOffset += duration;
         // Both outputs may be buffered independently; retain the block that covers
         // the earlier cursor and the blocks after it, rather than a clock estimator.
-        const through = passed ? opusOffset : Math.min(opusOffset, pcmOffset);
-        while (anchors[1] && anchors[1].offset <= through) anchors.shift();
+        encodedUs = passed ? opusOffset : Math.min(opusOffset, pcmOffset);
+        while (anchors[1] && anchors[1].offset <= encodedUs + 1) anchors.shift();
+        movedAt = performance.now();
+        feed();
       };
       const packets = tsOpusPackets(opusPid, (packet, trim) => {
         if (child !== process) return;
         // The first packet's start trim is the encoder's pre-skip: its first samples precede the input.
         if (trim) opusOffset = (-trim / 48_000) * 1e6;
-        const duration = opusDuration(packet);
-        output("opus", opusOffset, duration, packet);
-        opusOffset += duration;
+        output("opus", opusOffset, opusDuration(packet), packet);
       });
       process.stdout!.on("data", (data: Buffer) => {
         if (child !== process) return;
@@ -246,11 +293,13 @@ export function createScheduledCapture(
       (process.stdio[3] as Readable).on("data", (bytes: Buffer) => {
         if (child !== process) return;
         pcm = Buffer.concat([pcm, bytes]);
-        const size = pcmMs * 192; // 48 kHz 16-bit stereo; a chunk is sent only once it is full.
-        while (pcm.length >= size) {
-          output("pcm", pcmOffset, pcmMs * 1000, pcm.subarray(0, size));
-          pcmOffset += pcmMs * 1000;
-          pcm = pcm.subarray(size);
+        for (;;) {
+          // 48 kHz 16-bit stereo; a chunk is sent only once it is full, or at a cut.
+          const frames = Math.min(pcmMs * 48, Math.ceil((cutAfter(pcmOffset) - pcmOffset) * 0.048));
+          if (pcm.length < frames * 4) break;
+          const data = pcm.subarray(0, frames * 4);
+          pcm = pcm.subarray(frames * 4);
+          output("pcm", pcmOffset, (frames / 48) * 1000, data);
         }
       });
       process.stderr!.on("data", (data) => {
@@ -266,9 +315,7 @@ export function createScheduledCapture(
         if (child === process) fail(`The capture encoder stopped. ${diagnostic.trim()}`);
       });
       process.stdin!.write(captureWaveHeader(input.sampleRate, input.channels));
-      for (const packet of pending) write(packet);
-      pending = [];
-      queuedBytes = 0;
+      feed();
     } catch (reason) {
       if (generation === attempt)
         fail(reason instanceof Error ? reason.message : "Capture encoding failed.");
@@ -295,10 +342,11 @@ export function createScheduledCapture(
           format = packet;
           sequence = -1;
           nextSample = 0;
-          pending = [];
+          waiting = [];
           arrived = [];
           anchors = [];
-          queuedBytes = 0;
+          fedFrames = fedTo = encodedUs = 0;
+          behindUs = undefined;
           starting = false;
           emit({ type: "reset", longerUs });
         }
@@ -320,31 +368,19 @@ export function createScheduledCapture(
         blocks.push(packet);
         sequence = packet.sequence;
         nextSample = packet.samplePosition + packet.pcm.length / packet.channels;
-        for (const block of blocks) {
-          anchors.push({
-            offset: (block.samplePosition / block.sampleRate) * 1e6,
-            at: block.capturedAtUs,
-          });
-          if (anchors.length > 4096)
-            throw new Error("The capture encoder cannot keep up with audio.");
-          if (passesPcm()) passPcm(block);
-          if (child) write(block);
-          else {
-            queuedBytes += block.pcm.byteLength;
-            if (queuedBytes > packet.sampleRate * packet.channels * 4 * 2)
-              throw new Error("The capture encoder did not start.");
-            pending.push(block);
-            if (!starting) void start();
-          }
-        }
+        if (!waiting.length) movedAt = performance.now();
+        if (passesPcm()) blocks.forEach(passPcm);
+        waiting.push(...blocks);
+        if (!child && !starting) void start();
+        feed();
         return !closed && !error;
       } catch (reason) {
         fail(reason instanceof Error ? reason.message : "Invalid capture audio.");
         return false;
       }
     },
-    subscribe(listener: (event: Event) => void) {
-      listeners.add(listener);
+    subscribe(listener: (event: Event) => void, playsUs: (wire: Wire) => number = () => Infinity) {
+      listeners.set(listener, playsUs);
       if (error)
         queueMicrotask(() => {
           if (listeners.has(listener)) listener({ type: "error", error: error! });
@@ -360,7 +396,7 @@ export function createScheduledCapture(
       const old = child;
       child = undefined;
       old?.kill("SIGKILL");
-      pending = [];
+      waiting = [];
       arrived = [];
       anchors = [];
       listeners.clear();
