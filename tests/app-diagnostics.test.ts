@@ -233,3 +233,52 @@ test("a reported playback failure names neither the device nor a network address
   expect(sent[1]).toContain("Couch couldn't prepare this picture.");
   expect(sent[0]).not.toMatch(/Living room|Alice|192\.168|private-signature/);
 });
+
+test("error reporting keeps the Chromium features that Couch turned on", async () => {
+  const bundle = await Bun.build({
+    entrypoints: ["app/sentry.ts"],
+    target: "node",
+    format: "cjs",
+    external: ["electron"],
+  });
+  if (!bundle.success) throw new AggregateError(bundle.logs, "The app's Sentry did not build.");
+  // Sentry patches the process it starts in, so it starts in one of its own, on a stand-in for Electron.
+  const script = `
+    const { EventEmitter } = require("node:events");
+    process.versions.electron = "45.0.0";
+    const switches = new Map([["enable-features", "CouchFeature"]]);
+    const app = Object.assign(new EventEmitter(), {
+      name: "Couch",
+      getName: () => "Couch",
+      getVersion: () => "0.0.0",
+      getAppPath: () => process.cwd(),
+      isReady: () => false,
+      whenReady: () => new Promise(() => {}),
+      commandLine: {
+        getSwitchValue: (name) => switches.get(name) ?? "",
+        appendSwitch: (name, value) => switches.set(name, value),
+      },
+    });
+    const electron = {
+      app,
+      autoUpdater: new EventEmitter(),
+      ipcMain: Object.assign(new EventEmitter(), { handle() {} }),
+      powerMonitor: new EventEmitter(),
+      screen: new EventEmitter(),
+    };
+    const module = { exports: {} };
+    new Function("module", "exports", "require", await Bun.stdin.text())(
+      module, module.exports, (name) => (name === "electron" ? electron : require(name)),
+    );
+    module.exports.setDesktopReporting(true);
+    console.log(switches.get("enable-features"));
+    process.exit(0);
+  `;
+  const child = Bun.spawnSync([process.execPath, "-e", script], {
+    env: { ...process.env, COUCH_SENTRY_DESKTOP_DSN: "https://key@localhost/1" },
+    stdin: Buffer.from(await bundle.outputs[0]!.text()),
+  });
+  expect(child.stdout.toString().trim()).toBe(
+    "CouchFeature,DocumentPolicyIncludeJSCallStacksInCrashReports",
+  );
+});

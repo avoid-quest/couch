@@ -18,6 +18,7 @@ export function setDesktopReporting(enabled: boolean) {
 function startDesktopMonitoring() {
   const dsn = process.env.COUCH_SENTRY_DESKTOP_DSN ?? sentryDsn;
   if (!dsn) return;
+  const features = app.commandLine.getSwitchValue("enable-features");
   Sentry.init({
     ...sentryOptions,
     dsn,
@@ -42,6 +43,13 @@ function startDesktopMonitoring() {
       Sentry.dedupeIntegration(),
     ],
   });
+  // Sentry sets this switch for a feature of its own, and Electron keeps only the last value: without
+  // Couch's (main.ts), a Mac records a 4-output interface's sound at half speed.
+  if (features)
+    app.commandLine.appendSwitch(
+      "enable-features",
+      `${features},${app.commandLine.getSwitchValue("enable-features")}`,
+    );
   if (app.isReady()) return;
   const startup = Sentry.startInactiveSpan({ name: "Couch desktop ready", op: "app.start" });
   app.once("ready", () => {
