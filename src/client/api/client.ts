@@ -13,6 +13,25 @@ export class ApiError extends Error {
   }
 }
 
+// The quickest Core answered a request made since the page last connected, as the browser timed it: it's no farther
+// away than that. The page itself sees an answer late while it's busy, by up to a whole task.
+let quickestMs = Infinity,
+  connectedAt = 0;
+export const coreAnswerMs = () => quickestMs;
+export const forgetCoreAnswers = () => {
+  quickestMs = Infinity;
+  connectedAt = performance.now();
+};
+new PerformanceObserver((requests) => {
+  for (const request of requests.getEntries() as PerformanceResourceTiming[]) {
+    const { name, startTime, requestStart, responseStart, responseStatus, transferSize } = request;
+    // One from the cache or canceled has no size, and a refusal may not come from Core.
+    if (startTime < connectedAt || !transferSize || responseStatus >= 400) continue;
+    if (new URL(name).pathname.startsWith("/api/"))
+      quickestMs = Math.min(quickestMs, responseStart - requestStart);
+  }
+}).observe({ type: "resource" });
+
 export async function apiFetch(
   { origin, token }: ApiCredentials,
   path: string,

@@ -140,19 +140,28 @@ const wireFormat = (wire: Wire) => ({
   channels: 2,
   bitDepth: 16,
 });
-// Outputs ask for Opus first (#644 Fan-out). Firefox's player offers only FLAC and PCM, so PCM is the second wire.
-const wireOf = (session: SendspinSession): Wire | undefined => {
-  const current = session.getStreamFormat();
-  if (current.sampleRate === 48_000 && current.channels === 2) {
-    if (current.codec === AudioCodec.OPUS) return "opus";
-    if (current.codec === AudioCodec.PCM && current.bitDepth === 16) return "pcm";
-  }
-  for (const format of session.getPlayerSupportedFormats()) {
-    if (format.sample_rate !== 48_000 || format.channels !== 2) continue;
-    if (format.codec === AudioCodec.OPUS) return "opus";
-    if (format.codec === AudioCodec.PCM && format.bit_depth === 16) return "pcm";
-  }
+const wireIn = (format: ReturnType<SendspinSession["getPlayerPreferredFormat"]>) => {
+  if (format?.sampleRate !== 48_000 || format.channels !== 2) return;
+  if (format.codec === AudioCodec.OPUS) return "opus";
+  if (format.codec === AudioCodec.PCM && format.bitDepth === 16) return "pcm";
 };
+// The wires a player offers, preferred first. Outputs prefer Opus (#644 Fan-out), Live listeners on Automatic PCM
+// where Core is near (sendspin.ts). Firefox's player offers only FLAC and PCM, so PCM is the second wire.
+const offered = (session: SendspinSession) =>
+  session.getPlayerSupportedFormats().flatMap(
+    (format): Wire | Wire[] =>
+      wireIn({
+        codec: format.codec as AudioCodec,
+        sampleRate: format.sample_rate,
+        channels: format.channels,
+        bitDepth: format.bit_depth,
+      }) ?? [],
+  );
+// What a session is sent: what its stream says. Nothing while that's a format Core doesn't send.
+const wireOf = (session: SendspinSession) => wireIn(session.getStreamFormat());
+// PCM listeners one Live source serves before those who also take Opus get it. PCM takes about four times
+// Opus's bandwidth: with fifty listeners, ten on PCM delayed nobody, twenty made every Opus listener later.
+const pcmCrowd = 10;
 // Public media reaches this decoder only through Core's signed loopback relay, which checks every
 // upstream request itself; its playlists are read directly, as FFmpeg's proxy allows.
 const coreRelay = (url: string) => {
@@ -240,7 +249,12 @@ export function createScheduledAudio(options: {
   };
   const sources = new Map<
     string,
-    { capture: ReturnType<typeof createScheduledCapture>; details?: LiveSource }
+    {
+      capture: ReturnType<typeof createScheduledCapture>;
+      details?: LiveSource;
+      // Who listens to it Live, in every group.
+      listeners: Set<SendspinSession>;
+    }
   >();
   const sessions = new Map<string, SendspinSession>();
   const identified = new Set<SendspinSession>();
@@ -263,6 +277,8 @@ export function createScheduledAudio(options: {
     const next = candidates.at(-1),
       previous = sessions.get(clientId);
     if (next === previous) return false;
+    // A connection that closed or was replaced listens no more.
+    if (previous) for (const { listeners } of sources.values()) listeners.delete(previous);
     if (next) sessions.set(clientId, next);
     else sessions.delete(clientId);
     return true;
@@ -469,9 +485,22 @@ export function createScheduledAudio(options: {
         : Math.min(elapsed, run.released, run.decodedEnd ?? Infinity);
       return Math.min(state.duration ?? Infinity, run.start + (heard / 1e6) * run.speed);
     };
-    const begin = (clientId: string, notBefore?: number) => {
-      const session = listening(clientId),
-        wire = session && wireOf(session);
+    const liveListeners = () =>
+      load?.captureIntent === "live" ? sources.get(load.liveSourceId ?? "")?.listeners : undefined;
+    // The wire a session starts on: the one its player asks for (Sendspin client/state), else its first offer. But
+    // a Live listener that offers PCM first and Opus too gets Opus once pcmCrowd of the source's have PCM. One that
+    // listens already, as when the input starts again, goes on with its stream's.
+    const firstWire = (session: SendspinSession) => {
+      const listeners = liveListeners(),
+        [first, ...others] = offered(session),
+        kept = listeners?.has(session) ? wireOf(session) : undefined;
+      if (kept) return kept;
+      const onPcm = [...(listeners ?? [])].filter((other) => wireOf(other) === "pcm").length;
+      const crowded = onPcm >= pcmCrowd && first === "pcm" && others.includes("opus");
+      return wireIn(session.getPlayerPreferredFormat()) ?? (crowded ? "opus" : first);
+    };
+    const begin = (clientId: string, notBefore?: number, asked?: Wire) => {
+      const session = listening(clientId);
       const member = members.find((member) => member.deviceId === clientId);
       if (!member) return;
       // A session that ended or was replaced ends its Live step: a reloaded page starts with no late
@@ -483,6 +512,7 @@ export function createScheduledAudio(options: {
           previous.sendStreamClear();
         }
       if (!session || !run || run.timelineOnly || run.base === undefined) return;
+      const wire = asked ?? firstWire(session);
       if (!wire) {
         receiverErrors.set(clientId, {
           group: id,
@@ -493,6 +523,7 @@ export function createScheduledAudio(options: {
       }
       clearReceiverError(clientId);
       if (run.cursors.has(session)) return;
+      liveListeners()?.add(session);
       session.sendStreamStart(wireFormat(wire));
       session.sendGroupUpdate(PlaybackStateType.PLAYING, groupId, options.name);
       session.sendMetadata(metadata());
@@ -523,6 +554,7 @@ export function createScheduledAudio(options: {
       run.dispose?.();
       run = undefined;
       each((session) => {
+        liveListeners()?.delete(session);
         if (how === "end") {
           session.sendStreamEnd();
           session.sendGroupUpdate(PlaybackStateType.STOPPED, groupId, options.name);
@@ -1030,6 +1062,9 @@ export function createScheduledAudio(options: {
       const now = serverNowUs();
       for (const session of current.cursors.keys())
         if (sessions.get(session.getClientId()!) !== session) current.cursors.delete(session);
+        else if (!wireOf(session))
+          // Its player asked for a format Core doesn't send while its stream was closed.
+          session.sendStreamStart(wireFormat(firstWire(session)!));
       if (current.timelineOnly) {
         const ended = state.duration !== null && position() >= state.duration;
         const status = ended ? "ended" : now >= current.base! ? "playing" : "loading";
@@ -1288,6 +1323,7 @@ export function createScheduledAudio(options: {
             forgetBacklog(member.deviceId);
             sessions.get(member.deviceId)?.sendMetadata(emptyMetadata);
             run?.live?.left(member.deviceId);
+            liveListeners()?.delete(sessions.get(member.deviceId)!);
             for (const session of run?.cursors.keys() ?? [])
               if (session.getClientId() === member.deviceId) {
                 run!.cursors.delete(session);
@@ -1315,9 +1351,11 @@ export function createScheduledAudio(options: {
         if (state.playbackId) report();
       },
       formatChanged(session: SendspinSession) {
+        // An older connection's player isn't heard.
+        if (sessions.get(session.getClientId()!) !== session) return;
         const start = run?.cursors.get(session)?.start;
         run?.cursors.delete(session);
-        begin(session.getClientId()!, start);
+        begin(session.getClientId()!, start, wireOf(session));
       },
       joined(clientId: string) {
         if (screens.includes(clientId)) watch(clientId);
@@ -1525,6 +1563,7 @@ export function createScheduledAudio(options: {
       if (sources.has(id)) return;
       sources.set(id, {
         details,
+        listeners: new Set(),
         capture: createScheduledCapture(
           options.ffmpeg ?? (() => useHelper("ffmpeg")),
           (error) => {

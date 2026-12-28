@@ -286,7 +286,14 @@ wrong clock still shows the right time.
   unless its step rose.
 - No admission limit or eviction: a listener that stops draining gets nothing
   more until it drains.
-- **Codec** (Automatic, PCM or Opus) uses the SDK's `codecs` option.
+- **Codec** (Automatic, PCM or Opus) uses the SDK's `codecs` option. PCM reaches a listener about 6 ms sooner
+  than Opus: no frame to fill, no encoder lookahead. It takes about four times the bandwidth, too much for a
+  slow link. On Automatic, `LivePlayer` offers PCM first, then Opus, when Core is on its network: Core has
+  answered one of its page's requests in under 10 ms since the page connected, less than the round trip through
+  a VPN. From farther away, and in `SendspinPlayer`, Opus comes first where the browser can play it: Firefox takes only PCM, and so does Chrome on Couch's plain HTTP address. Core gives a
+  listener its first offer, except that one that prefers PCM and takes Opus too gets Opus once ten of the
+  source's listeners, over all its Playbacks, have PCM. It keeps its codec while it listens. A player that asks
+  for a codec itself (Sendspin's `format`) gets it, also as the eleventh on PCM.
 - On Android, relaxed sound plays on the SDK's estimated audio clock, as the SDK
   plays on Cast receivers: Couch hides `AudioContext.getOutputTimestamp()` from
   the page, the case the SDK falls back from. Live keeps them: the SDK's player

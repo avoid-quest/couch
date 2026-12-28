@@ -214,7 +214,18 @@ mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: FixtureCore,
 }));
 mock.module("../src/client/session/live-player", () => ({ LivePlayer: FixtureLivePlayer }));
-mock.module("../src/client/api/client", () => ({ apiFetch: async () => {} }));
+// What the browser tells of the page's requests.
+let requested = (_requests: object[]) => {};
+class FixtureObserver {
+  constructor(told: (list: { getEntries: () => object[] }) => void) {
+    requested = (requests) => told({ getEntries: () => requests });
+  }
+  observe() {}
+}
+Object.assign(globalThis, {
+  fetch: async () => new Response(),
+  PerformanceObserver: FixtureObserver,
+});
 mock.module("../src/client/toasts", () => ({ failed: () => {} }));
 mock.module("../src/client/session/tap-to-hear", () => ({ waitForTap: () => {} }));
 // Whether this device last told Core its speaker is behind.
@@ -231,6 +242,7 @@ mock.module("../src/client/session/device-id", () => ({
   deviceId: () => "opaque-device",
 }));
 const { listen } = await import("../src/client/session/sendspin");
+const { forgetCoreAnswers } = await import("../src/client/api/client");
 mayRunWorklets(true);
 Object.assign(globalThis, { AudioContext: PageContext });
 const credentials = { origin: "http://localhost", token: "fixture-token" };
@@ -550,6 +562,53 @@ test("a Device name longer than Sendspin allows is cut between characters", asyn
   listen(true, false, credentials, `a${"🎵".repeat(29)}`);
   await settle();
   expect(players.at(-1)!.options.clientName).toBe(`a${"🎵".repeat(15)}`);
+});
+
+test("on Automatic Couch's Live player offers PCM first only when Core has answered quickly", async () => {
+  // What it offers after these requests to Core, since the page connected, as the browser tells them.
+  const offers = async (...requests: Partial<PerformanceResourceTiming>[]) => {
+    forgetCoreAnswers();
+    const startTime = performance.now(),
+      name = `${credentials.origin}/api/build`;
+    requested(
+      requests.map((request) => ({
+        name,
+        startTime,
+        requestStart: 100,
+        transferSize: 300,
+        ...request,
+      })),
+    );
+    listen(false, false, credentials, "Fixture");
+    listen(true, false, credentials, "Fixture", { codec: "auto" });
+    await settle();
+    return players.at(-1)!.options.codecs;
+  };
+  const near = { responseStart: 104 },
+    far = { responseStart: 140 },
+    pcm = ["pcm", "opus"],
+    opus = ["opus", "pcm"];
+  try {
+    expect(await offers(near, far)).toEqual(pcm);
+    // Through a VPN 10 ms away.
+    expect(await offers({ responseStart: 112 }, far)).toEqual(opus);
+    // From the cache or canceled, refused, and a file: none says how far Core is.
+    expect(await offers({ ...near, transferSize: 0 })).toEqual(opus);
+    expect(await offers({ ...near, responseStatus: 503 })).toEqual(opus);
+    expect(await offers({ ...near, name: `${credentials.origin}/index.js` })).toEqual(opus);
+    expect(await offers()).toEqual(opus);
+    // From before the page connected again: it went to where the page was.
+    expect(await offers({ ...near, startTime: performance.now() - 1000 })).toEqual(opus);
+    // The SDK's player keeps its own order: Opus first.
+    mayRunWorklets(false);
+    expect(await offers(near)).toBeUndefined();
+    mayRunWorklets(true);
+    onAndroid();
+    expect(await offers(near)).toBeUndefined();
+  } finally {
+    mayRunWorklets(true);
+    agent = userAgent;
+  }
 });
 
 test("clock-only watch reuses the player and declares nothing before it has measured", async () => {
