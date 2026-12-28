@@ -142,7 +142,7 @@ const capAndroidHorizon = (sendspin: typeof Sendspin) => {
 };
 // A context says that it runs before its output does: until then its clock stands or leaps and it tells no output
 // latency, so the player would time its first sound up to 0.16 s wrong and play it so for seconds. Relaxed sound
-// waits in the player's queue, where Core sends it 0.8 s ahead, until the clock has run for a few steps and was
+// waits in the player's queue, where Core sends it ahead, until the clock has run for a few steps and was
 // read just after one: it moves in steps of 10 to 21 ms, and the player goes by that one reading. Where the steps
 // are longer, it goes by what it has seen in 0.3 s.
 const steadySteps = 8;
@@ -375,7 +375,7 @@ const sampleEvery = (created: Player, everyMs: number) => {
 };
 // What a room in a group needs from a packet to its sound: its output, and how late packets reach it, decoded, in
 // its last minute. Core starts the group, and a room that joins it, that far ahead. The next player starts with it, or
-// with what Core sends ahead at first (scheduled-audio.ts leadUs) where that's less, and measures anew. A page that
+// with what Core sends ahead at most (scheduled-audio.ts reserveUs) where that's less, and measures anew. A page that
 // never measured leaves Sendspin's own 250 ms.
 const needKey = "couch.sound-need";
 const mostAtFirstMs = 1000;
