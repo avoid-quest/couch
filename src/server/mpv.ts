@@ -7,8 +7,11 @@ import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { helper } from "./helpers";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { compressorFilter } from "../shared/compressor";
+import { volumeFor } from "../shared/volume";
 
 let nextSocketId = 0;
+// mpv's volume v plays at gain (v/100)^3 (player/audio.c audio_get_gain).
+const mpvVolume = (volume: number) => volumeFor(3, volume);
 
 // Channels Chromium can't decode (MPEG-2 video, AC-3/E-AC-3 or MP2 audio) play in a
 // downloaded mpv on the Device that runs Core, driven over its JSON IPC (#644 ticket 1).
@@ -82,6 +85,8 @@ export function createMpv(report: (state: PlayerState) => void) {
       }
       socket = connection;
       applyCompressor();
+      // mpv starts idle: the volume, which may have changed since the launch, is set before the file loads.
+      command("set_property", "volume", mpvVolume(volume));
       for (const [id, name] of [
         "time-pos",
         "duration",
@@ -219,7 +224,6 @@ export function createMpv(report: (state: PlayerState) => void) {
                   "--keep-open=no",
                   "--idle=once",
                   "--title=Couch",
-                  `--volume=${volume}`,
                   `--speed=${speed}`,
                   ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
                   ...(message.paused ? ["--pause"] : []),
@@ -277,7 +281,7 @@ export function createMpv(report: (state: PlayerState) => void) {
           break;
         case "volume":
           volume = message.volume;
-          command("set_property", "volume", volume);
+          command("set_property", "volume", mpvVolume(volume));
           publish({});
           break;
         case "stop":

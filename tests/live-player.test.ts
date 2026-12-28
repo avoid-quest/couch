@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { FromFeed, LiveFeed as Feed, ToFeed } from "../src/client/session/live-feed";
 import { noStats, type LiveMessage, type LiveStats } from "@avoid.quest/media/sync";
+import { sendspinVolume } from "../src/shared/volume";
 
 // The SDK's protocol layer, as far as the Live player reaches it.
 class FixtureCore {
@@ -103,6 +104,8 @@ class FixtureNode {
   }
 }
 let nodes: FixtureNode[] = [];
+// Each gain the page's player moves to.
+let gains: number[] = [];
 let loaded = () => {};
 let loadFailed = (_error: Error) => {};
 class FixtureContext {
@@ -118,7 +121,7 @@ class FixtureContext {
       }),
   };
   createGain() {
-    return { connect() {}, gain: { setTargetAtTime() {} } };
+    return { connect() {}, gain: { setTargetAtTime: (value: number) => gains.push(value) } };
   }
   addEventListener() {}
   getOutputTimestamp() {
@@ -146,6 +149,7 @@ afterEach(() => {
   cores = [];
   nodes = [];
   workers = [];
+  gains = [];
 });
 
 test("a Worker whose script doesn't load tells its owner, and connecting fails", async () => {
@@ -229,6 +233,26 @@ test("a stream cleared while the worklet loads still counts the loss the worklet
   flush(cores[0]!);
   expect(player.sampleLoss(true)).toMatchObject({ chunks: 200, lost: 3, lateMs: 20 });
   player.destroy();
+});
+
+test("a Live listener plays the volume Core sends as loud as a lone Device, and silent when muted", async () => {
+  const player = new LivePlayer({ playerId: "fixture", baseUrl: "http://localhost" });
+  try {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    const core = cores[0]!;
+    for (const volume of [100, 80, 50, 30, 10]) {
+      core.volume = sendspinVolume(volume);
+      flush(core);
+      expect(Math.abs(20 * Math.log10(gains.at(-1)! / (volume / 100)))).toBeLessThan(0.3);
+    }
+    core.muted = true;
+    flush(core);
+    expect(gains.at(-1)).toBe(0);
+  } finally {
+    player.destroy();
+  }
 });
 
 test("a player with no need measures how late chunks arrive and plays none until Core places it", async () => {
