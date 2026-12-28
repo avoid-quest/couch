@@ -1,4 +1,11 @@
-import { useContext, useEffect, useState, type CSSProperties, type SyntheticEvent } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SyntheticEvent,
+} from "react";
 import { cachedArt, holdPicture, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
 
@@ -51,6 +58,9 @@ export const roomStyle = (light: Light | null | undefined) =>
  */
 export function useItemLight(thumbnail?: string | ((item: HTMLElement) => string | undefined)) {
   const credentials = useContext(SessionGateContext)?.credentials;
+  // The last picture asked for keeps its turn until another is, or the item is gone.
+  const release = useRef<() => void>(undefined);
+  useEffect(() => () => release.current?.(), []);
   const ask = (event: SyntheticEvent<HTMLElement>) => {
     const item = event.currentTarget,
       src = typeof thumbnail === "function" ? thumbnail(item) : thumbnail;
@@ -74,7 +84,9 @@ export function useItemLight(thumbnail?: string | ((item: HTMLElement) => string
     if (known) paint(known);
     else {
       item.style.removeProperty("--item-light");
-      void readArt(src, credentials).then(paint).finally(holdPicture(src));
+      release.current?.();
+      release.current = holdPicture(src);
+      void readArt(src, credentials).then(paint);
     }
   };
   return { onPointerEnter: ask, onFocus: ask };
