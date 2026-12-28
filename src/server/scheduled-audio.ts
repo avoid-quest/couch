@@ -20,7 +20,7 @@ import { ffmpegErrorLog, logPlaybackError, safePlaybackError } from "./playback-
 import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
-import { createScheduledCapture, toStereo, type Ffmpeg } from "./scheduled-capture";
+import { createScheduledCapture, opusBitrate, toStereo, type Ffmpeg } from "./scheduled-capture";
 import { createLiveLead } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
@@ -822,7 +822,7 @@ export function createScheduledAudio(options: {
             "-c:a",
             "libopus",
             "-b:a",
-            "96k",
+            opusBitrate,
             "-frame_duration",
             "60",
             "-f",
