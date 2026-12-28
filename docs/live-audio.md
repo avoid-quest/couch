@@ -7,9 +7,9 @@ presentation timestamps, group membership and authorization; the SDKs own the
 connection, Noise encryption, clock sync, decoding and reconnection. On
 computers all sound, Live and relaxed, plays with Couch's own player
 (`live-player.ts`) on the SDK's `SendspinCore`; phones and pages that can't run
-an AudioWorklet play it with the SDK's `SendspinPlayer` (Timing explains both).
-Don't reach into SDK internals, intercept its transport or parse its logs.
-What people do with it is in
+an AudioWorklet play it with the SDK's `SendspinPlayer`, which then starts each
+Live chunk as it arrives (Timing explains both). Don't reach into SDK internals,
+intercept its transport or parse its logs. What people do with it is in
 [The gig in your ears](stories/the-gig-in-your-ears.md).
 
 ## Connection and identity
@@ -141,15 +141,25 @@ wrong clock still shows the right time.
     as the player takes it: how far ahead of its time a sample has to reach the
     worklet (the output's latency and its render callback). It's read once the
     output was read for half a second.
-  - `SendspinPlayer`: its `syncInfo.outputLatencyMs` plus the player's 15 ms
-    scheduling batch (`scheduler.js` `scheduleQueueProcessing`), which a chunk may
-    wait for.
+  - `SendspinPlayer`: the latency its context reports
+    (`syncInfo.outputLatencyMs`), a render callback and 128 frames (`live-loss.ts`
+    `liveJumpMs`). The player drops a chunk whose start the render clock has
+    passed, and that clock moves a callback at a time, in whole blocks of 128
+    frames. The callback is `baseLatency`, or where that's a block at most (WebKit,
+    Firefox) the longest jump two chunks running saw the clock make. It's declared
+    as soon as it grows. The player's own batch would hold a chunk for 15 ms
+    (`scheduler.js` `scheduleQueueProcessing`), so Couch has it start each Live
+    chunk as it arrives (`processAudioQueue`), and keep none while its context
+    doesn't run (a phone waiting for its tap). When the context
+    stops, Couch resets the player's estimate of the output's clock, which would
+    run up to 100 ms ahead of it (`clock-source.js`).
 
   Plus how late its chunks arrive, measured before its first sound (below).
   Where the browser reports no output position, the first reading waits for one
   that includes an output latency (or the same twice, on a browser that reports
   none). Later, the median of the last five raises it only when it outgrows it
-  by more than 5 ms.
+  by more than 5 ms. With the SDK's player a report that rose counts at once when
+  it drops a chunk.
 - Before its first sound a listener measures its network. It declares 0, and
   Core sends it every chunk stamped a second past the input side (far past any
   need; it only decides which chunks Core sends). It plays none of them: each
@@ -179,9 +189,8 @@ wrong clock still shows the right time.
   counts them chunk by chunk (`live-loss.ts`), wrapping the SDK's exported `AudioScheduler`
   and Web Audio's `createBuffer`, `getChannelData` and `start`. A chunk is lost
   when its start, the stamp less the output latency and Sync delay, passed more
-  than 100 ms ago and the player never started it, or when the player started
-  it after a silence though it already held it (a busy page ran its batch after
-  the chunk before had ended, and its stamp follows on). A dropped chunk's
+  than 100 ms ago and the player never started it, or when it starts after a
+  silence though its stamp follows on from the chunk before. A dropped chunk's
   lateness is how far its start had passed at the batch that dropped it
   (Couch wraps `processAudioQueue`); a chunk started after a silence has none.
   Chunks the player discards in a guarded cutover (its private
