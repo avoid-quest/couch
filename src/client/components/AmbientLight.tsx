@@ -1,5 +1,12 @@
-import { useContext, useEffect, useState, type CSSProperties, type SyntheticEvent } from "react";
-import { cachedArt, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SyntheticEvent,
+} from "react";
+import { cachedArt, holdPicture, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
 
 /** What was read of the artwork at `src` (its light, its edges), at once when this page has read it before; null while reading or unreadable. */
@@ -14,11 +21,13 @@ export function useArtwork(src: string | undefined) {
     }
     // The last light stays until the next is read, so the room cross-fades from one to the other.
     let live = true;
+    const release = holdPicture(src);
     void readArt(src, credentials).then((value) => {
       if (live) setArt(value);
     });
     return () => {
       live = false;
+      release();
     };
   }, [src, usable]);
   return art;
@@ -49,6 +58,9 @@ export const roomStyle = (light: Light | null | undefined) =>
  */
 export function useItemLight(thumbnail?: string | ((item: HTMLElement) => string | undefined)) {
   const credentials = useContext(SessionGateContext)?.credentials;
+  // The last picture asked for keeps its turn until another is, or the item is gone.
+  const release = useRef<() => void>(undefined);
+  useEffect(() => () => release.current?.(), []);
   const ask = (event: SyntheticEvent<HTMLElement>) => {
     const item = event.currentTarget,
       src = typeof thumbnail === "function" ? thumbnail(item) : thumbnail;
@@ -72,6 +84,8 @@ export function useItemLight(thumbnail?: string | ((item: HTMLElement) => string
     if (known) paint(known);
     else {
       item.style.removeProperty("--item-light");
+      release.current?.();
+      release.current = holdPicture(src);
       void readArt(src, credentials).then(paint);
     }
   };
