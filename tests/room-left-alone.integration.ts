@@ -130,6 +130,27 @@ for (const plays of [false, true])
     },
   );
 
+test("Pause holds in a room that joins before the film is there", { timeout: 20_000 }, async () => {
+  const f = await liveFixture({ receiverQuery: "&audio=1" });
+  try {
+    const tv = await f.connect(2, "&video=1&audio=1");
+    await f.speaker(1);
+    await f.speaker(2);
+    const entry = { id: "film", title: "Film", source: `${f.hub.origin}/api/health` };
+    await f.receiver.command({ type: "enqueue", entry, playNow: true, deviceId: tv.id });
+    await until(() => !!tv.load());
+    const { playbackId } = tv.load()!;
+    await f.receiver.command({ type: "pause", playbackId, paused: true });
+    await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 50 });
+    await until(() => f.receiver.state.player.status !== "loading");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(f.receiver.state.player.status, "paused");
+    assert.equal(f.heard(1), 0);
+  } finally {
+    await f.close();
+  }
+});
+
 test(
   "a film whose page closes while it loads paused can be moved",
   { timeout: 20_000 },
