@@ -153,7 +153,18 @@ export function MediaArtwork({
         letGo();
         const read = readPicture(src, credentials);
         release.current = read.release;
-        read.url.then((url) => setViaCore({ src, url }), fail);
+        // One let go of has nothing to say here any more, and one that failed holds nothing.
+        const isHeld = () => release.current === read.release;
+        read.url.then(
+          (url) => {
+            if (isHeld()) setViaCore({ src, url });
+          },
+          () => {
+            if (!isHeld()) return;
+            letGo();
+            fail();
+          },
+        );
       }}
     />
   ) : bare ? null : (

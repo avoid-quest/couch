@@ -153,10 +153,10 @@ const pending = new Map<string, Promise<Art | null>>();
 // shows any more when its turn comes isn't read: a page's pictures don't wait for those of the page before it.
 const mostReads = 3;
 let reads = 0;
-const queued: { wanted: () => boolean; start: (go: boolean) => void }[] = [];
-const throughCore = async (src: string, credentials: ApiCredentials, wanted: () => boolean) => {
+const queued: { src: string; start: (go: boolean) => void }[] = [];
+const throughCore = async (src: string, credentials: ApiCredentials) => {
   if (reads < mostReads) reads++;
-  else if (!(await new Promise<boolean>((start) => queued.push({ wanted, start }))))
+  else if (!(await new Promise<boolean>((start) => queued.push({ src, start }))))
     throw new Error("Nobody shows this picture any more.");
   try {
     const response = await apiFetch(
@@ -166,21 +166,17 @@ const throughCore = async (src: string, credentials: ApiCredentials, wanted: () 
     return await response.blob();
   } finally {
     let next = queued.shift();
-    for (; next && !next.wanted(); next = queued.shift()) next.start(false);
+    for (; next && !held.has(next.src); next = queued.shift()) next.start(false);
     if (next) next.start(true);
     else reads--;
   }
 };
 
 /** The picture's bytes: through Core, which reads hosts that don't allow a page to (CORS); a blob: is the page's own. */
-const picture = async (
-  src: string,
-  credentials: ApiCredentials | null | undefined,
-  wanted = () => true,
-) =>
+const picture = async (src: string, credentials: ApiCredentials | null | undefined) =>
   src.startsWith("blob:") || !credentials
     ? (await fetch(src, { referrerPolicy: "no-referrer" })).blob()
-    : throughCore(src, credentials, wanted);
+    : throughCore(src, credentials);
 
 // Pictures read through Core, by address, as object URLs, for a host that refused the browser its picture (RaiPlay's
 // CDN refuses some phones). Kept while the page lives; past 64, the oldest no artwork shows is let go.
@@ -204,7 +200,7 @@ export const readPicture = (src: string, credentials: ApiCredentials) => {
   const kept = pictures.get(src);
   let url = kept ? Promise.resolve(kept) : reading.get(src);
   if (!url) {
-    url = picture(src, credentials, () => held.has(src))
+    url = picture(src, credentials)
       .then((bytes) => {
         const url = URL.createObjectURL(bytes);
         pictures.set(src, url);
@@ -217,7 +213,7 @@ export const readPicture = (src: string, credentials: ApiCredentials) => {
   return { url, release };
 };
 
-/** Keeps a picture read through Core while an artwork shows it; the returned function lets it go. */
+/** Keeps a picture read through Core, or its turn to be, while an artwork shows it; the returned function lets it go. */
 export const holdPicture = (src: string) => {
   held.set(src, (held.get(src) ?? 0) + 1);
   return () => {
@@ -234,7 +230,7 @@ export const pictureRead = (src: string) => pictures.get(src);
 /**
  * The picture's light and edges: one read per address, apart from the shown image, so the picture on screen is never
  * changed or broken by it. A picture's answer is kept, light or none; a read that failed (Core unreachable, a host that
- * timed out) isn't, so the next time the artwork shows it is read again.
+ * timed out) isn't, so the next time the artwork shows it is read again. The caller holds the picture meanwhile.
  */
 export function readArt(src: string, credentials?: ApiCredentials | null): Promise<Art | null> {
   if (cache.has(src)) return Promise.resolve(cache.get(src)!);

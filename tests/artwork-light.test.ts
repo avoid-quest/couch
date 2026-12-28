@@ -3,6 +3,7 @@ import {
   contrast,
   deepPeak,
   haze,
+  holdPicture,
   lightFrom,
   luminance,
   peak,
@@ -94,12 +95,17 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       return { release, url: url.catch(() => "failed") };
     };
     const left = Array.from({ length: 8 }, (_, index) => read(index));
+    // A picture's light is read apart from it, in the same line.
+    const logo = "https://img.example/99.jpg",
+      letGo = holdPicture(logo),
+      light = readArt(logo, credentials);
     await settle();
     // A browser has six connections to Core.
     expect(asked).toHaveLength(3);
     // The page is left: its pictures that haven't had their turn aren't read, but for one the next page shows as well.
     const next = [4, 8, 9, 10].map(read);
     for (const { release } of left) release();
+    letGo();
     // One that fails or is refused makes room too, each for one other.
     const failures = [
       () => Promise.reject(new TypeError("Failed to fetch")),
@@ -124,6 +130,7 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       "failed",
       "failed",
     ]);
+    expect(await light).toBeNull();
     // All three places are free again.
     for (const name of [11, 12, 13, 14]) read(name);
     await settle();

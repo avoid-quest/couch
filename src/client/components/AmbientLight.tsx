@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, type CSSProperties, type SyntheticEvent } from "react";
-import { cachedArt, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
+import { cachedArt, holdPicture, readArt, type Art, type Light, type Rgb } from "@/artwork-light";
 import { SessionGateContext } from "@/session/gate-context";
 
 /** What was read of the artwork at `src` (its light, its edges), at once when this page has read it before; null while reading or unreadable. */
@@ -14,11 +14,13 @@ export function useArtwork(src: string | undefined) {
     }
     // The last light stays until the next is read, so the room cross-fades from one to the other.
     let live = true;
+    const release = holdPicture(src);
     void readArt(src, credentials).then((value) => {
       if (live) setArt(value);
     });
     return () => {
       live = false;
+      release();
     };
   }, [src, usable]);
   return art;
@@ -72,7 +74,7 @@ export function useItemLight(thumbnail?: string | ((item: HTMLElement) => string
     if (known) paint(known);
     else {
       item.style.removeProperty("--item-light");
-      void readArt(src, credentials).then(paint);
+      void readArt(src, credentials).then(paint).finally(holdPicture(src));
     }
   };
   return { onPointerEnter: ask, onFocus: ask };
