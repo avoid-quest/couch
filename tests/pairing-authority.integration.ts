@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, until } from "./hub-authority.fixture";
 
@@ -62,6 +63,23 @@ test(
     );
   },
 );
+
+test("a name set in the app reaches every page, for Couch and for its host", async (t) => {
+  const f = await authorityFixture(t);
+  t.after(() => f.close());
+  const host = await f.connect(f.host),
+    phone = await f.connect();
+  // The app writes it to the database itself, then tells Core.
+  saveDeviceName(f.databasePath, "Kitchen");
+  f.hub.renamed();
+  await until(() =>
+    [host, phone].every(
+      ({ state }) =>
+        state.installationName === "Kitchen" &&
+        state.devices.find(({ id }) => id === host.id)?.name === "Kitchen",
+    ),
+  );
+});
 
 test(
   "first pairing and explicit recovery retain their existing admin semantics",

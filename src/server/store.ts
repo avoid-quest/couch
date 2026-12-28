@@ -257,12 +257,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
   const deviceColumns = "id, name, role, createdAt, lastSeenAt";
   const pairedDevice = (id: string) =>
     db.query<Device, [string]>(`SELECT ${deviceColumns} FROM devices WHERE id = ?`).get(id);
+  // Kept in memory: every message to every page asks which Device is the host.
+  let installed: { name: string; deviceId: string | null } | undefined;
   const installation = () =>
-    db
+    (installed ??= db
       .query<{ name: string; deviceId: string | null }, []>(
         "SELECT name, deviceId FROM installation WHERE id = 1",
       )
-      .get()!;
+      .get()!);
   const hostDevice = (): Device | null => {
     const { name, deviceId } = installation();
     return deviceId
@@ -1060,6 +1062,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       if (token === null) {
         if (installation().deviceId === id || pairedDevice(id)) return false;
         db.query("UPDATE installation SET deviceId = ? WHERE id = 1").run(id);
+        installed = undefined;
         return true;
       }
       const current = deviceForToken(token);
@@ -1155,7 +1158,12 @@ export function openStore(path: string, remoteControlEnabled = false) {
     renameInstallation(value: unknown) {
       const name = deviceName(value);
       db.query("UPDATE installation SET name = ? WHERE id = 1").run(name);
+      installed = undefined;
       return name;
+    },
+    /** The app wrote the name itself (app/device-name.ts). */
+    installationRenamed() {
+      installed = undefined;
     },
     close() {
       db.close();
