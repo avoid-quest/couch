@@ -113,6 +113,8 @@ const sendUs = 30_000_000;
 // ahead. All of it at once fills a weak Wi-Fi: a seek and the clock sync wait behind it on the same connection. With
 // 50 speakers and little processor, 4 made their clocks worse than no pace at all, 1 and 2 didn't.
 const startUs = 3_000_000;
+// Its first round gets only this much, so that no speaker's first packet waits behind seconds of the others'.
+const firstUs = 500_000;
 const fillRate = 2;
 const aheadUs = 8_000_000; // Decoded audio that may wait in Core before FFmpeg is held back.
 const pcmBytes = 19_200; // 100 ms of 48 kHz 16-bit stereo.
@@ -1231,7 +1233,10 @@ export function createScheduledAudio(options: {
           const before = cursor.sent;
           let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
           const until =
-            now + playerLead(session, 0) * 1000 + startUs + (now - cursor.since) * fillRate;
+            now +
+            playerLead(session, 0) * 1000 +
+            (first ? firstUs : startUs) +
+            (now - cursor.since) * fillRate;
           // What follows the last chunk it got, in order: measured capture times can step back a little.
           // One that has played already left the list, and everything in it follows.
           for (const chunk of unplaced && !measuring.has(session)
