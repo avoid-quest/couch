@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { liveFixture } from "./live-input.fixture";
-import { joined, until } from "./joined-rooms.fixture";
+import { joined, loadsSince, until } from "./joined-rooms.fixture";
 
 // Each screen has its own subtitles, so the film is loaded with those that were chosen.
 for (const picture of [false, true])
@@ -126,6 +126,31 @@ test(
       assert.ok(startPosition! >= 10.4 && startPosition! < 11.2, `at ${startPosition}`);
     } finally {
       film.close();
+      await f.close();
+    }
+  },
+);
+
+// A station has no picture, though the move asks for one.
+test(
+  "Move here to a room that plays the station leaves its sound alone",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
+    try {
+      const { tv, told, from } = await joined(f, { station: true });
+      await until(() => f.heard(1) > 0 && f.receiver.state.player.status === "playing");
+      await until(() => told(from).some(({ type }) => type === "stop"));
+      const before = f.receiver.messages.length;
+      const moved = await f.receiver.command({ type: "solo", deviceId: f.receiver.id });
+      assert.ok(moved.ok, moved.error);
+      await until(() => f.receiver.state.outputs?.length === 1);
+      const heard = f.heard(1);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      assert.ok(f.heard(1) > heard, "its sound ended");
+      assert.equal(loadsSince(f.receiver, before), 0);
+      assert.equal(tv.state.playbacks?.length, 1);
+    } finally {
       await f.close();
     }
   },
