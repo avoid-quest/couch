@@ -72,6 +72,9 @@ Playback at a time.
 - A Device owns one volume and mute (`devices` table). The Playback's
   **Volume** scales the sounding devices the actor may control, so the loudest
   reaches the chosen level. On the Linux TV, volume and mute are the system's.
+  A level v plays at gain v/100 on every player, alone or in a group: Core sends
+  the official Sendspin player and mpv the number their own curves play at that
+  gain (`src/shared/volume.ts`).
 - A Playback ends when its queue does. After Stop it keeps the queue for 10 s for
   Undo. Up next is saved in the `playback` table.
 - Core decides delivery and programme authority
