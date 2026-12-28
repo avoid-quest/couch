@@ -41,11 +41,13 @@ import { rendererStatus } from "./renderer-status";
 import { createTray } from "./tray";
 import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
 
-// 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms. Linux keeps
-// Chromium's size: at 256 frames songs and Live had gaps. Windows' WASAPI warns that mismatched fixed
-// sizes can glitch.
-if (process.platform === "darwin") {
-  app.commandLine.appendSwitch("audio-buffer-size", "128");
+// 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms. Linux keeps Chromium's
+// 512: there the switch would give songs and films the small buffer too, whatever they ask for. Windows'
+// WASAPI warns that mismatched fixed sizes can glitch.
+const isMac = process.platform === "darwin";
+if (isMac) app.commandLine.appendSwitch("audio-buffer-size", "128");
+// Unmeasured on Windows.
+if (process.platform !== "win32")
   app.commandLine.appendSwitch(
     "enable-features",
     [
@@ -53,7 +55,7 @@ if (process.platform === "darwin") {
       app.commandLine.getSwitchValue("enable-features"),
       // Chromium's tap of the default output reads a 4-output interface's frames as stereo
       // (half speed); tapping all output devices gets macOS's own stereo mix instead.
-      "MacCatapCaptureAllDevices",
+      ...(isMac ? ["MacCatapCaptureAllDevices"] : []),
       // Chromium plays what it asked a page for one buffer earlier. With this it asks and plays in the
       // same callback: one buffer less delay. Chromium leaves it off, as a page then has less time to answer.
       "AudioOutputControllerRequestBeforeRead",
@@ -61,7 +63,6 @@ if (process.platform === "darwin") {
       .filter(Boolean)
       .join(","),
   );
-}
 
 // Couch keeps the Tauri app's data directory: <platform data dir>/<identifier>.
 // Development runs use .data unless COUCH_DATA_DIR says otherwise.
