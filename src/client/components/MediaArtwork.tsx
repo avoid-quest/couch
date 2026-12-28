@@ -55,16 +55,7 @@ export function MediaArtwork({
   const [failure, setFailure] = useState({ src: "", count: 0, waiting: false });
   // A host can refuse a browser its picture (RaiPlay's CDN refuses some phones) while Core reads it: a picture that
   // fails is read once through Core before its cover stands.
-  const [viaCore, setViaCore] = useState<{ src: string; url: string; release: () => void }>();
-  // The read holds its picture until this artwork lets it go: another picture, a failure, or unmounting.
-  useEffect(() => viaCore?.release, [viaCore]);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const [viaCore, setViaCore] = useState<{ src: string; url: string }>();
   let src = "";
   try {
     const url = new URL(thumbnail ?? "");
@@ -77,6 +68,13 @@ export function MediaArtwork({
   // tab, a revisit) is there at once.
   const [loadedSrc, setLoadedSrc] = useState(() => (shown.has(src) ? src : ""));
   const image = useRef<HTMLImageElement>(null);
+  // The read holds its picture until this artwork lets it go, read or not: another picture, another read, or unmounting.
+  const release = useRef<() => void>(undefined);
+  const letGo = () => {
+    release.current?.();
+    release.current = undefined;
+  };
+  useEffect(() => letGo, [src]);
   const shownSrc = (viaCore?.src === src ? viaCore.url : undefined) ?? pictureRead(src) ?? src;
   const throughCore = shownSrc !== src;
   // A picture read through Core stays while it shows here.
@@ -152,10 +150,10 @@ export function MediaArtwork({
             waiting: true,
           }));
         if (throughCore || !credentials || src.startsWith("blob:")) return fail();
-        readPicture(src, credentials).then(
-          (read) => (mounted.current ? setViaCore({ src, ...read }) : read.release()),
-          fail,
-        );
+        letGo();
+        const read = readPicture(src, credentials);
+        release.current = read.release;
+        read.url.then((url) => setViaCore({ src, url }), fail);
       }}
     />
   ) : bare ? null : (

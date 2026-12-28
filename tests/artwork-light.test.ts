@@ -80,7 +80,7 @@ test("the room and the bar's tone keep muted ink at 7:1 over the brightest colou
   }
 });
 
-test("pictures leave connections to Core for sound while their hosts don't answer, and all turn up once they do", async () => {
+test("pictures leave connections to Core for sound while their hosts don't answer, and those still shown turn up once they do", async () => {
   // Without internet the browser gets none of a page's pictures, so each is read through Core, which waits for its host.
   const asked: { url: string; answer: (response: Response | Promise<Response>) => void }[] = [];
   const { fetch } = globalThis;
@@ -89,29 +89,48 @@ test("pictures leave connections to Core for sound while their hosts don't answe
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
-    const reads = Array.from({ length: 12 }, (_, index) =>
-      readPicture(`https://img.example/${index}.jpg`, credentials).then(
-        ({ url }) => url,
-        () => "failed",
-      ),
-    );
+    const read = (name: number) => {
+      const { url, release } = readPicture(`https://img.example/${name}.jpg`, credentials);
+      return { release, url: url.catch(() => "failed") };
+    };
+    const left = Array.from({ length: 8 }, (_, index) => read(index));
     await settle();
     // A browser has six connections to Core.
     expect(asked).toHaveLength(3);
+    // The page is left: its pictures that haven't had their turn aren't read, but for one the next page shows as well.
+    const next = [4, 8, 9, 10].map(read);
+    for (const { release } of left) release();
     // One that fails or is refused makes room too, each for one other.
     const failures = [
       () => Promise.reject(new TypeError("Failed to fetch")),
       () => new Response("{}", { status: 502 }),
     ];
-    for (let done = 0; done < 12; done++) {
+    for (let done = 0; done < 7; done++) {
       asked[done]!.answer(failures[done]?.() ?? new Response("picture"));
       await settle();
-      expect(asked).toHaveLength(Math.min(12, done + 4));
+      expect(asked).toHaveLength(Math.min(7, done + 4));
     }
-    expect(asked[3]!.url).toContain("11.jpg"); // The newest.
-    const urls = await Promise.all(reads);
-    expect(urls.filter((url) => url === "failed")).toHaveLength(2);
-    expect(urls.filter((url) => url.startsWith("blob:"))).toHaveLength(10);
+    expect(asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/.exec(url)?.[1]))).toEqual([
+      4, 8, 9, 10,
+    ]);
+    for (const { url } of next) expect(await url).toStartWith("blob:");
+    expect(await Promise.all(left.map(({ url }) => url))).toEqual([
+      "failed",
+      "failed",
+      expect.stringContaining("blob:"),
+      "failed",
+      expect.stringContaining("blob:"),
+      "failed",
+      "failed",
+      "failed",
+    ]);
+    // All three places are free again.
+    for (const name of [11, 12, 13, 14]) read(name);
+    await settle();
+    expect(asked).toHaveLength(10);
+    for (const { answer } of asked) answer(new Response("picture"));
+    await settle();
+    asked[10]!.answer(new Response("picture"));
   } finally {
     globalThis.fetch = fetch;
   }

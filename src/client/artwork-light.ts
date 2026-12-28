@@ -149,14 +149,15 @@ export const cachedArt = (src: string) => cache.get(src) ?? null;
 const pending = new Map<string, Promise<Art | null>>();
 
 // A browser has six connections to Core, and Core waits up to ten seconds for a picture's host. Without internet each
-// picture on a page comes to that, so they take three of the six: sound and lists never wait behind them. The newest
-// goes first, or a page's pictures would wait behind those of the page before it.
+// picture on a page comes to that, so they take three of the six: sound and lists never wait behind them. One nobody
+// shows any more when its turn comes isn't read: a page's pictures don't wait for those of the page before it.
 const mostReads = 3;
 let reads = 0;
-const queued: (() => void)[] = [];
-const throughCore = async (src: string, credentials: ApiCredentials) => {
+const queued: { wanted: () => boolean; start: (go: boolean) => void }[] = [];
+const throughCore = async (src: string, credentials: ApiCredentials, wanted: () => boolean) => {
   if (reads < mostReads) reads++;
-  else await new Promise<void>((resolve) => queued.push(resolve));
+  else if (!(await new Promise<boolean>((start) => queued.push({ wanted, start }))))
+    throw new Error("Nobody shows this picture any more.");
   try {
     const response = await apiFetch(
       credentials,
@@ -164,18 +165,22 @@ const throughCore = async (src: string, credentials: ApiCredentials) => {
     );
     return await response.blob();
   } finally {
-    // Its place goes to the next.
-    const next = queued.pop();
-    if (next) next();
+    let next = queued.shift();
+    for (; next && !next.wanted(); next = queued.shift()) next.start(false);
+    if (next) next.start(true);
     else reads--;
   }
 };
 
 /** The picture's bytes: through Core, which reads hosts that don't allow a page to (CORS); a blob: is the page's own. */
-const picture = async (src: string, credentials: ApiCredentials | null | undefined) =>
+const picture = async (
+  src: string,
+  credentials: ApiCredentials | null | undefined,
+  wanted = () => true,
+) =>
   src.startsWith("blob:") || !credentials
     ? (await fetch(src, { referrerPolicy: "no-referrer" })).blob()
-    : throughCore(src, credentials);
+    : throughCore(src, credentials, wanted);
 
 // Pictures read through Core, by address, as object URLs, for a host that refused the browser its picture (RaiPlay's
 // CDN refuses some phones). Kept while the page lives; past 64, the oldest no artwork shows is let go.
@@ -192,14 +197,14 @@ const trim = () => {
 };
 /**
  * Reads a picture through Core. It is held from the read until its caller lets it go (`release`), so no other read
- * trims it first.
+ * trims it first; one let go of before its turn isn't read.
  */
 export const readPicture = (src: string, credentials: ApiCredentials) => {
   const release = holdPicture(src);
   const kept = pictures.get(src);
-  let read = kept ? Promise.resolve(kept) : reading.get(src);
-  if (!read) {
-    read = picture(src, credentials)
+  let url = kept ? Promise.resolve(kept) : reading.get(src);
+  if (!url) {
+    url = picture(src, credentials, () => held.has(src))
       .then((bytes) => {
         const url = URL.createObjectURL(bytes);
         pictures.set(src, url);
@@ -207,15 +212,9 @@ export const readPicture = (src: string, credentials: ApiCredentials) => {
         return url;
       })
       .finally(() => reading.delete(src));
-    reading.set(src, read);
+    reading.set(src, url);
   }
-  return read.then(
-    (url) => ({ url, release }),
-    (reason: unknown) => {
-      release();
-      throw reason;
-    },
-  );
+  return { url, release };
 };
 
 /** Keeps a picture read through Core while an artwork shows it; the returned function lets it go. */
