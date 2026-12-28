@@ -456,3 +456,72 @@ test("a change or a repeated report keeps the position anchor, so it doesn't mov
     store.close();
   }
 });
+
+test("starting an async source from idle skips stop, while replacing active or errored playback still stops it", async () => {
+  const store = openStore(":memory:");
+  const commands: PlaybackCommand[] = [];
+  const pending: Array<() => void> = [];
+  const session = createSession(
+    { ...store, ...store.playback("idle-stop") },
+    (command) => commands.push(command),
+    () => {},
+    {
+      resolveSource: (entry) =>
+        new Promise((resolve) => {
+          pending.push(() => resolve({ source: entry.source.replace(/^web:/, "") }));
+        }),
+    },
+  );
+  const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
+  try {
+    session.command({ type: "enqueue", entry: entry("one"), playNow: true });
+    assert.deepEqual(commands, [], "no redundant stop while starting from idle");
+    pending.shift()!();
+    await Promise.resolve();
+    assert.deepEqual(
+      commands.map((command) => command.type),
+      ["load"],
+    );
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position: 1,
+      duration: 100,
+      seekable: true,
+    });
+    commands.length = 0;
+    session.command({ type: "enqueue", entry: entry("two"), playNow: true });
+    assert.deepEqual(
+      commands.map((command) => command.type),
+      ["stop"],
+      "replacing an active playback still stops the previous media while resolving",
+    );
+    pending.shift()!();
+    await Promise.resolve();
+    assert.deepEqual(
+      commands.map((command) => command.type),
+      ["stop", "load"],
+    );
+    session.observe({
+      ...session.state.player,
+      status: "error",
+      error: "Stream failed.",
+    });
+    commands.length = 0;
+    session.command({ type: "enqueue", entry: entry("three"), playNow: true });
+    assert.deepEqual(
+      commands.map((command) => command.type),
+      ["stop"],
+      "starting after an error still stops any active peers or players while resolving",
+    );
+    pending.shift()!();
+    await Promise.resolve();
+    assert.deepEqual(
+      commands.map((command) => command.type),
+      ["stop", "load"],
+    );
+  } finally {
+    session.close();
+    store.close();
+  }
+});
