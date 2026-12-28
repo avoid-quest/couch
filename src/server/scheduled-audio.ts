@@ -44,6 +44,8 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   audioSelection?: AudioSelection;
   credentialOrigin?: string;
   // It plays on one Device already, which was at startPosition at this time (ms): the group joins it at the same place.
+  // A station has no place. It sends whoever connects the same sound to begin with: this is when that Device would begin
+  // with it, had it connected as this load was sent.
   since?: number;
 };
 export type Member = { deviceId: string; level: number };
@@ -1025,6 +1027,11 @@ export function createScheduledAudio(options: {
             );
         });
         const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
+          // The group begins a lead after its first sound. The Device that plays the station didn't, so skip that much, less
+          // what it is behind. Behind by more than the lead it hears the first chunk (100 ms) then: nobody waits longer.
+          if (since !== undefined && current.radio)
+            next.joins ??=
+              serverNowUs() + Math.min(Math.max(since - Date.now(), 0), waitAhead() + 100) * 1000;
           // A slow connection can take longer than the lead to open. Give the decoder the reserve from its
           // first output to catch up, so a source that only arrives in real time can still play.
           if (next.joins !== undefined) next.catchUpUntil ??= serverNowUs() + waitAhead() * 1000;
@@ -1156,17 +1163,14 @@ export function createScheduledAudio(options: {
           firsts = lists.map(startOf),
           first = Math.min(...firsts),
           last = Math.max(...firsts);
-        // A join can seek past the sound or discard its last samples. The picture still has an end.
-        if (
-          first === Infinity &&
-          current.exit === 0 &&
-          load?.duration &&
-          !load.live &&
-          !load.radio
-        ) {
-          halt();
-          timelineOnly(load, current.start, current.joins ?? now);
-          return;
+        // A join can seek past the sound or discard its last samples. The picture still has an end; a station is over.
+        if (first === Infinity && current.exit === 0) {
+          if (load?.radio) return fail("The radio stream disconnected.");
+          if (load?.duration && !load.live) {
+            halt();
+            timelineOnly(load, current.start, current.joins ?? now);
+            return;
+          }
         }
         if (last === Infinity || !current.anchored) return;
         current.waitsUntil ??= now + reserveUs - ahead;
@@ -1183,7 +1187,7 @@ export function createScheduledAudio(options: {
         if (!(isAhead && areThere) && now < current.waitsUntil) return;
         // Chunk timestamps are shared by the group; each player adds its own delay.
         current.base = joins ?? now + ahead - first;
-        if (joins !== undefined) current.opens = joins + last;
+        current.opens = current.base + last;
         if (!current.fixed && !current.sourceTimed)
           current.clock = [{ at: current.base, offset: 0 }];
         // From any time on: the other wire's first chunk can still come, a little earlier than this one.

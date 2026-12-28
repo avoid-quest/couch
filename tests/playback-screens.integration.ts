@@ -15,7 +15,7 @@ import type {
 } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { joined, until } from "./joined-rooms.fixture";
+import { addStation, joined, until } from "./joined-rooms.fixture";
 
 // A sleeping laptop's tab reconnects on every DarkWake, becomes a screen again and reports before its
 // media has loaded. The TV's state must keep the picture, or its player shows the HUD (user-1).
@@ -280,11 +280,12 @@ test(
           ["volume", 0],
         ],
       );
-      // The group began at least the second later that it took to be heard.
+      // The group began at least the second later that it took to be heard, where the film was by then.
+      // The fixture's FFmpeg only sends in real time, so its own start (up to half a second) is never made up.
       await until(() => f.receiver.state.player.position !== 40);
       const { position } = f.receiver.state.player,
-        latest = 40 + (performance.now() - played) / 1000;
-      assert.ok(position >= 41 && position <= latest, `at ${position}, not after ${latest}`);
+        at = 40 + (performance.now() - played) / 1000;
+      assert.ok(position >= 41 && Math.abs(position - at) < 0.5, `at ${position}, not ${at}`);
       tv.report({ playbackId, position: 42, duration: 100, status: "playing" });
       await new Promise((resolve) => setTimeout(resolve, 100));
       const back = tv.messages.length,
@@ -345,8 +346,8 @@ test("a group formed as a film begins is where the film is", { timeout: 20_000 }
     assert.equal(tv.state.player.status, "playing");
     await until(() => tv.state.player.position !== 10);
     const { position } = tv.state.player,
-      latest = 10 + (performance.now() - played) / 1000;
-    assert.ok(position >= 11 && position <= latest, `at ${position}, not after ${latest}`);
+      at = 10 + (performance.now() - played) / 1000;
+    assert.ok(position >= 11 && Math.abs(position - at) < 0.5, `at ${position}, not ${at}`);
   } finally {
     await f.close();
   }
@@ -458,3 +459,71 @@ test(
     }
   },
 );
+
+// Its first room began with the station's first sound at once, so a group leaves out the second it is late. Not so when
+// that room is only loading it, or began a second late itself, or doesn't know (an Ogg station's own time).
+const isInStep = (began: string) =>
+  ["at once", "again after a pause", "once its player was there"].includes(began);
+for (const began of [
+  "at once",
+  "again after a pause",
+  "once its player was there",
+  "late",
+  "not yet",
+  "at a time of its own",
+])
+  test(
+    `a room that joins a station that began ${began} in the first one hears it ${isInStep(began) ? "a second in" : "from its first sound"}`,
+    { timeout: 20_000 },
+    async () => {
+      const f = await liveFixture();
+      try {
+        const tv = await f.connect(2, "&video=1&audio=1");
+        await f.speaker(1);
+        await f.receiver.command({
+          type: "enqueueRadio",
+          entryId: "station",
+          stationId: addStation(f),
+          playNow: true,
+          deviceId: tv.id,
+        });
+        await until(() => !!tv.load());
+        const { playbackId } = tv.load()!;
+        if (began === "once its player was there") {
+          tv.report({ playbackId, status: "loading", position: 0, tracks: undefined });
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+        tv.report({ playbackId, status: "loading", position: 0, tracks: [] });
+        if (began === "late") {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          // Whatever else it says meanwhile, it still loads.
+          tv.report({ playbackId, status: "loading", position: 0, volume: 40 });
+        }
+        tv.report({ playbackId, position: began === "at a time of its own" ? 178_047 : 0 });
+        if (began === "again after a pause") {
+          tv.report({ playbackId, status: "paused", position: 0 });
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          // Its page loads the station again by itself.
+          tv.report({ playbackId, status: "loading", position: 0 });
+          tv.report({ playbackId, position: 0 });
+        }
+        await until(() => f.receiver.state.player.status === "playing");
+        if (began === "not yet") {
+          const tab = await f.connect(2, "&video=1&audio=1");
+          await until(() => !!tab.load());
+        }
+        await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 50 });
+        // The first room stops when the group is heard.
+        await until(
+          () =>
+            tv.messages.some((m) => m.type === "player" && m.command.type === "stop") &&
+            f.heard(1) > 0,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const { position } = f.receiver.state.player;
+        assert.equal(position > 0.9, isInStep(began), `at ${position}`);
+      } finally {
+        await f.close();
+      }
+    },
+  );
