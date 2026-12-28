@@ -1161,6 +1161,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
       installed = undefined;
       return name;
     },
+    /** The app wrote the name itself (app/device-name.ts). */
+    installationRenamed() {
+      installed = undefined;
+    },
     close() {
       db.close();
     },

@@ -6332,5 +6332,9 @@ export async function createHub(options: HubOptions) {
       if (failed?.status === "rejected") throw failed.reason;
     })());
 
-  return { server, pairingCode, urls, origin, close, renamed: () => invalidate("devices") };
+  const renamed = () => {
+    store.installationRenamed();
+    invalidate("devices");
+  };
+  return { server, pairingCode, urls, origin, close, renamed };
 }
