@@ -25,9 +25,11 @@ buffer readback are distinct facts. Share shows requested and reported sizes;
 neither is presented as the raw hardware callback period.
 
 The callback copies mono or stereo float32 and PortAudio's ADC-time estimate into 256
-preallocated SPSC slots (about 0.7 s at 128 frames), and stdout's socket buffer
-holds about another 2.6 s, so a briefly busy Mac or desktop window delays audio
-instead of ending the share. It performs no allocation, I/O, lock or wait. Overflow,
+preallocated SPSC slots (about 0.7 s at 128 frames) and signals a semaphore; a
+user-interactive thread that waits on it writes each packet to stdout at once.
+stdout's socket buffer holds about another 2.6 s, so a briefly busy Mac or desktop
+window delays audio instead of ending the share. The callback performs no
+allocation, I/O, lock or wait. Overflow,
 driver xruns, invalid input and duplicate/backward time fail explicitly. Timing
 spacing variations retain their original timestamps and diagnostic counts rather
 than being relabeled as lost samples. stdout carries the existing 40-byte Couch
@@ -38,8 +40,8 @@ PCM header plus samples; stderr carries bounded JSON status. stdin accepts
 and sample position, and maps the helper clock to Core using the minimum of five
 bracketed clock exchanges. Each replacement upload starts a fresh generation at
 sample zero. Explicit mute writes zero samples without changing the clock.
-Core converts either input format to stereo PCM16 and 5 ms/160 kbps Opus for
-the Sendspin receivers. Changing channels or capture buffer retires the old
+Core converts either input format to stereo PCM16 and Opus for the Sendspin
+receivers. Changing channels or capture buffer retires the old
 helper and begins a new generation while retaining input mute. See
 [Live audio](../../docs/live-audio.md) for timing and measured limits.
 

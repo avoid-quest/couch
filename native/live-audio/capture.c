@@ -4,9 +4,12 @@
  */
 #include <CoreAudio/CoreAudio.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <dispatch/dispatch.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
+#include <pthread/qos.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +22,8 @@
 static CaptureQueue queue;
 static volatile sig_atomic_t interrupted;
 static atomic_int rateNotified;
+static dispatch_semaphore_t filled;
+static atomic_int writeFailed;
 static void interrupt_capture(int sig) { (void)sig; interrupted = 1; }
 static OSStatus property(AudioDeviceID id, AudioObjectPropertySelector selector, UInt32 size, void *value) {
     AudioObjectPropertyAddress address = {selector, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
@@ -28,6 +33,38 @@ static OSStatus device_changed(AudioObjectID id, UInt32 count, const AudioObject
     (void)id; (void)count; (void)addresses; (void)user;
     atomic_store(&queue.error, CAPTURE_FORMAT);
     return noErr;
+}
+/* Signaling is safe on the audio thread: it takes no lock and never waits. */
+static int fill_queue(const void *input, void *output, unsigned long frames, const PaStreamCallbackTimeInfo *time,
+                      PaStreamCallbackFlags flags, void *user) {
+    int result = capture_callback(input, output, frames, time, flags, user);
+    dispatch_semaphore_signal(filled);
+    return result;
+}
+/* A full pipe holds only this thread, blocking or not; the ring takes what comes meanwhile. */
+static int write_all(int fd, const unsigned char *bytes, size_t size) {
+    while (size) {
+        ssize_t count = write(fd, bytes, size);
+        if (count > 0) { bytes += count; size -= (size_t)count; continue; }
+        if (count < 0 && errno == EINTR) continue;
+        if (count < 0 && errno != EAGAIN) return 0;
+        poll(&(struct pollfd){fd, POLLOUT, 0}, 1, -1);
+    }
+    return 1;
+}
+/* Each packet leaves as soon as the callback queued it. */
+static void *write_queue(void *unused) {
+    (void)unused;
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+    for (;;) {
+        dispatch_semaphore_wait(filled, DISPATCH_TIME_FOREVER);
+        void *first, *second; ring_buffer_size_t n1, n2;
+        while (PaUtil_GetRingBufferReadRegions(&queue.ring, 1, &first, &n1, &second, &n2) == 1) {
+            CapturePacket *packet = first;
+            if (!write_all(STDOUT_FILENO, packet->wire, packet->bytes)) { atomic_store(&writeFailed, 1); return NULL; }
+            PaUtil_AdvanceRingBufferReadIndex(&queue.ring, 1);
+        }
+    }
 }
 static int number(const char *text, unsigned long *result) {
     char *end; errno = 0;
@@ -216,7 +253,7 @@ int main(int argc, char **argv) {
     PaMacCore_SetupStreamInfo(&info, paMacCorePlayNice);
     PaMacCore_SetupChannelMap(&info, channelMap, channels);
     PaStreamParameters input = {selected, (int)channels, paFloat32, (double)frames / rate, &info};
-    error = Pa_OpenStream(&stream, &input, NULL, (double)rate, frames, paDitherOff, capture_callback, &queue);
+    error = Pa_OpenStream(&stream, &input, NULL, (double)rate, frames, paDitherOff, fill_queue, &queue);
     failure = "open";
     if (error != paNoError) goto done;
     failure = "readback";
@@ -224,22 +261,25 @@ int main(int argc, char **argv) {
     if (!actual || actual->sampleRate != rate || PaMacCore_GetStreamInputDevice(stream) != native ||
         property(native, kAudioDevicePropertyNominalSampleRate, sizeof(nominal), &nominal) || nominal != rate ||
         property(native, kAudioDevicePropertyBufferFrameSize, sizeof(bufferFrames), &bufferFrames)) goto done;
-    if (!nonblocking(STDIN_FILENO) || !nonblocking(STDOUT_FILENO)) { failure = "pipe"; goto done; }
+    if (!nonblocking(STDIN_FILENO)) { failure = "pipe"; goto done; }
     // Node gives stdout a Unix socketpair: about 2.6 s of 128-frame packets ride out a busy Main.
     (void)setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_SNDBUF, &(int){1 << 20}, sizeof(int));
+    pthread_t writer;
+    filled = dispatch_semaphore_create(0);
+    if (!filled || pthread_create(&writer, NULL, write_queue, NULL)) { failure = "writer"; goto done; }
+    pthread_detach(writer);
     fprintf(stderr, "{\"event\":\"ready\",\"sampleRate\":%lu,\"channels\":%u,\"channelMap\":[%d", rate, channels, channelMap[0]);
     if (channels == 2) fprintf(stderr, ",%d", channelMap[1]);
     fprintf(stderr, "],\"format\":\"f32le\",\"requestedCallbackFrames\":%lu,\"ownerHalBufferFrames\":%u,\"nominalRate\":%.0f,\"previousNominalRate\":%.0f,\"reportedInputLatencyMs\":%.6f,\"timestampConvention\":\"PortAudio ADC estimate\"}\n",
             frames, bufferFrames, nominal, previousRate, actual->inputLatency * 1000);
     double deadline = seconds ? Pa_GetStreamTime(stream) + seconds : INFINITY;
-    char command[128]; size_t commandBytes = 0, sent = 0;
+    char command[128]; size_t commandBytes = 0;
     while (!interrupted && Pa_GetStreamTime(stream) < deadline) {
         if (atomic_load(&queue.error)) { failure = "capture"; goto done; }
         if (started && (error = Pa_IsStreamActive(stream)) != 1) { failure = "stream-ended"; goto done; }
-        void *first, *second; ring_buffer_size_t n1, n2;
-        int available = PaUtil_GetRingBufferReadRegions(&queue.ring, 1, &first, &n1, &second, &n2) == 1;
-        struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}, {STDOUT_FILENO, available ? POLLOUT : 0, 0}};
-        int polled = poll(fds, 2, 1);
+        if (atomic_load(&writeFailed)) { failure = "pcm-write"; goto done; }
+        struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}};
+        int polled = poll(fds, 1, 10);
         if (polled < 0 && errno != EINTR) { failure = "poll"; goto done; }
         if (fds[0].revents & (POLLIN | POLLHUP)) {
             char data[128]; ssize_t count = read(STDIN_FILENO, data, sizeof(data));
@@ -264,14 +304,7 @@ int main(int argc, char **argv) {
                 else { failure = "command"; goto done; }
             }
         }
-        if (available && (fds[1].revents & POLLOUT)) {
-            CapturePacket *packet = first;
-            ssize_t count = write(STDOUT_FILENO, packet->wire + sent, packet->bytes - sent);
-            if (count < 0 && errno != EAGAIN && errno != EINTR) { failure = "pcm-write"; goto done; }
-            if (count > 0) sent += (size_t)count;
-            if (sent == packet->bytes) { PaUtil_AdvanceRingBufferReadIndex(&queue.ring, 1); sent = 0; }
-        }
-        if ((fds[0].revents | fds[1].revents) & (POLLERR | POLLNVAL) || (fds[1].revents & POLLHUP)) { failure = "pipe-closed"; goto done; }
+        if (fds[0].revents & (POLLERR | POLLNVAL)) { failure = "pipe-closed"; goto done; }
     }
     failure = interrupted ? "interrupted" : "deadline";
 done:
