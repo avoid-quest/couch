@@ -4,7 +4,6 @@ import { median, type LossSecond } from "./live-buffer";
 import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
-import { sendspinPower } from "../../shared/volume";
 
 // Couch's player for Live listeners. Its feed (live-feed.ts), in its own Worker, keeps the SDK's
 // connection, clock sync and decoding, and hands each decoded chunk straight to an AudioWorklet
@@ -45,9 +44,8 @@ const windowMs = 1000;
 // An output fills its buffers after it starts: on Linux's PulseAudio the lead read 40 to 66 ms in its
 // first second, then 47 to 56. The need is read from the seconds after it.
 const settleMs = 1000;
-// The SDK's volume curve and ramp (scheduler.js perceptualGain, VOLUME_RAMP_TIME_CONSTANT_SEC): Core
-// sends it the number that plays at Couch's gain.
-const gainOf = (volume: number, muted: boolean) => (muted ? 0 : (volume / 100) ** sendspinPower);
+// The SDK's volume curve and ramp (scheduler.js perceptualGain, VOLUME_RAMP_TIME_CONSTANT_SEC).
+const gainOf = (volume: number, muted: boolean) => (muted ? 0 : (volume / 100) ** 1.5);
 const volumeRampSec = 0.015;
 
 // Where the context's clock stands against performance.now() (context seconds minus performance

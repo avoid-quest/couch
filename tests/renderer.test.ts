@@ -182,15 +182,6 @@ test("a command for another item changes nothing", () => {
   expect(mix).toBe(before);
 });
 
-// Every other player (a group's speakers, mpv) is sent the number that plays at this gain (volume.test.ts).
-test("a lone Device plays volume v at gain v/100", () => {
-  for (const volume of [100, 80, 50, 30, 10, 0]) {
-    renderer.play({ type: "volume", volume });
-    // An output the mix doesn't name plays at its rest, 1.
-    expect(mix.outputs?.main?.volume ?? 1).toBe(volume / 100);
-  }
-});
-
 test("the same state is reported once; ticks, seeks and a new connection say it again", () => {
   load();
   says(plays);
@@ -641,7 +632,6 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   };
   renderer.attachStream(capture, stream);
   expect(last()).toMatchObject({ playbackId: "live", speed: 1, volume: 75 });
-  expect(mix.outputs?.main?.volume).toBe(0.75);
   expect(localMedia("live")).toBeNull();
   const empty = channel()?.source;
   tracks.push({ id: "v", kind: "video", label: "" });

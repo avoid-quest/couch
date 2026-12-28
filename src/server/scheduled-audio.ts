@@ -26,7 +26,6 @@ import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { compressorFilter } from "../shared/compressor";
 import { liveTitle, type LiveSource } from "../shared/live-input";
-import { sendspinVolume } from "../shared/volume";
 
 // Synced sound (#644 Delivery). Every Device plays sound over Sendspin with the official JS player;
 // Core runs the server. One FFmpeg per Playback decodes the source once and encodes it once per
@@ -47,10 +46,6 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   since?: number;
 };
 export type Member = { deviceId: string; level: number };
-// A speaker's level plays as it does on a lone Device: the player's own curve gets the number for that gain.
-const volumeCommand = (level: number) => ({
-  player: { command: PlayerCommand.VOLUME, volume: sendspinVolume(level) },
-});
 // Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
 const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
@@ -1272,7 +1267,9 @@ export function createScheduledAudio(options: {
           const session = sessions.get(member.deviceId),
             old = before.find((item) => item.deviceId === member.deviceId);
           if (session && old?.level !== member.level)
-            session.sendServerCommand(volumeCommand(member.level));
+            session.sendServerCommand({
+              player: { command: PlayerCommand.VOLUME, volume: member.level },
+            });
           if (session && !old) session.sendMetadata(metadata());
           begin(member.deviceId);
         }
@@ -1294,7 +1291,9 @@ export function createScheduledAudio(options: {
         if (screens.includes(clientId)) watch(clientId);
         const member = members.find((item) => item.deviceId === clientId);
         if (!member) return;
-        sessions.get(clientId)?.sendServerCommand(volumeCommand(member.level));
+        sessions
+          .get(clientId)
+          ?.sendServerCommand({ player: { command: PlayerCommand.VOLUME, volume: member.level } });
         sessions.get(clientId)?.sendMetadata(metadata());
         begin(clientId);
       },
