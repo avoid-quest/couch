@@ -451,6 +451,21 @@ export function createSendspin(options: {
       bridge(socket, `source=${encodeURIComponent(id)}&epoch=${sources.get(id)!.epoch}`);
       return true;
     },
+    /** One use of the worker's own address for this source's upload, so its sound doesn't wait for Core's event loop. */
+    async directUpload(id: string) {
+      const epoch = sources.get(id)?.epoch;
+      const port = await ready.catch(() => undefined);
+      const source = sources.get(id);
+      if (closed || failed || !port || !source || source.epoch !== epoch || source.error) return;
+      if (uploads.has(id)) return;
+      const ticket = randomUUID();
+      post({ type: "ticket", ticket, sourceId: id, epoch });
+      return `ws://127.0.0.1:${port}/?${new URLSearchParams({ source: id, ticket })}`;
+    },
+    /** The source goes on without its upload (it plays through the forwarding relay). */
+    endUpload(id: string) {
+      post({ type: "endUpload", sourceId: id, epoch: sources.get(id)?.epoch });
+    },
     endSource(id: string) {
       const epoch = sources.get(id)?.epoch;
       sources.delete(id);

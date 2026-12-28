@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import WebSocket from "ws";
+import { directUploadHeader } from "../src/shared/capture";
 import { liveFixture, until } from "./live-input.fixture";
 
 // Real Core authorization route; no microphone, installed data, or external service.
@@ -84,9 +85,45 @@ test(
         headers: { Origin: fixture.hub.origin },
       });
       assert.equal(response.status, 403);
-      const closed = once(replacement, "close");
+      replacement.close();
+      await once(replacement, "close");
+      // The native reader's upload goes to the audio worker itself, with a ticket for one connection.
+      const direct = async () => {
+        const answer = await new Promise<{ status?: number; location?: string }>((resolve) => {
+          const socket = new WebSocket(url, {
+            headers: { Origin: fixture.hub.origin, [directUploadHeader]: "1" },
+          });
+          socket.on("error", () => {});
+          socket.once("unexpected-response", (_request, { statusCode, headers }) => {
+            resolve({ status: statusCode, location: headers.location });
+            socket.terminate();
+          });
+        });
+        assert.equal(answer.status, 307);
+        return answer.location!;
+      };
+      const ticket = await direct();
+      assert.notEqual(new URL(ticket).port, url.port);
+      const own = await open(ticket);
+      assert.equal((await exchange(own)).type, "clock");
+      await assert.rejects(once(new WebSocket(ticket), "open"), "a ticket admits one connection");
+      const second = await open(await direct());
+      const [refused] = await once(second, "close");
+      assert.equal(refused, 1008, "a second ticket cannot take over the source's upload");
+      assert.equal((await exchange(own)).type, "clock");
+      // A busy worker can get the next reader's ticket before it sees that this upload has closed.
+      const older = await direct(),
+        next = await direct();
+      own.close();
+      await once(own, "close");
+      await assert.rejects(once(new WebSocket(older), "open"), "an older ticket no longer counts");
+      const reader = await open(next);
+      assert.equal((await exchange(reader)).type, "clock");
+      const unused = await direct();
+      const closed = once(reader, "close");
       await host.command({ type: "endLive", sourceId: "audio-upload" });
       await closed;
+      await assert.rejects(once(new WebSocket(unused), "open"), "a ticket ends with its source");
       await until(() => !host.state.liveSources?.length);
       const stale = await fetch(url.href.replace("ws:", "http:"), {
         headers: { Origin: fixture.hub.origin },

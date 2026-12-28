@@ -9,6 +9,8 @@ export type CaptureSource = {
 // `audio` asks for this computer's audio with a screen or window; system audio always includes it.
 export type CaptureSelection = { kind: CaptureKind; sourceId?: string; audio?: boolean };
 
+/** Asks Core to answer an upload with a redirect to its audio worker: a browser's WebSocket can't follow one. */
+export const directUploadHeader = "couch-direct-upload";
 /** A native input's callback size. */
 export type NativeBufferFrames = 128 | 256 | 512 | 1024;
 /** Zero-based device channels: one mono channel or an adjacent stereo pair. */

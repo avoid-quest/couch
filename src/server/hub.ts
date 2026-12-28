@@ -138,6 +138,7 @@ import { UnavailableError } from "./media-errors";
 import type { DisplayAction, DisplayState } from "../shared/display";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { fxActive, type FxSettings } from "../shared/fx";
+import { directUploadHeader } from "../shared/capture";
 
 type HubOptions = {
   hostname?: string;
@@ -291,11 +292,15 @@ export async function createHub(options: HubOptions) {
       logPlaybackError(sourceId, "Capture", undefined, error);
       const playing = all().filter((playback) => sourceOf(playback) === sourceId);
       // A share that plays only through the forwarding relay doesn't need its upload (as when the window reports it failed).
-      if (live.source(sourceId) && relayOnly(playing)) live.failUpload(sourceId, error);
+      if (live.source(sourceId) && relayOnly(playing)) failUpload(sourceId, error);
       else for (const playback of playing) unavailable(playback, error);
       broadcast();
     },
   });
+  const failUpload = (sourceId: string, error: string) => {
+    live.failUpload(sourceId, error);
+    sendspin.endUpload(sourceId);
+  };
   const hostname = options.managedLan ? "127.0.0.1" : (options.hostname ?? "0.0.0.0");
   let lan: ReturnType<typeof createLanListener<Listener & { stun?: boolean }>> | undefined;
   let lanError: string | null = null;
@@ -4714,6 +4719,17 @@ export async function createHub(options: HubOptions) {
         uploadId = url.searchParams.get("uploadId") ?? undefined;
       if (!live.acceptsUpload(sourceId, trusted ? hostId() : caller.device!.id, key, uploadId))
         return json({ error: "This capture upload is not authorized." }, 403);
+      if (
+        trusted &&
+        loopbackPeer(requestPeer(request)) &&
+        request.headers.has(directUploadHeader) &&
+        live.source(sourceId)?.audioDelivery === "pcm"
+      ) {
+        const location = await sendspin.directUpload(sourceId);
+        return location
+          ? new Response(null, { status: 307, headers: { Location: location } })
+          : json({ error: "The capture upload is no longer available." }, 409);
+      }
       return upgrade((socket) => {
         const source = live.source(sourceId),
           deviceId = trusted ? hostId() : caller.device!.id;
@@ -5360,7 +5376,7 @@ export async function createHub(options: HubOptions) {
             // Timestamped audio reaches speakers in step only through its upload, so that share ends with it.
             // One that plays only through the forwarding relay plays on, and can't play in step again.
             if (live.source(sourceId)?.audioDelivery !== "pcm") liveStreams.fail(sourceId, error);
-            else if (relayOnly(playing)) live.failUpload(sourceId, error);
+            else if (relayOnly(playing)) failUpload(sourceId, error);
             else {
               sendspin.endSource(sourceId);
               for (const playback of playing) unavailable(playback, error);
