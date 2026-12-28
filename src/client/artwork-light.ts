@@ -148,12 +148,33 @@ const cache = new Map<string, Art>();
 export const cachedArt = (src: string) => cache.get(src) ?? null;
 const pending = new Map<string, Promise<Art | null>>();
 
+// A browser has six connections to Core, and Core waits up to ten seconds for a picture's host. Without internet each
+// picture on a page comes to that, so they take three of the six: sound and lists never wait behind them.
+const mostReads = 3;
+let reads = 0;
+const queued: (() => void)[] = [];
+const throughCore = async (src: string, credentials: ApiCredentials) => {
+  if (reads < mostReads) reads++;
+  else await new Promise<void>((resolve) => queued.push(resolve));
+  try {
+    const response = await apiFetch(
+      credentials,
+      `/api/artwork?${new URLSearchParams({ url: src })}`,
+    );
+    return await response.blob();
+  } finally {
+    // Its place goes to the next.
+    const next = queued.shift();
+    if (next) next();
+    else reads--;
+  }
+};
+
 /** The picture's bytes: through Core, which reads hosts that don't allow a page to (CORS); a blob: is the page's own. */
 const picture = async (src: string, credentials: ApiCredentials | null | undefined) =>
-  (src.startsWith("blob:") || !credentials
-    ? await fetch(src, { referrerPolicy: "no-referrer" })
-    : await apiFetch(credentials, `/api/artwork?${new URLSearchParams({ url: src })}`)
-  ).blob();
+  src.startsWith("blob:") || !credentials
+    ? (await fetch(src, { referrerPolicy: "no-referrer" })).blob()
+    : throughCore(src, credentials);
 
 // Pictures read through Core, by address, as object URLs, for a host that refused the browser its picture (RaiPlay's
 // CDN refuses some phones). Kept while the page lives; past 64, the oldest no artwork shows is let go.
