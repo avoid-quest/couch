@@ -281,6 +281,12 @@ test(
         saved.close();
       }
       assert.equal((await f.api("/api/playlists", { name: "Next", scope: "upNext" })).status, 201);
+      const stops = () =>
+        f.receiver.messages.filter(
+          (message) => message.type === "player" && message.command.type === "stop",
+        ).length;
+      const stopsBeforeEnd = stops();
+      assert.equal(stopsBeforeEnd, 0);
       await f.publisher.command({ type: "endLive", sourceId: "mic" });
       await until(() => !f.publisher.state.liveSources?.length);
       assert.deepEqual(
@@ -288,11 +294,7 @@ test(
         ["normal"],
       );
       assert.equal(f.publisher.state.currentEntryId, null);
-      assert.ok(
-        f.receiver.messages.some(
-          (message) => message.type === "player" && message.command.type === "stop",
-        ),
-      );
+      await until(() => stops() > stopsBeforeEnd);
     } finally {
       await f.close();
     }

@@ -783,6 +783,7 @@ export function createSession(
     state.currentEntryId = entry.id;
     const resume = reason === "undoStop" ? stopped?.player : undefined;
     forgetStop();
+    const hadPlayback = state.player.status !== "idle";
     state.presentationId = reason === "play" || reason === "undoStop" ? playbackId : null;
     state.player = {
       ...state.player,
@@ -884,7 +885,7 @@ export function createSession(
         broadcast();
       };
       if (source instanceof Promise) {
-        send({ type: "stop" });
+        if (hadPlayback) send({ type: "stop" });
         void source.then(load).catch(failed);
       } else load(source);
     } catch (error) {
