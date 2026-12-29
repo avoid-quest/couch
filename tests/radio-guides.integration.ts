@@ -218,6 +218,31 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
   }
 });
 
+test("the shows of all stations are read one station at a time, so Core passes on sound in between", async () => {
+  // How many reads began since Core last had a turn for anything else.
+  let together = 0,
+    most = 0,
+    reads = 0;
+  const radio = createRadio({
+    databasePath: ":memory:",
+    fetch: async () => {
+      reads++;
+      most = Math.max(most, ++together);
+      setImmediate(() => (together = 0));
+      return new Response(null, { status: 404 });
+    },
+  });
+  try {
+    await radio.avoid();
+    reads = most = 0;
+    await radio.programmes();
+    // An answer may ask a station again while the next one's read begins.
+    assert.ok(reads > 5 && most < reads / 2, `${most} of ${reads} reads in one go`);
+  } finally {
+    radio.close();
+  }
+});
+
 test("a slow station holds up nobody: the others' shows come first, and its own with a change", async () => {
   const slow = Promise.withResolvers<Response>();
   const silent = Promise.withResolvers<Response>();
