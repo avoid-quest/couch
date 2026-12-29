@@ -4,6 +4,7 @@ import {
   type SendspinCoreConfig,
 } from "@sendspin/sendspin-js";
 import { arrivalLateMs } from "./room-arrivals";
+import { loadOpusDecoder, type OpusDecoder } from "./live-opus";
 import { liveRingWriter, type LiveRing } from "./live-ring";
 import {
   addStats,
@@ -26,12 +27,22 @@ import {
 // Sendspin's audio chunk: type 4, its stamp (int64), then send_ahead (uint32, µs), which Core writes
 // as it sends.
 class LiveCore extends SendspinCore {
-  // Each received chunk's send_ahead, by its stamp, until it's decoded.
+  // Each received chunk's send_ahead, by its stamp, until it's decoded: for a group's sound.
   received = new Map<number, number>();
+  // Live: takes each chunk. Its Opus decoder is undefined while it loads, and null where it can't: the SDK's plays then.
+  onLive: ((chunk: Omit<DecodedAudioChunk, "generation">) => void) | undefined;
+  opus: OpusDecoder | null | undefined;
   override handleBinaryMessage(data: ArrayBuffer) {
-    const view = new DataView(data);
-    if (view.byteLength >= 13 && view.getUint8(0) === 4)
-      this.received.set(Number(view.getBigInt64(1)), view.getUint32(9) / 1000);
+    const view = new DataView(data),
+      isChunk = view.byteLength >= 13 && view.getUint8(0) === 4;
+    if (!isChunk) return super.handleBinaryMessage(data);
+    const serverTimeUs = Number(view.getBigInt64(1));
+    if (!this.onLive) this.received.set(serverTimeUs, view.getUint32(9) / 1000);
+    else if (this.currentFormat?.codec === "opus" && this.opus !== null) {
+      // Nothing is heard yet while it loads.
+      const samples = this.opus?.(new Uint8Array(data, 13));
+      return samples && this.onLive({ serverTimeUs, samples, sampleRate: 48_000 });
+    }
     super.handleBinaryMessage(data);
   }
 }
@@ -148,7 +159,18 @@ export class LiveFeed {
         post({ type: "state", state });
       },
     });
-    this.core.onAudioData = (chunk) => this.play(chunk);
+    const { core } = this;
+    core.onAudioData = (chunk) => (isLive ? this.pass(chunk) : this.play(chunk));
+    if (isLive) {
+      core.onLive = (chunk) => this.pass(chunk);
+      loadOpusDecoder().then(
+        (decoder) => (core.opus = decoder),
+        (error: unknown) => {
+          console.error("Couch live feed: libopus didn't load.", error);
+          core.opus = null;
+        },
+      );
+    }
     this.core.onStreamStart = (_format, update) => {
       if (!update) this.restart();
     };
@@ -249,7 +271,6 @@ export class LiveFeed {
   }
 
   private play(chunk: DecodedAudioChunk) {
-    if (this.isLive) return this.pass(chunk);
     const core = this.core;
     const sendAheadMs = core.received.get(chunk.serverTimeUs);
     core.received.delete(chunk.serverTimeUs);
@@ -263,8 +284,11 @@ export class LiveFeed {
   }
 
   // A Live chunk plays as soon as it can, wherever its stamp stands. That only tells whether Core left something out.
-  private pass({ serverTimeUs: stampUs, samples: channels, sampleRate }: DecodedAudioChunk) {
-    this.core.received.clear();
+  private pass({
+    serverTimeUs: stampUs,
+    samples: channels,
+    sampleRate,
+  }: Omit<DecodedAudioChunk, "generation">) {
     const length = channels[0]?.length ?? 0,
       apartUs = this.follows ? stampUs - this.follows.stampUs : 0,
       left = apartUs > joinUs ? Math.round((apartUs * sampleRate) / 1e6) : 0,
