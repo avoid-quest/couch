@@ -13,10 +13,11 @@ void mock.module("../src/client/session/sendspin", () => {
 });
 // The Workers that wait for a join.
 let waiting = 0;
-void mock.module("../src/client/session/live-player", () => ({
-  getReady: () => (waiting ||= 1),
-  endReady: () => (waiting = 0),
-}));
+let whileItLoads: (() => void) | undefined;
+void mock.module("../src/client/session/live-player", () => {
+  whileItLoads?.();
+  return { getReady: () => (waiting ||= 1), endReady: () => (waiting = 0) };
+});
 const page = { hidden: false };
 Object.assign(globalThis, { document: page });
 void mock.module("../src/client/session/renderer", () => {
@@ -74,10 +75,16 @@ test("synced sound starts as Core last asked, also from a tap once it can load",
 test("Live's player gets ready only while there is one to join, in a page somebody looks at", async () => {
   isOffline = false;
   const live = { codec: "auto" as const, sourceId: "stage" };
-  // One that ends before the page is idle starts nothing.
+  // One that ends before the page is idle loads nothing, and one that ends while it loads starts nothing.
+  const end = mock(() => liveToJoin(false));
+  whileItLoads = end;
   liveToJoin(true);
   liveToJoin(false);
   await settle();
+  expect(end).not.toHaveBeenCalled();
+  liveToJoin(true);
+  await settle();
+  expect(end).toHaveBeenCalled();
   expect(waiting).toBe(0);
   page.hidden = true;
   liveToJoin(true);

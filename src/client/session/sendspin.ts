@@ -1,12 +1,6 @@
 import type { LiveAudioSettings } from "../../shared/audio-settings";
 import type * as Sendspin from "@sendspin/sendspin-js";
-import {
-  detectIsAndroid,
-  detectIsIOS,
-  type SendspinPlayer,
-  type Codec,
-  type SendspinPlayerConfig,
-} from "@sendspin/sendspin-js";
+import type { Codec, SendspinPlayer, SendspinPlayerConfig } from "@sendspin/sendspin-js";
 import { apiFetch, coreAnswerMs } from "../api/client";
 import { setSoundClock } from "./sound-clock";
 import { waitForTap } from "./tap-to-hear";
@@ -34,11 +28,15 @@ const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
 // sound. On Android, Chrome plays a context with an AudioWorklet through a FIFO whose underruns add delay its output
 // timestamps miss. On iOS the SDK's player plays through a media element whose delay no browser reports, and adds its
 // own allowance for it. A page on Couch's plain HTTP address has no AudioWorklet (docs/live-audio.md).
-const playsWorklets = () =>
-  !isAndroid() && !detectIsIOS() && "audioWorklet" in AudioContext.prototype;
+const playsWorklets = () => !isAndroid() && !isIOS() && "audioWorklet" in AudioContext.prototype;
 // Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
 // computer. Its platform still tells (Chromium's navigator_base.cc).
-const isAndroid = () => detectIsAndroid() || navigator.platform === "Linux armv81";
+const isAndroid = () =>
+  /Android/i.test(navigator.userAgent) || navigator.platform === "Linux armv81";
+// The SDK tells both too, but a page that asked it would load all of it only to look on.
+const isIOS = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // The SDK's player corrects small errors by adding or dropping a sample in a chunk, a click each time, and 0.8 % with a
 // native input's 120-frame PCM blocks, where Sendspin lets a player stray 0.5 % from normal speed. Here it plays 0.3 %
 // slower or faster instead, as Couch's own player does.

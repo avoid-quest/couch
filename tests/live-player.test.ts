@@ -301,6 +301,22 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
   expect(ready.isEnded).toBe(false);
 });
 
+test("a Worker that waits loads the decoder, and tells the page where that fails", async () => {
+  const { reportError } = globalThis,
+    before = opus,
+    told = mock(() => {}),
+    failure = new Error("offline");
+  await import("../src/client/session/live-feed-worker");
+  globalThis.reportError = told;
+  opus = Promise.reject(failure);
+  self.onmessage!(new MessageEvent("message", { data: { type: "ready" } }));
+  await Bun.sleep(0);
+  expect(told.mock.calls).toEqual([[failure]]);
+  globalThis.reportError = reportError;
+  self.onmessage = null;
+  opus = before;
+});
+
 test("an error in a running Worker doesn't stop its player", () => {
   const player = live();
   const stopped: Error[] = [];

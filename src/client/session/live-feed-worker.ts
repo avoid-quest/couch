@@ -9,7 +9,8 @@ scope.onmessage = ({ data }: MessageEvent<ToFeed>) => {
     feed = new LiveFeed(data.config, data.stored, data.pageMs, data.isLive, (message) =>
       scope.postMessage(message),
     );
-  else if (data.type === "ready") void loadOpusDecoder().catch(() => {});
+  // One without its decoder ends (live-player.ts getReady), so that the join tries to load it again.
+  else if (data.type === "ready") void loadOpusDecoder().catch(reportError);
   else feed?.handle(data);
   if (data.type === "destroy") scope.close();
 };

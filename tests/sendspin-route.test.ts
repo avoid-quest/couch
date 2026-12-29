@@ -185,11 +185,8 @@ class FixtureCore {
   timeSyncInfo = { synced: false };
   handleBinaryMessage(_data: ArrayBuffer) {}
 }
-// The SDK's own platform detection, which picks the player.
-const { detectIsAndroid, detectIsIOS, AudioScheduler } = await import("@sendspin/sendspin-js");
+const { AudioScheduler } = await import("@sendspin/sendspin-js");
 mock.module("@sendspin/sendspin-js", () => ({
-  detectIsAndroid,
-  detectIsIOS,
   SendspinPlayer: FixturePlayer,
   AudioScheduler: FixtureScheduler,
   SendspinCore: FixtureCore,
@@ -240,6 +237,8 @@ const onAndroid = () => {
 const { platform } = navigator;
 let system = platform;
 Object.defineProperty(navigator, "platform", { configurable: true, get: () => system });
+let maxTouchPoints = 0;
+Object.defineProperty(navigator, "maxTouchPoints", { get: () => maxTouchPoints });
 afterEach(async () => {
   listen(false, false, credentials, "Fixture");
   await settle();
@@ -248,6 +247,7 @@ afterEach(async () => {
   stored.clear();
   agent = userAgent;
   system = platform;
+  maxTouchPoints = 0;
   mayRunWorklets(true);
   played = [];
 });
@@ -278,8 +278,16 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
   system = "Linux armv81";
   await plays(false);
   // On iOS sound plays through a media element whose delay only the SDK's player allows for.
+  system = "iPhone";
   agent =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+  await plays(false);
+  // An iPad says it's a Mac, but has a touch screen.
+  system = "MacIntel";
+  agent =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15";
+  await plays(true);
+  maxTouchPoints = 5;
   await plays(false);
 });
 
