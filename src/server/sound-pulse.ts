@@ -231,8 +231,9 @@ export function pulseSound(): SoundBackend {
   };
 }
 
-// The app's own processes: its main process (Core's parent) and that process's
-// children, among them Chromium's audio service, and Core's mpv (Linux /proc).
+// The app's own processes: its main process (Core's parent), that process's
+// children and Core's mpv (Linux /proc). Chromium's sound plays in the first
+// where Live has short buffers (app/live-output.ts), else in one of the children.
 function appProcesses() {
   const pids = new Set([String(process.ppid)]);
   for (const entry of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {

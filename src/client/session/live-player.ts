@@ -7,6 +7,8 @@ import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 import { median } from "../../shared/live-need";
 import { sendspinPower } from "../../shared/volume";
+import type { CouchApp } from "../../shared/app-bridge";
+import { couchApp } from "./native-context";
 
 // Couch's player for all synced sound, Live and a group's, except a group's where no worklet plays well (sendspin.ts
 // playsWorklets): the SDK's plays that. Its feed (live-feed.ts), in its own Worker, keeps the SDK's connection, clock
@@ -124,6 +126,10 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
   };
 }
 
+// Settles once the app has seen to Live's last short output. The next one opens after that, or the app would take one for
+// the other where Live is left and joined again at once.
+let lastShort: Promise<void> = Promise.resolve();
+
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
@@ -142,6 +148,8 @@ export class LivePlayer {
   private gain: GainNode | undefined;
   private isAttached = false;
   private ready: Promise<void> | undefined;
+  private short: Promise<boolean> | undefined;
+  private ended = false;
   // The last second's readings, two at least: when (ms), the render clock less performance.now() (s), and the output's latency (s).
   private readings: { at: number; clock: number; latency: number }[] = [];
   // The latency of each second since the output started (s), and the second the last is from.
@@ -218,14 +226,46 @@ export class LivePlayer {
 
   // Call from a tap, before any other await, as the SDK's unlock().
   async unlock() {
+    if (this.isLive && couchApp?.liveOutput)
+      await (this.short ??= this.openShort(couchApp.liveOutput));
+    // Live may have ended while the app answered.
+    if (!this.ended) await this.run();
+  }
+  private async run() {
     const context = this.open();
     await Promise.all([this.ready, context.state !== "running" && context.resume()]);
   }
+  // Live in Couch's Linux app: an output with short buffers, or another one where they don't hold. Resolves once the
+  // first runs, while the app still sees to its threads.
+  private openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
+    const opened = lastShort.then(async () => {
+      if (!this.ended) await liveOutput(false).catch(() => {});
+      if (this.ended) return false;
+      await this.run().catch(() => {});
+      return true;
+    });
+    lastShort = opened.then(async (isOpen) => {
+      if (!isOpen) return;
+      const stays = await liveOutput(true).catch(() => false);
+      if (this.ended) return;
+      // Chromium closes an output that was silent for 30 s, and the next sound opens one the app doesn't know of. It
+      // doesn't while the sound also goes to a node that leads nowhere (its realtime_audio_destination_handler.cc).
+      if (stays) return void this.gain?.connect(this.context!.createAnalyser());
+      this.close();
+      this.interrupt();
+      await this.run().catch((reason) => this.onStopped?.(reason));
+    });
+    return opened;
+  }
 
   destroy() {
-    clearInterval(this.reader);
+    this.ended = true;
     // The feed says goodbye to Core and closes its Worker.
     this.send({ type: "destroy" });
+    this.close();
+  }
+  private close() {
+    clearInterval(this.reader);
     // What plays still fades out, which a closed context would cut: it's heard this much later.
     const context = this.context,
       fadedMs = closeMs + (this.ahead ?? context?.outputLatency ?? 0) * 1000;
@@ -330,7 +370,9 @@ export class LivePlayer {
     this.isAttached = true;
     this.send({ type: "port", port: port2, ring }, [port2]);
     this.sendClock();
-    context.addEventListener("statechange", () => this.interrupt());
+    context.addEventListener("statechange", () => {
+      if (this.context === context) this.interrupt();
+    });
     // Live plays by no clock.
     if (!this.isLive) this.reader = setInterval(() => this.read(), readingMs);
   }

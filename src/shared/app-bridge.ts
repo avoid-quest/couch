@@ -65,6 +65,11 @@ export type CouchApp = {
   /** Desktop Live microphone capture owned by Main, independent of this page's render loop. */
   liveAudio?(action: LiveAudioAction): Promise<AudioCaptureFormat | undefined>;
   nativeAudioInputs?(): Promise<NativeAudioInput[]>;
+  /**
+   * Linux, where it can: the output Live opens after `false` has short buffers. Once it's open, `true` resolves whether
+   * they hold; if not, Live opens another output, with the usual ones.
+   */
+  liveOutput?(open: boolean): Promise<boolean>;
   onLiveAudioError?(listener: (error: LiveAudioError) => void): () => void;
   /** What to allow in the system's settings before capturing this kind; null when nothing. */
   captureAccess?(kind: CaptureKind): Promise<string | null>;
