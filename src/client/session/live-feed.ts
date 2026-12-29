@@ -104,6 +104,8 @@ const chunkMs = ({ samples, sampleRate }: DecodedAudioChunk) =>
 
 export class LiveFeed {
   private core: LiveCore;
+  // What Core told of the track last.
+  private told: State["serverState"]["metadata"];
   private port: MessagePort | undefined;
   private write: ReturnType<typeof liveRingWriter> | undefined;
   private clock: LiveClock | undefined;
@@ -144,6 +146,7 @@ export class LiveFeed {
       },
       // The place it tells belongs to the group it tells of.
       onStateChange: (state) => {
+        this.told = state.serverState.metadata;
         this.report();
         post({ type: "state", state });
       },
@@ -243,7 +246,7 @@ export class LiveFeed {
         connected: core.isConnected,
         playing: core.isPlaying,
         timeSync: core.timeSyncInfo,
-        progress: core.trackProgress,
+        progress: this.progress(),
         sampleRate: core.currentFormat?.sample_rate,
         volume: core.volume,
         muted: core.muted,
@@ -268,6 +271,15 @@ export class LiveFeed {
     this.firstUs ??= chunk.serverTimeUs;
     this.kept.push(chunk);
     this.handOver();
+  }
+
+  // Where the track is. A place before 0 is one that has yet to begin, which the SDK's own reading takes for 0.
+  private progress() {
+    const { progress, timestamp = 0 } = this.told ?? {};
+    if (!progress) return null;
+    const { track_progress: at, track_duration: durationMs, playback_speed: speed } = progress,
+      positionMs = at + ((this.core.getCurrentServerTimeUs() - timestamp) * speed) / 1e6;
+    return { positionMs, durationMs, playbackSpeed: speed / 1000 };
   }
 
   // Lets go of the chunks whose time has passed and gives the worklet those that play soon.

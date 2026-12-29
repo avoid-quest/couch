@@ -136,9 +136,11 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
   async function receiver(index: number, codec: AudioCodec, capacity: number, interval: number) {
     const key = keys[index]!,
       frames: { timestamp: number; bytes: Buffer }[] = [],
-      streams: string[] = [];
+      streams: string[] = [],
+      progress: { timestamp: number; place: number; speed: number }[] = [];
     let most = 0;
-    const client = new SendspinClient(key.peerId, `Receiver ${index}`, [Roles.PLAYER], {
+    const roles = [Roles.PLAYER, Roles.METADATA];
+    const client = new SendspinClient(key.peerId, `Receiver ${index}`, roles, {
       playerSupport: {
         supported_formats: [{ codec, channels: 2, sample_rate: 48_000, bit_depth: 16 }],
         buffer_capacity: capacity,
@@ -146,6 +148,13 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       },
     });
     clients.push(client);
+    // Where the sound is for a picture that follows it (s), and when that was so.
+    client.addMetadataListener(({ metadata }) => {
+      const { track_progress, playback_speed } = metadata?.progress ?? {};
+      if (track_progress === undefined || playback_speed === undefined) return;
+      const { timestamp } = metadata!;
+      progress.push({ timestamp, place: track_progress / 1000, speed: playback_speed / 1000 });
+    });
     client.addStreamStartListener(() => streams.push("start"));
     client.addStreamClearListener(() => streams.push("clear"));
     client.addStreamEndListener((roles) => streams.push(roles ? `end ${roles.join(",")}` : "end"));
@@ -167,6 +176,7 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       client,
       frames,
       streams,
+      progress,
       get most() {
         return most;
       },
@@ -574,10 +584,10 @@ for (const source of [
         for (const clock of clocks) {
           let heard = 0;
           for (const frame of frames) {
-            if (clock.at < frame.timestamp) break;
             const duration = frame.bytes.length / 192_000;
             const elapsed = (clock.at - frame.timestamp) / 1e6;
-            heard += Math.min(elapsed, duration);
+            // Told before its sound starts, it goes on to where that does.
+            if (elapsed >= 0 || clock.playing) heard += Math.min(elapsed, duration);
             if (elapsed < duration) break;
           }
           // A buffered picture corrects errors above 25 ms; codec boundaries must not trigger it.
@@ -689,6 +699,36 @@ test(
     assert.deepEqual(speaker.streams, ["start", "end player,visualizer", "start", "end"]);
   },
 );
+
+// A picture needs a moment to start, so its page is told when the sound will, not once it did.
+for (const startPosition of [0, 5])
+  test(
+    `a screen is told ahead when a song starts at ${startPosition} s`,
+    { timeout: 20_000, skip },
+    async (t) => {
+      const { group, counts, receiver } = await fixture(t);
+      const room = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+      group.screens([room.id]);
+      group.members([{ deviceId: room.id, level: 100 }]);
+      group.send({
+        type: "load",
+        playbackId: "ahead",
+        source: counts,
+        duration: 30,
+        startPosition,
+      });
+      const told = () => room.progress.find(({ speed }) => speed === 1);
+      await until(() => !!told() && room.frames.length > 0, "The song never started.");
+      const { timestamp: heardAt } = room.frames[0]!,
+        { timestamp, place } = told()!;
+      assert.ok(
+        timestamp < heardAt,
+        `told ${(timestamp - heardAt) / 1000} ms after its first sound`,
+      );
+      const then = place + (heardAt - timestamp) / 1e6;
+      assert.ok(Math.abs(then - startPosition) < 0.003, `at ${then} s with its first sound`);
+    },
+  );
 
 // A relaxed start waits for each player's declared startup lead, a hint Core honours up to 5 s.
 for (const { declared, expected } of [
