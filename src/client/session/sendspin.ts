@@ -22,7 +22,6 @@ import {
   nextLateSteps,
   recurringLateMs,
   noLateSteps,
-  sdkBatchMs,
   sdkLateSteps,
   withLateSteps,
 } from "./live-buffer";
@@ -37,6 +36,7 @@ import {
   reportsOutputLatency,
   sampleLiveArrival,
   sampleLiveLoss,
+  liveJumpMs,
 } from "./live-loss";
 import { measureRoomArrivals, roomOutputMs, sampleRoomArrival } from "./room-arrivals";
 
@@ -315,7 +315,8 @@ let bufferTimer: ReturnType<typeof setInterval> | undefined;
 // its base latency, too little a need, so readings come from a running context. Its first
 // declaration places it, so that one has to be right.
 let sounding: Player | undefined;
-// sample: add this second's readings. atOnce: what it reads now counts by itself, as LivePlayer corrected its latency.
+// sample: add this second's readings. atOnce: what it reads now counts by itself, as LivePlayer corrected its latency
+// or the SDK's player just dropped a late chunk.
 const updateBuffer = (created: Player, sample = false, atOnce = false) => {
   if (connected !== created || !liveSettings) return;
   const worklet = isOwn(created);
@@ -352,7 +353,12 @@ const updateBuffer = (created: Player, sample = false, atOnce = false) => {
   // The first declaration waits for the measurement too.
   const network = networkMs ?? measuredLateMs(arrivals);
   if (network === undefined) return;
-  needMs = declareLiveBuffer(needMs, latencyReadings, (worklet ? 0 : sdkBatchMs) + network, atOnce);
+  needMs = declareLiveBuffer(
+    needMs,
+    latencyReadings,
+    network + (worklet ? 0 : liveJumpMs()),
+    atOnce,
+  );
   if (needMs !== undefined) networkMs = network;
   const next = needMs === undefined ? undefined : withLateSteps(needMs, lateSteps.lateMs);
   if (next === undefined || next === declaredBufferMs) return;
@@ -451,7 +457,11 @@ export function listen(
         );
       }
       if (sdkLive) {
-        countLiveLoss(sendspin, () => (connected && !isOwn(connected) ? connected : null));
+        countLiveLoss(
+          sendspin,
+          () => (connected && !isOwn(connected) ? connected : null),
+          (losing) => connected && updateBuffer(connected, false, losing),
+        );
         measureLiveArrivals(declaredBufferMs === undefined);
       }
       await apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" });

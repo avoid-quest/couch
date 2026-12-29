@@ -4,24 +4,21 @@ import { arrivalLateMs, type LossSecond } from "./live-buffer";
 // Which Live chunks a listener lost to its own lateness, chunk by chunk, where the SDK's player plays Live
 // (sendspin.ts sdkPlays); elsewhere Couch's worklet counts them (@avoid.quest/media/sync).
 // The SDK's player (scheduler.js) makes each decoded chunk a buffer (handleDecodedChunk →
-// createBuffer) and starts it at its next batch, or drops it silently because its start has
-// already passed. A chunk is lost
+// createBuffer) and starts it in a batch, or drops it silently because its start has already passed.
+// While Live plays, Couch runs that batch as each chunk arrives. A chunk is lost
 // when its start, its stamp less the output latency and Sync delay, passed and the player never
 // started it. Chunks Core never sent can't count, nor ones a stream clear discarded, nor a step's
 // changeover: Core stamps the chunks after it later, which the player can always start. Nor chunks
 // whose start fell while the context wasn't running: it plays nothing then.
-// A chunk the player started too late counts too: its sound ran out while it held the chunk (a
-// busy page runs its batch after the last chunk ended), so the chunk starts after a silence. It
-// counts only when its stamp follows on from the chunk before it (Core sent nothing in between) and
-// it was received before that chunk ended. A chunk the player dropped breaks that chain, so it
-// counts once. More lead cures both: the next batch has longer before the sound runs out.
+// A chunk that starts after a silence counts too, whatever caused it: the sound before it ran out. It
+// counts only when its stamp follows on from the chunk before it (Core sent nothing in between). A
+// chunk the player dropped breaks that chain, so it counts once. More lead cures both.
 // Nor chunks the player discarded in a guarded cutover (scheduler.js performGuardedCutover, on a
 // sync recorrection or a Sync delay or clock change): it starts nothing in its 0.3 s guard and
 // drops what falls in it, however early it arrived. They're excused from the cutover on, so a
 // sample before the player starts its next chunk can't count them.
 // How late a dropped chunk was: how far its start had passed when the player's batch dropped it.
-// That's what a step must add for the batch to start it. A started-late chunk has no lateness: it
-// wasn't late, the page was busy.
+// That's what a step must add for the batch to start it. A chunk that started after a silence has none.
 // Before its first sound the listener only measures how late chunks reach it (live-buffer.ts
 // measureSeconds): each decoded chunk is measured and never reaches the player, which plays nothing
 // until Core places the listener and clears its stream.
@@ -30,16 +27,19 @@ type Player = Sendspin.SendspinPlayer;
 
 // A received buffer the player hasn't started, by its chunk's stamp (server time, µs).
 const pending = new Map<AudioBuffer, number>();
-// Each received buffer's stamp, and when it was received on its context's clock (s).
-const receivedBuffers = new WeakMap<AudioBuffer, { stampUs: number; at: number }>();
+// Each received buffer's stamp (server time, µs).
+const receivedBuffers = new WeakMap<AudioBuffer, number>();
 // How far each received buffer's start had passed at the batch that left it unstarted (ms).
 const lateness = new WeakMap<AudioBuffer, number>();
 // The last received chunk the player started: where its sound ends (context clock, s) and where its
 // stamp ends (µs).
 let chain: { end: number; stampEndUs: number } | undefined;
-// Stamps are whole µs and the player starts each chunk on its nearest frame (half a sample): within
-// this, two chunks join. Well under a chunk (5 ms), so a chunk Core never sent never joins.
-const joinSec = 0.001;
+// Within this, a chunk's stamp follows on from the one before. Well under a chunk (2.7 ms at least), so
+// a chunk Core never sent never does.
+const joinUs = 1000;
+// The player starts each chunk on its nearest frame, half a frame away at most: more than this between
+// two chunks is a silence.
+const silenceFrames = 2;
 let dried = 0;
 // The stamps each recent guarded cutover may have discarded (µs).
 let cuts: { fromUs: number; toUs: number }[] = [];
@@ -66,15 +66,42 @@ let measure: "measuring" | "placing" | undefined;
 // the latest chunk measured since the last sample arrived (ms).
 const measured = new Map<number, number>();
 let arrival: number | undefined;
+// The render clock stands still, then jumps a whole callback ahead (s). Chrome reports that callback as
+// baseLatency; WebKit and Firefox report a block at most, so there the longest jump seen stands in. A jump
+// shows when the clock moved more than twice as far as time did since the chunk before. Two running have to
+// agree, as a stalled output jumps once.
+let callbackSec = 0;
+let jumpSec = 0;
+let seen = { clock: 0, at: 0 };
+let needsMore = (_losing: boolean) => {};
+const watchCallback = ({ baseLatency, currentTime, sampleRate }: AudioContext) => {
+  const at = performance.now() / 1000,
+    block = 128 / sampleRate,
+    moved = currentTime - seen.clock,
+    jumped = moved > 2 * (at - seen.at);
+  seen = { clock: currentTime, at };
+  if (moved <= 0) return;
+  // Jumps of the same callback differ by a block at most. The half: rounding.
+  const agree = jumped && Math.abs(moved - jumpSec) < 1.5 * block,
+    callback = baseLatency > 1.5 * block || !agree ? baseLatency : Math.min(moved, jumpSec);
+  jumpSec = jumped ? moved : 0;
+  if (callback <= callbackSec) return;
+  callbackSec = callback;
+  needsMore(false);
+};
 const interrupt = () => {
   interrupted = true;
   chain = undefined;
+  if (!counting || scheduler?.getAudioContext()?.state === "running") return;
+  // The player's estimate of the output's clock (clock-source.js, private) runs up to 100 ms ahead while the
+  // output stands still: chunks would start that much late, and as much sound be lost as it comes back. It begins
+  // again as the output stops: once it runs, a chunk can come before this event.
+  (scheduler as unknown as { clockSource?: { reset(): void } }).clockSource?.reset();
 };
 const leadUs = (listener: Player) =>
   (listener.syncInfo.outputLatencyMs + (scheduler?.getSyncDelayMs() ?? 0)) * 1000;
-// A chunk whose start passed less than this ago may still be in the player's batch, which runs
-// 15 ms after a chunk arrives; the player's smoothed output latency also differs from the reading
-// by a few ms. Such a chunk is judged at the next sample instead.
+// The player's smoothed output latency differs from the reading by a few ms. A chunk whose start
+// passed less than this ago is judged at the next sample instead.
 const graceUs = 100_000;
 const heard = (playing: Sendspin.AudioScheduler) => {
   scheduler = playing;
@@ -86,8 +113,15 @@ const readFrom = (buffer: AudioBuffer) => {
   });
 };
 
-export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player | null) {
+// more: the listener may need more: the render clock's jumps grew (liveJumpMs), or the player just dropped a
+// chunk (losing), as when the output's latency rises.
+export function countLiveLoss(
+  sendspin: typeof Sendspin,
+  current: () => Player | null,
+  more: (losing: boolean) => void,
+) {
   player = current;
+  needsMore = more;
   // A test's stand-in library may have only the player.
   if (installed || !sendspin.AudioScheduler || typeof AudioBufferSourceNode === "undefined") return;
   installed = true;
@@ -114,6 +148,9 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
   scheduling.handleDecodedChunk = function (chunk) {
     heard(this);
     const listener = counting ? player() : null;
+    const context = this.getAudioContext(),
+      running = context?.state === "running";
+    if (listener && running) watchCallback(context);
     if (counting && measure) {
       const sendAheadMs = measured.get(chunk.serverTimeUs);
       measured.delete(chunk.serverTimeUs);
@@ -127,6 +164,9 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
       }
       return;
     }
+    // A context that doesn't run (a phone waiting for its tap) plays nothing, and the player would keep every
+    // chunk until it does.
+    if (counting && !running) return;
     if (!listener?.timeSyncInfo.synced) return decoded.call(this, chunk);
     decoding = chunk.serverTimeUs;
     try {
@@ -134,6 +174,9 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
     } finally {
       decoding = undefined;
     }
+    // The player starts it now. Its own batch comes 15 ms after a chunk (scheduler.js
+    // scheduleQueueProcessing), and every Live chunk would have to arrive that much sooner.
+    this.processAudioQueue();
   };
   // A private method: wrapped only where the SDK still has it.
   const cutting = scheduling as unknown as {
@@ -165,9 +208,13 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
     batch.apply(this, args);
     if (nowUs === undefined) return;
     const lead = leadUs(listener!);
+    let losing = false;
     for (const [buffer, stampUs] of pending)
-      if (!lateness.has(buffer) && stampUs - lead < nowUs)
+      if (!lateness.has(buffer) && stampUs - lead < nowUs) {
         lateness.set(buffer, (nowUs - stampUs + lead) / 1000);
+        losing = true;
+      }
+    if (losing) needsMore(true);
   };
   const clear = scheduling.clearBuffers;
   // On a stream clear, start or end (index.js), and as the player stops.
@@ -182,7 +229,7 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
     const buffer = createBuffer.apply(this, args);
     if (decoding !== undefined) {
       pending.set(buffer, decoding);
-      receivedBuffers.set(buffer, { stampUs: decoding, at: this.currentTime });
+      receivedBuffers.set(buffer, decoding);
       received++;
       decoding = undefined;
     }
@@ -196,17 +243,17 @@ export function countLiveLoss(sendspin: typeof Sendspin, current: () => Player |
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args) {
     const buffer = this.buffer;
-    const chunk = buffer && (receivedBuffers.get(buffer) ?? (read && receivedBuffers.get(read)));
+    const stampUs = buffer && (receivedBuffers.get(buffer) ?? (read && receivedBuffers.get(read)));
     if (buffer && !pending.delete(buffer) && read) pending.delete(read);
     read = undefined;
-    if (chunk) {
+    if (buffer && stampUs != null) {
       const [when = 0, offset = 0] = args,
-        now = this.context.currentTime;
-      const follows = chain && Math.abs(chunk.stampUs - chain.stampEndUs) <= joinSec * 1e6;
-      if (follows && chunk.at <= chain!.end && now > chain!.end + joinSec) dried++;
+        from = Math.max(when, this.context.currentTime);
+      const follows = chain && Math.abs(stampUs - chain.stampEndUs) <= joinUs;
+      if (follows && from > chain!.end + silenceFrames / this.context.sampleRate) dried++;
       chain = {
-        end: Math.max(when, now) + (buffer.duration - offset) / this.playbackRate.value,
-        stampEndUs: chunk.stampUs + buffer.duration * 1e6,
+        end: from + (buffer.duration - offset) / this.playbackRate.value,
+        stampEndUs: stampUs + buffer.duration * 1e6,
       };
     }
     return start.apply(this, args);
@@ -232,6 +279,12 @@ export function sampleLiveArrival() {
   return latest;
 }
 
+// How much sooner than its output latency a chunk has to reach the player (ms). The player drops a chunk whose
+// start has passed on the render clock (scheduler.js processAudioQueue), which jumps ahead of the even clock the
+// player places chunks by: a callback at a time, in whole blocks of 128 frames.
+export const liveJumpMs = () =>
+  (callbackSec + 128 / (scheduler?.getAudioContext()?.sampleRate ?? 48_000)) * 1000;
+
 // Count only while a Live listen samples it, so nothing piles up otherwise.
 export function countingLiveLoss(on: boolean) {
   counting = on;
@@ -240,6 +293,7 @@ export function countingLiveLoss(on: boolean) {
   chain = undefined;
   cuts = [];
   dried = 0;
+  callbackSec = jumpSec = 0;
 }
 
 // Once a second: the chunks received since the last sample, those lost (dropped or started after a

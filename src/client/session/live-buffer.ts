@@ -6,13 +6,11 @@ import { liveLateStepMs, liveReadings, risenNeed } from "../../shared/live-need"
 // - Couch's player: the most the context's render clock runs ahead of what's heard
 //   (LivePlayer.outputMs, the output's latency and its render callback). Nothing for the player
 //   itself: it hands each decoded chunk to the worklet at once.
-// - The SDK's player, where it plays (sendspin.ts sdkPlays): syncInfo.outputLatencyMs, plus its
-//   scheduling batch: it handles received chunks 15 ms after the first of them (scheduler.js
-//   scheduleQueueProcessing, setTimeout(..., 15)), so a chunk may wait that long.
+// - The SDK's player, where it plays (sendspin.ts sdkPlays): syncInfo.outputLatencyMs, plus what its render
+//   clock can jump ahead (live-loss.ts liveJumpMs). It starts each chunk as it arrives.
 // Plus how late chunks reach it, measured before its first sound (measuredLateMs). A listener whose
 // network or page gets worse later loses chunks to it, counts that itself and asks for late steps
 // (nextLateSteps).
-export const sdkBatchMs = 15;
 // Core and Sendspin bound declarations to 5 s.
 export const limitMs = 5000;
 

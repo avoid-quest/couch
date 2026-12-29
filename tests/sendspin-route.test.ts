@@ -65,10 +65,13 @@ class FixtureLivePlayer extends FixturePlayer {
 const measuring = 5;
 // 200 chunks a second, sent 95 ms ahead of their stamps, none lost.
 const clean: LossSecond = { chunks: 200, lost: 0, sendAheadMs: 95 };
-// The SDK's scheduler, as far as Couch reaches it: it makes each decoded chunk a buffer and, at its
-// next batch, starts it (as a copy when it corrects it by a sample) or drops it if its start passed.
+// The SDK's scheduler, as far as Couch reaches it: it makes each decoded chunk a buffer and, in a
+// batch, starts it (as a copy when it corrects it by a sample) or drops it if its start passed.
 class FixtureScheduler {
   queue: { buffer: AudioBuffer; stampUs: number }[] = [];
+  // How often the player's estimate of the output's clock began again.
+  clockResets = 0;
+  clockSource = { reset: () => void this.clockResets++ };
   // A guarded cutover: the player starts nothing whose start falls before this (server time, µs).
   guardUs = 0;
   // A test starts what it holds itself, or gives it the starts of a batch.
@@ -134,6 +137,7 @@ class FixtureBuffer {
 class Context extends EventTarget {
   state = "running";
   sampleRate = 48_000;
+  baseLatency = 128 / 48_000;
   currentTime = 0;
   destination = {};
   // The silences that wait for this output to play them.
@@ -259,7 +263,16 @@ const onAndroid = () => {
 const { platform } = navigator;
 let system = platform;
 Object.defineProperty(navigator, "platform", { configurable: true, get: () => system });
+// A phone on Live: this device's clock is the synced clock, and its context's moves with it.
+let clock: { mockRestore: () => void } | undefined;
+const onPhone = () => {
+  useWebAudio();
+  onAndroid();
+  clock = spyOn(performance, "now").mockImplementation(() => serverNowUs / 1000);
+};
 afterEach(async () => {
+  clock?.mockRestore();
+  clock = undefined;
   listen(false, false, credentials, "Fixture");
   await settle();
   stored.clear();
@@ -835,6 +848,7 @@ async function measure(
   for (let second = 0; second < measuring; second++) {
     for (let chunk = 0; chunk < 50; chunk++) {
       serverNowUs += 20_000;
+      scheduler.context.currentTime = serverNowUs / 1e6;
       const stampUs = serverNowUs + 1_000_000,
         header = new DataView(new ArrayBuffer(13));
       header.setUint8(0, 4);
@@ -929,22 +943,21 @@ test("loss with no lateness, the sound running out early, steps 10 ms", async ()
 
 // On Android, Live plays with the SDK's player, whose lost chunks Couch counts itself (live-loss.ts).
 test("a listener steps for chunks it received and couldn't play, not for chunks Core never sent", async () => {
-  useWebAudio();
-  onAndroid();
+  onPhone();
   const tick = await sampling(async () => {
     listen(true, false, credentials, "Fixture", { codec: "pcm" });
     await settle();
   });
   const player = players.at(-1)!,
     context = new Context(),
-    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext),
-    outputUs = player.syncInfo.outputLatencyMs * 1000;
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
   scheduler.initAudioContext();
   const core = new FixtureCore();
   await measure(tick, scheduler);
   // A second of 50 chunks, each arriving `aheadMs` before its stamp and sent `sendAheadMs` before
-  // it; the player's batch runs after each (busy: only after the second's sample).
-  const second = async (chunks: number, aheadMs: number, busy = false, sendAheadMs = 95) => {
+  // it (held: the player starts them only after the second's sample).
+  const second = async (chunks: number, aheadMs: number, held = false, sendAheadMs = 95) => {
+    scheduler.holds = held;
     for (let chunk = 0; chunk < chunks; chunk++) {
       serverNowUs += 20_000;
       const header = new DataView(new ArrayBuffer(13));
@@ -954,20 +967,20 @@ test("a listener steps for chunks it received and couldn't play, not for chunks 
       core.handleBinaryMessage(header.buffer);
       scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + aheadMs * 1000 });
       await settle();
-      if (!busy) scheduler.processAudioQueue(outputUs);
     }
     serverNowUs += chunks ? 0 : 1_000_000;
     tick(1);
-    if (busy) scheduler.processAudioQueue(outputUs);
+    scheduler.holds = false;
+    scheduler.processAudioQueue();
   };
   for (let i = 0; i < 10; i++) await second(50, 100);
-  // Its own need: output 27 + the player's batch 15, read twice the same.
-  expect(player.buffers).toEqual([42]);
+  // Its own need: output 27 + a callback of 128 frames + 128 frames.
+  expect(player.buffers).toEqual([33]);
   // Core sends nothing (its input stalled, or what it had was already late).
   for (let i = 0; i < 10; i++) await second(0, 0);
-  // A busy page holds chunks past the sample, but starts them before their starts pass: not lost.
+  // The player holds chunks past the sample, but starts them before their starts pass: not lost.
   for (let i = 0; i < 10; i++) await second(50, 1100, true);
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
   // A stream clear discards what the player held: not lost either.
   for (let i = 0; i < 10; i++) {
     for (let chunk = 0; chunk < 50; chunk++)
@@ -975,7 +988,7 @@ test("a listener steps for chunks it received and couldn't play, not for chunks 
     scheduler.clearBuffers();
     tick(1);
   }
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
   // Chunks whose starts fell while the context was suspended between two samples: not lost.
   for (let i = 0; i < 10; i++) {
     context.suspendFor(() => {
@@ -984,39 +997,38 @@ test("a listener steps for chunks it received and couldn't play, not for chunks 
     });
     await second(0, 0);
   }
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
   // Chunks arrive after their starts in two spells (the first counted over two samples), two clean
   // seconds apart. Each arrives 10 ms before its stamp, 17 ms after its start (output 27): a 20 ms
   // step, asked of Core 10 ms at a time.
   await second(50, 10);
   for (let i = 0; i < 3; i++) await second(50, 100);
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
   await second(50, 10);
-  expect(player.buffers).toEqual([42, 52]);
+  expect(player.buffers).toEqual([33, 43]);
   // Core applies the first part, and the player slews to it: no second part until it's within 8 ms.
   player.syncInfo.syncErrorMs = -10;
   for (let i = 0; i < 2; i++) await second(50, 10, false, 105);
-  expect(player.buffers).toEqual([42, 52]);
+  expect(player.buffers).toEqual([33, 43]);
   player.syncInfo.syncErrorMs = -5;
   await second(50, 10, false, 105);
-  expect(player.buffers).toEqual([42, 52, 62]);
+  expect(player.buffers).toEqual([33, 43, 53]);
   // Core sends its chunks the whole step further ahead and the player slewed to it. The same loss
   // still runs in every second after it: once three seconds show that, the next step's first part.
   for (let i = 0; i < 4; i++) await second(50, 10, false, 115);
-  expect(player.buffers).toEqual([42, 52, 62]);
+  expect(player.buffers).toEqual([33, 43, 53]);
   await second(50, 10, false, 115);
-  expect(player.buffers).toEqual([42, 52, 62, 72]);
+  expect(player.buffers).toEqual([33, 43, 53, 63]);
   // Its next listen learns its own steps: it starts at its need, whatever an older Couch stored.
   await leave();
   stored.set("couch.live-steps:http://localhost", JSON.stringify({ steps: 2, spare: 0 }));
   const again = new FixtureScheduler(context as unknown as BaseAudioContext);
   await measure(await join(), again);
-  expect(players.at(-1)!.buffers).toEqual([42]);
+  expect(players.at(-1)!.buffers).toEqual([33]);
 });
 
-test("a listener steps when its player runs dry holding chunks, not for a gap Core left or a late arrival", async () => {
-  useWebAudio();
-  onAndroid();
+test("a listener steps when its sound ran out before the next chunk, not for a gap Core left", async () => {
+  onPhone();
   const tick = await sampling(async () => {
     listen(true, false, credentials, "Fixture", { codec: "pcm" });
     await settle();
@@ -1026,6 +1038,7 @@ test("a listener steps when its player runs dry holding chunks, not for a gap Co
     scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
   scheduler.initAudioContext();
   await measure(tick, scheduler);
+  scheduler.holds = true;
   // The context's clock is the synced clock here. Each 20 ms chunk is received 100 ms before its
   // stamp, and the player starts it where the one before it ended.
   let stampUs = serverNowUs + 100_000,
@@ -1045,8 +1058,8 @@ test("a listener steps when its player runs dry holding chunks, not for a gap Co
     for (let chunk = 0; chunk < 50; chunk++) {
       const faulty = chunk === 25 ? fault : undefined;
       if (faulty === "gap") stampUs += 20_000;
-      serverNowUs = stampUs - 100_000;
-      context.currentTime = faulty === "late" ? end + 0.005 : serverNowUs / 1e6;
+      serverNowUs = faulty === "late" ? (end + 0.005) * 1e6 : stampUs - 100_000;
+      context.currentTime = serverNowUs / 1e6;
       scheduler.handleDecodedChunk({ serverTimeUs: stampUs });
       stampUs += 20_000;
       if (faulty === undefined) play();
@@ -1058,27 +1071,24 @@ test("a listener steps when its player runs dry holding chunks, not for a gap Co
     tick(1);
   };
   for (let i = 0; i < 10; i++) second();
-  expect(player.buffers).toEqual([42]);
-  for (const fault of ["gap", undefined, "late", undefined, "gap", undefined, "late"] as const)
-    second(fault);
+  expect(player.buffers).toEqual([33]);
+  for (const fault of ["gap", undefined, "gap", undefined, "gap"] as const) second(fault);
   for (let i = 0; i < 10; i++) second();
-  expect(player.buffers).toEqual([42]);
-  // Two dry-outs in ten seconds: loss that recurs.
+  expect(player.buffers).toEqual([33]);
+  // Two silences in ten seconds, whatever caused them: loss that recurs.
   second("dry");
   second();
-  expect(player.buffers).toEqual([42]);
-  second("dry");
-  expect(player.buffers).toEqual([42, 52]);
+  expect(player.buffers).toEqual([33]);
+  second("late");
+  expect(player.buffers).toEqual([33, 43]);
 });
 
 test("chunks a guarded cutover discards never count, even when a sample comes before the next start", async () => {
-  useWebAudio();
-  onAndroid();
+  onPhone();
   const tick = await join();
   const player = players.at(-1)!,
     context = new Context(),
-    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext),
-    outputUs = player.syncInfo.outputLatencyMs * 1000;
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
   scheduler.initAudioContext();
   await measure(tick, scheduler);
   // Chunks received 100 ms before their stamps, so each starts 73 ms after it arrives. A cutover
@@ -1090,18 +1100,17 @@ test("chunks a guarded cutover discards never count, even when a sample comes be
       context.currentTime = serverNowUs / 1e6;
       scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 100_000 });
       if (chunk === cutoverAt) scheduler.performGuardedCutover();
-      scheduler.processAudioQueue(outputUs);
     }
     tick(1);
   };
   for (let i = 0; i < 10; i++) second();
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
   // Two cutovers in ten seconds: two spells, were their discards lost.
   second(40);
   for (let i = 0; i < 4; i++) second();
   second(40);
   for (let i = 0; i < 60; i++) second();
-  expect(player.buffers).toEqual([42]);
+  expect(player.buffers).toEqual([33]);
 });
 
 test("a clean wired listener starts at its bare need, and one stall while it measures doesn't move it", async () => {
@@ -1122,26 +1131,24 @@ test("a clean wired listener starts at its bare need, and one stall while it mea
 });
 
 test("a listener whose arrivals have a 60 ms tail starts at a placement covering it", async () => {
-  useWebAudio();
-  onAndroid();
+  onPhone();
   const tick = await join();
   const player = players.at(-1)!,
     context = new Context(),
-    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext),
-    outputUs = player.syncInfo.outputLatencyMs * 1000;
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
   scheduler.initAudioContext();
   // Every tenth chunk reaches it 60 ms after Core sent it, the rest 2 ms.
   const late = (chunk: number) => (chunk % 10 ? 2 : 60);
   await measure(tick, scheduler, late);
-  // Output 27 + the player's batch 15 + the 60 ms its chunks took at most in most seconds.
-  expect(player.buffers).toEqual([102]);
+  // Output 27 + a callback of 128 frames + 128 frames + the 60 ms its chunks took at most in most seconds.
+  expect(player.buffers).toEqual([93]);
   // Core places it there and its chunks keep arriving the same way: none is late, and it never
-  // steps. At its bare need of 42, every tenth chunk would arrive 18 ms after its start.
+  // steps. At its bare need of 33, every tenth chunk would be lost.
   const core = new FixtureCore();
   for (let second = 0; second < 60; second++) {
     for (let chunk = 0; chunk < 50; chunk++) {
       serverNowUs += 20_000;
-      const sendAheadMs = 102,
+      const sendAheadMs = 93,
         stampUs = serverNowUs + sendAheadMs * 1000,
         header = new DataView(new ArrayBuffer(13));
       header.setUint8(0, 4);
@@ -1151,12 +1158,93 @@ test("a listener whose arrivals have a 60 ms tail starts at a placement covering
       const lateMs = late(chunk);
       serverNowUs += lateMs * 1000;
       scheduler.handleDecodedChunk({ serverTimeUs: stampUs });
-      scheduler.processAudioQueue(outputUs);
       serverNowUs -= lateMs * 1000;
     }
     tick(1);
   }
-  expect(player.buffers).toEqual([102]);
+  expect(player.buffers).toEqual([93]);
+});
+
+test("a phone declares the callback its output moves to at once, never a stall or sparse chunks", async () => {
+  onPhone();
+  const tick = await join();
+  const player = players.at(-1)!,
+    context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  scheduler.initAudioContext();
+  await measure(tick, scheduler);
+  // A second of chunks `everyMs` apart; the render clock moves `callbackMs` at a time, `behind` its time.
+  const second = (callbackMs: number, everyMs = 5, behind = (_ms: number) => 0) => {
+    for (let ms = 0; ms < 1000; ms += everyMs) {
+      serverNowUs += everyMs * 1000;
+      const rendered = Math.floor(serverNowUs / 1000 / callbackMs) * callbackMs;
+      context.currentTime = (rendered - behind(ms)) / 1000;
+      scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 100_000 });
+    }
+  };
+  second(5);
+  // The output stands still for 60 ms, then catches up in two jumps.
+  second(5, 5, (ms) => (ms < 500 || ms > 560 ? 0 : ms < 560 ? ms - 495 : 20));
+  // Chunks further apart than the callbacks.
+  second(5, 85);
+  tick(1);
+  expect(player.buffers).toEqual([33]);
+  second(20);
+  expect(player.buffers).toEqual([33, 50]);
+});
+
+test("a phone whose output's latency rises declares it with the first chunk it drops, and not before", async () => {
+  onPhone();
+  const tick = await join();
+  const player = players.at(-1)!,
+    context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  scheduler.initAudioContext();
+  await measure(tick, scheduler);
+  const second = (aheadMs: number) => {
+    for (let chunk = 0; chunk < 50; chunk++) {
+      serverNowUs += 20_000;
+      context.currentTime = serverNowUs / 1e6;
+      scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + aheadMs * 1000 });
+    }
+    tick(1);
+  };
+  second(100);
+  // The report hops for a second, and every chunk still plays.
+  player.syncInfo.outputLatencyMs = 35;
+  second(100);
+  player.syncInfo.outputLatencyMs = 27;
+  for (let i = 0; i < 5; i++) second(100);
+  expect(player.buffers).toEqual([33]);
+  player.syncInfo.outputLatencyMs = 35;
+  scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 20_000 });
+  expect(player.buffers).toEqual([33, 41]);
+});
+
+test("a phone's output that ran on after a stop is timed anew", async () => {
+  onPhone();
+  await join();
+  const context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  scheduler.initAudioContext();
+  // Before it runs again: a chunk may come before that event.
+  context.suspendFor(() => expect(scheduler.clockResets).toBe(1));
+  expect(scheduler.clockResets).toBe(1);
+});
+
+test("a phone waiting for its tap keeps no chunk", async () => {
+  onPhone();
+  const tick = await join();
+  const context = new Context(),
+    scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
+  scheduler.initAudioContext();
+  await measure(tick, scheduler);
+  scheduler.holds = true;
+  const chunk = () => scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 100_000 });
+  context.suspendFor(chunk);
+  expect(scheduler.queue).toHaveLength(0);
+  chunk();
+  expect(scheduler.queue).toHaveLength(1);
 });
 
 test("a phone starts what was queued before the tap, and keeps looking at its clock", async () => {
