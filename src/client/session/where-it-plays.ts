@@ -257,7 +257,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
   });
   return {
     choose: waiting ? `Choose where ${title ?? "it"} plays` : undefined,
-    // Core picks PCM audio's delivery by its receivers; this choice remains for captured A/V.
+    // PCM audio always plays in step; this choice remains for captured A/V.
     inSync:
       source &&
       !(source.audioDelivery === "pcm" && !source.video) &&

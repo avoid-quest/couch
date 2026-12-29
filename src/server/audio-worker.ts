@@ -217,13 +217,7 @@ port.on(
         epoch: message.epoch!,
         expiresAt: performance.now() + ticketMs,
       });
-    else if (
-      message.type === "endUpload" &&
-      registrations.get(message.sourceId!) === message.epoch
-    ) {
-      tickets.delete(message.sourceId!);
-      uploads.get(message.sourceId!)?.close();
-    } else if (message.type === "end" && registrations.get(message.sourceId!) === message.epoch) {
+    else if (message.type === "end" && registrations.get(message.sourceId!) === message.epoch) {
       registrations.delete(message.sourceId!);
       tickets.delete(message.sourceId!);
       const socket = uploads.get(message.sourceId!);

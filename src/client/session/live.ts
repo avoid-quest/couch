@@ -45,7 +45,7 @@ type Publication = {
   surface?: LiveSelection["surface"];
   since: number;
   uploadId?: string;
-  // Its timestamped upload failed and said why; Core ends the share if it played in step.
+  // Its timestamped upload failed and said why; Core ends the share.
   uploadFailed?: boolean;
   audioFrames?: Awaited<ReturnType<typeof prepareCaptureAudio>>;
   stopAudio?: () => void;
@@ -362,7 +362,7 @@ export function createLiveSession(options: {
   window.addEventListener("pagehide", leaving);
   // Core's buffered stream (In sync, or a receiver that couldn't connect directly) reads one continuous
   // recording. Its failure ends only that upload; Core stops buffered delivery and receivers keep their peers.
-  // Timestamped audio plays in step only through its upload: Core ends that share if it does.
+  // Timestamped audio reaches speakers only through its upload: Core ends that share.
   const stopUpload = (current: Publication, error?: Error) => {
     const { recorder, socket } = current;
     current.recorder = current.socket = undefined;
