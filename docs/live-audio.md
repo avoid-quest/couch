@@ -38,12 +38,16 @@ What people do with it is in
 
 Core's audio worker (`build/audio-worker.mjs`) runs encoding and sessions off
 Core's main thread. An upload that's rejected or silent for five seconds fails
-only its source. On a busy computer the encoder can fall behind: Core then drops
-the waiting sound that not even the latest listener could still play, and what
-follows is in time again. If sound keeps getting too old though the encoder
-works, everything that waits is dropped, or all of it would come just too late.
-PCM at 48 kHz doesn't need the encoder and goes on. An encoder that gives
-nothing back for five seconds ends the share, as one that crashed does.
+only its source. When Core itself stands still for less than that, a share goes
+on without the sound that got over two seconds old or that the native reader or
+the sharing page had no room for. A page that still loses sound four seconds
+later ends its share: its connection is too slow for that input. On a busy
+computer the encoder can fall behind: Core then drops the waiting sound that not
+even the latest listener could still play, and what follows is in time again. If
+sound keeps getting too old though the encoder works, everything that waits is
+dropped, or all of it would come just too late. PCM at 48 kHz doesn't need the
+encoder and goes on. An encoder that gives nothing back for five seconds ends
+the share, as one that crashed does.
 
 ## Metadata
 

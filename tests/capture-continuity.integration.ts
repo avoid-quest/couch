@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { Worker } from "node:worker_threads";
 import { serverNowUs } from "@sonn-audio/node-sendspin";
+import { WebSocketServer } from "ws";
+import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
 
 const until = async (check: () => boolean) => {
@@ -409,3 +414,105 @@ test(
     assert.ok(performance.now() - from > 4000, "but not over a busy moment");
   },
 );
+
+for (const [when, sampleRate, atStart, twice] of [
+  ["for a moment", 48_000, false, false],
+  ["twice", 48_000, false, true],
+  ["just as the source begins", 48_000, true, false],
+  ["with a source at 96 kHz", 96_000, false, false],
+] as const)
+  test(
+    `a Core that stood still ${when} goes on with the sound that is new, but not after five seconds`,
+    { timeout: 30_000 },
+    async (t) => {
+      const errors: string[] = [],
+        stamps: number[] = [];
+      let read: number | undefined;
+      const source = createScheduledCapture(
+        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+        (error) => errors.push(error),
+      );
+      source.subscribe((event) => {
+        if (event.type === "chunk") stamps.push(event.at);
+      });
+      const server = createServer(),
+        sockets = new WebSocketServer({ server });
+      const standStill = (ms: number) =>
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      sockets.on("connection", (socket) => {
+        acceptCaptureUpload(
+          socket,
+          (packet) => source.write(packet),
+          (error) => errors.push(error),
+        );
+        // After Core took the start, before the first sound.
+        if (atStart)
+          socket.on("message", (data) => {
+            if (String(data).startsWith('{"type":"start"')) standStill(3000);
+          });
+        // Again, before Core read all that waited.
+        if (twice)
+          socket.on("message", () => {
+            if (read !== undefined && ++read === 20) standStill(1100);
+          });
+      });
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      // The capture is another process: it goes on while Core doesn't.
+      const capture = new Worker(
+        `const { url, sampleRate } = require("node:worker_threads").workerData;
+      const socket = new WebSocket(url), frames = sampleRate / 100;
+      const nowUs = () => Math.round(performance.now() * 1000);
+      socket.onopen = () => socket.send(JSON.stringify({ type: "clock", clientUs: nowUs() }));
+      socket.onmessage = ({ data }) => {
+        const { type, clientUs, serverUs } = JSON.parse(data);
+        if (type !== "clock") return;
+        socket.send(JSON.stringify({ type: "start", generation: "held", offsetUs: serverUs - clientUs, rttUs: 0 }));
+        const origin = nowUs();
+        let sequence = 0;
+        setInterval(() => {
+          for (; origin + (sequence + 1) * 10_000 <= nowUs(); sequence++) {
+            const frame = Buffer.alloc(40 + frames * 8);
+            frame.writeUInt32LE(0x31414343, 0);
+            frame.writeUInt8(2, 4);
+            frame.writeUInt8(1, 5);
+            frame.writeUInt16LE(40, 6);
+            frame.writeUInt32LE(sampleRate, 8);
+            frame.writeUInt32LE(sequence, 12);
+            frame.writeBigUInt64LE(BigInt(sequence * frames), 16);
+            frame.writeBigInt64LE(BigInt(origin + sequence * 10_000), 24);
+            frame.writeUInt32LE(frames, 32);
+            socket.send(frame);
+          }
+        }, 5);
+      };`,
+        {
+          eval: true,
+          workerData: {
+            url: `ws://127.0.0.1:${(server.address() as { port: number }).port}`,
+            sampleRate,
+          },
+        },
+      );
+      t.after(async () => {
+        await capture.terminate();
+        source.close();
+        for (const socket of sockets.clients) socket.terminate();
+        await new Promise<void>((resolve) => sockets.close(() => server.close(() => resolve())));
+      });
+      await until(() => errors.length > 0 || stamps.length > 50);
+      assert.deepEqual(errors, []);
+      standStill(3000);
+      read = 0;
+      // Sound goes on for the second in which its rate counts, and it's the newest.
+      const from = serverNowUs();
+      await until(
+        () => errors.length > 0 || stamps.at(-1)! > from + (twice ? 2_400_000 : 1_200_000),
+      );
+      assert.deepEqual(errors, []);
+      // A computer that slept doesn't send its microphone again by itself.
+      standStill(5500);
+      await until(() => errors.length > 0);
+      assert.deepEqual(errors, ["The timestamped capture stopped sending audio."]);
+    },
+  );
