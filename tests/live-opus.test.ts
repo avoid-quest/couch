@@ -49,7 +49,7 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
   // The left side is a note, the right one silent.
   const note = (frame: number) => 0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000),
     packets = await encode(100, (frame, channel) => (channel ? 0 : note(frame))),
-    decode = await loadOpusDecoder(),
+    { decode } = await loadOpusDecoder(),
     sides = [new Float32Array(100 * frames), new Float32Array(100 * frames)];
   packets.forEach((packet, i) =>
     decode(packet).forEach((samples, side) => {
@@ -64,4 +64,13 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
     off = Math.max(off, Math.abs(sides[0]![frame]! - note(frame - behind)));
   expect(off).toBeLessThan(0.02);
   expect(Math.max(...sides[1]!.subarray(4800))).toBeLessThan(0.02);
+});
+
+test("after a reset another encoder's packets begin without the end of the last one's sound", async () => {
+  const loud = await encode(20, (frame) => 0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000)),
+    [silent] = await encode(1, () => 0),
+    decoder = await loadOpusDecoder();
+  for (const packet of loud) decoder.decode(packet);
+  decoder.reset();
+  expect(Math.max(...decoder.decode(silent!)[0]!.map(Math.abs))).toBeLessThan(0.001);
 });

@@ -18,8 +18,13 @@ type Libopus = {
     frames: number,
     correct: number,
   ): number;
+  _opus_decoder_ctl(decoder: number, request: number, values: number): number;
 };
-export type OpusDecoder = (packet: Uint8Array) => Float32Array[];
+export type OpusDecoder = {
+  decode(packet: Uint8Array): Float32Array[];
+  // Another encoder's packets follow: they'd begin with a click over the end of the last one's sound.
+  reset(): void;
+};
 
 // Core's wire.
 const rate = 48_000;
@@ -27,6 +32,8 @@ const channels = 2;
 // libopus's own advice for a packet, and the longest sound one can hold: 120 ms.
 const mostBytes = 4000;
 const mostFrames = 0.12 * rate;
+// OPUS_RESET_STATE (opus_defines.h), which takes no values.
+const resetState = 4028;
 
 // The library is a script from before modules, which looks for its WASM by this.
 export async function loadOpusDecoder(): Promise<OpusDecoder> {
@@ -41,15 +48,25 @@ export async function loadOpusDecoder(): Promise<OpusDecoder> {
     error = libopus._malloc(4),
     decoder = libopus._opus_decoder_create(rate, channels, error);
   if (libopus.HEAP32[error >> 2]) throw new Error(`libopus: ${libopus.HEAP32[error >> 2]}`);
-  return (packet) => {
-    libopus.HEAPU8.set(packet, input);
-    const frames = libopus._opus_decode_float(decoder, input, packet.length, output, mostFrames, 0);
-    if (frames < 0) throw new Error(`libopus: ${frames}`);
-    return Array.from({ length: channels }, (_, channel) => {
-      const samples = new Float32Array(frames);
-      for (let i = 0; i < frames; i++)
-        samples[i] = libopus.HEAPF32[(output >> 2) + i * channels + channel]!;
-      return samples;
-    });
+  return {
+    decode(packet) {
+      libopus.HEAPU8.set(packet, input);
+      const frames = libopus._opus_decode_float(
+        decoder,
+        input,
+        packet.length,
+        output,
+        mostFrames,
+        0,
+      );
+      if (frames < 0) throw new Error(`libopus: ${frames}`);
+      return Array.from({ length: channels }, (_, channel) => {
+        const samples = new Float32Array(frames);
+        for (let i = 0; i < frames; i++)
+          samples[i] = libopus.HEAPF32[(output >> 2) + i * channels + channel]!;
+        return samples;
+      });
+    },
+    reset: () => void libopus._opus_decoder_ctl(decoder, resetState, 0),
   };
 }

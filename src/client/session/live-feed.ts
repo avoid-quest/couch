@@ -40,7 +40,7 @@ class LiveCore extends SendspinCore {
     if (!this.onLive) this.received.set(serverTimeUs, view.getUint32(9) / 1000);
     else if (this.currentFormat?.codec === "opus" && this.opus !== null) {
       // Nothing is heard yet while it loads.
-      const samples = this.opus?.(new Uint8Array(data, 13));
+      const samples = this.opus?.decode(new Uint8Array(data, 13));
       return samples && this.onLive({ serverTimeUs, samples, sampleRate: 48_000 });
     }
     super.handleBinaryMessage(data);
@@ -235,6 +235,7 @@ export class LiveFeed {
   // Core cleared or started its stream.
   private restart() {
     this.core.received.clear();
+    this.core.opus?.reset();
     this.kept = [];
     this.reset();
   }

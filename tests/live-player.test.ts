@@ -388,12 +388,16 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
     // It isn't there yet: nobody hears anything so soon.
     core.handleBinaryMessage(packet(200_000));
     expect(nodes[0]!.chunks).toBe(0);
-    ready(() => [new Float32Array(240), new Float32Array(240)]);
+    const reset = mock(() => {});
+    ready({ decode: () => [new Float32Array(240), new Float32Array(240)], reset });
     await opus;
     core.handleBinaryMessage(packet(205_000));
     core.handleBinaryMessage(packet(210_000));
     expect(nodes[0]!.frames).toEqual([0, 240]);
     expect(core.decodes).toBe(0);
+    // The capture restarted: another encoder's packets follow.
+    core.onStreamClear();
+    expect(reset).toHaveBeenCalledTimes(1);
   } finally {
     player.destroy();
   }
