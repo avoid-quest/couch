@@ -254,6 +254,105 @@ test("nothing clicks as it goes back, speeds up, leaves sound out, falls silent 
   expect(right.every((sample, i) => Math.abs(sample + sound[i]! / 2) < 1e-4)).toBe(true);
 });
 
+test("a chunk that comes while the way back blends in is played as if it had never gone back", () => {
+  // 5 ms late, by cable: from 5.25 ms on it's hidden, wherever the output's callbacks fall. Before that nothing is later.
+  for (let late = 600; late < 608; late++)
+    for (let lateMs = 3; lateMs <= 5; lateMs += 0.25) {
+      const { sound, delayAt } = play(arrivals(800, (index) => (index === late ? lateMs : 0.3))),
+        due = ((late + 1) * chunkFrames) / 48_000;
+      expect(Math.abs(delayAt(due + 0.1) - delayAt(due - 0.01))).toBeLessThan(0.5);
+      expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
+    }
+});
+
+test("it leaves nothing out while a way back that turned round still blends out", () => {
+  // Nothing fits in noise: with far too much in hand it looks every 50 ms, and after half a second it takes any stretch.
+  const hider = createLiveHider(),
+    noise = new Float32Array(5 * 48_000);
+  for (let i = 0, seed = 1; i < noise.length; i++) {
+    seed = (seed * 48_271) % 2_147_483_647;
+    noise[i] = 0.6 * (seed / 2_147_483_647 - 0.5);
+  }
+  let now = 0,
+    sent = 0;
+  // The first two seconds they come every 40 ms.
+  const take = () => {
+    const to = now < 96_000 ? now - (now % (40 * ms)) : now;
+    for (; (sent + 1) * chunkFrames <= to; sent++) {
+      const frame = sent * chunkFrames,
+        sound = noise.subarray(frame, frame + chunkFrames);
+      hider.push({ frame, stampUs: 0, channels: [sound, sound] }, now);
+    }
+  };
+  const go = (frames = ms) => {
+    hider.render(now, [new Float32Array(frames)]);
+    now += frames;
+  };
+  while (now < 96_000 || hider.save().since < 0) {
+    take();
+    go();
+  }
+  // Then none come, so that the sound runs out just after it would have taken one.
+  const { since } = hider.save();
+  while (now - since <= 500 * ms || hider.left + now - hider.save().lookedAt < 52 * ms) {
+    take();
+    go();
+  }
+  while (!hider.save().change) go();
+  take();
+  let { change } = hider.save();
+  expect(change).toBeGreaterThan(1);
+  while (change) {
+    go(1);
+    expect(hider.save().change).toBe(--change);
+  }
+});
+
+test("an output that stood still while the way back blended in comes back with the new sound alone", () => {
+  const hider = createLiveHider(),
+    sound = new Float32Array(ms);
+  let now = 0,
+    sent = 0;
+  const go = (comes: boolean) => {
+    while (comes && (sent + 1) * chunkFrames <= now) hider.push(chunkAt(sent++ * chunkFrames), now);
+    hider.render(now, [sound]);
+    now += ms;
+  };
+  while (now < 48_000) go(true);
+  while (!hider.save().change) go(false);
+  hider.stopped();
+  while (hider.save().isSilent) go(true);
+  // It comes in over 5 ms.
+  const from = now - hider.delay(now) - ms;
+  for (const [i, sample] of sound.entries())
+    expect(sample).toBeCloseTo((note(from + i) * (i + 1)) / (5 * ms), 4);
+});
+
+test("where nothing fits, it goes back without a click: the sound it leaves fades into the one it repeats", () => {
+  // The last chunk before the stall is a high note, which nothing before it is like.
+  const hider = createLiveHider(),
+    high = (frame: number) => 0.3 * Math.sin((2 * Math.PI * 3000 * frame) / 48_000),
+    stall = 200 * chunkFrames,
+    sound = new Float32Array(stall + 20 * ms);
+  for (let now = 0; now < sound.length; now += ms) {
+    const frame = now - chunkFrames;
+    if (frame >= 0 && frame % chunkFrames === 0 && now <= stall) {
+      const chunk = chunkAt(frame);
+      if (now === stall)
+        chunk.channels.forEach((channel, side) =>
+          channel.forEach((_, i) => (channel[i] = (side ? -0.5 : 1) * high(frame + i))),
+        );
+      hider.push(chunk, now);
+    }
+    hider.render(now, [sound.subarray(now, now + ms)]);
+  }
+  // From within the high note on.
+  const from = stall + 10 * ms;
+  expect(bend(sound, from)).toBeLessThan(
+    1.1 * bend(Array.from({ length: 480 }, (_, i) => high(i))),
+  );
+});
+
 test("a stream that starts anew counts none of the last one's silences", () => {
   const hider = createLiveHider(),
     // One stall of 200 ms, and a second of calm.
