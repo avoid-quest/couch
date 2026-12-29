@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { followArrivals, followLoss, noLoss } from "../src/client/session/live-buffer";
 import { createLiveLead } from "../src/server/live-lead";
+import { recurringMs } from "../src/shared/live-need";
 
 const repeat = (count: number, ms: number) => Array<number>(count).fill(ms);
 // What a listener adds for its arrivals after each of these seconds, from what it measured before its first sound.
@@ -24,6 +25,26 @@ test("a listener starts from the lateness that recurred in its first half second
   expect([0, 6, 7, 8, 10, 44].map((ms) => followArrivals(undefined, repeat(5, ms)))).toEqual([
     7, 7, 7, 10, 16, 56,
   ]);
+});
+
+// It runs every half second on Core's audio thread, where listing all pairs held the sound up.
+test("the lateness that recurs is found without listing every pair of readings", () => {
+  const byPairs = (latestMs: number[], apart: number) =>
+    Math.max(
+      ...latestMs.flatMap((ms, i) => latestMs.slice(i + apart).map((other) => Math.min(ms, other))),
+    );
+  for (let length = 0; length < 40; length++) {
+    const latestMs = Array.from({ length }, (_, i) => (i * 7919 + length * 104_729) % 31);
+    for (const apart of [1, 2, 5, 10])
+      expect(recurringMs(latestMs, apart)).toBe(byPairs(latestMs, apart));
+  }
+  // An hour of half seconds has 26 million pairs, more than fit in a call.
+  expect(
+    recurringMs(
+      Array.from({ length: 7200 }, (_, i) => i % 1000),
+      10,
+    ),
+  ).toBe(999);
 });
 
 test("a phone whose Wi-Fi wakes up measures until that's over, for a second and a half at most", () => {

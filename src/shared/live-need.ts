@@ -15,10 +15,15 @@ export const median = (values: number[]) =>
 // The lateness that recurs, from how late the latest chunk of each part of a time came: what two of them reached that lie
 // this many parts apart. With another between them, one stall doesn't set it, however long, as what it held arrives at
 // once.
-export const recurringMs = (latestMs: number[], apart = 2) =>
-  Math.max(
-    ...latestMs.flatMap((ms, i) => latestMs.slice(i + apart).map((other) => Math.min(ms, other))),
-  );
+export const recurringMs = (latestMs: number[], apart = 2) => {
+  let earlierMs = -Infinity,
+    recursMs = -Infinity;
+  for (let i = apart; i < latestMs.length; i++) {
+    earlierMs = Math.max(earlierMs, latestMs[i - apart]!);
+    recursMs = Math.max(recursMs, Math.min(earlierMs, latestMs[i]!));
+  }
+  return recursMs;
+};
 
 // Lateness recurs in a listen once it comes back after this long: a burst of stalls that's over sooner would move a
 // listener only after it, for a minute and for nothing.
