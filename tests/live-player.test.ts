@@ -140,6 +140,7 @@ class FixtureContext {
     return 1 + this.rendersAhead + this.now() / 1000;
   }
   sampleRate = 48_000;
+  baseLatency = 1024 / 48_000;
   destination = {};
   audioWorklet = {
     addModule: () =>
@@ -621,6 +622,30 @@ test("a player keeps its place while its output's report wanders, and corrects i
     end();
   }
 });
+
+test.each([
+  ["Linux", "X11; Linux x86_64", 61],
+  ["a Mac", "Macintosh; Intel Mac OS X 10_15_7", 50],
+  ["Android", "Linux; Android 10; K", 50],
+])(
+  "Chrome on %s: only a Linux computer tells half a buffer too little",
+  async (_, system, heard) => {
+    const { userAgent } = navigator;
+    const from = (value: string) =>
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+    from(
+      `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`,
+    );
+    const { says, placed, end } = await timed();
+    try {
+      says(50, 520);
+      expect(placed()).toBe(heard);
+    } finally {
+      end();
+      from(userAgent);
+    }
+  },
+);
 
 test("a player that moves to another output is placed there within a few seconds, not glided", async () => {
   const { says, placed, corrected, node, end } = await timed();
