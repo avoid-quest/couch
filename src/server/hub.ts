@@ -466,6 +466,8 @@ export async function createHub(options: HubOptions) {
       output?: { picture: boolean; sound: boolean };
       media: ReturnType<typeof resolveEntry>;
     };
+    // What comes next, resolved while the current item plays its last seconds. key: what it was resolved for.
+    ahead?: { key: string; until: number; media: ReturnType<typeof resolveEntry> };
     // This item's other resolutions (another codec family, or one still running), which later screens share.
     resolutions?: NonNullable<Playback["resolved"]>[];
     hostMpv?: Set<string>;
@@ -2789,6 +2791,16 @@ export async function createHub(options: HubOptions) {
             signal,
           );
         },
+        comesNext: (entry) => {
+          if (!entry.source.startsWith("web:")) return;
+          const tab = decidingTab(),
+            output = { ...sourceOutput(playback) },
+            key = aheadKey(entry, tab, playback, output);
+          if (playback.ahead?.key === key) return;
+          const media = resolveEntry(entry, AHEAD, shutdown.signal, tab, playback, output);
+          media.catch(() => {}); // At its turn it's resolved as if this hadn't been tried.
+          playback.ahead = { key, until: Date.now() + aheadMs, media };
+        },
         observe: (player) => subtitles.observe(player),
         stopped: (playbackId) => subtitles.stopped(playbackId),
         moved: (from, to) => subtitles.moved(from, to),
@@ -3803,6 +3815,19 @@ export async function createHub(options: HubOptions) {
     const playback = playing(playbackId);
     return !!playback?.synced && active(stateOf(playback).player.status);
   });
+  // A link can die within a minute: after a long pause before its turn the next item is resolved again.
+  const aheadMs = 30_000;
+  // In the log, for the ID of the playback that isn't there yet.
+  const AHEAD = "ahead";
+  const aheadKey = (
+    { id, quality }: QueueEntry,
+    tab: Socket<SocketData> | null | undefined,
+    playback: Playback,
+    { picture, sound }: { picture: boolean; sound: boolean },
+  ) => {
+    const language = stateOf(playback).preferences?.profile.subtitleLanguage;
+    return JSON.stringify([id, quality, tab?.data.vp9 ?? true, language, picture, sound]);
+  };
   // Each resolution keeps its renewal where a later load can see whether it is dead (reusable).
   function resolveEntry(...args: Parameters<typeof resolveEntryOnce>) {
     const media = resolveEntryOnce(...args);
@@ -3835,6 +3860,12 @@ export async function createHub(options: HubOptions) {
       };
     }
     if (entry.source.startsWith("web:")) {
+      const { ahead } = playback;
+      if (ahead?.key === aheadKey(entry, tab, playback, output) && Date.now() < ahead.until) {
+        playback.ahead = undefined;
+        const media = await ahead.media.catch(() => undefined);
+        if (media) return media;
+      }
       logMediaDiagnostic("resolve", playbackId, {
         playback: playback.id.slice(0, 8),
         host: mediaAddress(entry.source.slice(4)).host,
@@ -3853,6 +3884,7 @@ export async function createHub(options: HubOptions) {
           output,
         );
       } catch (error) {
+        if (playbackId === AHEAD) throw error;
         const message = safePlaybackError(error instanceof Error ? error.message : "Unknown error");
         logMediaDiagnostic("resolve-failed", playbackId, {
           canceled: signal.aborted,

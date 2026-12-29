@@ -80,6 +80,8 @@ type SessionOptions = {
   stopped?: (pendingPlaybackId: string | null) => void;
   // Settings and history belong to every Playback; Core's revision per domain lives in the hub.
   invalidate?: (...domains: Domain[]) => void;
+  // The current item plays its last seconds, and this would follow it now. Told again with each report.
+  comesNext?: (entry: QueueEntry) => void;
   // The current item moved to a new transport (another quality, or another Device).
   moved?: (from: string | null, to: string) => void;
   // A played item is now current, before this Playback publishes or resolves it.
@@ -103,6 +105,8 @@ const AUTOPLAY_PAGE = 50;
 // A position this close to where the last anchor says it is needs no new one: well under a second on any
 // timeline, and above the jitter of a once-a-second report.
 const clockTolerance = 0.25;
+// How long before an item ends the next one is resolved. Sites take up to a second and a half.
+const aheadSeconds = 20;
 const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
   DUPLICATE_ENTRY: "That queue entry already exists.",
   ENTRY_NOT_FOUND: "That queue entry no longer exists.",
@@ -2002,6 +2006,9 @@ export function createSession(
         state.progressError = STORAGE_ERROR("your progress");
       }
       options.observe?.(state.player);
+      const left = suppressClock ? Infinity : (player.duration ?? Infinity) - player.position,
+        after = player.status === "playing" && left < aheadSeconds && Queue.next(withAutoplay());
+      if (after) options.comesNext?.(Queue.current(after)!);
       broadcast(true, suppressClock);
       if (ended) {
         const manual =
