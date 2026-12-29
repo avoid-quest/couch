@@ -1,6 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -68,6 +68,31 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       more();
       const timer = setInterval(more, 100);
       response.on("close", () => clearInterval(timer));
+      return;
+    }
+    if (request.url === "/station") {
+      // Four seconds at once, as stations send whoever connects, and then as fast as it plays.
+      const wav = counting(30),
+        second = 192_000;
+      response.write(wav.subarray(0, 44 + 4 * second));
+      let at = 44 + 4 * second;
+      const timer = setInterval(() => {
+        response.write(wav.subarray(at, (at += second / 10)));
+      }, 100);
+      response.once("close", () => clearInterval(timer));
+      return;
+    }
+    if (request.url === "/ends") return void response.end(counting(0.5));
+    if (request.url === "/paced") {
+      // Nothing at once: every page as it is played.
+      const child = spawn(
+        ffmpeg,
+        // prettier-ignore
+        ["-v", "error", "-re", "-i", join(directory, "tone.wav"), "-c:a", "libopus", "-page_duration", "60000", "-f", "ogg", "pipe:1"],
+        { stdio: ["ignore", "pipe", "ignore"] },
+      );
+      child.stdout.pipe(response);
+      response.once("close", () => child.kill());
       return;
     }
     if (request.url !== "/count.wav" && request.url !== "/barely.wav") {
@@ -190,6 +215,9 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     counts: `${origin}/count.wav`,
     countsLate: `${origin}/late/count.wav`,
     barely: `${origin}/barely.wav`,
+    station: `${origin}/station`,
+    paced: `${origin}/paced`,
+    ends: `${origin}/ends`,
     silent: `${origin}/silent.mp4`,
     receiver,
   };
@@ -951,6 +979,86 @@ test(
       .slice(1)
       .map((frame, i) => (frame.timestamp - frames[i]!.timestamp) / 1000 - 100);
     assert.ok(Math.max(...holes) < 2, `a hole of ${Math.max(...holes)} ms`);
+  },
+);
+
+// The group is heard a second after its own first sound. The Device that plays the station didn't wait for that, so the
+// group leaves the second out, less what that Device is behind: else everybody hears some of it twice, or none of it.
+for (const [behind, from, to] of [
+  [undefined, 0, 0],
+  [0, 900, 1500],
+  [900, 0, 1500],
+  [5000, 0, 0],
+] as const)
+  test(
+    `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${1000 - behind!} ms` : "nothing"}`,
+    { timeout: 20_000, skip },
+    async (t) => {
+      const { group, station, receiver } = await fixture(t);
+      const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+      group.members([{ deviceId: speaker.id, level: 100 }]);
+      const sentAt = Date.now();
+      group.send({
+        type: "load",
+        playbackId: "station",
+        source: station,
+        radio: true,
+        live: true,
+        ...(behind === undefined ? {} : { since: Date.now() + behind }),
+      });
+      await until(() => speaker.frames.length > 0, "The speaker got no sound.");
+      const [first] = speaker.frames,
+        ms = beginsAt(first!),
+        lead = (first!.timestamp - serverNowUs()) / 1000;
+      assert.ok(ms >= from && ms <= to, `it began at ${ms}`);
+      // The station's first sound was due when that Device heard it, or later, if Core got it later.
+      const due = Date.now() + lead - ms - sentAt;
+      if (behind === 900) assert.ok(due > behind - 60, `its first sound was due after ${due} ms`);
+      // Nobody waits longer for it.
+      assert.ok(lead > 700 && lead < 1200, `its first sound came ${lead} ms ahead`);
+    },
+  );
+
+test(
+  "a group that joins a station sent as it plays says so only once it is heard",
+  { timeout: 20_000, skip },
+  async (t) => {
+    const { group, states, paced, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    group.send({
+      type: "load",
+      playbackId: "station",
+      source: paced,
+      radio: true,
+      live: true,
+      since: Date.now(),
+    });
+    await until(() => states.some(({ status }) => status === "playing"), "It never played.");
+    // The first room stops then.
+    const early =
+      (speaker.frames[0]?.timestamp ?? Infinity) -
+      states.find(({ status }) => status === "playing")!.at;
+    assert.ok(early <= 0, `${early / 1000} ms before its first sound`);
+  },
+);
+
+test(
+  "a group that joins a station just before it ends fails, so that it is tried again",
+  { timeout: 20_000, skip },
+  async (t) => {
+    const { group, states, ends, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    group.send({
+      type: "load",
+      playbackId: "station",
+      source: ends,
+      radio: true,
+      live: true,
+      since: Date.now(),
+    });
+    await until(() => states.at(-1)?.status === "error", "It loaded for ever.");
   },
 );
 

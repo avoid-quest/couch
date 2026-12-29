@@ -437,6 +437,8 @@ export async function createHub(options: HubOptions) {
     carrying?: Socket<SocketData>;
     // Where the tab that plays it alone last said it was, and when; none while it stands.
     place?: { position: number; at: number };
+    // When that tab began to load, which it says as it connects: a station's first sound is what it sends then.
+    asked?: number;
     // The group it just left, still heard on the Device that plays on alone (retire).
     leaving?: { deviceId: string; end: () => void };
     next?: Socket<SocketData>;
@@ -1277,6 +1279,7 @@ export async function createHub(options: HubOptions) {
   });
   const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
     playback.place = undefined;
+    if (command.type === "load") playback.asked = undefined;
     playback.leaving?.end();
     const preparing = playback.groupPreparation;
     if (command.type === "load" || command.type === "stop") {
@@ -2365,13 +2368,19 @@ export async function createHub(options: HubOptions) {
               playback.resolved = resolved;
               playback.media = media;
               const current = stateOf(playback).player,
-                { carrying, place } = playback;
+                { asked, carrying, place } = playback;
+              // How much later than it was sent the station's first sound was heard, stalls included. An Ogg station counts
+              // from a time of its own, so it can seem to have played for longer than it was asked for: then nobody knows.
+              const behindMs = asked && place && place.at - asked - place.position * 1000;
               group.send(
                 transportLoad(
                   {
                     ...loaded,
                     ...media,
                     ...groupSelection(playback),
+                    ...(loaded.radio && carrying && behindMs !== undefined && behindMs > -1000
+                      ? { since: Date.now() + behindMs }
+                      : {}),
                     ...(loaded.radio || media?.live
                       ? {}
                       : carrying && place
@@ -5501,11 +5510,17 @@ export async function createHub(options: HubOptions) {
             playback &&
             player.playbackId === playback.loaded?.playbackId &&
             (playback.renderer === socket || playback.carrying === socket)
-          )
+          ) {
+            // After a pause the page loads a station again by itself. It also says that it loads before its player is
+            // there, without tracks, and again with whatever changes until it plays.
+            if (player.status === "paused") playback.asked = undefined;
+            else if (player.status === "loading" && !player.buffering && player.tracks)
+              playback.asked ??= Date.now();
             playback.place =
               player.status === "playing" && !player.buffering
                 ? { position: player.position, at: Date.now() }
                 : undefined;
+          }
           // Only a report with a picture is a screen's: one still loading, or just reconnected, has no tracks yet.
           if (playback?.carrying === socket && player.status === "playing")
             playback.session.observe(player);

@@ -10,7 +10,7 @@ export async function until(predicate: () => boolean) {
   }
 }
 
-const addStation = (f: Awaited<ReturnType<typeof liveFixture>>) => {
+export const addStation = (f: Awaited<ReturnType<typeof liveFixture>>) => {
   const id = "4a80fd10-0064-8227-ab1c-34521192ed92";
   const station = {
     id,

@@ -468,7 +468,7 @@ export function parsePlayer(message: string): PlayerState | null {
     error,
     broken,
     speed,
-    tracks = [],
+    tracks,
     audioDelay,
     subtitleDelay = 0,
     timeline,
@@ -485,9 +485,8 @@ export function parsePlayer(message: string): PlayerState | null {
     !finite(speed) ||
     (audioDelay !== undefined && !finite(audioDelay)) ||
     !finite(subtitleDelay) ||
-    !Array.isArray(tracks) ||
-    tracks.length > 64 ||
-    !tracks.every(mediaTrack) ||
+    (tracks !== undefined &&
+      (!Array.isArray(tracks) || tracks.length > 64 || !tracks.every(mediaTrack))) ||
     (timeline !== undefined &&
       (!Predicate.isObject(timeline) ||
         !["hls", "media", "unavailable"].includes(String(timeline.mapping)) ||
@@ -505,7 +504,7 @@ export function parsePlayer(message: string): PlayerState | null {
     error: error === null ? null : safePlaybackError(error),
     ...(broken === true ? { broken } : {}),
     speed,
-    tracks: tracks.map(({ id, index, kind, label, language, selected }) => ({
+    tracks: tracks?.map(({ id, index, kind, label, language, selected }) => ({
       id,
       index,
       kind,
