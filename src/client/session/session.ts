@@ -28,7 +28,7 @@ import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import { listen, loadLive, loadPlayer, prepare } from "./parts";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
-import { createSessionParts } from "../../shared/session-parts";
+import { createMessageReader, createSessionParts } from "../../shared/session-parts";
 import {
   deviceId,
   loadLocalDeviceSharing,
@@ -342,12 +342,14 @@ export function useSession(
       advertised = localDeviceSharing();
       for (const capability of ["audio", "video"] as const)
         if (advertised[capability]) url.searchParams.set(capability, "1");
+      url.searchParams.set("edits", "1");
       if (playsVp9()) url.searchParams.set("vp9", "1");
       if (couchApp?.update) url.searchParams.set("updates", "1");
       if (isTvPresentation()) url.searchParams.set("tv", "1");
       const asset = buildKey(loadedBuild);
       if (asset) url.searchParams.set("build", asset);
       const connection = new WebSocket(url);
+      const read = createMessageReader();
       const parts = createSessionParts();
       let baseline = false;
       // Core sends them as the socket opens, before anything else (hub.ts).
@@ -423,7 +425,7 @@ export function useSession(
         alive?.heard();
         let message: ServerMessage;
         try {
-          message = JSON.parse(event.data) as ServerMessage;
+          message = read(event.data);
         } catch {
           connection.close(4002, "Invalid response");
           return;

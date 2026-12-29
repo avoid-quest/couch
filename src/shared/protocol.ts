@@ -10,6 +10,7 @@ import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import type { FxSettings } from "./fx";
 import type { RemoteTextField } from "./remote";
+import type { Edit, SessionPart } from "./session-parts";
 import type { SetupStep } from "./setup";
 import type { SoundRouteState } from "./sound";
 import type { UpdateAction, UpdateState } from "./app-bridge";
@@ -409,6 +410,8 @@ export type ServerMessage =
   | { type: "queue"; queue: SessionState["queue"] }
   | { type: "playback"; playback: Omit<SessionState, keyof CouchState | "queue" | "outputs"> }
   | { type: "outputs"; outputs: Output[] }
+  // What changed in the text of the part last sent, for a window that asks for edits.
+  | { type: "edit"; part: SessionPart; edit: Edit }
   | { type: "navigation"; key: NavigationKey }
   | { type: "text"; requestId: string; token: string; text: string; submit: boolean }
   | { type: "player"; command: PlaybackCommand }
