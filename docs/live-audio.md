@@ -252,10 +252,13 @@ wrong clock still shows the right time.
   has 2.7 ms to answer. So when the app starts, it looks whether PipeWire's own threads run in real time and
   whether rtkit answers, and each time Live opens an output, it asks rtkit for priority for the threads its sound
   passes. If rtkit refuses, Live opens another output with 512 frames. The log says which it is, and why.
+  - Chromium closes an output that was silent for 30 s and opens another for the next sound, which rtkit wouldn't know.
+    So Live's sound also goes to an analyser that leads nowhere: Chromium doesn't look for silence then.
   - Songs, films and FX keep their buffers. On Linux `audio-buffer-size` counts for every output of the app, but
-    Chromium reads it when an output opens, so the app sets it only while Live's does. An output that opens in the
-    same 50 ms gets short buffers as well. For this Chromium's sound runs in the app's own process
-    (`AudioServiceOutOfProcess` off), as its separate one reads its switches only when it starts.
+    Chromium reads it when an output opens, so the app sets it only until it sees the thread of Live's: 40 to
+    70 ms, 2 s at most. Another output or a microphone that opens meanwhile gets short buffers as well, for as long as
+    it's open. For this Chromium's sound runs in the app's own process (`AudioServiceOutOfProcess` off), as its
+    separate one reads its switches only when it starts.
   - Linux ends a real-time thread that computes for 0.2 s on end, with its whole process, and rtkit insists on that
     limit. Only the page's threads are real time: the app loads a page that ended again. The thread in the app's own
     process gets a better niceness instead, which needs no limit.

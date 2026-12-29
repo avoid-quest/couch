@@ -174,8 +174,17 @@ class FixtureContext {
         loadFailed = reject;
       }),
   };
+  // Chromium closes an output after 30 s of silence, unless something it plays goes to a node without an output.
+  staysOpen = false;
   createGain() {
-    return { connect() {}, gain: { setTargetAtTime: (value: number) => gains.push(value) } };
+    return {
+      connect: (node: object) => (this.staysOpen ||= node === this.analyser),
+      gain: { setTargetAtTime: (value: number) => gains.push(value) },
+    };
+  }
+  private analyser = {};
+  createAnalyser() {
+    return this.analyser;
   }
   private listeners: (() => void)[] = [];
   stateChanged = () => this.listeners.forEach((listener) => listener());
@@ -298,36 +307,89 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
   }
 });
 
+// Everything that waits for nothing but a promise has run.
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+// Couch's Linux app, which answers whether an output may stay once a test says so.
+const linuxApp = () => {
+  const app = { said: [] as (boolean | number)[], answer: (_stays: boolean) => {} };
+  liveOutput = (open) => {
+    app.said.push(open, contexts.length);
+    return new Promise((resolve) => (open ? (app.answer = resolve) : resolve(false)));
+  };
+  return Object.assign(app, { [Symbol.dispose]: () => (liveOutput = undefined) });
+};
+
 test.each([
-  ["keeps the short output where it holds", true, ["running"]],
-  ["opens another output where the short one doesn't hold", false, ["closed", "running"]],
-])("Live in the Linux app %s", async (_, stays, states) => {
-  const said: (boolean | number)[] = [];
-  // Everything that waits for nothing but a promise has run.
-  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  ["keeps the short output where it holds, also in silence", true, [["running", true]]],
+  [
+    "opens another output where the short one doesn't hold",
+    false,
+    [
+      ["closed", false],
+      ["running", false],
+    ],
+  ],
+])("Live in the Linux app %s", async (_, stays, outputs) => {
+  using app = linuxApp();
   // An output closes once what it played has faded out.
   using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) =>
     run()) as unknown as typeof setTimeout);
-  liveOutput = async (open) => {
-    said.push(open, contexts.length);
-    return stays;
-  };
   const player = live();
   try {
     const unlocked = player.unlock();
-    for (let opened = 0; opened < states.length; opened++) {
-      await turn();
-      expect(contexts).toHaveLength(opened + 1);
-      loaded();
-      await turn();
-    }
+    await turn();
+    loaded();
+    // It plays before the app has answered.
     await unlocked;
-    // The app hears of it before the output opens, and once it has.
-    expect(said).toEqual([false, 0, true, 1]);
-    expect(contexts.map(({ state }) => state)).toEqual(states);
+    await turn();
+    app.answer(stays);
+    await turn();
+    loaded();
+    await turn();
+    await player.unlock();
+    // The app hears of it before the output opens, and once it has. Another tap opens nothing.
+    expect(app.said).toEqual([false, 0, true, 1]);
+    expect(contexts.map(({ state, staysOpen }) => [state, staysOpen])).toEqual(outputs);
   } finally {
-    liveOutput = undefined;
     player.destroy();
+  }
+});
+
+test("a room in the Linux app never asks for the short output", async () => {
+  using app = linuxApp();
+  const player = new LivePlayer(config, false);
+  try {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    expect(app.said).toEqual([]);
+    expect(contexts.map(({ staysOpen }) => staysOpen)).toEqual([false]);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("Live that is left and joined again at once opens its output after the app saw the last one", async () => {
+  using app = linuxApp();
+  const [left, joined] = [live(), live()];
+  try {
+    void left.unlock();
+    await turn();
+    loaded();
+    await turn();
+    left.destroy();
+    const unlocked = joined.unlock();
+    await turn();
+    expect(app.said).toEqual([false, 0, true, 1]);
+    app.answer(true);
+    await turn();
+    loaded();
+    await unlocked;
+    await turn();
+    expect(app.said).toEqual([false, 0, true, 1, false, 1, true, 2]);
+    app.answer(true);
+  } finally {
+    joined.destroy();
   }
 });
 
@@ -335,11 +397,12 @@ test("a Live player that ends while the Linux app prepares its output opens none
   let ready = (_stays: boolean) => {};
   liveOutput = () => new Promise((resolve) => (ready = resolve));
   const player = live(),
-    unlocked = player.unlock().catch(() => {});
+    unlocked = player.unlock();
   try {
+    await turn();
     player.destroy();
     ready(true);
-    await Promise.race([unlocked, new Promise((resolve) => setImmediate(resolve))]);
+    await unlocked;
     expect(contexts).toHaveLength(0);
   } finally {
     liveOutput = undefined;

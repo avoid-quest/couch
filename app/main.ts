@@ -108,6 +108,8 @@ for (const stream of [process.stdout, process.stderr]) {
   }) as typeof stream.write;
 }
 const liveOutput = process.platform === "linux" ? createLiveOutput(app.commandLine) : undefined;
+// The name a volume mixer shows: Electron sets it only for a separate audio process (its audio_service.cc).
+if (liveOutput) process.env.ELECTRON_PA_APP_NAME = app.getName();
 const appliance = process.env.COUCH_TV_PRESENTATION === "1";
 const port = Number(process.env.COUCH_PORT ?? 4100);
 // Twitch rejects Origin 127.0.0.1 but accepts localhost (#644 ticket 1).

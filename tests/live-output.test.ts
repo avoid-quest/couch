@@ -13,10 +13,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(proc, { recursive: true, force: true }));
 
-// A thread as Linux tells of it: its niceness is field 19 of its stat, its policy field 41 (2 is real time).
-const thread = (pid: number, tid: number, name: string, { niceness = 0, policy = 0 } = {}) => {
+// A thread as Linux tells of it: its policy is field 41 of its stat (2 is real time).
+const thread = (pid: number, tid: number, name: string, policy = 0) => {
   const fields = Array.from({ length: 52 }, () => "0");
-  fields[18] = `${niceness}`;
   fields[40] = `${policy}`;
   mkdirSync(join(proc, `${pid}/task/${tid}`), { recursive: true });
   writeFileSync(
@@ -30,10 +29,10 @@ const program = (pid: number, name: string) => {
 };
 const pipeWire = (policy: number) => {
   program(100, "pipewire");
-  thread(100, 100, "pipewire", { niceness: -11 });
-  thread(100, 101, "data-loop.0", { policy: 2 });
+  thread(100, 100, "pipewire");
+  thread(100, 101, "data-loop.0", 2);
   program(200, "pipewire-pulse");
-  thread(200, 201, "data-loop.0", { policy });
+  thread(200, 201, "data-loop.0", policy);
 };
 const system = (run: (args: string[]) => void = () => {}) => ({
   proc,
@@ -66,7 +65,7 @@ test("Live gets the short output only where PipeWire plays in real time and rtki
   expect(usual()).toBe("Live's output: 512 frames, as pipewire doesn't play this computer's sound");
   // PipeWire for pictures alone, beside PulseAudio.
   program(100, "pipewire");
-  thread(100, 101, "data-loop.0", { policy: 2 });
+  thread(100, 101, "data-loop.0", 2);
   expect(usual()).toContain("pipewire-pulse doesn't play");
   pipeWire(0);
   expect(usual()).toContain("pipewire-pulse doesn't run in real time");
@@ -79,15 +78,6 @@ test("Live gets the short output only where PipeWire plays in real time and rtki
   });
 });
 
-// What rtkit does when it agrees, by the call it got.
-const grant = (args: string[]) => {
-  asked.push(args);
-  const [pid, tid] = args.slice(-3).map(Number) as [number, number];
-  if (args.includes("MakeThreadHighPriorityWithPID"))
-    thread(pid, tid, "threaded-ml", { niceness: -15 });
-  if (args.includes("MakeThreadRealtimeWithPID"))
-    thread(pid, tid, tid < page + 20 ? "AudioOutputDevi" : "Realtime AudioW", { policy: 2 });
-};
 const openLive = () => {
   thread(process.pid, 11, "threaded-ml");
   thread(page, page + 11, "AudioOutputDevi");
@@ -100,7 +90,10 @@ test("the short output is Live's alone, and only its own threads come before oth
   thread(process.pid, 10, "threaded-ml");
   thread(page, page + 10, "AudioOutputDevi");
   pipeWire(2);
-  const live = createLiveOutput(commandLine, system(grant))!;
+  const live = createLiveOutput(
+    commandLine,
+    system((args) => asked.push(args)),
+  )!;
   asked = [];
   live.opens(page);
   expect(switches.get("audio-buffer-size")).toBe("128");
@@ -117,15 +110,12 @@ test("the short output is Live's alone, and only its own threads come before oth
   expect(log.mock.calls.flat()).toEqual(["Live's output: 128 frames"]);
 });
 
-test.each([
-  ["refuses", refuse],
-  ["agrees and does nothing", () => {}],
-])("Live's output doesn't stay when rtkit %s, and the log says why once", async (_, answer) => {
+test("Live's output doesn't stay when rtkit refuses, and the log says why once", async () => {
   using log = spyOn(console, "log").mockImplementation(() => {});
   pipeWire(2);
   const live = createLiveOutput(
     commandLine,
-    system((args) => (args.includes("get-property") ? undefined : answer())),
+    system((args) => (args.includes("get-property") ? undefined : refuse())),
   )!;
   for (let opened = 0; opened < 2; opened++) {
     live.opens(page);
@@ -137,7 +127,7 @@ test.each([
   }
   expect(log.mock.calls.flat()).toEqual([
     "Live's output: 128 frames",
-    expect.stringContaining("Live's output: 512 frames, as rtkit"),
+    "Live's output: 512 frames, as rtkit refused: Call failed: Access denied",
   ]);
 });
 

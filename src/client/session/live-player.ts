@@ -126,6 +126,10 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
   };
 }
 
+// Settles once the app has seen to Live's last short output. The next one opens after that, or the app would take one for
+// the other where Live is left and joined again at once.
+let lastShort: Promise<void> = Promise.resolve();
+
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
@@ -144,7 +148,7 @@ export class LivePlayer {
   private gain: GainNode | undefined;
   private isAttached = false;
   private ready: Promise<void> | undefined;
-  private short: Promise<void> | undefined;
+  private short: Promise<boolean> | undefined;
   private ended = false;
   // The last second's readings, two at least: when (ms), the render clock less performance.now() (s), and the output's latency (s).
   private readings: { at: number; clock: number; latency: number }[] = [];
@@ -231,15 +235,27 @@ export class LivePlayer {
     const context = this.open();
     await Promise.all([this.ready, context.state !== "running" && context.resume()]);
   }
-  // Live in Couch's Linux app: an output with short buffers, or another one where they don't hold.
-  private async openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
-    await liveOutput(false).catch(() => {});
-    if (this.ended) return;
-    await this.run().catch(() => {});
-    const stays = await liveOutput(true).catch(() => false);
-    if (stays || this.ended) return;
-    this.close();
-    this.interrupt();
+  // Live in Couch's Linux app: an output with short buffers, or another one where they don't hold. Resolves once the
+  // first runs, while the app still sees to its threads.
+  private openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
+    const opened = lastShort.then(async () => {
+      if (!this.ended) await liveOutput(false).catch(() => {});
+      if (this.ended) return false;
+      await this.run().catch(() => {});
+      return true;
+    });
+    lastShort = opened.then(async (isOpen) => {
+      if (!isOpen) return;
+      const stays = await liveOutput(true).catch(() => false);
+      if (this.ended) return;
+      // Chromium closes an output that was silent for 30 s, and the next sound opens one the app doesn't know of. It
+      // doesn't while the sound also goes to a node that leads nowhere (its realtime_audio_destination_handler.cc).
+      if (stays) return void this.gain?.connect(this.context!.createAnalyser());
+      this.close();
+      this.interrupt();
+      await this.run().catch((reason) => this.onStopped?.(reason));
+    });
+    return opened;
   }
 
   destroy() {

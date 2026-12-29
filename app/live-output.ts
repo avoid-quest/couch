@@ -19,7 +19,7 @@ const computingUs = "200000";
 
 // Of Chromium's thread names Linux keeps 15 characters.
 const outputThread = "AudioOutputDevi";
-type Thread = { pid: string; tid: string; name: string; niceness: number; realTime: boolean };
+type Thread = { pid: string; tid: string; name: string; realTime: boolean };
 export type LinuxSystem = {
   /** Where /proc is. */
   proc: string;
@@ -57,8 +57,8 @@ function threadsOf(proc: string, pid: string): Thread[] {
   return (attempt(() => readdirSync(tasks)) ?? []).flatMap((tid) => {
     const stat = attempt(() => readFileSync(join(tasks, tid, "stat"), "utf8"));
     if (!stat) return [];
-    // "tid (name) state …": the name may hold spaces and brackets. Fields 19 and 41 are the niceness and the policy,
-    // 1 and 2 of which are real time (proc_pid_stat(5)).
+    // "tid (name) state …": the name may hold spaces and brackets. Field 41 is the policy, 1 and 2 of which are real
+    // time (proc_pid_stat(5)).
     const end = stat.lastIndexOf(")"),
       fields = stat.slice(end + 2).split(" ");
     return [
@@ -66,7 +66,6 @@ function threadsOf(proc: string, pid: string): Thread[] {
         pid,
         tid,
         name: stat.slice(stat.indexOf("(") + 1, end),
-        niceness: Number(fields[16]),
         realTime: fields[38] === "1" || fields[38] === "2",
       },
     ];
@@ -99,10 +98,10 @@ function whyUsualOutput({ proc, runSync }: LinuxSystem) {
 }
 
 /**
- * Asks rtkit to run these threads before other work. Resolves why it doesn't, or nothing when it does. The app's own
- * only comes before others: real time would put the limit above on the whole app.
+ * Asks rtkit to run these threads before other work, which it answers once they do. Resolves why they don't, or nothing.
+ * The app's own only comes before others: real time would put the limit above on the whole app.
  */
-async function comeFirst({ proc, run }: LinuxSystem, app: string, page: string, threads: Thread[]) {
+async function comeFirst({ run }: LinuxSystem, app: string, page: string, threads: Thread[]) {
   try {
     await run("/usr/bin/prlimit", ["--pid", page, `--rttime=${computingUs}`]);
     await Promise.all(
@@ -117,11 +116,7 @@ async function comeFirst({ proc, run }: LinuxSystem, app: string, page: string, 
   } catch (error) {
     return `rtkit refused: ${error instanceof Error ? error.message.trim().split("\n").at(-1) : error}`;
   }
-  const done = [app, page]
-    .flatMap((pid) => threadsOf(proc, pid))
-    .filter((thread) => (thread.pid === app ? thread.niceness <= niceness : thread.realTime))
-    .map(({ tid }) => tid);
-  return threads.every(({ tid }) => done.includes(tid)) ? undefined : "rtkit didn't do it";
+  return undefined;
 }
 
 type CommandLine = Pick<Electron.CommandLine, "appendSwitch" | "getSwitchValue">;
