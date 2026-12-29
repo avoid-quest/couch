@@ -13,6 +13,7 @@ import { useSessionGate } from "@/session/session-context";
 import {
   isRadio,
   radioNow,
+  radioShows,
   freshRadioProgramme,
   radioShowLabels,
   type RadioProgrammeDetails,
@@ -43,15 +44,22 @@ export function useOnAir(enabled = true, first: RadioStation[] = []) {
   const mine = once([...first, ...(favorites.data?.favorites ?? [])]);
   const stations = once([...mine, ...(builtIn.data?.stations ?? [])]);
   const programmesShown = connected && enabled;
+  // Only what the tiles say: an answer that says the same renders nothing, where all of Home would hold a phone's main
+  // thread, which its sound needs too, for some 60 ms each minute. Made anew at each render, as what's on changes with
+  // the time too.
   const programmes = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: programmesShown,
     refetchInterval: 60_000,
+    select: (guides) => ({
+      shows: radioShows(guides),
+      slots: Object.values(guides).map(({ programmes }) => ({ programmes, live: null })),
+    }),
   });
   // Tiles say what's on; progress lines keep their own clock (RadioProgress). Ticking for progress here, or in
   // useStationShow, would render all of Home every 15 s.
-  const now = useRadioBoundaryClock(Object.values(programmes.data ?? {}));
-  const show = (id: string) => radioNow(programmes.data?.[id], id, now);
+  useRadioBoundaryClock(programmes.data?.slots);
+  const show = (id: string) => programmes.data?.shows[id] ?? null;
   const playing = (station: RadioStation) =>
     current?.kind === "radio" &&
     (current.source === `radio:${station.id}` || current.source === station.url);
@@ -153,14 +161,14 @@ export function useStationShow(): RadioProgrammeDetails | null {
     ...radioProgrammesQuery(credentials),
     enabled: connected && !!station,
     refetchInterval: 60_000,
+    select: (guides) => (station ? guides[station] : undefined),
   });
-  const now = useRadioBoundaryClock(Object.values(programmes.data ?? {}), programme);
+  const now = useRadioBoundaryClock(programmes.data && [programmes.data], programme);
   if (
     programme &&
     programme.playbackId === state?.player.playbackId &&
     freshRadioProgramme(programme, now)
   )
     return programme;
-  const listed = station ? programmes.data?.[station] : undefined;
-  return station ? radioNow(listed, station, now) : null;
+  return station ? radioNow(programmes.data, station, now) : null;
 }
