@@ -16,7 +16,7 @@
         "tests/fixtures/*.ts"
       ],
       "project": ["src/**/*.{ts,tsx}", "app/**/*.ts", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
-      "ignoreBinaries": ["go", "setpriv", "unshare"]
+      "ignoreBinaries": ["go", "setpriv", "ss", "unshare"]
     },
     "apps/web": {
       "ignoreDependencies": ["tailwindcss"]

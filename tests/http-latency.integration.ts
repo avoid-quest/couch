@@ -1,13 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as http from "node:http";
 import * as https from "node:https";
+import { WebSocket } from "ws";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
+import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
 
 // A shared HTTP/HTTPS listener must not add a delayed-ACK round trip to every
@@ -155,5 +159,76 @@ test(
     );
     const { body } = await fetch(source);
     assert.equal((await body!.getReader().read()).value?.length, sound.length);
+  },
+);
+
+// Node says yes to a mark on a TLS socket and the packets leave without it: ask the kernel.
+test(
+  "Wi-Fi sends a Device's sound first while it plays Live, and only then",
+  { skip: !!spawnSync("ss", ["-V"]).error, timeout: 20_000 },
+  async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "couch-wifi-first-"));
+    const tls = await certificate(directory, ["127.0.0.1"]);
+    const core = createSendspin({ name: "Priority", admit: () => true, changed() {} });
+    const server = await serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      tls,
+      maxRequestBodySize: 4096,
+      fetch: async (request, upgrade) => {
+        const device = new URL(request.url).pathname.slice(1);
+        const taken = upgrade(
+          device
+            ? { rawUpgrade: (message, socket, head) => core.upgrade(message, socket, head, device) }
+            : {},
+        );
+        return taken ? undefined : new Response();
+      },
+      websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
+    });
+    t.after(async () => {
+      await core.close();
+      await server.stop();
+      await rm(directory, { recursive: true, force: true });
+    });
+    const connect = async (scheme: "ws" | "wss", device: string) => {
+      const socket = new WebSocket(`${scheme}://127.0.0.1:${server.port}/${device}`, {
+        ca: tls.cert,
+        allowPartialTrustChain: true,
+      });
+      socket.on("error", () => {});
+      const [response] = await once(socket, "upgrade");
+      const filter = `sport = :${server.port} and dport = :${response.socket.localPort}`;
+      return () => /tos:\S+/.exec(String(spawnSync("ss", ["-tnH", "--tos", filter]).stdout))?.[0];
+    };
+    const marks = [
+      await connect("wss", "phone"),
+      await connect("ws", "phone"),
+      await connect("wss", "other"),
+      await connect("wss", ""),
+    ];
+    const marked = () => marks.map((mark) => mark() === "tos:0xc0");
+    const phone = [{ deviceId: "phone", level: 100 }];
+    const load = (group: ReturnType<typeof core.group>, captureIntent?: "live" | "relaxed") =>
+      group.send({ type: "load", playbackId: "item", source: "", captureIntent });
+    assert.deepEqual(marked(), [false, false, false, false]);
+    for (const next of [
+      (group) => load(group, "relaxed"),
+      (group) => load(group),
+      (group) => group.members([]),
+      (group) => group.send({ type: "stop" }),
+      (group) => group.close(),
+    ] satisfies ((group: ReturnType<typeof core.group>) => void)[]) {
+      const group = core.group("playback", () => {});
+      load(group, "live");
+      group.members(phone);
+      assert.deepEqual(marked(), [true, true, false, false], "both of its sound connections");
+      next(group);
+      assert.deepEqual(marked(), [false, false, false, false], String(next));
+    }
+    const group = core.group("playback", () => {});
+    group.members(phone);
+    load(group, "live");
+    assert.equal((await connect("wss", "phone"))(), "tos:0xc0", "a connection opened during Live");
   },
 );
