@@ -1,5 +1,6 @@
 import { createLiveTimeline } from "@avoid.quest/media/sync";
 import type { WorkletMessage } from "./live-feed";
+import { liveRingReader, type LiveRing } from "./live-ring";
 
 // The audio thread of Couch's player (AudioWorkletGlobalScope), which TypeScript's DOM types don't cover.
 declare const sampleRate: number;
@@ -19,15 +20,17 @@ registerProcessor(
     private timeline = createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
     private epoch = 0;
     private offset = 0;
+    private ring: ReturnType<typeof liveRingReader> | undefined;
     private next = currentFrame;
     private reported = currentFrame;
-    // The feed's port (live-feed.ts): chunks come from its Worker and reports go back to it, past the
-    // page's main thread, which only hands the port over.
+    // The feed's port (live-feed.ts): chunks come from its Worker, through the ring where the page may
+    // share memory, and reports go back to it, past the page's main thread, which only hands both over.
     private feed: MessagePort | undefined;
     constructor() {
       super();
-      this.port.onmessage = ({ data }: MessageEvent<{ port: MessagePort }>) => {
+      this.port.onmessage = ({ data }: MessageEvent<{ port: MessagePort; ring?: LiveRing }>) => {
         this.feed = data.port;
+        this.ring = data.ring && liveRingReader(data.ring, this.timeline);
         this.feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
           if (data.type === "chunk") {
             this.offset = data.offset;
@@ -40,6 +43,11 @@ registerProcessor(
     }
     process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
       const output = outputs[0]!;
+      if (this.ring) {
+        this.ring.take(currentFrame);
+        this.epoch = this.ring.epoch;
+        this.offset = this.ring.offset;
+      }
       this.timeline.render(currentFrame - this.offset, output);
       this.next = currentFrame + (output[0]?.length ?? 0);
       if (this.next - this.reported >= reportFrames) {

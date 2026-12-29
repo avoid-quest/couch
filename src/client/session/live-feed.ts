@@ -4,6 +4,7 @@ import {
   type SendspinCoreConfig,
 } from "@sendspin/sendspin-js";
 import { arrivalLateMs } from "./live-buffer";
+import { liveRingWriter, type LiveRing } from "./live-ring";
 import {
   addStats,
   contextFrame,
@@ -17,7 +18,7 @@ import {
 
 // The feed of Couch's player, in its own Worker (live-feed-worker.ts): the SDK's SendspinCore keeps the
 // connection, its encryption, the clock sync and decoding, and each decoded chunk goes from here
-// straight to the AudioWorklet through a port, with where the context's clock stands. Nothing on its way
+// straight to the AudioWorklet (live-ring.ts), with where the context's clock stands. Nothing on its way
 // waits for the page's main thread, where a render or a busy moment would hold every chunk behind it.
 // The page (live-player.ts) keeps the AudioContext, its output readings and volume, and sends the
 // clock this maps stamps with.
@@ -55,8 +56,9 @@ export type FeedMessage =
   | { type: "minBuffer"; ms: number }
   // The same, and how far ahead of a sound that starts.
   | { type: "need"; ms: number }
-  // The worklet's end of the port this feeds it through.
-  | { type: "port"; port: MessagePort }
+  // The worklet's end of the port this feeds it through, and the ring its chunks take instead where the
+  // page may share memory.
+  | { type: "port"; port: MessagePort; ring?: LiveRing }
   // Where the context's clock stands; none while it isn't running.
   | { type: "clock"; clock?: LiveClock }
   // The context stopped or ran again: what the worklet holds no longer fits its clock.
@@ -108,6 +110,9 @@ const chunkMs = ({ samples, sampleRate }: DecodedAudioChunk) =>
 export class LiveFeed {
   private core: LiveCore;
   private port: MessagePort | undefined;
+  private write: ReturnType<typeof liveRingWriter> | undefined;
+  // The ring had no room for the last chunk, as the worklet stopped.
+  private isFull = false;
   private clock: LiveClock | undefined;
   private page = pageClock();
   private epoch = 0;
@@ -185,6 +190,7 @@ export class LiveFeed {
         return this.core.setMinBufferMs(message.ms);
       case "port":
         this.port = message.port;
+        this.write = message.ring && liveRingWriter(message.ring);
         this.port.onmessage = ({ data }: MessageEvent<{ epoch: number; stats: LiveStats }>) => {
           if (data.epoch === this.epoch) addStats(this.stats, data.stats);
         };
@@ -211,8 +217,11 @@ export class LiveFeed {
     }
   }
 
+  // Whether it went: the ring may have no room.
   private send(message: WorkletMessage) {
+    if (this.write) return this.write(message);
     this.port?.postMessage(message);
+    return true;
   }
 
   // Core cleared or started its stream: chunks from then on are stamped where it's placed.
@@ -227,7 +236,8 @@ export class LiveFeed {
   // kept once more.
   private reset() {
     this.given = 0;
-    this.epoch++;
+    // Wraps as the ring's 32-bit integers do.
+    this.epoch = (this.epoch + 1) | 0;
     this.send({ type: "reset", epoch: this.epoch });
   }
 
@@ -279,8 +289,8 @@ export class LiveFeed {
     const dueMs = (chunk: DecodedAudioChunk) => (chunk.serverTimeUs - nowUs) / 1000 - delayMs;
     const canPlay = this.port && clock;
     // A Live chunk that comes too late still goes to the worklet, which tells how late it was: the listener asks for
-    // that much more (live-buffer.ts nextLateSteps).
-    const most = this.isLive && canPlay ? this.given : kept.length;
+    // that much more (live-buffer.ts nextLateSteps). Not while the ring is full: the page would keep every one.
+    const most = this.isLive && canPlay && !this.isFull ? this.given : kept.length;
     let passed = 0;
     while (passed < most && dueMs(kept[passed]!) + chunkMs(kept[passed]!) <= 0) passed++;
     kept.splice(0, passed);
@@ -299,7 +309,9 @@ export class LiveFeed {
       if (chunk.sampleRate !== sampleRate) continue;
       const { serverTimeUs: stampUs, samples: channels } = chunk;
       const sound = { frame: frameOf(stampUs), stampUs, channels };
-      this.send({ type: "chunk", chunk: sound, offset });
+      // The next hand-over tries again.
+      this.isFull = !this.send({ type: "chunk", chunk: sound, offset });
+      if (this.isFull) return;
     }
   }
 }

@@ -1,3 +1,4 @@
+import { createLiveRing, liveRingReader, liveRingWriter } from "../src/client/session/live-ring";
 import { expect, test } from "bun:test";
 import {
   createLiveTimeline,
@@ -153,7 +154,15 @@ test("the feed's Worker maps an instant to the frame the page's clock puts it at
   expect(contextFrame(clock, 5000)).toBeCloseTo((2.5 + 5) * rate, 6);
 });
 
-test("sound the worklet got seconds before follows a clock that moved since", async () => {
+// Only pages that may share memory get a ring.
+const sharedRing = () => {
+  Object.defineProperty(globalThis, "crossOriginIsolated", { configurable: true, value: true });
+  const ring = createLiveRing()!;
+  Reflect.deleteProperty(globalThis, "crossOriginIsolated");
+  return ring;
+};
+
+test("sound the worklet got seconds before follows a clock that moved since, in messages and in the shared ring", async () => {
   type Port = { onmessage?: (event: { data: unknown }) => void; postMessage(): void };
   type Processor = { port: Port; process(inputs: [], outputs: Float32Array[][]): boolean };
   let Worklet!: new () => Processor;
@@ -169,33 +178,158 @@ test("sound the worklet got seconds before follows a clock that moved since", as
   Object.assign(globalThis, scope);
   try {
     await import("../src/client/session/live-worklet");
-    const worklet = new Worklet(),
-      feed: Port = { postMessage() {} },
-      output = [new Float32Array(quantum), new Float32Array(quantum)];
-    worklet.port.onmessage!({ data: { port: feed } });
-    // Each sample tells its frame, and `offset` how many the context is ahead of the synced clock.
-    const send = (frame: number, offset: number) => {
-      const channels = [Float32Array.from({ length: 2880 }, (_, i) => frame + i)],
-        chunk = { frame, stampUs: (frame / rate) * 1e6, channels };
-      feed.onmessage!({ data: { type: "chunk", chunk, offset } });
-    };
-    const play = (frames: number) => {
-      const end = scope.currentFrame + frames;
-      for (; scope.currentFrame < end; scope.currentFrame += quantum) {
-        Object.assign(globalThis, { currentFrame: scope.currentFrame });
-        worklet.process([], [output]);
-      }
-    };
-    for (let frame = 0; frame < 2 * rate; frame += 2880) send(frame, 1000);
-    play(4800);
-    expect(output[0]![0]).toBe(scope.currentFrame - quantum - 1000);
-    // The output lost a buffer: what's heard now is 480 frames behind. One new chunk tells it.
-    send(2 * rate, 1480);
-    const from = output[0]![0]!;
-    play(rate);
-    // It plays 0.3 % slower at once, not once the new chunk's turn comes.
-    expect(rate - (output[0]![0]! - from)).toBeWithin(130, 160);
+    for (const ring of [undefined, sharedRing()]) {
+      scope.currentFrame = 1000;
+      const worklet = new Worklet(),
+        feed: Port = { postMessage() {} },
+        write = ring && liveRingWriter(ring),
+        output = [new Float32Array(quantum), new Float32Array(quantum)];
+      worklet.port.onmessage!({ data: { port: feed, ring } });
+      // Each sample tells its frame, and `offset` how many the context is ahead of the synced clock.
+      const send = (frame: number, offset: number) => {
+        const channels = [Float32Array.from({ length: 2880 }, (_, i) => frame + i)],
+          chunk = { frame, stampUs: (frame / rate) * 1e6, channels };
+        const message = { type: "chunk", chunk, offset } as const;
+        if (write) write(message);
+        else feed.onmessage!({ data: message });
+      };
+      const play = (frames: number) => {
+        const end = scope.currentFrame + frames;
+        for (; scope.currentFrame < end; scope.currentFrame += quantum) {
+          Object.assign(globalThis, { currentFrame: scope.currentFrame });
+          worklet.process([], [output]);
+        }
+      };
+      for (let frame = 0; frame < 2 * rate; frame += 2880) send(frame, 1000);
+      play(4800);
+      expect(output[0]![0]).toBe(scope.currentFrame - quantum - 1000);
+      // The output lost a buffer: what's heard now is 480 frames behind. One new chunk tells it.
+      send(2 * rate, 1480);
+      const from = output[0]![0]!;
+      play(rate);
+      // It plays 0.3 % slower at once, not once the new chunk's turn comes.
+      expect(rate - (output[0]![0]! - from)).toBeWithin(130, 160);
+    }
   } finally {
     for (const name of Object.keys(scope)) Reflect.deleteProperty(globalThis, name);
   }
+});
+
+// A shared ring from its two ends. Each sample tells its frame, half a unit higher on the right.
+const openRing = () => {
+  const ring = sharedRing(),
+    timeline = createLiveTimeline(rate),
+    write = liveRingWriter(ring);
+  return {
+    timeline,
+    reader: liveRingReader(ring, timeline),
+    reset: (epoch: number) => write({ type: "reset", epoch }),
+    send: (frame: number, frames: number, offset = 0, channels?: Float32Array[]) =>
+      write({
+        type: "chunk",
+        offset,
+        chunk: {
+          frame,
+          stampUs: (frame / rate) * 1e6,
+          channels:
+            channels ??
+            [0, 0.5].map((side) =>
+              Float32Array.from({ length: frames }, (_, i) => frame + i + side),
+            ),
+        },
+      }),
+    // The frames of `count` from `frame` on that don't play as sent, once the first sound is smoothed.
+    wrong: (frame: number, count: number) => {
+      const output = [new Float32Array(count), new Float32Array(count)];
+      timeline.render(frame, output);
+      return Array.from({ length: count }, (_, i) => frame + i).filter(
+        (at, i) => at >= smoothed && (output[0]![i] !== at || output[1]![i] !== at + 0.5),
+      );
+    },
+  };
+};
+
+test("sound through the shared ring plays as it was sent, in arrays it uses again", () => {
+  const { timeline, reader, send, wrong } = openRing(),
+    arrays = new Set<unknown>(),
+    push = timeline.push;
+  timeline.push = (chunk, next) => {
+    arrays.add(chunk.channels);
+    push(chunk, next);
+  };
+  // A busy Core joins blocks, and a long chunk takes several of the ring's 1024 blocks: 3000 chunks go round it.
+  const lengths = [128, 128, 384, 256, 1000];
+  let sent = 0,
+    played = 0,
+    settled = 0;
+  const bad: number[] = [];
+  for (let k = 0; k < 3000; k++) {
+    const frames = lengths[k % lengths.length]!;
+    expect(send(sent, frames)).toBe(true);
+    sent += frames;
+    reader.take(played);
+    // One chunk stays queued, as it does while sound plays.
+    if (k) {
+      bad.push(...wrong(played, lengths[(k - 1) % lengths.length]!));
+      played += lengths[(k - 1) % lengths.length]!;
+    }
+    if (k === 300) settled = arrays.size;
+  }
+  expect(bad).toEqual([]);
+  // Core's chunks, however many blocks each took.
+  expect(timeline.takeStats()).toMatchObject({ chunks: 3000, lost: 0 });
+  expect(arrays.size).toBe(settled);
+});
+
+test("a full ring takes a reset at once, and a chunk whole or not at all", () => {
+  const { timeline, reader, reset, send, wrong } = openRing();
+  send(0, 128);
+  reader.take(0);
+  // The worklet stopped with that chunk queued: 1023 of the ring's 1024 blocks fill up, and a chunk that needs two
+  // has no room.
+  for (let k = 1; k < 1024; k++) send(k * 128, 128);
+  expect(send(1024 * 128, 480)).toBe(false);
+  expect(send(1024 * 128, 128)).toBe(true);
+  expect(send(1025 * 128, 128)).toBe(false);
+  // No sound at all fits any ring.
+  expect(send(1025 * 128, 0)).toBe(true);
+  expect(timeline.length).toBe(1);
+  reset(7);
+  // It runs again: nothing from before the reset plays, and what's sent after it does.
+  reader.take(0);
+  expect(reader.epoch).toBe(7);
+  expect(timeline.length).toBe(0);
+  expect(send(0, 480)).toBe(true);
+  reader.take(0);
+  expect(wrong(0, 480)).toEqual([]);
+});
+
+test("sound from the shared ring keeps the chunk it just left while it still reads between it and the next", () => {
+  // It plays 0.3 % faster from its second callback on, so its sixteenth begins between the first chunk's last sample
+  // and the second one's first. That's when the third arrives, in an array it uses again.
+  const length = 1925,
+    sound = (chunk: number) => [
+      Float32Array.from({ length }, (_, i) => Math.sin(2 * Math.PI * (chunk * length + i) * 0.13)),
+    ];
+  const { timeline, reader, send } = openRing(),
+    direct = createLiveTimeline(rate);
+  const heard = [timeline, direct].map((own) => {
+    const out: number[] = [],
+      give = (chunk: number, now: number) => {
+        const [frame, channels] = [chunk * length, sound(chunk)];
+        if (own === timeline) send(frame, length, 0, channels);
+        else own.push({ frame, stampUs: (frame / rate) * 1e6, channels }, now);
+      };
+    give(0, 0);
+    give(1, 0);
+    for (let now = 0; now < 3000; now += quantum) {
+      if (now === 15 * quantum) give(2, now);
+      if (own === timeline) reader.take(now);
+      const output = [new Float32Array(quantum), new Float32Array(quantum)];
+      own.render(now ? now + 100 : 0, output);
+      out.push(...output[0]!);
+    }
+    return out;
+  });
+  expect(heard[0]).toEqual(heard[1]!);
 });

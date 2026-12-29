@@ -5,7 +5,8 @@ import type {
   ToFeed,
   WorkletMessage,
 } from "../src/client/session/live-feed";
-import { noStats, pageClock, type LiveStats } from "@avoid.quest/media/sync";
+import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
+import { createLiveTimeline, noStats, pageClock, type LiveStats } from "@avoid.quest/media/sync";
 import { sendspinVolume } from "../src/shared/volume";
 
 // The SDK's protocol layer, as far as the Live player reaches it.
@@ -100,9 +101,11 @@ class FixtureNode {
   chunks = 0;
   frames: number[] = [];
   feed: FixturePort | undefined;
+  ring: LiveRing | undefined;
   port = {
-    postMessage: ({ port }: { port: FixturePort }) => {
+    postMessage: ({ port, ring }: { port: FixturePort; ring?: LiveRing }) => {
       this.feed = port;
+      this.ring = ring;
       port.onmessage = ({ data }) => {
         const message = data as WorkletMessage;
         if (message.type === "reset") {
@@ -700,3 +703,64 @@ test.each([100, 1001])(
     }
   },
 );
+
+// A page that may share memory: its chunks go through the ring.
+const sharing = async (run: () => Promise<void>) => {
+  Object.defineProperty(globalThis, "crossOriginIsolated", { configurable: true, value: true });
+  try {
+    await run();
+  } finally {
+    Reflect.deleteProperty(globalThis, "crossOriginIsolated");
+  }
+};
+
+test("a Live chunk the shared ring has no room for counts as lost, and isn't kept", () =>
+  sharing(async () => {
+    const player = live(60),
+      core = cores.at(-1)!;
+    try {
+      const unlocked = player.unlock();
+      loaded();
+      await unlocked;
+      core.runFrom(0);
+      passes(readsMs);
+      // Nothing reads the ring here: it holds 1024 chunks this short.
+      for (let ms = 0; ms < 10_000; ms++) {
+        core.onAudioData({
+          sampleRate: 48_000,
+          serverTimeUs: core.getCurrentServerTimeUs() + 60_000,
+          samples: [new Float32Array(48)],
+        });
+        passes(1);
+      }
+      passes(200);
+      expect(player.sampleLoss(true)).toMatchObject({ lost: 10_000 - 1024, lateMs: undefined });
+      expect(workers[0]!.feed!["kept"]).toEqual([]);
+      expect(nodes[0]!.chunks).toBe(0);
+    } finally {
+      player.destroy();
+    }
+  }));
+
+test("a room gets all its sound again though the shared ring still holds what it got before", () =>
+  sharing(async () => {
+    const { player, core, unlock, send } = await room();
+    try {
+      core.runFrom(0);
+      const { ring } = await unlock(),
+        timeline = createLiveTimeline(48_000, 1000),
+        reader = liveRingReader(ring!, timeline);
+      send(0, 30_000);
+      passes(readsMs);
+      // Before the worklet's next callback a new Sync delay has it start again: there's room for some of it.
+      core.syncDelayMs = 12;
+      core.onSyncDelayChange();
+      reader.take(0);
+      expect(timeline.length).toBeWithin(10, 30);
+      passes(200);
+      reader.take(0);
+      expect(timeline.length).toBeWithin(66, 74);
+    } finally {
+      player.destroy();
+    }
+  }));
