@@ -525,3 +525,39 @@ test("starting an async source from idle skips stop, while replacing active or e
     store.close();
   }
 });
+
+test("a load begins where the film is by now, also when the system's clock was set", async () => {
+  const store = openStore(":memory:");
+  let now = 1_000_000;
+  const starts: (number | undefined)[] = [];
+  const session = createSession(
+    { ...store, ...store.playback("place") },
+    (command) => {
+      if (command.type === "load") starts.push(command.startPosition);
+    },
+    () => {},
+    { resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }), now: () => now },
+  );
+  const entry = { id: "film", title: "Film", source: "web:https://media.example/film.mp4" };
+  const loadedAfter = (ms: number) => {
+    now += ms;
+    session.reload();
+    return starts.at(-1);
+  };
+  try {
+    session.command({ type: "enqueue", entry, playNow: true });
+    const player = { ...session.state.player, duration: 100, speed: 1.5 };
+    // It loads at the place that it begins from two seconds later.
+    session.observe({ ...player, status: "loading", position: 10 });
+    now += 2000;
+    session.observe({ ...player, status: "playing", position: 10 });
+    assert.equal(loadedAfter(600), 10.9);
+    for (const jump of [120_000, -120_000]) {
+      session.observe({ ...player, status: "playing", position: 20 + jump / 60_000 });
+      assert.equal(loadedAfter(jump), 20 + jump / 60_000);
+    }
+  } finally {
+    session.close();
+    store.close();
+  }
+});

@@ -1,3 +1,4 @@
+import { positionAt } from "@avoid.quest/media/sync";
 import { SecureRandom } from "effect/crypto";
 import { UnavailableError } from "./media-errors";
 import type {
@@ -137,6 +138,8 @@ export function createSession(
   let addedSubtitles: ExternalSubtitle[] = [];
   let webRecovery: { paused: boolean } | null = null;
   let pendingPause: boolean | null = null;
+  // The item is paused, and its page still loads it.
+  let loadsPaused = false;
   // Play and Pause presses so far: a handover's captured play or pause holds only if none came since.
   let pauses = 0;
   let pendingSeek: { playbackId: string; position: number; from: number } | null = null;
@@ -240,6 +243,17 @@ export function createSession(
     publishedPlayer = playerDetails;
     if (!holds) publishedClock = clock;
     publish(state, clockOnly ? clock : undefined);
+  };
+  // Where it is by now: its player tells about once a second, and a load from there would repeat what was heard since.
+  const positionNow = () => {
+    const { buffering, duration, position, speed = 1, status } = state.player;
+    if (status !== "playing" || buffering || !publishedClock) return position;
+    // It can begin at the place it told while it loaded.
+    const at = Math.max(reported.at, publishedClock.at),
+      now = (options.now ?? Date.now)();
+    // It missed several reports, or the system's clock was set.
+    if (now - at > 3000) return position;
+    return positionAt({ position, at, rate: speed, duration }, now);
   };
   const broadcast = (observation = false, suppressClock = false) => {
     const enabled = state.preferences?.profile.autoplay !== false;
@@ -946,7 +960,7 @@ export function createSession(
       const previous = chosenPlayer();
       const paused = pendingPause ?? previous.status === "paused";
       const position =
-        pendingSeek?.playbackId === previous.playbackId ? pendingSeek.position : previous.position;
+        pendingSeek?.playbackId === previous.playbackId ? pendingSeek.position : positionNow();
       const {
         audioOnly: _audioOnly,
         metadata: _metadata,
@@ -965,14 +979,14 @@ export function createSession(
       state.webRetry = null;
       webRetried = false;
       expiry = sourceExpiry;
-      pendingPause = paused;
+      pendingPause = loadsPaused = paused;
       subtitleWarning = warning ?? null;
       state.videoQualities = videoQualities ?? null;
       state.player = {
         ...previous,
         lasting: undefined,
         playbackId,
-        status: "loading",
+        status: paused ? "paused" : "loading",
         buffering: false,
         error: null,
         tracks: [],
@@ -1227,16 +1241,17 @@ export function createSession(
     },
     // The newest tab of an output Device took over, or an output came back online: the current
     // item loads there where it is (#644 Tabs, Offline).
-    // held: the pause it had before this Device's tab reported, unless a Play or Pause came since.
+    // held: the pause it had before this Device's tab reported, unless a Play or Pause came since, and where its sound
+    // stopped for this load.
     reload(
       media?: Pick<
         MediaSource,
         "source" | "audioSource" | "hls" | "mpegts" | "mpv" | "videoQualities"
       >,
       retry = false,
-      held?: { paused: boolean; pauses: number },
+      held?: { paused: boolean; pauses: number; position: number },
     ) {
-      const { playbackId, status, position } = state.player;
+      const { playbackId, status } = state.player;
       const speed = rate?.playbackId === playbackId && rate.holds ? 2 : chosenPlayer().speed;
       if (
         !loaded ||
@@ -1271,7 +1286,9 @@ export function createSession(
           ? {}
           : {
               startPosition:
-                held && pendingSeek?.playbackId === playbackId ? pendingSeek.position : position,
+                held && pendingSeek?.playbackId === playbackId
+                  ? pendingSeek.position
+                  : (held?.position ?? positionNow()),
             }),
         paused: pendingPause ?? (held?.pauses === pauses ? held.paused : status === "paused"),
         subtitles: withAdded(command.subtitles),
@@ -1287,6 +1304,7 @@ export function createSession(
       if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
         return;
       pendingPause = null;
+      loadsPaused = false;
       const position = state.player.position || (brokeOff && loaded?.startPosition) || 0;
       state.player = {
         ...state.player,
@@ -1440,6 +1458,9 @@ export function createSession(
     },
     get pauses() {
       return pauses;
+    },
+    get position() {
+      return positionNow();
     },
     get stoppedId() {
       return stopped?.player.playbackId;
@@ -1718,7 +1739,14 @@ export function createSession(
             broadcast();
           }
           if (webRecovery) webRecovery.paused = action.paused;
-          else send(action);
+          else {
+            // From now on it only loads. Its page doesn't say so again.
+            if (!action.paused && loadsPaused && state.player.status === "paused") {
+              state.player = { ...state.player, status: "loading" };
+              broadcast();
+            }
+            send(action);
+          }
           break;
         case "speed":
           currentPlayback(action.playbackId);
@@ -1823,6 +1851,14 @@ export function createSession(
         return;
       }
       if (player.status !== "unavailable" && player.playbackId !== state.player.playbackId) return;
+      // A page loads until it knows its media, also an item that is paused. Until somebody asks for Play that is still
+      // paused, where it was.
+      loadsPaused =
+        player.status === "loading" &&
+        !player.buffering &&
+        state.player.status === "paused" &&
+        pendingPause !== false;
+      if (loadsPaused) player = { ...state.player, error: null };
       if (
         rate &&
         (rate.playbackId !== player.playbackId || (!rate.holds && rate.speed === player.speed))

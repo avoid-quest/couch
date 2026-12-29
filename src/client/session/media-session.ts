@@ -42,13 +42,14 @@ const holdNowPlaying = (hold: Hold) => {
  * What that element does for a Playback that sounds here; undefined leaves it as it is.
  * With the screen off Android cuts the network of a page where nothing plays. Core stops one song before it sends the
  * next, so there the element plays along with every song, and while the next one loads.
+ * Elsewhere the player's own element is enough once it has played. A room left alone loads the item paused after its
+ * group had it, so until then this one keeps the place.
  */
 export function holdOf(
   now: { ownElement: boolean; playing: boolean; loading: boolean },
   isAndroid = /android/i.test(navigator.userAgent),
 ): Hold | undefined {
-  if (now.ownElement && !isAndroid) return null;
-  if (now.playing) return "playing";
+  if (now.playing) return now.ownElement && !isAndroid ? null : "playing";
   return isAndroid && now.loading ? undefined : "paused";
 }
 

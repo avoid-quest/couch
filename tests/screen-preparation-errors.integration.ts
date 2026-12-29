@@ -124,3 +124,22 @@ test(
     assert.equal(output()!.error, undefined);
   },
 );
+
+test(
+  "Move here to a screen that can't show the picture is refused, and the others play on",
+  { timeout: 20_000 },
+  async (t) => {
+    const f = await fixture(t);
+    f.fail();
+    await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: true });
+    const failed = () =>
+      !!f.receiver.state.outputs?.find(({ deviceId }) => deviceId === f.screen.id)?.error;
+    await until(failed);
+    const moved = await f.receiver.command({ type: "solo", deviceId: f.screen.id });
+    assert.equal(moved.ok, false);
+    assert.equal(f.receiver.state.outputs?.length, 3);
+    assert.equal(f.receiver.state.player.status, "playing");
+    const before = f.heard(2);
+    await until(() => f.heard(2) > before + 2);
+  },
+);

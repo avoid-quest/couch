@@ -402,8 +402,10 @@ function Mixer({
                     ? "This playback is private."
                     : state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId
                       ? "Unavailable for live sharing."
-                      : (state.playbacks?.find((playback) => playback.id === state.playback)
-                            ?.delivery ?? "direct") !== "direct"
+                      : state.playbacks?.some(
+                            ({ id, mode, hostOnly }) =>
+                              id === state.playback && (mode !== "direct" || hostOnly),
+                          )
                         ? "FX plays only where a device plays this item by itself."
                         : cantCompress || cantRunFx
                           ? "This browser can't run FX on this stream."

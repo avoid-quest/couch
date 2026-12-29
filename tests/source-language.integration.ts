@@ -159,7 +159,8 @@ test(
       const load = f.receiver.load()!;
       assert.deepEqual(load.output, { picture, sound: true });
       assert.equal(load.playbackId, original.playbackId);
-      assert.equal(load.startPosition, 13);
+      // It played on while the change was prepared.
+      assert.ok(load.startPosition! >= 13 && load.startPosition! < 18, `at ${load.startPosition}`);
       assert.equal(load.audioTrack, 1);
       await requestedAudio(load);
       assert.deepEqual(
