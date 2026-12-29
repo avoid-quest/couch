@@ -174,6 +174,9 @@ if (captureId) {
     prepareCapture: (selection) => call("prepare-capture", selection),
     liveAudio: (action) => call("live-audio", action),
     nativeAudioInputs: () => call("native-audio-inputs"),
+    ...(process.argv.includes("--couch-live-output")
+      ? { liveOutput: (open: boolean) => call<boolean>("live-output", open) }
+      : {}),
     onLiveAudioError: (listener) => {
       const handler = (_event: unknown, error: LiveAudioError) => listener(error);
       ipcRenderer.on("couch:live-audio-error", handler);

@@ -35,15 +35,16 @@ import { defaultDeviceSharing, isDeviceSharing } from "../src/shared/device-shar
 import { appDiagnostic, diagnosticHost, logAppError } from "./diagnostics";
 import { createCapture } from "./capture";
 import { createLiveAudio } from "./live-audio";
+import { createLiveOutput } from "./live-output";
 import { flushReports, setDesktopReporting } from "./sentry";
 import { startLog } from "./log-file";
 import { rendererStatus } from "./renderer-status";
 import { createTray } from "./tray";
 import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
 
-// 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms. Linux keeps Chromium's
-// 512: there the switch would give songs and films the small buffer too, whatever they ask for. Windows'
-// WASAPI warns that mismatched fixed sizes can glitch.
+// 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms. On Linux only Live gets them
+// (live-output.ts): there the switch would give songs and films the small buffer too, whatever they ask for.
+// Windows' WASAPI warns that mismatched fixed sizes can glitch.
 const isMac = process.platform === "darwin";
 if (isMac) app.commandLine.appendSwitch("audio-buffer-size", "128");
 // Unmeasured on Windows.
@@ -106,6 +107,7 @@ for (const stream of [process.stdout, process.stderr]) {
     return write(chunk, ...rest);
   }) as typeof stream.write;
 }
+const liveOutput = process.platform === "linux" ? createLiveOutput(app.commandLine) : undefined;
 const appliance = process.env.COUCH_TV_PRESENTATION === "1";
 const port = Number(process.env.COUCH_PORT ?? 4100);
 // Twitch rejects Origin 127.0.0.1 but accepts localhost (#644 ticket 1).
@@ -663,6 +665,7 @@ function createWindow() {
       additionalArguments: [
         ...(tv ? ["--couch-tv-presentation"] : []),
         ...(capture.systemAudio() ? ["--couch-system-audio"] : []),
+        ...(liveOutput ? ["--couch-live-output"] : []),
       ],
     },
   });
@@ -729,7 +732,10 @@ function createWindow() {
       logAppError("main", `Couch's page stopped: ${reason}`);
     else console.error(appDiagnostic("main", "error", `Couch's page stopped: ${reason}`));
     gone = [...gone.filter((at) => Date.now() - at < 60_000), Date.now()];
-    if (["crashed", "oom", "abnormal-exit"].includes(reason) && gone.length <= 3) void load();
+    // Linux kills a page that ran out of memory, or whose real-time thread computed too long (live-output.ts).
+    const died =
+      ["crashed", "oom", "abnormal-exit"].includes(reason) || (reason === "killed" && !quitting);
+    if (died && gone.length <= 3) void load();
   });
   contents.on("will-navigate", (event, url) => {
     if (new URL(url).origin !== new URL(contents.getURL()).origin) {
@@ -776,6 +782,11 @@ handle("capture-sources", () => capture.sources());
 handle("prepare-capture", (_event, selection) => capture.prepare(selection));
 handle("live-audio", (_event, action) => liveAudio.action(action));
 handle("native-audio-inputs", () => liveAudio.inputs());
+handle("live-output", (event, open) => {
+  if (!liveOutput) throw new Error("This computer has no short output.");
+  const page = event.sender.getOSProcessId();
+  return open ? liveOutput.stays(page) : liveOutput.opens(page);
+});
 handle("capture-access", (_event, kind) => capture.access(kind));
 handle("capture-settings", (_event, kind) => capture.openSettings(kind));
 // Opened per call, after the single-instance lock, so couch.sqlite never holds up startup.

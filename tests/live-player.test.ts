@@ -63,6 +63,15 @@ mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({ default
 // libopus, which a test may hold back or fail.
 let opus: Promise<OpusDecoder> = new Promise(() => {});
 mock.module("../src/client/session/live-opus", () => ({ loadOpusDecoder: () => opus }));
+// Couch's Linux app, where a test runs in it.
+let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
+mock.module("../src/client/session/native-context", () => ({
+  couchApp: {
+    get liveOutput() {
+      return liveOutput;
+    },
+  },
+}));
 
 // MessagePorts that deliver at once, so a test sees what reached the other end.
 // Messages without content, held back while there's a list: a page's own, that it hears later.
@@ -181,6 +190,7 @@ class FixtureContext {
   }
   resume() {}
   close() {
+    this.state = "closed";
     return Promise.resolve();
   }
 }
@@ -285,6 +295,54 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
     expect(nodes[0]!.chunks).toBe(1);
   } finally {
     player.destroy();
+  }
+});
+
+test.each([
+  ["keeps the short output where it holds", true, ["running"]],
+  ["opens another output where the short one doesn't hold", false, ["closed", "running"]],
+])("Live in the Linux app %s", async (_, stays, states) => {
+  const said: (boolean | number)[] = [];
+  // Everything that waits for nothing but a promise has run.
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  // An output closes once what it played has faded out.
+  using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) =>
+    run()) as unknown as typeof setTimeout);
+  liveOutput = async (open) => {
+    said.push(open, contexts.length);
+    return stays;
+  };
+  const player = live();
+  try {
+    const unlocked = player.unlock();
+    for (let opened = 0; opened < states.length; opened++) {
+      await turn();
+      expect(contexts).toHaveLength(opened + 1);
+      loaded();
+      await turn();
+    }
+    await unlocked;
+    // The app hears of it before the output opens, and once it has.
+    expect(said).toEqual([false, 0, true, 1]);
+    expect(contexts.map(({ state }) => state)).toEqual(states);
+  } finally {
+    liveOutput = undefined;
+    player.destroy();
+  }
+});
+
+test("a Live player that ends while the Linux app prepares its output opens none", async () => {
+  let ready = (_stays: boolean) => {};
+  liveOutput = () => new Promise((resolve) => (ready = resolve));
+  const player = live(),
+    unlocked = player.unlock().catch(() => {});
+  try {
+    player.destroy();
+    ready(true);
+    await Promise.race([unlocked, new Promise((resolve) => setImmediate(resolve))]);
+    expect(contexts).toHaveLength(0);
+  } finally {
+    liveOutput = undefined;
   }
 });
 

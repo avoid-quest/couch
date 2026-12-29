@@ -246,11 +246,20 @@ wrong clock still shows the right time.
   Chromium's 1,024 frames, and one that plays a live track 10 ms. With the
   `AudioOutputControllerRequestBeforeRead` feature, every sound plays in the
   callback that asked for it, not one of its buffers later.
-- On Linux, the Couch app turns on that feature alone: Live is heard 11 ms sooner,
-  one of Chromium's 512-frame buffers. It keeps Chromium's sizes, as there
-  `audio-buffer-size` counts for every sound of the app, also for songs and films
-  that ask for a larger buffer (`audio_manager_pulse.cc`). Windows keeps its
-  device period because WASAPI can glitch with mismatched sizes.
+- On Linux, the Couch app gives Live's output 128-frame buffers too, where the system runs sound in real time
+  ([`live-output.ts`](../app/live-output.ts)). Chromium asks its Pulse server to hold three of its buffers and
+  the sound card's step follows them, so Live is heard 29 ms sooner than with Chromium's 512 frames. A page then
+  has 2.7 ms to answer. So when the app starts, it looks whether PipeWire's own threads run in real time and
+  whether rtkit answers, and each time Live opens an output, it asks rtkit for priority for the threads its sound
+  passes. If rtkit refuses, Live opens another output with 512 frames. The log says which it is, and why.
+  - Songs, films and FX keep their buffers. On Linux `audio-buffer-size` counts for every output of the app, but
+    Chromium reads it when an output opens, so the app sets it only while Live's does. An output that opens in the
+    same 50 ms gets short buffers as well. For this Chromium's sound runs in the app's own process
+    (`AudioServiceOutOfProcess` off), as its separate one reads its switches only when it starts.
+  - Linux ends a real-time thread that computes for 0.2 s on end, with its whole process, and rtkit insists on that
+    limit. Only the page's threads are real time: the app loads a page that ended again. The thread in the app's own
+    process gets a better niceness instead, which needs no limit.
+  Windows keeps its device period because WASAPI can glitch with mismatched sizes.
 - Mac native inputs with more than two channels offer **Input channels**: an
   adjacent stereo pair or one channel as mono, selected with PortAudio's
   `PaMacCore_SetupChannelMap`. An unavailable selection fails; it never
