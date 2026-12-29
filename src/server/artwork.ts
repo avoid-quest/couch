@@ -1,10 +1,13 @@
 import { boundedBytes } from "./iptv-feeds";
+import { StatusError } from "./messages";
 import { publicFetch } from "./public-network";
 
 export const artworkSizeLimit = 8 * 1024 * 1024;
 // Raster pictures only: a browser decodes them and nothing in them runs (no SVG).
 const pictures = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 type Picture = { type: string; bytes: Uint8Array };
+// An SVG logo, which asking again wouldn't change.
+const otherKind = new StatusError("Couch doesn't read pictures of this kind.", 415);
 
 /**
  * The pictures Core read lately, newest last, within a byte budget that counts each address and picture, so a picture
@@ -157,6 +160,7 @@ export async function artworkResponse(
           upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
         if (!upstream.ok || !pictures.has(type)) {
           await upstream.body?.cancel();
+          if (upstream.ok && type.startsWith("image/")) throw otherKind;
           return null;
         }
         const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
@@ -167,7 +171,10 @@ export async function artworkResponse(
     return result
       ? picture(result.type, result.bytes)
       : Response.json({ error: "That address has no picture." }, { status: 502 });
-  } catch {
-    return Response.json({ error: "Couldn't read that picture." }, { status: 502 });
+  } catch (error) {
+    return Response.json(
+      { error: "Couldn't read that picture." },
+      { status: error === otherKind ? otherKind.status : 502 },
+    );
   }
 }

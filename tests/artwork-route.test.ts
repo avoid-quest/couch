@@ -42,7 +42,7 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
   expect(
     (await artworkResponse(ask("https://img.example/logo.svg"), paired, picture("image/svg+xml")))
       .status,
-  ).toBe(502);
+  ).toBe(415);
   expect(
     (await artworkResponse(ask("https://img.example/page"), paired, picture("text/html"))).status,
   ).toBe(502);
