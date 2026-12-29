@@ -8,7 +8,7 @@ import { connect, type Socket } from "node:net";
 import { connect as connectTLS, type TLSSocket } from "node:tls";
 import WebSocket from "ws";
 import { certificate } from "../src/server/certificate";
-import { serve } from "../src/server/http";
+import { afterResponse, serve } from "../src/server/http";
 
 type Mode = "plain" | "shared-http" | "shared-https";
 const modes: Mode[] = ["plain", "shared-http", "shared-https"];
@@ -181,6 +181,28 @@ for (const mode of modes) {
     await stopped(f.listener, socket);
     await bounded(aborted.promise, "request cancellation");
   });
+
+  // Turning sharing off waits for this before the listener stops.
+  test(
+    `${mode}: what waits for an answer runs when its page has left`,
+    { timeout: 5000 },
+    async (t) => {
+      const entered = Promise.withResolvers<void>(),
+        ran = Promise.withResolvers<void>();
+      const f = await fixture(t, mode, async (request) => {
+        const left = once(request.signal, "abort");
+        entered.resolve();
+        await left;
+        afterResponse(request, ran.resolve);
+        return new Response();
+      });
+      const socket = await f.client();
+      request(socket);
+      await bounded(entered.promise, "handler entry");
+      socket.destroy();
+      await bounded(ran.promise, "what waited");
+    },
+  );
 
   test(
     `${mode}: generic and custom WebSocket owners receive messages and close on stop`,

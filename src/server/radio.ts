@@ -7,10 +7,11 @@ import {
 } from "@avoid.quest/sources";
 import { Radio } from "@avoid.quest/sources/radio";
 import { RadioBrowser, type RadioBrowserMedia } from "@avoid.quest/sources/radio-browser";
-import { setImmediate, setTimeout as sleep } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { runtime } from "./runtime";
+import { createTurns } from "./turns";
 import { openDatabase } from "./sqlite";
 import {
   avoidRadioPlaylistId,
@@ -403,12 +404,10 @@ export function createRadio({
               return answered;
             };
             const waiting = new Set(stations);
-            // Begun all at once, the reads hold up the sound Core passes on to Live's listeners by some 5 ms, each
-            // minute that Home is open. Between two of them it passes on what waits.
-            let turn: Promise<unknown> = Promise.resolve();
+            const inTurn = createTurns();
             const reads = Promise.all(
               stations.map(async (current) => {
-                await (turn = turn.then(() => setImmediate()));
+                await inTurn();
                 const live = current.tvgId ? await liveMetadata.get(current.tvgId) : null;
                 waiting.delete(current);
                 return live !== null && add(current, live);
