@@ -1,5 +1,5 @@
-// How much later than its capture a Live listener plays follows from how late sound came in the last minute, both
-// from Core to it (live-buffer.ts) and from the capture to Core (live-lead.ts). One rule for both, up as well as down.
+// What follows from how late sound came in the last minute, from a capture to Core (live-lead.ts) and from Core to a
+// room in a group (room-arrivals.ts). One rule for both, up as well as down.
 export const windowSeconds = 60;
 // It rises at once and falls only once it's more than this lower, so it doesn't move for nothing.
 export const steadyMs = 5;

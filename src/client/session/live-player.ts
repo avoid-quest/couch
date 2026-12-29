@@ -1,19 +1,21 @@
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
-import type { FeedStatus, FromFeed, FeedMessage } from "./live-feed";
+import type { FeedStatus, FromFeed, FeedMessage, WorkletMessage } from "./live-feed";
 import { createLiveRing } from "./live-ring";
+import { createLiveSources } from "./live-sources";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 import { median } from "../../shared/live-need";
 import { sendspinPower } from "../../shared/volume";
 
-// Couch's player for all synced sound, Live and a group's, except where the SDK's plays (sendspin.ts
-// sdkPlays). Its feed (live-feed.ts), in its own Worker, keeps the SDK's connection, clock sync and
-// decoding, and hands each decoded chunk straight to an AudioWorklet (@avoid.quest/media/sync); it needs to
-// reach it only before its frame is rendered. The worklet plays them as one sound. The SDK's own player
-// (scheduler.js) starts each chunk as its own buffer, in batches 15 ms apart, and follows its clock by
-// adding or dropping a sample in a chunk: a click each time. This page keeps the AudioContext, its output
-// readings, volume and what a Live listener declares, none of which waits on a chunk.
+// Couch's player for all synced sound, Live and a group's, except a group's where no worklet plays well (sendspin.ts
+// playsWorklets): the SDK's plays that. Its feed (live-feed.ts), in its own Worker, keeps the SDK's connection, clock
+// sync and decoding, and hands each decoded chunk straight to an AudioWorklet, which plays them as one sound: a
+// group's at its time (@avoid.quest/media/sync), Live's as soon as it can (live-hider.ts). Where a worklet can't play
+// well, Live's chunks come to this page, which starts them itself (live-sources.ts). The SDK's own player
+// (scheduler.js) starts each chunk as its own buffer, in batches 15 ms apart, and follows its clock by adding or
+// dropping a sample in a chunk: a click each time. This page keeps the AudioContext, its output readings and volume,
+// none of which waits on a chunk of a group's.
 
 // Chromium on a Linux computer asks its Pulse server how late sound is. PipeWire's counts a whole step of sound as played
 // when it takes it (its pulse-server.c, do_process_done()), so it tells half a step too little on average. That step is
@@ -61,6 +63,8 @@ const firstMs = 60;
 // half of that at most, and under heavy load by more for a few seconds.
 const anotherSec = 0.05;
 const anotherSeconds = 5;
+// As often as the worklet reports (live-worklet.ts).
+const reportSec = 0.1;
 // Longer than a callback and the worklet's fade of 5 ms.
 const closeMs = 100;
 // The SDK's volume curve and ramp (scheduler.js perceptualGain, VOLUME_RAMP_TIME_CONSTANT_SEC): Core
@@ -87,12 +91,41 @@ function reported(context: AudioContext): Latency {
   return { latency: context.baseLatency + output, measured: output > 0 };
 }
 
+// Plays what the feed sends through this page's own buffers, and tells it how that went as the worklet does.
+function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
+  const sources = createLiveSources(context, output),
+    // Planned once for all the chunks that wait, as a slow phone's page can't for each. It hears its own message after
+    // theirs. A timer would do too, but a hidden page's come once a second.
+    { port1: planner, port2: planned } = new MessageChannel();
+  let epoch = 0,
+    reported = 0,
+    isDue = false;
+  planner.onmessage = () => {
+    isDue = false;
+    sources.renew();
+  };
+  context.addEventListener("statechange", () => context.state === "closed" && planner.close());
+  feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
+    if (data.type === "reset") {
+      epoch = data.epoch;
+      return sources.reset();
+    }
+    // A context that waits for a tap plays nothing: what it was given would pile up.
+    if (data.type !== "chunk" || context.state !== "running") return;
+    sources.push(data.chunk);
+    if (!isDue) {
+      isDue = true;
+      planned.postMessage(null);
+    }
+    if (context.currentTime - reported < reportSec) return;
+    reported = context.currentTime;
+    feed.postMessage({ epoch, stats: sources.takeStats() });
+  };
+}
+
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
-  // Told as it reads its output.
-  onOutput: (() => void) | undefined;
-  private isLive: boolean;
   private worker: Worker;
   private storage: SendspinCoreConfig["storage"];
   private onStateChange: SendspinCoreConfig["onStateChange"];
@@ -106,7 +139,7 @@ export class LivePlayer {
   // Tells Safari that this page no longer plays.
   private release: (() => void) | undefined;
   private gain: GainNode | undefined;
-  private node: AudioWorkletNode | undefined;
+  private isAttached = false;
   private ready: Promise<void> | undefined;
   // The last second's readings, two at least: when (ms), the render clock less performance.now() (s), and the output's latency (s).
   private readings: { at: number; clock: number; latency: number }[] = [];
@@ -124,19 +157,17 @@ export class LivePlayer {
   private interrupted = false;
   // What the feed reported since the last samples.
   private second = noStats();
-  // How late the latest chunk since the last sample arrived in a group, and for Live that of each of its reports.
+  // How late the latest chunk since the last sample arrived in a group.
   private arrival: number | undefined;
-  private arrivals: number[] = [];
-  // Whether it measures or waits to be placed (live-feed.ts): what the feed last said, from the start
-  // a player created with no need measures.
-  private measure: boolean;
 
-  constructor(config: SendspinCoreConfig, isLive: boolean) {
+  constructor(
+    config: SendspinCoreConfig,
+    private isLive: boolean,
+    private hasWorklet = true,
+  ) {
     const { storage, onStateChange, ...rest } = config;
-    this.isLive = isLive;
     this.storage = storage;
     this.onStateChange = onStateChange;
-    this.measure = !config.minBufferMs;
     const stored = sdkKeys.flatMap((key) => {
       const value = storage?.getItem(key);
       return value == null ? [] : [[key, value] as [string, string]];
@@ -159,9 +190,6 @@ export class LivePlayer {
       this.connecting.push({ resolve, reject });
       this.send({ type: "connect" });
     });
-  }
-  setMinBufferMs(ms: number) {
-    this.send({ type: "minBuffer", ms });
   }
   setNeedMs(ms: number) {
     this.send({ type: "need", ms });
@@ -199,10 +227,11 @@ export class LivePlayer {
     this.send({ type: "destroy" });
     // What plays still fades out, which a closed context would cut: it's heard this much later.
     const context = this.context,
-      fadedMs = closeMs + (this.ahead ?? 0) * 1000;
+      fadedMs = closeMs + (this.ahead ?? context?.outputLatency ?? 0) * 1000;
     setTimeout(() => void context?.close().catch(() => {}), fadedMs);
     this.release?.();
-    this.context = this.gain = this.node = undefined;
+    this.context = this.gain = undefined;
+    this.isAttached = false;
   }
 
   // The most the render clock ran ahead of what's heard over the last second (ms): how long before
@@ -211,37 +240,18 @@ export class LivePlayer {
     return this.ahead === undefined ? undefined : this.ahead * 1000;
   }
 
-  // Whether it still measures, or waits to be placed: it plays nothing.
-  get measuring() {
-    return this.measure;
-  }
-  // It declared its need: its next stream clear or start is Core placing it there.
-  declared() {
-    this.send({ type: "declared" });
-  }
   // Once a second, in a group: how late the latest chunk since the last sample arrived.
   sampleArrival() {
     const arrival = this.arrival;
     this.arrival = undefined;
     return arrival;
   }
-  // For Live: how late the latest chunk of each tenth of a second since the last sample arrived, as a hidden tab may
-  // sample only once a second. Undefined when its context didn't run throughout: a page that stood still reads them
-  // late.
-  sampleArrivals() {
-    const late = this.arrivals.splice(0);
-    return this.interrupted || this.context?.state !== "running" ? undefined : late;
-  }
 
-  // Once a second: the chunks lost since the last sample. Undefined when the second can't be counted: the listener
-  // wasn't playing on a context that ran throughout it.
+  // Once a second, for Live: how often it fell silent since the last sample. Undefined when the second can't be
+  // counted: the listener wasn't playing on a context that ran throughout it.
   sampleLoss(counted: boolean) {
     const sounding =
-      counted &&
-      !this.interrupted &&
-      this.timeSyncInfo.synced &&
-      this.context?.state === "running" &&
-      !!this.node;
+      counted && !this.interrupted && this.context?.state === "running" && this.isAttached;
     const { lost } = this.second;
     this.second = noStats();
     this.interrupted = false;
@@ -264,16 +274,13 @@ export class LivePlayer {
     const status = message.status,
       volumeChanged = status.volume !== this.feed?.volume || status.muted !== this.feed?.muted;
     this.feed = status;
-    this.measure = status.measuring;
-    if (status.arrivals.length) {
-      const latest = Math.max(...status.arrivals);
-      if (this.isLive) this.arrivals.push(latest);
-      else this.arrival = Math.max(this.arrival ?? -Infinity, latest);
-    }
+    if (status.arrivals.length)
+      this.arrival = Math.max(this.arrival ?? -Infinity, ...status.arrivals);
     addStats(this.second, status.stats);
     if (volumeChanged) this.updateVolume();
     // A silent page in a hidden tab gets its own timers once a second, but its Worker's messages ten times.
-    if (performance.now() - (this.readings.at(-1)?.at ?? 0) > 2 * readingMs) this.read();
+    if (!this.isLive && performance.now() - (this.readings.at(-1)?.at ?? 0) > 2 * readingMs)
+      this.read();
     // The answer keeps the feed's idea of this page's clock right (pageClock), also in a page that only shows a picture.
     this.sendClock();
   }
@@ -292,7 +299,7 @@ export class LivePlayer {
     this.ready = this.attach(context).catch((error) => {
       // A worklet caches a failed module fetch. A tap needs a fresh context to fetch it again.
       if (this.context === context) {
-        this.context = this.gain = this.node = undefined;
+        this.context = this.gain = undefined;
         void context.close().catch(() => {});
         release();
       }
@@ -302,26 +309,29 @@ export class LivePlayer {
   }
 
   private async attach(context: AudioContext) {
-    await context.audioWorklet.addModule(workletUrl);
+    if (this.hasWorklet) await context.audioWorklet.addModule(workletUrl);
     if (this.context !== context) return;
     const gain = context.createGain();
     this.gain = gain;
     this.updateVolume();
     gain.connect(context.destination);
-    const node = new AudioWorkletNode(context, "couch-live", {
-      numberOfInputs: 0,
-      outputChannelCount: [2],
-    });
-    node.connect(gain);
-    this.node = node;
-    // Chunks and the worklet's reports pass between the feed and the worklet directly.
+    // Chunks and the player's reports pass between it and the feed directly.
     const { port1, port2 } = new MessageChannel(),
-      ring = createLiveRing();
-    node.port.postMessage({ port: port1, ring }, [port1]);
+      ring = this.hasWorklet ? createLiveRing() : undefined;
+    if (this.hasWorklet) {
+      const node = new AudioWorkletNode(context, "couch-live", {
+        numberOfInputs: 0,
+        outputChannelCount: [2],
+      });
+      node.connect(gain);
+      node.port.postMessage({ port: port1, ring, isLive: this.isLive }, [port1]);
+    } else playHere(context, gain, port1);
+    this.isAttached = true;
     this.send({ type: "port", port: port2, ring }, [port2]);
     this.sendClock();
     context.addEventListener("statechange", () => this.interrupt());
-    this.reader = setInterval(() => this.read(), readingMs);
+    // Live plays by no clock.
+    if (!this.isLive) this.reader = setInterval(() => this.read(), readingMs);
   }
 
   private updateVolume() {
@@ -354,13 +364,9 @@ export class LivePlayer {
   }
 
   // An output begins: what plays next is placed by its own latency, not glided there from the last one's.
-  // Live keeps the first it read, on any output: its need has the same number in it, so when it's heard doesn't depend
-  // on it, and another would only move its sound before Core has moved its place.
   private begin() {
-    if (!this.isLive) {
-      this.reports = [];
-      this.latency = undefined;
-    }
+    this.reports = [];
+    this.latency = undefined;
     this.offset = this.ahead = undefined;
     this.sendClock();
     this.send({ type: "reset" });
@@ -374,7 +380,7 @@ export class LivePlayer {
     // What it read before the context reported its output's latency doesn't count.
     if (reading.measured && !this.measured) {
       this.readings = [];
-      if (!this.isLive) this.reports = [];
+      this.reports = [];
     }
     this.measured = reading.measured;
     while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
@@ -385,15 +391,11 @@ export class LivePlayer {
       full = readMs >= startMs;
     if (readMs < firstMs) return;
     if (!this.reports.length && !full) this.latency = this.told();
-    else if (!this.reports.length || (!this.isLive && this.reported !== Math.floor(now / windowMs)))
-      this.report(now);
+    else if (!this.reports.length || this.reported !== Math.floor(now / windowMs)) this.report(now);
     if (this.latency === undefined) return;
     const clocks = this.readings.map(({ clock }) => clock);
     const offset = median(clocks)! - this.latency;
-    if (full) {
-      this.ahead = Math.max(...clocks) - offset;
-      this.onOutput?.();
-    }
+    if (full) this.ahead = Math.max(...clocks) - offset;
     if (offset !== this.offset) {
       this.offset = offset;
       this.sendClock();

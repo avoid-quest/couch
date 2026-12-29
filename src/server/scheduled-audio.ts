@@ -21,7 +21,7 @@ import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
 import { createScheduledCapture, opusBitrate, toStereo, type Ffmpeg } from "./scheduled-capture";
-import { createLiveLead, measureMs } from "./live-lead";
+import { createLiveLead, ownPlaceMs } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
 import { compressorFilter } from "../shared/compressor";
@@ -81,13 +81,9 @@ type Run = {
   speed: number;
   queues: Record<Wire, Chunk[]>;
   sent: Record<Wire, SentChunk[]>;
-  // A captured source: how long after its capture the latest listener on a wire, if any, plays (or measures) a sound.
+  // A captured source: how long after its capture the latest listener on a wire, if any, plays a sound.
   playsUs?: Partial<Record<Wire, number>>;
-  // measuring: it hasn't declared its need, and plays none of the chunks it's sent.
-  cursors: Map<
-    SendspinSession,
-    { start: number; since: number; sent?: SentChunk; measuring?: boolean }
-  >;
+  cursors: Map<SendspinSession, { start: number; since: number; sent?: SentChunk }>;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
   // When its first sample would be due beside the Device that plays it already; and when the group is first heard.
@@ -104,9 +100,6 @@ type Run = {
   timer: ReturnType<typeof setInterval>;
 };
 
-// A speaker has been sent sound to play, not chunks to measure.
-const soundSent = (cursor: { sent?: SentChunk; measuring?: boolean }) =>
-  cursor.sent !== undefined && !cursor.measuring;
 // How long after Core has the first of it relaxed sound is heard at the latest: a source that only arrives in real time
 // then has a second in hand for a busy moment. Live has none.
 const reserveUs = 1_000_000;
@@ -1211,14 +1204,12 @@ export function createScheduledAudio(options: {
       for (const wire of arrived ? [arrived] : wires) {
         const list = current.queues[wire],
           sent = current.sent[wire];
-        // Each Live listener gets the same chunks, stamped later by its own step.
-        // Couch's own listener declares a buffer of 0 until it has measured its output and how late
-        // chunks reach it: it has no need yet, nor has a player that hasn't reported its state. One
-        // whose state declares no buffer at all (another Sendspin player) needs at least Core's
-        // input side. Couch's gets its chunks to measure, stamped well past any need (measureMs),
-        // and plays none of them.
+        // Each Live listener gets the same chunks, stamped later by its own step. Couch's own declares a
+        // buffer of 0 and finds its place itself (ownPlaceMs). A player that hasn't reported its state has
+        // no need yet. One whose state declares no buffer at all (another Sendspin player) needs at least
+        // Core's input side.
         const later = new Map<SendspinSession, number>(),
-          measuring = new Set<SendspinSession>();
+          places = new Set<SendspinSession>();
         for (const session of current.cursors.keys()) {
           if (wireOf(session) !== wire) continue;
           if (!current.live) {
@@ -1229,8 +1220,8 @@ export function createScheduledAudio(options: {
             available = session.isAvailable() !== undefined,
             undeclared = session.getPlayerTiming().minBufferMs === 0;
           if (undeclared && available) {
-            measuring.add(session);
-            later.set(session, (measureMs + playerLead(session, 0)) * 1000);
+            places.add(session);
+            later.set(session, (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000);
             continue;
           }
           const ms = current.live.leadMs(
@@ -1241,9 +1232,13 @@ export function createScheduledAudio(options: {
           );
           later.set(session, Math.round(ms * 1000));
         }
-        // Until the wire's input side is measured a Live listener has no place, so it gets no chunk to play, not even
-        // one whose capture time a clock measured a little ahead puts in the future.
-        const unplaced = !!current.live && !current.senderTimed && !current.live.isMeasured(wire);
+        // Its own output's delay is no concern of the stamps of one that finds its place itself.
+        const delayUs = (session: SendspinSession) =>
+          places.has(session) ? 0 : ownDelayUs(session);
+        // Until the wire's input side is measured any other Live listener has no place, so it gets no chunk to play, not
+        // even one whose capture time a clock measured a little ahead puts in the future.
+        const unplaced =
+          !!current.live && !current.senderTimed && current.live.inputMs(wire) === undefined;
         if (current.playsUs) {
           // The longest need in the group: relaxed speakers play by it from the encoder's next sound on, and a Live
           // listener that has no place yet hardly later.
@@ -1251,15 +1246,13 @@ export function createScheduledAudio(options: {
           current.playsUs[wire] = Math.max(
             ...[...later].map(
               ([session, lateUs]) =>
-                (lateUs || current.senderTimed ? lateUs : longestUs) - ownDelayUs(session),
+                (lateUs || current.senderTimed ? lateUs : longestUs) - delayUs(session),
             ),
           );
         }
-        // Chunks stay until the latest listener on this wire has played them, or measured them.
+        // Chunks stay until the latest listener on this wire has played them.
         const kept = Math.max(0, ...later.values());
-        // How late the latest listener that plays them plays.
-        for (const [session, lateUs] of later)
-          if (!measuring.has(session)) latest = Math.max(latest, lateUs);
+        latest = Math.max(latest, kept);
         while (sent[0] && sent[0].end + kept <= now) sent.shift();
         while (list[0] && (current.fixed || current.base + list[0].offset - sendUs <= now)) {
           const chunk = list.shift()!,
@@ -1283,15 +1276,7 @@ export function createScheduledAudio(options: {
             session.sendStreamStart(wireFormat(wire));
             if (!session.getActiveStreams().includes("player")) continue;
           }
-          // Taken before a measuring listener is placed: its first sound is the first chunk after.
-          const first = !soundSent(cursor);
-          // It declared its need: what it was sent to measure isn't for hearing, and what follows is
-          // stamped at its step.
-          if (cursor.measuring && !measuring.has(session)) {
-            session.sendStreamClear();
-            cursor.measuring = false;
-          }
-          if (measuring.has(session)) cursor.measuring = true;
+          const first = !cursor.sent;
           const socket = socketOf.get(session);
           const before = cursor.sent;
           let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
@@ -1302,12 +1287,12 @@ export function createScheduledAudio(options: {
             (now - cursor.since) * fillRate;
           // What follows the last chunk it got, in order: measured capture times can step back a little.
           // One that has played already left the list, and everything in it follows.
-          for (const chunk of unplaced && !measuring.has(session)
+          for (const chunk of unplaced && !places.has(session)
             ? []
             : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
             if (chunk.at > until) break;
             if (chunk.at < cursor.start) continue;
-            if (chunk.at + lateUs - ownDelayUs(session) <= now) continue;
+            if (chunk.at + lateUs - delayUs(session) <= now) continue;
             if (
               session.timeUntilPlayerCapacityUs(chunk.data.length + session.getAudioHeaderSize()) >
                 0 ||
@@ -1318,7 +1303,7 @@ export function createScheduledAudio(options: {
             }
             session.sendPcmAudioFrame({
               data: chunk.data,
-              timestampUs: chunk.at + lateUs,
+              timestampUs: chunk.at + (places.has(session) ? ownPlaceMs * 1000 : lateUs),
               durationUs: chunk.end - chunk.at,
             });
             cursor.sent = chunk;
@@ -1331,7 +1316,7 @@ export function createScheduledAudio(options: {
             serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
           took(session.getClientId()!, { held, sent: cursor.sent !== before, quiet }, now);
           // Its first sound in this run: it no longer joins.
-          if (first && soundSent(cursor)) options.changed();
+          if (first && cursor.sent) options.changed();
         }
         if (
           current.pipes[wire]?.isPaused() &&
@@ -1375,7 +1360,7 @@ export function createScheduledAudio(options: {
       // Whether this speaker has been sent sound in the current run.
       started: (clientId: string) =>
         [...(run?.cursors ?? [])].some(
-          ([session, cursor]) => session.getClientId() === clientId && soundSent(cursor),
+          ([session, cursor]) => session.getClientId() === clientId && !!cursor.sent,
         ),
       sourceChanged(sourceId: string) {
         if (load?.liveSourceId === sourceId) each((session) => session.sendMetadata(metadata()));

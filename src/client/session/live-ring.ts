@@ -82,7 +82,10 @@ type Slot = {
 
 // The worklet's end: moves what arrived since its last callback into its timeline, which renders the context's
 // `frame` next, and tells the epoch of the stream it plays and the clock's offset.
-export function liveRingReader({ state, heads, samples }: LiveRing, timeline: LiveTimeline) {
+export function liveRingReader(
+  { state, heads, samples }: LiveRing,
+  timeline: Pick<LiveTimeline, "length" | "push" | "reset">,
+) {
   // Fields, not a new object for each callback.
   const reader = { epoch: 0, offset: 0, take };
   // The timeline plays its chunks in order and holds the last ones pushed, and between two samples it still reads the

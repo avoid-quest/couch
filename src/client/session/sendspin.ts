@@ -14,42 +14,28 @@ import type { Credentials } from "./session";
 import { storage } from "./device-id";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
-import {
-  followArrivals,
-  followLoss,
-  limitMs,
-  measureEveryMs,
-  noLoss,
-  recurringLateMs,
-} from "./live-buffer";
-import { calmMs, median, steadyMs, windowSeconds } from "../../shared/live-need";
+import { median, steadyMs, windowSeconds } from "../../shared/live-need";
 import type { LivePlayer } from "./live-player";
 import {
-  countingLiveLoss,
-  countLiveLoss,
-  declaredLive,
-  liveMeasuring,
-  liveOutputMs,
-  measureLiveArrivals,
-  reportsOutputLatency,
-  sampleLiveArrivals,
-  sampleLiveLoss,
-  liveJumpMs,
-} from "./live-loss";
-import { measureRoomArrivals, roomOutputMs, sampleRoomArrival } from "./room-arrivals";
+  limitMs,
+  measureRoomArrivals,
+  recurringLateMs,
+  roomOutputMs,
+  sampleRoomArrival,
+} from "./room-arrivals";
 
 // Synced sound (#644 ticket 10): while Core asks, this tab plays its Device's sound over Sendspin, with
 // Couch's stable Device ID. Couch's own player on the SDK's connection, clock and decoding plays it
-// (live-player.ts), or the SDK's player where Couch's can't play well (sdkPlays).
+// (live-player.ts), or the SDK's player a group's where no worklet plays well (playsWorklets).
 // A tab that shows a synced picture connects too, only for the clock it follows (ticket 11).
 type Player = SendspinPlayer | LivePlayer;
 const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
-// The one choice between the two players, the same for all sound this page plays. On Android, Chrome plays a
-// context with an AudioWorklet through a FIFO whose underruns add delay its output timestamps miss; the SDK's
-// player has no worklet. On iOS sound plays through a media element whose delay no browser reports; the SDK's
-// player adds its own allowance for it. A page on Couch's plain HTTP address has no AudioWorklet
-// (docs/live-audio.md).
-const sdkPlays = () => isAndroid() || detectIsIOS() || !("audioWorklet" in AudioContext.prototype);
+// Without a worklet Couch's player starts Live's buffers from this page, and the SDK's player plays a group's
+// sound. On Android, Chrome plays a context with an AudioWorklet through a FIFO whose underruns add delay its output
+// timestamps miss. On iOS the SDK's player plays through a media element whose delay no browser reports, and adds its
+// own allowance for it. A page on Couch's plain HTTP address has no AudioWorklet (docs/live-audio.md).
+const playsWorklets = () =>
+  !isAndroid() && !detectIsIOS() && "audioWorklet" in AudioContext.prototype;
 // Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
 // computer. Its platform still tells (Chromium's navigator_base.cc).
 const isAndroid = () => detectIsAndroid() || navigator.platform === "Linux armv81";
@@ -60,11 +46,11 @@ const correction = { sync: { samplesBelowMs: 0, rate1AboveMs: 1 } };
 // A Core that has answered this quickly is on this network. An answer through a VPN or a router's tunnel, whose link
 // may be too slow for PCM, takes at least its round trip. A busy near Core can take longer too, which costs little.
 const nearMs = 10;
-// The codecs a Live listener offers, preferred first. On Automatic Couch's own player prefers PCM from a near Core:
-// it plays about 6 ms sooner than Opus. The SDK's player keeps the SDK's order, Opus first.
+// The codecs a Live listener offers, preferred first. On Automatic a computer prefers PCM from a near Core: it plays
+// about 6 ms sooner than Opus. A phone keeps the SDK's order, Opus first.
 const liveCodecs = (codec: LiveAudioSettings["codec"]): Codec[] | undefined => {
   if (codec !== "auto") return codec === "pcm" ? ["pcm"] : ["opus", "pcm"];
-  if (sdkPlays()) return undefined;
+  if (!playsWorklets()) return undefined;
   return coreAnswerMs() < nearMs ? ["pcm", "opus"] : ["opus", "pcm"];
 };
 let player: Promise<Player> | null = null;
@@ -80,18 +66,15 @@ const dispose = (stopped: Player) => {
   stopped.destroy();
   if (session) Object.assign(session, kept);
 };
-// On Android, relaxed sound keeps the SDK's estimated clock, its fallback without getOutputTimestamp(), as
-// the SDK keeps Cast receivers: their output timestamps make the speed hunt (sendspin-js #85). Live keeps them.
+// On Android, the SDK's player keeps its estimated clock, its fallback without getOutputTimestamp(), as
+// the SDK keeps Cast receivers: their output timestamps make the speed hunt (sendspin-js #85).
 const AndroidAudioContext =
   typeof AudioContext !== "undefined" && isAndroid() ? AudioContext : undefined;
-const outputTimestamp =
-  AndroidAudioContext &&
-  Object.getOwnPropertyDescriptor(AndroidAudioContext.prototype, "getOutputTimestamp");
-const useOutputTimestamps = (use: boolean) => {
-  if (!AndroidAudioContext || !outputTimestamp) return;
-  const descriptor = use ? outputTimestamp : { ...outputTimestamp, value: undefined };
-  Object.defineProperty(AndroidAudioContext.prototype, "getOutputTimestamp", descriptor);
-};
+if (AndroidAudioContext)
+  Object.defineProperty(AndroidAudioContext.prototype, "getOutputTimestamp", {
+    configurable: true,
+    value: undefined,
+  });
 // Asked how late its sound is while it plays, Firefox before 164 on Linux and Mac can freeze for good, with
 // every other tab that plays sound (https://bugzilla.mozilla.org/show_bug.cgi?id=2087988). It answers what the
 // SDK assumes of a browser that doesn't say, 40 ms. Without getOutputTimestamp() the SDK estimates its clock.
@@ -297,81 +280,20 @@ const fillWholeFrames = () => {
 // characters can take 180. A character cut in half is left out.
 const sendspinName = (name: string) =>
   new TextDecoder().decode(new TextEncoder().encode(name).subarray(0, 64), { stream: true });
-let liveSettings: LiveAudioSettings | undefined;
-let bufferScope: string | undefined;
-let declaredBufferMs: number | undefined;
 let latencyReadings: number[] = [];
-let lastLatency: number | undefined;
-// How late the latest packet of each second arrived, and of each tenth before Live's first sound.
+// How late the latest packet of each second arrived, in a group.
 let arrivals: number[] = [];
-// What a Live listener's need is made of (live-buffer.ts), and whether each of its last seconds lost chunks.
-let outputMs: number | undefined;
-let networkMs: number | undefined;
-let loss = noLoss;
-let lossy: boolean[] = [];
 let bufferTimer: ReturnType<typeof setInterval> | undefined;
-// The player whose sound this tab unlocked. Until then its context is suspended and reports only
-// its base latency, too little a need, so readings come from a running context. Its first
-// declaration places it, so that one has to be right.
+// The player whose sound this tab unlocked. Until then its context is suspended.
 let sounding: Player | undefined;
+// Whether a Live listener fell silent in each of its last seconds: in most of them it's behind.
+let lossy: boolean[] = [];
 const lossySeconds = 5;
-// Once a second, and more often while a Live listener measures before its first sound.
-const updateBuffer = (created: Player) => {
-  if (connected !== created || !liveSettings) return;
-  const worklet = isOwn(created);
-  const playing =
-    hearing &&
-    sounding === created &&
-    created.isConnected &&
-    created.isPlaying &&
-    created.timeSyncInfo.synced;
-  // A suspended context handles nothing: what it received isn't late, and it plays nothing. Nor does a player that
-  // measures, or waits for Core to place it.
-  const counted = playing && !(worklet ? created.measuring : liveMeasuring());
-  const arrived = worklet ? created.sampleArrivals() : sampleLiveArrivals();
-  const lost = worklet ? created.sampleLoss(counted) : sampleLiveLoss(created, counted);
-  if (declaredBufferMs === undefined) {
-    if (!arrived) arrivals = [];
-    else if (playing) arrivals = [...arrivals, ...arrived];
-  } else if (lost !== undefined) {
-    if (arrived?.length) arrivals = [...arrivals, Math.max(...arrived)].slice(-windowSeconds);
-    loss = followLoss(loss, lost > 0);
-    lossy = [...lossy, lost > 0].slice(-lossySeconds);
-  }
-  // Losing chunks in most of the last few seconds: it's behind.
+const watchLive = (created: LivePlayer) => {
+  if (connected !== created) return;
+  const lost = created.sampleLoss(hearing && sounding === created && created.isPlaying);
+  if (lost !== undefined) lossy = [...lossy, lost > 0].slice(-lossySeconds);
   reportBehind({ sound: lossy.filter(Boolean).length > lossySeconds / 2 });
-  if (outputMs === undefined && playing) {
-    // The first declaration waits for a reading the context has settled on: one that includes its
-    // output latency, or the same reading twice (a browser that reports none). LivePlayer reads its own.
-    const latency = worklet ? created.outputMs() : liveOutputMs(created);
-    if (worklet || reportsOutputLatency() || latency === lastLatency) outputMs = latency;
-    lastLatency = latency;
-  }
-  if (outputMs === undefined) return;
-  networkMs = followArrivals(networkMs, arrivals);
-  declareNeed(created);
-};
-// As soon as any part of it has moved: the output's by more than every listener has to spare.
-const declareNeed = (created: Player) => {
-  if (connected !== created || outputMs === undefined || networkMs === undefined) return;
-  const worklet = isOwn(created),
-    readMs = worklet ? created.outputMs() : liveOutputMs(created);
-  if (readMs !== undefined && Math.abs(readMs - outputMs) > calmMs) outputMs = readMs;
-  const needMs = outputMs + networkMs + loss.addedMs + (worklet ? 0 : liveJumpMs()),
-    next = Math.min(limitMs, Math.ceil(needMs));
-  if (next === declaredBufferMs) return;
-  if (declaredBufferMs === undefined) {
-    if (worklet) created.declared();
-    else declaredLive();
-    arrivals = [];
-    sampleEvery(created, 1000);
-  }
-  declaredBufferMs = next;
-  created.setMinBufferMs(next);
-};
-const sampleEvery = (created: Player, everyMs: number) => {
-  clearInterval(bufferTimer);
-  bufferTimer = setInterval(() => updateBuffer(created), everyMs);
 };
 // What a room in a group needs from a packet to its sound: its output, and how late packets reach it, decoded, in
 // its last minute. Core starts the group, and a room that joins it, that far ahead. The next player starts with it, or
@@ -412,22 +334,6 @@ export function listen(
   live?: LiveAudioSettings & { sourceId?: string },
   joins = false,
 ) {
-  const scope =
-    live && (on || watch)
-      ? JSON.stringify([credentials?.origin, credentials?.token, live.sourceId])
-      : undefined;
-  const sdkLive = Boolean(live) && sdkPlays();
-  if (scope !== bufferScope) {
-    bufferScope = scope;
-    lastLatency = undefined;
-    arrivals = [];
-    loss = noLoss;
-    lossy = [];
-    outputMs = networkMs = declaredBufferMs = undefined;
-  }
-  liveSettings = live;
-  countingLiveLoss(sdkLive && (on || watch));
-  useOutputTimestamps(Boolean(live));
   playRelaxed(!live && (on || watch));
   const next = JSON.stringify([
     credentials?.origin,
@@ -454,24 +360,14 @@ export function listen(
   if (!on) waitForTap(null);
   const current: Promise<Player> = (player ??= Promise.all([
     import("@sendspin/sendspin-js"),
-    sdkPlays() ? undefined : import("./live-player"),
+    live || playsWorklets() ? import("./live-player") : undefined,
   ])
     .then(async ([sendspin, livePlayer]) => {
       if (!livePlayer) {
         fillWholeFrames();
         capAndroidHorizon(sendspin);
         waitForClock(sendspin);
-        measureRoomArrivals(sendspin, () =>
-          connected && !isOwn(connected) && !liveSettings ? connected : null,
-        );
-      }
-      if (sdkLive) {
-        countLiveLoss(
-          sendspin,
-          () => (connected && !isOwn(connected) ? connected : null),
-          () => connected && declareNeed(connected),
-        );
-        measureLiveArrivals(declaredBufferMs === undefined);
+        measureRoomArrivals(sendspin, () => (connected && !isOwn(connected) ? connected : null));
       }
       await apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" });
       if (!live) {
@@ -487,7 +383,8 @@ export function listen(
         clientName: sendspinName(name),
         storage,
         ...(live
-          ? { codecs: liveCodecs(live.codec), minBufferMs: declaredBufferMs ?? 0 }
+          ? // Core sends what it has at once to a listener that declares no buffer (scheduled-audio.ts).
+            { codecs: liveCodecs(live.codec), minBufferMs: 0 }
           : {
               requiredLeadTimeMs: opens ? (roomNeedMs ?? 250) + opensMs : roomNeedMs,
               minBufferMs: roomNeedMs,
@@ -499,7 +396,7 @@ export function listen(
       // The SDK's player would start from the latency the last one stored, whatever output that played on.
       storage.setItem("sendspin-output-latency-us", "");
       const created = livePlayer
-        ? new livePlayer.LivePlayer(options, Boolean(live))
+        ? new livePlayer.LivePlayer(options, Boolean(live), playsWorklets())
         : new sendspin.SendspinPlayer({ ...options, correctionThresholds: correction });
       if (player !== current) return created;
       connected = created;
@@ -508,10 +405,12 @@ export function listen(
           stopped(reason);
           dispose(created);
         };
-        if (live) created.onOutput = () => declareNeed(created);
       }
-      if (live) sampleEvery(created, declaredBufferMs === undefined ? measureEveryMs : 1000);
-      else bufferTimer = setInterval(() => declareRoomNeed(created), 1000);
+      lossy = [];
+      bufferTimer = setInterval(
+        () => (live && isOwn(created) ? watchLive(created) : declareRoomNeed(created)),
+        1000,
+      );
       void created.connect().catch(() => {});
       return created;
     })

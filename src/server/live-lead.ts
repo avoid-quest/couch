@@ -18,18 +18,16 @@ const readingUs = 500_000;
 const inputReadings = (windowSeconds * 1_000_000) / readingUs;
 const leastReadings = 20;
 const inputApart = (apartSeconds * 1_000_000) / readingUs;
-// A listener whose need fell is placed this much sooner each second (ms). Both players follow by playing up to 0.3 %
-// faster, so nothing is skipped.
+// A listener whose need fell is placed this much sooner each second (ms): its player can follow by playing 0.2 % faster,
+// so nothing is skipped.
 const fallMs = 2;
-// Couch's own listener declares no need until it has measured how late chunks reach it, before its
-// first sound (live-buffer.ts followArrivals). Meanwhile Core stamps its chunks this far past their
-// capture. It plays none of them and its measurement doesn't depend on their stamps, so this only
-// decides which chunks Core sends it: every one that reaches Core within a second of its capture,
-// however slow its encoder or the host was.
-export const measureMs = 1000;
+// Couch's own listener declares a buffer of 0 and finds its place itself (live-hider.ts): it gets each chunk as soon as
+// Core has it. This far past their capture its chunks are stamped, all alike. One that reaches Core that much later
+// than the wire's input side isn't sent: the listener has long gone on without it.
+export const ownPlaceMs = 200;
 
 // One Live run's timing, or sender-timed AirPlay's. Every chunk is stamped at its capture time, and
-// each listener plays it at its own need (its declaration and Sync delay, plus Core's measured
+// each listener that declares a need plays it at that (its declaration and Sync delay, plus Core's measured
 // input-side time): the same chunks, stamped later.
 // log gets one line each time a wire's input side changes, and one when a listener's need changed, at
 // most every ten seconds per listener unless it rose by more than steadyMs, so the delays real devices
@@ -103,7 +101,7 @@ export function createLiveLead(
       );
     },
     // A listener waits at 0 until both its wire's input side and its own need are known (undefined: it
-    // hasn't measured yet). It hears nothing while it waits: every chunk would be late. It moves with its need: at
+    // hasn't told it yet). It hears nothing while it waits: every chunk would be late. It moves with its need: at
     // once when that rises, and slowly down when it falls.
     leadMs(clientId: string, wire: Wire, declaredMs: number | undefined, name = clientId) {
       const known = listeners.get(clientId);
@@ -128,10 +126,8 @@ export function createLiveLead(
       listeners.set(clientId, { playsMs, atMs });
       return playsMs;
     },
-    // Whether the wire's input side is known: until then nobody has a place.
-    isMeasured(wire: Wire) {
-      return inputs.get(wire)?.ms !== undefined;
-    },
+    // Undefined until the wire's input side is known: until then nobody has a place.
+    inputMs: (wire: Wire) => inputs.get(wire)?.ms,
     // The capture restarted (a new generation): its encoder starts again and every listener is
     // placed again. Until the new input side is measured (about a second), the last one stands
     // in, so listeners keep playing where they are instead of waiting at 0. A block arrives once it's
