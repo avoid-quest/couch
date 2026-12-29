@@ -137,6 +137,19 @@ export function radioNow(
   };
 }
 
+/**
+ * What's on at each station, as long as Core's answer is the latest: a live title often holds for a minute only, and would
+ * go just before the next answer brings it back. When it was asked and how long it holds stay out: each answer moves them.
+ */
+export const radioShows = (guides: Record<string, RadioGuide>, now = Date.now()) =>
+  Object.fromEntries(
+    Object.entries(guides).map(([id, { programmes, live }]) => {
+      const latest = live && { ...live, expiresAt: Infinity };
+      const show = radioNow({ programmes, live: latest }, id, now);
+      return [id, show && { ...show, sampledAt: 0, expiresAt: Infinity }];
+    }),
+  );
+
 export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>
   guide?.programmes.filter((item) => item.start > now).sort((a, b) => a.start - b.start)[0];
 /** Only a complete list of known categories is redundant; a partial match may belong to a compound label. */

@@ -7,6 +7,7 @@ import { retryAfter } from "../src/server/providers/http";
 import {
   radioNow,
   radioNext,
+  radioShows,
   type RadioGuide,
   type RadioProgrammeDetails,
 } from "../src/shared/radio";
@@ -44,6 +45,22 @@ const guide: RadioGuide = {
   ],
   live,
 };
+
+test("a station's show changes with what's on, not with each answer or a live title's minute", () => {
+  const minute = { programmes: [], live: { ...live, expiresAt: now + 59_000 } };
+  const shown = radioShows({ main: guide, minute }, now);
+  const renewed = { ...live, sampledAt: now + 60_000, expiresAt: end + 960_000 };
+  expect(radioShows({ main: guide, minute }, now + 60_000)).toEqual(shown);
+  expect(
+    radioShows(
+      { main: { ...guide, live: renewed }, minute: { programmes: [], live: renewed } },
+      now,
+    ),
+  ).toEqual(shown);
+  const next = { ...guide, live: { ...renewed, title: "Late Show" } };
+  expect(radioShows({ main: next }, now + 60_000).main?.title).toBe("Late Show");
+  expect(radioShows({ main: guide }, end).main).toBeNull();
+});
 
 test("generic radio M3U discovers a relative guide, keeps exact IDs and does not execute directives", async () => {
   const source = await readRadioSource(
