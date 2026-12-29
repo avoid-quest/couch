@@ -2887,13 +2887,14 @@ export async function createHub(options: HubOptions) {
     if (mpvPlayback === playback)
       throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
     if (playback.outputs.length === 1 && playback.outputs[0]!.deviceId === output.deviceId) return;
-    // Where the group plays already just as it should, the others only leave. Subtitles are each screen's own.
+    // Where the group plays already just as it should, the others only leave. Subtitles are each screen's own. A
+    // station has no picture, though the move asks for one.
     const here = playback.outputs.find(({ deviceId }) => deviceId === output.deviceId),
       { subtitleDelay, tracks } = stateOf(playback).player;
     if (
       playback.synced &&
-      here?.picture === output.picture &&
-      here.sound &&
+      here?.sound &&
+      (playback.loaded?.radio || here.picture === output.picture) &&
       output.sound &&
       !(here.picture && playback.screens.get(tab)?.error) &&
       !subtitleDelay &&
