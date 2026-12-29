@@ -53,10 +53,22 @@ const engine = createScheduledAudio({
     };
   },
   saveDelay: (id, delay) => port.postMessage({ type: "delay", clientId: id, delay }),
-  sourceFailed: (id, error) =>
-    port.postMessage({ type: "sourceFailed", sourceId: id, epoch: registrations.get(id), error }),
+  sourceFailed: (id, error) => {
+    tickets.delete(id);
+    port.postMessage({ type: "sourceFailed", sourceId: id, epoch: registrations.get(id), error });
+  },
 });
 const uploads = new Map<string, WebSocket>();
+// The upload Core last authorized to connect here itself, by source, for one connection.
+const tickets = new Map<string, { ticket: string; epoch: string; expiresAt: number }>();
+// The reader connects at once: as long as an unidentified connection gets.
+const ticketMs = 10_000;
+const takeTicket = (sourceId: string | null, ticket: string | null) => {
+  const held = sourceId ? tickets.get(sourceId) : undefined;
+  if (!held || held.ticket !== ticket) return;
+  tickets.delete(sourceId!);
+  return performance.now() < held.expiresAt ? held : undefined;
+};
 const groups = new Map<string, { epoch: string; group: ReturnType<typeof engine.group> }>();
 const server = createServer((_req, response) => response.writeHead(404).end());
 const websocket = new WebSocketServer({
@@ -66,7 +78,9 @@ const websocket = new WebSocketServer({
 });
 server.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url!, "http://localhost");
-  if (url.searchParams.get("secret") !== workerData.secret) {
+  const sourceId = url.searchParams.get("source"),
+    direct = takeTicket(sourceId, url.searchParams.get("ticket"));
+  if (!direct && url.searchParams.get("secret") !== workerData.secret) {
     socket.destroy();
     return;
   }
@@ -74,9 +88,8 @@ server.on("upgrade", (req, socket, head) => {
     // Parser errors can occur before identity/admission. They belong to this
     // connection, never the shared worker or another receiver's source.
     ws.on("error", () => ws.terminate());
-    if (url.searchParams.get("source")) {
-      const sourceId = url.searchParams.get("source")!,
-        epoch = url.searchParams.get("epoch");
+    if (sourceId) {
+      const epoch = direct?.epoch ?? url.searchParams.get("epoch");
       if (
         !registrations.has(sourceId) ||
         epoch !== registrations.get(sourceId) ||
@@ -144,6 +157,7 @@ port.on(
     sourceId?: string;
     epoch?: string;
     packet?: CaptureAudioPacket;
+    ticket?: string;
     clientId?: string;
     delay?: number;
     details?: LiveSource;
@@ -197,8 +211,21 @@ port.on(
         epoch: message.epoch,
         bytes: message.packet!.pcm.byteLength,
       });
+    } else if (message.type === "ticket" && registrations.get(message.sourceId!) === message.epoch)
+      tickets.set(message.sourceId!, {
+        ticket: message.ticket!,
+        epoch: message.epoch!,
+        expiresAt: performance.now() + ticketMs,
+      });
+    else if (
+      message.type === "endUpload" &&
+      registrations.get(message.sourceId!) === message.epoch
+    ) {
+      tickets.delete(message.sourceId!);
+      uploads.get(message.sourceId!)?.close();
     } else if (message.type === "end" && registrations.get(message.sourceId!) === message.epoch) {
       registrations.delete(message.sourceId!);
+      tickets.delete(message.sourceId!);
       const socket = uploads.get(message.sourceId!);
       uploads.delete(message.sourceId!);
       socket?.close();

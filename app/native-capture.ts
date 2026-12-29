@@ -1,7 +1,11 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import type { NativeBufferFrames, NativeChannelMap } from "../src/shared/capture";
+import {
+  directUploadHeader,
+  type NativeBufferFrames,
+  type NativeChannelMap,
+} from "../src/shared/capture";
 
 // capture-queue.h's CaptureError codes, in the words a sharer sees. The log keeps the helper's raw event.
 const captureErrors: Record<number, string> = {
@@ -248,8 +252,12 @@ export async function prepareNativeCapture(
             target.hash
           )
             throw new Error("Use this computer's authorized capture upload.");
+          // Core answers an authorized upload with its audio worker's own address on this computer.
           const connection = (socket = new WebSocket(url, {
             origin: target.origin.replace(/^ws:/, "http:"),
+            headers: { [directUploadHeader]: "1" },
+            followRedirects: true,
+            maxRedirects: 1,
           }));
           connection.on("error", () => fail(new Error("The native capture upload disconnected.")));
           connection.on("close", () => fail(new Error("Couch stopped the native capture upload.")));

@@ -6,7 +6,8 @@ import { opusDuration, tsOpusPackets } from "./audio-packets";
 export type Ffmpeg = () => Promise<string | { path: string; release: () => void }>;
 type Event =
   | { type: "chunk"; wire: "opus" | "pcm"; at: number; duration: number; data: Buffer }
-  | { type: "reset" }
+  // longerUs: how much longer this capture's blocks take to fill than the last one's did; negative when shorter.
+  | { type: "reset"; longerUs: number }
   | { type: "error"; error: string };
 
 // FFmpeg's own conversion plays mono 3 dB quieter than a browser does alone, so mono is copied to both sides.
@@ -48,8 +49,24 @@ export const opusBitrate = "320k";
 // bitrate's in silence are, and Core's input side, which only rises, would keep that delay.
 // Couch reads the Opus stream from the one MPEG-TS PID it asks FFmpeg for.
 const opusPid = 0x100;
+const wireRate = 48_000;
+// Capture times this far off the sample count are jitter: the players follow stamps only past 1 ms.
+const joinUs = 1000;
 
-/** Native/browser float PCM -> standard Sendspin formats. FFmpeg owns sample conversion and encoding. */
+// Interleaved stereo PCM16, mono copied to both sides as toStereo does.
+function stereoPcm16({ pcm, channels }: CaptureAudioPacket) {
+  const samples = new Int16Array((pcm.length / channels) * 2);
+  for (let i = 0; i < samples.length; i++) {
+    const value = Math.round(pcm[channels === 1 ? i >> 1 : i]! * 32_768);
+    samples[i] = Math.max(-32_768, Math.min(32_767, value));
+  }
+  return Buffer.from(samples.buffer);
+}
+
+/**
+ * Native/browser float PCM -> standard Sendspin formats. FFmpeg owns resampling and encoding. A Live
+ * capture at 48 kHz needs neither for PCM, so each block goes out as it arrives.
+ */
 export function createScheduledCapture(
   ffmpeg: Ffmpeg,
   failed: (error: string) => void,
@@ -73,6 +90,7 @@ export function createScheduledCapture(
   let pending: CaptureAudioPacket[] = [],
     queuedBytes = 0;
   let anchors: { offset: number; at: number }[] = [];
+  const passesPcm = () => !relaxed && format!.sampleRate === wireRate;
   const emit = (event: Event) => {
     for (const listener of listeners) listener(event);
   };
@@ -82,6 +100,7 @@ export function createScheduledCapture(
     child?.kill("SIGKILL");
     child = undefined;
     pending = [];
+    arrived = [];
     anchors = [];
     emit({ type: "error", error });
     failed(error);
@@ -98,10 +117,47 @@ export function createScheduledCapture(
       return fail("The capture encoder cannot keep up with audio.");
     stdin.write(Buffer.from(packet.pcm.buffer, packet.pcm.byteOffset, packet.pcm.byteLength));
   };
+  // Each block leaves alone and whole: it has arrived, so cutting it saves no time, and its tail's stamp could
+  // pass the next block's by the jitter of capture times, which the SDK's player would play in that order.
+  // When a crowd of listeners makes the worker fall behind, the blocks it reads together share chunks of up to
+  // two Live frames: fewer writes let it catch up.
+  let arrived: CaptureAudioPacket[] = [];
+  const passPcm = (packet: CaptureAudioPacket) => {
+    if (!arrived.length) queueMicrotask(sendArrived);
+    arrived.push(packet);
+  };
+  const sendArrived = () => {
+    const blocks = arrived;
+    arrived = [];
+    let at = 0,
+      parts: Buffer[] = [],
+      bytes = 0;
+    const send = () => {
+      if (!bytes) return;
+      const data = Buffer.concat(parts, bytes);
+      emit({ type: "chunk", wire: "pcm", at, duration: (bytes / 192) * 1000, data });
+      parts = [];
+      bytes = 0;
+    };
+    for (const block of blocks) {
+      const data = stereoPcm16(block);
+      // A block shares a chunk's stamp only where its own time follows the samples before it.
+      if (
+        bytes + data.length > 2 * pcmMs * 192 ||
+        Math.abs(block.capturedAtUs - at - (bytes / 192) * 1000) > joinUs
+      )
+        send();
+      if (!bytes) at = Math.round(block.capturedAtUs);
+      parts.push(data);
+      bytes += data.length;
+    }
+    send();
+  };
   const start = async () => {
     starting = true;
     const generation = attempt,
-      input = format!;
+      input = format!,
+      passed = passesPcm();
     let lease: { path: string; release(): void } | undefined;
     try {
       const selected = await ffmpeg();
@@ -127,7 +183,7 @@ export function createScheduledCapture(
           "-i",
           "pipe:0",
           "-filter_complex",
-          `[0:a]aresample=48000:filter_size=64,${toStereo},asplit=2[opus][pcm]`,
+          `[0:a]aresample=48000:filter_size=64,${toStereo}${passed ? "[opus]" : ",asplit=2[opus][pcm]"}`,
           "-map",
           "[opus]",
           "-c:a",
@@ -150,13 +206,7 @@ export function createScheduledCapture(
           "-flush_packets",
           "1",
           "pipe:1",
-          "-map",
-          "[pcm]",
-          "-c:a",
-          "pcm_s16le",
-          "-f",
-          "s16le",
-          "pipe:3",
+          ...(passed ? [] : ["-map", "[pcm]", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:3"]),
         ],
         { stdio: ["pipe", "pipe", "pipe", "pipe"] },
       ));
@@ -172,7 +222,7 @@ export function createScheduledCapture(
         emit({ type: "chunk", wire, at: capturedAt(offset), duration, data });
         // Both outputs may be buffered independently; retain the block that covers
         // the earlier cursor and the blocks after it, rather than a clock estimator.
-        const through = Math.min(opusOffset, pcmOffset);
+        const through = passed ? opusOffset : Math.min(opusOffset, pcmOffset);
         while (anchors[1] && anchors[1].offset <= through) anchors.shift();
       };
       const packets = tsOpusPackets(opusPid, (packet, trim) => {
@@ -239,31 +289,35 @@ export function createScheduledCapture(
           const old = child;
           child = undefined;
           old?.kill("SIGKILL");
+          const blockUs = ({ pcm, channels, sampleRate }: CaptureAudioPacket) =>
+            Math.round((pcm.length / channels / sampleRate) * 1e6);
+          const longerUs = format ? blockUs(packet) - blockUs(format) : 0;
           format = packet;
           sequence = -1;
           nextSample = 0;
           pending = [];
+          arrived = [];
           anchors = [];
           queuedBytes = 0;
           starting = false;
-          emit({ type: "reset" });
+          emit({ type: "reset", longerUs });
         }
         if (packet.sampleRate !== format!.sampleRate || packet.channels !== format!.channels)
           throw new Error("Capture format changed without a new generation.");
         const gap = packet.samplePosition - nextSample;
         if (packet.sequence <= sequence || gap < 0 || gap > packet.sampleRate)
           throw new Error("Capture samples are missing or out of order.");
-        const blocks = gap
-          ? [
-              {
-                ...packet,
-                samplePosition: nextSample,
-                capturedAtUs: packet.capturedAtUs - (gap / packet.sampleRate) * 1e6,
-                pcm: new Float32Array(gap * packet.channels),
-              },
-              packet,
-            ]
-          : [packet];
+        // Silence for missing samples, a Live frame at a time: a listener can still play the end of a long one.
+        const blocks: CaptureAudioPacket[] = [],
+          frame = Math.floor(packet.sampleRate / 200);
+        for (let left = gap; left > 0; left -= frame)
+          blocks.push({
+            ...packet,
+            samplePosition: packet.samplePosition - left,
+            capturedAtUs: packet.capturedAtUs - (left / packet.sampleRate) * 1e6,
+            pcm: new Float32Array(Math.min(left, frame) * packet.channels),
+          });
+        blocks.push(packet);
         sequence = packet.sequence;
         nextSample = packet.samplePosition + packet.pcm.length / packet.channels;
         for (const block of blocks) {
@@ -273,6 +327,7 @@ export function createScheduledCapture(
           });
           if (anchors.length > 4096)
             throw new Error("The capture encoder cannot keep up with audio.");
+          if (passesPcm()) passPcm(block);
           if (child) write(block);
           else {
             queuedBytes += block.pcm.byteLength;
@@ -306,6 +361,7 @@ export function createScheduledCapture(
       child = undefined;
       old?.kill("SIGKILL");
       pending = [];
+      arrived = [];
       anchors = [];
       listeners.clear();
     },

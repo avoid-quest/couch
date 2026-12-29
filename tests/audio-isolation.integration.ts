@@ -8,6 +8,7 @@ import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
 import type { Socket } from "node:net";
 import type { LiveSource } from "../src/shared/live-input";
+import { AudioScheduler } from "@sendspin/sendspin-js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const liveCapture: LiveSource = {
@@ -19,8 +20,8 @@ const liveCapture: LiveSource = {
   video: false,
   intent: "live",
 };
-const until = async (check: () => boolean) => {
-  const deadline = Date.now() + 5000;
+const until = async (check: () => boolean, ms = 5000) => {
+  const deadline = Date.now() + ms;
   while (!check()) {
     if (Date.now() > deadline) throw new Error("Expected audio state did not arrive");
     await sleep(10);
@@ -217,6 +218,246 @@ test(
   },
 );
 
+// The stamps of these chunks in the order the SDK's own player, a phone's, plays them.
+function playedBySdk(chunks: { at: number; frames: number }[]) {
+  const scheduler = new AudioScheduler({
+    stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
+    timeFilter: {
+      is_synchronized: true,
+      error: 0,
+      drift: 0,
+      computeClientTime: (us: number) => us - chunks[0]!.at + (performance.now() + 100) * 1000,
+    },
+  } as never);
+  const createBuffer = (channels: number, length: number, sampleRate: number) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(length));
+    return {
+      numberOfChannels: channels,
+      length,
+      sampleRate,
+      duration: length / sampleRate,
+      getChannelData: (channel: number) => data[channel],
+    };
+  };
+  const createBufferSource = () => ({ playbackRate: {}, connect() {}, start() {}, stop() {} });
+  Object.assign(scheduler, {
+    audioContext: { state: "running", currentTime: 0, createBuffer, createBufferSource },
+    gainNode: {},
+  });
+  for (const { at, frames } of chunks)
+    scheduler.handleDecodedChunk({
+      generation: 1,
+      serverTimeUs: at,
+      sampleRate: 48000,
+      samples: [new Float32Array(frames), new Float32Array(frames)],
+    });
+  scheduler["processAudioQueue"]();
+  const played: number[] = scheduler["scheduledSources"].map(
+    ({ serverTime }: { serverTime: number }) => serverTime,
+  );
+  scheduler.clearBuffers();
+  return played;
+}
+
+test(
+  "a PCM listener gets every sample at every input buffer size though capture times jitter",
+  { timeout: 40_000 },
+  async (t) => {
+    const audio = createScheduledAudio({
+      name: "Buffers",
+      admit: () => true,
+      changed() {},
+      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    });
+    const server = createServer(),
+      sockets = new WebSocketServer({ server });
+    sockets.on("connection", (socket, request) => audio.accept(socket, request));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const clients: SendspinClient[] = [],
+      timers: ReturnType<typeof setInterval>[] = [];
+    t.after(async () => {
+      timers.forEach(clearInterval);
+      await audio.close();
+      await Promise.all(clients.map((client) => client.disconnect()));
+      sockets.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    // The samples count themselves: the left channel their low 15 bits, the right the rest.
+    // senderTimed: AirPlay's kind, whose sender stamps the sound a second before it's due.
+    const listen = async (block: number, senderTimed = false) => {
+      const id = `buffer-${block}${senderTimed ? "-timed" : ""}`,
+        samples: number[] = [],
+        chunks: { at: number; frames: number }[] = [],
+        late = new Set<number>();
+      let writtenAt: number | undefined, firstAt: number | undefined;
+      const client = new SendspinClient(id, id, [Roles.PLAYER], {
+        playerSupport: {
+          supported_formats: [{ codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 }],
+          buffer_capacity: 1 << 20,
+          supported_commands: [],
+        },
+      });
+      clients.push(client);
+      client.addAudioChunkListener((at, data) => {
+        firstAt ??= serverNowUs();
+        // Core leaves out sound whose time has passed: none, unless this computer stood still for two seconds.
+        const last = chunks.at(-1);
+        if (last && last.at + (last.frames * 1e6) / 48000 <= serverNowUs())
+          late.add(samples.length);
+        chunks.push({ at, frames: data.length / 4 });
+        for (let i = 0; i < data.length; i += 4)
+          samples.push(data.readInt16LE(i) + data.readInt16LE(i + 2) * 32768);
+      });
+      await client.connect(url);
+      await client.sendPlayerState({ min_buffer_ms: 2000 });
+      audio.registerSource(id, { ...liveCapture, id, senderTimed });
+      const group = audio.group(id, () => {});
+      group.members([{ deviceId: id, level: 100 }]);
+      group.send({
+        type: "load",
+        playbackId: id,
+        source: "",
+        liveSourceId: id,
+        live: true,
+        captureIntent: "live",
+      });
+      // The input's clock is measured a little ahead of Core's, so a block can seem to arrive before its time.
+      const origin = serverNowUs(),
+        aheadUs = senderTimed ? 1_000_000 : 5_000;
+      let sequence = 0;
+      const timer = setInterval(() => {
+        while (origin + ((sequence + 1) * block * 1e6) / 48000 <= serverNowUs()) {
+          const position = sequence * block;
+          // Every other block's time is measured 0.4 ms early, the rest as much late.
+          const jitter = sequence % 2 ? -400 : 400;
+          writtenAt ??= serverNowUs();
+          audio.writeSource(id, {
+            generation: id,
+            sequence: sequence++,
+            samplePosition: position,
+            capturedAtUs: Math.round(origin + (position * 1e6) / 48000) + aheadUs + jitter,
+            sampleRate: 48000,
+            channels: 2,
+            pcm: Float32Array.from({ length: block * 2 }, (_, i) => {
+              const sample = position + (i >> 1);
+              return (i % 2 ? sample >> 15 : sample & 0x7fff) / 32768;
+            }),
+          });
+        }
+      }, 1);
+      timers.push(timer);
+      await until(() => samples.length > 48_000, 15_000);
+      clearInterval(timer);
+      const wrong = samples.findIndex((sample, i) => {
+        const next = i ? samples[i - 1]! + 1 : sample;
+        return late.has(i) ? sample < next : sample !== next;
+      });
+      assert.equal(
+        wrong,
+        -1,
+        `${block} frames: ${samples[wrong]} came after ${samples[wrong - 1]}, not the next sample`,
+      );
+      assert.deepEqual(
+        playedBySdk(chunks),
+        chunks.map(({ at }) => at),
+        `${block} frames: the SDK's player plays the chunks in the order Core sent them`,
+      );
+      // The first two seconds measure the input side (live-lead.ts). Only sender-timed sound has its place before.
+      const firstMs = (firstAt! - writtenAt!) / 1000;
+      if (senderTimed) assert.ok(firstMs < 1900, `sender-timed sound came after ${firstMs} ms`);
+      else assert.ok(firstMs > 1900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
+    };
+    await Promise.all([128, 256, 512, 1024].map((block) => listen(block)));
+    await listen(256, true);
+  },
+);
+
+test(
+  "a Live listener with little to spare hears an input that starts again with longer blocks",
+  { timeout: 20_000 },
+  async (t) => {
+    const audio = createScheduledAudio({
+      name: "Longer blocks",
+      admit: () => true,
+      changed() {},
+      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    });
+    const server = createServer(),
+      sockets = new WebSocketServer({ server });
+    sockets.on("connection", (socket, request) => audio.accept(socket, request));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    // How many chunks came of the sound captured in this time.
+    const heard = { pcm: 0, opus: 0 };
+    let from = 0,
+      to = Infinity;
+    const clients = (["pcm", "opus"] as const).map((codec) => {
+      const client = new SendspinClient(codec, codec, [Roles.PLAYER], {
+        playerSupport: {
+          supported_formats: [
+            { codec: codec as AudioCodec, sample_rate: 48000, channels: 2, bit_depth: 16 },
+          ],
+          buffer_capacity: 1 << 20,
+          supported_commands: [],
+        },
+      });
+      client.addAudioChunkListener((at) => {
+        if (at >= from && at < to) heard[codec]++;
+      });
+      return client;
+    });
+    for (const client of clients) {
+      await client.connect(url);
+      await client.sendPlayerState({ min_buffer_ms: 5 });
+    }
+    audio.registerSource("capture", liveCapture);
+    const group = audio.group("programme", () => {});
+    group.members(["pcm", "opus"].map((deviceId) => ({ deviceId, level: 100 })));
+    group.send({
+      type: "load",
+      playbackId: "programme",
+      source: "",
+      liveSourceId: "capture",
+      live: true,
+      captureIntent: "live",
+    });
+    let block = 128,
+      sequence = 0,
+      origin = serverNowUs();
+    const timer = setInterval(() => {
+      while (origin + ((sequence + 1) * block * 1e6) / 48000 <= serverNowUs()) {
+        audio.writeSource("capture", {
+          generation: `blocks-${block}`,
+          sequence,
+          samplePosition: sequence * block,
+          capturedAtUs: Math.round(origin + (sequence * block * 1e6) / 48000),
+          sampleRate: 48000,
+          channels: 2,
+          pcm: new Float32Array(block * 2),
+        });
+        sequence++;
+      }
+    }, 1);
+    t.after(async () => {
+      clearInterval(timer);
+      await audio.close();
+      await Promise.all(clients.map((client) => client.disconnect()));
+      sockets.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    await until(() => heard.pcm > 100 && heard.opus > 100, 10_000);
+    // The longest a page sends: it arrives 83 ms later, which no delay measured on a busy computer hides.
+    block = 4096;
+    sequence = 0;
+    from = origin = serverNowUs();
+    // Core takes two seconds to measure the input again. This is sound from before that.
+    to = from + 1_500_000;
+    heard.pcm = heard.opus = 0;
+    await until(() => heard.pcm > 0 && heard.opus > 0, 10_000);
+  },
+);
+
 test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, async (t) => {
   const delay = 0;
   const frames: number[] = [],
@@ -316,9 +557,9 @@ test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, a
   socket.pause();
   const before = frames.length;
   await sleep(4000);
-  // Live PCM chunks are 5 ms: two and a half of the four seconds.
+  // Live PCM chunks are the capture's 10 ms blocks: two and a half of the four seconds.
   assert.ok(
-    frames.length > before + 500,
+    frames.length > before + 250,
     "the healthy listener keeps receiving while another stalls",
   );
   assert.ok(writes < 10, `Core stops queueing audio for the stalled listener (${writes} writes)`);
