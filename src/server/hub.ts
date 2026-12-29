@@ -87,7 +87,7 @@ import { hlsPreview } from "./hls-preview";
 import { logMediaDiagnostic, mediaAddress } from "./media-diagnostics";
 import { createProviders, loadProviderList, startProviderList } from "./providers";
 import { createSubtitles, subtitleSizeLimit } from "./subtitles";
-import { artworkResponse } from "./artwork";
+import { artworkResponse, currentPicture } from "./artwork";
 import { createPassThrough } from "./pass-through";
 import { createRepacks } from "./ts-repack";
 import { createForLater } from "./for-later";
@@ -5151,7 +5151,12 @@ export async function createHub(options: HubOptions) {
             );
           }
           if (url.pathname === "/api/artwork")
-            return cors(request, await artworkResponse(request, authorize));
+            return cors(
+              request,
+              await artworkResponse(request, authorize, (saved) =>
+                currentPicture(saved, healStreamingCommunity),
+              ),
+            );
           if (url.pathname === "/api/subtitles")
             return cors(
               request,

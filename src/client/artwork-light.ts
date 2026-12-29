@@ -1,4 +1,4 @@
-import { apiFetch, type ApiCredentials } from "./api/client";
+import { ApiError, apiFetch, type ApiCredentials } from "./api/client";
 
 /**
  * Ambient light from artwork (docs/design.md, Principles): two colours read from a 16×16 copy of the picture, then
@@ -159,9 +159,12 @@ const throughCore = async (src: string, credentials: ApiCredentials) => {
   else if (!(await new Promise<boolean>((start) => queued.push({ src, start }))))
     throw new Error("Nobody shows this picture any more.");
   try {
+    // Core may read two addresses, ten seconds each, and look the second one up in between.
     const response = await apiFetch(
       credentials,
       `/api/artwork?${new URLSearchParams({ url: src })}`,
+      {},
+      30_000,
     );
     return await response.blob();
   } finally {
@@ -229,8 +232,9 @@ export const pictureRead = (src: string) => pictures.get(src);
 
 /**
  * The picture's light and edges: one read per address, apart from the shown image, so the picture on screen is never
- * changed or broken by it. A picture's answer is kept, light or none; a read that failed (Core unreachable, a host that
- * timed out) isn't, so the next time the artwork shows it is read again. The caller holds the picture meanwhile.
+ * changed or broken by it. A picture's answer is kept, light or none, and so is Core's that it never reads its kind
+ * (415); a read that failed (Core unreachable, a host that timed out) isn't, so the next time the artwork shows it is
+ * read again. The caller holds the picture meanwhile.
  */
 export function readArt(src: string, credentials?: ApiCredentials | null): Promise<Art | null> {
   if (cache.has(src)) return Promise.resolve(cache.get(src)!);
@@ -256,7 +260,12 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
           if (art) cache.set(src, art);
           return art;
         },
-        () => null,
+        (error) => {
+          if (!(error instanceof ApiError) || error.status !== 415) return null;
+          const unread = { light: null, clear: false };
+          cache.set(src, unread);
+          return unread;
+        },
       )
       .finally(() => pending.delete(src));
     pending.set(src, read);

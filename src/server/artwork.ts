@@ -1,10 +1,18 @@
+import {
+  parseStreamingCommunityImage,
+  streamingCommunityImageUrl,
+} from "@avoid.quest/sources/streamingcommunity";
+import { lastingYouTubeThumbnail } from "@avoid.quest/sources/youtube";
 import { boundedBytes } from "./iptv-feeds";
+import { StatusError } from "./messages";
 import { publicFetch } from "./public-network";
 
 export const artworkSizeLimit = 8 * 1024 * 1024;
 // Raster pictures only: a browser decodes them and nothing in them runs (no SVG).
 const pictures = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 type Picture = { type: string; bytes: Uint8Array };
+// An SVG logo, which asking again wouldn't change.
+const otherKind = new StatusError("Couch doesn't read pictures of this kind.", 415);
 
 /**
  * The pictures Core read lately, newest last, within a byte budget that counts each address and picture, so a picture
@@ -106,6 +114,14 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
 }
 const shared = createArtworkCache();
 
+/** Where Kit says a saved picture is by now, for the sites that move or drop theirs. */
+export async function currentPicture(saved: string, streamingCommunity: () => Promise<string>) {
+  const name = parseStreamingCommunityImage(saved);
+  return name
+    ? streamingCommunityImageUrl(name, await streamingCommunity())
+    : lastingYouTubeThumbnail(saved);
+}
+
 /**
  * Artwork's bytes for a paired Device to read its colours (src/client/artwork-light.ts). Most artwork hosts don't allow
  * a page to read their pictures (no CORS), so Core fetches the public address and returns the picture from its own
@@ -114,6 +130,7 @@ const shared = createArtworkCache();
 export async function artworkResponse(
   request: Request,
   authorize: () => void,
+  current: (saved: string) => Promise<string | undefined>,
   fetcher: typeof fetch = publicFetch,
   cache = shared,
 ): Promise<Response> {
@@ -144,30 +161,42 @@ export async function artworkResponse(
         "Cache-Control": "private, max-age=86400",
       },
     });
+  const read = async (address: string, cancellation: AbortSignal) => {
+    const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
+    const upstream = await fetcher(address, {
+      signal,
+      headers: { accept: [...pictures].join(", ") },
+    });
+    const type = upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!upstream.ok || !pictures.has(type)) {
+      await upstream.body?.cancel();
+      if (upstream.ok && type.startsWith("image/")) throw otherKind;
+      return null;
+    }
+    const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
+    return bytes.byteLength ? { type, bytes } : null;
+  };
   try {
     const result = await cache.read(
       target.href,
       async (cancellation) => {
-        const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
-        const upstream = await fetcher(target, {
-          signal,
-          headers: { accept: [...pictures].join(", ") },
-        });
-        const type =
-          upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-        if (!upstream.ok || !pictures.has(type)) {
-          await upstream.body?.cancel();
+        const saved = await read(target.href, cancellation).catch((error) => {
+          if (error === otherKind || cancellation.aborted) throw error;
           return null;
-        }
-        const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
-        return bytes.byteLength ? { type, bytes } : null;
+        });
+        if (saved) return saved;
+        const address = await current(target.href);
+        return address && address !== target.href ? read(address, cancellation) : null;
       },
       request.signal,
     );
     return result
       ? picture(result.type, result.bytes)
       : Response.json({ error: "That address has no picture." }, { status: 502 });
-  } catch {
-    return Response.json({ error: "Couldn't read that picture." }, { status: 502 });
+  } catch (error) {
+    return Response.json(
+      { error: "Couldn't read that picture." },
+      { status: error === otherKind ? otherKind.status : 502 },
+    );
   }
 }

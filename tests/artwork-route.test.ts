@@ -1,9 +1,15 @@
 import { expect, test } from "bun:test";
-import { artworkResponse, artworkSizeLimit, createArtworkCache } from "../src/server/artwork";
+import {
+  artworkResponse,
+  artworkSizeLimit,
+  createArtworkCache,
+  currentPicture,
+} from "../src/server/artwork";
 
 const ask = (url: string, init?: RequestInit) =>
   new Request(`http://couch.test/api/artwork?${new URLSearchParams({ url })}`, init);
 const paired = () => {};
+const stays = async () => undefined;
 const picture = (type: string, body: BodyInit = new Uint8Array([1, 2, 3])) =>
   (async () =>
     new Response(body, { headers: { "content-type": type } })) as unknown as typeof fetch;
@@ -12,6 +18,7 @@ test("returns a public picture's bytes from Core's origin, marked so nothing in 
   const response = await artworkResponse(
     ask("https://img.example/cover.jpg"),
     paired,
+    stays,
     picture("image/jpeg"),
   );
   expect(response.status).toBe(200);
@@ -29,6 +36,7 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
         () => {
           throw new Error("Pair this device first.");
         },
+        stays,
         picture("image/jpeg"),
       )
     ).status,
@@ -38,19 +46,29 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
     "https://user:secret@img.example/a.jpg",
     "not an address",
   ])
-    expect((await artworkResponse(ask(address), paired, picture("image/jpeg"))).status).toBe(400);
+    expect((await artworkResponse(ask(address), paired, stays, picture("image/jpeg"))).status).toBe(
+      400,
+    );
   expect(
-    (await artworkResponse(ask("https://img.example/logo.svg"), paired, picture("image/svg+xml")))
+    (
+      await artworkResponse(
+        ask("https://img.example/logo.svg"),
+        paired,
+        stays,
+        picture("image/svg+xml"),
+      )
+    ).status,
+  ).toBe(415);
+  expect(
+    (await artworkResponse(ask("https://img.example/page"), paired, stays, picture("text/html")))
       .status,
-  ).toBe(502);
-  expect(
-    (await artworkResponse(ask("https://img.example/page"), paired, picture("text/html"))).status,
   ).toBe(502);
   expect(
     (
       await artworkResponse(
         ask("https://img.example/huge.png"),
         paired,
+        stays,
         picture("image/png", new Uint8Array(artworkSizeLimit + 1)),
       )
     ).status,
@@ -68,6 +86,7 @@ test("a picture read before comes from Core's memory, not its host, and still on
     const response = await artworkResponse(
       ask("https://img.example/kept.png"),
       paired,
+      stays,
       counted,
       cache,
     );
@@ -82,16 +101,30 @@ test("a picture read before comes from Core's memory, not its host, and still on
         () => {
           throw new Error("Pair this device first.");
         },
+        stays,
         counted,
         cache,
       )
     ).status,
   ).toBe(401);
   // What isn't a picture is never kept: the next read asks the host again.
-  await artworkResponse(ask("https://img.example/page"), paired, picture("text/html"), cache);
+  await artworkResponse(
+    ask("https://img.example/page"),
+    paired,
+    stays,
+    picture("text/html"),
+    cache,
+  );
   expect(
-    (await artworkResponse(ask("https://img.example/page"), paired, picture("image/jpeg"), cache))
-      .status,
+    (
+      await artworkResponse(
+        ask("https://img.example/page"),
+        paired,
+        stays,
+        picture("image/jpeg"),
+        cache,
+      )
+    ).status,
   ).toBe(200);
 });
 
@@ -107,4 +140,36 @@ test("the cache keeps the newest pictures within its byte budget, counting their
   expect(cache.size).toBe(404);
   expect(cache.get("b")).toBeUndefined();
   for (const key of ["a", "c", "d", "e"]) expect(cache.get(key)).toBeDefined();
+});
+
+test("a saved picture is read from its address, or else from where it is by now", async () => {
+  const video = "https://i.ytimg.com/vi/P60oN47lTrc/hq720";
+  const old = "https://cdn.streamingcommunityz.old/images/a.webp";
+  const moved = "https://cdn.streamingunity.now/images/a.webp";
+  const picture = () => new Response("picture", { headers: { "content-type": "Image/WebP" } });
+  const page = () => new Response("page", { headers: { "content-type": "text/html" } });
+  const cutShort = () =>
+    new Response(new ReadableStream({ start: (body) => body.error(new Error("reset")) }), {
+      headers: { "content-type": "image/webp" },
+    });
+  const read = async (saved: string, answers: Record<string, () => Response>) => {
+    const asked: string[] = [];
+    const { status } = await artworkResponse(
+      ask(saved),
+      paired,
+      (address) => currentPicture(address, async () => "https://streamingunity.now"),
+      (async (address: string) => {
+        asked.push(address);
+        return (answers[address] ?? page)();
+      }) as unknown as typeof fetch,
+      createArtworkCache(),
+    );
+    return [status, ...asked];
+  };
+  expect(await read(old, { [old]: picture })).toEqual([200, old]);
+  expect(await read(old, { [moved]: picture })).toEqual([200, old, moved]);
+  expect(await read(old, { [old]: cutShort, [moved]: picture })).toEqual([200, old, moved]);
+  expect(await read(moved, {})).toEqual([502, moved]);
+  const trial = `${video}_custom_2.jpg?sqp=x&rs=y`;
+  expect(await read(trial, { [`${video}.jpg`]: picture })).toEqual([200, trial, `${video}.jpg`]);
 });
