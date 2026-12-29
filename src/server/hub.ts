@@ -3504,12 +3504,6 @@ export async function createHub(options: HubOptions) {
       ]),
     );
     for (const socket of sockets) {
-      try {
-        socket.data.authorize();
-      } catch {
-        socket.close(4001, "Pair this device again.");
-        continue;
-      }
       const actor = deviceOf(socket);
       const privateIds = new Set<string>();
       // The device that shares sees who receives its own share, by name and state, even privately: its source stays.
