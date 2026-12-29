@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
 import { liveFixture, until } from "./live-input.fixture";
-import type { Action } from "../src/shared/protocol";
+import type { Action, SessionState } from "../src/shared/protocol";
+import { createMessageReader, createSessionParts } from "../src/shared/session-parts";
 
 const publication = {
   type: "publishLive",
@@ -404,3 +406,55 @@ test(
     }
   },
 );
+
+// Fifty lists of fifty listeners at once held up Live's sound on the network.
+test("a listener who joins costs the others less than one whole list", async () => {
+  const f = await liveFixture({ extraDevices: 12 });
+  const listen = async (index: number) => {
+    const device = await f.connect(index);
+    const { ok } = await device.command({
+      type: "playLive",
+      sourceId: "concert",
+      deviceId: device.id,
+    });
+    assert.equal(ok, true);
+    return device;
+  };
+  try {
+    const host = await f.connect(-1);
+    assert.equal((await host.command(publication)).ok, true);
+    const plain = await listen(2);
+    for (let index = 3; index < 14; index++) await listen(index);
+    const { id, token } = f.identities[2]!,
+      page = new WebSocket(
+        `${f.hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&edits=1`,
+        { headers: { Origin: f.hub.origin } },
+      );
+    const read = createMessageReader(),
+      parts = createSessionParts();
+    let state: SessionState | undefined,
+      bytes = 0;
+    page.on("message", (data) => {
+      const text = String(data);
+      bytes += text.length;
+      state = parts(read(text)) ?? state;
+    });
+    await until(() => state?.outputs?.length === 12);
+    bytes = 0;
+    const late = await listen(14);
+    await until(() => !!state?.outputs?.some((output) => output.deviceId === late.id));
+    late.socket.close();
+    await until(() => state?.devices?.some((device) => device.id === late.id && !device.online));
+    const shown = ({ outputs, playbacks, devices }: SessionState) => ({
+      outputs,
+      playbacks,
+      devices,
+    });
+    await until(() => isDeepStrictEqual(shown(state!), shown(plain.state)));
+    const whole = JSON.stringify(state!.devices).length;
+    assert.ok(bytes < whole, `${bytes} characters, and the devices alone are ${whole}`);
+    page.close();
+  } finally {
+    await f.close();
+  }
+});

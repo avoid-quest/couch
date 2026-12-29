@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { createSessionParts } from "../src/shared/session-parts";
+import {
+  applyEdit,
+  createMessageReader,
+  createSessionParts,
+  editOf,
+} from "../src/shared/session-parts";
 import type { ServerMessage } from "../src/shared/protocol";
 
 test("a part after a clock message carries the clock's anchor, not the older one", () => {
@@ -35,4 +40,46 @@ test("a queue waits for the Playback that follows it, and stays until another co
   expect(parts({ type: "queue", queue: queue("c") })).toBeNull();
   expect(seen(parts({ type: "outputs", outputs: [] }))).toEqual(["b", "a,b"]);
   expect(seen(parts({ type: "playback", playback: at("c") }))).toEqual(["c", "c"]);
+});
+
+test("an edit gives exactly the new text, whatever moved, and only what changed is in it", () => {
+  const list = (...names: string[]) =>
+    JSON.stringify({ type: "outputs", outputs: names.map((deviceId) => ({ deviceId })) });
+  const before = list("a", "b", "c", "b", "d");
+  for (const after of [
+    before,
+    list(),
+    list("a"),
+    list("b", "a", "d", "c"),
+    list("a", "b", "x", "c", "b", "y", "d"),
+    list("a", "b", "},{", "d", "d"),
+  ]) {
+    expect(applyEdit(before, editOf(before, after))).toBe(after);
+    expect(applyEdit(after, editOf(after, before))).toBe(before);
+  }
+  expect(editOf(before, list("a", "b", "x", "c", "b", "d"))).toEqual([
+    [0, 2],
+    '{"deviceId":"x"',
+    [2, 3],
+  ]);
+});
+
+test("a window reads an edit as the whole part, and the next one on top of it", () => {
+  const read = createMessageReader();
+  const part = (...names: string[]) =>
+    ({ type: "outputs", outputs: names.map((deviceId) => ({ deviceId })) }) as unknown as Extract<
+      ServerMessage,
+      { type: "outputs" }
+    >;
+  const change = (from: ServerMessage, to: ServerMessage) =>
+    JSON.stringify({
+      type: "edit",
+      part: "outputs",
+      edit: editOf(JSON.stringify(from), JSON.stringify(to)),
+    });
+  const [one, two, three] = [part("a", "b"), part("a", "c", "b"), part("c", "b")];
+  expect(read(JSON.stringify(one))).toEqual(one!);
+  expect(read(JSON.stringify({ type: "alive" }))).toEqual({ type: "alive" });
+  expect(read(change(one!, two!))).toEqual(two!);
+  expect(read(change(two!, three!))).toEqual(three!);
 });

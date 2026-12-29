@@ -74,6 +74,7 @@ import { createLiveStreams, type LiveRendition } from "./live-stream";
 import { createContinuationResolver } from "./continuation";
 import { createRadio } from "./radio";
 import { freshRadioProgramme } from "../shared/radio";
+import { editOf, type SessionPart } from "../shared/session-parts";
 import { createRadioProgramme } from "./radio-programme";
 import { createSongIdentification } from "./identify-song";
 import { createRadioSettings } from "./radio-settings";
@@ -199,6 +200,7 @@ type SocketData = {
   trusted: boolean;
   deviceId: string | null;
   vp9: boolean;
+  edits: boolean;
   updates: boolean;
   sharing: DeviceSharing;
   tv: boolean;
@@ -773,10 +775,7 @@ export async function createHub(options: HubOptions) {
   // couch.log gets one timestamped line per event. A source appears only as its host: its URL can carry a token.
   const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
   const failures = new WeakMap<Socket<SocketData>, Set<string>>();
-  const sentStates = new WeakMap<
-    Socket<SocketData>,
-    Partial<Record<"couch" | "queue" | "playback" | "outputs", string>>
-  >();
+  const sentStates = new WeakMap<Socket<SocketData>, Partial<Record<SessionPart, string>>>();
   // A queue is replaced when it changes, never edited, so each is written once however often its Playback is sent.
   // Only a Live source's name and description change under its entry.
   const writtenQueues = new WeakMap<readonly QueueEntry[], string>();
@@ -3472,6 +3471,21 @@ export async function createHub(options: HubOptions) {
     const views = new Map<string, string>();
     const couchViews = new Map<string, string>();
     const outputMessages = new Map<Playback | undefined, string>();
+    // Windows that saw the same share one edit too. The whole list to each of fifty listeners is a megabyte at once,
+    // and Live's sound waits behind it on the network.
+    const edits = new Map<string, { message: string; text: string }>();
+    const edited = (part: SessionPart, before: string, message: string) => {
+      const known = edits.get(before);
+      if (known?.message === message) return known.text;
+      const edit = JSON.stringify({
+        type: "edit",
+        part,
+        edit: editOf(before, message),
+      } satisfies ServerMessage);
+      const text = edit.length < message.length ? edit : message;
+      edits.set(before, { message, text });
+      return text;
+    };
     // A synchronous flush shares level reads, then discards them before the next change.
     const levels = new Map<Playback | undefined, Map<string, number>>();
     const levelAt = (playback: Playback | undefined, deviceId: string) => {
@@ -3594,8 +3608,9 @@ export async function createHub(options: HubOptions) {
         ["outputs", outputMessages.get(playback)!],
       ] as const)
         if (sent[part] !== message) {
+          const before = socket.data.edits ? sent[part] : undefined;
           sent[part] = message;
-          send(socket, message);
+          send(socket, before ? edited(part, before, message) : message);
         }
       // The newest tab of each synced speaker plays its sound over Sendspin; a screen follows its clock.
       const listen = hearing.has(deviceOf(socket)) && newest(deviceOf(socket)) === socket,
@@ -5183,6 +5198,7 @@ export async function createHub(options: HubOptions) {
         trusted,
         deviceId: trusted ? null : caller.device!.id,
         vp9: url.searchParams.get("vp9") === "1",
+        edits: url.searchParams.get("edits") === "1",
         updates: url.searchParams.get("updates") === "1",
         sharing,
         tv: url.searchParams.get("tv") === "1",
