@@ -1,10 +1,16 @@
-import { test } from "node:test";
+import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
-import { AudioCodec, Roles, SendspinClient, serverNowUs } from "@sonn-audio/node-sendspin";
-import { createScheduledAudio } from "../src/server/scheduled-audio";
+import {
+  AudioCodec,
+  Identity,
+  Roles,
+  SendspinClient,
+  serverNowUs,
+} from "@sonn-audio/node-sendspin";
+import { createScheduledAudio, type Member } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
 import type { Socket } from "node:net";
 import type { LiveSource } from "../src/shared/live-input";
@@ -574,6 +580,267 @@ test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, a
   // What the kernel already held arrives first; Core adds no stale backlog behind it.
   const stale = stalledFrames.filter((at) => at < resumed).length;
   assert.ok(stale < 50, `stale chunks after resume: ${stale} of ${stalledFrames.length}`);
+});
+
+// One capture shared Live and relaxed, and Sendspin players that listen to it in any group.
+async function concert(t: TestContext) {
+  const audio = createScheduledAudio({
+    name: "Concert",
+    admit: () => true,
+    changed() {},
+    ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+  });
+  const server = createServer(),
+    sockets = new WebSocketServer({ server });
+  sockets.on("connection", (socket, request) => audio.accept(socket, request));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const clients: SendspinClient[] = [];
+  let generation = "first",
+    sequence = 0,
+    origin = serverNowUs();
+  for (const intent of ["live", "relaxed"] as const)
+    audio.registerSource(intent, { ...liveCapture, id: intent, intent });
+  const timer = setInterval(() => {
+    for (; origin + (sequence + 1) * 10_000 <= serverNowUs(); sequence++)
+      for (const intent of ["live", "relaxed"])
+        audio.writeSource(intent, {
+          generation,
+          sequence,
+          samplePosition: sequence * 480,
+          capturedAtUs: origin + sequence * 10_000,
+          sampleRate: 48_000,
+          channels: 2,
+          pcm: new Float32Array(960),
+        });
+  }, 5);
+  t.after(async () => {
+    clearInterval(timer);
+    await audio.close();
+    await Promise.all(clients.map((client) => client.disconnect()));
+    sockets.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  const player = async (codecs = ["pcm", "opus"], identity = Identity.generate()) => {
+    let chunks = new Set<string>(),
+      count = 0;
+    const client = new SendspinClient(identity.peerId, "Listener", [Roles.PLAYER], {
+      encryption: { identity, suite: "25519_AESGCM_SHA256" },
+      playerSupport: {
+        supported_formats: codecs.map((codec) => ({
+          codec: codec as AudioCodec,
+          sample_rate: 48_000,
+          channels: 2,
+          bit_depth: 16,
+        })),
+        buffer_capacity: 1 << 20,
+        supported_commands: [],
+      },
+    });
+    clients.push(client);
+    // Couch's Opus frames are 200 bytes Live and 1200 relaxed, whatever the stream says it carries.
+    client.addAudioChunkListener((_at, data, { codec }) => {
+      const wire = [200, 1200].includes(data.length) ? "opus" : "pcm";
+      chunks.add(codec === wire ? wire : `${wire} labelled ${codec}`);
+      count++;
+    });
+    await client.connect(url);
+    await client.sendPlayerState({ min_buffer_ms: 2000 });
+    return {
+      id: identity.peerId,
+      identity,
+      client,
+      // The codec of the chunks it gets from now on.
+      async hears() {
+        await sleep(100); // What was on its way.
+        chunks = new Set();
+        count = 0;
+        await until(() => count > 5, 10_000);
+        return [...chunks].join();
+      },
+      heard: () => count,
+      // While it can't play, or while it does.
+      async asksFor(codec: string, { away = false, rate = 48_000 } = {}) {
+        if (away) {
+          await client.sendAvailable(false);
+          await sleep(100);
+        }
+        await client.sendPlayerState({
+          state: "synchronized",
+          format: { codec: codec as AudioCodec, sample_rate: rate, channels: 2, bit_depth: 16 },
+        });
+      },
+    };
+  };
+  type Player = Awaited<ReturnType<typeof player>>;
+  const room = (id: string, captureIntent: "live" | "relaxed" = "live") => {
+    const group = audio.group(id, () => {});
+    let members: Member[] = [];
+    group.send({
+      type: "load",
+      playbackId: id,
+      source: "",
+      liveSourceId: captureIntent,
+      live: true,
+      captureIntent,
+    });
+    return {
+      join(...players: Player[]) {
+        members = [...members, ...players.map(({ id }) => ({ deviceId: id, level: 100 }))];
+        group.members(members);
+      },
+      leave(player: Player) {
+        members = members.filter(({ deviceId }) => deviceId !== player.id);
+        group.members(members);
+      },
+    };
+  };
+  return {
+    player,
+    room,
+    players: (count: number) => Promise.all(Array.from({ length: count }, () => player())),
+    // The input starts again, as when its buffer size changes.
+    restart() {
+      generation = "second";
+      sequence = 0;
+      origin = serverNowUs();
+    },
+  };
+}
+const hear = (players: { hears(): Promise<string> }[]) =>
+  Promise.all(players.map((player) => player.hears()));
+const ten = Array.from({ length: 10 }, () => "pcm");
+
+describe("Live listeners that prefer PCM and take Opus", () => {
+  test("get PCM until ten have it, and keep what they got", { timeout: 30_000 }, async (t) => {
+    const { player, players, room, restart } = await concert(t),
+      hall = room("hall");
+    const first = await players(10),
+      late = await player();
+    hall.join(...first, late);
+    assert.deepEqual(await hear(first), ten);
+    assert.equal(await late.hears(), "opus", "the eleventh");
+    const chosen = [await player(["pcm"]), await player(["opus", "pcm"])];
+    hall.join(...chosen);
+    assert.deepEqual(await hear(chosen), ["pcm", "opus"], "a chosen codec stays");
+    // With places free again nobody is moved, not even when the input starts again.
+    hall.leave(first[0]!);
+    hall.leave(chosen[0]!);
+    restart();
+    assert.deepEqual(await hear(first.slice(1)), ten.slice(1));
+    assert.deepEqual(await hear([late, chosen[1]!]), ["opus", "opus"]);
+    const next = await player();
+    hall.join(next);
+    assert.equal(await next.hears(), "pcm", "the next to join takes the free place");
+  });
+
+  test("count over all the source's groups", { timeout: 30_000 }, async (t) => {
+    const { player, players, room } = await concert(t),
+      hall = room("hall"),
+      kitchen = room("kitchen");
+    const first = await players(10),
+      late = await player();
+    hall.join(...first.slice(0, 6));
+    kitchen.join(...first.slice(6), late);
+    assert.deepEqual(await hear(first), ten);
+    assert.equal(await late.hears(), "opus", "the eleventh, though only the fifth in its group");
+  });
+
+  test("don't keep a place their next connection gave up", { timeout: 30_000 }, async (t) => {
+    const { player, players, room } = await concert(t),
+      hall = room("hall");
+    const first = await players(10);
+    hall.join(...first);
+    assert.deepEqual(await hear(first), ten);
+    const again = await player(["opus", "pcm"], first[0]!.identity);
+    assert.equal(await again.hears(), "opus");
+    const next = await player();
+    hall.join(next);
+    assert.equal(await next.hears(), "pcm");
+    await again.client.disconnect();
+    assert.equal(
+      await first[0]!.hears(),
+      "opus",
+      "its older connection takes over as the eleventh",
+    );
+  });
+
+  test("get PCM when they join again with a place free", { timeout: 30_000 }, async (t) => {
+    const { player, players, room } = await concert(t),
+      hall = room("hall");
+    const first = await players(10),
+      late = await player();
+    hall.join(...first, late);
+    assert.equal(await late.hears(), "opus");
+    hall.leave(late);
+    hall.leave(first[0]!);
+    hall.join(late);
+    assert.equal(await late.hears(), "pcm");
+  });
+
+  test("get what they ask for while they can't play", { timeout: 30_000 }, async (t) => {
+    const { player, room, restart } = await concert(t),
+      hall = room("hall");
+    const listener = await player();
+    hall.join(listener);
+    assert.equal(await listener.hears(), "pcm");
+    await listener.asksFor("opus", { away: true });
+    assert.equal(await listener.hears(), "opus");
+    restart();
+    assert.equal(await listener.hears(), "opus", "though the input starts again");
+    await listener.asksFor("pcm", { away: true });
+    assert.equal(await listener.hears(), "pcm");
+  });
+
+  test("get what Core sends when they ask for what it doesn't", { timeout: 30_000 }, async (t) => {
+    const { player, players, room, restart } = await concert(t),
+      hall = room("hall");
+    const first = await players(10),
+      late = await player(["pcm", "opus", "flac"]);
+    hall.join(...first, late);
+    assert.equal(await late.hears(), "opus", "the eleventh");
+    for (const away of [true, false]) {
+      await late.asksFor("flac", { away });
+      assert.equal(await late.hears(), "opus", "still the eleventh, and told so");
+      await late.asksFor("opus");
+    }
+    restart();
+    assert.equal(await late.hears(), "opus");
+  });
+
+  test("don't get what an older connection asks for", { timeout: 30_000 }, async (t) => {
+    const { player, room, restart } = await concert(t),
+      hall = room("hall");
+    const older = await player(["opus", "pcm"]);
+    hall.join(older);
+    assert.equal(await older.hears(), "opus");
+    const newer = await player(["opus"], older.identity);
+    assert.equal(await newer.hears(), "opus");
+    await older.asksFor("pcm");
+    restart();
+    assert.equal(await newer.hears(), "opus");
+    const flac = await player(["flac"], older.identity);
+    await older.asksFor("opus");
+    await sleep(500);
+    assert.equal(flac.heard(), 0, "nor one that takes neither of Core's codecs");
+  });
+
+  test("don't carry a codec between Live and relaxed", { timeout: 30_000 }, async (t) => {
+    const { player, players, room } = await concert(t),
+      hall = room("hall"),
+      cinema = room("cinema", "relaxed");
+    const first = await players(10),
+      late = await player();
+    hall.join(...first);
+    cinema.join(late);
+    assert.deepEqual(await hear([...first, late]), [...ten, "pcm"], "relaxed has no limit");
+    cinema.leave(late);
+    hall.join(late);
+    assert.equal(await late.hears(), "opus", "Live's eleventh, whatever it got before");
+    hall.leave(late);
+    cinema.join(late);
+    assert.equal(await late.hears(), "pcm", "relaxed starts from what the player offers");
+  });
 });
 
 test(

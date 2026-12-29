@@ -4,9 +4,10 @@ import {
   detectIsAndroid,
   detectIsIOS,
   type SendspinPlayer,
+  type Codec,
   type SendspinPlayerConfig,
 } from "@sendspin/sendspin-js";
-import { apiFetch } from "../api/client";
+import { apiFetch, coreAnswerMs } from "../api/client";
 import { setSoundClock } from "./sound-clock";
 import { waitForTap } from "./tap-to-hear";
 import type { Credentials } from "./session";
@@ -58,6 +59,16 @@ const isAndroid = () => detectIsAndroid() || navigator.platform === "Linux armv8
 // native input's 128-frame PCM blocks, where Sendspin lets a player stray 0.5 % from normal speed. Here it plays 0.3 %
 // slower or faster instead, as Couch's own player does.
 const correction = { sync: { samplesBelowMs: 0, rate1AboveMs: 1 } };
+// A Core that has answered this quickly is on this network. An answer through a VPN or a router's tunnel, whose link
+// may be too slow for PCM, takes at least its round trip. A busy near Core can take longer too, which costs little.
+const nearMs = 10;
+// The codecs a Live listener offers, preferred first. On Automatic Couch's own player prefers PCM from a near Core:
+// it plays about 6 ms sooner than Opus. The SDK's player keeps the SDK's order, Opus first.
+const liveCodecs = (codec: LiveAudioSettings["codec"]): Codec[] | undefined => {
+  if (codec !== "auto") return codec === "pcm" ? ["pcm"] : ["opus", "pcm"];
+  if (sdkPlays()) return undefined;
+  return coreAnswerMs() < nearMs ? ["pcm", "opus"] : ["opus", "pcm"];
+};
 let player: Promise<Player> | null = null;
 let connected: Player | null = null;
 let group: string | undefined;
@@ -455,11 +466,8 @@ export function listen(
         url: `${credentials.origin.replace(/^http/, "ws")}/sendspin`,
         clientName: sendspinName(name),
         storage,
-        ...(live?.codec && live.codec !== "auto"
-          ? { codecs: live.codec === "opus" ? ["opus", "pcm"] : ["pcm"] }
-          : {}),
         ...(live
-          ? { minBufferMs: declaredBufferMs ?? 0 }
+          ? { codecs: liveCodecs(live.codec), minBufferMs: declaredBufferMs ?? 0 }
           : { requiredLeadTimeMs: roomNeedMs, minBufferMs: roomNeedMs }),
         onStateChange: (state) => {
           if (player === current) group = state.groupState.group_id;

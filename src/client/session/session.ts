@@ -1,4 +1,5 @@
 import { Hex } from "effect/encoding";
+import { forgetCoreAnswers } from "../api/client";
 import { dismissPlaybackFeedback, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import {
@@ -244,6 +245,8 @@ export function useSession(
       if (disposed) return;
       clearTimeout(retry);
       retry = undefined;
+      // The page may have moved to another network, farther from Core.
+      forgetCoreAnswers();
       if (authenticate) setStatus(attempt ? "reconnecting" : "connecting");
       // A remembered pairing belongs to this origin. Advertised aliases are
       // address guidance, not permission to send a credential elsewhere.
