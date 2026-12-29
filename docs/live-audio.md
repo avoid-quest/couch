@@ -61,7 +61,7 @@ wrong clock still shows the right time.
 
 - A relaxed share keeps at least one second of lead. Live has no shared delay:
   every chunk is stamped at its capture time, and each listener plays it at its
-  own step (below). Settings saved with the old **Playback buffer floor** still
+  own need (below). Settings saved with the old **Playback buffer floor** still
   load; the floor is ignored.
 - Which player a page uses, for all its sound (`sendspin.ts` `sdkPlays`):
 
@@ -109,12 +109,16 @@ wrong clock still shows the right time.
   The need below comes from the same reading, so placement and declaration agree.
 - An output's latency stays one number, but Chromium's report of it wanders, most
   in its first ten seconds. So the player reads it over half a second and keeps
-  that, and later only corrects it to the median of thirty seconds once that's
+  that. In a group it's later corrected to the median of thirty seconds once that's
   3 ms away. Each time the context runs again it begins afresh, as the output may
   be another: it plays once it has read for 60 ms, by the median of what it has
   until the half second is read. An output that changes while it plays (Bluetooth)
   shows as five seconds more than 50 ms off, and it begins there by what it just
   read.
+- Live keeps the first number for the whole listen, on any output. A sample is placed
+  that much sooner, and the listener's need has the same number in it, so it cancels
+  out: when Live is heard depends on the output alone. Another number would move the
+  sound before Core has moved its place, and lose it: up to 2.6 s with Bluetooth.
 - The worklet plays samples one after another from a short queue. The first
   chunk, and the first after the queue ran dry, starts exactly at its frame;
   what already passed is skipped, so lateness never shifts the timeline. While
@@ -145,175 +149,122 @@ wrong clock still shows the right time.
     as the player takes it: how far ahead of its time a sample has to reach the
     worklet (the output's latency and its render callback). It's read once the
     output was read for half a second.
-  - `SendspinPlayer`: the latency its context reports
-    (`syncInfo.outputLatencyMs`), a render callback and 128 frames (`live-loss.ts`
-    `liveJumpMs`). The player drops a chunk whose start the render clock has
+  - `SendspinPlayer`: the latency its context reports, smoothed as the player does to
+    place its chunks (`live-loss.ts` `liveOutputMs`: Chrome's report hops by 8 ms on an
+    output that stays the same), a render callback and 128 frames (`liveJumpMs`). The player drops a chunk whose start the render clock has
     passed, and that clock moves a callback at a time, in whole blocks of 128
     frames. The callback is `baseLatency`, or where that's a block at most (WebKit,
-    Firefox) the longest jump two chunks running saw the clock make. It's declared
-    as soon as it grows. The player's own batch would hold a chunk for 15 ms
+    Firefox) the longest jump two chunks running saw the clock make. The player's own batch would hold a chunk for 15 ms
     (`scheduler.js` `scheduleQueueProcessing`), so Couch has it start each Live
     chunk as it arrives (`processAudioQueue`), and keep none while its context
     doesn't run (a phone waiting for its tap). When the context
     stops, Couch resets the player's estimate of the output's clock, which would
     run up to 100 ms ahead of it (`clock-source.js`).
 
-  Plus how late its chunks arrive, measured before its first sound (below).
+  Plus how late its chunks arrive (below).
   Where the browser reports no output position, the first reading waits for one
   that includes an output latency (or the same twice, on a browser that reports
-  none). Later, the median of the last five raises it only when it outgrows it
-  by more than 5 ms. With the SDK's player a report that rose counts at once when
-  it drops a chunk.
+  none). Later the need follows both within a chunk once they're more than the 7 ms
+  away that every listener has to spare.
 - Before its first sound a listener measures its network. It declares 0, and
-  Core sends it every chunk stamped a second past the input side (far past any
+  Core sends it every chunk stamped a second past its capture (far past any
   need; it only decides which chunks Core sends). It plays none of them: each
   decoded chunk is measured and dropped (`LiveFeed.play`, or `live-loss.ts`
   in front of the SDK's `AudioScheduler`). A chunk arrived as late as Core's
   `send_ahead` less its stamp's distance on the synced clock once decoded: the
   network, the page and decoding, plus any clock error, which its playback has
   too. It doesn't depend on the stamp, and Core's input side isn't in it. After
-  five seconds measured (as many as the output side's median takes) it adds
-  the second latest of those seconds' latest arrivals to its need, to the
-  nearest ms: lateness two seconds reached, as steps use, so one second's stall
-  doesn't set it. At 200 chunks a second that's about the 99.9th percentile;
-  any lower leaves chunks that would be lost in most seconds, a step at once.
-  It's this device's network measured now, not a fixed allowance: a wired
-  listener adds about nothing. Once it declares, Core places it and clears its
-  stream (Sendspin `stream/clear`), and the player plays from there. It hears
-  nothing for its first five seconds or so ("Waiting for audio…"), then starts
-  at its step, where a listener that learned by losing chunks reached only
-  after one to four minutes of gaps on the rig.
+  five tenths of a second it adds what recurred and its spare: the latest arrival that
+  two of those tenths reached with a tenth between them, so one stall doesn't set
+  it. A phone's Wi-Fi wakes up at the press and holds what comes meanwhile, so while the first two of the last five tenths are later than the rest
+  it measures on, for a second and a half at most. When the context stops meanwhile, it
+  begins again. Once it declares, Core places it and clears its stream (Sendspin
+  `stream/clear`), and the player plays from there, with its whole need at once.
+- Every listener has 7 ms for what comes late, on its way to Core or from there: for
+  the ear they're the same. On a cable single chunks come late too: with less they're
+  heard, and more saves hardly any.
+  Of what comes back later than that it has twice as much to spare, 12 ms at most.
+- From then on the same rule goes by the seconds of its last minute
+  (`followArrivals`): what two of them reached that lie five seconds apart or more.
+  So a phone's roam scan, stalls of 60 to 110 ms every 0.3 s for 3 s, moves nobody: the
+  rise would come after it, for a minute and for nothing. One that lasts longer moves
+  the listener in its sixth second. Its need rises at once and falls once it's more
+  than 5 ms lower, so a stall that comes every 20 s stays covered, and one that stops
+  coming is forgotten within a minute. Lateness of more than 130 ms over that minute's
+  median isn't waited for, as after a connection that broke off for seconds.
+- An output that needs its sound sooner than it tells would lose chunks that came in
+  time all through the listen. So eight seconds running that each lost some add 10 ms
+  to the need for the rest of the listen, 130 at most (`followLoss`): by then the rule
+  above has answered what the network does. Not as much as the player missed by: it
+  takes a new place slowly, and what it still misses by meanwhile would add up.
+- A need that falls has a price: on air that stalls for 30 to 90 ms every 10 to 20 s,
+  a phone loses more sound over an hour than with one that never does. That one plays
+  later and later: who covers all of it plays late.
+- The SDK's player changes over to the output's own clock within its first second
+  and would then place all its sound again, a gap. For Live, Couch leaves that
+  out: the player makes up the few ms between the two by speed.
 - `LivePlayer`'s worklet counts lost chunks: a chunk is lost when it arrives
   after its first sample was due, either its frame passed or the sound before
   it ran out and its stamp follows on from that sound's (Core sent nothing in
-  between). A lost chunk also measures how late it was: how long after its
-  first sample was due it reached the worklet, network, decoding and the page's
-  own work included. A chunk the shared ring has no room for until its time, as
+  between). A chunk the shared ring has no room for until its time, as
   the worklet stopped reading it, is lost too.
 - The SDK's player drops a late chunk silently, so with it Couch
   counts them chunk by chunk (`live-loss.ts`), wrapping the SDK's exported `AudioScheduler`
   and Web Audio's `createBuffer`, `getChannelData` and `start`. A chunk is lost
   when its start, the stamp less the output latency and Sync delay, passed more
   than 100 ms ago and the player never started it, or when it starts after a
-  silence though its stamp follows on from the chunk before. A dropped chunk's
-  lateness is how far its start had passed at the batch that dropped it
-  (Couch wraps `processAudioQueue`); a chunk started after a silence has none.
-  Chunks the player discards in a guarded cutover (its private
-  `performGuardedCutover`, which starts nothing for 0.3 s after a sync
+  silence though its stamp follows on from the chunk before. Chunks the player
+  discards in a guarded cutover (its private `performGuardedCutover`, which starts nothing for 0.3 s after a sync
   recorrection or a Sync delay or clock change) never count.
-- With either player, chunks Core never sent, a step's changeover, chunks a
-  stream clear discarded, chunks it measured before its first sound, and
-  anything in a second when the context wasn't running throughout or the clock
-  isn't synced don't count.
-- A Receiver that keeps losing chunks declares a late step (`nextLateSteps`)
-  when loss recurs: the last ten seconds lost chunks in two separate spells, or
-  three seconds running, or the last minute lost chunks in three separate
-  spells (loss that keeps coming back, as late Wi-Fi arrivals do on a phone).
-  One stall doesn't step: a burst's late chunks fall within two samples.
-- Loss still running, in each of the last three seconds, is the clearest case
-  for a step: it steps at once, without ten seconds of history or a pause, as
-  late as the least late of those three seconds (what recurred every second),
-  or the latest of them when all three were measured within 10 ms of each
-  other (the lateness held, rather than drained). On the rig a phone that lost
-  chunks in most seconds stayed at 115 ms with 65 gaps in three minutes: one
-  running spell stepped 10 ms, and each step that didn't halve it paused.
-- A step is as large as the lateness that recurred, rounded up to the next
-  10 ms. A lost chunk's lateness is what a step must add for it to reach the
-  player in time. Each spell is as
-  late as its latest lost chunk, and the step follows the second latest of the
-  spells that caused it, counting only spells with two clean seconds or more
-  between them: one stall's loss can fall either side of a clean second, and a
-  stall three seconds or more running is one spell. So one stall can't set a
-  step however late or long it was, only lateness two spells apart reached; one
-  stall steps 10 ms. Loss with no lateness measured (the sound ran out early,
-  with nothing late) counts as 0, so it steps 10 ms too. On the rig,
-  10 ms steps took the phone from 75 to 125 ms one step at a time, losing
-  chunks at each; a step sized by the lateness reaches the same place in one.
-- Core has applied a step when its chunks leave it half that step further
-  ahead of their stamps (Sendspin's `send_ahead`, which Core writes as it sends,
-  so the network can't move it). Core applies every step a listener asks for,
-  short of its 5 s limit; one not seen within three seconds isn't judged.
-- The SDK's player plays a step's first chunk where its last one ended and slews
-  to it only while two of its limits hold (`scheduler.js`,
-  `recorrection-monitor.js`): a chunk stamped 100 ms or more past the last one's
-  end is placed again at once, and so is its sound once its smoothed sync error
-  stays 30 ms or more for 0.4 s (a guarded cutover). Either is a gap as long as
-  the step. A step shows as that sync error at once, so with the SDK's player a
-  step is asked of Core 10 ms at a time: each part once Core applied the last
-  and the player slewed to within 8 ms of it, so it never has more than 18 ms to
-  slew. A part takes three to four seconds, 130 ms under a minute. Loss while the parts
-  are asked and slewed to happens short of the step and isn't judged: the step
-  is judged from once the player slewed to its last part. A player still 8 ms
-  or more off ten seconds after a part (30 ms slews to 8 in under 8 s) is off
-  for another reason, and the step ends with the parts Core applied. One that
-  reports no sync error has slewed any part by then, and the next part follows.
-- An applied step is judged when loss recurs after it: the chunks lost in the ten
-  seconds that show it against those of the ten seconds that caused it. Half as
-  many or fewer: it helped, and the next step follows. Spells over a minute
-  never show that a step helped: each minute that recurs holds three or more.
-  A step for running loss is judged only by running loss, its three seconds
-  against the three that caused it, and it helped once a second after it is
-  clean (the loss stopped running), whatever loss comes later. On the rig,
-  judging it by ten seconds or by spells paused a phone whose 30 ms step had
-  cut its loss for 168 s. Otherwise no step for a while; after that, recurring
-  loss steps again. Running loss doesn't wait: a step for it that didn't help
-  counts as one, but the next follows at once. Each 10 ms of steps that didn't
-  help pauses 24 s, then 48, 96, 192, then at most 384 s, and a larger step
-  pauses as long as its 10 ms parts would one after another, up to 384 s
-  (40 ms: 24 + 48 + 96 + 192 s). A step adds at most what 10 ms steps that
-  don't help could add in an hour, less the 10 ms parts whose pauses fell in
-  the hour before it: 130 ms at first, then as little as 10 ms. That also
-  keeps every step under the 200 ms at which the worklet places its sound
-  again at once instead of slewing. Steps add at most 130 ms in a listen's
-  first hour and 90 ms in any hour after (one 10 ms step each 384 s). So loss
-  no step changes, running or not, climbs no faster than with 10 ms steps that
-  pause, however late, and loss a step would cure waits at most 6.4 minutes. A
-  step that helped, or sixteen minutes with no recurring loss, starts the
-  pauses from 24 s again, but not the hour: a step can halve the loss by
-  chance, and what a step added comes back only as it falls out of the hour. A step after which loss doesn't recur is
-  never doubted. Pauses last only as long as the listen. The worklet takes a
-  step by playing 0.3 % slower: 10 ms later every 3.3 s. So does the SDK's player.
-- Each listen starts with no late steps and learns its own: nothing is
-  remembered across listens, so a step one listen needed never holds a later
-  one back, and loss no step cures can't climb across joins.
+- With either player, chunks Core never sent, chunks a stream clear discarded,
+  chunks it measured before its first sound, and anything in a second when the context wasn't running throughout or the clock
+  isn't synced don't count. A Device that lost chunks in three of its last five seconds says that it's behind.
+- Both players take a new place by speed: 0.3 % slower or faster, 3 ms a second, by
+  playback rate, so no sample is cut or repeated. Core places a listener whose need
+  fell 2 ms sooner each second (`live-lead.ts`), which either player follows. A need
+  that rises places it at once. That comes after sound was lost to a second stall,
+  unless it's a rise of under about 11 ms, which is glided to. The SDK's player
+  glides only while it's less than 30 ms off: past that for 0.4 s it places its
+  sound again at once (`recorrection-monitor.js`), a gap as long as the rise.
+- Each listen measures anew: nothing is remembered across listens.
 - Core measures its own input-side time per run and wire (Opus and PCM frames
   fill at their own pace): capture to the chunk reaching Core from the encoder,
-  the highest of each second. The first second doesn't count: it holds what was
-  captured while the encoder started. The next one sets it. After that it rises
-  only when the median of the last 30 seconds outgrows it by more than a step,
-  so a few slow seconds on Core's host move nobody. A rise reaches listeners
-  5 ms every two seconds, so both players slew through it instead of jumping.
-  It never falls during a run.
+  the highest of each half second. The first doesn't count: it holds what was
+  captured while the encoder started. The next one with chunks in three of its
+  tenths sets it, by what recurred in them as a listener does, so one stall while
+  Core starts keeps nobody later; a source that always sends in fewer is measured from
+  the third on, by the lowest of three. After ten seconds it follows what nine in ten of the
+  last minute's readings stay under. On a Mac a chunk is 4 to 10 ms late once or twice a
+  minute, as the system wakes a thread late: nobody waits for that. On a Linux host it's
+  a dozen a minute, which counts. So does what recurs beyond the 7 ms every listener
+  has, as an upload over Wi-Fi does.
 - Each listener plays at its declaration, Sync delay and its wire's input-side
-  time, rounded up to the next 5 ms step: the same chunks, stamped later for
-  it. Listeners whose needs round up to the same step play together; others a
-  few ms apart. It hears
+  time, to the millisecond: the same chunks, stamped later for it. Listeners don't
+  wait for each other. It hears
   nothing until the input-side time and its own need are known, so it moves
   once; meanwhile Couch's own listener gets its chunks to measure, and the
-  Playback waits for audio until one listener plays. Its step only rises while it listens; Core forgets
-  it when it leaves, when its session ends or is replaced (a reload starts with
-  no late steps), or when the input restarts. When
+  Playback waits for audio until one listener plays. Core forgets
+  it when it leaves, when its session ends or is replaced, or when the input
+  restarts. When
   the capture restarts, the last input-side time stands in until the new
-  encoder's is measured, so listeners keep their steps. A player that reports
+  encoder's is measured, so listeners keep their places. A player that reports
   its state without declaring a buffer (another Sendspin player) needs at least
-  the input-side time. A rise is a short slew or gap for that listener only.
+  the input-side time.
   Core keeps each chunk until the latest listener has played it.
 - Sync is only as good as the browser's output-latency report; Couch can't
-  correct a misreported output delay. A listener whose network or page gets
-  worse after it measured loses chunks to it and steps itself later.
+  correct a misreported output delay.
 - Couch's log gets one line each time a wire's input side changes
-  (`live input side opus: 26 ms`, with `, rising to 35 ms` while a rise is
-  under way) and one when a listener's declaration or step
-  changes (`live listener "Name" opus: declares 55 ms, input side 26 ms, plays
-  85 ms after capture`), at most every ten seconds per listener
-  unless its step rose.
+  (`live input side opus: 26 ms`) and one when a listener's need
+  changed (`live listener "Name" opus: declares 55 ms, input side 26 ms, plays
+  81 ms after capture`, with `, on its way there from 95 ms` while it falls), at most
+  every ten seconds per listener unless it rose by more than 5 ms.
 - No admission limit or eviction: a listener that stops draining gets nothing
   more until it drains.
 - **Codec** (Automatic, PCM or Opus) uses the SDK's `codecs` option. PCM reaches a listener about 6 ms sooner
   than Opus: no frame to fill, no encoder lookahead. It takes about four times the bandwidth, too much for a
   slow link. On Automatic, `LivePlayer` offers PCM first, then Opus, when Core is on its network: Core has
   answered one of its page's requests in under 10 ms since the page connected, less than the round trip through
-  a VPN. From farther away, and in `SendspinPlayer`, Opus comes first where the browser can play it: Firefox takes only PCM, and so does Chrome on Couch's plain HTTP address. Core gives a
+  a VPN. The browser times that (Resource Timing), as a busy page sees an answer late. From farther away, and in `SendspinPlayer`, Opus comes first where the browser can play it: Firefox takes only PCM, and so does Chrome on Couch's plain HTTP address. Core gives a
   listener its first offer, except that one that prefers PCM and takes Opus too gets Opus once ten of the
   source's listeners, over all its Playbacks, have PCM. It keeps its codec while it listens. A player that asks
   for a codec itself (Sendspin's `format`) gets it, also as the eleventh on PCM.

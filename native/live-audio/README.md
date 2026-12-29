@@ -43,7 +43,7 @@ sample zero. Explicit mute writes zero samples without changing the clock.
 Core converts either input format to stereo PCM16 and Opus for the Sendspin
 receivers. Changing channels or capture buffer retires the old
 helper and begins a new generation while retaining input mute. See
-[Live audio](../../docs/live-audio.md) for timing and measured limits.
+[Live audio](../../docs/live-audio.md) for timing.
 
 Other desktop inputs use the retained hidden browser capture producer:
 `src/client/capture-audio.html` → `session/native-audio.ts`. Its preload exposes

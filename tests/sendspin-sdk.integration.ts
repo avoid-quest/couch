@@ -125,7 +125,7 @@ for (const intent of ["live", "relaxed"] as const)
       // The decoder can skip early packets during startup; surviving chunks
       // still belong to the source timeline plus the configured presentation lead.
       assert.ok(chunks[0]!.serverTimeUs - input.origin >= lead);
-      assert.ok(chunks.every((chunk) => (chunk.serverTimeUs - input.origin - lead) % 5_000 === 0));
+      assert.ok(chunks.every((chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0));
       // Core tells the official player the number its own curve plays at the gain a lone Device plays.
       assert.equal(
         (await receiver.command({ type: "volume", deviceId: identity.id, volume: 50 })).ok,

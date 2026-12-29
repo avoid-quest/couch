@@ -131,26 +131,26 @@ test("an input whose blocks get longer and shorter again leaves listeners where 
       pcm: new Float32Array(block * 2),
     });
   const measure = (ms: number) => {
-    for (let second = 0; second <= 2; second++)
-      lead.arrived("pcm", second * 1e6, second * 1e6 + ms * 1000);
+    for (let tenth = 0; tenth <= 10; tenth++)
+      lead.arrived("pcm", tenth * 1e5, tenth * 1e5 + ms * 1000);
   };
   begin(0, 128);
   measure(4);
-  assert.equal(lead.leadMs("phone", "pcm", 5), 10);
+  assert.equal(lead.leadMs("phone", "pcm", 5), 9);
   // Each before Core has measured the input again.
   for (let round = 0; round < 3; round++) {
     begin(round * 2 + 1, 1024);
-    assert.equal(lead.leadMs("phone", "pcm", 5), 30, "a longer block arrives that much later");
+    assert.equal(lead.leadMs("phone", "pcm", 5), 28, "a longer block arrives that much later");
     begin(round * 2 + 2, 128);
-    assert.equal(lead.leadMs("phone", "pcm", 5), 10);
+    assert.equal(lead.leadMs("phone", "pcm", 5), 9);
   }
   // Shorter blocks needn't come as much sooner as they are shorter: listeners keep their place until it's measured.
   begin(7, 1024);
   measure(24);
   begin(8, 128);
-  assert.equal(lead.leadMs("phone", "pcm", 0), 25);
+  assert.equal(lead.leadMs("phone", "pcm", 0), 24);
   measure(6);
-  assert.equal(lead.leadMs("laptop", "pcm", 0), 10);
+  assert.equal(lead.leadMs("laptop", "pcm", 0), 6);
 });
 
 test(

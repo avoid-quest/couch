@@ -301,9 +301,9 @@ test("a stream cleared while the worklet loads still counts the loss the worklet
   cores[0]!.onStreamClear();
   loaded();
   await unlocked;
-  nodes[0]!.report({ ...noStats(), chunks: 200, lost: 3, slack: -960 });
+  nodes[0]!.report({ ...noStats(), chunks: 200, lost: 3 });
   flush(cores[0]!);
-  expect(player.sampleLoss(true)).toMatchObject({ chunks: 200, lost: 3, lateMs: 20 });
+  expect(player.sampleLoss(true)).toBe(3);
   player.destroy();
 });
 
@@ -334,6 +334,7 @@ test("a player with no need measures how late chunks arrive and plays none until
   await unlocked;
   const core = cores[0]!,
     node = nodes[0]!;
+  const sampled = () => player.sampleArrivals();
   // A chunk Core sent `sendAheadMs` before its stamp, decoded `aheadMs` before it.
   const chunk = (sendAheadMs: number, aheadMs: number) => {
     const stampUs = (core.nowUs += 5_000) + aheadMs * 1000,
@@ -353,11 +354,17 @@ test("a player with no need measures how late chunks arrive and plays none until
   expect(player.measuring).toBe(true);
   chunk(1000, 998);
   chunk(1000, 940);
-  chunk(1000, 990);
-  // The latest arrived 60 ms after Core sent it, however late Core stamped it.
   flush(core);
-  expect(player.sampleArrival()).toBe(60);
-  expect(player.sampleArrival()).toBeUndefined();
+  chunk(1000, 990);
+  // How long after Core sent it each arrived, however late Core stamped it.
+  flush(core);
+  expect(sampled()).toEqual([60, 10]);
+  expect(sampled()).toEqual([]);
+  // Nothing it reads while its output stands still counts.
+  const { context } = player as unknown as { context: FixtureContext };
+  context.state = "suspended";
+  expect(sampled()).toBeUndefined();
+  context.state = "running";
   // A clear before it declared its need is another stream's: it still measures.
   core.onStreamClear();
   chunk(1000, 999);
@@ -366,8 +373,8 @@ test("a player with no need measures how late chunks arrive and plays none until
   chunk(1000, 999);
   expect(node.chunks).toBe(0);
   flush(core);
-  expect(player.sampleArrival()).toBe(1);
-  // Core places it and clears its stream: what follows is stamped at its step, and plays.
+  expect(sampled()).toEqual([1]);
+  // Core places it and clears its stream: what follows is stamped at its need, and plays.
   core.onStreamClear();
   flush(core);
   expect(player.measuring).toBe(false);
@@ -375,39 +382,8 @@ test("a player with no need measures how late chunks arrive and plays none until
   chunk(102, 100);
   expect(node.chunks).toBe(1);
   flush(core);
-  expect(player.sampleArrival()).toBe(2);
+  expect(sampled()).toEqual([2]);
   player.destroy();
-});
-
-test("a Live chunk that comes after its time still reaches the worklet, which tells how late it was", async () => {
-  const player = live(60);
-  try {
-    const unlocked = player.unlock();
-    loaded();
-    await unlocked;
-    passes(readsMs);
-    const core = cores[0]!,
-      node = nodes[0]!,
-      chunk = (ms: number) =>
-        core.onAudioData({
-          sampleRate: 48_000,
-          serverTimeUs: ms * 1000,
-          samples: [new Float32Array(240)],
-        });
-    core.nowUs = 1_000_000;
-    chunk(1050);
-    expect(node.chunks).toBe(1);
-    // The network got 120 ms slower.
-    core.nowUs = 1_125_000;
-    chunk(1055);
-    expect(node.chunks).toBe(2);
-    expect(player.sampleLoss(true)).toMatchObject({ lost: 0 });
-    // One it already has goes once its time has passed.
-    chunk(1200);
-    expect(workers[0]!.feed!["kept"]).toHaveLength(1);
-  } finally {
-    player.destroy();
-  }
 });
 
 test("a player created with a need plays at once", async () => {
@@ -499,7 +475,6 @@ test("a room that isn't allowed to play for ten minutes holds no more than Core 
   const { player, core, send } = await room();
   try {
     let most = 0;
-    const page = player as unknown as { sendAheads: number[] };
     for (let ms = 0; ms < 600_000; ms += 60) {
       core.nowUs = ms * 1000;
       const header = new DataView(new ArrayBuffer(13));
@@ -511,7 +486,9 @@ test("a room that isn't allowed to play for ten minutes holds no more than Core 
       most = Math.max(most, workers[0]!.feed!["kept"].length);
     }
     expect(most).toBeWithin(500, 503);
-    expect(page.sendAheads).toEqual([]);
+    // How late the latest of them came since it last told: each came 30 s before its time, by a send_ahead of 0.
+    expect(player.sampleArrival()).toBe(-30_000);
+    expect(player.sampleArrival()).toBeUndefined();
   } finally {
     player.destroy();
   }
@@ -571,17 +548,14 @@ test("a page that only shows a room's picture still tells its Worker its clock",
 });
 
 // A player whose output a test makes report. `placed` is the latency it plays by (ms).
-async function timed() {
-  const player = live(60),
-    corrected: number[] = [];
-  player.onCorrected = () => corrected.push(Math.round(player.outputMs()!));
+async function timed(isLive = true) {
+  const player = new LivePlayer({ ...config, minBufferMs: 60 }, isLive);
   const unlocked = player.unlock();
   loaded();
   await unlocked;
   const context = contexts.at(-1)!;
   return {
     player,
-    corrected,
     context,
     node: nodes.at(-1)!,
     // Its output says that it's this late from now on, and it goes on for as long.
@@ -598,12 +572,40 @@ async function timed() {
       const offset = player["offset"];
       return offset && Math.round((1 + context.rendersAhead - offset) * 1000);
     },
+    output: () => Math.round(player.outputMs()!),
     end: () => player.destroy(),
   };
 }
 
-test("a player keeps its place while its output's report wanders, and corrects it once it settled", async () => {
-  const { says, placed, corrected, node, end } = await timed();
+// Its reports settle 5 ms off, and another output that takes 170 ms more.
+test.each([45, 55, 220])(
+  "Live keeps the latency it read first, though its output says %d ms",
+  async (saysMs) => {
+    const { player, context, says, placed, output, node, end } = await timed();
+    let told: number | undefined;
+    player.onOutput = () => (told = output());
+    try {
+      says(50, 520);
+      const { epoch } = node;
+      says(saysMs, 60_000);
+      expect(told).toBe(50);
+      // Neither its sound nor its need moves, so it loses nothing and is heard as soon as its output allows.
+      const kept = { placed: 50, output: 50 };
+      expect({ placed: placed(), output: output(), epoch: node.epoch }).toEqual({ ...kept, epoch });
+      // The same as its context stops and runs again: it plays once it has read the clock for 60 ms.
+      context.stateChanged();
+      says(saysMs, 3 * 17);
+      expect(placed()).toBeUndefined();
+      says(saysMs, 2000);
+      expect({ placed: placed(), output: output() }).toEqual(kept);
+    } finally {
+      end();
+    }
+  },
+);
+
+test("a room keeps its place while its output's report wanders, and corrects it once it settled", async () => {
+  const { says, placed, output, node, end } = await timed(false);
   try {
     says(50, 520);
     expect(placed()).toBe(50);
@@ -615,10 +617,10 @@ test("a player keeps its place while its output's report wanders, and corrects i
     // One that's off for ten seconds isn't settled.
     says(80, 10_000);
     expect(placed()).toBe(50);
-    expect(corrected).toEqual([50]);
-    // It tells what it corrected at once, and glides there.
+    expect(output()).toBe(50);
+    // It glides there.
     says(55, 30_000);
-    expect(corrected).toEqual([50, 55]);
+    expect(output()).toBe(55);
     expect(placed()).toBe(55);
     expect(node.epoch).toBe(epoch);
   } finally {
@@ -650,8 +652,8 @@ test.each([
   },
 );
 
-test("a player that moves to another output is placed there within a few seconds, not glided", async () => {
-  const { says, placed, corrected, node, end } = await timed();
+test("a room that moves to another output is placed there within a few seconds, not glided", async () => {
+  const { says, placed, output, node, end } = await timed(false);
   try {
     says(50, 5000);
     const { epoch } = node;
@@ -661,14 +663,14 @@ test("a player that moves to another output is placed there within a few seconds
     expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 50, epoch });
     says(220, 6000);
     expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 220, epoch: epoch + 1 });
-    expect(corrected).toEqual([50, 220]);
+    expect(output()).toBe(220);
   } finally {
     end();
   }
 });
 
-test("a player that resumes on another output begins there, not where the old one stood", async () => {
-  const { player, context, says, placed, corrected, end } = await timed();
+test("a room that resumes on another output begins there, not where the old one stood", async () => {
+  const { player, context, says, placed, output, end } = await timed(false);
   try {
     // Long enough for the old output's reports to have settled.
     says(50, 45_000);
@@ -684,7 +686,7 @@ test("a player that resumes on another output begins there, not where the old on
     expect(player.outputMs()).toBeUndefined();
     says(72, 2500);
     expect(placed()).toBe(72);
-    expect(corrected).toEqual([50, 72]);
+    expect(output()).toBe(72);
   } finally {
     end();
   }
@@ -734,7 +736,7 @@ test("a Live chunk the shared ring has no room for counts as lost, and isn't kep
         passes(1);
       }
       passes(200);
-      expect(player.sampleLoss(true)).toMatchObject({ lost: 10_000 - 1024, lateMs: undefined });
+      expect(player.sampleLoss(true)).toBe(10_000 - 1024);
       expect(workers[0]!.feed!["kept"]).toEqual([]);
       expect(nodes[0]!.chunks).toBe(0);
     } finally {

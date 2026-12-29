@@ -24,18 +24,14 @@ import {
 // clock this maps stamps with.
 
 // Sendspin's audio chunk: type 4, its stamp (int64), then send_ahead (uint32, µs), which Core writes
-// as it sends: half a step more shows Core applied a step (live-buffer.ts).
+// as it sends.
 class LiveCore extends SendspinCore {
-  sendAheads: number[] = [];
   // Each received chunk's send_ahead, by its stamp, until it's decoded.
   received = new Map<number, number>();
   override handleBinaryMessage(data: ArrayBuffer) {
     const view = new DataView(data);
-    if (view.byteLength >= 13 && view.getUint8(0) === 4) {
-      const sendAheadMs = view.getUint32(9) / 1000;
-      this.sendAheads.push(sendAheadMs);
-      this.received.set(Number(view.getBigInt64(1)), sendAheadMs);
-    }
+    if (view.byteLength >= 13 && view.getUint8(0) === 4)
+      this.received.set(Number(view.getBigInt64(1)), view.getUint32(9) / 1000);
     super.handleBinaryMessage(data);
   }
 }
@@ -82,10 +78,9 @@ export type FeedStatus = {
   volume: number;
   muted: boolean;
   measuring: boolean;
-  // Since the last status: how late the latest chunk arrived (ms), each chunk's send_ahead, and what the
-  // worklet reported for the stream it plays now.
-  arrival: number | undefined;
-  sendAheads: number[];
+  // Since the last status: how late each chunk arrived (ms), and what the worklet reported for the
+  // stream it plays now.
+  arrivals: number[];
   stats: LiveStats;
 };
 export type FromFeed =
@@ -94,8 +89,8 @@ export type FromFeed =
   | { type: "store"; key: string; value: string }
   | { type: "connected"; error?: string };
 
-// Ten a second, as often as the worklet reports: the page samples once a second, so a second's loss
-// is never counted far from it, and what it reads of the connection is never more than this old.
+// Ten a second, as often as the worklet reports and the page samples while it measures: a second's loss is
+// never counted far from it, and what the page reads of the connection is never more than this old.
 const statusMs = 100;
 // Core sends a group's sound up to 30 s ahead of its time and never again. It waits here, and the worklet gets it
 // this long before it plays: time enough for a Worker that stands still, or whose timers a browser slows to one a
@@ -111,8 +106,6 @@ export class LiveFeed {
   private core: LiveCore;
   private port: MessagePort | undefined;
   private write: ReturnType<typeof liveRingWriter> | undefined;
-  // The ring had no room for the last chunk, as the worklet stopped.
-  private isFull = false;
   private clock: LiveClock | undefined;
   private page = pageClock();
   private epoch = 0;
@@ -121,11 +114,11 @@ export class LiveFeed {
   private given = 0;
   // The first chunk's stamp (µs), which the worklet's frames count from.
   private firstUs: number | undefined;
-  // Before a Live listener's first sound (live-buffer.ts measureSeconds): "measuring" while it measures how late
+  // Before a Live listener's first sound (live-buffer.ts followArrivals): "measuring" while it measures how late
   // chunks reach it and plays none, "placing" once it declared its need, until Core clears its stream
   // to place it there (or starts it again). A player created with a need plays at once.
   private measure: "measuring" | "placing" | undefined;
-  private arrival: number | undefined;
+  private arrivals: number[] = [];
   private stats = noStats();
   private timer: ReturnType<typeof setInterval>;
 
@@ -255,14 +248,11 @@ export class LiveFeed {
         volume: core.volume,
         muted: core.muted,
         measuring: this.measure !== undefined,
-        arrival: this.arrival,
-        // Only a Live listener's page takes these out again.
-        sendAheads: this.isLive ? core.sendAheads : [],
+        arrivals: this.arrivals,
         stats: this.stats,
       },
     });
-    this.arrival = undefined;
-    core.sendAheads = [];
+    this.arrivals = [];
     this.stats = noStats();
   }
 
@@ -270,10 +260,10 @@ export class LiveFeed {
     const core = this.core;
     const sendAheadMs = core.received.get(chunk.serverTimeUs);
     core.received.delete(chunk.serverTimeUs);
-    if (sendAheadMs !== undefined && core.timeSyncInfo.synced) {
-      const late = arrivalLateMs(sendAheadMs, chunk.serverTimeUs, core.getCurrentServerTimeUs());
-      this.arrival = Math.max(this.arrival ?? -Infinity, late);
-    }
+    if (sendAheadMs !== undefined && core.timeSyncInfo.synced)
+      this.arrivals.push(
+        arrivalLateMs(sendAheadMs, chunk.serverTimeUs, core.getCurrentServerTimeUs()),
+      );
     if (this.measure) return;
     this.firstUs ??= chunk.serverTimeUs;
     this.kept.push(chunk);
@@ -288,11 +278,8 @@ export class LiveFeed {
       delayMs = core.getSyncDelayMs();
     const dueMs = (chunk: DecodedAudioChunk) => (chunk.serverTimeUs - nowUs) / 1000 - delayMs;
     const canPlay = this.port && clock;
-    // A Live chunk that comes too late still goes to the worklet, which tells how late it was: the listener asks for
-    // that much more (live-buffer.ts nextLateSteps). Not while the ring is full: the page would keep every one.
-    const most = this.isLive && canPlay && !this.isFull ? this.given : kept.length;
     let passed = 0;
-    while (passed < most && dueMs(kept[passed]!) + chunkMs(kept[passed]!) <= 0) passed++;
+    while (passed < kept.length && dueMs(kept[passed]!) + chunkMs(kept[passed]!) <= 0) passed++;
     kept.splice(0, passed);
     const lost = canPlay ? Math.max(0, passed - this.given) : 0;
     this.stats.chunks += lost;
@@ -309,9 +296,8 @@ export class LiveFeed {
       if (chunk.sampleRate !== sampleRate) continue;
       const { serverTimeUs: stampUs, samples: channels } = chunk;
       const sound = { frame: frameOf(stampUs), stampUs, channels };
-      // The next hand-over tries again.
-      this.isFull = !this.send({ type: "chunk", chunk: sound, offset });
-      if (this.isFull) return;
+      // The ring may have no room, as the worklet stopped: the next hand-over tries again.
+      if (!this.send({ type: "chunk", chunk: sound, offset })) return;
     }
   }
 }
