@@ -17,7 +17,7 @@ import { liveFixture, until } from "./live-input.fixture";
 import { helper as mediaHelper, startHelpers } from "../src/server/helpers";
 import { executableName, nodeExecutables } from "./executable.fixture";
 
-const requested = { sampleRate: 48000, requestedCallbackFrames: 128 } as const;
+const requested = { sampleRate: 48000, requestedCallbackFrames: 120 } as const;
 const helper = (mode: string) =>
   spawn(process.execPath, [resolve("tests/fixtures/native-capture-helper.mjs"), mode], {
     stdio: ["pipe", "pipe", "pipe"],
@@ -134,7 +134,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
     assert.equal(
       capture.format.ownerHalBufferFrames,
       256,
-      "actual readback stays distinct from requested128",
+      "actual readback stays distinct from requested120",
     );
     const address = server.address();
     assert.ok(address && typeof address !== "string");
@@ -152,12 +152,12 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
       );
       assert.deepEqual(
         packets.map((p) => p.samplePosition),
-        [0, 128, 256, 384, 512, 640],
+        [0, 120, 240, 360, 480, 600],
       );
       for (const [i, packet] of packets.entries()) {
         assert.ok(Math.abs(serverNowUs() - packet.capturedAtUs) < 100_000);
         assert.equal(packet.channels, mode === "mono" ? 1 : 2);
-        for (let f = 0; f < 128; f++) {
+        for (let f = 0; f < 120; f++) {
           if (mode === "mono") assert.equal(packet.pcm[f], -(i + 1) / 32);
           else {
             assert.equal(packet.pcm[f * 2], (i + 1) / 16);
@@ -225,10 +225,10 @@ test(
     assert.deepEqual(errors, []);
     const jumps = packets
       .slice(1)
-      .map(({ samplePosition }, i) => samplePosition - packets[i]!.samplePosition - 128)
+      .map(({ samplePosition }, i) => samplePosition - packets[i]!.samplePosition - 120)
       .filter(Boolean);
     assert.equal(jumps.length, 1);
-    assert.ok(jumps[0]! >= 80 * 128, `${jumps[0]} samples are missing`);
+    assert.ok(jumps[0]! >= 80 * 120, `${jumps[0]} samples are missing`);
   },
 );
 
@@ -266,7 +266,7 @@ test(
       executable,
       { uid: "test", name: "ordered", channels: 4, nominalRate: 48000, ownerHalBufferFrames: 256 },
       48000,
-      128,
+      120,
       (error) => errors.push(error),
       new AbortController().signal,
     );
@@ -307,7 +307,7 @@ test(
     assert.equal(packets[2]![0]!.sequence, 0);
     assert.equal(packets[2]![0]!.samplePosition, 0);
     assert.notEqual(packets[2]![0]!.generation, packets[1]![0]!.generation);
-    assert.equal(packets[2]![0]!.pcm.length, 128);
+    assert.equal(packets[2]![0]!.pcm.length, 120);
     assert.equal(packets[2]![0]!.pcm[0], -1 / 32);
     await assert.rejects(
       source.command({ op: "channels", id: "source", channelMap: [4] }),

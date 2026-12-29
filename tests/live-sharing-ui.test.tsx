@@ -57,7 +57,7 @@ const sharing = {
   captureFormat: {
     sampleRate: 48000,
     channels: 2,
-    native: { requestedFrames: 128, reportedFrames: 128, inputChannels: 4, channelMap: [0, 1] },
+    native: { requestedFrames: 120, reportedFrames: 120, inputChannels: 4, channelMap: [0, 1] },
   },
 } as LiveSharing;
 

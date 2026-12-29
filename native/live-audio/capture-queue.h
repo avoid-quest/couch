@@ -8,7 +8,7 @@
 #include "portaudio.h"
 #include "pa_ringbuffer.h"
 
-// Callbacks are fixed at the requested 128-1024 frames. 256 slots (about 0.7 s at 128
+// Callbacks are fixed at the requested 120-1024 frames. 256 slots (about 0.6 s at 120
 // frames) let the non-realtime writer be descheduled while the system is busy.
 #define CAPTURE_MAX_FRAMES 1024
 #define CAPTURE_QUEUE_SIZE 256

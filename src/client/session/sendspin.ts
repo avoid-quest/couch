@@ -40,7 +40,7 @@ const playsWorklets = () =>
 // computer. Its platform still tells (Chromium's navigator_base.cc).
 const isAndroid = () => detectIsAndroid() || navigator.platform === "Linux armv81";
 // The SDK's player corrects small errors by adding or dropping a sample in a chunk, a click each time, and 0.8 % with a
-// native input's 128-frame PCM blocks, where Sendspin lets a player stray 0.5 % from normal speed. Here it plays 0.3 %
+// native input's 120-frame PCM blocks, where Sendspin lets a player stray 0.5 % from normal speed. Here it plays 0.3 %
 // slower or faster instead, as Couch's own player does.
 const correction = { sync: { samplesBelowMs: 0, rate1AboveMs: 1 } };
 // A Core that has answered this quickly is on this network. An answer through a VPN or a router's tunnel, whose link

@@ -134,20 +134,20 @@ test("an input whose blocks get longer and shorter again leaves listeners where 
     for (let tenth = 0; tenth <= 10; tenth++)
       lead.arrived("pcm", tenth * 1e5, tenth * 1e5 + ms * 1000);
   };
-  begin(0, 128);
+  begin(0, 120);
   measure(4);
   assert.equal(lead.leadMs("phone", "pcm", 5), 9);
   // Each before Core has measured the input again.
   for (let round = 0; round < 3; round++) {
     begin(round * 2 + 1, 1024);
     assert.equal(lead.leadMs("phone", "pcm", 5), 28, "a longer block arrives that much later");
-    begin(round * 2 + 2, 128);
+    begin(round * 2 + 2, 120);
     assert.equal(lead.leadMs("phone", "pcm", 5), 9);
   }
   // Shorter blocks needn't come as much sooner as they are shorter: listeners keep their place until it's measured.
   begin(7, 1024);
   measure(24);
-  begin(8, 128);
+  begin(8, 120);
   assert.equal(lead.leadMs("phone", "pcm", 0), 24);
   measure(6);
   assert.equal(lead.leadMs("laptop", "pcm", 0), 6);
@@ -167,9 +167,9 @@ test(
     source.subscribe((event) => {
       if (event.type === "chunk" && event.wire === "opus") encodedUs = event.at + event.duration;
     });
-    // A sound card's 128-frame blocks.
+    // A sound card's 120-frame blocks.
     const rate = 48_000,
-      block = 128,
+      block = 120,
       startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e6;
     let position = 0;
     const capture = (seconds: number, level: number) => {

@@ -20,12 +20,12 @@ Ambiguous names or a mismatching opened UID fail. Automatic retains
 the current 44.1/48 kHz device rate. An explicit rate request checks supported
 rates/writability and waits for notification/readback; it may affect other apps
 using the device. No system default device changes. Callback requests of
-128/256/512/1024 frames (Couch requests 128; 256 when unspecified), delivered blocks and same-process HAL
+120/256/512/1024 frames (Couch requests 120; 256 when unspecified), delivered blocks and same-process HAL
 buffer readback are distinct facts. Share shows requested and reported sizes;
 neither is presented as the raw hardware callback period.
 
 The callback copies mono or stereo float32 and PortAudio's ADC-time estimate into 256
-preallocated SPSC slots (about 0.7 s at 128 frames) and signals a semaphore; a
+preallocated SPSC slots (about 0.6 s at 120 frames) and signals a semaphore; a
 user-interactive thread that waits on it writes each packet to stdout at once.
 stdout's socket buffer holds about another 2.6 s, so a briefly busy Mac or desktop
 window delays audio instead of ending the share. The callback performs no
