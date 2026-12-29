@@ -65,12 +65,14 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
 });
 
 test("a picture of a kind Core never reads is asked for once, and has no light", async () => {
-  const saved = globalThis.fetch;
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const saved = { fetch: globals.fetch, createImageBitmap: globals.createImageBitmap };
   let asked = 0;
-  globalThis.fetch = (async () => {
+  globals.fetch = async () => {
     asked++;
     return Response.json({ error: "Couldn't read that picture." }, { status: 415 });
-  }) as unknown as typeof fetch;
+  };
+  globals.createImageBitmap = async () => ({ close() {} });
   try {
     const credentials = { origin: "http://couch.test", token: "token" };
     for (let showing = 0; showing < 2; showing++)
@@ -80,7 +82,7 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
       });
     expect(asked).toBe(1);
   } finally {
-    globalThis.fetch = saved;
+    Object.assign(globals, saved);
   }
 });
 

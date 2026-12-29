@@ -1,3 +1,8 @@
+import {
+  parseStreamingCommunityImage,
+  streamingCommunityImageUrl,
+} from "@avoid.quest/sources/streamingcommunity";
+import { lastingYouTubeThumbnail } from "@avoid.quest/sources/youtube";
 import { boundedBytes } from "./iptv-feeds";
 import { StatusError } from "./messages";
 import { publicFetch } from "./public-network";
@@ -109,6 +114,14 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
 }
 const shared = createArtworkCache();
 
+/** Where Kit says a saved picture is by now, for the sites that move or drop theirs. */
+export async function currentPicture(saved: string, streamingCommunity: () => Promise<string>) {
+  const name = parseStreamingCommunityImage(saved);
+  return name
+    ? streamingCommunityImageUrl(name, await streamingCommunity())
+    : lastingYouTubeThumbnail(saved);
+}
+
 /**
  * Artwork's bytes for a paired Device to read its colours (src/client/artwork-light.ts). Most artwork hosts don't allow
  * a page to read their pictures (no CORS), so Core fetches the public address and returns the picture from its own
@@ -117,6 +130,7 @@ const shared = createArtworkCache();
 export async function artworkResponse(
   request: Request,
   authorize: () => void,
+  current: (saved: string) => Promise<string | undefined>,
   fetcher: typeof fetch = publicFetch,
   cache = shared,
 ): Promise<Response> {
@@ -147,24 +161,32 @@ export async function artworkResponse(
         "Cache-Control": "private, max-age=86400",
       },
     });
+  const read = async (address: string, cancellation: AbortSignal) => {
+    const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
+    const upstream = await fetcher(address, {
+      signal,
+      headers: { accept: [...pictures].join(", ") },
+    });
+    const type = upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!upstream.ok || !pictures.has(type)) {
+      await upstream.body?.cancel();
+      if (upstream.ok && type.startsWith("image/")) throw otherKind;
+      return null;
+    }
+    const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
+    return bytes.byteLength ? { type, bytes } : null;
+  };
   try {
     const result = await cache.read(
       target.href,
       async (cancellation) => {
-        const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
-        const upstream = await fetcher(target, {
-          signal,
-          headers: { accept: [...pictures].join(", ") },
-        });
-        const type =
-          upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-        if (!upstream.ok || !pictures.has(type)) {
-          await upstream.body?.cancel();
-          if (upstream.ok && type.startsWith("image/")) throw otherKind;
+        const saved = await read(target.href, cancellation).catch((error) => {
+          if (error === otherKind || cancellation.aborted) throw error;
           return null;
-        }
-        const bytes = await boundedBytes(upstream, artworkSizeLimit, signal);
-        return bytes.byteLength ? { type, bytes } : null;
+        });
+        if (saved) return saved;
+        const address = await current(target.href);
+        return address && address !== target.href ? read(address, cancellation) : null;
       },
       request.signal,
     );

@@ -159,9 +159,12 @@ const throughCore = async (src: string, credentials: ApiCredentials) => {
   else if (!(await new Promise<boolean>((start) => queued.push({ src, start }))))
     throw new Error("Nobody shows this picture any more.");
   try {
+    // Core may read two addresses, ten seconds each, and look the second one up in between.
     const response = await apiFetch(
       credentials,
       `/api/artwork?${new URLSearchParams({ url: src })}`,
+      {},
+      30_000,
     );
     return await response.blob();
   } finally {
