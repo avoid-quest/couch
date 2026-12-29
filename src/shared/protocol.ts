@@ -443,6 +443,8 @@ export type PlaybackCommand =
       type: "load";
       playbackId: string;
       source: string;
+      // What the server of a station or channel calls its sound.
+      mimeType?: string;
       audioSource?: string;
       startPosition?: number;
       paused?: boolean;

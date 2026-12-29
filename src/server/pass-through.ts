@@ -28,6 +28,7 @@ type Media = {
   renewal?: WebMediaSource["renewal"];
 };
 // refused: the last error status the source answered, which a browser reports as an unsupported format.
+// mimeType: what the source's server calls its sound, if it names one.
 type Relay = {
   id: string;
   playbackId: string;
@@ -42,6 +43,7 @@ type Relay = {
   // origin: the probed segment's, the only one a web provider's segments may be read from directly.
   segments: { direct?: Promise<boolean>; origin?: string; answered?: boolean };
   refused?: number;
+  mimeType?: string;
   source: string;
   audioSource?: string;
   hlsSelection?: Media["hlsSelection"];
@@ -224,6 +226,9 @@ async function probe(
     fetch(url, { headers, signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }).then(
       async (response) => {
         await response.body?.cancel().catch(() => {});
+        const type = response.headers.get("content-type") ?? "";
+        if (response.ok && url === relay.source && /^(?:audio\/|application\/ogg\b)/i.test(type))
+          relay.mimeType = type;
         return response;
       },
       () => null,
@@ -735,6 +740,7 @@ export function createPassThrough(
         renewal: undefined,
         hlsSelection: undefined,
         hlsMaxHeight: undefined,
+        mimeType: relay.mimeType,
         source,
         ...(audioSource ? { audioSource } : {}),
         ...(main.playlist ? { hls: true } : {}),

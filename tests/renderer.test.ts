@@ -243,8 +243,8 @@ test("Couch's own HLS goes to hls.js first, another site's to the browser", () =
   expect(address()).toMatchObject({ hls: ["native", "hls.js"], protocol: "hls" });
   load({ mpegts: true, source: "https://station.example/channel" });
   expect(address().protocol).toBe("mpegts");
-  load({ radio: true, source: "https://radio.example/live.mp3" });
-  expect(address().live).toBe(true);
+  load({ mimeType: "audio/aac", radio: true, source: "https://radio.example/live" });
+  expect(address()).toMatchObject({ live: true, mimeType: "audio/aac" });
 });
 
 test("an EVENT playlist begins at its first segment", () => {
