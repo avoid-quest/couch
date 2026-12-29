@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as http from "node:http";
 import * as https from "node:https";
+import * as net from "node:net";
 import { WebSocket } from "ws";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
@@ -101,6 +102,48 @@ test(
     }
   },
 );
+
+test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
+  let turns = 0;
+  const count = () => {
+    turns++;
+    counting = setImmediate(count);
+  };
+  let counting = setImmediate(count);
+  const heard: number[] = [];
+  const server = await serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: 4096,
+    fetch: async () => {
+      heard.push(turns);
+      return new Response();
+    },
+    websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
+  });
+  const pages = await Promise.all(
+    Array.from({ length: 20 }, async () => {
+      const page = net.connect(server.port, "127.0.0.1");
+      await once(page, "connect");
+      return page;
+    }),
+  );
+  t.after(async () => {
+    clearImmediate(counting);
+    for (const page of pages) page.destroy();
+    await server.stop();
+  });
+  const ask = () => {
+    const answers = pages.map((page) => once(page, "data"));
+    for (const page of pages) page.write("GET / HTTP/1.1\r\nHost: couch\r\n\r\n");
+    return Promise.all(answers);
+  };
+  // New connections come in one by one, open ones all at once.
+  await ask();
+  heard.length = 0;
+  await ask();
+  assert.equal(new Set(heard).size, pages.length);
+});
 
 test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
   const text = JSON.stringify({ items: Array.from({ length: 200 }, (_, id) => ({ id })) });

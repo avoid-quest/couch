@@ -13,6 +13,7 @@ import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import type { ReadableStream } from "node:stream/web";
 import { WebSocketServer, type WebSocket } from "ws";
 import { loopbackPeer } from "./lan-listener";
+import { createTurns } from "./turns";
 
 // node:http and ws behind the fetch-style handler Core's routes are written
 // against: each request becomes a Request, each Response is streamed back.
@@ -123,6 +124,7 @@ export async function serve<T>({
   const plaintext = new Set<NetSocket>();
   const insecure = (message: IncomingMessage) =>
     !!tls && !allowHttp && !encrypted(message) && !loopbackPeer(message.socket.remoteAddress ?? "");
+  const inTurn = createTurns();
   const handle = async (message: IncomingMessage, response: ServerResponse) => {
     try {
       if (insecure(message)) {
@@ -147,6 +149,7 @@ export async function serve<T>({
         response.writeHead(413, { Connection: "close" }).end();
         return;
       }
+      await inTurn();
       const request = toRequest(message, body, aborted.signal);
       responses.set(request, response);
       const result = (await fetch(request, () => false)) ?? new Response(null, { status: 404 });
@@ -168,12 +171,15 @@ export async function serve<T>({
       else response.destroy();
     }
   };
-  const plain = createServer(handle);
+  // A page on Home asks once a minute. Fifty that all had to connect again would hold up Live's sound.
+  const keepAliveTimeout = 75_000;
+  const plain = createServer({ keepAliveTimeout }, handle);
   plain.on("connection", (socket) => {
     plaintext.add(socket);
     socket.once("close", () => plaintext.delete(socket));
   });
-  const secure = tls && createSecureServer({ key: tls.key, cert: tls.cert }, handle);
+  const secure =
+    tls && createSecureServer({ key: tls.key, cert: tls.cert, keepAliveTimeout }, handle);
   // A TLS connection opens with a handshake record (0x16); anything else is plain HTTP.
   const server = !secure
     ? plain
