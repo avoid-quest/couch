@@ -28,8 +28,8 @@ async function until(predicate: () => boolean, message: string, timeout = 15_000
 }
 
 // Core and a WAV server for one test: receivers connect as Sendspin players with the codec they ask for.
-// opusLate: FFmpeg's Opus reaches Core 300 ms after its PCM.
-async function fixture(t: TestContext, { opusLate = false, decoderLate = false } = {}) {
+// opusLate: FFmpeg's Opus reaches Core so many seconds after its PCM.
+async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "couch-sendspin-ahead-"));
   const late = join(directory, "ffmpeg-opus-late");
   // It becomes FFmpeg, so stopping it leaves nothing running.
@@ -37,7 +37,7 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
     late,
     decoderLate
       ? `#!/bin/bash\nsleep 1.2\nexec "${ffmpeg}" "$@"\n`
-      : `#!/bin/bash\nexec "${ffmpeg}" "$@" > >(exec 3>&-; sleep 0.3; exec cat)\n`,
+      : `#!/bin/bash\nexec "${ffmpeg}" "$@" > >(exec 3>&-; sleep ${opusLate}; exec cat)\n`,
     {
       mode: 0o755,
     },
@@ -60,7 +60,17 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     response.setHeader("Content-Type", "audio/wav");
-    if (request.url !== "/count.wav") {
+    if (request.url === "/slow.wav") {
+      // It only comes as fast as it plays.
+      const wav = readFileSync(join(directory, "tone.wav"));
+      let sent = 0;
+      const more = () => response.write(wav.subarray(sent, (sent += 19_200)));
+      more();
+      const timer = setInterval(more, 100);
+      response.on("close", () => clearInterval(timer));
+      return;
+    }
+    if (request.url !== "/count.wav" && request.url !== "/barely.wav") {
       if (request.url === "/silent.mp4") response.setHeader("Content-Type", "video/mp4");
       response.end(
         readFileSync(join(directory, request.url === "/silent.mp4" ? "silent.mp4" : "tone.wav")),
@@ -74,6 +84,14 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
       "Content-Length": wav.length - from,
       "Content-Range": `bytes ${from}-${wav.length - 1}/${wav.length}`,
     });
+    if (request.url === "/barely.wav") {
+      // At once up to 0.7 s past the place the group begins from (20 s), and then as fast as it plays.
+      let at = 44 + 20.7 * 192_000;
+      response.write(wav.subarray(from, at));
+      const timer = setInterval(() => response.write(wav.subarray(at, (at += 19_200))), 100);
+      response.once("close", () => clearInterval(timer));
+      return;
+    }
     response.end(wav.subarray(from));
   });
   const sockets = new WebSocketServer({ server, path: "/sendspin" });
@@ -158,8 +176,10 @@ async function fixture(t: TestContext, { opusLate = false, decoderLate = false }
     group,
     states,
     source: `${origin}/tone.wav`,
+    slow: `${origin}/slow.wav`,
     counts: `${origin}/count.wav`,
     countsLate: `${origin}/late/count.wav`,
+    barely: `${origin}/barely.wav`,
     silent: `${origin}/silent.mp4`,
     receiver,
   };
@@ -609,7 +629,7 @@ test(
   "an Opus speaker gets the first sound when PCM is ready before it",
   { timeout: 20_000, skip },
   async (t) => {
-    const { group, source, receiver } = await fixture(t, { opusLate: true });
+    const { group, source, receiver } = await fixture(t, { opusLate: 0.3 });
     const opus = await receiver(0, AudioCodec.OPUS, 2_000_000, 60_000);
     const pcm = await receiver(1, AudioCodec.PCM, 512 * 1024, 100_000);
     group.members([
@@ -623,6 +643,26 @@ test(
     );
     const lateBy = (opus.frames[0]!.timestamp - pcm.frames[0]!.timestamp) / 1000;
     assert.ok(lateBy <= 0, `Opus starts ${lateBy} ms into the sound`);
+  },
+);
+
+// Nobody hears Opus here, so it can't move the sound that the group has.
+test(
+  "a group without an Opus speaker plays on when Opus begins late",
+  { timeout: 20_000, skip },
+  async (t) => {
+    const { group, source, receiver } = await fixture(t, { opusLate: 1.2 });
+    const { id, frames } = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: id, level: 100 }]);
+    group.send({ type: "load", playbackId: "late", source });
+    await until(
+      () => frames.length > 0 && frames.at(-1)!.timestamp > frames[0]!.timestamp + 2_500_000,
+      "The speaker got no 2.5 s of sound.",
+    );
+    const holes = frames
+      .slice(1)
+      .map((frame, i) => (frame.timestamp - frames[i]!.timestamp) / 1000 - 100);
+    assert.ok(Math.max(...holes) < 2, `a hole of ${Math.max(...holes)} ms`);
   },
 );
 
@@ -673,6 +713,43 @@ for (const { declared, expected } of [
         Math.abs(lead - expected) < 100,
         `the first sound played ${lead.toFixed(0)} ms after the start, not ${expected} ms`,
       );
+    },
+  );
+
+// A second in hand gets a source that only comes as fast as it plays through a busy moment. A song that's ahead anyway
+// needs no wait. Each bound holds however busy this computer is.
+for (const [what, options] of [
+  ["a song", {}],
+  ["a file that comes no faster than it plays", {}],
+  ["a station", { live: true, radio: true }],
+] as const)
+  test(
+    `a group starts ${what} ${what === "a song" ? "at what its speaker needs" : "a second after it has the first of it"}`,
+    { timeout: 20_000, skip },
+    async (t) => {
+      const { group, source, slow, receiver } = await fixture(t);
+      const speaker = await receiver(0, AudioCodec.OPUS, 2_000_000, 60_000);
+      let heardAfter: number | undefined;
+      speaker.client.addAudioChunkListener(
+        (timestamp) => (heardAfter ??= timestamp - serverNowUs()),
+      );
+      await speaker.client.sendPlayerState({ required_lead_time_ms: 300, min_buffer_ms: 300 });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      group.members([{ deviceId: speaker.id, level: 100 }]);
+      const asked = serverNowUs();
+      group.send({
+        type: "load",
+        playbackId: "start",
+        source: what === "a file that comes no faster than it plays" ? slow : source,
+        ...options,
+      });
+      await until(() => heardAfter !== undefined, "The speaker never got sound", 10_000);
+      if (what === "a song")
+        assert.ok(heardAfter! <= 300_000, `sent ${heardAfter! / 1000} ms ahead`);
+      else {
+        const took = (speaker.frames[0]!.timestamp - asked) / 1000;
+        assert.ok(took >= 1000, `heard ${took} ms after it was asked for`);
+      }
     },
   );
 
@@ -775,7 +852,7 @@ const beginsAt = ({ bytes }: { bytes: Buffer }) => bytes.readInt16LE(240 * 4) - 
 // the group has to be where that Device is by then, however long FFmpeg took to begin.
 for (const [startPosition, delay, description] of [
   [5, {}, ""],
-  [5, { opusLate: true }, ", also when Opus begins late"],
+  [5, { opusLate: 0.3 }, ", also when Opus begins late"],
   [5, { decoderLate: true }, ", also when decoding takes longer than the lead"],
   [0, {}, ""],
 ] as const)
@@ -801,7 +878,7 @@ for (const [startPosition, delay, description] of [
       const due = (first.timestamp + wall) / 1000 - since + startPosition * 1000;
       assert.ok(Math.abs(beginsAt(first) - due) <= 3, `${beginsAt(first)} at ${due}`);
       const lead = (first.timestamp - serverNowUs()) / 1000;
-      assert.ok(lead > 850, `its first sound came only ${lead} ms ahead`);
+      assert.ok(lead > 0, `its first sound came ${-lead} ms late`);
       // It says that it plays once it is heard, not when the song would have begun.
       await until(() => states.at(-1)?.status === "playing", "The group never played.");
       const told = (states.find(({ status }) => status === "playing")!.at - first.timestamp) / 1000;
@@ -809,8 +886,36 @@ for (const [startPosition, delay, description] of [
     },
   );
 
+// A group that opened with less than a second in hand would run dry at once and go silent in every room.
 test(
-  "a group that joins just before the end plays what is left, not the last second twice",
+  "a group that joins a file that comes no faster than it plays has no hole",
+  { timeout: 20_000, skip },
+  async (t) => {
+    const { group, barely, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    group.send({
+      type: "load",
+      playbackId: "barely",
+      source: barely,
+      duration: 30,
+      startPosition: 20,
+      since: Date.now(),
+    });
+    const { frames } = speaker;
+    await until(
+      () => frames.length > 0 && frames.at(-1)!.timestamp > frames[0]!.timestamp + 2_500_000,
+      "The speaker got no 2.5 s of sound.",
+    );
+    const holes = frames
+      .slice(1)
+      .map((frame, i) => (frame.timestamp - frames[i]!.timestamp) / 1000 - 100);
+    assert.ok(Math.max(...holes) < 2, `a hole of ${Math.max(...holes)} ms`);
+  },
+);
+
+test(
+  "a group that joins just before the end plays what is left, and nothing of it twice",
   { timeout: 10_000, skip },
   async (t) => {
     const { group, states, counts, receiver } = await fixture(t);
@@ -828,13 +933,14 @@ test(
     await until(() => states.at(-1)?.status === "ended", "The group never finished.");
     const took = (Date.now() - since) / 1000;
     assert.ok(Math.abs(took - 1.7) < 0.4, `it ended after ${took} s`);
+    // The speaker needs 250 ms, and the Device that plays it goes on meanwhile.
     const ms = beginsAt(speaker.frames[0]!);
-    assert.ok(ms > 29_200, `the group began at ${ms}`);
+    assert.ok(ms >= 28_300 + 250 - 3, `the group began at ${ms}`);
   },
 );
 
 test(
-  "a group that joins in the last second leaves the end to the Device that plays it",
+  "a group that would be heard after the end leaves it to the Device that plays it",
   { timeout: 10_000, skip },
   async (t) => {
     const { group, states, counts, receiver } = await fixture(t);
@@ -846,12 +952,13 @@ test(
       playbackId: "count",
       source: counts,
       duration: 30,
-      startPosition: 29.3,
+      // Its speaker needs 250 ms.
+      startPosition: 29.85,
       since,
     });
     await until(() => states.at(-1)?.status === "ended", "The group never finished.");
-    const took = (Date.now() - since) / 1000;
-    assert.ok(Math.abs(took - 0.7) < 0.3, `it ended after ${took} s`);
+    const took = Date.now() - since;
+    assert.ok(took >= 150, `it ended after ${took} ms`);
     assert.equal(speaker.frames.length, 0);
   },
 );

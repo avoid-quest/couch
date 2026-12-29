@@ -63,7 +63,10 @@ wrong clock still shows the right time.
 
 ## Timing
 
-- A relaxed share keeps at least one second of lead. Live has no shared delay:
+- A group starts a song or film as far ahead as its speakers declared they need,
+  once two seconds of it are decoded. A station, a file that comes no faster than
+  it plays, and a relaxed share are heard a second after Core has the first of
+  them, so a busy moment of the source makes no gap. Live has no shared delay:
   every chunk is stamped at its capture time, and each listener plays it at its
   own need (below). Settings saved with the old **Playback buffer floor** still
   load; the floor is ignored.

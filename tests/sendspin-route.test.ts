@@ -706,11 +706,11 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
 });
 
 // A phone that joins a group, or Live, and what reaches it: each packet as late as a test says (ms).
-async function openPhone(live?: { codec: "pcm" }) {
+async function openPhone(live?: { codec: "pcm" }, play = listen) {
   useWebAudio();
   onAndroid();
   const tick = await sampling(async () => {
-    listen(true, false, credentials, "Fixture", live);
+    play(true, false, credentials, "Fixture", live);
     await settle();
   });
   const phone = players.at(-1)!,
@@ -1256,6 +1256,39 @@ test("a phone waiting for its tap keeps no chunk", async () => {
   expect(scheduler.queue).toHaveLength(0);
   chunk();
   expect(scheduler.queue).toHaveLength(1);
+});
+
+test("a phone needs longer for a group's start on a new output, and not where the group plays already", async () => {
+  onAndroid();
+  Object.assign(globalThis, { AudioContext: Context });
+  // The page's module runs once, so a phone loads its own.
+  const page = (await import(
+    `${import.meta.dir}/../src/client/session/sendspin?phone`
+  )) as typeof import("../src/client/session/sendspin");
+  for (const { need, joins } of [
+    { joins: false },
+    { need: 240, joins: false },
+    { need: 240, joins: true },
+  ]) {
+    if (need) stored.set("couch.sound-need", String(need));
+    const { phone, context, second } = await openPhone(undefined, (on, watch, core, name, live) =>
+      page.listen(on, watch, core, name, live, joins),
+    );
+    try {
+      expect(phone.options.requiredLeadTimeMs).toBe(joins ? need : (need ?? 250) + 300);
+      expect(phone.options.minBufferMs).toBe(need);
+      context.outputLatency = 0;
+      second(5);
+      expect(phone.leads).toEqual([]);
+      context.outputLatency = 0.2067;
+      for (let i = 0; i < 6; i++) second(5);
+      expect(phone.leads).toEqual([...(need && !joins ? [need] : []), phoneNeed(5)]);
+      expect(phone.buffers).toEqual([phoneNeed(5)]);
+    } finally {
+      page.listen(false, false, credentials, "Fixture");
+      await settle();
+    }
+  }
 });
 
 test("a phone starts what was queued before the tap, and keeps looking at its clock", async () => {

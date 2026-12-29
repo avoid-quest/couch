@@ -543,6 +543,7 @@ export function useSession(
             observation.current?.devices?.find((device) => device.id === deviceId())?.name ??
               "Couch",
             message.live,
+            syncedStatus === "playing",
           );
         } else if (message.type === "text") {
           void (textInput?.receive(message) ?? Promise.resolve(false)).then((ok) => {
