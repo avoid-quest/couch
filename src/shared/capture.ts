@@ -12,7 +12,7 @@ export type CaptureSelection = { kind: CaptureKind; sourceId?: string; audio?: b
 /** Asks Core to answer an upload with a redirect to its audio worker: a browser's WebSocket can't follow one. */
 export const directUploadHeader = "couch-direct-upload";
 /** A native input's callback size. */
-export type NativeBufferFrames = 128 | 256 | 512 | 1024;
+export type NativeBufferFrames = 120 | 256 | 512 | 1024;
 /** Zero-based device channels: one mono channel or an adjacent stereo pair. */
 export type NativeChannelMap = [number] | [number, number];
 

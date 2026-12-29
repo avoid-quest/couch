@@ -82,7 +82,7 @@ export function createLiveAudio(
         } else if (action.op === "mute") {
           if (typeof action.muted !== "boolean") throw new Error("Invalid microphone mute.");
         } else if (action.op === "buffer") {
-          if (![128, 256, 512, 1024].includes(action.bufferFrames))
+          if (![120, 256, 512, 1024].includes(action.bufferFrames))
             throw new Error("Choose a supported native input buffer.");
         } else if (action.op === "channels") {
           if (!isNativeChannelMap(action.channelMap, active.nativeChannels ?? 0))
@@ -112,7 +112,7 @@ export function createLiveAudio(
         throw new Error("Choose an audio input.");
       if (action.sampleRate !== undefined && ![44100, 48000].includes(action.sampleRate))
         throw new Error("Choose a supported Live audio capture rate.");
-      if (action.bufferFrames !== undefined && ![128, 256, 512, 1024].includes(action.bufferFrames))
+      if (action.bufferFrames !== undefined && ![120, 256, 512, 1024].includes(action.bufferFrames))
         throw new Error("Choose a supported native input buffer.");
       const helperUrl = localOrigin + "/capture-audio.html";
       let helper: BrowserWindow | undefined,

@@ -8,9 +8,9 @@ import type { WorkletMessage } from "./live-feed";
 // elsewhere, as in Safari, chunks stay messages.
 
 // The ring is made of blocks. A chunk takes as many as its sound fills, one after another; most of Couch's
-// are 128 (PCM) or 240 frames (Opus) long.
+// are 120 (PCM) or 240 frames (Opus) long.
 const blockFrames = 256;
-// The worklet takes what arrived at each callback. This many is 2.7 s of a native input's PCM, more than a network
+// The worklet takes what arrived at each callback. This many is 2.5 s of a native input's PCM, more than a network
 // stall that ends in one burst, and 5 s of most other sound, more than a group's room gets at once (live-feed.ts).
 const blocks = 1024;
 const frames = blocks * blockFrames;

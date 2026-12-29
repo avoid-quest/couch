@@ -192,9 +192,9 @@ int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--list")) return list_devices();
     unsigned long rate, frames, seconds;
     if (argc < 6 || !number(argv[3], &rate) || !number(argv[4], &frames) || !number(argv[5], &seconds) ||
-        (rate != 48000 && rate != 44100) || (frames != 128 && frames != 256 && frames != 512 && frames != 1024) ||
+        (rate != 48000 && rate != 44100) || (frames != 120 && frames != 256 && frames != 512 && frames != 1024) ||
         seconds > 300) {
-        fputs("Usage: capture --list | <exact name> <CoreAudio UID> <44100|48000> <128|256|512|1024> <0..300 seconds; 0 = owner lifetime> [--channels N[,N]] [--set-rate]\n", stderr);
+        fputs("Usage: capture --list | <exact name> <CoreAudio UID> <44100|48000> <120|256|512|1024> <0..300 seconds; 0 = owner lifetime> [--channels N[,N]] [--set-rate]\n", stderr);
         return 2;
     }
     SInt32 channelMap[2] = {0, 1};
@@ -262,7 +262,7 @@ int main(int argc, char **argv) {
         property(native, kAudioDevicePropertyNominalSampleRate, sizeof(nominal), &nominal) || nominal != rate ||
         property(native, kAudioDevicePropertyBufferFrameSize, sizeof(bufferFrames), &bufferFrames)) goto done;
     if (!nonblocking(STDIN_FILENO)) { failure = "pipe"; goto done; }
-    // Node gives stdout a Unix socketpair: about 2.6 s of 128-frame packets ride out a busy Main.
+    // Node gives stdout a Unix socketpair: about 2.6 s of 120-frame packets ride out a busy Main.
     (void)setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_SNDBUF, &(int){1 << 20}, sizeof(int));
     pthread_t writer;
     filled = dispatch_semaphore_create(0);

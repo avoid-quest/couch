@@ -66,7 +66,7 @@ app.whenReady().then(async () => {
     const open = process.argv.includes("--in-main") ? readNativeInput : nativeAudioInput;
     const source = open(${JSON.stringify(executable)},
       { uid: "test", name: "stream", channels: 2, nominalRate: 48000, ownerHalBufferFrames: 256 },
-      48000, 128, (error) => { console.error("FAILED", error); app.exit(1); }, new AbortController().signal);
+      48000, 120, (error) => { console.error("FAILED", error); app.exit(1); }, new AbortController().signal);
     await source.prepare();
     await source.command({ op: "upload", id: "source", uploadId: "probe", url: ${JSON.stringify(url)} });
     await sleep(1000);

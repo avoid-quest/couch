@@ -25,7 +25,7 @@ const code = await bundle.outputs[0]!.text();
 const format = {
   sampleRate: 48000,
   channels: 2,
-  native: { requestedFrames: 128, reportedFrames: 256 },
+  native: { requestedFrames: 120, reportedFrames: 256 },
 };
 function harness() {
   const owner = Object.assign(new EventEmitter(), {
@@ -106,7 +106,7 @@ function harness() {
     },
   };
 }
-const selection = { op: "prepare", id: "publication", deviceId: "native:umc", bufferFrames: 128 };
+const selection = { op: "prepare", id: "publication", deviceId: "native:umc", bufferFrames: 120 };
 
 test("native preparation requires microphone authority and consumes it before spawn", async () => {
   const h = harness();

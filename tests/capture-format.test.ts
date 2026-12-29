@@ -1,12 +1,20 @@
 import { expect, test } from "bun:test";
 import { prepareCaptureAudio } from "../src/client/session/capture-audio";
 import {
+  defaultNativeInputBuffer,
   isNativeChannelMap,
+  isNativeInputBufferPreference,
   isNativeInputChannelPreference,
+  nativeInputBufferFrames,
   nativeInputChannelMap,
   nativeInputChannelOptions,
   nativeInputChannelPreference,
 } from "../src/shared/audio-settings";
+
+test("a native input's blocks fill Live's 5 ms Opus frame exactly, also where 128 was saved before", () => {
+  expect(240 % nativeInputBufferFrames(defaultNativeInputBuffer)).toBe(0);
+  expect(isNativeInputBufferPreference("128")).toBe(false);
+});
 
 test("native inputs offer adjacent stereo pairs and individual mono channels", () => {
   expect(nativeInputChannelOptions(4)).toEqual(["1/2", "3/4", "1", "2", "3", "4"]);

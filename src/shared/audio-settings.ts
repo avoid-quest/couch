@@ -7,9 +7,10 @@ export const defaultLiveAudioSettings: LiveAudioSettings = { codec: "auto" };
 export const isLiveAudioSettings = (value: unknown): value is LiveAudioSettings =>
   !!value && ["auto", "pcm", "opus"].includes((value as LiveAudioSettings).codec);
 
-export const nativeInputBufferOptions = ["128", "256", "512", "1024"] as const;
+// Two blocks of 120 frames fill Live's 5 ms Opus frame exactly: none waits for the rest of the block it ends in.
+export const nativeInputBufferOptions = ["120", "256", "512", "1024"] as const;
 export type NativeInputBufferPreference = (typeof nativeInputBufferOptions)[number];
-export const defaultNativeInputBuffer: NativeInputBufferPreference = "128";
+export const defaultNativeInputBuffer: NativeInputBufferPreference = "120";
 export const isNativeInputBufferPreference = (
   value: unknown,
 ): value is NativeInputBufferPreference =>

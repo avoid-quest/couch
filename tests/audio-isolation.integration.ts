@@ -383,7 +383,7 @@ test(
       else if (kind) assert.ok(firstMs < 900, `${kind}: the first sound came after ${firstMs} ms`);
       else assert.ok(firstMs > 900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
     };
-    await Promise.all([128, 256, 512, 1024].map((block) => listen(block)));
+    await Promise.all([120, 256, 512, 1024].map((block) => listen(block)));
     await Promise.all([
       listen(256, "timed"),
       ...[20, 250, 600].map((inputMs) => listen(256, "own", inputMs)),
