@@ -288,8 +288,8 @@ export function createSession(
       state.radioProgramme = null;
     publishState(observation, suppressClock);
   };
-  const cancelRadioRetry = () => {
-    radioRetry.cancel();
+  const cancelRadioRetry = (isSameStation = false) => {
+    radioRetry.cancel(isSameStation);
     state.radioRetry = null;
   };
   const isRadio = (entry: QueueEntry | undefined) =>
@@ -778,7 +778,7 @@ export function createSession(
     if (!preserveContext)
       cancelContinuation(endedAt !== undefined && listEnd(continuation, entry.id) === endedAt);
     if (reason === "retry") state.radioRetry = { ...state.radioRetry!, retryAt: null };
-    else cancelRadioRetry();
+    else cancelRadioRetry(entry.id === state.currentEntryId);
     if (reason === "play" || reason === "undoStop") reservation++;
     activePlayIntent = ++playIntent;
     webRecovery = null;
