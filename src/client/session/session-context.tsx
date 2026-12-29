@@ -8,7 +8,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
   Action,
   ConnectionInfo,
@@ -23,6 +23,7 @@ import { couchApp, isNativeHost } from "./native-context";
 import { isTvPresentation } from "./presentation";
 import { forgetConnection } from "./connection";
 import { pairingCodeFromHash } from "./pairing-link";
+import { createQueries, outdate } from "./queries";
 import { useSession, type Credentials } from "./session";
 import { useInterfaceSize } from "../interface-size";
 import { useVideoQualityPreference } from "../video-quality";
@@ -239,12 +240,7 @@ export function SessionGate({
     cacheRef.current = {
       owner: cacheOwner,
       id: ++cacheSequence,
-      client: new QueryClient({
-        defaultOptions: {
-          queries: { networkMode: "always", retry: 1, refetchOnWindowFocus: false },
-          mutations: { networkMode: "always", retry: false },
-        },
-      }),
+      client: createQueries(),
     };
   const cache = cacheRef.current;
   const queryClient = cache.client;
@@ -252,8 +248,8 @@ export function SessionGate({
   const remoteControlEnabled = details?.remoteControlEnabled === true;
 
   // Session snapshots invalidate Query directly: each changed domain revision
-  // refetches its query-key root. The first snapshot after a reconnect
-  // revalidates everything, including revisions reset by a server restart.
+  // outdates its query-key root. The first snapshot after a reconnect
+  // outdates everything, including revisions reset by a server restart.
   const revisions = useRef<{ client: QueryClient; versions: SessionState["versions"] } | null>(
     null,
   );
@@ -266,15 +262,10 @@ export function SessionGate({
       return;
     }
     const previous = revisions.current;
-    if (!previous || previous.client !== queryClient) void queryClient.invalidateQueries();
+    if (!previous || previous.client !== queryClient) outdate(queryClient);
     else
       for (const domain of Object.keys({ ...previous.versions, ...versions }) as Domain[]) {
-        if (versions?.[domain] !== previous.versions?.[domain]) {
-          // invalidateQueries only cancels refetches that already have data. A
-          // first read begun before this revision is stale too.
-          void queryClient.cancelQueries({ queryKey: [domain] });
-          void queryClient.invalidateQueries({ queryKey: [domain] });
-        }
+        if (versions?.[domain] !== previous.versions?.[domain]) outdate(queryClient, domain);
       }
     revisions.current = { client: queryClient, versions };
   }, [versions, connected, !!state, queryClient, pairingRequired]);
