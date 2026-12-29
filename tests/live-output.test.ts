@@ -53,30 +53,38 @@ const start = (run?: (args: string[]) => void) => {
   return { output, said: log.mock.calls.flat().join() };
 };
 
-test("Live gets the short output only where PipeWire plays in real time and rtkit answers", () => {
-  switches.set("disable-features", "Other");
-  const usual = (run?: (args: string[]) => void) => {
-    const { output, said } = start(run);
-    expect(output).toBeUndefined();
-    // Nothing about Chromium's sound changes there.
-    expect(Object.fromEntries(switches)).toEqual({ "disable-features": "Other" });
-    return said;
-  };
-  expect(usual()).toBe("Live's output: 512 frames, as pipewire doesn't play this computer's sound");
-  // PipeWire for pictures alone, beside PulseAudio.
-  program(100, "pipewire");
-  thread(100, 101, "data-loop.0", 2);
-  expect(usual()).toContain("pipewire-pulse doesn't play");
-  pipeWire(0);
-  expect(usual()).toContain("pipewire-pulse doesn't run in real time");
-  pipeWire(2);
-  expect(usual(refuse)).toContain("rtkit doesn't answer");
-  expect(start().said).toBe("Live's output: 128 frames");
-  expect(Object.fromEntries(switches)).toEqual({
-    "disable-features": "Other,AudioServiceOutOfProcess",
-    "audio-buffer-size": "0",
-  });
-});
+// The app asks on Linux alone, and Windows has none of what this reads.
+const testLinux = test.skipIf(process.platform === "win32");
+
+testLinux(
+  "Live gets the short output only where PipeWire plays in real time and rtkit answers",
+  () => {
+    switches.set("disable-features", "Other");
+    const usual = (run?: (args: string[]) => void) => {
+      const { output, said } = start(run);
+      expect(output).toBeUndefined();
+      // Nothing about Chromium's sound changes there.
+      expect(Object.fromEntries(switches)).toEqual({ "disable-features": "Other" });
+      return said;
+    };
+    expect(usual()).toBe(
+      "Live's output: 512 frames, as pipewire doesn't play this computer's sound",
+    );
+    // PipeWire for pictures alone, beside PulseAudio.
+    program(100, "pipewire");
+    thread(100, 101, "data-loop.0", 2);
+    expect(usual()).toContain("pipewire-pulse doesn't play");
+    pipeWire(0);
+    expect(usual()).toContain("pipewire-pulse doesn't run in real time");
+    pipeWire(2);
+    expect(usual(refuse)).toContain("rtkit doesn't answer");
+    expect(start().said).toBe("Live's output: 128 frames");
+    expect(Object.fromEntries(switches)).toEqual({
+      "disable-features": "Other,AudioServiceOutOfProcess",
+      "audio-buffer-size": "0",
+    });
+  },
+);
 
 const openLive = () => {
   thread(process.pid, 11, "threaded-ml");
@@ -84,33 +92,36 @@ const openLive = () => {
   thread(page, page + 21, "Realtime AudioW");
 };
 
-test("the short output is Live's alone, and only its own threads come before other work", async () => {
-  using log = spyOn(console, "log").mockImplementation(() => {});
-  // A song's output that plays on.
-  thread(process.pid, 10, "threaded-ml");
-  thread(page, page + 10, "AudioOutputDevi");
-  pipeWire(2);
-  const live = createLiveOutput(
-    commandLine,
-    system((args) => asked.push(args)),
-  )!;
-  asked = [];
-  live.opens(page);
-  expect(switches.get("audio-buffer-size")).toBe("128");
-  openLive();
-  expect(await live.stays(page)).toBe(true);
-  expect(switches.get("audio-buffer-size")).toBe("0");
-  expect(asked.map((args) => args.at(-2)).toSorted()).toEqual(
-    [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted(),
-  );
-  // The app's own process never gets the limit under which Linux ends a program.
-  expect(asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])).toEqual([
-    `${page}`,
-  ]);
-  expect(log.mock.calls.flat()).toEqual(["Live's output: 128 frames"]);
-});
+testLinux(
+  "the short output is Live's alone, and only its own threads come before other work",
+  async () => {
+    using log = spyOn(console, "log").mockImplementation(() => {});
+    // A song's output that plays on.
+    thread(process.pid, 10, "threaded-ml");
+    thread(page, page + 10, "AudioOutputDevi");
+    pipeWire(2);
+    const live = createLiveOutput(
+      commandLine,
+      system((args) => asked.push(args)),
+    )!;
+    asked = [];
+    live.opens(page);
+    expect(switches.get("audio-buffer-size")).toBe("128");
+    openLive();
+    expect(await live.stays(page)).toBe(true);
+    expect(switches.get("audio-buffer-size")).toBe("0");
+    expect(asked.map((args) => args.at(-2)).toSorted()).toEqual(
+      [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted(),
+    );
+    // The app's own process never gets the limit under which Linux ends a program.
+    expect(asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])).toEqual([
+      `${page}`,
+    ]);
+    expect(log.mock.calls.flat()).toEqual(["Live's output: 128 frames"]);
+  },
+);
 
-test("Live's output doesn't stay when rtkit refuses, and the log says why once", async () => {
+testLinux("Live's output doesn't stay when rtkit refuses, and the log says why once", async () => {
   using log = spyOn(console, "log").mockImplementation(() => {});
   pipeWire(2);
   const live = createLiveOutput(
@@ -131,7 +142,7 @@ test("Live's output doesn't stay when rtkit refuses, and the log says why once",
   ]);
 });
 
-test("the short buffers don't stay for others when Live ends before its output opens", () => {
+testLinux("the short buffers don't stay for others when Live ends before its output opens", () => {
   using _log = spyOn(console, "log").mockImplementation(() => {});
   using later = spyOn(globalThis, "setTimeout");
   pipeWire(2);
