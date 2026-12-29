@@ -359,17 +359,18 @@ export function listen(
   hearing = on;
   if (!on) waitForTap(null);
   const current: Promise<Player> = (player ??= Promise.all([
-    import("@sendspin/sendspin-js"),
+    // Couch's player has it in its Worker.
+    live || playsWorklets() ? undefined : import("@sendspin/sendspin-js"),
     live || playsWorklets() ? import("./live-player") : undefined,
+    apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" }),
   ])
-    .then(async ([sendspin, livePlayer]) => {
-      if (!livePlayer) {
+    .then(([sendspin, livePlayer]) => {
+      if (sendspin) {
         fillWholeFrames();
         capAndroidHorizon(sendspin);
         waitForClock(sendspin);
         measureRoomArrivals(sendspin, () => (connected && !isOwn(connected) ? connected : null));
       }
-      await apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" });
       if (!live) {
         arrivals = [];
         latencyReadings = [];
@@ -397,7 +398,7 @@ export function listen(
       storage.setItem("sendspin-output-latency-us", "");
       const created = livePlayer
         ? new livePlayer.LivePlayer(options, Boolean(live), playsWorklets())
-        : new sendspin.SendspinPlayer({ ...options, correctionThresholds: correction });
+        : new sendspin!.SendspinPlayer({ ...options, correctionThresholds: correction });
       if (player !== current) return created;
       connected = created;
       if (livePlayer && created instanceof livePlayer.LivePlayer) {

@@ -103,8 +103,10 @@ tab it chose (the newest one). The Device fetches the source itself:
   (`src/client/session/parts.ts`): at once in the app and on a TV, ahead of the
   first Play on a Device that controls itself or shares its screen or speakers, and
   otherwise when Core sends something to play. A phone that is only a remote never
-  loads them. Until the player is there, the page tells Core that an item loads, or
-  why it can't (`player-connection.ts`).
+  loads them, but for what plays Live: while there is one to join, a page somebody
+  looks at loads it once it's idle and starts its Worker, which opens no connection
+  before the press. Until the player is there, the page tells Core that an item
+  loads, or why it can't (`player-connection.ts`).
 - YouTube's separate audio is the clock its picture follows, so the audio delay
   moves the picture. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
   cross-origin HLS prefers native, because provider segments may not allow CORS.

@@ -11,6 +11,14 @@ void mock.module("../src/client/session/sendspin", () => {
   if (isOffline) throw new Error("offline");
   return { listen: (...wanted: unknown[]) => heard.push(wanted) };
 });
+// The Workers that wait for a join.
+let waiting = 0;
+void mock.module("../src/client/session/live-player", () => ({
+  getReady: () => (waiting ||= 1),
+  endReady: () => (waiting = 0),
+}));
+const page = { hidden: false };
+Object.assign(globalThis, { document: page });
 void mock.module("../src/client/session/renderer", () => {
   if (isOffline) throw new Error("offline");
   return {
@@ -20,7 +28,8 @@ void mock.module("../src/client/session/renderer", () => {
     },
   };
 });
-const { listen, loadPlayer, renderInto, whenIdle } = await import("../src/client/session/parts");
+const { listen, liveToJoin, loadPlayer, readyLive, renderInto, whenIdle } =
+  await import("../src/client/session/parts");
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const credentials = { origin: "https://couch.example", token: "t" };
@@ -60,6 +69,34 @@ test("synced sound starts as Core last asked, also from a tap once it can load",
   await settle();
   expect(heard.at(-1)).toEqual([false, true, credentials, "Phone"]);
   expect(heard.some(([on]) => on)).toBe(false);
+});
+
+test("Live's player gets ready only while there is one to join, in a page somebody looks at", async () => {
+  isOffline = false;
+  const live = { codec: "auto" as const, sourceId: "stage" };
+  // One that ends before the page is idle starts nothing.
+  liveToJoin(true);
+  liveToJoin(false);
+  await settle();
+  expect(waiting).toBe(0);
+  page.hidden = true;
+  liveToJoin(true);
+  await settle();
+  expect(waiting).toBe(0);
+  page.hidden = false;
+  readyLive();
+  await settle();
+  expect(waiting).toBe(1);
+  // The join takes it. Another waits once this Device left, as the Live goes on.
+  waiting = 0;
+  listen(true, false, credentials, "Phone", live);
+  await settle();
+  expect(waiting).toBe(0);
+  listen(false, false, credentials, "Phone");
+  await settle();
+  expect(waiting).toBe(1);
+  liveToJoin(false);
+  expect(waiting).toBe(0);
 });
 
 test("the picture shows once the player is there, also at a later try, and never where it left", async () => {

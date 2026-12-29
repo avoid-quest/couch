@@ -35,8 +35,11 @@ const mostFrames = 0.12 * rate;
 // OPUS_RESET_STATE (opus_defines.h), which takes no values.
 const resetState = 4028;
 
+let loading: Promise<OpusDecoder> | undefined;
+/** The Worker's one decoder. */
+export const loadOpusDecoder = () => (loading ??= load());
 // The library is a script from before modules, which looks for its WASM by this.
-export async function loadOpusDecoder(): Promise<OpusDecoder> {
+async function load(): Promise<OpusDecoder> {
   Object.assign(globalThis, {
     OPUS_SCRIPT_LOCATION: { "libopus-decoder.wasm.min.wasm": wasmUrl },
   });

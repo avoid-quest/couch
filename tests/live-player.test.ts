@@ -104,6 +104,10 @@ class FixtureWorker {
   constructor() {
     workers.push(this);
   }
+  isEnded = false;
+  terminate() {
+    this.isEnded = true;
+  }
   postMessage(message: ToFeed) {
     if (unloadable) return;
     if (message.type === "start")
@@ -211,7 +215,7 @@ Object.assign(globalThis, {
   Worker: FixtureWorker,
 });
 const { LiveFeed } = await import("../src/client/session/live-feed");
-const { LivePlayer } = await import("../src/client/session/live-player");
+const { endReady, getReady, LivePlayer } = await import("../src/client/session/live-player");
 const config = { playerId: "fixture", baseUrl: "http://localhost" };
 const live = () => new LivePlayer({ ...config, minBufferMs: 0 }, true);
 // The feed reports at once when the volume changes, as it does ten times a second.
@@ -272,6 +276,29 @@ test("a Worker whose script doesn't load tells its owner, and connecting fails",
   expect(stopped).toHaveLength(1);
   player.destroy();
   unloadable = false;
+});
+
+test("a join takes the Worker that waits for it, a group doesn't, and one that fails or isn't needed ends", () => {
+  getReady();
+  getReady();
+  expect(workers).toHaveLength(1);
+  const [ready] = workers as [FixtureWorker];
+  new LivePlayer(config, false).destroy();
+  expect(ready.feed).toBeUndefined();
+  live().destroy();
+  expect(ready.feed).toBeDefined();
+  // The next one starts its own, also after one that failed while it waited.
+  getReady();
+  const failed = workers.at(-1)!;
+  failed.onerror({ message: "Out of memory" });
+  expect(failed.isEnded).toBe(true);
+  live().destroy();
+  expect(failed.feed).toBeUndefined();
+  expect(workers.at(-1)!.feed).toBeDefined();
+  getReady();
+  endReady();
+  expect(workers.at(-1)!.isEnded).toBe(true);
+  expect(ready.isEnded).toBe(false);
 });
 
 test("an error in a running Worker doesn't stop its player", () => {

@@ -25,7 +25,7 @@ import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
-import { listen, loadLive, loadPlayer, prepare } from "./parts";
+import { listen, liveToJoin, loadLive, loadPlayer, prepare, readyLive } from "./parts";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
 import { createMessageReader, createSessionParts } from "../../shared/session-parts";
@@ -43,7 +43,12 @@ import { isTvPresentation } from "./presentation";
 import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
 import { reloadAppShell } from "../register-sw";
-import type { LiveSelection, LiveVideoFrameRate, LiveVideoQuality } from "../../shared/live-input";
+import {
+  heldOutOf,
+  type LiveSelection,
+  type LiveVideoFrameRate,
+  type LiveVideoQuality,
+} from "../../shared/live-input";
 
 export type ClientPlayerState = Omit<SessionState["player"], "position" | "duration">;
 export type ClientSessionState = Omit<SessionState, "player"> & { player: ClientPlayerState };
@@ -213,6 +218,7 @@ export function useSession(
       stopBehind?.();
       alive?.close();
       alive = undefined;
+      liveToJoin(false);
       listen(false, false, credentials, "Couch");
       rendererStatus = syncedStatus = "idle";
       reportPlayback();
@@ -459,6 +465,12 @@ export function useSession(
           observation.current = whole;
           live.current?.observe(whole.liveSources ?? []);
           if (mayPlayHere(whole)) prepare(loadPlayer);
+          liveToJoin(
+            !!whole.liveSources?.some(
+              (source) =>
+                source.intent === "live" && source.audio && heldOutOf(source) !== deviceId(),
+            ),
+          );
           syncedStatus =
             whole.playbacks?.find((playback) =>
               playback.outputs.some((output) => output.deviceId === deviceId() && output.sound),
@@ -603,6 +615,7 @@ export function useSession(
       void connect();
     };
     document.addEventListener("visibilitychange", wake);
+    document.addEventListener("visibilitychange", readyLive);
     window.addEventListener("pageshow", wake);
     window.addEventListener("online", wake);
     void connect();
@@ -610,6 +623,7 @@ export function useSession(
       disposed = true;
       unsubscribeIdentity();
       document.removeEventListener("visibilitychange", wake);
+      document.removeEventListener("visibilitychange", readyLive);
       window.removeEventListener("pageshow", wake);
       window.removeEventListener("online", wake);
       controller.abort();

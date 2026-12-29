@@ -58,6 +58,8 @@ type State = Parameters<NonNullable<SendspinCoreConfig["onStateChange"]>>[0];
 // What the page passes on: the SDK's config without its callbacks and storage, which stay on the page.
 export type FeedConfig = Omit<SendspinCoreConfig, "storage" | "onStateChange">;
 export type FeedMessage =
+  // Before a start, which may never come: Live's decoder loads.
+  | { type: "ready" }
   | { type: "start"; config: FeedConfig; stored: [string, string][]; isLive: boolean }
   | { type: "connect" }
   // How far ahead of its time a group's sound has to leave, also as it starts.
