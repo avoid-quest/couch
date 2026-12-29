@@ -58,6 +58,7 @@ const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
 
 const addressOf = (load: Load): ResolvedSource => ({
   url: load.source,
+  mimeType: load.mimeType,
   sound: load.audioSource,
   // Pass-through says whether a source is HLS; without it, the path does.
   protocol: load.mpegts ? "mpegts" : needsTimestamps(load) || load.hls ? "hls" : undefined,

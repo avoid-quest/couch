@@ -55,6 +55,7 @@ export type MediaSource = {
   hlsMaxHeight?: number;
   videoQualities?: WebMediaSource["videoQualities"];
   source: string;
+  mimeType?: string;
   audioSource?: string;
   startPosition?: number;
   subtitles?: ExternalSubtitle[];
@@ -524,6 +525,7 @@ export function createSession(
         publicNetwork: _publicNetwork,
         hasAudio: _hasAudio,
         renewal: _renewal,
+        mimeType,
         ...wire
       } = command as typeof command &
         Pick<
@@ -538,7 +540,7 @@ export function createSession(
       command = wire;
       const entry = state.queue.find((item) => item.id === state.currentEntryId);
       if (entry?.endless || isRadio(entry) || command.radio)
-        command = { ...command, preferences: { ...command.preferences!, speed: 1 } };
+        command = { ...command, mimeType, preferences: { ...command.preferences!, speed: 1 } };
       loaded = command;
     }
     try {
@@ -1251,7 +1253,7 @@ export function createSession(
     reload(
       media?: Pick<
         MediaSource,
-        "source" | "audioSource" | "hls" | "mpegts" | "mpv" | "videoQualities"
+        "source" | "mimeType" | "audioSource" | "hls" | "mpegts" | "mpv" | "videoQualities"
       >,
       retry = false,
       held?: { paused: boolean; pauses: number; position: number },
