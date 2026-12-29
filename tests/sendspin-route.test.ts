@@ -22,6 +22,9 @@ class FixturePlayer {
   setMinBufferMs(value: number) {
     this.buffers.push(value);
   }
+  setNeedMs(value: number) {
+    this.buffers.push(value);
+  }
   getCurrentServerTimeUs() {
     return serverNowUs;
   }
@@ -31,10 +34,10 @@ class FixturePlayer {
 // (live-timeline.test.ts).
 class FixtureLivePlayer extends FixturePlayer {
   output: number | undefined = 27;
-  measuresOutput = true;
+  onCorrected = () => {};
   // A player with no need declared measures first; Core places it as soon as it declares one.
   measuring = !this.options.minBufferMs;
-  // How late the latest chunk of each second it measures arrived (ms).
+  // How late the latest chunk of each second arrived (ms).
   arrival: () => number | undefined = () => 0.4;
   // The second each sample reads, as the player counted it.
   next: () => LossSecond | undefined = () => clean;
@@ -45,7 +48,7 @@ class FixtureLivePlayer extends FixturePlayer {
     this.measuring = false;
   }
   sampleArrival() {
-    return this.measuring ? this.arrival() : undefined;
+    return this.arrival();
   }
   sampleLoss(counted: boolean) {
     const second = this.next();
@@ -136,6 +139,12 @@ class FixtureSource {
   constructor(readonly context: Context) {}
   start(_when?: number) {}
 }
+// A page that may run an AudioWorklet, as on Couch's https:// address. Tests on plain HTTP take it away.
+class PageContext extends Context {}
+const mayRunWorklets = (may: boolean) => {
+  if (may) Object.assign(PageContext.prototype, { audioWorklet: {} });
+  else Reflect.deleteProperty(PageContext.prototype, "audioWorklet");
+};
 const useWebAudio = () =>
   Object.assign(globalThis, {
     BaseAudioContext: Context,
@@ -174,6 +183,8 @@ mock.module("../src/client/session/device-id", () => ({
   deviceId: () => "opaque-device",
 }));
 const { listen } = await import("../src/client/session/sendspin");
+mayRunWorklets(true);
+Object.assign(globalThis, { AudioContext: PageContext });
 const credentials = { origin: "http://localhost", token: "fixture-token" };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const live = () => players.at(-1) as FixtureLivePlayer;
@@ -184,37 +195,48 @@ Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => a
 const onAndroid = () => {
   agent = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/158.0 Mobile";
 };
+// Chrome on Android asks for desktop pages: its user agent is a Linux computer's.
+const { platform } = navigator;
+let system = platform;
+Object.defineProperty(navigator, "platform", { configurable: true, get: () => system });
 afterEach(async () => {
   listen(false, false, credentials, "Fixture");
   await settle();
   stored.clear();
   agent = userAgent;
+  system = platform;
+  mayRunWorklets(true);
 });
 
-test("Live listeners play with Couch's player and relaxed sound with the SDK's", async () => {
-  listen(true, false, credentials, "Fixture");
-  await settle();
-  expect(players.at(-1)).not.toBeInstanceOf(FixtureLivePlayer);
-  listen(true, false, credentials, "Fixture", { codec: "pcm" });
-  await settle();
-  expect(players.at(-1)).toBeInstanceOf(FixtureLivePlayer);
-  // On Android a context with a worklet adds delay its output timestamps miss: Live uses the SDK's.
-  listen(false, false, credentials, "Fixture");
-  await settle();
+test("Couch's player plays all sound, except on phones and on a page that can't run a worklet", async () => {
+  const sounds = [undefined, { codec: "pcm" } as const];
+  const plays = async (own: boolean) => {
+    for (const live of sounds) {
+      listen(true, false, credentials, "Fixture", live);
+      await settle();
+      expect(players.at(-1)! instanceof FixtureLivePlayer).toBe(own);
+      // Only a Live listener declares a need: one from a room in a group would move the whole group.
+      expect(players.at(-1)!.options.minBufferMs).toBe(live && 0);
+      listen(false, false, credentials, "Fixture");
+      await settle();
+    }
+  };
+  await plays(true);
+  // Couch's plain HTTP address, for TVs that refuse its certificate.
+  mayRunWorklets(false);
+  await plays(false);
+  mayRunWorklets(true);
+  // On Android a context with a worklet adds delay its output timestamps miss.
   onAndroid();
-  listen(true, false, credentials, "Fixture", { codec: "pcm" });
-  await settle();
-  expect(players.at(-1)).not.toBeInstanceOf(FixtureLivePlayer);
-  expect(players.at(-1)!.options.minBufferMs).toBe(0);
+  await plays(false);
+  agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36";
+  await plays(true);
+  system = "Linux armv81";
+  await plays(false);
   // On iOS sound plays through a media element whose delay only the SDK's player allows for.
-  listen(false, false, credentials, "Fixture");
-  await settle();
   agent =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
-  listen(true, false, credentials, "Fixture", { codec: "pcm" });
-  await settle();
-  expect(players.at(-1)).not.toBeInstanceOf(FixtureLivePlayer);
-  expect(players.at(-1)!.options.minBufferMs).toBe(0);
+  await plays(false);
 });
 
 // The output plays the silence it was given: its clock is there, and Couch looks again.
@@ -222,8 +244,9 @@ const plays = (context: Context, clockMs: number) => {
   context.currentTime = clockMs / 1000;
   for (const { onended } of context.silences.splice(0)) onended?.();
 };
-test("relaxed sound starts only once its output's clock runs, by a fresh reading of it", async () => {
+test("the SDK's player starts relaxed sound only once its output's clock runs, by a fresh reading of it", async () => {
   useWebAudio();
+  onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
   const started = spyOn(FixtureSource.prototype, "start"),
@@ -302,7 +325,7 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
     expect(await load("X11; Linux x86_64", 164)).toBe(0.03);
     expect(await load("Windows NT 10.0; Win64; x64", 163)).toBe(0.03);
   } finally {
-    Reflect.deleteProperty(globalThis, "AudioContext");
+    Object.assign(globalThis, { AudioContext: PageContext });
   }
 });
 
@@ -346,6 +369,53 @@ async function sampling(run: () => Promise<void>) {
   };
 }
 
+test("a room declares what it measured from a packet to its sound, also the next time it plays", async () => {
+  const tick = await sampling(async () => {
+    listen(true, false, credentials, "Fixture");
+    await settle();
+  });
+  const room = live();
+  // Sendspin's own 250 ms, until it has measured.
+  expect(room.options.requiredLeadTimeMs).toBeUndefined();
+  // One stall doesn't count, and what comes twice does. 200 ms would be more than Live may ask for.
+  const seconds = [48, 3, 200, 2, 12, 4, 3];
+  room.arrival = () => seconds.shift() ?? 200;
+  tick(4);
+  expect(room.buffers).toEqual([]);
+  tick(3);
+  expect(room.buffers).toEqual([27 + 48]);
+  tick(2);
+  expect(room.buffers).toEqual([27 + 48, 27 + 200]);
+  listen(false, false, credentials, "Fixture");
+  await settle();
+  listen(true, false, credentials, "Fixture");
+  await settle();
+  expect(players.at(-1)!.options).toMatchObject({ requiredLeadTimeMs: 227, minBufferMs: 227 });
+});
+
+test("a room's need follows its own arrivals, not another tab's or an old one's, and never passes Sendspin's 5 s", async () => {
+  const open = async () => {
+    const tick = await sampling(async () => {
+      listen(true, false, credentials, "Fixture");
+      await settle();
+    });
+    return { tick, room: live() };
+  };
+  const { tick, room } = await open();
+  room.arrival = () => 5017;
+  tick(5);
+  expect(room.buffers).toEqual([5000]);
+  listen(false, false, credentials, "Fixture");
+  await settle();
+  // The next one starts with no more than Core sends ahead at first, and measures anew.
+  const next = await open();
+  expect(next.room.options).toMatchObject({ requiredLeadTimeMs: 1000, minBufferMs: 1000 });
+  next.room.arrival = () => 3;
+  stored.set("couch.sound-need", "30");
+  next.tick(5);
+  expect(next.room.buffers).toEqual([30]);
+});
+
 test("a new Live source or a new Join starts its own need again", async () => {
   const settings = { codec: "pcm", sourceId: "first" } as const;
   const tick = await sampling(async () => {
@@ -366,25 +436,6 @@ test("a new Live source or a new Join starts its own need again", async () => {
   listen(true, false, credentials, "Fixture", settings);
   await settle();
   expect(players.at(-1)!.options.minBufferMs).toBe(0);
-});
-
-test("the first declaration waits for a settled reading, not a context's base latency alone", async () => {
-  const tick = await sampling(async () => {
-    listen(true, false, credentials, "Fixture", { codec: "pcm" });
-    await settle();
-  });
-  const player = live();
-  // A browser that reports no output position: base latency only, then the output's too.
-  player.measuresOutput = false;
-  for (let second = 0; second < measuring; second++) {
-    player.output = 5 + second;
-    tick(1);
-  }
-  player.output = 40;
-  tick(1);
-  expect(player.buffers).toEqual([]);
-  tick(1);
-  expect(player.buffers).toEqual([40]);
 });
 
 test("a codec change keeps the Media Session that Couch set when a player's destroy clears it", async () => {
@@ -482,6 +533,10 @@ test("a listener steps as late as the loss its player counted, never for a secon
   stored.set("couch.live-steps:http://localhost", JSON.stringify({ steps: 2, spare: 0 }));
   (await join())(measuring);
   expect(live().buffers).toEqual([27]);
+  // What the player corrects its output by, it declares at once.
+  live().output = 30;
+  live().onCorrected();
+  expect(live().buffers).toEqual([27, 30]);
 });
 
 test("a Live listener is behind while it loses chunks in most of the last 5 seconds", async () => {

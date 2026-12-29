@@ -12,15 +12,16 @@ export const liveReadings = 5;
 export const liveStep = (needMs: number) => Math.ceil(needMs / liveStepMs) * liveStepMs;
 
 // Once-a-second readings plus an allowance. The first reading sets the need, so a listener reaches
-// its step within a second; later only the median of the last five (or `window`) raises it.
+// its step within a second; later only the median of the last five (or `window`) raises it, by more than `riseMs`.
 export function risenNeed(
   currentMs: number | undefined,
   readingsMs: number[],
   allowanceMs = 0,
   window = liveReadings,
+  riseMs = liveStepMs,
 ) {
   const recent = readingsMs.slice(-window).sort((a, b) => a - b);
   if (!recent.length || (currentMs !== undefined && recent.length < window)) return currentMs;
   const need = Math.ceil(recent[recent.length >> 1]! + allowanceMs);
-  return currentMs === undefined || need > currentMs + liveStepMs ? need : currentMs;
+  return currentMs === undefined || need > currentMs + riseMs ? need : currentMs;
 }

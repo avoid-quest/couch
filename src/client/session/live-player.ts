@@ -6,13 +6,13 @@ import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 import { sendspinPower } from "../../shared/volume";
 
-// Couch's player for Live listeners. Its feed (live-feed.ts), in its own Worker, keeps the SDK's
-// connection, clock sync and decoding, and hands each decoded chunk straight to an AudioWorklet
-// (@avoid.quest/media/sync) with the context frame it's due at; it needs to reach it only before that frame
-// is rendered. The SDK's own player (scheduler.js) handles received chunks in batches 15 ms apart and
-// starts each as its own buffer, so a chunk had to arrive an output latency plus that batch before
-// its time. This page keeps the AudioContext, its output readings, volume and what the listener
-// declares, none of which waits on a chunk.
+// Couch's player for all synced sound, Live and a group's, except where the SDK's plays (sendspin.ts
+// sdkPlays). Its feed (live-feed.ts), in its own Worker, keeps the SDK's connection, clock sync and
+// decoding, and hands each decoded chunk straight to an AudioWorklet (@avoid.quest/media/sync); it needs to
+// reach it only before its frame is rendered. The worklet plays them as one sound. The SDK's own player
+// (scheduler.js) starts each chunk as its own buffer, in batches 15 ms apart, and follows its clock by
+// adding or dropping a sample in a chunk: a click each time. This page keeps the AudioContext, its output
+// readings, volume and what a Live listener declares, none of which waits on a chunk.
 
 // The SDK's storage keys (its identity, volume, Sync delay, pairing and output latency stores). The feed
 // reads them once; what it saves comes back here.
@@ -29,56 +29,64 @@ const sdkKeys = [
 
 // Chromium's getOutputTimestamp() gives the frame being heard and when; Firefox and Safari give the
 // frame being rendered (the SDK's reportsContextTimeAtRenderPosition, which it doesn't export).
-// There the output latency the context reports stands in. Android and iOS play Live with the SDK's
-// player (sendspin.ts).
+// There the output latency the context reports stands in.
 const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const heardStamps = !(
   /Firefox/i.test(userAgent) ||
   (/Safari/i.test(userAgent) && !/Chrome|Chromium|Edg|OPR/i.test(userAgent))
 );
-// Readings 20 ms apart land at different points of a render callback (2.7 to 21 ms at 48 kHz), so the
-// highest lead of a second's readings is within a millisecond of the most the render clock runs
-// ahead. The player reads from the last second of them, so the median clock offset follows a change
-// of output within a second.
-const readingMs = 20;
+// Readings 17 ms apart land at different points of a render callback, whatever its length (2.7 to 21 ms at 48 kHz),
+// so over a second their median places the render clock and the highest is the most it runs ahead, each within a
+// millisecond or two. 20 ms apart they'd all land at the same point of a callback of 10 or 20 ms, and that point
+// drifts through it.
+const readingMs = 17;
 const windowMs = 1000;
-// An output fills its buffers after it starts: on Linux's PulseAudio the lead read 40 to 66 ms in its
-// first second, then 47 to 56. The need is read from the seconds after it.
-const settleMs = 1000;
+// An output's latency stays the same number: on a tape, six fresh outputs each kept their place to 0.2 ms, while
+// Chrome's report of it wandered by up to 25 ms in its first ten seconds and by a few ms after. So it's read over
+// half a second to start with, and then only corrected, to the median of thirty seconds that leave out the first
+// ten, once that is 3 ms away: 1 ms from where the reports settled on average, in twelve runs of a minute.
+const startMs = 500;
+const settlingSeconds = 10;
+const reportSeconds = 30;
+const correctedSec = 0.003;
+// Until that half second is read it plays by what it has, from 60 ms of readings on: on twelve fresh outputs those
+// were 5.5 ms off that half second at most, one reading 20.
+const firstMs = 60;
+// Five seconds that report more than 50 ms off are another output (Bluetooth): reports of one that stays wander by
+// half of that at most, and under heavy load by more for a few seconds.
+const anotherSec = 0.05;
+const anotherSeconds = 5;
+// Longer than a callback and the worklet's fade of 5 ms.
+const closeMs = 100;
 // The SDK's volume curve and ramp (scheduler.js perceptualGain, VOLUME_RAMP_TIME_CONSTANT_SEC): Core
 // sends it the number that plays at Couch's gain.
 const gainOf = (volume: number, muted: boolean) => (muted ? 0 : (volume / 100) ** sendspinPower);
 const volumeRampSec = 0.015;
 
-// Where the context's clock stands against performance.now() (context seconds minus performance
-// seconds at the same heard instant), and how far the render clock runs ahead of what's heard.
-type Reading = { offset: number; lead: number; measured: boolean };
-function heard(context: AudioContext, now: number): Reading | undefined {
+// How far the render clock runs ahead of what's heard (s), and whether that includes the output's own
+// latency, not only the context's base latency.
+type Latency = { latency: number; measured: boolean };
+function heard(context: AudioContext, now: number): Latency | undefined {
   // Hidden while relaxed sound plays on Android (sendspin.ts); zero until the output runs.
   const stamp = context.getOutputTimestamp?.();
   if (!stamp?.contextTime || !stamp.performanceTime) return undefined;
-  const offset = stamp.contextTime - stamp.performanceTime / 1000;
-  return {
-    offset,
-    lead: context.currentTime - (offset + now / 1000),
-    measured: true,
-  };
+  const heardNow = stamp.contextTime + (now - stamp.performanceTime) / 1000,
+    latency = context.currentTime - heardNow;
+  // Chrome gives a stamp from before the output ran for its first 50 ms or so: seconds ahead of what's rendered.
+  return latency < 0 ? undefined : { latency, measured: true };
 }
 // Just after resume() a context may report only its base latency; Safari before 18.4 never reports
 // an output latency.
-function reported(context: AudioContext, now: number): Reading {
-  const output = context.outputLatency || 0,
-    lead = context.baseLatency + output;
-  return {
-    offset: context.currentTime - lead - now / 1000,
-    lead,
-    measured: output > 0,
-  };
+function reported(context: AudioContext): Latency {
+  const output = context.outputLatency || 0;
+  return { latency: context.baseLatency + output, measured: output > 0 };
 }
 
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
+  // Told when it corrected the latency it keeps: what it needs may have grown.
+  onCorrected: (() => void) | undefined;
   private worker: Worker;
   private storage: SendspinCoreConfig["storage"];
   private onStateChange: SendspinCoreConfig["onStateChange"];
@@ -94,10 +102,15 @@ export class LivePlayer {
   private gain: GainNode | undefined;
   private node: AudioWorkletNode | undefined;
   private ready: Promise<void> | undefined;
-  // The last second's readings, their median clock offset, and when the output first gave one.
-  private readings: (Reading & { at: number })[] = [];
+  // The last second's readings, two at least: when (ms), the render clock less performance.now() (s), and the output's latency (s).
+  private readings: { at: number; clock: number; latency: number }[] = [];
+  // The latency of each second since the output started (s), and the second the last is from.
+  private reports: number[] = [];
+  private reported = 0;
+  // The latency it keeps, the clock's offset at what's heard, and the most the clock runs ahead of that (s).
+  private latency: number | undefined;
   private offset: number | undefined;
-  private startedAt: number | undefined;
+  private ahead: number | undefined;
   private measured = false;
   private reader: ReturnType<typeof setInterval> | undefined;
   private interrupted = false;
@@ -109,7 +122,7 @@ export class LivePlayer {
   // a player created with no need measures.
   private measure: boolean;
 
-  constructor(config: SendspinCoreConfig) {
+  constructor(config: SendspinCoreConfig, isLive: boolean) {
     const { storage, onStateChange, ...rest } = config;
     this.storage = storage;
     this.onStateChange = onStateChange;
@@ -124,11 +137,11 @@ export class LivePlayer {
     // times a second), an uncaught error doesn't stop it, so it plays on.
     this.worker.onerror = (event) => {
       if (this.feed) return console.error("Couch live feed:", event.message);
-      const error = new Error("The Live player stopped.");
+      const error = new Error("Couch's player stopped.");
       for (const { reject } of this.connecting.splice(0)) reject(error);
       this.onStopped?.(error);
     };
-    this.send({ type: "start", config: rest, stored });
+    this.send({ type: "start", config: rest, stored, isLive });
   }
 
   connect() {
@@ -139,6 +152,9 @@ export class LivePlayer {
   }
   setMinBufferMs(ms: number) {
     this.send({ type: "minBuffer", ms });
+  }
+  setNeedMs(ms: number) {
+    this.send({ type: "need", ms });
   }
   get isConnected() {
     return this.feed?.connected ?? false;
@@ -171,22 +187,18 @@ export class LivePlayer {
     clearInterval(this.reader);
     // The feed says goodbye to Core and closes its Worker.
     this.send({ type: "destroy" });
-    this.node?.disconnect();
-    void this.context?.close().catch(() => {});
+    // What plays still fades out, which a closed context would cut: it's heard this much later.
+    const context = this.context,
+      fadedMs = closeMs + (this.ahead ?? 0) * 1000;
+    setTimeout(() => void context?.close().catch(() => {}), fadedMs);
     this.release?.();
     this.context = this.gain = this.node = undefined;
   }
 
   // The most the render clock ran ahead of what's heard over the last second (ms): how long before
-  // its time a sample must reach the worklet. Undefined until the output has settled.
+  // its time a sample must reach the worklet. Undefined until the output's latency is read.
   outputMs() {
-    const settled =
-      this.startedAt !== undefined && performance.now() - this.startedAt >= settleMs + windowMs;
-    return settled ? Math.max(...this.readings.map(({ lead }) => lead)) * 1000 : undefined;
-  }
-  // The reading includes the output's own latency, not only the context's base latency.
-  get measuresOutput() {
-    return this.measured;
+    return this.ahead === undefined ? undefined : this.ahead * 1000;
   }
 
   // Whether it still measures, or waits to be placed: it plays nothing.
@@ -253,13 +265,14 @@ export class LivePlayer {
     this.sendAheads.push(...status.sendAheads);
     addStats(this.second, status.stats);
     if (volumeChanged) this.updateVolume();
+    // A silent page in a hidden tab gets its own timers once a second, but its Worker's messages ten times.
+    if (performance.now() - (this.readings.at(-1)?.at ?? 0) > 2 * readingMs) this.read();
+    // The answer keeps the feed's idea of this page's clock right (pageClock), also in a page that only shows a picture.
+    this.sendClock();
   }
 
   private open() {
     if (this.context) return this.context;
-    // Browsers offer AudioWorklet only to secure pages: Couch's HTTPS address, or this computer's own.
-    if (typeof AudioWorkletNode === "undefined")
-      throw new Error("Live sound needs Couch's https:// address on this device.");
     const context = new AudioContext({
       sampleRate: this.feed?.sampleRate ?? 48_000,
     });
@@ -321,11 +334,17 @@ export class LivePlayer {
     this.send({ type: "clock", clock });
   }
 
-  // The context stopped or ran again: its clock no longer stands where the readings put it.
+  // The context stopped or ran again, maybe on another output: nothing it read counts any more.
   private interrupt() {
     this.interrupted = true;
     this.readings = [];
-    this.offset = this.startedAt = undefined;
+    this.begin();
+  }
+
+  // An output begins: what plays next is placed by its own latency, not glided there from the last one's.
+  private begin() {
+    this.reports = [];
+    this.latency = this.offset = this.ahead = undefined;
     this.sendClock();
     this.send({ type: "reset" });
   }
@@ -333,16 +352,53 @@ export class LivePlayer {
   private read(now = performance.now()) {
     const context = this.context;
     if (context?.state !== "running") return;
-    const reading = heardStamps ? heard(context, now) : reported(context, now);
+    const reading = heardStamps ? heard(context, now) : reported(context);
     if (!reading) return;
+    // What it read before the context reported its output's latency doesn't count.
+    if (reading.measured && !this.measured) {
+      this.readings = [];
+      this.reports = [];
+    }
     this.measured = reading.measured;
-    this.startedAt ??= now;
-    while (this.readings.length && now - this.readings[0]!.at >= windowMs) this.readings.shift();
-    this.readings.push({ ...reading, at: now });
-    const offset = median(this.readings.map(({ offset }) => offset));
+    while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
+      this.readings.shift();
+    const clock = context.currentTime - now / 1000;
+    this.readings.push({ at: now, clock, latency: reading.latency });
+    const before = this.ahead === undefined ? undefined : this.latency,
+      readMs = now - this.readings[0]!.at,
+      full = readMs >= startMs;
+    if (full && (!this.reports.length || this.reported !== Math.floor(now / windowMs)))
+      this.report(now);
+    else if (this.ahead === undefined && readMs >= firstMs) this.latency = this.told();
+    if (this.latency === undefined) return;
+    const clocks = this.readings.map(({ clock }) => clock);
+    const offset = median(clocks)! - this.latency;
+    if (full) this.ahead = Math.max(...clocks) - offset;
     if (offset !== this.offset) {
       this.offset = offset;
       this.sendClock();
     }
+    if (full && this.latency !== before) this.onCorrected?.();
+  }
+
+  private told() {
+    return median(this.readings.map(({ latency }) => latency))!;
+  }
+
+  // Once a second, the first as soon as half a second is read.
+  private report(now: number) {
+    this.reported = Math.floor(now / windowMs);
+    const told = this.told(),
+      reports = (this.reports = [...this.reports, told].slice(-settlingSeconds - reportSeconds)),
+      latest = reports.slice(-anotherSeconds);
+    if (
+      latest.length === anotherSeconds &&
+      latest.every((report) => Math.abs(report - this.latency!) > anotherSec)
+    )
+      return this.begin();
+    if (this.reports.length === 1) this.latency = told;
+    if (this.reports.length < settlingSeconds + reportSeconds) return;
+    const settled = median(this.reports.slice(settlingSeconds))!;
+    if (Math.abs(settled - this.latency!) > correctedSec) this.latency = settled;
   }
 }

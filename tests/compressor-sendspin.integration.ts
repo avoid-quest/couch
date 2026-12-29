@@ -187,6 +187,15 @@ test(
       Math.abs(rms(0) - 0.8 / Math.sqrt(2)) < 0.003,
       "Disabling did not restore unprocessed samples",
     );
+    // Core cuts the tone near the top of a wave, a quarter of which is 12 samples: that must not begin with a step.
+    const cuts = pcm.clears;
+    group.send({ type: "seek", playbackId: "tone", position: 5.0003 });
+    await until(() => pcm.clears > cuts && pcm.frames.length > 0);
+    const begins = Array.from({ length: 12 }, (_, i) => pcm.frames[0]!.bytes.readInt16LE(i * 4));
+    assert.ok(
+      Math.max(...begins.map(Math.abs)) < 0.1 * 0.8 * 32768,
+      `The sound clicks where it was cut: ${begins.join(" ")}`,
+    );
     const liveClears = pcm.clears;
     group.send({
       type: "load",

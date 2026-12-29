@@ -30,6 +30,9 @@ test("after the first reading, only the median of five raises the declaration", 
 test("a declaration rises only when the smoothed need clearly outgrows it", () => {
   expect(declareLiveBuffer(75, steady(80))).toBe(75);
   expect(declareLiveBuffer(75, steady(81))).toBe(81);
+  // Couch's player reads its own steadily, and corrects it by 3 ms or more.
+  expect(declareLiveBuffer(75, [77], 0, true)).toBe(75);
+  expect(declareLiveBuffer(75, [78], 0, true)).toBe(78);
   expect(declareLiveBuffer(75, [42, 900, 42, 900, 42])).toBe(75);
   expect(declareLiveBuffer(250, steady(27))).toBe(250);
 });

@@ -1,8 +1,8 @@
 import type * as Sendspin from "@sendspin/sendspin-js";
 import { arrivalLateMs, type LossSecond } from "./live-buffer";
 
-// Which Live chunks an Android or iOS listener lost to its own lateness, chunk by chunk: there Live plays
-// with the SDK's player (sendspin.ts); elsewhere Couch's worklet counts them (@avoid.quest/media/sync).
+// Which Live chunks a listener lost to its own lateness, chunk by chunk, where the SDK's player plays Live
+// (sendspin.ts sdkPlays); elsewhere Couch's worklet counts them (@avoid.quest/media/sync).
 // The SDK's player (scheduler.js) makes each decoded chunk a buffer (handleDecodedChunk →
 // createBuffer) and starts it at its next batch, or drops it silently because its start has
 // already passed. A chunk is lost
