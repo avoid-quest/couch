@@ -2386,7 +2386,7 @@ export async function createHub(options: HubOptions) {
                       : carrying && place
                         ? { startPosition: place.position, since: place.at }
                         : { startPosition: current.position }),
-                    paused: current.status === "paused",
+                    paused: playback.session.isPaused,
                     preferences: {
                       ...loaded.preferences!,
                       ...(current.speed ? { speed: current.speed } : {}),
@@ -2677,6 +2677,12 @@ export async function createHub(options: HubOptions) {
         ? { ...prepared, metadata: { ...prepared.metadata, endless: true } }
         : prepared;
     };
+    // Whose engine decides which formats it's resolved for: the window that plays it, or a group's first picture or room.
+    const decidingTab = () =>
+      playback.renderer ??
+      newest(
+        (playback.outputs.find((output) => output.picture) ?? playback.outputs[0])?.deviceId ?? "",
+      );
     const prepareResolution = async (
       resolved: NonNullable<Playback["resolved"]>,
       tab: Socket<SocketData> | null | undefined,
@@ -2701,12 +2707,7 @@ export async function createHub(options: HubOptions) {
             playback.outputs.length
           ) {
             const output = { ...sourceOutput(playback) };
-            pending.tab =
-              playback.renderer ??
-              newest(
-                playback.outputs.find((output) => output.picture)?.deviceId ??
-                  playback.outputs[0]!.deviceId,
-              );
+            pending.tab = decidingTab();
             pending.generation = playback.generation;
             if (
               media.mpv ||
@@ -2762,7 +2763,7 @@ export async function createHub(options: HubOptions) {
           : {}),
         resolveSource: async (entry, playbackId, signal) => {
           // Solo resolves for the Device it moves to: its engine and origin choose formats and Pass-through.
-          const tab = playback.next ?? playback.renderer;
+          const tab = playback.next ?? decidingTab();
           const output = { ...sourceOutput(playback) };
           return prepareResolution(
             {
@@ -2776,7 +2777,7 @@ export async function createHub(options: HubOptions) {
           );
         },
         prepareRecoveredSource: async (media, playbackId, signal) => {
-          const tab = playback.next ?? playback.renderer;
+          const tab = playback.next ?? decidingTab();
           return prepareResolution(
             {
               playbackId,

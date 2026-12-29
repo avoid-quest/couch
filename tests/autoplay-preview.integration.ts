@@ -357,3 +357,58 @@ test("a queued item played after a list's last loaded item keeps the list's late
     store.close();
   }
 });
+
+test("Pause and Play pressed while the next item is resolved hold for it", async () => {
+  const store = openStore(":memory:");
+  const loads: string[] = [],
+    resolving = new Map<string, () => void>();
+  const session = createSession(
+    { ...store, ...store.playback("between") },
+    (command) => {
+      if (command.type === "load")
+        loads.push(`${command.source}${command.paused ? " paused" : ""}`);
+    },
+    () => {},
+    {
+      resolveSource: ({ id }) =>
+        new Promise((resolve) => resolving.set(id, () => resolve({ source: id }))),
+    },
+  );
+  const press = (paused: boolean) =>
+    session.command({ type: "pause", playbackId: session.state.player.playbackId!, paused });
+  // The item resolves and plays to its end, so that the next one is being resolved.
+  const playOut = async () => {
+    resolving.get(session.state.currentEntryId!)!();
+    await flush();
+    const player = { ...session.state.player, duration: 100 };
+    session.observe({ ...player, status: "playing", position: 99 });
+    session.observe({ ...player, status: "ended", position: 100 });
+  };
+  try {
+    session.command({ type: "enqueue", entry: entry("one"), playNow: true });
+    for (const id of ["two", "three", "four", "five", "six"])
+      session.command({ type: "enqueue", entry: entry(id) });
+    await playOut();
+    press(true);
+    await playOut();
+    press(true);
+    press(false);
+    await playOut();
+    // Next asks for the item after it, twice for the one after that. Neither is paused.
+    press(true);
+    for (let i = 0; i < 2; i++)
+      session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    resolving.get("four")!();
+    resolving.get("five")!();
+    await playOut();
+    assert.deepEqual(loads, ["one", "two paused", "three", "six"]);
+    session.command({ type: "enqueue", entry: entry("seven"), playNow: true });
+    session.command({ type: "stop" });
+    resolving.get("seven")!();
+    await flush();
+    assert.equal(loads.length, 4, "nothing plays after Stop");
+  } finally {
+    session.close();
+    store.close();
+  }
+});

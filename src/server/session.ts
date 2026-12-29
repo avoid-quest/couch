@@ -891,7 +891,8 @@ export function createSession(
           playbackId,
           ...media,
           ...(resume?.seekable ? { startPosition: resume.position } : {}),
-          ...(resume?.status === "paused" ? { paused: true } : {}),
+          // Pause may have been pressed while it was resolved.
+          ...((pendingPause ?? resume?.status === "paused") ? { paused: true } : {}),
           ...(isRadio(currentEntry) ? { radio: true } : {}),
           preferences: { ...preferences, ...state.preferences!.device },
         });
@@ -1455,6 +1456,10 @@ export function createSession(
         rate?.playbackId === playbackId ||
         pendingSeek?.playbackId === playbackId
       );
+    },
+    // Its page hasn't confirmed the last Pause or Play yet, or there is none that could.
+    get isPaused() {
+      return pendingPause ?? state.player.status === "paused";
     },
     get pauses() {
       return pauses;
