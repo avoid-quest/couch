@@ -1,5 +1,5 @@
-// How much later than its capture a Live listener plays follows from how late sound came in the last minute, both
-// from Core to it (live-buffer.ts) and from the capture to Core (live-lead.ts). One rule for both, up as well as down.
+// What follows from how late sound came in the last minute, from a capture to Core (live-lead.ts) and from Core to a
+// room in a group (room-arrivals.ts). One rule for both, up as well as down.
 export const windowSeconds = 60;
 // It rises at once and falls only once it's more than this lower, so it doesn't move for nothing.
 export const steadyMs = 5;
@@ -29,9 +29,9 @@ export const recurringMs = (latestMs: number[], apart = 2) => {
 // listener only after it, for a minute and for nothing.
 export const apartSeconds = 5;
 // How late sound comes: what recurs, and at least what's usual.
-export function lateMs(latestMs: number[], apart?: number) {
+export function lateMs(latestMs: number[]) {
   const usualMs = median(latestMs)!;
-  return Math.max(usualMs, Math.min(recurringMs(latestMs, apart), usualMs + mostMs));
+  return Math.max(usualMs, Math.min(recurringMs(latestMs), usualMs + mostMs));
 }
 // Every listener has this much for what comes late, on its way to Core or from there. On a cable single chunks do too:
 // with less they're heard, and more saves hardly any.

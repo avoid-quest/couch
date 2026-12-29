@@ -3,7 +3,7 @@ import {
   type DecodedAudioChunk,
   type SendspinCoreConfig,
 } from "@sendspin/sendspin-js";
-import { arrivalLateMs } from "./live-buffer";
+import { arrivalLateMs } from "./room-arrivals";
 import { liveRingWriter, type LiveRing } from "./live-ring";
 import {
   addStats,
@@ -49,17 +49,15 @@ export type FeedConfig = Omit<SendspinCoreConfig, "storage" | "onStateChange">;
 export type FeedMessage =
   | { type: "start"; config: FeedConfig; stored: [string, string][]; isLive: boolean }
   | { type: "connect" }
-  | { type: "minBuffer"; ms: number }
-  // The same, and how far ahead of a sound that starts.
+  // How far ahead of its time a group's sound has to leave, also as it starts.
   | { type: "need"; ms: number }
-  // The worklet's end of the port this feeds it through, and the ring its chunks take instead where the
-  // page may share memory.
+  // The player's end of the port this feeds it through (the worklet's, or the page's own: live-sources.ts), and the
+  // ring its chunks take instead where the page may share memory.
   | { type: "port"; port: MessagePort; ring?: LiveRing }
   // Where the context's clock stands; none while it isn't running.
   | { type: "clock"; clock?: LiveClock }
   // The context stopped or ran again: what the worklet holds no longer fits its clock.
   | { type: "reset" }
-  | { type: "declared" }
   | { type: "destroy" };
 // Each with the page's performance.now() as it sent it (pageClock).
 export type ToFeed = FeedMessage & { pageMs: number };
@@ -77,8 +75,7 @@ export type FeedStatus = {
   sampleRate: number | undefined;
   volume: number;
   muted: boolean;
-  measuring: boolean;
-  // Since the last status: how late each chunk arrived (ms), and what the worklet reported for the
+  // Since the last status: how late each chunk of a group arrived (ms), and what the player reported for the
   // stream it plays now.
   arrivals: number[];
   stats: LiveStats;
@@ -89,7 +86,7 @@ export type FromFeed =
   | { type: "store"; key: string; value: string }
   | { type: "connected"; error?: string };
 
-// Ten a second, as often as the worklet reports and the page samples while it measures: a second's loss is
+// Ten a second, as often as the worklet reports: a second's loss is
 // never counted far from it, and what the page reads of the connection is never more than this old.
 const statusMs = 100;
 // Core sends a group's sound up to 30 s ahead of its time and never again. It waits here, and the worklet gets it
@@ -99,6 +96,8 @@ const handOverMs = 4000;
 // An output whose clock moves this far at once is another output: where the SDK's player starts again too
 // (recorrection-monitor.js RECORRECTION_TRIGGER_MS). The worklet would take 10 s to slide there.
 const movedSec = 0.03;
+// Within this a Live chunk's stamp follows on from the one before: capture times jitter by a millisecond.
+const joinUs = 2000;
 const chunkMs = ({ samples, sampleRate }: DecodedAudioChunk) =>
   ((samples[0]?.length ?? 0) / sampleRate) * 1000;
 
@@ -116,10 +115,8 @@ export class LiveFeed {
   private given = 0;
   // The first chunk's stamp (µs), which the worklet's frames count from.
   private firstUs: number | undefined;
-  // Before a Live listener's first sound (live-buffer.ts followArrivals): "measuring" while it measures how late
-  // chunks reach it and plays none, "placing" once it declared its need, until Core clears its stream
-  // to place it there (or starts it again). A player created with a need plays at once.
-  private measure: "measuring" | "placing" | undefined;
+  // Live: the frame and the stamp that follow the last chunk.
+  private follows: { frame: number; stampUs: number } | undefined;
   private arrivals: number[] = [];
   private stats = noStats();
   private timer: ReturnType<typeof setInterval>;
@@ -128,7 +125,7 @@ export class LiveFeed {
     config: FeedConfig,
     stored: [string, string][],
     pageMs: number,
-    // Core stamps each Live chunk for its listener as it's captured. Any other sound comes far ahead.
+    // Live sound plays as soon as it can (live-hider.ts). Any other sound comes far ahead of its time.
     private isLive: boolean,
     private post: (message: FromFeed) => void,
   ) {
@@ -151,7 +148,6 @@ export class LiveFeed {
         post({ type: "state", state });
       },
     });
-    this.measure = isLive && !config.minBufferMs ? "measuring" : undefined;
     this.core.onAudioData = (chunk) => this.play(chunk);
     this.core.onStreamStart = (_format, update) => {
       if (!update) this.restart();
@@ -159,9 +155,9 @@ export class LiveFeed {
     this.core.onStreamClear = () => this.restart();
     this.core.onStreamEnd = () => this.restart();
     this.core.onVolumeUpdate = () => this.report();
-    // Core stamps Live for its listener's Sync delay.
     this.core.onSyncDelayChange = () => {
-      if (!this.isLive) this.reset();
+      if (this.isLive) return;
+      this.reset();
       this.handOver();
     };
     this.timer = setInterval(() => {
@@ -179,8 +175,6 @@ export class LiveFeed {
           () => this.post({ type: "connected" }),
           (reason: unknown) => this.post({ type: "connected", error: String(reason) }),
         );
-      case "minBuffer":
-        return this.core.setMinBufferMs(message.ms);
       case "need":
         this.core.setRequiredLeadTimeMs(message.ms);
         return this.core.setMinBufferMs(message.ms);
@@ -194,16 +188,12 @@ export class LiveFeed {
         return this.send({ type: "reset", epoch: this.epoch });
       case "clock": {
         const moved = (message.clock?.offset ?? 0) - (this.clock?.offset ?? 0);
-        if (!this.isLive && this.clock && message.clock && Math.abs(moved) >= movedSec)
-          this.reset();
+        if (this.clock && message.clock && Math.abs(moved) >= movedSec) this.reset();
         this.clock = message.clock;
         return this.handOver();
       }
       case "reset":
         return this.reset();
-      case "declared":
-        if (this.measure === "measuring") this.measure = "placing";
-        return;
       case "destroy":
         clearInterval(this.timer);
         this.core.disconnect("user_request");
@@ -220,9 +210,8 @@ export class LiveFeed {
     return true;
   }
 
-  // Core cleared or started its stream: chunks from then on are stamped where it's placed.
+  // Core cleared or started its stream.
   private restart() {
-    if (this.measure === "placing") this.measure = undefined;
     this.core.received.clear();
     this.kept = [];
     this.reset();
@@ -232,6 +221,7 @@ export class LiveFeed {
   // kept once more.
   private reset() {
     this.given = 0;
+    this.follows = undefined;
     // Wraps as the ring's 32-bit integers do.
     this.epoch = (this.epoch + 1) | 0;
     this.send({ type: "reset", epoch: this.epoch });
@@ -250,7 +240,6 @@ export class LiveFeed {
         sampleRate: core.currentFormat?.sample_rate,
         volume: core.volume,
         muted: core.muted,
-        measuring: this.measure !== undefined,
         arrivals: this.arrivals,
         stats: this.stats,
       },
@@ -260,6 +249,7 @@ export class LiveFeed {
   }
 
   private play(chunk: DecodedAudioChunk) {
+    if (this.isLive) return this.pass(chunk);
     const core = this.core;
     const sendAheadMs = core.received.get(chunk.serverTimeUs);
     core.received.delete(chunk.serverTimeUs);
@@ -267,10 +257,20 @@ export class LiveFeed {
       this.arrivals.push(
         arrivalLateMs(sendAheadMs, chunk.serverTimeUs, core.getCurrentServerTimeUs()),
       );
-    if (this.measure) return;
     this.firstUs ??= chunk.serverTimeUs;
     this.kept.push(chunk);
     this.handOver();
+  }
+
+  // A Live chunk plays as soon as it can, wherever its stamp stands. That only tells whether Core left something out.
+  private pass({ serverTimeUs: stampUs, samples: channels, sampleRate }: DecodedAudioChunk) {
+    this.core.received.clear();
+    const length = channels[0]?.length ?? 0,
+      apartUs = this.follows ? stampUs - this.follows.stampUs : 0,
+      left = apartUs > joinUs ? Math.round((apartUs * sampleRate) / 1e6) : 0,
+      frame = (this.follows?.frame ?? 0) + left;
+    this.send({ type: "chunk", chunk: { frame, stampUs, channels }, offset: 0 });
+    this.follows = { frame: frame + length, stampUs: stampUs + (length / sampleRate) * 1e6 };
   }
 
   // Where the track is. A place before 0 is one that has yet to begin, which the SDK's own reading takes for 0.

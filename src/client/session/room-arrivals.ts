@@ -1,9 +1,24 @@
 import type * as Sendspin from "@sendspin/sendspin-js";
-import { arrivalLateMs } from "./live-buffer";
+import { recurringMs } from "../../shared/live-need";
+
+// Core and Sendspin bound what a listener declares to 5 s.
+export const limitMs = 5000;
+
+// How late a chunk arrived: Core's send_ahead (its stamp less Core's clock as Core wrote it) less what was left of it
+// once decoded (its stamp less the synced clock): the network, the page and decoding, and any error of the synced
+// clock, which the player's own timing has too. It doesn't depend on how late Core stamped the chunk, and Core's input
+// side isn't in it.
+export const arrivalLateMs = (sendAheadMs: number, stampUs: number, nowUs: number) =>
+  sendAheadMs - (stampUs - nowUs) / 1000;
+
+// What a room in a group adds: the lateness that recurred in its last minute. Undefined before it has five seconds.
+const leastParts = 5;
+export const recurringLateMs = (latestMs: number[]) =>
+  latestMs.length < leastParts ? undefined : Math.max(0, Math.round(recurringMs(latestMs)));
 
 // What a room that plays with the SDK's player declares (sendspin.ts declareRoomNeed): how late its packets reach the
 // player, decoded, and how far ahead of its time the player needs one. Couch's own player measures its own
-// (live-feed.ts), and live-loss.ts a Live listener's.
+// (live-feed.ts).
 type Player = Sendspin.SendspinPlayer;
 // The player, while it plays a group's sound.
 let player: () => Player | null = () => null;

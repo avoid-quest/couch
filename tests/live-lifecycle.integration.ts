@@ -251,28 +251,26 @@ test(
 );
 
 test(
-  "a listener measures before it plays, then plays at its own need, and the Playback waits for audio until one plays",
+  "Couch's own listener gets each chunk at once to find its place itself, and another plays at the need it declares",
   { timeout: 60_000 },
   async (t) => {
     const f = await fixture(t),
       other = await f.connect(2),
-      // Couch's own listener declares nothing until it has measured its output and how late its
-      // chunks arrive.
-      measuring = await f.listener(2, AudioCodec.PCM, 0);
+      // Couch's own declares a buffer of 0.
+      own = await f.listener(2, AudioCodec.PCM, 0);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
       (await other.command({ type: "playLive", sourceId: "concert", deviceId: other.id })).ok,
       true,
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
-    // It gets every chunk to measure, stamped a second past its capture, and plays none: the
-    // Playback still waits for audio.
-    await until(() => measuring.frames.length > 200);
-    assert.deepEqual(moves(measuring.frames), []);
-    assert.equal(delays(measuring.frames, input.origin)[0], 1_000_000);
-    assert.ok(
-      other.state.player.status !== "playing" || other.state.player.buffering,
-      "nobody plays yet",
+    await until(() => own.frames.length > 200);
+    // It plays from its first chunk on: its output no longer joins.
+    await until(
+      () =>
+        other.state.playbacks
+          ?.flatMap((playback) => playback.outputs)
+          .find((output) => output.deviceId === other.id)?.state === "playing",
     );
     const listener = await f.listener(1, AudioCodec.PCM, 65);
     assert.equal(
@@ -287,22 +285,10 @@ test(
     await until(
       () => f.receiver.state.player.status === "playing" && !f.receiver.state.player.buffering,
     );
-    // It declares its need: Core clears what it measured, and places it where the same need plays.
-    const clears = measuring.clears;
-    await measuring.client.sendPlayerState({ min_buffer_ms: 65 });
-    await until(() => measuring.frames.filter((frame) => frame.clears > clears).length > 20);
-    assert.equal(measuring.clears, clears + 1);
-    const placed = measuring.frames.filter((frame) => frame.clears > clears);
-    assert.deepEqual(moves(placed), []);
-    const placedAt = delays(placed, input.origin)[0]!;
-    assert.ok(Math.abs(placedAt - step) < movedUs, `with the other one, not ${placedAt} µs`);
-    // Its first sound is announced: its output no longer joins.
-    await until(
-      () =>
-        other.state.playbacks
-          ?.flatMap((playback) => playback.outputs)
-          .find((output) => output.deviceId === other.id)?.state === "playing",
-    );
+    // All stamped alike, whatever Core measured of its input side and whoever joined.
+    assert.equal(delays(own.frames, input.origin)[0], 200_000);
+    assert.deepEqual(moves(own.frames), []);
+    assert.equal(own.clears, 0);
   },
 );
 

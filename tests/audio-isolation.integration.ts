@@ -294,11 +294,11 @@ test(
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
     // The samples count themselves: the left channel their low 15 bits, the right the rest.
-    // timed: AirPlay's kind, whose sender stamps the sound a second before it's due. measuring: a listener that hasn't
-    // declared a need yet.
-    const listen = async (block: number, kind?: "timed" | "measuring") => {
+    // timed: AirPlay's kind, whose sender stamps the sound a second before it's due. own: a listener that declares a
+    // buffer of 0, as Couch's own does, and finds its place itself. inputMs: how long a block takes to reach Core.
+    const listen = async (block: number, kind?: "timed" | "own", inputMs = 0) => {
       const senderTimed = kind === "timed",
-        id = `buffer-${block}-${kind}`,
+        id = `buffer-${block}-${kind}-${inputMs}`,
         samples: number[] = [],
         chunks: { at: number; frames: number }[] = [],
         late = new Set<number>();
@@ -315,14 +315,14 @@ test(
         firstAt ??= serverNowUs();
         // Core leaves out sound whose time has passed: none, unless this computer stood still for two seconds.
         const last = chunks.at(-1);
-        if (last && last.at + (last.frames * 1e6) / 48000 <= serverNowUs())
+        if (last && last.at + (last.frames * 1e6) / 48000 + inputMs * 1000 <= serverNowUs())
           late.add(samples.length);
         chunks.push({ at, frames: data.length / 4 });
         for (let i = 0; i < data.length; i += 4)
           samples.push(data.readInt16LE(i) + data.readInt16LE(i + 2) * 32768);
       });
       await client.connect(url);
-      await client.sendPlayerState({ min_buffer_ms: kind === "measuring" ? 0 : 2000 });
+      await client.sendPlayerState({ min_buffer_ms: kind === "own" ? 0 : 2000 });
       audio.registerSource(id, { ...liveCapture, id, senderTimed });
       const group = audio.group(id, () => {});
       group.members([{ deviceId: id, level: 100 }]);
@@ -336,7 +336,7 @@ test(
       });
       // The input's clock is measured a little ahead of Core's, so a block can seem to arrive before its time.
       const origin = serverNowUs(),
-        aheadUs = senderTimed ? 1_000_000 : 5_000;
+        aheadUs = senderTimed ? 1_000_000 : 5_000 - inputMs * 1000;
       let sequence = 0;
       const timer = setInterval(() => {
         while (origin + ((sequence + 1) * block * 1e6) / 48000 <= serverNowUs()) {
@@ -375,14 +375,19 @@ test(
         chunks.map(({ at }) => at),
         `${block} frames: the SDK's player plays the chunks in the order Core sent them`,
       );
-      // The first second measures the input side (live-lead.ts). Only sender-timed sound has its place before, and a
-      // listener that measures plays none of it.
+      // The first second measures the input side (live-lead.ts). Only sender-timed sound has its place before, and one
+      // that finds its place itself needs none, but for an input side as long as its stamps.
       const firstMs = (firstAt! - writtenAt!) / 1000;
-      if (kind) assert.ok(firstMs < 900, `${kind}: the first sound came after ${firstMs} ms`);
+      if (inputMs > 200)
+        assert.ok(firstMs < 2500, `${id}: the first sound came after ${firstMs} ms`);
+      else if (kind) assert.ok(firstMs < 900, `${kind}: the first sound came after ${firstMs} ms`);
       else assert.ok(firstMs > 900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
     };
     await Promise.all([128, 256, 512, 1024].map((block) => listen(block)));
-    await Promise.all([listen(256, "timed"), listen(256, "measuring")]);
+    await Promise.all([
+      listen(256, "timed"),
+      ...[20, 250, 600].map((inputMs) => listen(256, "own", inputMs)),
+    ]);
   },
 );
 

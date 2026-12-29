@@ -1,0 +1,401 @@
+import { noStats, type LiveChunk } from "@avoid.quest/media/sync";
+
+// Plays Live's chunks as one sound with little in hand, and hides what comes late instead of waiting for all of it.
+// Where the next sound isn't there yet it goes back by a stretch that fits and plays on from there: the listener is
+// that much later. Once more was in hand than needed for a while it plays a little faster, and leaves a fitting stretch
+// out where it's far too much. So the delay follows the air within seconds, up and down. A longer stall fades out.
+// (WebRTC's NetEq does the same for speech: its expand.cc and accelerate.cc.)
+// On the audio thread of Couch's player (live-worklet.ts), and ahead of it where the page starts buffers itself
+// (live-sources.ts). Frames count at 48 kHz, Core's wire and the rate the context opens at.
+const ms = 48;
+// What stays in hand: beyond the latest chunk of these last two seconds, half of how far they lie apart, 5 ms at most.
+const memory = 20;
+const partFrames = 100 * ms;
+const mostSpare = 5 * ms;
+// And this much at least, as on a cable.
+const leastInHand = 7 * ms;
+// A chunk this much later than those is hidden and not waited for, unless one comes that late again within those two
+// seconds.
+const stray = 5 * ms;
+// What a stall held comes sooner and sooner, and tells nothing about the air. Once this much sound came no sooner any
+// more it has learned how late chunks are now, also before its first sound.
+const learns = 150 * ms;
+// A stretch that's played again or left out.
+const least = 5 * ms;
+const most = 20 * ms;
+const mostLeftOut = 60 * ms;
+// Too much in hand: it plays this much faster, which Sendspin allows, and slower with too little, as where the output's
+// clock runs faster than the capture's. A stretch goes from here on.
+const speed = 0.005;
+const farTooMuch = 15 * ms;
+// The two sides of what's left out have to fit this well, for half a second. Then the best there is goes.
+const fits = 0.8;
+const patience = 500 * ms;
+const pause = 50 * ms;
+// A stall is hidden this long; what's repeated longer is heard as such. It fades out in the last 10 ms, and in over 5.
+const hides = 40 * ms;
+const fadeOut = 10 * ms;
+const fadeIn = 5 * ms;
+// It never falls further behind the soonest chunk than this: from there on a stall is silence. Further only where the air
+// is like that all the time, as where a Wi-Fi brings its packets in bursts, or at the third such stall within seconds:
+// this much further than it has learned, as bursts aren't regular.
+const mostDelay = 90 * ms;
+const uneven = 50 * ms;
+// How much sound two places are compared by, before a stretch that's played again and after one that's left out.
+const heard = 8 * ms;
+const overlap = 5 * ms;
+// What's left of the step between the two sides of a stretch goes over this many frames.
+const settles = 2 * ms;
+// A step nobody hears, as a buffer's samples are rounded.
+const noStep = 1e-4;
+const channels = 2;
+const size = 1 << 17;
+const mask = size - 1;
+
+// Everything that playing changes, so that the page can plan ahead and take it back.
+const atRest = () => ({
+  // Before its first sound, and after a stall too long to hide.
+  isSilent: true,
+  // The frame of sound that's played next, and how far past it.
+  next: 0,
+  part: 0,
+  gain: 0,
+  // Where the sound ran out (-1: it hasn't), how much was repeated since, and by which stretch last.
+  dryAt: -1,
+  repeated: 0,
+  stretch: 0,
+  // Since when far too much is in hand, and when it last looked for a stretch to leave out.
+  since: -1,
+  lookedAt: -1e9,
+  // The stretch that's being left out, and how much of the change over it is to come.
+  leaves: 0,
+  change: 0,
+  // The step that's settling, per channel, and what was heard last.
+  settling: 0,
+  step0: 0,
+  step1: 0,
+  last0: 0,
+  last1: 0,
+  // How often it fell silent.
+  lost: 0,
+});
+export type Place = ReturnType<typeof atRest>;
+
+export function createLiveHider() {
+  // The last 2.7 s of sound by frame, and both channels' sum, which places are compared by.
+  const sound = Array.from({ length: channels }, () => new Float32Array(size)),
+    sum = new Float32Array(size);
+  let end = -1;
+  // How late the chunks of each tenth of a second came, at most and at least.
+  const latest = new Float64Array(memory),
+    soonest = new Float64Array(memory);
+  let tenth = 0,
+    filled = 0,
+    strayAt = -Infinity,
+    // When the last two stalls were that it didn't wait for.
+    stalledAt = -Infinity,
+    stalledBefore = -Infinity;
+  // Whether it learns, and what from: the chunks since the last one that came sooner than all before it.
+  let isLearning = true,
+    furthest = mostDelay;
+  const learned = { frames: 0, late: 0, soon: Infinity };
+  const place = atRest();
+  // The silences it has told of.
+  let told = 0;
+
+  // The latest and the soonest of all those tenths, worked out once a chunk.
+  const air = { late: -Infinity, soon: Infinity };
+  const forget = () => {
+    latest.fill(-Infinity);
+    soonest.fill(Infinity);
+    air.late = -Infinity;
+    air.soon = Infinity;
+    furthest = mostDelay;
+  };
+  forget();
+  const count = (late: number, frames: number) => {
+    filled += frames;
+    if (filled > partFrames) {
+      filled = 0;
+      tenth = (tenth + 1) % memory;
+      latest[tenth] = -Infinity;
+      soonest[tenth] = Infinity;
+    }
+    latest[tenth] = Math.max(latest[tenth]!, late);
+    soonest[tenth] = Math.min(soonest[tenth]!, late);
+    let last = -Infinity,
+      first = Infinity;
+    for (let i = 0; i < memory; i++) {
+      last = Math.max(last, latest[i]!);
+      first = Math.min(first, soonest[i]!);
+    }
+    air.late = last;
+    air.soon = first;
+    // Once it's calm again the old limit holds.
+    furthest = Math.max(mostDelay, Math.min(furthest, air.late - air.soon + uneven));
+  };
+  // The delay it needs now.
+  const need = () =>
+    Math.max(air.late + Math.min(mostSpare, (air.late - air.soon) / 2), air.soon + leastInHand);
+
+  // Takes in how late a chunk came.
+  const learn = (late: number, now: number, frames: number) => {
+    const { late: known, soon } = air;
+    // The output stood still: what came before tells nothing.
+    if (late < known - furthest) forget();
+    const isStray = late > known + stray,
+      isLong = late > soon + furthest;
+    if (!isLearning && isStray && now - (isLong ? stalledBefore : strayAt) > memory * partFrames) {
+      isLearning = true;
+      if (isLong) [stalledBefore, stalledAt] = [stalledAt, now];
+      else strayAt = now;
+    }
+    if (isLearning && isStray) {
+      if (late < learned.soon - stray) Object.assign(learned, { frames: 0, late, soon: late });
+      learned.late = Math.max(learned.late, late);
+      learned.frames += frames;
+      if (learned.frames < learns) return;
+      forget();
+      count(learned.late, 0);
+      count(learned.soon, 0);
+      furthest = learned.late - learned.soon + uneven;
+    } else if (isLong) furthest = late - soon + uneven;
+    isLearning = false;
+    learned.soon = Infinity;
+    count(late, frames);
+  };
+
+  // How alike two places are, from -1 to 1. every: looks at one frame in so many.
+  const alike = (a: number, b: number, length: number, every: number) => {
+    let ab = 0,
+      aa = 1e-9,
+      bb = 1e-9;
+    for (let i = 0; i < length; i += every) {
+      const u = sum[(a + i) & mask]!,
+        v = sum[(b + i) & mask]!;
+      ab += u * v;
+      aa += u * u;
+      bb += v * v;
+    }
+    return ab / Math.sqrt(aa * bb);
+  };
+  // The stretch between two lengths whose sides fit best: roughly, then to the frame. back: the sound before `at`
+  // against the sound a stretch before it; else the sound from `at` on against the sound a stretch after.
+  const found = { stretch: 0, fit: 0 };
+  const search = (at: number, from: number, to: number, back: boolean) => {
+    const length = back ? heard : overlap,
+      a = back ? at - length : at;
+    let fit = -2,
+      stretch = from;
+    const look = (value: number, every: number) => {
+      const b = back ? a - value : a + value;
+      const score = alike(a, b, length, every);
+      if (score <= fit) return;
+      fit = score;
+      stretch = value;
+    };
+    for (let value = from; value <= to; value += 6) look(value, 10);
+    const near = stretch;
+    fit = -2;
+    for (let value = Math.max(from, near - 5); value <= Math.min(to, near + 5); value++)
+      look(value, 3);
+    found.stretch = stretch;
+    found.fit = fit;
+  };
+
+  const read = (from: Float32Array, at: number) => {
+    const value = from[at & mask]!;
+    return place.part ? value + (from[(at + 1) & mask]! - value) * place.part : value;
+  };
+  // The sound ran out: goes back by a stretch, `room` at most.
+  const goBack = (from: number, room: number) => {
+    const at = place.next;
+    search(at, from, Math.min(room, place.stretch ? from + most : most), true);
+    const { stretch } = found;
+    place.stretch = stretch;
+    place.repeated += stretch;
+    place.next -= stretch;
+    place.step0 = place.last0 - read(sound[0]!, place.next - 1) * place.gain;
+    place.step1 = place.last1 - read(sound[1]!, place.next - 1) * place.gain;
+    place.settling = settles;
+  };
+  // Falls silent, without a click from what was played last.
+  const hush = () => {
+    place.isSilent = true;
+    place.step0 = place.last0;
+    place.step1 = place.last1;
+    place.settling = place.last0 || place.last1 ? settles : 0;
+  };
+  const settle = () => {
+    if (!place.settling) return 0;
+    const share = place.settling-- / settles;
+    return share * share * (3 - 2 * share);
+  };
+  // Goes on at the delay it needs: as before a stall, once all that it held is there.
+  const comeBack = (now: number) => {
+    const at = Math.round(now - need());
+    if (at < place.next || end - at <= overlap) return;
+    // Counted only now, as a page that plans ahead takes most of the silence it plans back. What Core left out is none.
+    if (place.dryAt >= 0) place.lost++;
+    place.next = at;
+    place.isSilent = false;
+    place.dryAt = -1;
+    place.repeated = place.stretch = place.gain = place.part = 0;
+  };
+  // How much faster or slower it plays, having left a stretch out if far too much is in hand.
+  const comeDown = (now: number, frames: number) => {
+    const over = now - place.next - need(),
+      there = end - place.next - frames,
+      spare = Math.floor(Math.min(over, there - overlap)),
+      // More than it may be behind, once the output stood still.
+      beyond = Math.ceil(now - place.next - air.soon - furthest);
+    if (over < farTooMuch) place.since = -1;
+    else if (place.since < 0) place.since = now;
+    if (isFar(now) && spare >= least) {
+      place.lookedAt = now;
+      search(place.next, Math.max(least, beyond), Math.min(mostLeftOut, spare), false);
+      if (found.fit >= fits || now - place.since > patience || beyond > 0) {
+        place.leaves = found.stretch;
+        place.next += found.stretch;
+        place.change = overlap;
+        place.since = -1;
+      }
+    }
+    return over > ms && there > 2 ? speed : over < -ms ? -speed : 0;
+  };
+  // Whether it's time to look for a stretch to leave out, which takes sound in hand.
+  const isFar = (now: number) => place.since >= 0 && now - place.lookedAt >= pause;
+
+  return {
+    // It keeps no chunk, only its sound.
+    length: 0,
+    // A chunk that follows the last one, as it's there for the sound from `now` on.
+    push({ frame, channels: from }: LiveChunk, now: number) {
+      const length = from[0]?.length ?? 0;
+      if (!length) return;
+      if (end < 0) place.next = end = frame;
+      // Core left something out: that's silence, after what's in hand. It dies away and comes in again over 2 ms.
+      const isApart = frame > end;
+      if (isApart) {
+        if (place.isSilent) place.dryAt = -1;
+        for (const channel of [...sound, sum]) {
+          const last = channel[(end - 1) & mask]!;
+          for (let i = Math.max(end, frame - size); i < frame; i++)
+            channel[i & mask] = last * Math.max(0, 1 - (i - end) / settles);
+        }
+      }
+      for (let i = 0; i < length; i++) {
+        const at = (frame + i) & mask,
+          part = isApart ? Math.min(1, i / settles) : 1,
+          left = from[0]![i]! * part,
+          right = (from[1] ?? from[0]!)[i]! * part;
+        sound[0]![at] = left;
+        sound[1]![at] = right;
+        sum[at] = left + right;
+      }
+      end = Math.max(end, frame + length);
+      learn(now - frame, now, length);
+    },
+    // The sound that plays from frame `now` on.
+    render(now: number, output: readonly Float32Array[]) {
+      const frames = output[0]!.length;
+      if (place.isSilent) comeBack(now);
+      const faster = place.isSilent || place.dryAt >= 0 ? 0 : comeDown(now, frames);
+      for (let i = 0; i < frames; i++) {
+        if (place.dryAt >= 0 && place.next > place.dryAt + 1) {
+          place.dryAt = -1;
+          place.repeated = place.stretch = 0;
+        }
+        if (!place.isSilent && place.next >= end - (place.part ? 1 : 0)) {
+          if (place.dryAt < 0) place.dryAt = place.next;
+          // The same few milliseconds over and over would buzz, so it goes further back each time.
+          const from = place.stretch ? place.stretch + 2 * ms : least,
+            room = air.soon + furthest - (now + i - place.next);
+          if (place.repeated < hides && from <= room) goBack(from, room);
+          else hush();
+        }
+        const rest = settle();
+        if (place.isSilent) {
+          output[0]![i] = place.last0 = place.step0 * rest;
+          place.last1 = place.step1 * rest;
+          if (output[1]) output[1][i] = place.last1;
+          continue;
+        }
+        let left = read(sound[0]!, place.next),
+          right = read(sound[1]!, place.next);
+        if (place.change) {
+          const old = 0.5 - 0.5 * Math.cos((Math.PI * (place.change - 0.5)) / overlap),
+            at = place.next - place.leaves;
+          left += (read(sound[0]!, at) - left) * old;
+          right += (read(sound[1]!, at) - right) * old;
+          place.change--;
+        }
+        // The last stretch it repeats fades, unless chunks come meanwhile.
+        const there = end - place.next,
+          goal = place.repeated >= hides && there < fadeOut ? there / fadeOut : 1;
+        place.gain = Math.min(goal, place.gain + 1 / fadeIn);
+        place.last0 = left * place.gain + place.step0 * rest;
+        place.last1 = right * place.gain + place.step1 * rest;
+        output[0]![i] = place.last0;
+        if (output[1]) output[1][i] = place.last1;
+        place.next++;
+        place.part += faster;
+        if (place.part >= 1) {
+          place.part -= 1;
+          place.next++;
+        } else if (place.part < 0) {
+          place.part += 1;
+          place.next--;
+        }
+      }
+    },
+    get isQuiet() {
+      return !place.settling && place.isSilent;
+    },
+    isFar,
+    // How many frames of sound follow what it plays next, before it has to hide.
+    get left() {
+      return end - place.next - 2;
+    },
+    // How much later than its capture's frame it plays what it plays from `now` on, in frames.
+    delay: (now: number) => now - place.next - place.part,
+    // Goes on from what was heard last. Whether that's another sound than it played last: the step between them settles
+    // too, with what was settling.
+    meet(heard0: number, heard1: number) {
+      const step0 = heard0 - place.last0,
+        step1 = heard1 - place.last1;
+      if (Math.abs(step0) + Math.abs(step1) < noStep) return false;
+      const rest = settle();
+      place.step0 = place.step0 * rest + step0;
+      place.step1 = place.step1 * rest + step1;
+      place.settling = settles;
+      place.last0 = heard0;
+      place.last1 = heard1;
+      return true;
+    },
+    // Nothing was played for a while: it has been silent.
+    stopped() {
+      if (!place.isSilent) place.dryAt = place.next;
+      place.last0 = place.last1 = 0;
+      hush();
+    },
+    save: (into?: Place) => Object.assign(into ?? atRest(), place),
+    restore: (from: Place) => void Object.assign(place, from),
+    takeStats() {
+      const lost = Math.max(0, place.lost - told);
+      told += lost;
+      return { ...noStats(), lost };
+    },
+    reset() {
+      end = -1;
+      strayAt = stalledAt = stalledBefore = -Infinity;
+      forget();
+      isLearning = true;
+      learned.soon = Infinity;
+      told = 0;
+      hush();
+      const { step0, step1, settling, last0, last1 } = place;
+      Object.assign(place, atRest(), { step0, step1, settling, last0, last1 });
+    },
+  };
+}
