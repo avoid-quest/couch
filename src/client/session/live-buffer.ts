@@ -192,9 +192,8 @@ export const noLateSteps: LateSteps = {
 // 30 ms or more for 0.4 s (RECORRECTION_TRIGGER_MS, RECORRECTION_SUSTAIN_MS: a guarded cutover).
 // A step shows as that error at once, so it slews only while what it still has to slew stays under
 // 30 ms. So it's asked in 10 ms parts (late steps' unit), each once Core applied the last and the
-// player slewed it to within 8 ms (rate1AboveMs: below it, it corrects a sample at a time): at
-// most 18 ms to slew. It slews 0.3 % (3 ms a second) above 8 ms and a sample each 5 ms chunk
-// (4 ms a second) below, so a part takes two to four seconds, and 130 ms under a minute.
+// player slewed it to within 8 ms: at most 18 ms to slew. It slews 0.3 % (3 ms a second, sendspin.ts
+// correction), so a part takes three to four seconds, and 130 ms under a minute.
 export const sdkLateSteps: LateSteps = { ...noLateSteps, partMs: liveLateStepMs };
 const settledMs = 8;
 // 30 ms slews to 8 in under 8 s at 0.3 %: a player still not within 8 ms after 10 s is off for
