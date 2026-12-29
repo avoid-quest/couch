@@ -5,6 +5,7 @@ import type {
   ToFeed,
   WorkletMessage,
 } from "../src/client/session/live-feed";
+import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { createLiveTimeline, noStats, pageClock, type LiveStats } from "@avoid.quest/media/sync";
 import { sendspinVolume } from "../src/shared/volume";
@@ -19,7 +20,7 @@ class FixtureCore {
   timeSyncInfo = { synced: true };
   volume = 100;
   muted = false;
-  currentFormat = { sample_rate: 48_000 };
+  currentFormat = { codec: "pcm", sample_rate: 48_000 };
   // The synced clock (server time, µs).
   nowUs = 0;
   syncDelayMs = 0;
@@ -28,7 +29,11 @@ class FixtureCore {
     return new Promise<void>(() => {});
   }
   disconnect() {}
-  handleBinaryMessage(_data: ArrayBuffer) {}
+  // Binary messages the SDK decodes itself.
+  decodes = 0;
+  handleBinaryMessage(_data: ArrayBuffer) {
+    this.decodes++;
+  }
   // Where a test lets it run on with the page's clock: since when (ms).
   runsSince: number | undefined;
   runFrom(nowUs: number) {
@@ -55,6 +60,9 @@ mock.module("@sendspin/sendspin-js", () => ({
   },
 }));
 mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({ default: "worklet.js" }));
+// libopus, which a test may hold back or fail.
+let opus: Promise<OpusDecoder> = new Promise(() => {});
+mock.module("../src/client/session/live-opus", () => ({ loadOpusDecoder: () => opus }));
 
 // MessagePorts that deliver at once, so a test sees what reached the other end.
 // Messages without content, held back while there's a list: a page's own, that it hears later.
@@ -333,7 +341,13 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
   }
 });
 
-// A Live chunk of 5 ms as the SDK decodes it, stamped `atUs`.
+// A Live chunk of 5 ms as Core sends it, stamped `atUs`.
+const packet = (atUs: number) => {
+  const data = new DataView(new ArrayBuffer(14));
+  data.setUint8(0, 4);
+  data.setBigInt64(1, BigInt(atUs));
+  return data.buffer;
+};
 const sent = (atUs: number) => ({
   serverTimeUs: atUs,
   sampleRate: 48_000,
@@ -358,6 +372,48 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     expect(nodes[0]!.frames.at(-1)).toBe(0);
   } finally {
     player.destroy();
+  }
+});
+
+test("Live's Opus is decoded with libopus as it comes, and by the SDK where that can't load", async () => {
+  let ready = (_decoder: OpusDecoder) => {};
+  opus = new Promise((resolve) => (ready = resolve));
+  const player = live();
+  try {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    const core = cores[0]!;
+    core.currentFormat.codec = "opus";
+    // It isn't there yet: nobody hears anything so soon.
+    core.handleBinaryMessage(packet(200_000));
+    expect(nodes[0]!.chunks).toBe(0);
+    const reset = mock(() => {});
+    ready({ decode: () => [new Float32Array(240), new Float32Array(240)], reset });
+    await opus;
+    core.handleBinaryMessage(packet(205_000));
+    core.handleBinaryMessage(packet(210_000));
+    expect(nodes[0]!.frames).toEqual([0, 240]);
+    expect(core.decodes).toBe(0);
+    // The capture restarted: another encoder's packets follow.
+    core.onStreamClear();
+    expect(reset).toHaveBeenCalledTimes(1);
+  } finally {
+    player.destroy();
+  }
+  opus = Promise.reject(new Error("Couldn't load libopus"));
+  const logged = spyOn(console, "error").mockImplementation(() => {}),
+    other = live();
+  try {
+    await opus.catch(() => {});
+    await Promise.resolve();
+    cores[1]!.currentFormat.codec = "opus";
+    cores[1]!.handleBinaryMessage(packet(200_000));
+    expect(cores[1]!.decodes).toBe(1);
+  } finally {
+    logged.mockRestore();
+    other.destroy();
+    opus = new Promise(() => {});
   }
 });
 

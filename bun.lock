@@ -56,6 +56,7 @@
         "knip": "^6.58.0",
         "lucide-react": "^1.96.0",
         "mpegts.js": "^1.8.2",
+        "opus-encdec": "^0.1.1",
         "oxfmt": "^0.84.0",
         "oxlint": "^1.99.0",
         "qrcode.react": "^4.2.0",

@@ -115,6 +115,9 @@ wrong clock still shows the right time.
   planning it takes. A page that falls behind plans once for all the chunks that
   wait, or twice: it sends itself a message, which it hears after theirs, or in
   Chrome after the first of them.
+- Live's Opus is decoded with libopus, built for WebAssembly, in the player's
+  Worker (`live-opus.ts`). It gives each packet's sound at once, and costs a phone
+  less than the browser's own decoder. Where libopus can't load, the SDK decodes.
 - A Live listener that fell silent in three of its last five seconds says that it's behind.
 - `LivePlayer` runs the SDK's `SendspinCore` in its own Worker
   (`live-feed.ts`), which hands each decoded chunk straight to an AudioWorklet
