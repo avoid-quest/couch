@@ -176,6 +176,27 @@ test("air that always brings its sound in bursts is waited for, from the first s
     }
 });
 
+test("bursts that aren't regular are waited for too", () => {
+  // Each comes up to 30 ms later than its turn.
+  let seed = 1;
+  const more = Array.from(
+    { length: 200 },
+    () => ((seed = (seed * 48_271) % 2_147_483_647) % 300) / 10,
+  );
+  for (const everyMs of [150, 200, 300]) {
+    const { sound } = play(
+      arrivals(4000, (index) => {
+        const at = (index + 1) * 5,
+          burst = Math.ceil(at / everyMs);
+        return burst * everyMs - at + more[burst]!;
+      }),
+    );
+    // A second teaches it.
+    const silent = silences(sound.subarray(2 * 48_000)).reduce((sum, length) => sum + length, 0);
+    expect(silent).toBeLessThan(50);
+  }
+});
+
 test("once such air is calm again a stall isn't waited for", () => {
   // Bursts for 3 seconds, calm for 4, then two stalls within two seconds.
   const lateMs = (index: number) =>
@@ -231,6 +252,18 @@ test("nothing clicks as it goes back, speeds up, leaves sound out, falls silent 
   expect(stats.lost).toBe(1);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
   expect(right.every((sample, i) => Math.abs(sample + sound[i]! / 2) < 1e-4)).toBe(true);
+});
+
+test("a stream that starts anew counts none of the last one's silences", () => {
+  const hider = createLiveHider(),
+    // One stall of 200 ms, and a second of calm.
+    chunks = arrivals(400, (index) => Math.max(0.3, index < 200 ? 0 : 200 - (index - 200) * 5));
+  for (let now = 0; now < 96_000; now += 48) {
+    while (chunks[0] && chunks[0].at <= now) hider.push(chunkAt(chunks.shift()!.frame), now);
+    hider.render(now, [new Float32Array(48)]);
+  }
+  hider.reset();
+  expect(hider.takeStats().lost).toBe(0);
 });
 
 test("a stream that ends, or starts anew, doesn't click", () => {
@@ -348,7 +381,7 @@ function playSources(
       plansMs = planMs(index);
       if (index === startsAnew) sources.reset();
       sources.push(chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0)));
-      sources.renew();
+      sources.planIfDue();
     }
     addStats(stats, sources.takeStats());
   } finally {
@@ -447,20 +480,23 @@ test("a page that can't plan the hiding in time falls silent and comes back with
   expect(bend(sound)).toBeLessThan(0.04);
 });
 
-test("a page held up for longer than it planned comes back at its place, without a click", () => {
-  for (const heldMs of [60, 100, 300]) {
-    const { sound, late } = playSources(
-        arrivals(1400, () => 0.3),
-        () => 0,
-        (index) => (index === 800 ? [0, heldMs] : []),
-      ),
-      [silence, ...others] = silences(sound);
-    expect(late).toBe(0);
-    expect(silence).toBeWithin(heldMs - 60, heldMs);
-    expect(others).toEqual([]);
-    expect(bend(sound)).toBeLessThan(0.04);
-  }
-});
+test("a page held up, as it takes a chunk or while it plans, goes on without a click and counts one silence", () => {
+  for (const works of [[0], [0, 0]])
+    for (const heldMs of [30, 40, 45, 48, 60, 100, 300])
+      for (const index of [200, 201]) {
+        const { sound, late, stats } = playSources(
+            arrivals(360, () => 0.3),
+            () => 0,
+            (at) => (at === index ? [...works, heldMs] : []),
+          ),
+          [silence = 0, ...others] = silences(sound);
+        expect(late).toBe(0);
+        expect(silence).toBeWithin(heldMs - 60, Math.max(1, heldMs));
+        expect(others).toEqual([]);
+        expect(stats.lost).toBeWithin(silence ? 1 : 0, 2);
+        expect(bend(sound)).toBeLessThan(0.04);
+      }
+}, 20_000);
 
 test("a page that works for longer than it had leaves no gap and no click where the new sound begins", () => {
   // A chunk comes late every 3 seconds, and takes the page longer than the sound that can't change any more lasts.

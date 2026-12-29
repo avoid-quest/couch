@@ -42,8 +42,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   // Starts the hider's sound from a frame on, as long as it goes on.
   const plan = (from: number, goesOn: (at: number) => boolean) => {
     let count = 0;
-    // The page was held up for longer than it had planned.
-    if (from > end) hider.stopped();
+    // What was started has ended: the page was held up for longer than it had planned.
+    if (from > (pieces.at(-1)?.end ?? 0) - settles) hider.stopped();
     while (count < parts.length && goesOn(from + count * block)) {
       const at = from + count * block;
       hider.save(places[(at / block) % blocks]);
@@ -55,23 +55,21 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     hider.save(places[(end / block) % blocks]);
     // Planning may have taken longer than there was.
     const at = Math.max(from, changeable());
-    if (at < end) {
-      if (at > from) meet(at, from);
-      start(at, from);
-    }
+    if (at >= end) return;
+    meet(at, from);
+    start(at, from);
   };
-  // What was started before plays on until now: it hides what this plan has, or has ended. The step between them settles.
+  // What was started before may not lead to this plan's sound: it hid what this one has, or has ended. The step between
+  // them settles.
   const meet = (now: number, from: number) => {
     const last = pieces.find((piece) => piece.end >= now),
-      step = (side: number) =>
-        (last?.buffer.getChannelData(side)[now - last.from - 1] ?? 0) -
-        sound[side]![now - from - 1]!;
+      heard = (side: number) => last?.buffer.getChannelData(side)[now - last.from - 1] ?? 0;
     hider.restore(places[(now / block) % blocks]!);
-    hider.meet(step(0), step(1));
-    for (let at = now; at < Math.min(now + settles, end); at += block) {
-      hider.save(places[(at / block) % blocks]);
-      hider.render(at, parts[(at - from) / block]!);
-    }
+    if (hider.meet(heard(0), heard(1)))
+      for (let at = now; at < Math.min(now + settles, end); at += block) {
+        hider.save(places[(at / block) % blocks]);
+        hider.render(at, parts[(at - from) / block]!);
+      }
     hider.restore(places[(end / block) % blocks]!);
   };
   // Puts the new plan in the place of the last one.
@@ -102,7 +100,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   const planAnew = () => {
     clearTimeout(timer);
     const earliest = changeable();
-    pieces = pieces.filter((piece) => piece.end > earliest);
+    pieces = pieces.filter((piece) => piece.end >= earliest);
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
@@ -122,7 +120,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     // A chunk that follows the last one, as it comes.
     push: (chunk: LiveChunk) => void came.push({ chunk, at: changeable() }),
     // Once for all that came. They can wait while enough of the sound before them is planned.
-    renew() {
+    planIfDue() {
       if (came.length && (known - changeable() <= enough || hider.isFar(end))) planAnew();
     },
     reset() {

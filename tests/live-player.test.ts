@@ -371,7 +371,10 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     stop() {}
   }
   Object.assign(FixtureContext.prototype, {
-    createBuffer: () => ({ copyToChannel() {} }),
+    createBuffer: (_channels: number, length: number) => ({
+      copyToChannel() {},
+      getChannelData: () => new Float32Array(length),
+    }),
   });
   Object.assign(globalThis, { AudioBufferSourceNode: Source });
   const player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);

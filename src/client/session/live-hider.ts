@@ -37,13 +37,17 @@ const hides = 40 * ms;
 const fadeOut = 10 * ms;
 const fadeIn = 5 * ms;
 // It never falls further behind the soonest chunk than this: from there on a stall is silence. Further only where the air
-// is like that all the time, as where a Wi-Fi brings its packets in bursts.
+// is like that all the time, as where a Wi-Fi brings its packets in bursts, or at the third such stall within seconds:
+// this much further than it has learned, as bursts aren't regular.
 const mostDelay = 90 * ms;
+const uneven = 50 * ms;
 // How much sound two places are compared by, before a stretch that's played again and after one that's left out.
 const heard = 8 * ms;
 const overlap = 5 * ms;
 // What's left of the step between the two sides of a stretch goes over this many frames.
 const settles = 2 * ms;
+// A step nobody hears, as a buffer's samples are rounded.
+const noStep = 1e-4;
 const channels = 2;
 const size = 1 << 17;
 const mask = size - 1;
@@ -72,6 +76,8 @@ const atRest = () => ({
   step1: 0,
   last0: 0,
   last1: 0,
+  // How often it fell silent.
+  lost: 0,
 });
 export type Place = ReturnType<typeof atRest>;
 
@@ -94,8 +100,8 @@ export function createLiveHider() {
     furthest = mostDelay;
   const learned = { frames: 0, late: 0, soon: Infinity };
   const place = atRest();
-  // lost: how often it fell silent.
-  let stats = noStats();
+  // The silences it has told of.
+  let told = 0;
 
   // The latest and the soonest of all those tenths, worked out once a chunk.
   const air = { late: -Infinity, soon: Infinity };
@@ -126,7 +132,7 @@ export function createLiveHider() {
     air.late = last;
     air.soon = first;
     // Once it's calm again the old limit holds.
-    furthest = Math.max(mostDelay, Math.min(furthest, air.late - air.soon + 2 * mostSpare));
+    furthest = Math.max(mostDelay, Math.min(furthest, air.late - air.soon + uneven));
   };
   // The delay it needs now.
   const need = () =>
@@ -152,8 +158,8 @@ export function createLiveHider() {
       forget();
       count(learned.late, 0);
       count(learned.soon, 0);
-      furthest = learned.late - learned.soon + 2 * mostSpare;
-    } else if (isLong) furthest = late - soon + 2 * mostSpare;
+      furthest = learned.late - learned.soon + uneven;
+    } else if (isLong) furthest = late - soon + uneven;
     isLearning = false;
     learned.soon = Infinity;
     count(late, frames);
@@ -230,7 +236,7 @@ export function createLiveHider() {
     const at = Math.round(now - need());
     if (at < place.next || end - at <= overlap) return;
     // Counted only now, as a page that plans ahead takes most of the silence it plans back. What Core left out is none.
-    if (place.dryAt >= 0) stats.lost++;
+    if (place.dryAt >= 0) place.lost++;
     place.next = at;
     place.isSilent = false;
     place.dryAt = -1;
@@ -353,24 +359,32 @@ export function createLiveHider() {
     },
     // How much later than its capture's frame it plays what it plays from `now` on, in frames.
     delay: (now: number) => now - place.next - place.part,
-    // What was heard last lies this far from what it played last: that settles too, with what was settling.
-    meet(step0: number, step1: number) {
+    // Goes on from what was heard last. Whether that's another sound than it played last: the step between them settles
+    // too, with what was settling.
+    meet(heard0: number, heard1: number) {
+      const step0 = heard0 - place.last0,
+        step1 = heard1 - place.last1;
+      if (Math.abs(step0) + Math.abs(step1) < noStep) return false;
       const rest = settle();
       place.step0 = place.step0 * rest + step0;
       place.step1 = place.step1 * rest + step1;
       place.settling = settles;
+      place.last0 = heard0;
+      place.last1 = heard1;
+      return true;
     },
     // Nothing was played for a while: it has been silent.
     stopped() {
+      if (!place.isSilent) place.dryAt = place.next;
       place.last0 = place.last1 = 0;
       hush();
     },
     save: (into?: Place) => Object.assign(into ?? atRest(), place),
     restore: (from: Place) => void Object.assign(place, from),
     takeStats() {
-      const taken = stats;
-      stats = noStats();
-      return taken;
+      const lost = Math.max(0, place.lost - told);
+      told += lost;
+      return { ...noStats(), lost };
     },
     reset() {
       end = -1;
@@ -378,9 +392,10 @@ export function createLiveHider() {
       forget();
       isLearning = true;
       learned.soon = Infinity;
+      told = 0;
       hush();
-      const { step0, step1, settling } = place;
-      Object.assign(place, atRest(), { step0, step1, settling });
+      const { step0, step1, settling, last0, last1 } = place;
+      Object.assign(place, atRest(), { step0, step1, settling, last0, last1 });
     },
   };
 }

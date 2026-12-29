@@ -113,7 +113,8 @@ wrong clock still shows the right time.
   stall, up to 48 ms ahead. So the sound goes on while a phone holds its page up,
   and what hides a stall is only heard when a chunk is missing, however long
   planning it takes. A page that falls behind plans once for all the chunks that
-  wait: it sends itself a message, which it hears after theirs.
+  wait, or twice: it sends itself a message, which it hears after theirs, or in
+  Chrome after the first of them.
 - A Live listener that fell silent in three of its last five seconds says that it's behind.
 - `LivePlayer` runs the SDK's `SendspinCore` in its own Worker
   (`live-feed.ts`), which hands each decoded chunk straight to an AudioWorklet

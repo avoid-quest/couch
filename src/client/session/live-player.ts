@@ -94,15 +94,16 @@ function reported(context: AudioContext): Latency {
 // Plays what the feed sends through this page's own buffers, and tells it how that went as the worklet does.
 function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
   const sources = createLiveSources(context, output),
-    // Planned once for all the chunks that wait, as a slow phone's page can't for each. It hears its own message after
-    // theirs. A timer would do too, but a hidden page's come once a second.
+    // Planned once for all the chunks that wait, or twice, as a slow phone's page can't for each: it hears its own message
+    // after theirs, or in Chrome after the first of them. A timer would do too, but a hidden and silent page's come once a
+    // second.
     { port1: planner, port2: planned } = new MessageChannel();
   let epoch = 0,
     reported = 0,
     isDue = false;
   planner.onmessage = () => {
     isDue = false;
-    sources.renew();
+    sources.planIfDue();
   };
   context.addEventListener("statechange", () => context.state === "closed" && planner.close());
   feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {

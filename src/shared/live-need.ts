@@ -29,9 +29,9 @@ export const recurringMs = (latestMs: number[], apart = 2) => {
 // listener only after it, for a minute and for nothing.
 export const apartSeconds = 5;
 // How late sound comes: what recurs, and at least what's usual.
-export function lateMs(latestMs: number[], apart?: number) {
+export function lateMs(latestMs: number[]) {
   const usualMs = median(latestMs)!;
-  return Math.max(usualMs, Math.min(recurringMs(latestMs, apart), usualMs + mostMs));
+  return Math.max(usualMs, Math.min(recurringMs(latestMs), usualMs + mostMs));
 }
 // Every listener has this much for what comes late, on its way to Core or from there. On a cable single chunks do too:
 // with less they're heard, and more saves hardly any.
