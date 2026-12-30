@@ -563,13 +563,15 @@ test("a sound that runs out again just as it comes back from what dies away make
 });
 
 test("a hit isn't heard again where a long stall dies away", () => {
-  // Also one that's the other way round on the right, which both sides' sum doesn't show, and a very short one.
-  for (const [right, hitMs] of [
-    [1, 20],
-    [-1, 20],
-    [1, 5],
+  // Also one that's the other way round on the right, which both sides' sum doesn't show, a very short one, and one in the
+  // long chunks another device may share its sound in.
+  for (const [right, hitMs, size] of [
+    [1, 20, chunkFrames],
+    [-1, 20, chunkFrames],
+    [1, 5, chunkFrames],
+    [1, 20, 20 * ms],
   ] as const)
-    for (let agoMs = 130; agoMs < 240; agoMs += 11) {
+    for (let agoMs = 75; agoMs < 240; agoMs += 11) {
       const hider = createLiveHider(),
         stall = 48_000,
         sound = new Float32Array(stall + 400 * ms),
@@ -585,15 +587,15 @@ test("a hit isn't heard again where a long stall dies away", () => {
       );
       hider.reset();
       for (let now = 0; now < sound.length; now += ms) {
-        const frame = now - chunkFrames;
-        if (frame >= 0 && frame % chunkFrames === 0 && now <= stall)
+        const frame = now - size;
+        if (frame >= 0 && frame % size === 0 && now <= stall)
           hider.push(
             {
               frame,
               stampUs: 0,
               // Five times as loud as the rest. The short one is noise that's gone at once.
               channels: [1, right].map((side) =>
-                Float32Array.from({ length: chunkFrames }, (_, i) => {
+                Float32Array.from({ length: size }, (_, i) => {
                   const at = frame + i - hit,
                     noise =
                       ((Math.sin(at * 82.03) * 43_758.5) % 1) * Math.exp((-3 * at) / (hitMs * ms)),

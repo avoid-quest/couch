@@ -335,7 +335,8 @@ export function createLiveHider() {
             channel[i & mask] = last * Math.max(0, 1 - (i - end) / settles);
         }
       }
-      let loud = 0;
+      let loud = 0,
+        slot = Math.floor(frame / loose);
       for (let i = 0; i < length; i++) {
         const at = (frame + i) & mask,
           part = isApart ? Math.min(1, i / settles) : 1,
@@ -345,10 +346,11 @@ export function createLiveHider() {
         sound[1]![at] = right;
         sum[at] = left + right;
         loud = Math.max(loud, Math.abs(left), Math.abs(right));
-      }
-      for (let at = Math.floor(frame / loose); at * loose < frame + length; at++) {
-        while (newest < at) peaks[(newest = Math.max(newest + 1, at - 127)) & 127] = 0;
-        peaks[at & 127] = Math.max(peaks[at & 127]!, loud);
+        if (i + 1 < length && frame + i + 1 < (slot + 1) * loose) continue;
+        while (newest < slot) peaks[(newest = Math.max(newest + 1, slot - 127)) & 127] = 0;
+        peaks[slot & 127] = Math.max(peaks[slot & 127]!, loud);
+        slot++;
+        loud = 0;
       }
       end = Math.max(end, frame + length);
       stay();
