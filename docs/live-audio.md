@@ -86,7 +86,9 @@ wrong clock still shows the right time.
     soonest, as on a cable. It listens for 150 ms before its first sound,
     from when chunks no longer come sooner and sooner.
   - Where the next sound isn't there yet, it goes back by the 5 to 20 ms that fit
-    best and plays on from there. That's hardly heard, and the listener is that much later.
+    best and plays on from there. The last 1.5 ms it has blend into what it repeats,
+    and back again if the sound comes meanwhile. That's hardly heard, and the
+    listener is that much later.
   - With more in hand than it needs it plays 0.5 % faster, as much as Sendspin
     allows: 5 ms sooner each second. With less it plays that much slower, so two
     clocks that drift apart cost no repeats. With 15 ms too much for a moment, it leaves

@@ -24,6 +24,9 @@ const learns = 150 * ms;
 const least = 5 * ms;
 const most = 20 * ms;
 const mostLeftOut = 60 * ms;
+// It goes back this much before the sound runs out, so that both sides are there to blend. A chunk that comes by the
+// time they have blended turns that round.
+const ahead = 1.5 * ms;
 // Too much in hand: it plays this much faster, which Sendspin allows, and slower with too little, as where the output's
 // clock runs faster than the capture's. A stretch goes from here on.
 const speed = 0.005;
@@ -41,10 +44,11 @@ const fadeIn = 5 * ms;
 // this much further than it has learned, as bursts aren't regular.
 const mostDelay = 90 * ms;
 const uneven = 50 * ms;
-// How much sound two places are compared by, before a stretch that's played again and after one that's left out.
-const heard = 8 * ms;
+// How much sound two places are compared by: up to the end of the blend into what's played again, and after what's left
+// out.
+const heard = 4 * ms;
 const overlap = 5 * ms;
-// What's left of the step between the two sides of a stretch goes over this many frames.
+// A step between two sounds goes over this many frames.
 const settles = 2 * ms;
 // A step nobody hears, as a buffer's samples are rounded.
 const noStep = 1e-4;
@@ -67,8 +71,9 @@ const atRest = () => ({
   // Since when far too much is in hand, and when it last looked for a stretch to leave out.
   since: -1,
   lookedAt: -1e9,
-  // The stretch that's being left out, and how much of the change over it is to come.
+  // The stretch that's being left out, or played again (less than 0), over how long, and how much of that is to come.
   leaves: 0,
+  length: 1,
   change: 0,
   // The step that's settling, per channel, and what was heard last.
   settling: 0,
@@ -179,12 +184,12 @@ export function createLiveHider() {
     }
     return ab / Math.sqrt(aa * bb);
   };
-  // The stretch between two lengths whose sides fit best: roughly, then to the frame. back: the sound before `at`
-  // against the sound a stretch before it; else the sound from `at` on against the sound a stretch after.
+  // The stretch between two lengths whose sides fit best: roughly, then to the frame. back: the last sound there is, which
+  // blends from `at` on, against the sound a stretch before it; else the sound from `at` on against the sound a stretch after.
   const found = { stretch: 0, fit: 0 };
   const search = (at: number, from: number, to: number, back: boolean) => {
     const length = back ? heard : overlap,
-      a = back ? at - length : at;
+      a = back ? at + ahead - length : at;
     let fit = -2,
       stretch = from;
     const look = (value: number, every: number) => {
@@ -207,7 +212,9 @@ export function createLiveHider() {
     const value = from[at & mask]!;
     return place.part ? value + (from[(at + 1) & mask]! - value) * place.part : value;
   };
-  // The sound ran out: goes back by a stretch, `room` at most.
+  // How much sound follows what it plays next, before it has to go back.
+  const left = () => end - ahead - place.next;
+  // The sound runs out: goes back by a stretch, `room` at most.
   const goBack = (from: number, room: number) => {
     const at = place.next;
     search(at, from, Math.min(room, place.stretch ? from + most : most), true);
@@ -215,9 +222,18 @@ export function createLiveHider() {
     place.stretch = stretch;
     place.repeated += stretch;
     place.next -= stretch;
-    place.step0 = place.last0 - read(sound[0]!, place.next - 1) * place.gain;
-    place.step1 = place.last1 - read(sound[1]!, place.next - 1) * place.gain;
-    place.settling = settles;
+    place.leaves = -stretch;
+    place.change = place.length = ahead;
+  };
+  // The next sound came before the way back has blended in: that fades out again from where it is.
+  const stay = () => {
+    const blended = place.next - place.dryAt - place.leaves;
+    if (place.dryAt < 0 || place.leaves >= 0 || blended > ahead) return;
+    if (left() + place.leaves <= blended) return;
+    place.next -= place.leaves;
+    place.repeated += place.leaves;
+    place.leaves *= -1;
+    place.change = blended + 1;
   };
   // Falls silent, without a click from what was played last.
   const hush = () => {
@@ -240,24 +256,24 @@ export function createLiveHider() {
     place.next = at;
     place.isSilent = false;
     place.dryAt = -1;
-    place.repeated = place.stretch = place.gain = place.part = 0;
+    place.repeated = place.stretch = place.change = place.gain = place.part = 0;
   };
   // How much faster or slower it plays, having left a stretch out if far too much is in hand.
   const comeDown = (now: number, frames: number) => {
     const over = now - place.next - need(),
-      there = end - place.next - frames,
+      there = left() - frames,
       spare = Math.floor(Math.min(over, there - overlap)),
       // More than it may be behind, once the output stood still.
       beyond = Math.ceil(now - place.next - air.soon - furthest);
     if (over < farTooMuch) place.since = -1;
     else if (place.since < 0) place.since = now;
-    if (isFar(now) && spare >= least) {
+    if (isFar(now) && !place.change && spare >= least) {
       place.lookedAt = now;
       search(place.next, Math.max(least, beyond), Math.min(mostLeftOut, spare), false);
       if (found.fit >= fits || now - place.since > patience || beyond > 0) {
         place.leaves = found.stretch;
         place.next += found.stretch;
-        place.change = overlap;
+        place.change = place.length = overlap;
         place.since = -1;
       }
     }
@@ -294,6 +310,7 @@ export function createLiveHider() {
         sum[at] = left + right;
       }
       end = Math.max(end, frame + length);
+      stay();
       learn(now - frame, now, length);
     },
     // The sound that plays from frame `now` on.
@@ -306,7 +323,7 @@ export function createLiveHider() {
           place.dryAt = -1;
           place.repeated = place.stretch = 0;
         }
-        if (!place.isSilent && place.next >= end - (place.part ? 1 : 0)) {
+        if (!place.isSilent && left() <= (place.part ? 1 : 0)) {
           if (place.dryAt < 0) place.dryAt = place.next;
           // The same few milliseconds over and over would buzz, so it goes further back each time.
           const from = place.stretch ? place.stretch + 2 * ms : least,
@@ -321,21 +338,21 @@ export function createLiveHider() {
           if (output[1]) output[1][i] = place.last1;
           continue;
         }
-        let left = read(sound[0]!, place.next),
-          right = read(sound[1]!, place.next);
+        let value0 = read(sound[0]!, place.next),
+          value1 = read(sound[1]!, place.next);
         if (place.change) {
-          const old = 0.5 - 0.5 * Math.cos((Math.PI * (place.change - 0.5)) / overlap),
+          const old = 0.5 - 0.5 * Math.cos((Math.PI * (place.change - 0.5)) / place.length),
             at = place.next - place.leaves;
-          left += (read(sound[0]!, at) - left) * old;
-          right += (read(sound[1]!, at) - right) * old;
+          value0 += (read(sound[0]!, at) - value0) * old;
+          value1 += (read(sound[1]!, at) - value1) * old;
           place.change--;
         }
         // The last stretch it repeats fades, unless chunks come meanwhile.
-        const there = end - place.next,
+        const there = left(),
           goal = place.repeated >= hides && there < fadeOut ? there / fadeOut : 1;
         place.gain = Math.min(goal, place.gain + 1 / fadeIn);
-        place.last0 = left * place.gain + place.step0 * rest;
-        place.last1 = right * place.gain + place.step1 * rest;
+        place.last0 = value0 * place.gain + place.step0 * rest;
+        place.last1 = value1 * place.gain + place.step1 * rest;
         output[0]![i] = place.last0;
         if (output[1]) output[1][i] = place.last1;
         place.next++;
@@ -353,9 +370,8 @@ export function createLiveHider() {
       return !place.settling && place.isSilent;
     },
     isFar,
-    // How many frames of sound follow what it plays next, before it has to hide.
     get left() {
-      return end - place.next - 2;
+      return left() - 2;
     },
     // How much later than its capture's frame it plays what it plays from `now` on, in frames.
     delay: (now: number) => now - place.next - place.part,
