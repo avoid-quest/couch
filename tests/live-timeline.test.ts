@@ -1,3 +1,4 @@
+import { createLiveHider } from "../src/client/session/live-hider";
 import { createLiveRing, liveRingReader, liveRingWriter } from "../src/client/session/live-ring";
 import { expect, test } from "bun:test";
 import {
@@ -161,6 +162,34 @@ const sharedRing = () => {
   Reflect.deleteProperty(globalThis, "crossOriginIsolated");
   return ring;
 };
+
+test("Live that stood still for longer than the shared ring holds goes on with the newest sound", () => {
+  const ring = sharedRing(),
+    write = liveRingWriter(ring),
+    hider = createLiveHider(),
+    reader = liveRingReader(ring, hider),
+    length = 240,
+    output = [new Float32Array(length), new Float32Array(length)];
+  let now = 0;
+  const plays = (chunks: number, isTaken: boolean) => {
+    for (let i = 0; i < chunks; i++) {
+      const channels = [new Float32Array(length).fill(0.5)];
+      write({ type: "chunk", chunk: { frame: now, stampUs: 0, channels }, offset: 0 });
+      now += length;
+      if (!isTaken) continue;
+      reader.take(now);
+      hider.render(now, output);
+    }
+  };
+  plays(400, true);
+  const usual = hider.delay(now);
+  // 10 s, twice what it holds.
+  plays(2000, false);
+  // As after any stop it plays a little faster until it's back.
+  plays(1000, true);
+  expect(hider.delay(now) - usual).toBeWithin(-96, 96);
+  expect(output[0]!.every((sample) => sample === 0.5)).toBe(true);
+});
 
 test("sound the worklet got seconds before follows a clock that moved since, in messages and in the shared ring", async () => {
   type Port = { onmessage?: (event: { data: unknown }) => void; postMessage(): void };

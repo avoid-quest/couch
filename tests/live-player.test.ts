@@ -605,7 +605,8 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
   }
 });
 
-test("where no worklet plays well the page starts Live's sound itself, and none before a tap allows it", async () => {
+// The buffers a page starts itself, by when.
+const startsOnPage = () => {
   const starts: number[] = [];
   class Source {
     connect() {}
@@ -621,7 +622,16 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     }),
   });
   Object.assign(globalThis, { AudioBufferSourceNode: Source });
-  const player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+  const end = () => {
+    Reflect.deleteProperty(globalThis, "AudioBufferSourceNode");
+    Reflect.deleteProperty(FixtureContext.prototype, "createBuffer");
+  };
+  return { starts, end };
+};
+
+test("where no worklet plays well the page starts Live's sound itself, and none before a tap allows it", async () => {
+  const { starts, end } = startsOnPage(),
+    player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
   try {
     // No worklet has to load.
     await player.unlock();
@@ -656,8 +666,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     expect(starts).toEqual([]);
   } finally {
     player.destroy();
-    Reflect.deleteProperty(globalThis, "AudioBufferSourceNode");
-    Reflect.deleteProperty(FixtureContext.prototype, "createBuffer");
+    end();
   }
 });
 
@@ -994,6 +1003,49 @@ const sharing = async (run: () => Promise<void>) => {
     Reflect.deleteProperty(globalThis, "crossOriginIsolated");
   }
 };
+
+test("a page that starts Live's sound itself finds it in the shared ring, with no message for a chunk", () =>
+  sharing(async () => {
+    const { starts, end } = startsOnPage(),
+      player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+    try {
+      await player.unlock();
+      const [context] = contexts as [FixtureContext],
+        send = async (count: number) => {
+          for (let i = 0; i < count; i++) {
+            passes(5);
+            cores[0]!.onAudioData(sent(nowMs * 1000));
+          }
+          await turn();
+        };
+      held = [];
+      context.state = "suspended";
+      await send(60);
+      expect(starts).toEqual([]);
+      context.state = "running";
+      context.stateChanged();
+      for (let i = 0; i < 60; i++) await send(1);
+      expect(starts.length).toBeGreaterThan(20);
+      // All that waits is planned at once: what's there, and what hides the next one.
+      starts.length = 0;
+      await send(10);
+      expect(starts).toHaveLength(2);
+      // Nor does it stay silent once the ring was full: 10 s, twice what it holds.
+      await send(2000);
+      starts.length = 0;
+      for (let i = 0; i < 20; i++) await send(1);
+      expect(starts.length).toBeGreaterThan(5);
+      expect(held).toEqual([]);
+      cores[0]!.onStreamClear();
+      starts.length = 0;
+      await send(8);
+      expect(starts).toEqual([]);
+    } finally {
+      held = undefined;
+      player.destroy();
+      end();
+    }
+  }));
 
 test("a room gets all its sound again though the shared ring still holds what it got before", () =>
   sharing(async () => {
