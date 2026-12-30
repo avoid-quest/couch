@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { helper, startHelpers } from "../src/server/helpers";
-import { liveFixture as createLiveFixture, until } from "./live-input.fixture";
+import { atOnce, liveFixture as createLiveFixture, until } from "./live-input.fixture";
 
 // The existing routing suite also locks the opt-in, shared chooser behaviour.
 async function liveFixture({
   askEveryDevice = true,
   ...options
-}: { local?: boolean; askEveryDevice?: boolean } = {}) {
+}: { local?: boolean; askEveryDevice?: boolean; extraDevices?: number } = {}) {
   const fixture = await createLiveFixture(options);
   // Helper selection is process-global. Reinitialize it while this fixture's
   // executable exists, and finish checks before a later fixture changes PATH.
@@ -429,6 +429,136 @@ test(
     }
   },
 );
+
+test("a publisher that comes back without sharing its outputs takes a private share from everybody's sight at once", async () => {
+  const f = await liveFixture();
+  try {
+    await f.publisher.command({ type: "sharing", sharing: { audio: true, video: true } });
+    await f.publish("screen");
+    const other = await f.connect(2),
+      does = async (page: typeof other, action: Parameters<typeof other.command>[0]) => {
+        const { ok, error } = await page.command(action);
+        assert.equal(ok, true, error ?? "");
+      };
+    // Another device plays there, so what the publisher lends goes with its sharing.
+    await does(other, {
+      type: "enqueue",
+      entry: ordinary(f, "movie"),
+      playNow: true,
+      deviceId: f.publisher.id,
+    });
+    await until(() => !!f.publisher.load());
+    await does(f.receiver, { type: "output", deviceId: f.receiver.id, picture: true });
+    await does(other, { type: "playLive", sourceId: "screen", playNow: false });
+    await does(other, { type: "next", playbackId: other.state.player.playbackId! });
+    const share = () =>
+      other.state.playbacks?.find(({ liveSourceId }) => liveSourceId === "screen");
+    await until(() => share()?.held?.deviceId === f.publisher.id);
+    const { id } = share()!;
+    await f.connect(0, "&audio=0&video=0");
+    await atOnce(other, () => {
+      const left = other.state.playbacks?.find((playback) => playback.id === id);
+      return !!left?.private && !left.held;
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+test("a page plays elsewhere at once as the device it would play on opens or closes", async () => {
+  const f = await liveFixture();
+  try {
+    await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
+    const other = await f.connect(2);
+    assert.equal(other.state.controlling, other.id);
+    const host = await f.connect(-1);
+    await atOnce(other, () => other.state.controlling === host.id);
+    // What it chose stays chosen when nothing plays there any more.
+    const { ok, error } = await other.command({
+      type: "enqueue",
+      entry: ordinary(f, "song"),
+      playNow: true,
+      deviceId: f.receiver.id,
+    });
+    assert.equal(ok, true, error ?? "");
+    await other.command({ type: "remove", entryId: "song" });
+    await until(() => !other.state.playbacks?.length);
+    assert.equal(other.state.controlling, f.receiver.id);
+    f.receiver.socket.close();
+    await atOnce(other, () => other.state.controlling === other.id);
+  } finally {
+    await f.close();
+  }
+});
+
+test("who plays in a group hears at once that one of its speakers went", async () => {
+  const f = await liveFixture();
+  try {
+    await f.receiver.command({
+      type: "enqueue",
+      entry: ordinary(f, "song"),
+      playNow: true,
+      deviceId: f.receiver.id,
+    });
+    await until(() => !!f.receiver.load());
+    const speaker = await f.connect(2, "&audio=1&video=1"),
+      { ok, error } = await f.receiver.command({
+        type: "output",
+        deviceId: speaker.id,
+        picture: false,
+        level: 80,
+      });
+    assert.equal(ok, true, error ?? "");
+    await until(() =>
+      f.receiver.state.playbacks!.some(
+        ({ delivery, outputs }) => delivery === "scheduled" && outputs.length === 2,
+      ),
+    );
+    speaker.socket.close();
+    await atOnce(
+      f.receiver,
+      () => !f.receiver.state.devices!.find(({ id }) => id === speaker.id)!.online,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+// The publisher's outputs are held out of its own share, and still let others see it.
+test("a publisher that joins a Live takes a private share from everybody's sight at once", async () => {
+  const f = await liveFixture({ extraDevices: 1 });
+  const joins = async (page: typeof f.receiver, sourceId: string) => {
+    const { ok, error } = await page.command({ type: "playLive", sourceId, deviceId: page.id });
+    assert.equal(ok, true, error ?? "");
+  };
+  try {
+    await f.publisher.command({ type: "sharing", sharing: { audio: true, video: true } });
+    await f.publish("screen");
+    await joins(f.publisher, "screen");
+    await joins(f.receiver, "screen");
+    const other = await f.connect(2),
+      listener = await f.connect(3),
+      host = await f.connect(-1),
+      share = () => other.state.playbacks?.find(({ id }) => id === f.receiver.state.playback);
+    await until(() => !!share() && !share()!.private);
+    const { ok } = await host.command({
+      type: "publishLive",
+      sourceId: "concert",
+      uploadToken: "1".repeat(64),
+      kind: "microphone",
+      audio: true,
+      video: false,
+      audioDelivery: "pcm",
+      intent: "live",
+    });
+    assert.equal(ok, true);
+    await joins(listener, "concert");
+    await joins(f.publisher, "concert");
+    await atOnce(other, () => !!share()?.private);
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "a private receiver joining the publisher's waiting playback leaves the publisher in control of it, and no further",

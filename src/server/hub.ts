@@ -209,6 +209,9 @@ type SocketData = {
   authorize: () => void;
   window: number;
   count: number;
+  /** Which of the second's moments is this page's to hear of others, and whether there is something to hear. */
+  moment: number;
+  waits?: boolean;
   sendspin?: string;
   /** Since when its player says that it failed. */
   failedAt?: number;
@@ -289,7 +292,7 @@ export async function createHub(options: HubOptions) {
             !servedBy(id)?.outputs.some((output) => output.deviceId === id && output.sound) ||
             !common.systemAudio?.error)
         : !!store.device(id) && store.remoteControlEnabled(),
-    changed: () => broadcast(),
+    changed: (devices) => devicesChanged(devices),
     sourceFailed: (sourceId, error) => {
       logPlaybackError(sourceId, "Capture", undefined, error);
       for (const playback of all())
@@ -3018,7 +3021,8 @@ export async function createHub(options: HubOptions) {
     }
     const playbackId = stateOf(playback).player.playbackId,
       source = live.source(sourceOf(playback) ?? ""),
-      tab = playback.renderer;
+      tab = playback.renderer,
+      joinsLive = source?.intent === "live" && !memberOf(deviceId);
     let direct: Awaited<ReturnType<typeof directMedia>> | undefined;
     // Keep the current renderer and output intent until changed Direct channels
     // are ready. A failed preparation leaves the same enable request retryable.
@@ -3098,7 +3102,7 @@ export async function createHub(options: HubOptions) {
       playback.session.reload(direct.prepared);
     }
     if (!playback.synced && current && next.sound !== current.sound) level(playback);
-    broadcast();
+    broadcast(joinsLive ? [deviceId, actor] : undefined);
   };
   // A Device's volume or mute reaches its player live, Direct or Synced.
   const setSound = async (
@@ -3311,18 +3315,59 @@ export async function createHub(options: HubOptions) {
   });
   // State goes out once per turn of the event loop: a hundred speakers leaving at once send one
   // state, not a hundred to every socket, which filled the 4 MB above and dropped every client (#644 ticket 10).
-  let pending = false;
-  const broadcast = () => {
-    if (!pending) {
-      pending = true;
-      setImmediate(flush);
-    }
+  let pending: "all" | Set<string> | undefined;
+  const tell = (to: "all" | string[]) => {
+    if (!pending) setImmediate(flush);
+    pending = to === "all" || pending === "all" ? "all" : new Set([...(pending ?? []), ...to]);
   };
+  // Given devices hear it at once, every other page at its own moment within a second, soon enough for others' names and
+  // states, together with what else came until then. Fifty pages told in one go fill a 100 Mbit line for 25 ms, and
+  // Live's sound waits behind them. Twenty moments of 48 ms: a second holds even when timers run a little late.
+  const moments = 20;
+  let opened = 0,
+    moment = 0,
+    turns: ReturnType<typeof setInterval> | undefined;
+  const nextMoment = () => {
+    const waiting = [...sockets].filter(({ data }) => data.waits);
+    if (!waiting.length) {
+      clearInterval(turns);
+      turns = undefined;
+      return;
+    }
+    moment = (moment + 1) % moments;
+    const due = waiting.filter(({ data }) => data.moment === moment);
+    if (due.length) tell(due.map(deviceOf));
+  };
+  const broadcast = (devices?: string[]) => {
+    if (closed) return;
+    tell(devices ?? "all");
+    if (pending === "all") return;
+    for (const { data } of sockets) data.waits = true;
+    turns ??= setInterval(nextMoment, 48);
+  };
+  // Each who opens the page, joins a Live, starts to hear it or falls behind would else have the room written to every
+  // other page: for fifty who come at once 200 times to each of fifty phones, which draw it, while Live's sound waits.
+  // Those who play something else together hear at once: one speaker less concerns them all.
+  const devicesChanged = (devices?: string[]) =>
+    broadcast(
+      devices?.every((id) => {
+        const playback = memberOf(id);
+        if (playback) return intentOf(playback) === "live";
+        // Where another page has it selected, as an idle one has the host, Play goes elsewhere once it's gone.
+        return id !== hostId() && ![...targets].some(([by, to]) => to === id && by !== id);
+      })
+        ? devices
+        : undefined,
+    );
   const flush = () => {
-    if (!pending) return;
-    pending = false;
+    const to = pending;
+    if (!to) return;
+    pending = undefined;
     if (closed || !sockets.size) return;
+    const hears = (socket: Socket<SocketData>) => to === "all" || to.has(deviceOf(socket));
     for (const socket of sockets) {
+      if (!hears(socket)) continue;
+      socket.data.waits = false;
       try {
         socket.data.authorize();
       } catch {
@@ -3504,6 +3549,7 @@ export async function createHub(options: HubOptions) {
       ]),
     );
     for (const socket of sockets) {
+      if (!hears(socket)) continue;
       const actor = deviceOf(socket);
       const privateIds = new Set<string>();
       // The device that shares sees who receives its own share, by name and state, even privately: its source stays.
@@ -5206,6 +5252,7 @@ export async function createHub(options: HubOptions) {
         authorize,
         window: Date.now(),
         count: 0,
+        moment: opened++ % moments,
       })
         ? undefined
         : json({ error: "WebSocket upgrade required." }, 400);
@@ -5331,8 +5378,10 @@ export async function createHub(options: HubOptions) {
             }),
           );
         if (socket.data.deviceId) {
-          shared.set(socket.data.deviceId, socket.data.sharing);
-          applyConsent();
+          const { audio, video } = sharingOf(socket.data.deviceId),
+            { sharing } = socket.data;
+          shared.set(socket.data.deviceId, sharing);
+          if (sharing.audio !== audio || sharing.video !== video) applyConsent();
         }
         // A server switch returns to the chosen mix while it plays, else to that server's outputs.
         const target = targets.get(deviceOf(socket));
@@ -5341,7 +5390,7 @@ export async function createHub(options: HubOptions) {
         // The newest tab renders for its Device (#644 Tabs); an output back online resumes, paused.
         const playback = servedBy(deviceOf(socket));
         if (playback && mpvPlayback !== playback) handOver(playback, socket);
-        broadcast();
+        devicesChanged([deviceOf(socket)]);
       },
       close(socket: Socket<SocketData>) {
         if (sockets.delete(socket) && !closed) log(`device offline ${nameOf(deviceOf(socket))}`);
@@ -5379,7 +5428,7 @@ export async function createHub(options: HubOptions) {
         for (const playback of all())
           if (playback.outputs.some((output) => output.deviceId === deviceOf(socket)))
             offline(playback, deviceOf(socket), playback === brokeOff);
-        broadcast();
+        devicesChanged([deviceOf(socket)]);
         if (socket.data.deviceId)
           void options
             .nativeBluetooth?.({ op: "cancel", owner: socket.data.deviceId })
@@ -5495,7 +5544,8 @@ export async function createHub(options: HubOptions) {
         if (behind) {
           const before = behindOf.get(socket);
           behindOf.set(socket, behind);
-          if (before?.picture !== behind.picture || before?.sound !== behind.sound) broadcast();
+          if (before?.picture !== behind.picture || before?.sound !== behind.sound)
+            devicesChanged([deviceOf(socket)]);
           return;
         }
         const player = parsePlayer(message);
@@ -5834,7 +5884,7 @@ export async function createHub(options: HubOptions) {
             }
             if (!fresh && playNow) {
               select();
-              broadcast();
+              broadcast([deviceId]);
             }
             if (fresh) {
               // A new item's selection and outputs change only once the Session admits it, so a refused Play changes neither.
@@ -6404,6 +6454,7 @@ export async function createHub(options: HubOptions) {
   const close = () =>
     (closing ??= (async () => {
       closed = true;
+      clearInterval(turns);
       remote.close();
       live.close();
       forwarder.stop();

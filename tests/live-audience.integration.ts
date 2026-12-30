@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
-import { liveFixture, until } from "./live-input.fixture";
+import { atOnce, liveFixture, until } from "./live-input.fixture";
 import type { Action, SessionState } from "../src/shared/protocol";
 import { createMessageReader, createSessionParts } from "../src/shared/session-parts";
 
@@ -454,6 +455,105 @@ test("a listener who joins costs the others less than one whole list", async () 
     const whole = JSON.stringify(state!.devices).length;
     assert.ok(bytes < whole, `${bytes} characters, and the devices alone are ${whole}`);
     page.close();
+  } finally {
+    await f.close();
+  }
+});
+
+// Each who joined had Core write the room to every listener some four times, and each phone draw it.
+test("listeners hear together who else came, joined and went, and whoever joins hears it at once", async () => {
+  const f = await liveFixture({ extraDevices: 8 });
+  const listen = async (device: Awaited<ReturnType<typeof f.connect>>) => {
+    const { ok } = await device.command({
+      type: "playLive",
+      sourceId: "concert",
+      deviceId: device.id,
+    });
+    assert.equal(ok, true);
+    assert.ok(device.state.outputs?.some((output) => output.deviceId === device.id));
+  };
+  try {
+    const host = await f.connect(-1);
+    assert.equal((await host.command(publication)).ok, true);
+    const first = await f.connect(2);
+    await listen(first);
+    let heard = 0;
+    first.socket.on("message", (data) => {
+      if (String(data).startsWith('{"type":"couch"')) heard++;
+    });
+    const began = performance.now();
+    const others: (typeof first)[] = [];
+    for (let index = 3; index < 11; index++) {
+      const device = await f.connect(index);
+      await listen(device);
+      others.push(device);
+    }
+    for (const { socket } of others) {
+      socket.close();
+      await once(socket, "close");
+    }
+    const isOnline = (id: string) =>
+      first.state.devices!.find((device) => device.id === id)!.online;
+    await until(() => first.state.outputs?.length === 9 && others.every(({ id }) => !isOnline(id)));
+    // One more, as a page's moment comes again a little before the second is over.
+    const seconds = Math.ceil((performance.now() - began) / 1000) + 1;
+    assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
+  } finally {
+    await f.close();
+  }
+});
+
+// Told in one go, fifty pages filled the computer's line and Live's sound waited behind them.
+test("while people keep coming every page hears of each within a second, and not all pages at the same time", async () => {
+  const f = await liveFixture({ extraDevices: 69 });
+  try {
+    const pages = [f.receiver],
+      cameAt = new Map<string, number>(),
+      waits: number[] = [];
+    for (let index = 2; index < 22; index++) pages.push(await f.connect(index));
+    const heard = pages.map((page) => {
+      const at = new Map<string, number>();
+      page.socket.on("message", () => {
+        for (const { id, online } of page.state.devices ?? [])
+          if (online && !at.has(id)) at.set(id, performance.now());
+      });
+      return at;
+    });
+    for (let index = 22; index < 72; index++) {
+      const { id } = await f.connect(index);
+      cameAt.set(id, performance.now());
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await until(() => heard.every((at) => [...cameAt.keys()].every((id) => at.has(id))));
+    for (const at of heard) for (const [id, came] of cameAt) waits.push(at.get(id)! - came);
+    const longest = Math.max(...waits);
+    // Half a second to spare, for a slow computer.
+    assert.ok(longest < 1_500, `a page heard of someone only after ${Math.round(longest)} ms`);
+    const last = [...cameAt.keys()].at(-1)!,
+      times = heard.map((at) => at.get(last)!),
+      spread = Math.max(...times) - Math.min(...times);
+    assert.ok(spread > 400, `all pages heard of the last one within ${Math.round(spread)} ms`);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a device that someone else adds to a Live hears it at once, and so does whoever added it", async () => {
+  const f = await liveFixture();
+  try {
+    const host = await f.connect(-1),
+      speaker = await f.connect(2, "&audio=1");
+    assert.equal((await host.command(publication)).ok, true);
+    const play = { type: "playLive", sourceId: "concert", deviceId: host.id } as const;
+    assert.equal((await host.command(play)).ok, true);
+    const add = { type: "output", deviceId: speaker.id, level: 80 } as const;
+    assert.equal((await host.command(add)).ok, true);
+    for (const page of [host, speaker])
+      await atOnce(page, () =>
+        page.state.playbacks!.some(({ outputs }) =>
+          outputs.some(({ deviceId }) => deviceId === speaker.id),
+        ),
+      );
   } finally {
     await f.close();
   }
