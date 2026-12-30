@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
@@ -481,17 +482,19 @@ test("listeners hear together who else came, joined and went, and whoever joins 
       if (String(data).startsWith('{"type":"couch"')) heard++;
     });
     const began = performance.now();
+    const others: (typeof first)[] = [];
     for (let index = 3; index < 11; index++) {
       const device = await f.connect(index);
       await listen(device);
-      if (index === 10) device.socket.close();
+      others.push(device);
     }
-    const last = f.identities[10]!.id;
-    await until(
-      () =>
-        first.state.outputs?.length === 9 &&
-        !first.state.devices!.find((device) => device.id === last)!.online,
-    );
+    for (const { socket } of others) {
+      socket.close();
+      await once(socket, "close");
+    }
+    const isOnline = (id: string) =>
+      first.state.devices!.find((device) => device.id === id)!.online;
+    await until(() => first.state.outputs?.length === 9 && others.every(({ id }) => !isOnline(id)));
     const seconds = Math.ceil((performance.now() - began) / 1000);
     assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
   } finally {

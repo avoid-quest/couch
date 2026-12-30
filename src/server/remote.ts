@@ -89,12 +89,12 @@ export function createTvRemote<Socket>({
       });
     },
     close(socket?: Socket) {
-      if (socket) fields.delete(socket);
-      else fields.clear();
+      const focused = !socket || fields.delete(socket);
+      if (!socket) fields.clear();
       for (const request of [...requests.values()])
         if (!socket || request.socket === socket)
           request.finish("The TV disconnected. Select its field again after reconnecting.");
-      changed();
+      if (focused) changed();
     },
   };
 }

@@ -3185,7 +3185,7 @@ export async function createHub(options: HubOptions) {
       sound: output.sound && (!!output.local || sharing.audio),
     };
   };
-  const applyConsent = (devices?: string[]) => {
+  const applyConsent = () => {
     if (closed) return;
     for (const playback of all()) {
       let changed: string | undefined;
@@ -3251,7 +3251,6 @@ export async function createHub(options: HubOptions) {
       }
       const trimChanged = refreshTrims(playback);
       if (changed || trimChanged) {
-        devices = undefined;
         playback.generation = (playback.generation ?? 0) + 1;
         // What it needs after a group, reconcile loads: the last load was for another Device.
         const wasGroup = !!playback.synced;
@@ -3268,7 +3267,7 @@ export async function createHub(options: HubOptions) {
         else if (trimChanged && !playback.synced) level(playback);
       }
     }
-    devicesChanged(devices);
+    broadcast();
   };
 
   // What every window shares, whichever Playback it looks at.
@@ -3335,7 +3334,9 @@ export async function createHub(options: HubOptions) {
     broadcast(
       devices?.every((id) => {
         const playback = memberOf(id);
-        return !playback || intentOf(playback) === "live";
+        if (playback) return intentOf(playback) === "live";
+        // Where another page has it selected, as an idle one has the host, Play goes elsewhere once it's gone.
+        return id !== hostId() && ![...targets].some(([by, to]) => to === id && by !== id);
       })
         ? devices
         : undefined,
@@ -5357,8 +5358,10 @@ export async function createHub(options: HubOptions) {
             }),
           );
         if (socket.data.deviceId) {
-          shared.set(socket.data.deviceId, socket.data.sharing);
-          applyConsent([socket.data.deviceId]);
+          const { audio, video } = sharingOf(socket.data.deviceId),
+            { sharing } = socket.data;
+          shared.set(socket.data.deviceId, sharing);
+          if (sharing.audio !== audio || sharing.video !== video) applyConsent();
         }
         // A server switch returns to the chosen mix while it plays, else to that server's outputs.
         const target = targets.get(deviceOf(socket));
@@ -5861,7 +5864,7 @@ export async function createHub(options: HubOptions) {
             }
             if (!fresh && playNow) {
               select();
-              broadcast(source.intent === "live" ? [deviceId] : undefined);
+              broadcast([deviceId]);
             }
             if (fresh) {
               // A new item's selection and outputs change only once the Session admits it, so a refused Play changes neither.
