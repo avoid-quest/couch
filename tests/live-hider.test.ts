@@ -701,7 +701,8 @@ test("a page that's slow to make a source leaves no hole between the last sound 
     );
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
-    expect(bend(sound)).toBeLessThan(2 * notesBend);
+    // What it had may run out first. It dies away then, from wherever the notes were, but doesn't jump.
+    expect(bend(sound)).toBeLessThan(0.04);
   }
 });
 
