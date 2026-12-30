@@ -416,6 +416,8 @@ function playSources(
   startsAnew = -1,
   // How long the page takes for each millisecond it plans.
   planMs = (_index: number) => 0,
+  // How long the page takes to make a source.
+  makeMs = (_index: number) => 0,
 ) {
   const context = {
     state: "running",
@@ -434,35 +436,61 @@ function playSources(
     },
   };
   type Buffer = { length: number; sound: Float32Array };
+  type Started = { from: number; to: number; sound: Float32Array };
+  const started: Started[] = [],
+    length = chunks.at(-1)!.at,
+    sound = new Float32Array(length),
+    layers = new Uint8Array(length);
+  let played = 0,
+    buffers = 0;
+  // What's heard up to a frame, and how many sources play each.
+  const playTo = (frame: number) => {
+    for (const { from, to, sound: piece } of started)
+      for (let i = Math.max(from, played); i < Math.min(to, frame, length); i++) {
+        sound[i]! += piece[i - from]!;
+        layers[i]!++;
+      }
+    played = Math.max(played, frame);
+  };
   Object.assign(context, {
-    createBuffer: (_channels: number, length: number) => ({
-      length,
-      sound: new Float32Array(length),
-      copyToChannel(from: Float32Array, channel: number) {
-        if (!channel) this.sound.set(from);
-      },
-      getChannelData() {
-        return this.sound;
-      },
-    }),
+    createBuffer(_channels: number, length: number) {
+      buffers++;
+      return {
+        length,
+        sound: new Float32Array(length),
+        // As in Chrome and Safari, what still plays from this buffer changes with it.
+        copyToChannel(from: Float32Array, channel: number) {
+          playTo(Math.floor(context.now * 48_000));
+          if (!channel) this.sound.set(from);
+        },
+        getChannelData() {
+          return this.sound;
+        },
+      };
+    },
   });
-  const started: { from: number; to: number; sound: Float32Array }[] = [],
-    stats = noStats();
+  const stats = noStats();
   const wakes: number[] = [];
   let late = 0,
-    plansMs = 0;
+    plansMs = 0,
+    makesMs = 0;
   class Source {
     private piece = { from: 0, to: 0, sound: new Float32Array() };
-    private sound: Float32Array;
-    constructor(_context: unknown, { buffer }: { buffer: Buffer }) {
-      this.sound = buffer.sound;
+    private sound = new Float32Array();
+    constructor() {
+      context.now += makesMs / 1000;
+    }
+    set buffer({ sound }: Buffer) {
+      this.sound = sound;
     }
     connect() {}
-    start(when: number, offset = 0) {
+    start(when: number, offset = 0, duration = Infinity) {
       // What the output plays next is rendered already.
       if (when < context.now + context.baseLatency) late++;
       const from = Math.round(when * 48_000),
-        sound = this.sound.subarray(Math.round(offset * 48_000));
+        begins = Math.round(offset * 48_000),
+        // Chrome plays a frame more than it's asked for, where a length isn't quite whole.
+        sound = this.sound.subarray(begins, begins + Math.floor(duration * 48_000) + 1);
       Object.assign(this.piece, { from, to: from + sound.length, sound });
       started.push(this.piece);
     }
@@ -506,6 +534,7 @@ function playSources(
       context.currentTime = Math.max(context.now, at / 48_000);
       context.works = worksMs(index);
       plansMs = planMs(index);
+      makesMs = makeMs(index);
       if (index === startsAnew) sources.reset();
       sources.push(chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0)));
       sources.planIfDue();
@@ -515,21 +544,22 @@ function playSources(
     for (const spy of spies) spy.mockRestore();
     nodes.AudioBufferSourceNode = before;
   }
-  // What's heard, and how many sources play each frame.
-  const length = chunks.at(-1)!.at,
-    sound = new Float32Array(length),
-    layers = new Uint8Array(length);
-  for (const { from, to, sound: piece } of started)
-    for (let i = from; i < Math.min(to, length); i++) {
-      sound[i]! += piece[i - from]!;
-      layers[i]!++;
-    }
-  return { sound, layers: layers.subarray(layers.indexOf(1)), late, stats, wakes };
+  playTo(length);
+  const starts = started.length;
+  return {
+    sound,
+    layers: layers.subarray(layers.indexOf(1)),
+    late,
+    stats,
+    wakes,
+    starts,
+    buffers,
+  };
 }
 
 test("a page that starts the sound itself plays each frame once, though its timers come late", () => {
   let turn = 0;
-  const { sound, layers, late, stats } = playSources(
+  const { sound, layers, late, stats, starts, buffers } = playSources(
     arrivals(2000, (index) => (index % 97 === 0 ? 28 : index % 41 === 0 ? 12 : 0.3)),
     () => (turn++ * 1.7) % 5,
   );
@@ -537,6 +567,9 @@ test("a page that starts the sound itself plays each frame once, though its time
   expect(stats.lost).toBe(0);
   expect(layers.every((count) => count === 1)).toBe(true);
   expect(silences(sound)).toEqual([]);
+  // Mostly what's there and what hides the next chunk at once, from a few buffers it fills again.
+  expect(starts).toBeLessThan(1500);
+  expect(buffers).toBeLessThan(20);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
 });
 
@@ -625,6 +658,20 @@ test("a page held up, as it takes a chunk or while it plans, goes on without a c
       }
 }, 20_000);
 
+test("a page held up for longer than it had planned plays nothing its buffers held before", () => {
+  // Chunks come up to 8 ms late, so what it starts is longer at one time and shorter at the next.
+  for (let index = 200; index < 212; index++) {
+    const { sound, late } = playSources(
+      arrivals(230, (at) => (at * 7) % 9),
+      () => 0,
+      (at) => (at === index ? [60] : []),
+    );
+    expect(late).toBe(0);
+    expect(silences(sound)).toHaveLength(1);
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
+
 test("a page that works for longer than it had leaves no gap and no click where the new sound begins", () => {
   // A chunk comes late every 3 seconds, and takes the page longer than the sound that can't change any more lasts.
   const isLate = (index: number) => index % 600 === 599;
@@ -637,6 +684,25 @@ test("a page that works for longer than it had leaves no gap and no click where 
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
     expect(bend(sound)).toBeLessThan(2 * notesBend);
+  }
+});
+
+test("a page that's slow to make a source leaves no hole between the last sound and the new one", () => {
+  // A chunk comes late every half second. What hides it is replaced at once.
+  const isLate = (index: number) => index % 100 === 99;
+  for (const makesMs of [4, 6]) {
+    const { sound, layers, late } = playSources(
+      arrivals(2000, (index) => (isLate(index) ? 18 : 0.3)),
+      () => 0,
+      undefined,
+      -1,
+      undefined,
+      (index) => (isLate(index) ? makesMs : 0),
+    );
+    expect(late).toBe(0);
+    expect(layers.every((count) => count === 1)).toBe(true);
+    // What it had may run out first. It dies away then, from wherever the notes were, but doesn't jump.
+    expect(bend(sound)).toBeLessThan(0.04);
   }
 });
 
