@@ -45,7 +45,7 @@ const fadeIn = 5 * ms;
 const mostDelay = 90 * ms;
 const uneven = 50 * ms;
 // How much sound two places are compared by, before a stretch that's played again and after one that's left out.
-const heard = 8 * ms;
+const heard = 4 * ms;
 const overlap = 5 * ms;
 // A step between two sounds goes over this many frames.
 const settles = 2 * ms;
@@ -183,12 +183,12 @@ export function createLiveHider() {
     }
     return ab / Math.sqrt(aa * bb);
   };
-  // The stretch between two lengths whose sides fit best: roughly, then to the frame. back: the sound before `at`
-  // against the sound a stretch before it; else the sound from `at` on against the sound a stretch after.
+  // The stretch between two lengths whose sides fit best: roughly, then to the frame. back: the last sound there is, which
+  // blends from `at` on, against the sound a stretch before it; else the sound from `at` on against the sound a stretch after.
   const found = { stretch: 0, fit: 0 };
   const search = (at: number, from: number, to: number, back: boolean) => {
     const length = back ? heard : overlap,
-      a = back ? at - length : at;
+      a = back ? at + ahead - length : at;
     let fit = -2,
       stretch = from;
     const look = (value: number, every: number) => {

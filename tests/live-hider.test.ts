@@ -93,7 +93,8 @@ test("a chunk that comes 25 ms late is hidden, and the delay it took goes again 
   expect(silences(sound)).toEqual([]);
   expect(stats.lost).toBe(0);
   const before = delayAt(2.9);
-  expect(delayAt(3.1) - before).toBeWithin(14, 40);
+  // It has 12 ms in hand.
+  expect(delayAt(3.1) - before).toBeWithin(13, 40);
   // As it isn't waited for, that's under way at once.
   expect(delayAt(4.5) - before).toBeLessThan(15);
   // 0.5 % faster: 5 ms a second.
@@ -351,6 +352,33 @@ test("where nothing fits, it goes back without a click: the sound it leaves fade
   expect(bend(sound, from)).toBeLessThan(
     1.1 * bend(Array.from({ length: 480 }, (_, i) => high(i))),
   );
+});
+
+test("it goes back to where the sound that blends fits, not only the sound before that", () => {
+  // Hits of a bass every 17 ms, and a quiet note that fits everywhere but there. The last hit comes 1 ms before the sound
+  // runs out, when the blend has begun.
+  const hider = createLiveHider(),
+    ends = 200 * chunkFrames,
+    every = 17 * ms,
+    sound = (frame: number) => {
+      const since = (((frame - ends + ms) % every) + every) % every;
+      return (
+        0.02 * Math.sin((2 * Math.PI * 440 * frame) / 48_000) +
+        0.5 * Math.sin((2 * Math.PI * 300 * since) / 48_000) * Math.exp(-since / (1.5 * ms))
+      );
+    };
+  let now = 0;
+  while (!hider.save().change) {
+    const frame = now - chunkFrames;
+    if (frame >= 0 && frame < ends && frame % chunkFrames === 0) {
+      const channel = Float32Array.from({ length: chunkFrames }, (_, i) => sound(frame + i));
+      hider.push({ frame, stampUs: 0, channels: [channel, channel] }, now);
+    }
+    hider.render(now, [new Float32Array(ms)]);
+    now += ms;
+  }
+  expect(now).toBeGreaterThan(ends);
+  expect(-hider.save().leaves).toBeWithin(every - 2, every + 3);
 });
 
 test("a stream that starts anew counts none of the last one's silences", () => {
