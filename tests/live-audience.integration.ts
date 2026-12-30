@@ -458,3 +458,32 @@ test("a listener who joins costs the others less than one whole list", async () 
     await f.close();
   }
 });
+
+// Each who joined had Core write the room to every listener some four times, and each phone draw it.
+test("listeners hear together who else joined, and whoever joins hears it at once", async () => {
+  const f = await liveFixture({ extraDevices: 8 });
+  const listen = async (device: Awaited<ReturnType<typeof f.connect>>) => {
+    const { ok } = await device.command({
+      type: "playLive",
+      sourceId: "concert",
+      deviceId: device.id,
+    });
+    assert.equal(ok, true);
+    assert.ok(device.state.outputs?.some((output) => output.deviceId === device.id));
+  };
+  try {
+    const host = await f.connect(-1);
+    assert.equal((await host.command(publication)).ok, true);
+    const first = await f.connect(2),
+      others = await Promise.all(Array.from({ length: 8 }, (_, index) => f.connect(3 + index)));
+    await listen(first);
+    await until(() => first.state.devices?.filter((device) => device.online).length === 12);
+    const from = first.messages.length;
+    for (const device of others) await listen(device);
+    await until(() => first.state.outputs?.length === 9);
+    const heard = first.messages.slice(from).filter(({ type }) => type === "state").length;
+    assert.ok(heard < others.length, `${heard} states for ${others.length} who joined`);
+  } finally {
+    await f.close();
+  }
+});

@@ -289,7 +289,7 @@ export async function createHub(options: HubOptions) {
             !servedBy(id)?.outputs.some((output) => output.deviceId === id && output.sound) ||
             !common.systemAudio?.error)
         : !!store.device(id) && store.remoteControlEnabled(),
-    changed: () => broadcast(),
+    changed: (devices) => listenersChanged(devices),
     sourceFailed: (sourceId, error) => {
       logPlaybackError(sourceId, "Capture", undefined, error);
       for (const playback of all())
@@ -3018,7 +3018,8 @@ export async function createHub(options: HubOptions) {
     }
     const playbackId = stateOf(playback).player.playbackId,
       source = live.source(sourceOf(playback) ?? ""),
-      tab = playback.renderer;
+      tab = playback.renderer,
+      joinsLive = source?.intent === "live" && !servedBy(deviceId);
     let direct: Awaited<ReturnType<typeof directMedia>> | undefined;
     // Keep the current renderer and output intent until changed Direct channels
     // are ready. A failed preparation leaves the same enable request retryable.
@@ -3098,7 +3099,7 @@ export async function createHub(options: HubOptions) {
       playback.session.reload(direct.prepared);
     }
     if (!playback.synced && current && next.sound !== current.sound) level(playback);
-    broadcast();
+    broadcast(joinsLive ? [deviceId, actor] : undefined);
   };
   // A Device's volume or mute reaches its player live, Direct or Synced.
   const setSound = async (
@@ -3311,18 +3312,33 @@ export async function createHub(options: HubOptions) {
   });
   // State goes out once per turn of the event loop: a hundred speakers leaving at once send one
   // state, not a hundred to every socket, which filled the 4 MB above and dropped every client (#644 ticket 10).
-  let pending = false;
-  const broadcast = () => {
-    if (!pending) {
-      pending = true;
-      setImmediate(flush);
+  // Given devices hear it at once, everybody else within a second, soon enough for others' names and states, together
+  // with what else came until then.
+  let pending: "all" | Set<string> | undefined, later: ReturnType<typeof setTimeout> | undefined;
+  const broadcast = (devices?: string[]) => {
+    if (closed) return;
+    if (!pending) setImmediate(flush);
+    if (!devices) {
+      pending = "all";
+      clearTimeout(later);
+      later = undefined;
+    } else if (pending !== "all") {
+      pending = new Set([...(pending ?? []), ...devices]);
+      later ??= setTimeout(broadcast, 1000);
     }
   };
+  // Each who joins a Live, starts to hear it or falls behind would else have the room written to every other listener:
+  // for fifty who come at once 200 times to each of fifty phones, which draw it, while Live's sound waits.
+  const listenersChanged = (devices?: string[]) =>
+    broadcast(devices?.every((id) => intentOf(servedBy(id)) === "live") ? devices : undefined);
   const flush = () => {
-    if (!pending) return;
-    pending = false;
+    const to = pending;
+    if (!to) return;
+    pending = undefined;
     if (closed || !sockets.size) return;
+    const hears = (socket: Socket<SocketData>) => to === "all" || to.has(deviceOf(socket));
     for (const socket of sockets) {
+      if (!hears(socket)) continue;
       try {
         socket.data.authorize();
       } catch {
@@ -3504,6 +3520,7 @@ export async function createHub(options: HubOptions) {
       ]),
     );
     for (const socket of sockets) {
+      if (!hears(socket)) continue;
       const actor = deviceOf(socket);
       const privateIds = new Set<string>();
       // The device that shares sees who receives its own share, by name and state, even privately: its source stays.
@@ -5495,7 +5512,8 @@ export async function createHub(options: HubOptions) {
         if (behind) {
           const before = behindOf.get(socket);
           behindOf.set(socket, behind);
-          if (before?.picture !== behind.picture || before?.sound !== behind.sound) broadcast();
+          if (before?.picture !== behind.picture || before?.sound !== behind.sound)
+            listenersChanged([deviceOf(socket)]);
           return;
         }
         const player = parsePlayer(message);
@@ -5834,7 +5852,7 @@ export async function createHub(options: HubOptions) {
             }
             if (!fresh && playNow) {
               select();
-              broadcast();
+              broadcast(source.intent === "live" ? [deviceId] : undefined);
             }
             if (fresh) {
               // A new item's selection and outputs change only once the Session admits it, so a refused Play changes neither.
@@ -6404,6 +6422,7 @@ export async function createHub(options: HubOptions) {
   const close = () =>
     (closing ??= (async () => {
       closed = true;
+      clearTimeout(later);
       remote.close();
       live.close();
       forwarder.stop();

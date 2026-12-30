@@ -23,7 +23,8 @@ export function createSendspin(options: {
   privateKey?: string;
   name: string;
   admit: (clientId: string, loopback: boolean) => boolean;
-  changed: () => void;
+  /** The devices whose own state changed, or none where it may be anybody's. */
+  changed: (devices?: string[]) => void;
   ffmpeg?: Ffmpeg;
   savedDelay?: (clientId: string) => number | undefined;
   saveDelay?: (clientId: string, delay: number) => void;
@@ -258,6 +259,16 @@ export function createSendspin(options: {
       if (source && source.epoch === message.epoch)
         source.queued = Math.max(0, source.queued - message.bytes);
     } else if (message.type === "status") {
+      const known = () => [...receivers.keys(), ...clients, ...delays.keys()];
+      const stateOf = (id: string) =>
+        JSON.stringify([
+          clients.has(id),
+          delays.get(id),
+          stalled.has(id),
+          started.has(id),
+          receivers.get(id),
+        ]);
+      const before = new Map(known().map((id) => [id, stateOf(id)]));
       clients = new Set(message.value.clients);
       delays = new Map(message.value.delays);
       stalled = new Set(message.value.stalled);
@@ -270,7 +281,10 @@ export function createSendspin(options: {
           ],
         ),
       );
-      options.changed();
+      const changed = [...new Set([...before.keys(), ...known()])].filter(
+        (id) => before.get(id) !== stateOf(id),
+      );
+      if (changed.length) options.changed(changed);
     }
   });
   const bridge = (socket: WebSocket, query: string) => {
