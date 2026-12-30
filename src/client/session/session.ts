@@ -40,7 +40,7 @@ import type { DeviceSharing } from "../../shared/device-sharing";
 import { connectRemoteText } from "../remote-text";
 import { couchApp } from "./native-context";
 import { coreNow, setCoreTime } from "../core-clock";
-import { isTvPresentation } from "./presentation";
+import { isAndroid, isTvPresentation } from "./presentation";
 import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
 import { reloadAppShell } from "../register-sw";
@@ -560,7 +560,7 @@ export function useSession(
         } else if (message.type === "livePeers" || message.type === "liveSignal") {
           player?.receive(message);
         } else if (message.type === "sendspin") {
-          hearsLive = message.listen && !!message.live;
+          hearsLive = isAndroid() && message.listen && !!message.live;
           hearLive(hearsLive);
           listen(
             message.listen,

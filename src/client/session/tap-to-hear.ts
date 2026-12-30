@@ -32,7 +32,6 @@ export function waitForTap(unlock: (() => void) | null) {
 export function hear() {
   const unlock = unlockSound;
   waitForTap(null);
-  if (!unlock) return;
-  unlock();
+  unlock?.();
   playAgain();
 }

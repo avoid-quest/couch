@@ -103,8 +103,10 @@ test("on a phone that hears Live and then something else, the element plays on w
   hearLive(false);
   holdNowPlaying(undefined, false);
   expect(element.volume).toBeLessThan(0.01);
+  // Another app may have paused it by then, so it starts again.
+  expect(element.calls).toEqual(["play", "play"]);
   holdNowPlaying("playing", false);
-  expect(element.calls).toEqual(["play"]);
+  expect(element.calls).toEqual(["play", "play"]);
 });
 
 test("the element that the browser refused before a tap plays after it, and none that isn't wanted", async () => {
@@ -116,14 +118,23 @@ test("the element that the browser refused before a tap plays after it, and none
   expect(element.calls).toEqual(["play", "play"]);
 });
 
-test("a computer's element stays at 0, or the computer couldn't sleep, and lets go with the connection", async () => {
-  const { element, holdNowPlaying, hearLive, loseLive } = await page(computer);
+test("a computer's element stays at 0, or the computer couldn't sleep", async () => {
+  const { element, holdNowPlaying, loseLive, during } = await page(computer);
   holdNowPlaying("playing", false);
-  hearLive(true);
   expect(element.volume).toBe(0);
+  // Nor does it wait for Live without a connection.
   holdNowPlaying(null, false);
-  expect(element.calls).toEqual(["play"]);
-  loseLive();
+  during(loseLive);
   expect(element.calls).toEqual(["play", "pause", "let go"]);
   expect(element.volume).toBe(0);
+});
+
+test("a page that doesn't know its volume any more keeps to what it knew", async () => {
+  const { element, holdNowPlaying, hearLive } = await page(phone);
+  hearLive(true);
+  holdNowPlaying("playing", undefined);
+  expect(element.volume).toBeLessThan(0.01);
+  holdNowPlaying("playing", false);
+  holdNowPlaying("playing", undefined);
+  expect(element.volume).toBe(1);
 });

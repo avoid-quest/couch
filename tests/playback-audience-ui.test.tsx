@@ -299,8 +299,8 @@ test("the page holds its place for Live and for a Playback that sounds here, and
   expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(["playing", false]);
   expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual(["playing", true]);
   expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual(["playing", true]);
-  // Until it knows, it's quiet.
-  expect(hold({ ...live, devices: [] })).toEqual(["playing", true]);
+  // It doesn't know.
+  expect(hold({ ...live, devices: [] })).toEqual(["playing", undefined]);
   const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
   const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
   expect(hold(group)).toEqual(["playing", false]);
@@ -346,7 +346,15 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   session(state);
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
   connected = true;
-  session(state);
+  // Nor while the page shows a TV where nothing plays.
+  session({
+    ...state,
+    playback: undefined,
+    controls: undefined,
+    player: { ...state.player, playbackId: null, status: "idle" },
+  });
+  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  session({ ...fixture(), queue: [], currentEntryId: null });
   expect(sent).toEqual([]);
   // Ordinary player updates cannot clear Live or supply stale programme metadata.
   session({
@@ -391,6 +399,7 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     ...fixture(),
     controls: { ...audience, leave: false },
     outputs: [],
+    playbacks: fixture().playbacks!.map((playback) => ({ ...playback, outputs: [] })),
     queue: [],
     currentEntryId: null,
     player: { ...fixture().player, playbackId: null, status: "idle" },

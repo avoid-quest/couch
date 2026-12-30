@@ -16,7 +16,7 @@ let held: Hold = null,
   // What the page wants for the Playback it shows, and whether this device is muted or at 0, as until it knows.
   shown: Hold = null,
   isQuiet = true,
-  // Whether this page hears Live, by Core's last word, whatever it shows.
+  // Whether this page hears Live on Android, by Core's last word, whatever it shows.
   hearsLive = false,
   waiting: ReturnType<typeof setTimeout> | undefined,
   usual: number | undefined;
@@ -32,9 +32,9 @@ function follow() {
   }
   // On Android Couch turns that element up while Live is heard, so that Chrome doesn't freeze the page: it does a minute
   // and a half after the last sound, and then Live never comes back. Not while it's quiet here, as a page with sound
-  // takes it from the person's own music. On a computer the volume is 0 and stays so.
+  // takes it from the person's own music.
   usual ??= silent?.volume;
-  if (silent && usual) silent.volume = hearsLive && !isQuiet ? 1 : usual;
+  if (silent && usual !== undefined) silent.volume = hearsLive && !isQuiet ? 1 : usual;
 }
 
 /** A browser that waits for a tap before it plays sound refused this element, too. */
@@ -42,14 +42,15 @@ export function playAgain() {
   if (held === "playing") nowPlaying.start();
 }
 
-/** For the Playback the page shows. */
-export function holdNowPlaying(hold: Hold | undefined, quiet: boolean) {
+/** For the Playback the page shows. With undefined it stays as it is, but starts again if another app paused it. */
+export function holdNowPlaying(hold: Hold | undefined, quiet: boolean | undefined) {
   if (hold !== undefined) shown = hold;
-  isQuiet = quiet;
+  else if (!hearsLive) held = null;
+  isQuiet = quiet ?? isQuiet;
   follow();
 }
 
-/** Core's word to this page, on each connection and with each change. */
+/** Core's word to a page on Android, on each connection and with each change. */
 export function hearLive(is: boolean) {
   clearTimeout(waiting);
   waiting = undefined;
@@ -57,8 +58,7 @@ export function hearLive(is: boolean) {
   follow();
 }
 
-/** The connection is gone, and Live's sound with it. On a phone the page has to stay awake to get it back. */
+/** The connection is gone, and Live's sound with it. The page has to stay awake to get it back. */
 export function loseLive() {
-  if (usual) waiting ??= setTimeout(hearLive, waitsMs, false);
-  else hearLive(false);
+  waiting ??= setTimeout(hearLive, waitsMs, false);
 }

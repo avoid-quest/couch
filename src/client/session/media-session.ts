@@ -122,9 +122,13 @@ export function useMediaSession() {
     playbackCapabilities(state, connected);
   // Unhandled, Play, Pause and Stop would pause or play this page's elements behind Core's back (on Android the SDK's
   // silent keep-alive element) while the sound plays on, so while something plays, those it can't use now do nothing.
-  // Nor while a phone without a connection waits for Live (now-playing.ts).
+  // Nor to a Live that this device hears, whatever the page shows, and without a connection too (now-playing.ts).
+  const hearsLive = state?.playbacks?.some(
+    ({ mode, outputs }) =>
+      mode === "live" && outputs?.some((output) => output.deviceId === deviceId() && output.sound),
+  );
   const inert =
-    playbackId || listening
+    playbackId || hearsLive
       ? new Set<MediaSessionAction>(["play", "pause", "stop"])
       : new Set<MediaSessionAction>();
   const allowed = listening
@@ -204,7 +208,7 @@ export function useMediaSession() {
       ? holdOf({ ownElement, playing: listening || playing, loading })
       : null;
   const own = state?.devices?.find((device) => device.id === deviceId());
-  const quiet = !own?.volume || own.muted;
+  const quiet = own && (!own.volume || own.muted);
   useEffect(() => holdNowPlaying(hold, quiet), [hold, quiet]);
   useEffect(() => () => holdNowPlaying(null, true), []);
   useEffect(() => {
