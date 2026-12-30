@@ -442,7 +442,8 @@ function playSources(
     sound = new Float32Array(length),
     layers = new Uint8Array(length);
   let played = 0,
-    buffers = 0;
+    buffers = 0,
+    keeps = 0;
   // What's heard up to a frame, and how many sources play each.
   const playTo = (frame: number) => {
     for (const { from, to, sound: piece } of started)
@@ -522,7 +523,8 @@ function playSources(
     }),
   ];
   try {
-    const sources = createLiveSources(context as unknown as AudioContext, {} as AudioNode);
+    const sources = createLiveSources(context as unknown as AudioContext, {} as AudioNode),
+      given: ReturnType<typeof chunkAt>[] = [];
     for (const [index, { frame, at }] of chunks.entries()) {
       while (timer && timer.at < at) {
         const { run, at: due } = timer;
@@ -536,10 +538,13 @@ function playSources(
       plansMs = planMs(index);
       makesMs = makeMs(index);
       if (index === startsAnew) sources.reset();
-      sources.push(chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0)));
+      const chunk = chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0));
+      given.push(chunk);
+      sources.push(chunk);
       sources.planIfDue();
     }
     addStats(stats, sources.takeStats());
+    keeps = given.filter(({ channels }) => channels.some(({ length }) => length)).length;
   } finally {
     for (const spy of spies) spy.mockRestore();
     nodes.AudioBufferSourceNode = before;
@@ -554,12 +559,13 @@ function playSources(
     wakes,
     starts,
     buffers,
+    keeps,
   };
 }
 
 test("a page that starts the sound itself plays each frame once, though its timers come late", () => {
   let turn = 0;
-  const { sound, layers, late, stats, starts, buffers } = playSources(
+  const { sound, layers, late, stats, starts, buffers, keeps } = playSources(
     arrivals(2000, (index) => (index % 97 === 0 ? 28 : index % 41 === 0 ? 12 : 0.3)),
     () => (turn++ * 1.7) % 5,
   );
@@ -570,6 +576,8 @@ test("a page that starts the sound itself plays each frame once, though its time
   // Mostly what's there and what hides the next chunk at once, from a few buffers it fills again.
   expect(starts).toBeLessThan(1500);
   expect(buffers).toBeLessThan(20);
+  // Of the chunks only those that still wait to be planned: the others would be garbage of a phone's page.
+  expect(keeps).toBeLessThan(10);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
 });
 

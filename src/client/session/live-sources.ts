@@ -115,7 +115,12 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
-      for (const { chunk, at } of came.splice(0)) hider.push(chunk, at);
+      for (const { chunk, at } of came.splice(0)) {
+        hider.push(chunk, at);
+        // The hider has a copy. A phone's browser would keep the chunk until it collects all its garbage, and does that
+        // the sooner the more there is: it holds up the page, the Worker and the sound's own thread.
+        for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
+      }
       // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
       // goes out first.
       plan(from, known - earliest < enough / 3 ? 0 : earliest + reach, true);
