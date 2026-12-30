@@ -418,6 +418,8 @@ function playSources(
   planMs = (_index: number) => 0,
   // How long the page takes to make a source.
   makeMs = (_index: number) => 0,
+  // How long the page holds the sound's graph once it has planned with a chunk.
+  graphMs = (_index: number) => 0,
 ) {
   const context = {
     state: "running",
@@ -436,18 +438,23 @@ function playSources(
     },
   };
   type Buffer = { length: number; sound: Float32Array };
-  type Started = { from: number; to: number; sound: Float32Array };
+  // joined: when its source was connected or got its buffer, whichever came last.
+  type Started = { from: number; to: number; sound: Float32Array; joined: number };
   const started: Started[] = [],
+    holds: { from: number; to: number }[] = [],
     length = chunks.at(-1)!.at,
     sound = new Float32Array(length),
     layers = new Uint8Array(length);
   let played = 0,
     buffers = 0,
     keeps = 0;
-  // What's heard up to a frame, and how many sources play each.
+  // What's heard up to a frame, and how many sources play each. While the page holds the graph, the output knows only the
+  // sources that were in it as it last rendered.
   const playTo = (frame: number) => {
-    for (const { from, to, sound: piece } of started)
+    for (const { from, to, sound: piece, joined } of started)
       for (let i = Math.max(from, played); i < Math.min(to, frame, length); i++) {
+        if (holds.some((hold) => i >= hold.from && i < hold.to && joined > hold.from - 128))
+          continue;
         sound[i]! += piece[i - from]!;
         layers[i]!++;
       }
@@ -476,22 +483,28 @@ function playSources(
     plansMs = 0,
     makesMs = 0;
   class Source {
-    private piece = { from: 0, to: 0, sound: new Float32Array() };
-    private sound = new Float32Array();
+    private piece = { from: 0, to: 0, sound: new Float32Array(), joined: 0 };
+    private set: Buffer | null = null;
     constructor() {
       context.now += makesMs / 1000;
     }
-    set buffer({ sound }: Buffer) {
-      this.sound = sound;
+    get buffer() {
+      return this.set;
     }
-    connect() {}
+    set buffer(buffer) {
+      this.set = buffer;
+      this.connect();
+    }
+    connect() {
+      this.piece.joined = context.now * 48_000;
+    }
     start(when: number, offset = 0, duration = Infinity) {
       // What the output plays next is rendered already.
       if (when < context.now + context.baseLatency) late++;
       const from = Math.round(when * 48_000),
         begins = Math.round(offset * 48_000),
         // Chrome plays a frame more than it's asked for, where a length isn't quite whole.
-        sound = this.sound.subarray(begins, begins + Math.floor(duration * 48_000) + 1);
+        sound = this.set!.sound.subarray(begins, begins + Math.floor(duration * 48_000) + 1);
       Object.assign(this.piece, { from, to: from + sound.length, sound });
       started.push(this.piece);
     }
@@ -542,6 +555,10 @@ function playSources(
       given.push(chunk);
       sources.push(chunk);
       sources.planIfDue();
+      const from = context.now * 48_000,
+        to = from + graphMs(index) * ms;
+      if (to > from) holds.push({ from, to });
+      context.now = to / 48_000;
     }
     addStats(stats, sources.takeStats());
     keeps = given.filter(({ channels }) => channels.some(({ length }) => length)).length;
@@ -710,6 +727,24 @@ test("a page that's slow to make a source leaves no hole between the last sound 
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
     // What it had may run out first. It dies away then, from wherever the notes were, but doesn't jump.
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
+
+test("a page that holds the sound's graph right after it has planned leaves no hole", () => {
+  // Chrome deletes all the sources it has collected at once, and its output takes in no new one meanwhile.
+  for (let index = 200; index < 212; index++) {
+    const { sound, layers, late } = playSources(
+      arrivals(230, (at) => (at * 7) % 9),
+      () => 0,
+      undefined,
+      -1,
+      undefined,
+      undefined,
+      (at) => (at === index ? 30 : 0),
+    );
+    expect(late).toBe(0);
+    expect(layers.every((count) => count === 1)).toBe(true);
     expect(bend(sound)).toBeLessThan(0.04);
   }
 });
