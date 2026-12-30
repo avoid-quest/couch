@@ -36,7 +36,7 @@ export async function until(predicate: () => boolean) {
   }
 }
 
-/** What Core tells a page at once comes within a few of its answers, however slow the computer; what waits takes a second. */
+/** What Core tells a page at once comes within a few of its answers, however slow the computer; what waits may take a second. */
 export async function atOnce(page: { ask: () => Promise<void> }, predicate: () => boolean) {
   for (let answers = 0; !predicate(); answers++) {
     if (answers === 20) throw new Error("Core told this page nothing of it at once.");

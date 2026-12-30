@@ -495,8 +495,44 @@ test("listeners hear together who else came, joined and went, and whoever joins 
     const isOnline = (id: string) =>
       first.state.devices!.find((device) => device.id === id)!.online;
     await until(() => first.state.outputs?.length === 9 && others.every(({ id }) => !isOnline(id)));
-    const seconds = Math.ceil((performance.now() - began) / 1000);
+    // One more, as a page's moment comes again a little before the second is over.
+    const seconds = Math.ceil((performance.now() - began) / 1000) + 1;
     assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
+  } finally {
+    await f.close();
+  }
+});
+
+// Told in one go, fifty pages filled the computer's line and Live's sound waited behind them.
+test("while people keep coming every page hears of each within a second, and not all pages at the same time", async () => {
+  const f = await liveFixture({ extraDevices: 69 });
+  try {
+    const pages = [f.receiver],
+      cameAt = new Map<string, number>(),
+      waits: number[] = [];
+    for (let index = 2; index < 22; index++) pages.push(await f.connect(index));
+    const heard = pages.map((page) => {
+      const at = new Map<string, number>();
+      page.socket.on("message", () => {
+        for (const { id, online } of page.state.devices ?? [])
+          if (online && !at.has(id)) at.set(id, performance.now());
+      });
+      return at;
+    });
+    for (let index = 22; index < 72; index++) {
+      const { id } = await f.connect(index);
+      cameAt.set(id, performance.now());
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await until(() => heard.every((at) => [...cameAt.keys()].every((id) => at.has(id))));
+    for (const at of heard) for (const [id, came] of cameAt) waits.push(at.get(id)! - came);
+    const longest = Math.max(...waits);
+    // Half a second to spare, for a slow computer.
+    assert.ok(longest < 1_500, `a page heard of someone only after ${Math.round(longest)} ms`);
+    const last = [...cameAt.keys()].at(-1)!,
+      times = heard.map((at) => at.get(last)!),
+      spread = Math.max(...times) - Math.min(...times);
+    assert.ok(spread > 400, `all pages heard of the last one within ${Math.round(spread)} ms`);
   } finally {
     await f.close();
   }

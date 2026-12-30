@@ -209,6 +209,9 @@ type SocketData = {
   authorize: () => void;
   window: number;
   count: number;
+  /** Which of the second's moments is this page's to hear of others, and whether there is something to hear. */
+  moment: number;
+  waits?: boolean;
   sendspin?: string;
   /** Since when its player says that it failed. */
   failedAt?: number;
@@ -3312,20 +3315,35 @@ export async function createHub(options: HubOptions) {
   });
   // State goes out once per turn of the event loop: a hundred speakers leaving at once send one
   // state, not a hundred to every socket, which filled the 4 MB above and dropped every client (#644 ticket 10).
-  // Given devices hear it at once, everybody else within a second, soon enough for others' names and states, together
-  // with what else came until then.
-  let pending: "all" | Set<string> | undefined, later: ReturnType<typeof setTimeout> | undefined;
+  let pending: "all" | Set<string> | undefined;
+  const tell = (to: "all" | string[]) => {
+    if (!pending) setImmediate(flush);
+    pending = to === "all" || pending === "all" ? "all" : new Set([...(pending ?? []), ...to]);
+  };
+  // Given devices hear it at once, every other page at its own moment within a second, soon enough for others' names and
+  // states, together with what else came until then. Fifty pages told in one go fill a 100 Mbit line for 25 ms, and
+  // Live's sound waits behind them. Twenty moments of 48 ms: a second holds even when timers run a little late.
+  const moments = 20;
+  let opened = 0,
+    moment = 0,
+    turns: ReturnType<typeof setInterval> | undefined;
+  const nextMoment = () => {
+    const waiting = [...sockets].filter(({ data }) => data.waits);
+    if (!waiting.length) {
+      clearInterval(turns);
+      turns = undefined;
+      return;
+    }
+    moment = (moment + 1) % moments;
+    const due = waiting.filter(({ data }) => data.moment === moment);
+    if (due.length) tell(due.map(deviceOf));
+  };
   const broadcast = (devices?: string[]) => {
     if (closed) return;
-    if (!pending) setImmediate(flush);
-    if (!devices) {
-      pending = "all";
-      clearTimeout(later);
-      later = undefined;
-    } else if (pending !== "all") {
-      pending = new Set([...(pending ?? []), ...devices]);
-      later ??= setTimeout(broadcast, 1000);
-    }
+    tell(devices ?? "all");
+    if (pending === "all") return;
+    for (const { data } of sockets) data.waits = true;
+    turns ??= setInterval(nextMoment, 48);
   };
   // Each who opens the page, joins a Live, starts to hear it or falls behind would else have the room written to every
   // other page: for fifty who come at once 200 times to each of fifty phones, which draw it, while Live's sound waits.
@@ -3349,6 +3367,7 @@ export async function createHub(options: HubOptions) {
     const hears = (socket: Socket<SocketData>) => to === "all" || to.has(deviceOf(socket));
     for (const socket of sockets) {
       if (!hears(socket)) continue;
+      socket.data.waits = false;
       try {
         socket.data.authorize();
       } catch {
@@ -5233,6 +5252,7 @@ export async function createHub(options: HubOptions) {
         authorize,
         window: Date.now(),
         count: 0,
+        moment: opened++ % moments,
       })
         ? undefined
         : json({ error: "WebSocket upgrade required." }, 400);
@@ -6434,7 +6454,7 @@ export async function createHub(options: HubOptions) {
   const close = () =>
     (closing ??= (async () => {
       closed = true;
-      clearTimeout(later);
+      clearInterval(turns);
       remote.close();
       live.close();
       forwarder.stop();
