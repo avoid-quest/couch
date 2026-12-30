@@ -224,6 +224,35 @@ test("a stall right after the first sound repeats only that sound, not what was 
     }
 });
 
+test("a stream that stalls in its first tenth of a second makes no click as what the stall held trickles in", () => {
+  const half = chunkFrames / 2;
+  for (let soundMs = 55; soundMs <= 115; soundMs += 10)
+    for (let untilMs = 200; untilMs <= 320; untilMs += 24) {
+      const hider = createLiveHider(),
+        sound = new Float32Array(600 * ms);
+      let sent = 0,
+        nextAt = 0;
+      for (let now = 0; now + quantum <= sound.length; now += quantum) {
+        while (sent + half <= now && nextAt <= now) {
+          if (sent + half > soundMs * ms && now < untilMs * ms) break;
+          hider.push(
+            {
+              frame: sent,
+              stampUs: 0,
+              channels: [Float32Array.from({ length: half }, (_, i) => note(sent + i))],
+            },
+            now,
+          );
+          sent += half;
+          // Less than a millisecond apart, once they come again.
+          if (now >= untilMs * ms) nextAt = Math.max(nextAt, now - quantum) + 0.8 * ms;
+        }
+        hider.render(now, [sound.subarray(now, now + quantum)]);
+      }
+      expect(bend(sound)).toBeLessThan(2 * notesBend);
+    }
+});
+
 test("a second long stall within two seconds isn't waited for either", () => {
   const lateMs = (index: number) =>
       Math.max(0.3, ...[600, 800].map((from) => (index < from ? 0 : 300 - (index - from) * 5))),
@@ -524,7 +553,7 @@ test("a sound that runs out again just as it comes back from what dies away make
     }
     while (!hider.save().isDying || hider.save().change) go();
     // Nothing is loud here, so one of the nearest stretches will do.
-    expect(hider.save().stretch).toBeLessThan(200 * ms);
+    expect(hider.save().stretch).toBeLessThan(210 * ms);
     // It needs 7 ms at least.
     const until = now - 7 * ms + more;
     while (sent < until) send(Math.min(sent + chunkFrames, until));
@@ -545,6 +574,16 @@ test("a hit isn't heard again where a long stall dies away", () => {
         stall = 48_000,
         sound = new Float32Array(stall + 400 * ms),
         hit = stall - agoMs * ms;
+      // The stream before was louder, which no longer counts.
+      hider.push(
+        {
+          frame: 2 * stall,
+          stampUs: 0,
+          channels: [1, 1].map((loud) => new Float32Array(64_000).fill(loud)),
+        },
+        0,
+      );
+      hider.reset();
       for (let now = 0; now < sound.length; now += ms) {
         const frame = now - chunkFrames;
         if (frame >= 0 && frame % chunkFrames === 0 && now <= stall)

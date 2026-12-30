@@ -98,6 +98,10 @@ export function createLiveHider() {
   // The last 2.7 s of sound by frame, and both channels' sum, which places are compared by.
   const sound = Array.from({ length: channels }, () => new Float32Array(size)),
     sum = new Float32Array(size);
+  // How loud the louder side gets in each 10 ms of the last 1.3 s, and which of those is the newest. What dies away is
+  // chosen by that: reading all the sound for it takes longer than an output's callback has.
+  const peaks = new Float32Array(128);
+  let newest = 0;
   // Where this stream's sound begins, and ends (-1: there's none).
   let begin = 0,
     end = -1;
@@ -222,12 +226,12 @@ export function createLiveHider() {
     const value = from[at & mask]!;
     return place.part ? value + (from[(at + 1) & mask]! - value) * place.part : value;
   };
-  // How loud the louder side gets from a frame on, as it dies away.
-  const loudest = (from: number, length: number) => {
+  // How loud it gets from a frame on, as it dies away, as far as it takes to tell that it's no softer than another.
+  const loudest = (from: number, length: number, other: number) => {
+    const first = Math.floor(from / loose);
     let most = 0;
-    for (let i = 0; i < length; i += 5)
-      for (const side of sound)
-        most = Math.max(most, Math.abs(side[(from + i) & mask]!) * (1 - i / (fadeOut + loose)));
+    for (let i = 0; i * loose <= length && most < other; i++)
+      most = Math.max(most, peaks[(first + i) & 127]! * (1 - (i * loose) / (fadeOut + 2 * loose)));
     return most;
   };
   // How much sound follows what it plays next, before it has to go back.
@@ -295,7 +299,7 @@ export function createLiveHider() {
       beyond = Math.ceil(now - place.next - air.soon - furthest);
     if (over < farTooMuch) place.since = -1;
     else if (place.since < 0) place.since = now;
-    if (isFar(now) && !place.change && spare >= least) {
+    if (isFar(now) && !place.change && spare >= Math.max(least, beyond)) {
       place.lookedAt = now;
       search(place.next, Math.max(least, beyond), Math.min(mostLeftOut, spare), false);
       if (found.fit >= fits || now - place.since > patience || beyond > 0) {
@@ -317,7 +321,10 @@ export function createLiveHider() {
     push({ frame, channels: from }: LiveChunk, now: number) {
       const length = from[0]?.length ?? 0;
       if (!length) return;
-      if (end < 0) place.next = end = begin = frame;
+      if (end < 0) {
+        place.next = end = begin = frame;
+        newest = Math.floor(frame / loose) - 1;
+      }
       // Core left something out: that's silence, after what's in hand. It dies away and comes in again over 2 ms.
       const isApart = frame > end;
       if (isApart) {
@@ -328,6 +335,7 @@ export function createLiveHider() {
             channel[i & mask] = last * Math.max(0, 1 - (i - end) / settles);
         }
       }
+      let loud = 0;
       for (let i = 0; i < length; i++) {
         const at = (frame + i) & mask,
           part = isApart ? Math.min(1, i / settles) : 1,
@@ -336,6 +344,11 @@ export function createLiveHider() {
         sound[0]![at] = left;
         sound[1]![at] = right;
         sum[at] = left + right;
+        loud = Math.max(loud, Math.abs(left), Math.abs(right));
+      }
+      for (let at = Math.floor(frame / loose); at * loose < frame + length; at++) {
+        while (newest < at) peaks[(newest = Math.max(newest + 1, at - 127)) & 127] = 0;
+        peaks[at & 127] = Math.max(peaks[at & 127]!, loud);
       }
       end = Math.max(end, frame + length);
       stay();
@@ -362,12 +375,12 @@ export function createLiveHider() {
           // What dies away goes back only once, by at least as long as that takes, if there's as much. A hit in it would be
           // heard twice, so it's the nearest that gets no louder than what was just played, or else the calmest.
           if (place.isDying) {
-            const before = loudest(place.next - hides, hides),
+            const before = loudest(place.next - hides, hides, Infinity),
               there = Math.min(furthestBack, place.next - begin);
             let calmest = fadeOut + loose,
               softest = Infinity;
-            for (let back = calmest; back <= there && softest > before; back += least) {
-              const loud = loudest(place.next - back, fadeOut + loose);
+            for (let back = calmest; back <= there && softest > before; back += loose) {
+              const loud = loudest(place.next - back, fadeOut + loose, softest);
               if (loud < softest) [calmest, softest] = [back, loud];
             }
             goBack(calmest - loose, calmest);
