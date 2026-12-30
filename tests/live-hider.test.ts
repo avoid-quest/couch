@@ -725,3 +725,20 @@ test("a stream that starts anew on the page's player ends the old one, without a
     expect(bend(sound)).toBeLessThan(0.04);
   }
 });
+
+test("a stream that starts anew while the page is slow doesn't sound together with the old one", () => {
+  for (let chunk = 1000; chunk < 1009; chunk++) {
+    const { layers, late, sound } = playSources(
+      arrivals(1200, (index) => (index % 40 === 39 && index < chunk ? 30 : 0.3)),
+      () => 0,
+      undefined,
+      chunk,
+      undefined,
+      // Too slow to stop the old one in time.
+      (index) => (index === chunk ? 4 : 0),
+    );
+    expect(late).toBe(0);
+    expect(layers.every((count) => count <= 1)).toBe(true);
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
