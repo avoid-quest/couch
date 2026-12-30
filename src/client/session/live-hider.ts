@@ -40,9 +40,11 @@ const pause = 50 * ms;
 // next sound comes in over 5 ms, at the delay from before the stall.
 const hides = 40 * ms;
 const fadeOut = 120 * ms;
+// It comes from this much of the last sound: more than a beat, so that there's mostly a stretch in it without a hit.
+const furthestBack = 6 * fadeOut;
 const fadeIn = 5 * ms;
-// It never falls further behind the soonest chunk than this: from there on a stall is silence. Further only where the air
-// is like that all the time, as where a Wi-Fi brings its packets in bursts, or at the third such stall within seconds:
+// It never falls further behind the soonest chunk than this: from there on a stall isn't hidden. Further only where the
+// air is like that all the time, as where a Wi-Fi brings its packets in bursts, or at the third such stall within seconds:
 // this much further than it has learned, as bursts aren't regular.
 const mostDelay = 90 * ms;
 const uneven = 50 * ms;
@@ -218,6 +220,13 @@ export function createLiveHider() {
     const value = from[at & mask]!;
     return place.part ? value + (from[(at + 1) & mask]! - value) * place.part : value;
   };
+  // How loud the sound gets from a frame on, as it dies away.
+  const loudest = (from: number, length: number) => {
+    let most = 0;
+    for (let i = 0; i < length; i += 10)
+      most = Math.max(most, Math.abs(sum[(from + i) & mask]!) * (1 - i / fadeOut));
+    return most;
+  };
   // How much sound follows what it plays next, before it has to go back.
   const left = () => end - ahead - place.next;
   // The sound runs out: goes back by a stretch between two lengths, and no further than this stream's sound goes.
@@ -260,7 +269,7 @@ export function createLiveHider() {
     const at = Math.round(now - need());
     // What dies away may still blend from one place into another.
     if (place.isDying && place.change) return;
-    if (at < Math.max(place.next, place.dryAt) || end - at <= fadeIn + ahead) return;
+    if (at < Math.max(place.next, place.dryAt) || end - at <= overlap) return;
     // Counted only now, as a page that plans ahead takes most of the silence it plans back. What Core left out is none.
     if (place.dryAt >= 0) place.lost++;
     place.leaves = at - place.next;
@@ -343,9 +352,18 @@ export function createLiveHider() {
           const from = place.stretch ? place.stretch + 2 * ms : least,
             room = air.soon + furthest - (now + i - place.next);
           place.isDying ||= place.repeated >= hides || from > room;
-          // What dies away goes back only once, by at least as long as that takes, if there's as much.
-          if (place.isDying) goBack(fadeOut, 2 * fadeOut);
-          else goBack(from, Math.min(room, place.stretch ? from + most : most));
+          // What dies away goes back only once, by at least as long as that takes, if there's as much. A hit in it would be
+          // heard twice, so it's the nearest that gets no louder than what was just played, or else the calmest.
+          if (place.isDying) {
+            const before = loudest(place.next - hides, hides);
+            let calmest = fadeOut,
+              softest = Infinity;
+            for (let back = fadeOut; back <= furthestBack && softest > before; back += least) {
+              const loud = loudest(place.next - back, fadeOut);
+              if (loud < softest) [calmest, softest] = [back, loud];
+            }
+            goBack(calmest, calmest + 2 * least);
+          } else goBack(from, Math.min(room, place.stretch ? from + most : most));
         }
         const rest = settle();
         if (place.isSilent) {
