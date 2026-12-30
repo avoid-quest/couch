@@ -6,12 +6,17 @@ const minute = 60_000;
 
 class Element {
   volume = 1;
+  paused = true;
   calls: string[] = [];
   play = () => {
+    this.paused = false;
     this.calls.push("play");
     return Promise.resolve();
   };
-  pause = () => void this.calls.push("pause");
+  pause = () => {
+    this.paused = true;
+    this.calls.push("pause");
+  };
   removeAttribute = () => void this.calls.push("let go");
   load() {}
 }
@@ -19,9 +24,36 @@ class Element {
 // A page of its own each time, with its element and a clock.
 let pages = 0;
 async function page(userAgent: string) {
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent } });
   const element = new Element();
+  let title: string | null = "Concert";
+  const mediaSession = {
+    get metadata() {
+      return title;
+    },
+    set metadata(to) {
+      title = to;
+      element.calls.push(`shows ${to}`);
+    },
+  };
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { userAgent, mediaSession },
+  });
+  const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const turn = (visibilityState: string) => {
+    Object.assign(document, { visibilityState });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  // Another tab's sound pauses the element while the page is out of sight. What it does from then on is told.
+  const comeBack = () => {
+    turn("hidden");
+    element.paused = true;
+    element.calls = [];
+    turn("visible");
+    return element.calls;
+  };
   Object.assign(globalThis, {
+    document,
     Audio: function Audio() {
       return element;
     },
@@ -53,7 +85,7 @@ async function page(userAgent: string) {
       Object.assign(globalThis, { setTimeout, clearTimeout });
     }
   };
-  return { element, ...player, during };
+  return { element, ...player, during, turn, comeBack };
 }
 
 test("on a phone the page has sound for Chrome only while Live is heard there and isn't quiet", async () => {
@@ -116,6 +148,46 @@ test("the element that the browser refused before a tap plays after it, and none
   hearLive(true);
   playAgain();
   expect(element.calls).toEqual(["play", "play"]);
+});
+
+test("a phone that is looked at again starts the element that another tab paused, and Chrome tells Android", async () => {
+  const { element, holdNowPlaying, hearLive, during, turn, comeBack } = await page(phone);
+  hearLive(true);
+  holdNowPlaying("playing", false);
+  // The other tab pauses as this one starts, or has just closed: only after that does its notification stay.
+  during(comeBack, 900);
+  expect(element.calls).toEqual(["play"]);
+  during(() => {}, 100);
+  expect(element.calls).toEqual(["play", "shows null", "shows Concert"]);
+  // Not if another tab took the sound again by then.
+  during(comeBack);
+  element.paused = true;
+  during(() => {}, 1000);
+  expect(element.calls).toEqual(["play"]);
+  element.paused = false;
+  // It plays, so there's nothing to do.
+  element.calls = [];
+  turn("hidden");
+  turn("visible");
+  expect(element.calls).toEqual([]);
+  // Out of sight it leaves the sound to the other tab.
+  element.paused = true;
+  turn("hidden");
+  expect(element.calls).toEqual([]);
+  // A browser without a media session.
+  Object.assign(navigator, { mediaSession: undefined });
+  during(comeBack, 1000);
+  expect(element.calls).toEqual(["play"]);
+});
+
+test("a phone that is looked at again leaves the sound to others while Live is quiet or not heard there", async () => {
+  const { holdNowPlaying, hearLive, comeBack } = await page(phone);
+  hearLive(true);
+  holdNowPlaying("playing", true);
+  expect(comeBack()).toEqual([]);
+  holdNowPlaying("playing", false);
+  hearLive(false);
+  expect(comeBack()).toEqual([]);
 });
 
 test("a computer's element stays at 0, or the computer couldn't sleep", async () => {
