@@ -254,9 +254,28 @@ export function openStore(path: string, remoteControlEnabled = false) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN tv INTEGER NOT NULL DEFAULT 0`);
   // Each row is a paired Device; the app window that runs this Couch is the
   // installation's Device, named by the installation name (#644 ticket 5).
-  const deviceColumns = "id, name, role, createdAt, lastSeenAt";
-  const pairedDevice = (id: string) =>
-    db.query<Device, [string]>(`SELECT ${deviceColumns} FROM devices WHERE id = ?`).get(id);
+  // Kept in memory: every state sent to every page asks for all of them. Write them only through
+  // writeDevices, and read them back after the transaction: one that fails must leave nothing here.
+  let paired:
+    | Map<string, { device: Device; tokenHash: string; volume: number; muted: number; tv: number }>
+    | undefined;
+  const pairedDevices = () =>
+    (paired ??= new Map(
+      db
+        .query<Device & { tokenHash: string; volume: number; muted: number; tv: number }, []>(
+          "SELECT id, name, role, createdAt, lastSeenAt, token_hash AS tokenHash, volume, muted, tv FROM devices ORDER BY createdAt, id",
+        )
+        .all()
+        .map(({ tokenHash, volume, muted, tv, ...device }) => [
+          device.id,
+          { device, tokenHash, volume, muted, tv },
+        ]),
+    ));
+  const writeDevices = (sql: string) => {
+    paired = undefined;
+    return db.query(sql);
+  };
+  const pairedDevice = (id: string) => pairedDevices().get(id)?.device ?? null;
   // Kept in memory: every message to every page asks which Device is the host.
   let installed: { name: string; deviceId: string | null } | undefined;
   const installation = () =>
@@ -272,14 +291,13 @@ export function openStore(path: string, remoteControlEnabled = false) {
       : null;
   };
   const device = (id: string) => (hostDevice()?.id === id ? hostDevice() : pairedDevice(id));
-  const deviceForToken = (token: string) =>
-    token.length <= 128
-      ? db
-          .query<Device, [string]>(`SELECT ${deviceColumns} FROM devices WHERE token_hash = ?`)
-          .get(hash(token))
-      : null;
+  const deviceForToken = (token: string) => {
+    if (token.length > 128) return null;
+    const tokenHash = hash(token);
+    return [...pairedDevices().values()].find((row) => row.tokenHash === tokenHash)?.device ?? null;
+  };
   const administratorExists = () =>
-    db.query("SELECT 1 FROM devices WHERE role = 'administrator' LIMIT 1").get() !== null;
+    [...pairedDevices().values()].some(({ device }) => device.role === "administrator");
   const requireDevice = (id: string) => {
     const found = pairedDevice(id);
     if (!found) throw new ControllerError("This device is no longer paired.", 404);
@@ -981,11 +999,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
                 "SELECT volume, muted FROM installation WHERE id = 1",
               )
               .get()
-          : db
-              .query<{ volume: number; muted: number }, [string]>(
-                "SELECT volume, muted FROM devices WHERE id = ?",
-              )
-              .get(id);
+          : pairedDevices().get(id);
       return { volume: row?.volume ?? 0, muted: !!row?.muted };
     },
     saveDeviceSound(
@@ -999,7 +1013,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           muted === null ? null : Number(muted),
         );
       else
-        db.query(`UPDATE devices ${sql} WHERE id = ?`).run(
+        writeDevices(`UPDATE devices ${sql} WHERE id = ?`).run(
           volume,
           muted === null ? null : Number(muted),
           id,
@@ -1009,13 +1023,15 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const row =
         id === (installation().deviceId ?? "host")
           ? db.query<{ tv: number }, []>("SELECT tv FROM installation WHERE id = 1").get()
-          : db.query<{ tv: number }, [string]>("SELECT tv FROM devices WHERE id = ?").get(id);
+          : pairedDevices().get(id);
       return !!row?.tv;
     },
     saveDeviceTv(id: string, tv: boolean) {
       if (id === (installation().deviceId ?? "host"))
         db.query("UPDATE installation SET tv = ? WHERE id = 1").run(Number(tv));
-      else db.query("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
+      // Each page that connects says it anew.
+      else if (pairedDevices().get(id)?.tv !== Number(tv))
+        writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
     },
     // A speaker's Sendspin static delay as it last reported it; its player keeps the value itself.
     deviceSyncDelay: (id: string) =>
@@ -1038,14 +1054,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const now = Date.now();
       db.transaction(() => {
         if (pairedDevice(id))
-          db.query(
+          writeDevices(
             "UPDATE devices SET token_hash = ?, name = ?, role = 'controller', lastSeenAt = ? WHERE id = ?",
           ).run(hash(token), label, now, id);
         else {
           const role = db.query("SELECT 1 FROM devices LIMIT 1").get()
             ? "controller"
             : "administrator";
-          db.query(
+          writeDevices(
             "INSERT INTO devices (token_hash, id, name, role, createdAt, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?)",
           ).run(hash(token), id, label, role, now, now);
         }
@@ -1067,7 +1083,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }
       const current = deviceForToken(token);
       if (!current || current.id === id || device(id)) return false;
-      db.query("UPDATE devices SET id = ? WHERE id = ?").run(id, current.id);
+      writeDevices("UPDATE devices SET id = ? WHERE id = ?").run(id, current.id);
       return true;
     },
     device,
@@ -1076,41 +1092,37 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const host = hostDevice();
       return [
         ...(host ? [host] : []),
-        ...db
-          .query<Device, []>(`SELECT ${deviceColumns} FROM devices ORDER BY createdAt, id`)
-          .all(),
+        ...[...pairedDevices().values()].map(({ device }) => device),
       ];
     },
     renameDevice(id: string, value: unknown) {
       const name = deviceName(value);
       requireDevice(id);
-      db.query("UPDATE devices SET name = ? WHERE id = ?").run(name, id);
+      writeDevices("UPDATE devices SET name = ? WHERE id = ?").run(name, id);
       return pairedDevice(id)!;
     },
     setDeviceRole(id: string, role: unknown) {
       if (role !== "controller" && role !== "administrator")
         throw new ControllerError("Choose a role.");
-      return db
-        .transaction(() => {
-          requireDevice(id);
-          db.query("UPDATE devices SET role = ? WHERE id = ?").run(role, id);
-          return pairedDevice(id)!;
-        })
-        .immediate();
+      db.transaction(() => {
+        requireDevice(id);
+        writeDevices("UPDATE devices SET role = ? WHERE id = ?").run(role, id);
+      }).immediate();
+      return pairedDevice(id)!;
     },
     revokeDevice(id: string) {
       db.transaction(() => {
         requireDevice(id);
-        db.query("DELETE FROM devices WHERE id = ?").run(id);
+        writeDevices("DELETE FROM devices WHERE id = ?").run(id);
         db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
       }).immediate();
     },
     deviceForToken,
     touchDevice(id: string) {
-      const now = Date.now();
-      db.query(
-        "UPDATE devices SET lastSeenAt = ? WHERE id = ? AND (lastSeenAt IS NULL OR lastSeenAt <= ?)",
-      ).run(now, id, now - 60_000);
+      const now = Date.now(),
+        device = pairedDevice(id);
+      if (device && (device.lastSeenAt ?? 0) <= now - 60_000)
+        writeDevices("UPDATE devices SET lastSeenAt = ? WHERE id = ?").run(now, id);
     },
     administratorExists,
     controllerClaim(code: string) {
@@ -1134,22 +1146,20 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .immediate();
     },
     consumeControllerClaim(id: string, code: string): Device {
-      return db
-        .transaction(() => {
-          const claimant = pairedDevice(id);
-          if (!claimant) throw new ControllerError("Pair this device first.", 401);
-          if (claimant.role !== "controller")
-            throw new ControllerError("This device is already an admin.", 409);
-          const claim = claimRow(code);
-          if (!claim || claim.consumed || claim.expiresAt <= Date.now())
-            throw new ControllerError("This admin code is wrong or expired.", 401);
-          if (!claim.recovery && administratorExists())
-            throw new ControllerError("This Couch already has an admin.", 409);
-          db.query("UPDATE devices SET role = 'administrator' WHERE id = ?").run(id);
-          db.query("UPDATE controller_claims SET consumed = 1 WHERE code_hash = ?").run(hash(code));
-          return pairedDevice(id)!;
-        })
-        .immediate();
+      db.transaction(() => {
+        const claimant = pairedDevice(id);
+        if (!claimant) throw new ControllerError("Pair this device first.", 401);
+        if (claimant.role !== "controller")
+          throw new ControllerError("This device is already an admin.", 409);
+        const claim = claimRow(code);
+        if (!claim || claim.consumed || claim.expiresAt <= Date.now())
+          throw new ControllerError("This admin code is wrong or expired.", 401);
+        if (!claim.recovery && administratorExists())
+          throw new ControllerError("This Couch already has an admin.", 409);
+        writeDevices("UPDATE devices SET role = 'administrator' WHERE id = ?").run(id);
+        db.query("UPDATE controller_claims SET consumed = 1 WHERE code_hash = ?").run(hash(code));
+      }).immediate();
+      return pairedDevice(id)!;
     },
     installationName() {
       return db.query<{ name: string }, []>("SELECT name FROM installation WHERE id = 1").get()!
