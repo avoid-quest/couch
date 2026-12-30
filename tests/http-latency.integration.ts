@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -103,20 +103,27 @@ test(
   },
 );
 
-test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
+/** How many turns the event loop has taken. */
+function countTurns(t: TestContext) {
   let turns = 0;
   const count = () => {
     turns++;
     counting = setImmediate(count);
   };
   let counting = setImmediate(count);
+  t.after(() => clearImmediate(counting));
+  return () => turns;
+}
+
+test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
+  const turns = countTurns(t);
   const heard: number[] = [];
   const server = await serve({
     hostname: "127.0.0.1",
     port: 0,
     maxRequestBodySize: 4096,
     fetch: async () => {
-      heard.push(turns);
+      heard.push(turns());
       return new Response();
     },
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
@@ -129,7 +136,6 @@ test("the sound Core passes on goes out between the questions of pages that ask 
     }),
   );
   t.after(async () => {
-    clearImmediate(counting);
     for (const page of pages) page.destroy();
     await server.stop();
   });
@@ -143,6 +149,37 @@ test("the sound Core passes on goes out between the questions of pages that ask 
   heard.length = 0;
   await ask();
   assert.equal(new Set(heard).size, pages.length);
+});
+
+test("the sound Core passes on goes out between the pieces of media that comes in all at once", async (t) => {
+  const turns = countTurns(t),
+    pieces = 50,
+    size = 16_384;
+  let from = 0;
+  const server = await serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: 4096,
+    fetch: async () => {
+      let left = pieces;
+      from = turns();
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (left-- > 0) controller.enqueue(new Uint8Array(size));
+            else controller.close();
+          },
+        }),
+      );
+    },
+    websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
+  });
+  t.after(() => server.stop());
+  const answer = await fetch(`http://127.0.0.1:${server.port}`);
+  assert.equal((await answer.arrayBuffer()).byteLength, pieces * size);
+  // As much as a stream of Node's holds at once.
+  const least = (pieces * size) / 65_536;
+  assert.ok(turns() - from >= least, `${turns() - from} turns, not ${least}`);
 });
 
 test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
@@ -204,6 +241,30 @@ test(
     assert.equal((await body!.getReader().read()).value?.length, sound.length);
   },
 );
+
+test("the sound Core passes on goes out while it signs the links of a long playlist", async (t) => {
+  const turns = countTurns(t),
+    segments = Array.from({ length: 800 }, (_, i) => `#EXTINF:5,\nhttps://video.example/${i}.ts`);
+  let from = 0;
+  const site = async () => {
+    from = turns();
+    return new Response(["#EXTM3U", ...segments].join("\n"), {
+      headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+    });
+  };
+  const relay = createPassThrough(() => true, site as typeof fetch);
+  t.after(() => relay.close());
+  const { source } = await relay.prepare(
+    "video",
+    { source: "https://video.example/main.m3u8", publicNetwork: true },
+    {},
+    { origin: await relay.coreOrigin(), userAgent: "Fixture", relay: true },
+    AbortSignal.timeout(1_000),
+  );
+  const playlist = await (await fetch(source)).text();
+  assert.equal(playlist.match(/\/api\/relay\//g)?.length, segments.length);
+  assert.ok(turns() - from >= (2 * segments.length) / 32, `${turns() - from} turns`);
+});
 
 // Node says yes to a mark on a TLS socket and the packets leave without it: ask the kernel.
 test(

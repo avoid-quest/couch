@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { boundedBytes } from "./iptv-feeds";
 import { serve, type Listener } from "./http";
+import { createTurns } from "./turns";
 import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
 import type { WebMediaSource } from "./web-media";
 import type { AudioManifest } from "./source-preparation";
@@ -307,6 +308,7 @@ export function createPassThrough(
   publicRequest: typeof fetch = publicFetch,
 ) {
   const key = randomBytes(32);
+  const inTurn = createTurns();
   const relays = new Map<string, Relay>();
   let internal: Promise<Listener> | undefined;
   let closed = false;
@@ -581,21 +583,26 @@ export function createPassThrough(
             ? url
             : link(relay, "bytes", url);
     };
-    return lines
-      .map((raw) => {
-        const line = raw.trim();
-        if (!line.startsWith("#")) return line ? to(line, master) : line;
-        if (
-          relay.publicNetwork &&
-          /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/g, ""))
-        )
-          throw new Error("This playlist contains an unsupported destination attribute.");
-        return line.replace(
-          /([:,]URI=)"([^"]+)"/g,
-          (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
-        );
-      })
-      .join("\n");
+    const relinked = (raw: string) => {
+      const line = raw.trim();
+      if (!line.startsWith("#")) return line ? to(line, master) : line;
+      if (
+        relay.publicNetwork &&
+        /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/g, ""))
+      )
+        throw new Error("This playlist contains an unsupported destination attribute.");
+      return line.replace(
+        /([:,]URI=)"([^"]+)"/g,
+        (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
+      );
+    };
+    // Signing a long video's links takes 10 to 20 ms, and Live's sound waits meanwhile.
+    const done: string[] = [];
+    for (const [at, line] of lines.entries()) {
+      if (at % 32 === 0) await inTurn();
+      done.push(relinked(line));
+    }
+    return done.join("\n");
   }
 
   const api = {

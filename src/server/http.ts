@@ -7,7 +7,7 @@ import {
   type Socket as NetSocket,
 } from "node:net";
 import type { TLSSocket } from "node:tls";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import type { ReadableStream } from "node:stream/web";
@@ -125,6 +125,9 @@ export async function serve<T>({
   const insecure = (message: IncomingMessage) =>
     !!tls && !allowHttp && !encrypted(message) && !loopbackPeer(message.socket.remoteAddress ?? "");
   const inTurn = createTurns();
+  // Node reads up to 2 MB that has come in at once. Live's sound would wait until all of it is passed on.
+  const pieces = () =>
+    new Transform({ transform: (piece, _, done) => void setImmediate(done, null, piece) });
   const handle = async (message: IncomingMessage, response: ServerResponse) => {
     try {
       if (insecure(message)) {
@@ -164,7 +167,7 @@ export async function serve<T>({
         response.end();
       } else {
         const body = Readable.fromWeb(result.body as ReadableStream);
-        await (compress ? pipeline(body, compress.stream, response) : pipeline(body, response));
+        await pipeline(body, compress?.stream ?? pieces(), response);
       }
     } catch {
       if (!response.headersSent) response.writeHead(500).end();

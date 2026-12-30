@@ -53,6 +53,10 @@ dropped, or all of it would come just too late. PCM at 48 kHz doesn't need the
 encoder and goes on. An encoder that gives nothing back for five seconds ends
 the share, as one that crashed does.
 
+Each listener's connection still passes through Core's main thread, and so does
+the media that Core relays. It passes on about 64 KB of each video in one turn of the
+event loop, so that Live's sound goes out in between.
+
 ## Metadata
 
 Each publication has `startedAt` and optional `metadata: { title, description }`,
