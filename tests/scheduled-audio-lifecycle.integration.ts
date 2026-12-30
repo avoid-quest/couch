@@ -3,7 +3,7 @@ import { ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { PassThrough } from "node:stream";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import type { PlayerState } from "../src/shared/protocol";
 
@@ -38,7 +38,8 @@ test("a screen reporting a film's duration before its speakers start keeps seeki
   assert.equal(states.at(-1)?.seekable, true);
 });
 
-test("retired FFmpeg stderr, error and close cannot change the replacement programme", async (t) => {
+// A group whose FFmpegs are the test's own, and a source that answers.
+async function programme(t: TestContext) {
   const cp = process.getBuiltinModule("node:child_process");
   const children: (ChildProcess & {
     stdout: PassThrough;
@@ -85,14 +86,19 @@ test("retired FFmpeg stderr, error and close cannot change the replacement progr
   });
   const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/input`;
   group.members([{ deviceId: "unconnected", level: 100 }]);
+  return { group, states, errors, children, url, requested: () => requested };
+}
+
+test("retired FFmpeg stderr, error and close cannot change the replacement programme", async (t) => {
+  const { group, states, errors, children, url, requested } = await programme(t);
   group.send({ type: "load", playbackId: "A", source: url });
-  await until(() => requested >= 1 && children.length > 0);
+  await until(() => requested() >= 1 && children.length > 0);
   // Flush the source/helper continuation, using the actual module's state publication.
   children[0]!.stderr.write("Duration: 00:00:12.00\n");
   group.members([{ deviceId: "unconnected", level: 90 }]);
   assert.equal(states.at(-1)!.duration, 12, "current run metadata remains valid");
   group.send({ type: "load", playbackId: "B", source: url, radio: true });
-  await until(() => requested >= 2 && children.length >= 2);
+  await until(() => requested() >= 2 && children.length >= 2);
   children[0]!.stderr.write("Duration: 00:09:59.00\n");
   children[0]!.emit("error", new Error("retired error"));
   children[0]!.emit("close", 1);
@@ -108,6 +114,53 @@ test("retired FFmpeg stderr, error and close cannot change the replacement progr
   children[1]!.emit("close", 1);
   assert.equal(states.at(-1)!.status, "error");
   assert.equal(errors.length, 1, "a current nonzero close still fails its own programme");
+});
+
+test("what comes next is decoded while its forerunner plays, and heard of only at its turn", async (t) => {
+  const { group, states, children, url } = await programme(t),
+    // A second of silence as FFmpeg gives it on the PCM wire.
+    decodes = (child: (typeof children)[number]) => child.stdio[3]!.write(Buffer.alloc(192_000));
+  group.send({ type: "load", playbackId: "A", source: url });
+  await until(() => children.length === 1);
+  group.send({ type: "next", load: { type: "load", playbackId: "B", source: `${url}?b` } });
+  await until(() => children.length === 2);
+  decodes(children[1]!);
+  children[1]!.stderr.write("Duration: 00:00:25.00\n");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(states.every(({ playbackId }) => playbackId === "A"));
+  group.send({ type: "load", playbackId: "B", source: `${url}?b` });
+  assert.equal(states.at(-1)!.playbackId, "B");
+  assert.equal(states.at(-1)!.duration, 25);
+  assert.equal(children.length, 2, "it isn't opened again");
+
+  // One that fails says nothing, and is opened again at its turn.
+  group.send({ type: "next", load: { type: "load", playbackId: "C", source: `${url}?c` } });
+  await until(() => children.length === 3);
+  children[2]!.emit("close", 1);
+  assert.equal(states.at(-1)!.playbackId, "B");
+  assert.notEqual(states.at(-1)!.status, "error");
+  group.send({ type: "load", playbackId: "C", source: `${url}?c` });
+  await until(() => children.length === 4);
+
+  // A press on what plays ends what was made ready.
+  group.send({ type: "next", load: { type: "load", playbackId: "D", source: `${url}?d` } });
+  await until(() => children.length === 5);
+  const kill = t.mock.method(children[4]!, "kill", () => true);
+  group.send({ type: "pause", playbackId: "C", paused: true });
+  assert.equal(kill.mock.callCount(), 1);
+  assert.equal(states.at(-1)!.status, "paused");
+});
+
+test("an item that fails takes what was made ready after it along", async (t) => {
+  const { group, states, children, url } = await programme(t);
+  group.send({ type: "load", playbackId: "A", source: url });
+  await until(() => children.length === 1);
+  group.send({ type: "next", load: { type: "load", playbackId: "B", source: `${url}?b` } });
+  await until(() => children.length === 2);
+  const kill = t.mock.method(children[1]!, "kill", () => true);
+  children[0]!.emit("close", 1);
+  assert.equal(states.at(-1)!.status, "error");
+  assert.equal(kill.mock.callCount(), 1);
 });
 
 test("a live picture-only group plays on its plain timeline when the decoder for its clock fails", async (t) => {

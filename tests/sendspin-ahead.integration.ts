@@ -1088,6 +1088,38 @@ test(
 );
 
 test(
+  "speakers get nothing of what comes next before its turn, and then all of it from its first sample",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const { group, states, counts, receiver } = await fixture(t);
+    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000),
+      { frames } = speaker,
+      load = { type: "load", source: counts } as const;
+    group.members([{ deviceId: speaker.id, level: 100 }]);
+    group.send({ ...load, playbackId: "last", duration: 30, startPosition: 27.5 });
+    await until(() => states.at(-1)?.status === "playing", "The group never played.");
+    // Another order: the first one goes, and nobody hears of that either.
+    group.send({ type: "next", load: { ...load, playbackId: "other" } });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    group.send({ type: "next", load: { ...load, playbackId: "next" } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(states.at(-1)?.status, "playing");
+    assert.deepEqual(speaker.streams, ["start"]);
+    await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+    const { length } = frames,
+      ended = states.at(-1)!;
+    assert.ok(beginsAt(frames.at(-1)!) >= 29_800, "all of the last item came");
+    assert.ok(frames.every((frame) => beginsAt(frame) >= 27_400));
+    assert.ok(ended.position > 29.9);
+    group.send({ ...load, playbackId: "next" });
+    await until(() => frames.length > length, "The next item never came.");
+    assert.equal(beginsAt(frames[length]!), 0);
+    assert.ok(frames[length]!.timestamp > ended.at);
+    assert.ok(states.at(-1)!.position < 0.5);
+  },
+);
+
+test(
   "a group that would be heard after the end leaves it to the Device that plays it",
   { timeout: 10_000, skip },
   async (t) => {

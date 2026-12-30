@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
@@ -409,6 +411,45 @@ for (const action of [
       }
     },
   );
+
+// The group's clock is the next item's from its turn on, and a picture still there would go back to its beginning.
+test(
+  "a group's last picture goes before the one of what was made ready comes",
+  { timeout: 20_000 },
+  async () => {
+    const asked: string[] = [];
+    const server = createServer((request, response) => {
+      asked.push(request.url!);
+      response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo,
+      source = (id: string) => `http://127.0.0.1:${port}/${id}.mp3`;
+    const f = await liveFixture();
+    try {
+      const { tv, told, from, playbackId } = await joined(f, { source: source("one") });
+      await until(() => told(from).some((command) => command.type === "follow"));
+      tv.report({ playbackId, position: 12, duration: 100, seekable: true });
+      await until(() => tv.state.player.seekable);
+      const entry = { id: "two", title: "Two", source: source("two") };
+      await f.receiver.command({ type: "enqueue", entry });
+      await f.receiver.command({ type: "seek", playbackId, position: 85 });
+      await until(() => asked.includes("/two.mp3"));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const turn = tv.messages.length,
+        before = asked.length;
+      await f.receiver.command({ type: "next", playbackId });
+      await until(() => tv.load()!.source.includes("two"));
+      const types = told(turn).map((command) => command.type);
+      assert.deepEqual(types.slice(0, 2), ["stop", "load"]);
+      assert.equal(asked.length - before, 1, "only its picture is still looked for");
+    } finally {
+      await f.close();
+      server.closeAllConnections();
+      server.close();
+    }
+  },
+);
 
 test("a screen that ran out of picture plays on from the group", { timeout: 20_000 }, async () => {
   const f = await liveFixture({ receiverQuery: "&audio=1" });
