@@ -4297,6 +4297,8 @@ export async function createHub(options: HubOptions) {
     },
     onRevoke: async (id, name) => {
       retireDevice(id, name);
+      // The pages needn't wait for the relay, which may take seconds to start again.
+      broadcast();
       await localRelay.revoke();
     },
   });

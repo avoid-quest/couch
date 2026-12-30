@@ -245,9 +245,12 @@ test("hls: a controller without media reads the current preview; private, replac
     () => tv.state.devices?.find((device) => device.id === tvId)?.sharing?.audio === true,
   );
   assert.equal((await read()).status, 200);
-  const revoke = openStore(databasePath, true);
-  revoke.pair(controllerId, "Repaired controller");
-  revoke.close();
+  const replaced = await fetch(`${hub.origin}/api/pair`, {
+    method: "POST",
+    headers: { Origin: hub.origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ code: hub.pairingCode, id: controllerId, name: "Repaired controller" }),
+  });
+  assert.equal(replaced.status, 200);
   assert.equal((await read()).status, 401, "replaced token loses access");
   assert.equal((await tv.command({ type: "stop" })).ok, true);
   assert.equal((await read(tokens[tvId])).status, 404);
