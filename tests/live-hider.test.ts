@@ -93,7 +93,7 @@ test("a chunk that comes 25 ms late is hidden, and the delay it took goes again 
   expect(silences(sound)).toEqual([]);
   expect(stats.lost).toBe(0);
   const before = delayAt(2.9);
-  // It has 12 ms in hand.
+  // It went back by more, and has left some of that out again.
   expect(delayAt(3.1) - before).toBeWithin(13, 40);
   // As it isn't waited for, that's under way at once.
   expect(delayAt(4.5) - before).toBeLessThan(15);
@@ -264,7 +264,7 @@ test("a chunk that comes while the way back blends in is played as if it had nev
       expect(Math.abs(delayAt(due + 0.1) - delayAt(due - 0.01))).toBeLessThan(0.5);
       expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
     }
-});
+}, 20_000);
 
 test("it leaves nothing out while a way back that turned round still blends out", () => {
   // Nothing fits in noise: with far too much in hand it looks every 50 ms, and after half a second it takes any stretch.

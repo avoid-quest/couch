@@ -44,7 +44,8 @@ const fadeIn = 5 * ms;
 // this much further than it has learned, as bursts aren't regular.
 const mostDelay = 90 * ms;
 const uneven = 50 * ms;
-// How much sound two places are compared by, before a stretch that's played again and after one that's left out.
+// How much sound two places are compared by: up to the end of the blend into what's played again, and after what's left
+// out.
 const heard = 4 * ms;
 const overlap = 5 * ms;
 // A step between two sounds goes over this many frames.
