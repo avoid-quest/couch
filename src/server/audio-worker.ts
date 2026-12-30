@@ -4,8 +4,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { createScheduledAudio } from "./scheduled-audio";
 import { acceptCaptureUpload } from "./capture-ingest";
 import type { CaptureAudioPacket } from "./capture-audio";
-import type { Member, SyncedLoad } from "./scheduled-audio";
-import type { PlaybackCommand } from "../shared/protocol";
+import type { GroupCommand, Member } from "./scheduled-audio";
 import type { LiveSource } from "../shared/live-input";
 
 const port = parentPort!;
@@ -186,7 +185,7 @@ port.on(
       const { group } = entry;
       if (message.method === "members") group.members(message.args![0] as Member[]);
       if (message.method === "screens") group.screens(message.args![0] as string[]);
-      if (message.method === "send") group.send(message.args![0] as SyncedLoad | PlaybackCommand);
+      if (message.method === "send") group.send(message.args![0] as GroupCommand);
       if (message.method === "duration")
         group.duration(message.args![0] as string, message.args![1] as number);
       if (message.method === "close") {

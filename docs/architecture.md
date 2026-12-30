@@ -112,8 +112,7 @@ tab it chose (the newest one). The Device fetches the source itself:
   load under the ID it will play with, and sends it as `next`: the player has it
   ready, silent, and nobody else hears of it. Once the current item has ended Core
   sends the load itself. A press, another order or another Device drops what was
-  made ready. A film, a station, an item with a saved place and a group's next item
-  start at their turn.
+  made ready. A film, a station and an item with a saved place start at their turn.
 - YouTube's separate audio is the clock its picture follows, so the audio delay
   moves the picture. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
   cross-origin HLS prefers native, because provider segments may not allow CORS.
@@ -165,6 +164,8 @@ address, play it with the SDK's own player ([Live audio](live-audio.md)).
   encoder per source with 5 ms Opus frames and 5 ms PCM chunks ([Live audio](live-audio.md)). Every speaker gets the same timestamped chunk and applies its own
   volume and delay.
 - Pause, seek and speed restart FFmpeg where the Playback is.
+- What comes next (`next`) gets an FFmpeg of its own, which decodes its first
+  seconds. The speakers get nothing of it before its turn.
 - A Device that hears the group and is left alone keeps it, with its seek and speed,
   until it pauses or something needs another load: the next item, FX, a move, or a
   station's compressor. Then it plays the item itself. One whose tab already plays the

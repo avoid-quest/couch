@@ -48,6 +48,11 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   // with it, had it connected as this load was sent.
   since?: number;
 };
+/** What a group is sent. next: what comes after its item, to have ready. */
+export type GroupCommand =
+  | SyncedLoad
+  | Exclude<PlaybackCommand, { type: "load" | "next" }>
+  | { type: "next"; load: SyncedLoad };
 export type Member = { deviceId: string; level: number };
 // A speaker's level plays as it does on a lone Device: the player's own curve gets the number for that gain.
 const volumeCommand = (level: number) => ({
@@ -355,11 +360,13 @@ export function createScheduledAudio(options: {
     }),
   };
 
-  // One Playback's speakers: its Sendspin group. It is the Playback's player while its outputs span Devices.
-  function group(
+  // One item for a Playback's speakers. giveUp: it comes next, so it's decoded and nobody hears of it until its
+  // turn. Called if it can't play.
+  function item(
     id: string,
     observe: (state: PlayerState) => void,
     logError?: (source: string | undefined, error: string) => void,
+    giveUp?: () => void,
   ) {
     const groupId = sendspinGroup(id);
     let members: Member[] = [];
@@ -420,6 +427,7 @@ export function createScheduledAudio(options: {
         : undefined;
     };
     const report = () => {
+      if (giveUp) return;
       reportedAt = Date.now();
       const volume = members[0]?.level ?? 100;
       observe(
@@ -560,6 +568,7 @@ export function createScheduledAudio(options: {
       });
     };
     const each = (action: (session: SendspinSession) => void) => {
+      if (giveUp) return;
       for (const member of members) {
         const session = listening(member.deviceId);
         if (session) action(session);
@@ -622,6 +631,7 @@ export function createScheduledAudio(options: {
       report();
     };
     const fail = (message: string) => {
+      if (giveUp) return giveUp();
       if (logError) logError(load?.audioSource ?? load?.source, message);
       else if (options.logError) options.logError(id, load?.audioSource ?? load?.source, message);
       else logPlaybackError(id, "Synced", load?.audioSource ?? load?.source, message);
@@ -651,6 +661,7 @@ export function createScheduledAudio(options: {
         playedOn() + (since === undefined ? 0 : (aheadMs / 1000) * (state.speed ?? 1));
       // The item has no sound track at all, which only its decoder could tell: its pictures play on the plain timeline.
       const startSilent = () => {
+        if (giveUp) return giveUp();
         halt();
         load = { ...current, hasAudio: false };
         state = { ...state, tracks: [] };
@@ -1151,6 +1162,7 @@ export function createScheduledAudio(options: {
         }
       }
       if (current.base === undefined) {
+        if (giveUp) return;
         // Every speaker hears it from the first chunk on, whichever wire that comes on.
         const lists = heardLists(current),
           firsts = lists.map(startOf),
@@ -1381,12 +1393,14 @@ export function createScheduledAudio(options: {
       screens(next: string[]) {
         const added = next.filter((clientId) => !screens.includes(clientId));
         screens = next;
+        if (giveUp) return;
         for (const clientId of added) watch(clientId);
       },
       // The speakers: Devices whose sound is in this Playback, each with its level.
       members(next: Member[]) {
         const before = members;
         members = next;
+        if (giveUp) return;
         for (const member of before)
           if (!next.some((item) => item.deviceId === member.deviceId)) {
             clearReceiverError(member.deviceId);
@@ -1435,7 +1449,16 @@ export function createScheduledAudio(options: {
         sessions.get(clientId)?.sendMetadata(metadata());
         begin(clientId);
       },
-      send(command: SyncedLoad | PlaybackCommand) {
+      // Another item takes its place.
+      leave: () => halt(),
+      // Its turn has come.
+      begin() {
+        giveUp = undefined;
+        each((session) => session.sendMetadata(metadata()));
+        report();
+        if (run) tick(run);
+      },
+      send(command: Exclude<GroupCommand, { type: "next" }>) {
         if (
           command.type !== "load" &&
           command.type !== "stop" &&
@@ -1512,8 +1535,70 @@ export function createScheduledAudio(options: {
       close() {
         halt("end");
         each((session) => session.sendMetadata(emptyMetadata));
-        groups.delete(synced);
         for (const member of members) clearReceiverError(member.deviceId);
+      },
+    };
+    return synced;
+  }
+
+  // One Playback's speakers: its Sendspin group. It is the Playback's player while its outputs span Devices.
+  function group(
+    id: string,
+    observe: (state: PlayerState) => void,
+    logError?: (source: string | undefined, error: string) => void,
+  ) {
+    const heed = (state: PlayerState) => {
+      // What comes next waits for somebody's word now.
+      if (state.status === "error") drop();
+      observe(state);
+    };
+    let playing = item(id, heed, logError),
+      next: { playbackId: string; item: typeof playing } | undefined,
+      members: Member[] = [],
+      screens: string[] = [];
+    const drop = () => {
+      next?.item.close();
+      next = undefined;
+    };
+    const synced = {
+      started: (clientId: string) => playing.started(clientId),
+      sourceChanged: (sourceId: string) => playing.sourceChanged(sourceId),
+      duration: (playbackId: string, seconds: number) => playing.duration(playbackId, seconds),
+      formatChanged: (session: SendspinSession) => playing.formatChanged(session),
+      joined: (clientId: string) => playing.joined(clientId),
+      screens(ids: string[]) {
+        screens = ids;
+        next?.item.screens(ids);
+        playing.screens(ids);
+      },
+      members(list: Member[]) {
+        members = list;
+        next?.item.members(list);
+        playing.members(list);
+      },
+      send(command: GroupCommand) {
+        if (command.type === "next") {
+          drop();
+          const { load } = command;
+          if (load.hasAudio === false || !members.length) return;
+          next = { playbackId: load.playbackId, item: item(id, heed, logError, drop) };
+          next.item.members(members);
+          next.item.screens(screens);
+          next.item.send(load);
+        } else if (command.type === "load" && command.playbackId === next?.playbackId) {
+          playing.leave();
+          playing = next.item;
+          next = undefined;
+          playing.begin();
+        } else {
+          drop();
+          playing.send(command);
+        }
+      },
+      close() {
+        drop();
+        playing.close();
+        groups.delete(synced);
       },
     };
     groups.add(synced);

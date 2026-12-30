@@ -10,10 +10,10 @@ import { WebSocket } from "ws";
 import { logPlaybackError } from "./playback-log";
 import { useHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
-import type { PlaybackCommand, PlayerState } from "../shared/protocol";
+import type { PlayerState } from "../shared/protocol";
 import type { CaptureAudioPacket } from "./capture-audio";
 import type { Ffmpeg } from "./scheduled-capture";
-import type { Member, SyncedLoad } from "./scheduled-audio";
+import type { GroupCommand, Member } from "./scheduled-audio";
 import type { LiveSource } from "../shared/live-input";
 export type { Member, SyncedLoad } from "./scheduled-audio";
 
@@ -420,7 +420,7 @@ export function createSendspin(options: {
           call("members", next);
         },
         screens: (next: string[]) => call("screens", next),
-        send(command: SyncedLoad | PlaybackCommand) {
+        send(command: GroupCommand) {
           if (groups.get(id) !== group) return;
           if (command.type === "load" || command.type === "stop") {
             group.live = "captureIntent" in command && command.captureIntent === "live";

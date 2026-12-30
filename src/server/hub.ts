@@ -1295,21 +1295,30 @@ export async function createHub(options: HubOptions) {
   const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
     if (command.type === "next") {
       const { compressor, fx } = playback,
-        { picture, sound } = playback.outputs[0]!;
-      if (playback.renderer && mpvPlayback !== playback)
+        load = { ...command.load, compressor, fx };
+      if (playback.synced)
+        playback.synced.send({
+          type: "next",
+          load: {
+            ...load,
+            ...playback.ahead!.next!.pending.media,
+            captureIntent: "relaxed",
+          },
+        });
+      else if (playback.renderer && mpvPlayback !== playback) {
+        const { picture, sound } = playback.outputs[0]!;
         send(
           playback.renderer,
           playerCommand({
             type: "next",
             load: {
-              ...command.load,
-              compressor,
-              fx,
+              ...load,
               output: { picture, sound },
               ...(sound ? {} : { audioSource: undefined }),
             },
           }),
         );
+      }
       return;
     }
     // Whatever changes the current item may change the next one's place: it's made ready again if it still comes.
@@ -2865,8 +2874,8 @@ export async function createHub(options: HubOptions) {
           if (
             (!ahead.next || ahead.next.pending.generation !== playback.generation) &&
             Date.now() < ahead.until &&
-            !grouped(playback) &&
-            !playback.synced &&
+            // Else another player than now plays it: one that's left of a group goes on alone.
+            grouped(playback) === !!playback.synced &&
             !placeOf(entry)
           )
             void prepareNext(entry, ahead, tab, output).catch(() => {});
@@ -2883,6 +2892,8 @@ export async function createHub(options: HubOptions) {
             return;
           playback.ahead = undefined;
           playback.pending = pending;
+          // The group's clock turns at once, and the last picture would follow it.
+          hide(playback);
           return { playbackId: playbackId!, media };
         },
         observe: (player) => subtitles.observe(player),

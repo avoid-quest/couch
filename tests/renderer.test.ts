@@ -590,10 +590,17 @@ test("the next item doesn't go where the clock says that the last one was", () =
   expect(clock?.()).toMatchObject({ position: 0 });
   shared = { position: 30, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 30 });
+  // The next one's sound is about to begin, and its load has yet to come.
+  shared = { position: 0, speed: 1 };
+  expect(clock?.()).toBeNull();
+  // Nothing else comes: it was a seek to the start.
+  at = 300;
+  expect(clock?.()).toMatchObject({ position: 0 });
+  shared = { position: 30, speed: 1 };
   // One whose sound starts elsewhere than it said is followed there all the same.
   load({ follow: follow(), playbackId: "other", startPosition: 60 });
   expect(clock?.()).toBeNull();
-  at = 2000;
+  at = 2300;
   expect(clock?.()).toMatchObject({ position: 30 });
   tell({ playbackId: "other", type: "stop" });
   shared = null;

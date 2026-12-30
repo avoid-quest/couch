@@ -38,6 +38,8 @@ let sharedSpeed: number | undefined;
 /** The item that last followed a shared clock, and when another took its place, until the clock is where that one starts. */
 let followed: Load | undefined;
 let changedAt: number | undefined;
+/** Since when the clock has said that a sound is about to begin. */
+let dueAt: number | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
 
@@ -183,6 +185,10 @@ const clock = () => {
   followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
+  // The next item's sound is about to begin, and this picture would go back to its own beginning before Core stops it.
+  // After a seek to the start it does belong there.
+  dueAt = sample.position === 0 && sample.speed ? (dueAt ?? performance.now()) : undefined;
+  if (dueAt !== undefined && performance.now() - dueAt < 300) return null;
   return { ...sample, isAired: needsTimestamps(load) };
 };
 
