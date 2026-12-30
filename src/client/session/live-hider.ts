@@ -94,7 +94,9 @@ export function createLiveHider() {
   // The last 2.7 s of sound by frame, and both channels' sum, which places are compared by.
   const sound = Array.from({ length: channels }, () => new Float32Array(size)),
     sum = new Float32Array(size);
-  let end = -1;
+  // Where this stream's sound begins, and ends (-1: there's none).
+  let begin = 0,
+    end = -1;
   // How late the chunks of each tenth of a second came, at most and at least.
   const latest = new Float64Array(memory),
     soonest = new Float64Array(memory);
@@ -218,9 +220,10 @@ export function createLiveHider() {
   };
   // How much sound follows what it plays next, before it has to go back.
   const left = () => end - ahead - place.next;
-  // The sound runs out: goes back by a stretch between two lengths.
+  // The sound runs out: goes back by a stretch between two lengths, and no further than this stream's sound goes.
   const goBack = (from: number, to: number) => {
-    search(place.next, from, to, true);
+    const there = place.next + ahead - heard - begin;
+    search(place.next, Math.min(from, there), Math.min(to, there), true);
     const { stretch } = found;
     place.stretch = stretch;
     place.repeated += stretch;
@@ -237,7 +240,6 @@ export function createLiveHider() {
     place.repeated += place.leaves;
     place.leaves *= -1;
     place.change = blended + 1;
-    place.isDying = false;
   };
   // Falls silent, without a click from what was played last.
   const hush = () => {
@@ -300,7 +302,7 @@ export function createLiveHider() {
     push({ frame, channels: from }: LiveChunk, now: number) {
       const length = from[0]?.length ?? 0;
       if (!length) return;
-      if (end < 0) place.next = end = frame;
+      if (end < 0) place.next = end = begin = frame;
       // Core left something out: that's silence, after what's in hand. It dies away and comes in again over 2 ms.
       const isApart = frame > end;
       if (isApart) {
@@ -333,6 +335,7 @@ export function createLiveHider() {
         if (place.dryAt >= 0 && place.next > place.dryAt + 1) {
           place.dryAt = -1;
           place.repeated = place.stretch = 0;
+          place.isDying = false;
         }
         if (!place.isSilent && left() <= (place.part ? 1 : 0)) {
           if (place.dryAt < 0) place.dryAt = place.next;
@@ -340,7 +343,7 @@ export function createLiveHider() {
           const from = place.stretch ? place.stretch + 2 * ms : least,
             room = air.soon + furthest - (now + i - place.next);
           place.isDying ||= place.repeated >= hides || from > room;
-          // What dies away goes back only once, by at least as long as that takes.
+          // What dies away goes back only once, by at least as long as that takes, if there's as much.
           if (place.isDying) goBack(fadeOut, 2 * fadeOut);
           else goBack(from, Math.min(room, place.stretch ? from + most : most));
         }

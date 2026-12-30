@@ -194,6 +194,36 @@ test("with nearly 90 ms in hand already it hides no stall, as it would fall furt
   expect(others).toEqual([]);
 });
 
+test("a stall right after the first sound repeats only that sound, not what was there before it", () => {
+  for (const before of [false, true])
+    for (const soundMs of [60, 80, 150]) {
+      const hider = createLiveHider(),
+        begin = 48_000,
+        sound = new Float32Array(500 * ms);
+      if (before) {
+        // Another stream, far louder, up to where this one begins.
+        const channels = [0, 1].map(() => new Float32Array(chunkFrames).fill(0.9));
+        for (let frame = 0; frame < begin; frame += chunkFrames)
+          hider.push({ frame, stampUs: 0, channels }, frame + chunkFrames);
+        hider.reset();
+      }
+      for (let at = 0; at < sound.length; at += ms) {
+        const frame = at - chunkFrames;
+        if (frame >= 0 && frame < soundMs * ms && frame % chunkFrames === 0)
+          hider.push(chunkAt(begin + frame), begin + at);
+        hider.render(begin + at, [sound.subarray(at, at + ms)]);
+      }
+      expect(silences(sound)).toEqual([]);
+      expect(bend(sound)).toBeLessThan(2 * notesBend);
+      expect(sound.every((sample) => Math.abs(sample) < 0.51)).toBe(true);
+      // It hid 40 ms at least, and died away over all of the rest.
+      expect(sound.findLastIndex((sample) => sample !== 0) / ms).toBeWithin(
+        soundMs + 40 + fadeMs,
+        soundMs + 90 + fadeMs,
+      );
+    }
+});
+
 test("a second long stall within two seconds isn't waited for either", () => {
   const lateMs = (index: number) =>
       Math.max(0.3, ...[600, 800].map((from) => (index < from ? 0 : 300 - (index - from) * 5))),
