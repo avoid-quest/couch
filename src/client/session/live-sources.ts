@@ -56,11 +56,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     }
     end = from + count * block;
     hider.save(places[(end / block) % blocks]);
-    // Planning may have taken longer than there was.
-    const at = Math.max(from, changeable());
-    if (at >= end) return;
-    meet(at, from);
-    start(at, from);
+    if (count) start(from);
   };
   // What was started before may not lead to this plan's sound: it hid what this one has, or has ended. The step between
   // them settles.
@@ -76,26 +72,33 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     hider.restore(places[(end / block) % blocks]!);
   };
   // Puts the new plan in the place of the last one.
-  const start = (at: number, from: number) => {
+  const start = (from: number) => {
+    // A buffer that has been played is filled again. New ones leave garbage, and collecting that holds the page up.
+    const played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
+      buffer =
+        pieces.splice(played, played < 0 ? 0 : 1)[0]?.buffer ??
+        context.createBuffer(sound.length, longest + settles, rate),
+      source = new AudioBufferSourceNode(context);
+    source.connect(output);
+    // Planning, and making these, may have taken longer than there was. From here on it's quick: were it slow, the last
+    // plan's sound would have ended before this one's is there.
+    const at = Math.max(from, changeable());
+    if (at >= end) return;
+    meet(at, from);
+    const length = end - from;
+    sound.forEach((channel, side) => {
+      for (let i = 0; i < settles; i++)
+        channel[length + i] = channel[length - 1]! * (1 - i / settles);
+      buffer.copyToChannel(channel.subarray(at - from, length + settles), side);
+    });
+    // Firefox takes what a buffer holds as it's set.
+    source.buffer = buffer;
     for (const piece of pieces) {
       if (piece.end <= at) continue;
       piece.source.stop(at / rate);
       // A later stop would let it sound for longer again.
       piece.end = at;
     }
-    const length = end - from,
-      // A buffer that has been played is filled again. New ones leave garbage, and collecting that holds the page up.
-      played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
-      buffer =
-        pieces.splice(played, played < 0 ? 0 : 1)[0]?.buffer ??
-        context.createBuffer(sound.length, longest + settles, rate);
-    sound.forEach((channel, side) => {
-      for (let i = 0; i < settles; i++)
-        channel[length + i] = channel[length - 1]! * (1 - i / settles);
-      buffer.copyToChannel(channel.subarray(at - from, length + settles), side);
-    });
-    const source = new AudioBufferSourceNode(context, { buffer });
-    source.connect(output);
     // Chrome rounds the length up, and what follows in a buffer that's filled again is old sound. The last frame of what
     // settles is next to silent, so it can go.
     source.start(at / rate, 0, (end - at + settles - 1) / rate);

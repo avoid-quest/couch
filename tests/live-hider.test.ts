@@ -416,6 +416,8 @@ function playSources(
   startsAnew = -1,
   // How long the page takes for each millisecond it plans.
   planMs = (_index: number) => 0,
+  // How long the page takes to make a source.
+  makeMs = (_index: number) => 0,
 ) {
   const context = {
     state: "running",
@@ -470,12 +472,16 @@ function playSources(
   const stats = noStats();
   const wakes: number[] = [];
   let late = 0,
-    plansMs = 0;
+    plansMs = 0,
+    makesMs = 0;
   class Source {
     private piece = { from: 0, to: 0, sound: new Float32Array() };
-    private sound: Float32Array;
-    constructor(_context: unknown, { buffer }: { buffer: Buffer }) {
-      this.sound = buffer.sound;
+    private sound = new Float32Array();
+    constructor() {
+      context.now += makesMs / 1000;
+    }
+    set buffer({ sound }: Buffer) {
+      this.sound = sound;
     }
     connect() {}
     start(when: number, offset = 0, duration = Infinity) {
@@ -528,6 +534,7 @@ function playSources(
       context.currentTime = Math.max(context.now, at / 48_000);
       context.works = worksMs(index);
       plansMs = planMs(index);
+      makesMs = makeMs(index);
       if (index === startsAnew) sources.reset();
       sources.push(chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0)));
       sources.planIfDue();
@@ -677,6 +684,24 @@ test("a page that works for longer than it had leaves no gap and no click where 
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
     expect(bend(sound)).toBeLessThan(2 * notesBend);
+  }
+});
+
+test("a page that's slow to make a source leaves no hole between the last sound and the new one", () => {
+  // A chunk comes late every half second. What hides it is replaced at once.
+  const isLate = (index: number) => index % 100 === 99;
+  for (const makesMs of [4, 6]) {
+    const { sound, layers, late } = playSources(
+      arrivals(2000, (index) => (isLate(index) ? 18 : 0.3)),
+      () => 0,
+      undefined,
+      -1,
+      undefined,
+      (index) => (isLate(index) ? makesMs : 0),
+    );
+    expect(late).toBe(0);
+    expect(layers.every((count) => count === 1)).toBe(true);
+    expect(bend(sound)).toBeLessThan(0.04);
   }
 });
 
