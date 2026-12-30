@@ -3019,7 +3019,7 @@ export async function createHub(options: HubOptions) {
     const playbackId = stateOf(playback).player.playbackId,
       source = live.source(sourceOf(playback) ?? ""),
       tab = playback.renderer,
-      joinsLive = source?.intent === "live" && !servedBy(deviceId);
+      joinsLive = source?.intent === "live" && !memberOf(deviceId);
     let direct: Awaited<ReturnType<typeof directMedia>> | undefined;
     // Keep the current renderer and output intent until changed Direct channels
     // are ready. A failed preparation leaves the same enable request retryable.

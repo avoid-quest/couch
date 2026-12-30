@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { helper, startHelpers } from "../src/server/helpers";
-import { liveFixture as createLiveFixture, until } from "./live-input.fixture";
+import { atOnce, liveFixture as createLiveFixture, until } from "./live-input.fixture";
 
 // The existing routing suite also locks the opt-in, shared chooser behaviour.
 async function liveFixture({
   askEveryDevice = true,
   ...options
-}: { local?: boolean; askEveryDevice?: boolean } = {}) {
+}: { local?: boolean; askEveryDevice?: boolean; extraDevices?: number } = {}) {
   const fixture = await createLiveFixture(options);
   // Helper selection is process-global. Reinitialize it while this fixture's
   // executable exists, and finish checks before a later fixture changes PATH.
@@ -429,6 +429,42 @@ test(
     }
   },
 );
+
+// The publisher's outputs are held out of its own share, and still let others see it.
+test("a publisher that joins a Live takes a private share from everybody's sight at once", async () => {
+  const f = await liveFixture({ extraDevices: 1 });
+  const joins = async (page: typeof f.receiver, sourceId: string) => {
+    const { ok, error } = await page.command({ type: "playLive", sourceId, deviceId: page.id });
+    assert.equal(ok, true, error ?? "");
+  };
+  try {
+    await f.publisher.command({ type: "sharing", sharing: { audio: true, video: true } });
+    await f.publish("screen");
+    await joins(f.publisher, "screen");
+    await joins(f.receiver, "screen");
+    const other = await f.connect(2),
+      listener = await f.connect(3),
+      host = await f.connect(-1),
+      share = () => other.state.playbacks?.find(({ id }) => id === f.receiver.state.playback);
+    await until(() => !!share() && !share()!.private);
+    const { ok } = await host.command({
+      type: "publishLive",
+      sourceId: "concert",
+      uploadToken: "1".repeat(64),
+      kind: "microphone",
+      audio: true,
+      video: false,
+      audioDelivery: "pcm",
+      intent: "live",
+    });
+    assert.equal(ok, true);
+    await joins(listener, "concert");
+    await joins(f.publisher, "concert");
+    await atOnce(other, () => !!share()?.private);
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "a private receiver joining the publisher's waiting playback leaves the publisher in control of it, and no further",

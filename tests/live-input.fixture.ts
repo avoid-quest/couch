@@ -23,6 +23,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { withState } from "./whole-state.fixture";
 
@@ -32,6 +33,14 @@ export async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error("Expected live playback state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** What Core tells a page at once comes within a few of its answers, however slow the computer; what waits takes a second. */
+export async function atOnce(page: { ask: () => Promise<void> }, predicate: () => boolean) {
+  for (let answers = 0; !predicate(); answers++) {
+    if (answers === 20) throw new Error("Core told this page nothing of it at once.");
+    await page.ask();
   }
 }
 
@@ -224,6 +233,16 @@ setInterval(() => {}, 1000);
             const requestId = String(++sequence);
             pending.set(requestId, resolve);
             socket.send(JSON.stringify({ type: "command", requestId, action }));
+          }),
+        ask: () =>
+          new Promise<void>((resolve) => {
+            const answered = (data: unknown) => {
+              if (String(data) !== aliveMessage) return;
+              socket.off("message", answered);
+              resolve();
+            };
+            socket.on("message", answered);
+            socket.send(aliveMessage);
           }),
         load: () => {
           const message = messages.findLast(

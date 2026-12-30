@@ -478,11 +478,18 @@ test("listeners hear together who else joined, and whoever joins hears it at onc
       others = await Promise.all(Array.from({ length: 8 }, (_, index) => f.connect(3 + index)));
     await listen(first);
     await until(() => first.state.devices?.filter((device) => device.online).length === 12);
-    const from = first.messages.length;
+    let heard = 0;
+    first.socket.on("message", (data) => {
+      if (String(data).startsWith('{"type":"couch"')) heard++;
+    });
+    const began = performance.now();
     for (const device of others) await listen(device);
     await until(() => first.state.outputs?.length === 9);
-    const heard = first.messages.slice(from).filter(({ type }) => type === "state").length;
-    assert.ok(heard < others.length, `${heard} states for ${others.length} who joined`);
+    const seconds = Math.ceil((performance.now() - began) / 1000);
+    assert.ok(
+      heard <= seconds,
+      `told ${heard} times in ${seconds} s of ${others.length} who joined`,
+    );
   } finally {
     await f.close();
   }
