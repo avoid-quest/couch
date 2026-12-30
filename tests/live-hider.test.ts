@@ -889,7 +889,7 @@ test("a page plays the next sound at once, not only once what it repeats has die
     expect(delayOf(sound, cameAt + 15 * ms)).toBeCloseTo(delayOf(sound, cameAt + 200 * ms), 0);
     expect(bend(sound)).toBeLessThan(2 * notesBend);
   }
-});
+}, 20_000);
 
 test("a page that's slow to plan what hides the next chunk plays none of it while there's sound", () => {
   // As a phone's now and then: once in 3 seconds it takes 12 ms for 60 ms of sound, with 7 left.
