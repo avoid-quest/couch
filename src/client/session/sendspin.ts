@@ -6,6 +6,7 @@ import { setSoundClock } from "./sound-clock";
 import { waitForTap } from "./tap-to-hear";
 import type { Credentials } from "./session";
 import { storage } from "./device-id";
+import { isAndroid } from "./presentation";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import { median, steadyMs, windowSeconds } from "../../shared/live-need";
@@ -30,10 +31,6 @@ const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
 // own allowance for it. A page on Couch's plain HTTP address has no AudioWorklet (docs/live-audio.md).
 export const playsWorklets = () =>
   !isAndroid() && !isIOS() && "audioWorklet" in AudioContext.prototype;
-// Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
-// computer. Its platform still tells (Chromium's navigator_base.cc).
-const isAndroid = () =>
-  /Android/i.test(navigator.userAgent) || navigator.platform === "Linux armv81";
 // The SDK tells both too, but a page that asked it would load all of it only to look on.
 const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||

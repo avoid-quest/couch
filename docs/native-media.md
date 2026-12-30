@@ -17,7 +17,10 @@ element, without the compressor, needs none. It runs on a Device that plays the
 Playback and in the desktop app, which also shows a Playback its window controls
 on another Device; a phone or a browser tab that only controls doesn't claim the
 system's audio. A station or a share reports a zero-length position, as Chromium
-does when it knows none.
+does when it knows none. On Android Couch turns the silent element up while
+Live is heard, so that Chrome doesn't freeze the page out of sight in a long
+silence, and for ten minutes without a connection
+(`src/client/session/now-playing.ts`).
 
 The desktop app's tray (`app/tray.ts`) leaves what plays to Now Playing. It
 shows the Couch's name, its connection and Share on network, then **Open

@@ -1,4 +1,3 @@
-import { createNowPlayingHold } from "@avoid.quest/media/playback";
 import { useContext, useEffect, useEffectEvent } from "react";
 import type { Action } from "../../shared/protocol";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
@@ -9,6 +8,8 @@ import { PlaybackClockContext, positionAt } from "./playback-clock";
 import { livePlayback } from "./playback-controls";
 import { liveTitle } from "../../shared/live-input";
 import { deviceId } from "./device-id";
+import { holdNowPlaying, type Hold } from "./now-playing";
+import { isAndroid } from "./presentation";
 import { couchApp } from "./native-context";
 import { useHere } from "./here";
 import { fxActive } from "../../shared/fx";
@@ -24,22 +25,8 @@ const actions = [
   "seekforward",
 ] as const;
 
-// Chromium shows a page in the system's Now Playing (macOS Now Playing, Windows media controls, Linux MPRIS), and
-// sends it the media keys, only while one of its media elements holds sound. Synced sound and Live play through Web
-// Audio, which leaves Now Playing as soon as it pauses, and a device that only controls plays nothing, so a silent
-// element holds the page's place and follows Play and Pause.
-// At volume 0, unmuted, the element still counts as media for Now Playing but opens no audio stream, so the
-// computer can still sleep while a controller window holds it; without a source it leaves Now Playing.
-const nowPlaying = createNowPlayingHold();
-type Hold = "playing" | "paused" | null;
-const holdNowPlaying = (hold: Hold) => {
-  if (hold === "playing") nowPlaying.start();
-  else if (hold === "paused") nowPlaying.pause();
-  else nowPlaying.stop();
-};
-
 /**
- * What that element does for a Playback that sounds here; undefined leaves it as it is.
+ * What the silent element (now-playing.ts) does for a Playback that sounds here; undefined leaves it as it is.
  * With the screen off Android cuts the network of a page where nothing plays. Core stops one song before it sends the
  * next, so there the element plays along with every song, and while the next one loads.
  * Elsewhere the player's own element is enough once it has played. A room left alone loads the item paused after its
@@ -47,10 +34,10 @@ const holdNowPlaying = (hold: Hold) => {
  */
 export function holdOf(
   now: { ownElement: boolean; playing: boolean; loading: boolean },
-  isAndroid = /android/i.test(navigator.userAgent),
+  onAndroid = isAndroid(),
 ): Hold | undefined {
-  if (now.playing) return now.ownElement && !isAndroid ? null : "playing";
-  return isAndroid && now.loading ? undefined : "paused";
+  if (now.playing) return now.ownElement && !onAndroid ? null : "playing";
+  return onAndroid && now.loading ? undefined : "paused";
 }
 
 // Media Session feeds the system's media keys and Now Playing with the Playback this page plays or, in the desktop
@@ -135,9 +122,15 @@ export function useMediaSession() {
     playbackCapabilities(state, connected);
   // Unhandled, Play, Pause and Stop would pause or play this page's elements behind Core's back (on Android the SDK's
   // silent keep-alive element) while the sound plays on, so while something plays, those it can't use now do nothing.
-  const inert = playbackId
-    ? new Set<MediaSessionAction>(["play", "pause", "stop"])
-    : new Set<MediaSessionAction>();
+  // Nor to a Live that this device hears, whatever the page shows, and without a connection too (now-playing.ts).
+  const hearsLive = state?.playbacks?.some(
+    ({ mode, outputs }) =>
+      mode === "live" && outputs?.some((output) => output.deviceId === deviceId() && output.sound),
+  );
+  const inert =
+    playbackId || hearsLive
+      ? new Set<MediaSessionAction>(["play", "pause", "stop"])
+      : new Set<MediaSessionAction>();
   const allowed = listening
     ? {
         play: false,
@@ -214,10 +207,10 @@ export function useMediaSession() {
     playbackId && (here || (couchApp && !couchApp.tvPresentation))
       ? holdOf({ ownElement, playing: listening || playing, loading })
       : null;
-  useEffect(() => {
-    if (hold !== undefined) holdNowPlaying(hold);
-  }, [hold]);
-  useEffect(() => () => holdNowPlaying(null), []);
+  const own = state?.devices?.find((device) => device.id === deviceId());
+  const quiet = own && (!own.volume || own.muted);
+  useEffect(() => holdNowPlaying(hold, quiet), [hold, quiet]);
+  useEffect(() => () => holdNowPlaying(null, true), []);
   useEffect(() => {
     for (const action of actions)
       navigator.mediaSession?.setActionHandler(

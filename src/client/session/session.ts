@@ -25,6 +25,7 @@ import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
+import { hearLive, loseLive } from "./now-playing";
 import { listen, liveToJoin, loadLive, loadPlayer, prepare, readyLive } from "./parts";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
@@ -39,7 +40,7 @@ import type { DeviceSharing } from "../../shared/device-sharing";
 import { connectRemoteText } from "../remote-text";
 import { couchApp } from "./native-context";
 import { coreNow, setCoreTime } from "../core-clock";
-import { isTvPresentation } from "./presentation";
+import { isAndroid, isTvPresentation } from "./presentation";
 import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
 import { reloadAppShell } from "../register-sw";
@@ -172,6 +173,7 @@ export function useSession(
     let player: ReturnType<typeof connectPlayer> | undefined;
     let stopBehind: (() => void) | undefined;
     let alive: ReturnType<typeof connectAlive> | undefined;
+    let hearsLive = false;
     let rendererStatus: SessionState["player"]["status"] = "idle";
     let syncedStatus: SessionState["player"]["status"] = "idle";
     let publishing = false;
@@ -243,6 +245,7 @@ export function useSession(
       setState(null);
       setIdentity(null);
       setCredentialRejected(true);
+      hearLive(false);
       setStatus("pairing-required");
       rejectPending();
       void connect();
@@ -493,8 +496,15 @@ export function useSession(
           // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
           alive ??= connectAlive({
             ask: () => connection.send(aliveMessage),
-            silent: () => setStatus("reconnecting"),
-            back: () => setStatus("connected"),
+            silent: () => {
+              loseLive();
+              setStatus("reconnecting");
+            },
+            back: () => {
+              hearLive(hearsLive);
+              setStatus("connected");
+            },
+            hearsLive: () => hearsLive,
           });
         } else if (message.type === "clock") {
           if (
@@ -550,6 +560,8 @@ export function useSession(
         } else if (message.type === "livePeers" || message.type === "liveSignal") {
           player?.receive(message);
         } else if (message.type === "sendspin") {
+          hearsLive = isAndroid() && message.listen && !!message.live;
+          hearLive(hearsLive);
           listen(
             message.listen,
             message.watch,
@@ -594,6 +606,7 @@ export function useSession(
           pairingRequired();
           return;
         }
+        loseLive();
         setStatus("reconnecting");
         retryLater();
       };
@@ -632,6 +645,7 @@ export function useSession(
       clearTimeout(handshake);
       rejectPending();
       stopPlayback();
+      hearLive(false);
       socket.current?.close();
       socket.current = null;
       socketCredentials.current = null;

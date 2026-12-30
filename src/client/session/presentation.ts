@@ -20,5 +20,11 @@ const tv =
   couchApp?.tvPresentation === true ||
   (typeof COUCH_TV_OVERRIDE !== "undefined" && COUCH_TV_OVERRIDE && optedIn());
 export const isTvPresentation = () => tv;
+/**
+ * Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
+ * computer. Its platform still tells (Chromium's navigator_base.cc).
+ */
+export const isAndroid = () =>
+  /Android/i.test(navigator.userAgent) || navigator.platform === "Linux armv81";
 /** Whether a finger is what people point with here (`touch:` in index.css). */
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;

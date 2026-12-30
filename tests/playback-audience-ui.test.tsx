@@ -38,10 +38,11 @@ const run = async (action: Action) => {
   sent.push(action);
   return true;
 };
+let connected = true;
 mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
-    connected: true,
+    connected,
     run,
     credentials: { origin: "http://couch", token: "test" },
   }),
@@ -74,6 +75,13 @@ mock.module("../src/client/components/CouchPlayer", () => ({
   useCouchPlayer: () => ({
     state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
   }),
+}));
+const held: unknown[][] = [];
+mock.module("../src/client/session/now-playing", () => ({
+  holdNowPlaying: (...wanted: unknown[]) => held.push(wanted),
+  hearLive() {},
+  loseLive() {},
+  playAgain() {},
 }));
 const { PlaybackTransport, PlaybackVolume, LiveParticipation } =
   await import("../src/client/components/PlaybackTransport");
@@ -274,6 +282,30 @@ test("audience volume and mute read and change only its own device; Remote can n
   expect(sent.at(-1)).toEqual({ type: "volume", deviceId: "tv", volume: 32 });
 });
 
+test("the page holds its place for Live and for a Playback that sounds here, and tells whether it's quiet", () => {
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  const hold = (next: ClientSessionState) => {
+    state = next;
+    held.length = 0;
+    read(useMediaSession);
+    for (const effect of effects.splice(0)) effect();
+    return held[0];
+  };
+  effects.length = 0;
+  const live = fixture();
+  const here_ = (change: object) =>
+    live.devices!.map((device) => (device.id === here ? { ...device, ...change } : device));
+  expect(hold(live)).toEqual(["playing", false]);
+  expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(["playing", false]);
+  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual(["playing", true]);
+  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual(["playing", true]);
+  // It doesn't know.
+  expect(hold({ ...live, devices: [] })).toEqual(["playing", undefined]);
+  const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
+  const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
+  expect(hold(group)).toEqual(["playing", false]);
+});
+
 test("Live owns Media Session without a queued item, its controls do nothing, and ordinary playback is restored", () => {
   const handlers = new Map<string, MediaSessionActionHandler | null>();
   const mediaSession = {
@@ -309,6 +341,20 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   // Listeners get no media commands. Unhandled, Android's notification Pause would pause the SDK's silent
   // keep-alive element, so Play, Pause and Stop are handled and do nothing.
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  // Nor do they without a connection, while a phone waits for Live.
+  connected = false;
+  session(state);
+  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  connected = true;
+  // Nor while the page shows a TV where nothing plays.
+  session({
+    ...state,
+    playback: undefined,
+    controls: undefined,
+    player: { ...state.player, playbackId: null, status: "idle" },
+  });
+  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  session({ ...fixture(), queue: [], currentEntryId: null });
   expect(sent).toEqual([]);
   // Ordinary player updates cannot clear Live or supply stale programme metadata.
   session({
@@ -353,6 +399,7 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     ...fixture(),
     controls: { ...audience, leave: false },
     outputs: [],
+    playbacks: fixture().playbacks!.map((playback) => ({ ...playback, outputs: [] })),
     queue: [],
     currentEntryId: null,
     player: { ...fixture().player, playbackId: null, status: "idle" },
