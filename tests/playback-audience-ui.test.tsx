@@ -75,6 +75,12 @@ mock.module("../src/client/components/CouchPlayer", () => ({
     state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
   }),
 }));
+const held: unknown[][] = [];
+mock.module("../src/client/session/now-playing", () => ({
+  holdNowPlaying: (...wanted: unknown[]) => held.push(wanted),
+  hearLive() {},
+  loseLive() {},
+}));
 const { PlaybackTransport, PlaybackVolume, LiveParticipation } =
   await import("../src/client/components/PlaybackTransport");
 const { PlayButton } = await import("@videojs/react");
@@ -272,6 +278,28 @@ test("audience volume and mute read and change only its own device; Remote can n
   const remote = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId: "tv" }));
   await remote.find((item) => item.props.label === "Volume")!.props.onCommit!(32);
   expect(sent.at(-1)).toEqual({ type: "volume", deviceId: "tv", volume: 32 });
+});
+
+test("the page holds its place for a Playback that sounds here, not for a Live it shows, and tells whether it's quiet", () => {
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  const hold = (next: ClientSessionState) => {
+    state = next;
+    held.length = 0;
+    read(useMediaSession);
+    for (const effect of effects.splice(0)) effect();
+    return held[0];
+  };
+  effects.length = 0;
+  const live = fixture();
+  const here_ = (change: object) =>
+    live.devices!.map((device) => (device.id === here ? { ...device, ...change } : device));
+  // Core tells this page on its own that it hears it (now-playing.ts): another tab may, for the same device.
+  expect(hold(live)).toEqual([null, false]);
+  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual([null, true]);
+  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual([null, true]);
+  const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
+  const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
+  expect(hold(group)).toEqual(["playing", false]);
 });
 
 test("Live owns Media Session without a queued item, its controls do nothing, and ordinary playback is restored", () => {

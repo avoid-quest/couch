@@ -25,6 +25,7 @@ import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
 import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
+import { hearLive, loseLive } from "./now-playing";
 import { listen, liveToJoin, loadLive, loadPlayer, prepare, readyLive } from "./parts";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
@@ -243,6 +244,7 @@ export function useSession(
       setState(null);
       setIdentity(null);
       setCredentialRejected(true);
+      hearLive(false);
       setStatus("pairing-required");
       rejectPending();
       void connect();
@@ -550,6 +552,7 @@ export function useSession(
         } else if (message.type === "livePeers" || message.type === "liveSignal") {
           player?.receive(message);
         } else if (message.type === "sendspin") {
+          hearLive(message.listen && !!message.live);
           listen(
             message.listen,
             message.watch,
@@ -594,6 +597,7 @@ export function useSession(
           pairingRequired();
           return;
         }
+        loseLive();
         setStatus("reconnecting");
         retryLater();
       };
@@ -632,6 +636,7 @@ export function useSession(
       clearTimeout(handshake);
       rejectPending();
       stopPlayback();
+      hearLive(false);
       socket.current?.close();
       socket.current = null;
       socketCredentials.current = null;

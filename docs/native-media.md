@@ -13,7 +13,9 @@ one of the page's media elements holds sound. Synced sound and Live play through
 Web Audio, which drops out as soon as it pauses, so a silent element at volume 0
 (no audio stream, so the computer can still sleep) holds the page's place and
 follows Play and Pause. An item this Device hears through the player's own
-element, without the compressor, needs none. It runs on a Device that plays the
+element, without the compressor, needs none. On Android Couch turns that element
+up while Live is heard, so that Chrome doesn't freeze the page, also for ten
+minutes without a connection (`src/client/session/now-playing.ts`). It runs on a Device that plays the
 Playback and in the desktop app, which also shows a Playback its window controls
 on another Device; a phone or a browser tab that only controls doesn't claim the
 system's audio. A station or a share reports a zero-length position, as Chromium
