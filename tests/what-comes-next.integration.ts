@@ -2,7 +2,8 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
-import type { ServerResponse } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
 
@@ -40,10 +41,9 @@ async function songs(t: TestContext) {
     const result = await window.command(action);
     assert.ok(result.ok, result.error);
   };
-  const loads = () =>
-    window.messages.flatMap((message) =>
-      message.type === "player" && message.command.type === "load" ? [message.command] : [],
-    );
+  const commands = () =>
+    window.messages.flatMap((message) => (message.type === "player" ? [message.command] : []));
+  const loads = () => commands().flatMap((command) => (command.type === "load" ? [command] : []));
   return {
     core,
     window,
@@ -52,7 +52,10 @@ async function songs(t: TestContext) {
     broken,
     slow,
     answer: (id: string) => page(id, slow.get(id)!),
+    commands,
     loads,
+    // What the window was told to have ready.
+    ready: () => commands().flatMap((command) => (command.type === "next" ? [command.load] : [])),
     loaded: (id: string) => until(() => !!loads().at(-1)?.source.includes(id)),
     // Core has taken the window's report once it answers the command that follows it.
     plays: async (position: number, status: "playing" | "ended" = "playing") => {
@@ -180,4 +183,114 @@ test("an item resolved long before its turn is resolved again", async (t) => {
   await plays(60, "ended");
   await loaded("two");
   assert.equal(times(asked, "two"), 2);
+});
+
+// A song that is a file, which Core knows to be one by its name.
+async function files(t: TestContext) {
+  const server = createServer((_request, response) =>
+    response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song"),
+  );
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const { port } = server.address() as AddressInfo;
+  return (id: string) => ({ id, title: id, source: `http://127.0.0.1:${port}/${id}.mp3` });
+}
+
+test("a song that comes next is made ready, and plays only once the last one has ended", async (t) => {
+  const file = await files(t),
+    { window, run, commands, ready, loaded, plays } = await songs(t);
+  await run({ type: "enqueue", entry: file("one"), playNow: true });
+  await run({ type: "enqueue", entry: file("two") });
+  await loaded("one");
+  await plays(39);
+  assert.equal(ready().length, 0);
+  const player = window.state.player;
+  await plays(41);
+  await until(() => ready().length === 1);
+  await plays(42);
+  assert.equal(ready().length, 1);
+  assert.match(ready()[0]!.source, /two\.mp3/);
+  assert.equal(window.state.currentEntryId, "one");
+  assert.deepEqual(window.state.player, { ...player, position: window.state.player.position });
+  await plays(60, "ended");
+  await loaded("two");
+  // The same item to its player, which goes on without a stop in between.
+  assert.equal(window.state.player.playbackId, ready()[0]!.playbackId);
+  const load = commands().at(-2)!;
+  assert.deepEqual(load.type === "load" && load.playbackId, ready()[0]!.playbackId);
+  assert.ok(!commands().some((command) => command.type === "stop"));
+});
+
+test("what was made ready is forgotten with a press or another order", async (t) => {
+  const file = await files(t),
+    { window, run, ready, loaded, loads, plays } = await songs(t);
+  const latest = async (id: string, made: number) => {
+    await until(() => ready().length === made);
+    assert.ok(ready().at(-1)!.source.includes(id));
+  };
+  await run({ type: "enqueue", entry: file("one"), playNow: true });
+  for (const id of ["two", "three"]) await run({ type: "enqueue", entry: file(id) });
+  await loaded("one");
+  await plays(41);
+  await latest("two", 1);
+  const playbackId = window.state.player.playbackId!;
+  await run({ type: "seek", playbackId, position: 45 });
+  await plays(45);
+  await latest("two", 2);
+  await run({ type: "remove", entryId: "two" });
+  await plays(46);
+  await latest("three", 3);
+  await run({ type: "pause", playbackId, paused: true });
+  await run({ type: "remove", entryId: "three" });
+  await run({ type: "pause", playbackId, paused: false });
+  await plays(60, "ended");
+  assert.equal(window.state.player.status, "idle");
+  assert.equal(loads().length, 1);
+});
+
+test("what was made ready isn't used after another order or outputs, nor long after", async (t) => {
+  const file = await files(t),
+    { window, run, ready, loaded, loads, plays } = await songs(t);
+  await run({ type: "enqueue", entry: file("one"), playNow: true });
+  for (const id of ["two", "three", "four"]) await run({ type: "enqueue", entry: file(id) });
+  await loaded("one");
+  await plays(41);
+  await until(() => ready().length === 1);
+  await run({ type: "move", entryId: "three", beforeEntryId: "two" });
+  await plays(60, "ended");
+  await loaded("three");
+  await plays(41);
+  await until(() => ready().length === 2);
+  await run({ type: "output", deviceId: window.id, picture: true });
+  await plays(60, "ended");
+  await loaded("two");
+  assert.notEqual(loads().at(-1)!.playbackId, ready()[1]!.playbackId);
+  await plays(41);
+  await until(() => ready().length === 3);
+  const now = Date.now;
+  t.mock.method(Date, "now", () => now() + 31_000);
+  await plays(60, "ended");
+  await loaded("four");
+  assert.notEqual(loads().at(-1)!.playbackId, ready()[2]!.playbackId);
+});
+
+test("a film and an item with a place begin as they always did", async (t) => {
+  const file = await files(t),
+    { run, asked, ready, loaded, plays } = await songs(t);
+  await run({ type: "enqueue", entry: file("kept"), playNow: true });
+  await loaded("kept");
+  await plays(20);
+  await run({ type: "enqueue", entry: file("one"), playNow: true });
+  await run({ type: "enqueue", entry: { ...file("kept"), id: "again" } });
+  await loaded("one");
+  await plays(41);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await run({ type: "enqueue", entry: entry("film"), placement: "next" });
+  await plays(42);
+  await until(() => asked.includes("film"));
+  await plays(43);
+  assert.deepEqual(ready(), []);
 });

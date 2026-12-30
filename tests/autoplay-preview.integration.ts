@@ -188,6 +188,47 @@ test("Up next pages through the whole Autoplay list, and any of it plays", async
   }
 });
 
+test("an item that breaks off before its end goes on to Autoplay's next one only if that is ready", async () => {
+  const store = openStore(":memory:");
+  const playback = store.playback("broken");
+  let isReady = false;
+  const session = createSession(
+    { ...store, ...playback },
+    () => {},
+    () => {},
+    {
+      resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
+      resolveContinuation: () => ({
+        title: "Playlist",
+        entries: [entry("following"), entry("last")],
+      }),
+      comesNext: ({ source }) => {
+        if (isReady) session.prepared("following", { source });
+      },
+    },
+  );
+  const breaksOff = async (id: string) => {
+    if (id !== session.state.currentEntryId)
+      session.command({ type: "enqueue", entry: entry(id), playNow: true });
+    await flush();
+    session.observe({ ...session.state.player, status: "playing", position: 85, duration: 100 });
+    session.observe({ ...session.state.player, status: "ended", position: 90, duration: 100 });
+  };
+  try {
+    await breaksOff("first");
+    assert.equal(session.state.currentEntryId, "first");
+    isReady = true;
+    await breaksOff("second");
+    assert.equal(session.state.currentEntryId, "following");
+    isReady = false;
+    await breaksOff("following");
+    assert.equal(session.state.currentEntryId, "following");
+  } finally {
+    session.close();
+    store.close();
+  }
+});
+
 test("a Play waiting for its list outlasts Autoplay moving on, and Stop or Next cancels it", async () => {
   const store = openStore(":memory:");
   const playback = store.playback("reserved");

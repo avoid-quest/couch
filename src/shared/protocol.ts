@@ -469,6 +469,8 @@ export type PlaybackCommand =
       compressor?: CompressorSettings;
       fx?: FxSettings;
     }
+  // What comes after the current item, to have ready. It plays once its own load comes.
+  | { type: "next"; load: Extract<PlaybackCommand, { type: "load" }> }
   | {
       type: "follow";
       playbackId: string;

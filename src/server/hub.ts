@@ -54,6 +54,7 @@ import {
   type ProviderPage,
   type VideoQuality,
 } from "../shared/providers";
+import { audioExtensions } from "../shared/media";
 import { createSession, type MediaSource } from "./session";
 import { createAppearance } from "./appearance";
 import { openStore } from "./store";
@@ -469,7 +470,17 @@ export async function createHub(options: HubOptions) {
       media: ReturnType<typeof resolveEntry>;
     };
     // What comes next, resolved while the current item plays its last seconds. key: what it was resolved for.
-    ahead?: { key: string; until: number; media: ReturnType<typeof resolveEntry> };
+    // next: the whole load it will play with, which its player gets ready.
+    ahead?: {
+      key: string;
+      until: number;
+      media: ReturnType<typeof resolveEntry>;
+      next?: {
+        playbackId: string;
+        media?: MediaSource;
+        pending: NonNullable<Playback["pending"]>;
+      };
+    };
     // This item's other resolutions (another codec family, or one still running), which later screens share.
     resolutions?: NonNullable<Playback["resolved"]>[];
     hostMpv?: Set<string>;
@@ -1279,6 +1290,27 @@ export async function createHub(options: HubOptions) {
       : {}),
   });
   const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
+    if (command.type === "next") {
+      const { compressor, fx } = playback,
+        { picture, sound } = playback.outputs[0]!;
+      if (playback.renderer && mpvPlayback !== playback)
+        send(
+          playback.renderer,
+          playerCommand({
+            type: "next",
+            load: {
+              ...command.load,
+              compressor,
+              fx,
+              output: { picture, sound },
+              ...(sound ? {} : { audioSource: undefined }),
+            },
+          }),
+        );
+      return;
+    }
+    // Whatever changes the current item may change the next one's place: it's made ready again if it still comes.
+    if (playback.ahead) playback.ahead.next = undefined;
     playback.place = undefined;
     if (command.type === "load") playback.asked = undefined;
     playback.leaving?.end();
@@ -1959,8 +1991,9 @@ export async function createHub(options: HubOptions) {
     const audioSelection = playback.session.audioSelection();
     return audioSelection ? { audioSelection, audioTrack: audioSelection.index } : {};
   };
-  const sourceSelection = (playback: Playback) => ({
-    ...groupSelection(playback),
+  // The track somebody chose is the current item's.
+  const sourceSelection = (playback: Playback, isNext = false) => ({
+    ...(isNext ? {} : groupSelection(playback)),
     audioLanguage: stateOf(playback).preferences?.profile.audioLanguage,
   });
   // Direct capture uses the same player and output ownership with a low-latency media transport. A receiver
@@ -2552,6 +2585,8 @@ export async function createHub(options: HubOptions) {
       resolved: MediaSource & { headers?: Record<string, string> },
       pending: NonNullable<Playback["pending"]>,
       signal: AbortSignal,
+      // The one that comes next, while another still plays.
+      next?: QueueEntry,
     ) => {
       signal.throwIfAborted();
       const { playbackId } = pending.resolved;
@@ -2568,9 +2603,9 @@ export async function createHub(options: HubOptions) {
           : playback.outputs.some((output) => output.deviceId === hostId()))
       )
         throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
-      const entry = stateOf(playback).queue.find(
-        (item) => item.id === stateOf(playback).currentEntryId,
-      );
+      const entry =
+        next ??
+        stateOf(playback).queue.find((item) => item.id === stateOf(playback).currentEntryId);
       // A broadcast saved while live can resolve to a finished recording.
       let isLiveMedia = media.metadata?.endless ?? !!entry?.endless;
       // Resolution coverage can exceed this attempt's channels. A prospective
@@ -2583,7 +2618,11 @@ export async function createHub(options: HubOptions) {
       // decoder; keep the original resolution for a later group/picture change.
       const selected = entry?.liveSourceId
         ? media
-        : await preparation.select({ ...media, headers }, output, sourceSelection(playback));
+        : await preparation.select(
+            { ...media, headers },
+            output,
+            sourceSelection(playback, !!next),
+          );
       // Classify raw URLs from the selected rendition. resolveEntry keeps their
       // original URL, so selection runs once and picture can be restored later.
       // A finite HLS source keeps the image previews declared in the bytes read here.
@@ -2624,7 +2663,7 @@ export async function createHub(options: HubOptions) {
           ? await preparation.select(
               { ...media, headers },
               { picture: false, sound: true },
-              sourceSelection(playback),
+              sourceSelection(playback, !!next),
             )
           : media;
       if (groupSound && pending.resolved.output)
@@ -2646,7 +2685,7 @@ export async function createHub(options: HubOptions) {
         : coreSelected;
       const coreHeaders = coreRelay ? {} : headers;
       signal.throwIfAborted();
-      if (playback.generation !== pending.generation || playback.pending !== pending) {
+      if (playback.generation !== pending.generation || (!next && playback.pending !== pending)) {
         // Initial preparation can outlive an accepted output edit. Rebuild only
         // that current route; prospective moves still reject a changed mix.
         if (
@@ -2742,6 +2781,25 @@ export async function createHub(options: HubOptions) {
         throw error;
       }
     };
+    const prepareNext = async (
+      entry: QueueEntry,
+      ahead: NonNullable<Playback["ahead"]>,
+      tab: Socket<SocketData> | null | undefined,
+      output: { picture: boolean; sound: boolean },
+    ) => {
+      const playbackId = SecureRandom.uuidV4Unsafe(),
+        vp9 = tab?.data.vp9 ?? true,
+        resolved = { playbackId, vp9, output, media: ahead.media },
+        pending = { resolved, tab, generation: playback.generation },
+        next: NonNullable<typeof ahead.next> = { playbackId, pending };
+      ahead.next = next;
+      const found = await ahead.media;
+      if (!isMusic(entry, found)) return;
+      const media = await prepareMedia(found, pending, shutdown.signal, entry);
+      if (!media || media.metadata?.endless || playback.ahead?.next !== next) return;
+      next.media = media;
+      playback.session.prepared(playbackId, media);
+    };
     playback.session = createSession(
       { ...store, ...saved },
       (command) => sendPlayer(playback, command),
@@ -2791,14 +2849,38 @@ export async function createHub(options: HubOptions) {
           );
         },
         comesNext: (entry) => {
-          if (!entry.source.startsWith("web:")) return;
+          if (!/^(web|https?):/.test(entry.source)) return;
           const tab = decidingTab(),
             output = { ...sourceOutput(playback) },
             key = aheadKey(entry, tab, playback, output);
-          if (playback.ahead?.key === key) return;
-          const media = resolveEntry(entry, AHEAD, shutdown.signal, tab, playback, output);
-          media.catch(() => {}); // At its turn it's resolved as if this hadn't been tried.
-          playback.ahead = { key, until: Date.now() + aheadMs, media };
+          if (playback.ahead?.key !== key) {
+            const media = resolveEntry(entry, AHEAD, shutdown.signal, tab, playback, output);
+            media.catch(() => {}); // At its turn it's resolved as if this hadn't been tried.
+            playback.ahead = { key, until: Date.now() + aheadMs, media };
+          }
+          const { ahead } = playback;
+          if (
+            (!ahead.next || ahead.next.pending.generation !== playback.generation) &&
+            Date.now() < ahead.until &&
+            !grouped(playback) &&
+            !playback.synced &&
+            !placeOf(entry)
+          )
+            void prepareNext(entry, ahead, tab, output).catch(() => {});
+        },
+        takeNext: (entry) => {
+          const { ahead } = playback,
+            { media, pending, playbackId } = ahead?.next ?? {};
+          if (
+            !media ||
+            Date.now() >= ahead!.until ||
+            pending!.generation !== playback.generation ||
+            ahead!.key !== aheadKey(entry, decidingTab(), playback, sourceOutput(playback))
+          )
+            return;
+          playback.ahead = undefined;
+          playback.pending = pending;
+          return { playbackId: playbackId!, media };
         },
         observe: (player) => subtitles.observe(player),
         stopped: (playbackId) => subtitles.stopped(playbackId),
@@ -3819,7 +3901,10 @@ export async function createHub(options: HubOptions) {
     mpvFailure = failure;
     mpvPlayback?.session.observe(player);
   });
-  const passThrough = createPassThrough((playbackId) => !!playing(playbackId));
+  const passThrough = createPassThrough(
+    (playbackId) =>
+      !!playing(playbackId) || all().some(({ ahead }) => ahead?.next?.playbackId === playbackId),
+  );
   const repacks = createRepacks((playbackId) => {
     const playback = playing(playbackId);
     return !!playback?.synced && active(stateOf(playback).player.status);
@@ -3828,14 +3913,25 @@ export async function createHub(options: HubOptions) {
   const aheadMs = 30_000;
   // In the log, for the ID of the playback that isn't there yet.
   const AHEAD = "ahead";
+  // A film begins as it always did: its picture has to be there with it.
+  const isMusic = (entry: QueueEntry, { audioOnly }: MediaSource) => {
+    const url = entry.source.replace(/^web:/, "");
+    return (
+      audioOnly ||
+      ["youtube", "spotify"].includes(providerForUrl(url) ?? "") ||
+      audioExtensions.has(new URL(url).pathname.split(".").at(-1)!.toLowerCase())
+    );
+  };
+  const placeOf = (entry: QueueEntry) => store.sharedProgress(playbackMediaId(entry)!)?.position;
   const aheadKey = (
     { id, quality }: QueueEntry,
     tab: Socket<SocketData> | null | undefined,
     playback: Playback,
     { picture, sound }: { picture: boolean; sound: boolean },
   ) => {
-    const language = stateOf(playback).preferences?.profile.subtitleLanguage;
-    return JSON.stringify([id, quality, tab?.data.vp9 ?? true, language, picture, sound]);
+    const { speed, subtitleLanguage } = stateOf(playback).preferences?.profile ?? {},
+      vp9 = tab?.data.vp9 ?? true;
+    return JSON.stringify([id, quality, vp9, subtitleLanguage, speed, picture, sound]);
   };
   // Each resolution keeps its renewal where a later load can see whether it is dead (reusable).
   function resolveEntry(...args: Parameters<typeof resolveEntryOnce>) {
