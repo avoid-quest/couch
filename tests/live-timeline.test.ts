@@ -208,9 +208,11 @@ test("a page whose chunks come faster than it takes them still gets to do other 
       offset: 0,
     });
   });
+  const other = () => new Promise((resolve) => setTimeout(resolve, 1));
+  await other();
   expect(takes).toBeLessThan(1000);
   // Nothing tells it of what came while it took the last.
-  while (takes < 5) await new Promise((resolve) => setTimeout(resolve, 1));
+  while (takes < 5) await other();
   end();
 });
 
