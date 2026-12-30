@@ -289,7 +289,7 @@ export async function createHub(options: HubOptions) {
             !servedBy(id)?.outputs.some((output) => output.deviceId === id && output.sound) ||
             !common.systemAudio?.error)
         : !!store.device(id) && store.remoteControlEnabled(),
-    changed: (devices) => listenersChanged(devices),
+    changed: (devices) => devicesChanged(devices),
     sourceFailed: (sourceId, error) => {
       logPlaybackError(sourceId, "Capture", undefined, error);
       for (const playback of all())
@@ -3185,7 +3185,7 @@ export async function createHub(options: HubOptions) {
       sound: output.sound && (!!output.local || sharing.audio),
     };
   };
-  const applyConsent = () => {
+  const applyConsent = (devices?: string[]) => {
     if (closed) return;
     for (const playback of all()) {
       let changed: string | undefined;
@@ -3251,6 +3251,7 @@ export async function createHub(options: HubOptions) {
       }
       const trimChanged = refreshTrims(playback);
       if (changed || trimChanged) {
+        devices = undefined;
         playback.generation = (playback.generation ?? 0) + 1;
         // What it needs after a group, reconcile loads: the last load was for another Device.
         const wasGroup = !!playback.synced;
@@ -3267,7 +3268,7 @@ export async function createHub(options: HubOptions) {
         else if (trimChanged && !playback.synced) level(playback);
       }
     }
-    broadcast();
+    devicesChanged(devices);
   };
 
   // What every window shares, whichever Playback it looks at.
@@ -3327,10 +3328,18 @@ export async function createHub(options: HubOptions) {
       later ??= setTimeout(broadcast, 1000);
     }
   };
-  // Each who joins a Live, starts to hear it or falls behind would else have the room written to every other listener:
-  // for fifty who come at once 200 times to each of fifty phones, which draw it, while Live's sound waits.
-  const listenersChanged = (devices?: string[]) =>
-    broadcast(devices?.every((id) => intentOf(servedBy(id)) === "live") ? devices : undefined);
+  // Each who opens the page, joins a Live, starts to hear it or falls behind would else have the room written to every
+  // other page: for fifty who come at once 200 times to each of fifty phones, which draw it, while Live's sound waits.
+  // Those who play something else together hear at once: one speaker less concerns them all.
+  const devicesChanged = (devices?: string[]) =>
+    broadcast(
+      devices?.every((id) => {
+        const playback = memberOf(id);
+        return !playback || intentOf(playback) === "live";
+      })
+        ? devices
+        : undefined,
+    );
   const flush = () => {
     const to = pending;
     if (!to) return;
@@ -5349,7 +5358,7 @@ export async function createHub(options: HubOptions) {
           );
         if (socket.data.deviceId) {
           shared.set(socket.data.deviceId, socket.data.sharing);
-          applyConsent();
+          applyConsent([socket.data.deviceId]);
         }
         // A server switch returns to the chosen mix while it plays, else to that server's outputs.
         const target = targets.get(deviceOf(socket));
@@ -5358,7 +5367,7 @@ export async function createHub(options: HubOptions) {
         // The newest tab renders for its Device (#644 Tabs); an output back online resumes, paused.
         const playback = servedBy(deviceOf(socket));
         if (playback && mpvPlayback !== playback) handOver(playback, socket);
-        broadcast();
+        devicesChanged([deviceOf(socket)]);
       },
       close(socket: Socket<SocketData>) {
         if (sockets.delete(socket) && !closed) log(`device offline ${nameOf(deviceOf(socket))}`);
@@ -5396,7 +5405,7 @@ export async function createHub(options: HubOptions) {
         for (const playback of all())
           if (playback.outputs.some((output) => output.deviceId === deviceOf(socket)))
             offline(playback, deviceOf(socket), playback === brokeOff);
-        broadcast();
+        devicesChanged([deviceOf(socket)]);
         if (socket.data.deviceId)
           void options
             .nativeBluetooth?.({ op: "cancel", owner: socket.data.deviceId })
@@ -5513,7 +5522,7 @@ export async function createHub(options: HubOptions) {
           const before = behindOf.get(socket);
           behindOf.set(socket, behind);
           if (before?.picture !== behind.picture || before?.sound !== behind.sound)
-            listenersChanged([deviceOf(socket)]);
+            devicesChanged([deviceOf(socket)]);
           return;
         }
         const player = parsePlayer(message);

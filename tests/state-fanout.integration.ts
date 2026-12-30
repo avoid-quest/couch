@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { openStore } from "../src/server/store";
 import { aliveMessage } from "../src/shared/protocol";
-import { liveFixture, until } from "./live-input.fixture";
+import { atOnce, liveFixture, until } from "./live-input.fixture";
 
 async function fixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "couch-state-fanout-")),
@@ -114,4 +114,10 @@ test("Core answers a page that asks whether it is still there", { timeout: 10_00
   });
   first.socket.send(aliveMessage);
   await until(() => answers.length === 1);
+});
+
+test("who plays something together with others hears at once that one of them went", async (t) => {
+  const { first, second } = await fixture(t);
+  second.socket.close();
+  await atOnce(first, () => !first.state.devices?.find(({ id }) => id === second.id)?.online);
 });

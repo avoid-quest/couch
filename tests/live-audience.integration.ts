@@ -460,7 +460,7 @@ test("a listener who joins costs the others less than one whole list", async () 
 });
 
 // Each who joined had Core write the room to every listener some four times, and each phone draw it.
-test("listeners hear together who else joined, and whoever joins hears it at once", async () => {
+test("listeners hear together who else came, joined and went, and whoever joins hears it at once", async () => {
   const f = await liveFixture({ extraDevices: 8 });
   const listen = async (device: Awaited<ReturnType<typeof f.connect>>) => {
     const { ok } = await device.command({
@@ -474,22 +474,26 @@ test("listeners hear together who else joined, and whoever joins hears it at onc
   try {
     const host = await f.connect(-1);
     assert.equal((await host.command(publication)).ok, true);
-    const first = await f.connect(2),
-      others = await Promise.all(Array.from({ length: 8 }, (_, index) => f.connect(3 + index)));
+    const first = await f.connect(2);
     await listen(first);
-    await until(() => first.state.devices?.filter((device) => device.online).length === 12);
     let heard = 0;
     first.socket.on("message", (data) => {
       if (String(data).startsWith('{"type":"couch"')) heard++;
     });
     const began = performance.now();
-    for (const device of others) await listen(device);
-    await until(() => first.state.outputs?.length === 9);
-    const seconds = Math.ceil((performance.now() - began) / 1000);
-    assert.ok(
-      heard <= seconds,
-      `told ${heard} times in ${seconds} s of ${others.length} who joined`,
+    for (let index = 3; index < 11; index++) {
+      const device = await f.connect(index);
+      await listen(device);
+      if (index === 10) device.socket.close();
+    }
+    const last = f.identities[10]!.id;
+    await until(
+      () =>
+        first.state.outputs?.length === 9 &&
+        !first.state.devices!.find((device) => device.id === last)!.online,
     );
+    const seconds = Math.ceil((performance.now() - began) / 1000);
+    assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
   } finally {
     await f.close();
   }
