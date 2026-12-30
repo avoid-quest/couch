@@ -718,10 +718,27 @@ test("a stream that starts anew on the page's player ends the old one, without a
       [silence, ...others] = silences(sound);
     expect(late).toBe(0);
     expect(layers.every((count) => count <= 1)).toBe(true);
-    // The new one learns for 150 ms.
-    expect(silence).toBeWithin(130, 180);
+    // The new one learns for 50 ms.
+    expect(silence).toBeWithin(30, 80);
     expect(others).toEqual([]);
     // It ends wherever the notes were, on their steepest part too (0.036 a frame), but doesn't jump.
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
+
+test("a stream that starts anew while the page is slow doesn't sound together with the old one", () => {
+  for (let chunk = 1000; chunk < 1009; chunk++) {
+    const { layers, late, sound } = playSources(
+      arrivals(1200, (index) => (index % 40 === 39 && index < chunk ? 30 : 0.3)),
+      () => 0,
+      undefined,
+      chunk,
+      undefined,
+      // Too slow to stop the old one in time.
+      (index) => (index === chunk ? 4 : 0),
+    );
+    expect(late).toBe(0);
+    expect(layers.every((count) => count <= 1)).toBe(true);
     expect(bend(sound)).toBeLessThan(0.04);
   }
 });

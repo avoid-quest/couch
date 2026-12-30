@@ -18,8 +18,9 @@ const leastInHand = 7 * ms;
 // seconds.
 const stray = 5 * ms;
 // What a stall held comes sooner and sooner, and tells nothing about the air. Once this much sound came no sooner any
-// more it has learned how late chunks are now, also before its first sound.
-const learns = 150 * ms;
+// more it has learned how late chunks are now, also before its first sound. More of it made nothing better on recorded
+// phones and cables.
+const learns = 50 * ms;
 // A stretch that's played again or left out.
 const least = 5 * ms;
 const most = 20 * ms;
