@@ -18,11 +18,10 @@ const request = (type: string, data: Record<string, unknown> = {}) =>
     port.postMessage({ type, id, ...data });
   });
 const registrations = new Map<string, string>();
+let told: string | undefined;
 const notify = () => {
-  const status = engine.status();
-  port.postMessage({
-    type: "status",
-    value: {
+  const status = engine.status(),
+    value = {
       ...status,
       receivers: status.receivers.map(([clientId, error, group]) => [
         clientId,
@@ -31,7 +30,11 @@ const notify = () => {
         groups.get(group)?.epoch,
       ]),
     },
-  });
+    text = JSON.stringify(value);
+  // Core writes the room to every page for each status, which delays the sound that passes through it.
+  if (text === told) return;
+  told = text;
+  port.postMessage({ type: "status", value });
 };
 const engine = createScheduledAudio({
   serverId: workerData.serverId,

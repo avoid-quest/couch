@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test";
+import { openStore } from "../src/server/store";
+
+test("what changes a paired device is read back at once", () => {
+  const store = openStore(":memory:"),
+    phone = "p".repeat(43),
+    tablet = "t".repeat(43),
+    renewed = "n".repeat(43);
+  const first = store.pair(phone, "Phone");
+  expect(store.device(phone)).toMatchObject({ name: "Phone", role: "administrator" });
+  const token = store.pair(tablet, "Tablet");
+  expect(store.devices().map(({ name }) => name)).toEqual(["Phone", "Tablet"]);
+
+  store.renameDevice(tablet, "Kitchen");
+  store.setDeviceRole(tablet, "administrator");
+  expect(store.deviceForToken(token)).toMatchObject({ name: "Kitchen", role: "administrator" });
+  store.saveDeviceSound(tablet, { volume: 40 });
+  store.saveDeviceSound(tablet, { muted: true });
+  expect(store.deviceSound(tablet)).toEqual({ volume: 40, muted: true });
+  store.saveDeviceTv(tablet, true);
+  expect(store.deviceTv(tablet)).toBe(true);
+  expect(store.identify(token, renewed)).toBe(true);
+  expect(store.deviceForToken(token)?.id).toBe(renewed);
+  expect(store.device(tablet)).toBeNull();
+
+  const again = store.pair(phone, "Phone");
+  expect(store.deviceForToken(first)).toBeNull();
+  expect(store.deviceForToken(again)?.role).toBe("controller");
+  store.revokeDevice(renewed);
+  expect(store.deviceForToken(token)).toBeNull();
+  expect(store.administratorExists()).toBe(false);
+  store.close();
+});
