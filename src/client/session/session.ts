@@ -173,6 +173,7 @@ export function useSession(
     let player: ReturnType<typeof connectPlayer> | undefined;
     let stopBehind: (() => void) | undefined;
     let alive: ReturnType<typeof connectAlive> | undefined;
+    let hearsLive = false;
     let rendererStatus: SessionState["player"]["status"] = "idle";
     let syncedStatus: SessionState["player"]["status"] = "idle";
     let publishing = false;
@@ -495,8 +496,15 @@ export function useSession(
           // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
           alive ??= connectAlive({
             ask: () => connection.send(aliveMessage),
-            silent: () => setStatus("reconnecting"),
-            back: () => setStatus("connected"),
+            silent: () => {
+              loseLive();
+              setStatus("reconnecting");
+            },
+            back: () => {
+              hearLive(hearsLive);
+              setStatus("connected");
+            },
+            hearsLive: () => hearsLive,
           });
         } else if (message.type === "clock") {
           if (
@@ -552,7 +560,8 @@ export function useSession(
         } else if (message.type === "livePeers" || message.type === "liveSignal") {
           player?.receive(message);
         } else if (message.type === "sendspin") {
-          hearLive(message.listen && !!message.live);
+          hearsLive = message.listen && !!message.live;
+          hearLive(hearsLive);
           listen(
             message.listen,
             message.watch,

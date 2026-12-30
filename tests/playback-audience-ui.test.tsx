@@ -38,10 +38,11 @@ const run = async (action: Action) => {
   sent.push(action);
   return true;
 };
+let connected = true;
 mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
-    connected: true,
+    connected,
     run,
     credentials: { origin: "http://couch", token: "test" },
   }),
@@ -80,6 +81,7 @@ mock.module("../src/client/session/now-playing", () => ({
   holdNowPlaying: (...wanted: unknown[]) => held.push(wanted),
   hearLive() {},
   loseLive() {},
+  playAgain() {},
 }));
 const { PlaybackTransport, PlaybackVolume, LiveParticipation } =
   await import("../src/client/components/PlaybackTransport");
@@ -280,7 +282,7 @@ test("audience volume and mute read and change only its own device; Remote can n
   expect(sent.at(-1)).toEqual({ type: "volume", deviceId: "tv", volume: 32 });
 });
 
-test("the page holds its place for a Playback that sounds here, not for a Live it shows, and tells whether it's quiet", () => {
+test("the page holds its place for Live and for a Playback that sounds here, and tells whether it's quiet", () => {
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
   const hold = (next: ClientSessionState) => {
     state = next;
@@ -293,10 +295,12 @@ test("the page holds its place for a Playback that sounds here, not for a Live i
   const live = fixture();
   const here_ = (change: object) =>
     live.devices!.map((device) => (device.id === here ? { ...device, ...change } : device));
-  // Core tells this page on its own that it hears it (now-playing.ts): another tab may, for the same device.
-  expect(hold(live)).toEqual([null, false]);
-  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual([null, true]);
-  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual([null, true]);
+  expect(hold(live)).toEqual(["playing", false]);
+  expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(["playing", false]);
+  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual(["playing", true]);
+  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual(["playing", true]);
+  // Until it knows, it's quiet.
+  expect(hold({ ...live, devices: [] })).toEqual(["playing", true]);
   const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
   const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
   expect(hold(group)).toEqual(["playing", false]);
@@ -337,6 +341,12 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   // Listeners get no media commands. Unhandled, Android's notification Pause would pause the SDK's silent
   // keep-alive element, so Play, Pause and Stop are handled and do nothing.
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  // Nor do they without a connection, while a phone waits for Live.
+  connected = false;
+  session(state);
+  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  connected = true;
+  session(state);
   expect(sent).toEqual([]);
   // Ordinary player updates cannot clear Live or supply stale programme metadata.
   session({

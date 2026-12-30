@@ -37,6 +37,11 @@ function follow() {
   if (silent && usual) silent.volume = hearsLive && !isQuiet ? 1 : usual;
 }
 
+/** A browser that waits for a tap before it plays sound refused this element, too. */
+export function playAgain() {
+  if (held === "playing") nowPlaying.start();
+}
+
 /** For the Playback the page shows. */
 export function holdNowPlaying(hold: Hold | undefined, quiet: boolean) {
   if (hold !== undefined) shown = hold;

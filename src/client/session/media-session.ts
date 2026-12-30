@@ -122,9 +122,11 @@ export function useMediaSession() {
     playbackCapabilities(state, connected);
   // Unhandled, Play, Pause and Stop would pause or play this page's elements behind Core's back (on Android the SDK's
   // silent keep-alive element) while the sound plays on, so while something plays, those it can't use now do nothing.
-  const inert = playbackId
-    ? new Set<MediaSessionAction>(["play", "pause", "stop"])
-    : new Set<MediaSessionAction>();
+  // Nor while a phone without a connection waits for Live (now-playing.ts).
+  const inert =
+    playbackId || listening
+      ? new Set<MediaSessionAction>(["play", "pause", "stop"])
+      : new Set<MediaSessionAction>();
   const allowed = listening
     ? {
         play: false,
@@ -179,24 +181,27 @@ export function useMediaSession() {
   // keys follow the Playback its window controls wherever it plays. Outside the app, a phone or a browser tab claims
   // them only while it plays the sound: a phone that only shows the picture or controls would take the system's audio
   // from the person's own music.
-  const here = !!state?.outputs?.some(
-    (output) => output.deviceId === deviceId() && (output.sound || (!!couchApp && output.picture)),
-  );
+  const here =
+    listening ||
+    !!state?.outputs?.some(
+      (output) =>
+        output.deviceId === deviceId() && (output.sound || (!!couchApp && output.picture)),
+    );
   // An item this device hears by itself plays through the player's own element, which Chromium already shows; the
   // compressor and FX, like synced sound, play it through Web Audio, and its graph keeps the element after it is turned off.
   const summary = state?.playbacks?.find((playback) => playback.id === state.playback);
   const { throughWebAudio } = useHere(playbackId);
   const ownElement =
+    !listening &&
     summary?.delivery === "direct" &&
     !state?.compressor?.enabled &&
     !fxActive(state?.fx) &&
     !throughWebAudio &&
     !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.sound);
   const loading = player?.status === "loading";
-  // Live isn't held for what the page shows but for what it hears (hearLive): another tab may play it for this device.
   const hold =
-    playbackId && !listening && (here || (couchApp && !couchApp.tvPresentation))
-      ? holdOf({ ownElement, playing, loading })
+    playbackId && (here || (couchApp && !couchApp.tvPresentation))
+      ? holdOf({ ownElement, playing: listening || playing, loading })
       : null;
   const own = state?.devices?.find((device) => device.id === deviceId());
   const quiet = !own?.volume || own.muted;

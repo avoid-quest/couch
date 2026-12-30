@@ -2,17 +2,20 @@ import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { connectAlive } from "../src/client/session/alive";
 
 const page = { hidden: false };
+let hearsLive = false;
 let happened: string[] = [];
 let alive: ReturnType<typeof connectAlive>;
 beforeEach(() => {
   jest.useFakeTimers();
   Object.assign(globalThis, { document: page });
   page.hidden = false;
+  hearsLive = false;
   happened = [];
   alive = connectAlive({
     ask: () => happened.push("ask"),
     silent: () => happened.push("silent"),
     back: () => happened.push("back"),
+    hearsLive: () => hearsLive,
   });
 });
 afterEach(() => {
@@ -44,4 +47,11 @@ test("a page out of sight asks nothing, and asks anew before it calls Core silen
   page.hidden = false;
   jest.advanceTimersByTime(5_000);
   expect(happened).toEqual(["ask", "ask"]);
+});
+
+test("a page that hears Live out of sight notices that Core is gone, so that the phone can sleep", () => {
+  page.hidden = true;
+  hearsLive = true;
+  jest.advanceTimersByTime(10_000);
+  expect(happened).toEqual(["ask", "silent"]);
 });

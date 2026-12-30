@@ -1,3 +1,5 @@
+import { playAgain } from "./now-playing";
+
 // "Tap to hear": whether this browser waits for a gesture before it plays sound. The player says it of its own sound;
 // synced sound has a player of its own, which needs to be told of the tap.
 const listeners = new Set<(blocked: boolean) => void>();
@@ -30,5 +32,7 @@ export function waitForTap(unlock: (() => void) | null) {
 export function hear() {
   const unlock = unlockSound;
   waitForTap(null);
-  unlock?.();
+  if (!unlock) return;
+  unlock();
+  playAgain();
 }

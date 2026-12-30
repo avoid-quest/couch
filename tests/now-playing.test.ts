@@ -95,6 +95,27 @@ test("a phone that loses its connection stays awake for ten minutes, and goes on
   expect(element.volume).toBeLessThan(0.01);
 });
 
+test("on a phone that hears Live and then something else, the element plays on while that loads", async () => {
+  const { element, holdNowPlaying, hearLive } = await page(phone);
+  holdNowPlaying("playing", false);
+  hearLive(true);
+  // Android would cut the network of a page where nothing plays.
+  hearLive(false);
+  holdNowPlaying(undefined, false);
+  expect(element.volume).toBeLessThan(0.01);
+  holdNowPlaying("playing", false);
+  expect(element.calls).toEqual(["play"]);
+});
+
+test("the element that the browser refused before a tap plays after it, and none that isn't wanted", async () => {
+  const { element, hearLive, playAgain } = await page(phone);
+  playAgain();
+  expect(element.calls).toEqual([]);
+  hearLive(true);
+  playAgain();
+  expect(element.calls).toEqual(["play", "play"]);
+});
+
 test("a computer's element stays at 0, or the computer couldn't sleep, and lets go with the connection", async () => {
   const { element, holdNowPlaying, hearLive, loseLive } = await page(computer);
   holdNowPlaying("playing", false);
