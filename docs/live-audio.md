@@ -96,9 +96,9 @@ wrong clock still shows the right time.
     is.
   - A chunk more than 5 ms later than the last two seconds' latest is hidden and
     not waited for, unless one comes that late again within two seconds.
-  - What's repeated for longer than 40 ms is heard as such, so a longer stall
-    fades out. The sound comes back at the delay from before, with the last of
-    what the stall held.
+  - What's repeated for longer than 40 ms is heard as such, so from there on it
+    dies away over 120 ms. The sound comes back at the delay from before, with the
+    last of what the stall held.
   - It never plays more than 90 ms behind the soonest chunk of those two seconds,
     and what a stall longer than that held doesn't count as what the air needs.
     Unless the air is like that all the time, as where a Wi-Fi brings its packets
