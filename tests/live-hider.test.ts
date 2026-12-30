@@ -701,7 +701,7 @@ test("a page that's slow to make a source leaves no hole between the last sound 
     );
     expect(late).toBe(0);
     expect(layers.every((count) => count === 1)).toBe(true);
-    expect(bend(sound)).toBeLessThan(0.04);
+    expect(bend(sound)).toBeLessThan(2 * notesBend);
   }
 });
 

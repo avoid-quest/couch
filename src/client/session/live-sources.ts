@@ -30,8 +30,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     );
   // What was started and may still sound. It holds what the hider has up to `known`, and from there to `end` what hides
   // the next chunk.
-  let pieces: Piece[] = [],
-    known = 0,
+  const pieces: Piece[] = [];
+  let known = 0,
     end = 0,
     came: { chunk: LiveChunk; at: number }[] = [],
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,14 +76,14 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     // A buffer that has been played is filled again. New ones leave garbage, and collecting that holds the page up.
     const played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
       buffer =
-        pieces.splice(played, played < 0 ? 0 : 1)[0]?.buffer ??
-        context.createBuffer(sound.length, longest + settles, rate),
+        pieces[played]?.buffer ?? context.createBuffer(sound.length, longest + settles, rate),
       source = new AudioBufferSourceNode(context);
     source.connect(output);
     // Planning, and making these, may have taken longer than there was. From here on it's quick: were it slow, the last
     // plan's sound would have ended before this one's is there.
     const at = Math.max(from, changeable());
     if (at >= end) return;
+    if (played >= 0) pieces.splice(played, 1);
     meet(at, from);
     const length = end - from;
     sound.forEach((channel, side) => {
@@ -140,9 +140,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
       const from = changeable();
       takeBack(from);
       hider.reset();
-      // The last of its sound settles.
+      // The last of its sound settles. Where the page took too long for that, the next plan stops what still sounds.
       plan(from, Infinity);
-      pieces = [];
       came = [];
       known = end = 0;
     },
