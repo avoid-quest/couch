@@ -83,6 +83,8 @@ type SessionOptions = {
   invalidate?: (...domains: Domain[]) => void;
   // The current item plays its last seconds, and this would follow it now. Told again with each report.
   comesNext?: (entry: QueueEntry) => void;
+  // The same item, if it was made ready to play (prepared).
+  takeNext?: (entry: QueueEntry) => { playbackId: string; media: MediaSource } | undefined;
   // The current item moved to a new transport (another quality, or another Device).
   moved?: (from: string | null, to: string) => void;
   // A played item is now current, before this Playback publishes or resolves it.
@@ -512,31 +514,35 @@ export function createSession(
   let loaded: Extract<PlaybackCommand, { type: "load" }> | null = null;
   // Errors finish the active progress record; retry retains the original viewing owner and actor.
   let progressContext: { profileId: string; playedBy?: PlaybackActor } | undefined;
+  // Prepared sources carry Core-only access and decoder metadata. Every load,
+  // including recovery/handoff/reload, crosses the same renderer boundary.
+  const onWire = (command: Extract<PlaybackCommand, { type: "load" }>) => {
+    const {
+      preview: _preview,
+      headers: _headers,
+      audioManifest: _audioManifest,
+      audioSelection: _audioSelection,
+      credentialOrigin: _credentialOrigin,
+      publicNetwork: _publicNetwork,
+      hasAudio: _hasAudio,
+      renewal: _renewal,
+      audioOnly: _audioOnly,
+      metadata: _metadata,
+      subtitleWarning: _subtitleWarning,
+      expiry: _expiry,
+      videoQualities: _videoQualities,
+      mimeType,
+      ...wire
+    } = command as typeof command &
+      MediaSource & { headers?: Record<string, string>; audioSelection?: AudioSelection };
+    return { wire, mimeType };
+  };
+  // The player has the next item ready. Any command drops it.
+  let isNextReady = false;
   const send = (command: PlaybackCommand) => {
+    isNextReady = false;
     if (command.type === "load") {
-      // Prepared sources carry Core-only access and decoder metadata. Every load,
-      // including recovery/handoff/reload, crosses the same renderer boundary.
-      const {
-        preview: _preview,
-        headers: _headers,
-        audioManifest: _audioManifest,
-        audioSelection: _audioSelection,
-        credentialOrigin: _credentialOrigin,
-        publicNetwork: _publicNetwork,
-        hasAudio: _hasAudio,
-        renewal: _renewal,
-        mimeType,
-        ...wire
-      } = command as typeof command &
-        Pick<
-          MediaSource,
-          | "preview"
-          | "audioManifest"
-          | "credentialOrigin"
-          | "publicNetwork"
-          | "hasAudio"
-          | "renewal"
-        > & { headers?: Record<string, string>; audioSelection?: AudioSelection };
+      const { wire, mimeType } = onWire(command);
       command = wire;
       const entry = state.queue.find((item) => item.id === state.currentEntryId);
       if (entry?.endless || isRadio(entry) || command.radio)
@@ -792,7 +798,8 @@ export function createSession(
     resolution?.abort();
     qualityResolution?.abort();
     resolution = new AbortController();
-    const playbackId = SecureRandom.uuidV4Unsafe();
+    const ready = reason === "next" ? options.takeNext?.(entry) : undefined;
+    const playbackId = ready?.playbackId ?? SecureRandom.uuidV4Unsafe();
     subtitleWarning = null;
     audioSelection = undefined;
     pendingAudioSelection = false;
@@ -853,9 +860,8 @@ export function createSession(
       broadcast();
     };
     try {
-      const source = options.resolveSource?.(entry, playbackId, resolution.signal) ?? {
-        source: entry.source,
-      };
+      const source = ready?.media ??
+        options.resolveSource?.(entry, playbackId, resolution.signal) ?? { source: entry.source };
       const load = ({
         audioOnly: sourceAudioOnly,
         metadata,
@@ -1484,6 +1490,15 @@ export function createSession(
       return publishedClock;
     },
     enrichEntry,
+    // What comes next can be played: its player gets it ready.
+    prepared(playbackId: string, media: MediaSource) {
+      const preferences = { ...state.preferences!.profile, ...state.preferences!.device };
+      sendPlayer({
+        type: "next",
+        load: onWire({ type: "load", playbackId, ...media, preferences }).wire,
+      });
+      isNextReady = true;
+    },
     loadQueue(
       entries: QueueEntry[],
       mode: "append" | "replace" | "play",
@@ -2016,7 +2031,8 @@ export function createSession(
         const manual =
           state.queue[state.queue.findIndex((entry) => entry.id === state.currentEntryId) + 1];
         try {
-          if (manual || !earlyEnd) {
+          // A list whose items all break off isn't run through: only one that is ready goes on by itself.
+          if (manual || !earlyEnd || isNextReady) {
             if (
               !advanceNext() &&
               continuationResolution &&

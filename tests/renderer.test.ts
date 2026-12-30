@@ -177,6 +177,87 @@ test("a load takes the place of the last one at once, and each command is one re
   expect(last()).toMatchObject({ playbackId: null, status: "idle" });
 });
 
+// The player loads what waits in its queue ahead, and turns to it as the current item ends.
+const turns = () => {
+  const queue = channel()!.queue!;
+  mix = { ...mix, channels: { playback: { ...channel(), queue: { ...queue, currentIndex: 1 } } } };
+  time = 0;
+  says({ item: queue.entries[1], duration: 90, paused: false });
+};
+const next = {
+  type: "load",
+  playbackId: "next",
+  source: "https://couch.example/next.mp3",
+} as const;
+
+test("what comes next is loaded ahead, and waits for Core once the current item has ended", () => {
+  load();
+  says(plays);
+  tell({ type: "seek", position: 59.8 });
+  asked = [];
+  reports.length = 0;
+  renderer.play({ type: "next", load: next });
+  expect(asked).toEqual(["mix"]);
+  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual(["playback", "next"]);
+  asked = [];
+  turns();
+  expect(asked).toEqual(["pause"]);
+  expect(last()).toMatchObject({ playbackId: "playback", status: "ended", duration: 60 });
+  expect(last()!.position).toBeGreaterThanOrEqual(59.8);
+  expect(localMedia("playback")!.currentTime).toBeGreaterThanOrEqual(59.8);
+  asked = [];
+  renderer.play(next);
+  // It stays loaded.
+  expect(asked).toEqual(["mix", "play"]);
+  expect(channel()).toMatchObject({ queue: undefined, source: { id: "next" } });
+  expect(last()).toMatchObject({ playbackId: "next", duration: 90 });
+});
+
+test("an item that breaks off before its end says where", () => {
+  load();
+  says(plays);
+  tell({ type: "seek", position: 45 });
+  renderer.play({ type: "next", load: next });
+  turns();
+  expect(last()).toMatchObject({ playbackId: "playback", status: "ended" });
+  expect(last()!.position).toBeLessThan(46);
+});
+
+// Core has forgotten it: the player mustn't turn to it by itself, as it does when the current item breaks off.
+test("what was loaded ahead is dropped with a seek or a pause", () => {
+  load();
+  says(plays);
+  for (const command of [
+    { type: "seek", position: 20 },
+    { type: "pause", paused: true },
+  ]) {
+    renderer.play({ type: "next", load: next });
+    expect(channel()?.queue?.entries).toHaveLength(2);
+    tell(command);
+    expect(channel()).toMatchObject({ queue: undefined, source: { id: "playback" } });
+  }
+});
+
+test("another item than the one that was loaded ahead takes its place at once", () => {
+  load();
+  says(plays);
+  renderer.play({ type: "next", load: next });
+  turns();
+  asked = [];
+  load({ playbackId: "other" });
+  expect(asked).toEqual(["none", "mix", "play"]);
+  expect(channel()?.source?.id).toBe("other");
+});
+
+test("Next stops the current item at once, also where the next one is loaded", () => {
+  load();
+  says(plays);
+  renderer.play({ type: "next", load: next });
+  asked = [];
+  renderer.play(next);
+  expect(asked).toEqual(["pause", "mix", "play"]);
+});
+
 test("a command for another item changes nothing", () => {
   load();
   const before = mix;

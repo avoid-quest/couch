@@ -2,6 +2,8 @@ import type { AudioError } from "@avoid.quest/media";
 import { nativeEffects } from "@avoid.quest/media/effects";
 import { isOpenDawSupported, openDaw } from "@avoid.quest/media/opendaw";
 import { createPlayer, edit, type Channel, type ResolvedSource } from "@avoid.quest/media/player";
+import { emptyQueue } from "@avoid.quest/media/queue";
+import { positionAt } from "@avoid.quest/media/sync";
 import { Effect, Scope } from "effect";
 import type {
   ExternalSubtitle,
@@ -140,8 +142,17 @@ const player = Effect.runSync(
     // It lives as long as the page.
   }).pipe(Scope.provide(Scope.makeUnsafe())),
 );
-const channel = () => player.mix.channels[CHANNEL];
+/** What Core has it play. What comes next waits behind that in the player's queue, which loads it ahead. */
+const channel = (): Channel<Item> | undefined => {
+  const playing = player.mix.channels[CHANNEL];
+  return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
+};
 const now = () => player.state.channels[CHANNEL];
+const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
+/** The player has turned to what comes next: what Core has it play is over. */
+const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
+/** What this Device said last, and when; once that is over, how it ended. The player forgets it. */
+let last: { state: PlayerState; at: number } | undefined;
 const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
 const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
 /** Pause means silence, but an echo would ring on. */
@@ -204,7 +215,9 @@ const put = (next: Channel<Item> | null) => {
     // A broadcast's clock tells its own time, whatever the last one's was.
     if (isNext && !needsTimestamps(load)) changedAt = performance.now();
   }
-  change(null);
+  if (!load || waiting()?.id !== load.playbackId) change(null);
+  // It was loaded ahead, and what still plays stops at once all the same.
+  else if (!isOver()) player.pause(CHANNEL);
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
   if (!load || load.follow) return;
@@ -215,6 +228,14 @@ const put = (next: Channel<Item> | null) => {
 // Core's commands.
 
 const act = (command: PlaybackCommand) => {
+  if (command.type === "next") {
+    const { load } = command,
+      item = channel()?.source;
+    if (!item || isOver()) return;
+    const next = itemOf({ ...load, audioSource: isSilent(load) ? undefined : load.audioSource });
+    change({ queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 } });
+    return;
+  }
   if (command.type === "load") {
     const { audioSource, output } = command;
     playbackId = command.playbackId;
@@ -237,6 +258,8 @@ const act = (command: PlaybackCommand) => {
     player.set("main:volume", command.volume / 100);
     return;
   }
+  // Core forgets what comes next with each of these, and sends it again if it still comes.
+  if (waiting() && !isOver()) change({ source: channel()!.source });
   const playing = channel(),
     item = playing?.source;
   if (!item) return;
@@ -434,6 +457,13 @@ const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
 };
 
 const state = (): PlayerState => {
+  if (isOver() && last) {
+    const { duration, position, speed: rate = 1, status } = last.state;
+    if (status === "ended") return last.state;
+    // Core looks into an end that comes too early.
+    const at = positionAt({ position, at: last.at, rate, duration }, Date.now());
+    return { ...last.state, status: "ended", buffering: false, position: at };
+  }
   const { soundDelay = 0, source: item, speed = 1, subtitleDelay = 0 } = channel() ?? {};
   const { audioSource, follow, output, radio } = item?.load ?? {};
   const { buffering = false, duration } = now() ?? {};
@@ -464,6 +494,7 @@ const send = (hasMoved = false) => {
   if (!report) return;
   const current = state(),
     next = JSON.stringify({ ...current, position: undefined });
+  last = { state: current, at: Date.now() };
   // Position alone reports on ticks and seeks.
   if (next === reported && !hasMoved) return;
   reported = next;
@@ -476,7 +507,7 @@ const send = (hasMoved = false) => {
 /** The time of what plays here, for the controls. */
 const localTime = new (class extends EventTarget {
   get currentTime() {
-    return player.time(CHANNEL);
+    return isOver() ? state().position : player.time(CHANNEL);
   }
 })();
 setLocalMedia(() => {
@@ -529,6 +560,8 @@ const describe = () => {
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
+  // It waits for Core's word: what comes next may have changed.
+  if (isOver() && !now()?.paused) player.pause(CHANNEL);
   hush();
   describe();
   reportBehind({ picture: !!channel()?.source?.load.follow && !!now()?.buffering });

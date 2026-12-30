@@ -108,6 +108,12 @@ tab it chose (the newest one). The Device fetches the source itself:
   phone's page starts its Worker too, which opens no connection before the press.
   Until the player is there, the page tells Core that an item loads, or why it can't
   (`player-connection.ts`).
+- In an item's last 20 seconds Core looks up what comes next, prepares its whole
+  load under the ID it will play with, and sends it as `next`: the player has it
+  ready, silent, and nobody else hears of it. Once the current item has ended Core
+  sends the load itself. A press, another order or another Device drops what was
+  made ready. A film, a station, an item with a saved place and a group's next item
+  start at their turn.
 - YouTube's separate audio is the clock its picture follows, so the audio delay
   moves the picture. Couch-hosted HLS uses hls.js (native HLS as fallback); direct
   cross-origin HLS prefers native, because provider segments may not allow CORS.
