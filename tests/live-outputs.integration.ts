@@ -456,10 +456,10 @@ test("a publisher that comes back without sharing its outputs takes a private sh
     await until(() => share()?.held?.deviceId === f.publisher.id);
     const { id } = share()!;
     await f.connect(0, "&audio=0&video=0");
-    await atOnce(
-      other,
-      () => !!other.state.playbacks?.find((playback) => playback.id === id)?.private,
-    );
+    await atOnce(other, () => {
+      const left = other.state.playbacks?.find((playback) => playback.id === id);
+      return !!left?.private && !left.held;
+    });
   } finally {
     await f.close();
   }
