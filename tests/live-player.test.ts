@@ -73,13 +73,15 @@ mock.module("../src/client/session/native-context", () => ({
   },
 }));
 
-// MessagePorts that deliver at once, so a test sees what reached the other end.
+// MessagePorts that deliver at once, so a test sees what reached the other end: a copy, but for what's handed over,
+// which is gone on this one.
 // Messages without content, held back while there's a list: a page's own, that it hears later.
 let held: (() => void)[] | undefined;
 class FixturePort {
   other!: FixturePort;
   onmessage = (_event: { data: unknown }) => {};
-  postMessage(data: unknown) {
+  postMessage(message: unknown, transfer: Transferable[] = []) {
+    const data = structuredClone(message, { transfer });
     if (data === null && held) held.push(() => this.other.onmessage({ data }));
     else this.other.onmessage({ data });
   }
@@ -126,6 +128,8 @@ class FixtureNode {
   epoch = 0;
   chunks = 0;
   frames: number[] = [];
+  // How many frames of sound each of those has.
+  lengths: number[] = [];
   feed: FixturePort | undefined;
   ring: LiveRing | undefined;
   port = {
@@ -137,9 +141,11 @@ class FixtureNode {
         if (message.type === "reset") {
           this.epoch = message.epoch;
           this.frames = [];
+          this.lengths = [];
         } else {
           this.chunks++;
           this.frames.push(message.chunk.frame + message.offset);
+          this.lengths.push(message.chunk.channels[0]!.length);
         }
       };
     },
@@ -539,6 +545,24 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
   }
 });
 
+test("Live's sound is handed over to the player, so that no copy of it stays behind", async () => {
+  const player = live();
+  try {
+    const unlocked = player.unlock();
+    loaded();
+    await unlocked;
+    const chunks = [200_000, 205_000].map(sent);
+    for (const chunk of chunks) cores[0]!.onAudioData(chunk);
+    expect(nodes[0]!.frames).toEqual([0, 240]);
+    expect(nodes[0]!.lengths).toEqual([240, 240]);
+    expect(chunks.flatMap(({ samples }) => samples.map(({ length }) => length))).toEqual([
+      0, 0, 0, 0,
+    ]);
+  } finally {
+    player.destroy();
+  }
+});
+
 test("Live's Opus is decoded with libopus as it comes, and by the SDK where that can't load", async () => {
   let ready = (_decoder: OpusDecoder) => {};
   opus = new Promise((resolve) => (ready = resolve));
@@ -758,6 +782,8 @@ test("a new Sync delay, another output and a context that stopped move all the s
     core.onSyncDelayChange();
     expect(off().ms).toBe(-12);
     expect(off().chunks).toBeGreaterThan(60);
+    // All of it: what went to the worklet before is still here, too.
+    expect(new Set(node.lengths)).toEqual(new Set([2880]));
     // It plays on a slower output: its clock stands 150 ms further back.
     const feed = workers[0]!.feed!,
       held = node.frames[0]!;

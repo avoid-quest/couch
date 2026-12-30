@@ -16,6 +16,8 @@ const enough = 24 * block;
 const reach = 48 * block;
 // The step from one plan to the next has settled after this long.
 const settles = 2 * block;
+// Firefox takes what a buffer holds as it's set, where the standard says as its source starts.
+const takesAsSet = /Firefox/.test(globalThis.navigator?.userAgent ?? "");
 
 // from: the frame its buffer begins at. end: of its sound, or of the 2 ms it dies away in where nothing follows in time.
 type Piece = { source: AudioBufferSourceNode; buffer: AudioBuffer; from: number; end: number };
@@ -31,6 +33,11 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   // What was started and may still sound. It holds what the hider has up to `known`, and from there to `end` what hides
   // the next chunk.
   const pieces: Piece[] = [];
+  // The next to start, connected and with a buffer already. Chrome's sound takes in neither a connection nor a buffer while
+  // the page holds its graph, up to 22 ms on a phone, as it deletes all the sources it has collected. One connected just
+  // before would stay silent, though the one before it stops in time. Four, as a page that was held up may plan twice in a
+  // row for the chunks that waited, and starts two at a time.
+  const spares: Pick<Piece, "source" | "buffer">[] = [];
   let known = 0,
     end = 0,
     came: { chunk: LiveChunk; at: number }[] = [],
@@ -71,19 +78,25 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
       }
     hider.restore(places[(end / block) % blocks]!);
   };
-  // Puts the new plan in the place of the last one.
-  const start = (from: number) => {
+  const makeSpare = () => {
     // A buffer that has been played is filled again. New ones leave garbage, and collecting that holds the page up.
     const played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
       buffer =
         pieces[played]?.buffer ?? context.createBuffer(sound.length, longest + settles, rate),
       source = new AudioBufferSourceNode(context);
+    if (played >= 0) pieces.splice(played, 1);
     source.connect(output);
-    // Planning, and making these, may have taken longer than there was. From here on it's quick: were it slow, the last
-    // plan's sound would have ended before this one's is there.
+    if (!takesAsSet) source.buffer = buffer;
+    spares.push({ source, buffer });
+  };
+  for (let i = 0; i < 4; i++) makeSpare();
+  // Puts the new plan in the place of the last one.
+  const start = (from: number) => {
+    // Planning may have taken longer than there was. From here on it's quick: were it slow, the last plan's sound would
+    // have ended before this one's is there.
     const at = Math.max(from, changeable());
     if (at >= end) return;
-    if (played >= 0) pieces.splice(played, 1);
+    const { source, buffer } = spares.shift()!;
     meet(at, from);
     const length = end - from;
     sound.forEach((channel, side) => {
@@ -91,8 +104,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
         channel[length + i] = channel[length - 1]! * (1 - i / settles);
       buffer.copyToChannel(channel.subarray(at - from, length + settles), side);
     });
-    // Firefox takes what a buffer holds as it's set.
-    source.buffer = buffer;
+    source.buffer ??= buffer;
     for (const piece of pieces) {
       if (piece.end <= at) continue;
       piece.source.stop(at / rate);
@@ -103,6 +115,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     // settles is next to silent, so it can go.
     source.start(at / rate, 0, (end - at + settles - 1) / rate);
     pieces.push({ source, buffer, from: at, end: end + settles });
+    makeSpare();
   };
   const takeBack = (from: number) => {
     if (from < end) hider.restore(places[(from / block) % blocks]!);
@@ -115,7 +128,12 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
-      for (const { chunk, at } of came.splice(0)) hider.push(chunk, at);
+      for (const { chunk, at } of came.splice(0)) {
+        hider.push(chunk, at);
+        // The hider has a copy. A phone's browser would keep the chunk until it collects all its garbage, and does that
+        // the sooner the more there is: it holds up the page, the Worker and the sound's own thread.
+        for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
+      }
       // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
       // goes out first.
       plan(from, known - earliest < enough / 3 ? 0 : earliest + reach, true);
