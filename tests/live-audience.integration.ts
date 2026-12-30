@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
-import { liveFixture, until } from "./live-input.fixture";
+import { atOnce, liveFixture, until } from "./live-input.fixture";
 import type { Action, SessionState } from "../src/shared/protocol";
 import { createMessageReader, createSessionParts } from "../src/shared/session-parts";
 
@@ -497,6 +497,27 @@ test("listeners hear together who else came, joined and went, and whoever joins 
     await until(() => first.state.outputs?.length === 9 && others.every(({ id }) => !isOnline(id)));
     const seconds = Math.ceil((performance.now() - began) / 1000);
     assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a device that someone else adds to a Live hears it at once, and so does whoever added it", async () => {
+  const f = await liveFixture();
+  try {
+    const host = await f.connect(-1),
+      speaker = await f.connect(2, "&audio=1");
+    assert.equal((await host.command(publication)).ok, true);
+    const play = { type: "playLive", sourceId: "concert", deviceId: host.id } as const;
+    assert.equal((await host.command(play)).ok, true);
+    const add = { type: "output", deviceId: speaker.id, level: 80 } as const;
+    assert.equal((await host.command(add)).ok, true);
+    for (const page of [host, speaker])
+      await atOnce(page, () =>
+        page.state.playbacks!.some(({ outputs }) =>
+          outputs.some(({ deviceId }) => deviceId === speaker.id),
+        ),
+      );
   } finally {
     await f.close();
   }

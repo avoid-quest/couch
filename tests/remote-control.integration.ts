@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import { atOnce, liveFixture } from "./live-input.fixture";
 import { withState } from "./whole-state.fixture";
 
 // Remote tests exercise local Core only; source discovery must not depend on the Internet.
@@ -348,3 +349,18 @@ test(
     }
   },
 );
+
+test("a TV that closes takes its text field from the Remote at once", async () => {
+  const f = await liveFixture();
+  try {
+    const tv = await f.connect(2, "&tv=1&audio=1&video=1");
+    assert.equal((await f.receiver.command({ type: "control", deviceId: tv.id })).ok, true);
+    const field = { kind: "find", token: "focus1", value: "" };
+    tv.socket.send(JSON.stringify({ type: "textFocus", field }));
+    await until(() => f.receiver.state.textField?.token === "focus1");
+    tv.socket.close();
+    await atOnce(f.receiver, () => !f.receiver.state.textField);
+  } finally {
+    await f.close();
+  }
+});
