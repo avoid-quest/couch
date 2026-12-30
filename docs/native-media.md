@@ -19,7 +19,8 @@ on another Device; a phone or a browser tab that only controls doesn't claim the
 system's audio. A station or a share reports a zero-length position, as Chromium
 does when it knows none. On Android Couch turns the silent element up while
 Live is heard, so that Chrome doesn't freeze the page out of sight in a long
-silence, and for ten minutes without a connection
+silence, and for ten minutes without a connection. Another tab's sound pauses
+that element, so it starts again when the person comes back to Couch
 (`src/client/session/now-playing.ts`).
 
 The desktop app's tray (`app/tray.ts`) leaves what plays to Now Playing. It
