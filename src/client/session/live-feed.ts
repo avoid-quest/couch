@@ -228,9 +228,9 @@ export class LiveFeed {
   }
 
   // Whether it went: the ring may have no room. What's handed over isn't copied, and is gone here.
-  private send(message: WorkletMessage, handedOver: Transferable[] = []) {
+  private send(message: WorkletMessage, handedOver?: Transferable[]) {
     if (this.write) return this.write(message);
-    this.port?.postMessage(message, handedOver);
+    this.port?.postMessage(message, handedOver ?? []);
     return true;
   }
 
@@ -296,10 +296,11 @@ export class LiveFeed {
       apartUs = this.follows ? stampUs - this.follows.stampUs : 0,
       left = apartUs > joinUs ? Math.round((apartUs * sampleRate) / 1e6) : 0,
       frame = (this.follows?.frame ?? 0) + left;
-    // Handed over, as nothing here plays it again. A room's chunks aren't: after a reset they're sent once more.
+    // Handed over, as nothing here plays it again. A room's chunks aren't: after a reset they're sent once more. A ring
+    // copies them itself.
     this.send(
       { type: "chunk", chunk: { frame, stampUs, channels }, offset: 0 },
-      channels.map(({ buffer }) => buffer as ArrayBuffer),
+      this.write ? undefined : channels.map(({ buffer }) => buffer as ArrayBuffer),
     );
     this.follows = { frame: frame + length, stampUs: stampUs + (length / sampleRate) * 1e6 };
   }
