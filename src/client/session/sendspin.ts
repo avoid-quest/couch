@@ -28,7 +28,8 @@ const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
 // sound. On Android, Chrome plays a context with an AudioWorklet through a FIFO whose underruns add delay its output
 // timestamps miss. On iOS the SDK's player plays through a media element whose delay no browser reports, and adds its
 // own allowance for it. A page on Couch's plain HTTP address has no AudioWorklet (docs/live-audio.md).
-const playsWorklets = () => !isAndroid() && !isIOS() && "audioWorklet" in AudioContext.prototype;
+export const playsWorklets = () =>
+  !isAndroid() && !isIOS() && "audioWorklet" in AudioContext.prototype;
 // Where it asks for desktop pages, as on large tablets by itself, Chrome on Android says that it runs on a Linux
 // computer. Its platform still tells (Chromium's navigator_base.cc).
 const isAndroid = () =>

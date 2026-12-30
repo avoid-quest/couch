@@ -94,13 +94,16 @@ const mayJoin = () => {
   const [on, , , , live] = listening ?? [];
   return isToJoin && !document.hidden && !(on && live);
 };
-/** Ahead of a join its files load and its Worker starts, so that the press only has to connect. */
+/** Ahead of a join its files load, and on a phone its Worker starts, so that the press only has to connect. */
 export const readyLive = () => {
   if (mayJoin())
     prepare(async () => {
       if (!mayJoin()) return;
-      [livePlayer] = await Promise.all([import("./live-player"), loadSyncedSound()]);
-      if (mayJoin()) livePlayer.getReady();
+      const [ahead, sound] = await Promise.all([import("./live-player"), loadSyncedSound()]);
+      livePlayer = ahead;
+      // A computer saves little by a Worker that waited, and its sound fell behind nearly twice as often with one in
+      // the first two minutes.
+      if (mayJoin() && !sound.playsWorklets()) livePlayer.getReady();
     });
 };
 /** Whether there is a Live this page could join. */

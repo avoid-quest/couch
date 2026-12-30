@@ -3,13 +3,17 @@ import { expect, mock, test } from "bun:test";
 // The parts of the page that load late, with stand-ins for what is in them.
 const heard: unknown[][] = [];
 const toasts: string[] = [];
-let isOffline = false;
+let isOffline = false,
+  isComputer = false;
 void mock.module("../src/client/toasts", () => ({
   failed: (text: string) => toasts.push(text),
 }));
 void mock.module("../src/client/session/sendspin", () => {
   if (isOffline) throw new Error("offline");
-  return { listen: (...wanted: unknown[]) => heard.push(wanted) };
+  return {
+    listen: (...wanted: unknown[]) => heard.push(wanted),
+    playsWorklets: () => isComputer,
+  };
 });
 // The Workers that wait for a join.
 let waiting = 0;
@@ -86,6 +90,13 @@ test("Live's player gets ready only while there is one to join, in a page somebo
   await settle();
   expect(end).toHaveBeenCalled();
   expect(waiting).toBe(0);
+  // On a computer only the files wait.
+  isComputer = true;
+  liveToJoin(true);
+  await settle();
+  expect(waiting).toBe(0);
+  liveToJoin(false);
+  isComputer = false;
   page.hidden = true;
   liveToJoin(true);
   await settle();
