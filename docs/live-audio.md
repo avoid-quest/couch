@@ -116,9 +116,9 @@ wrong clock still shows the right time.
   With less than 8 ms left, the sound it has goes out first: planning what hides a
   stall may take longer than that, and then it would be heard though its chunk is
   there. Buffers that have been played are filled again: collecting the garbage of
-  new ones holds a phone's page up for 35 to 75 ms. A page that falls behind plans
-  once for all the chunks that wait, or twice: it sends itself a message, which it
-  hears after theirs, or in Chrome after the first of them.
+  new ones holds a phone's page up. A page that falls behind plans once for all the
+  chunks that wait, or twice: it sends itself a message, which it hears after theirs,
+  or in Chrome after the first of them.
 - Live's Opus is decoded with libopus, built for WebAssembly, in the player's
   Worker (`live-opus.ts`). It gives each packet's sound at once, and costs a phone
   less than the browser's own decoder. Where libopus can't load, the SDK decodes.
