@@ -299,7 +299,7 @@ export function createLiveHider() {
       beyond = Math.ceil(now - place.next - air.soon - furthest);
     if (over < farTooMuch) place.since = -1;
     else if (place.since < 0) place.since = now;
-    if (isFar(now) && !place.change && spare >= Math.max(least, beyond)) {
+    if (isFar(now) && !place.change && spare >= least && there - overlap >= beyond) {
       place.lookedAt = now;
       search(place.next, Math.max(least, beyond), Math.min(mostLeftOut, spare), false);
       if (found.fit >= fits || now - place.since > patience || beyond > 0) {

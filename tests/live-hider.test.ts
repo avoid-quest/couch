@@ -316,7 +316,7 @@ test("chunks that all come at once before its first sound don't delay it", () =>
 });
 
 test("an output that stood still goes on with the newest sound, not with what it missed", () => {
-  for (const stoodMs of [80, 1000]) {
+  for (const stoodMs of [80, 465, 1000]) {
     // Chunks went on coming meanwhile: from then on they're that much sooner by its clock.
     const { sound, delayAt } = play(
       arrivals(2000, (index) => 0.3 - Math.min(stoodMs, Math.max(0, index - 600) * 5)),
