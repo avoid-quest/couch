@@ -628,7 +628,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     // A stream that starts anew is heard once it has been listened to, not with what's left of the old one.
     cores[0]!.onStreamClear();
     starts.length = 0;
-    send(20);
+    send(8);
     expect(starts).toEqual([]);
   } finally {
     player.destroy();

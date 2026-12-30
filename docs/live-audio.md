@@ -83,7 +83,7 @@ wrong clock still shows the right time.
   sync, output latency or Sync delay is in it.
   - Its delay is what the latest chunk of the last two seconds needed, and half
     of how far those chunks lie apart, 5 ms at most; at least 7 ms over the
-    soonest, as on a cable. It listens for 150 ms before its first sound,
+    soonest, as on a cable. It listens for 50 ms before its first sound,
     from when chunks no longer come sooner and sooner.
   - Where the next sound isn't there yet, it goes back by the 5 to 20 ms that fit
     best and plays on from there. The last 1.5 ms it has blend into what it repeats,
@@ -102,7 +102,7 @@ wrong clock still shows the right time.
   - It never plays more than 90 ms behind the soonest chunk of those two seconds,
     and what a stall longer than that held doesn't count as what the air needs.
     Unless the air is like that all the time, as where a Wi-Fi brings its packets
-    in bursts: where 150 ms of sound in a row come that late, as before its first
+    in bursts: where 50 ms of sound in a row come that late, as before its first
     sound, or it's the third time within two seconds, it waits as long as it takes.
     Where its output stood still, it leaves out what it missed.
 - Couch's own Live listener declares a `minBufferMs` of 0. Core sends it each chunk
