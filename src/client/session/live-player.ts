@@ -1,6 +1,6 @@
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
-import type { FeedStatus, FromFeed, FeedMessage, WorkletMessage } from "./live-feed";
+import type { FeedStatus, FromFeed, FeedMessage, ToFeed, WorkletMessage } from "./live-feed";
 import { createLiveRing } from "./live-ring";
 import { createLiveSources } from "./live-sources";
 import { holdAudioSession } from "@avoid.quest/media/playback";
@@ -130,6 +130,22 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
 // the other where Live is left and joined again at once.
 let lastShort: Promise<void> = Promise.resolve();
 
+const startWorker = () =>
+  new Worker(new URL("./live-feed-worker.ts", import.meta.url), { type: "module" });
+// One that waits for a join (parts.ts liveToJoin): it holds no connection.
+let ready: Worker | undefined;
+export function endReady() {
+  ready?.terminate();
+  ready = undefined;
+}
+export function getReady() {
+  if (ready) return;
+  ready = startWorker();
+  // It didn't load or failed: the join starts its own.
+  ready.onerror = endReady;
+  ready.postMessage({ type: "ready", pageMs: performance.now() } satisfies ToFeed);
+}
+
 export class LivePlayer {
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
@@ -181,7 +197,8 @@ export class LivePlayer {
       const value = storage?.getItem(key);
       return value == null ? [] : [[key, value] as [string, string]];
     });
-    this.worker = new Worker(new URL("./live-feed-worker.ts", import.meta.url), { type: "module" });
+    this.worker = (isLive && ready) || startWorker();
+    if (isLive) ready = undefined;
     this.worker.onmessage = ({ data }: MessageEvent<FromFeed>) => this.receive(data);
     // A Worker whose script didn't load has no connection to retry. Once it runs (it reports ten
     // times a second), an uncaught error doesn't stop it, so it plays on.

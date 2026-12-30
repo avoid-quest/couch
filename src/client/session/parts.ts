@@ -4,7 +4,7 @@ import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
 
 // What only some Devices need loads here and nowhere else: the player, synced sound and live sharing. A phone that is
-// only a remote never asks for any of it.
+// only a remote never asks for any of it, but for what plays Live while there is one to join.
 const part = <T>(load: () => Promise<T>) => {
   let loading: Promise<T> | undefined;
   return () =>
@@ -86,12 +86,41 @@ export function renderInto(parent: HTMLElement | null) {
 
 type Listen = Parameters<(typeof import("./sendspin"))["listen"]>;
 let listening: Listen | undefined;
+
+let isToJoin = false,
+  livePlayer: typeof import("./live-player") | undefined;
+// Not in a page nobody sees, nor in one that hears Live already.
+const mayJoin = () => {
+  const [on, , , , live] = listening ?? [];
+  return isToJoin && !document.hidden && !(on && live);
+};
+/** Ahead of a join its files load, and on a phone its Worker starts, so that the press only has to connect. */
+export const readyLive = () => {
+  if (mayJoin())
+    prepare(async () => {
+      if (!mayJoin()) return;
+      const [ahead, sound] = await Promise.all([import("./live-player"), loadSyncedSound()]);
+      livePlayer = ahead;
+      // A computer saves little by a Worker that waited, and its sound fell behind nearly twice as often with one in
+      // the first two minutes.
+      if (mayJoin() && !sound.playsWorklets()) livePlayer.getReady();
+    });
+};
+/** Whether there is a Live this page could join. */
+export function liveToJoin(is: boolean) {
+  if (is === isToJoin) return;
+  isToJoin = is;
+  if (is) readyLive();
+  else livePlayer?.endReady();
+}
+
 /** Synced sound, as Core last asked for it. */
 export function listen(...wanted: Listen) {
   const [on, watch] = wanted;
   // It never played here, so there is nothing to stop.
   if (!listening && !on && !watch) return;
   listening = wanted;
+  readyLive();
   void loadSyncedSound().then(
     (sound) => sound.listen(...listening!),
     (error: unknown) => {
