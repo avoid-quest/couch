@@ -35,7 +35,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   const pieces: Piece[] = [];
   // The next to start, connected and with a buffer already. Chrome's sound takes in neither a connection nor a buffer while
   // the page holds its graph, up to 22 ms on a phone, as it deletes all the sources it has collected. One connected just
-  // before would stay silent, though the one before it stops in time. Two, as it often starts two at once.
+  // before would stay silent, though the one before it stops in time. Four, as a page that was held up may plan twice in a
+  // row for the chunks that waited, and starts two at a time.
   const spares: Pick<Piece, "source" | "buffer">[] = [];
   let known = 0,
     end = 0,
@@ -88,8 +89,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     if (!takesAsSet) source.buffer = buffer;
     spares.push({ source, buffer });
   };
-  makeSpare();
-  makeSpare();
+  for (let i = 0; i < 4; i++) makeSpare();
   // Puts the new plan in the place of the last one.
   const start = (from: number) => {
     // Planning may have taken longer than there was. From here on it's quick: were it slow, the last plan's sound would

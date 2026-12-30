@@ -117,7 +117,7 @@ wrong clock still shows the right time.
   stall may take longer than that, and then it would be heard though its chunk is
   there. Buffers that have been played are filled again: collecting the garbage of
   new ones holds a phone's page up. So the Worker hands each chunk over instead of a
-  copy, and the page lets go of it once it's planned. The next two sources are
+  copy, and the page lets go of it once it's planned. The next four sources are
   connected ahead: while Chrome's page deletes those it has collected, up to 22 ms
   on a phone, its sound takes in no new one. A page that falls behind plans
   once for all the chunks that wait, or twice: it sends itself a message, which it

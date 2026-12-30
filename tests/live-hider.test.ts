@@ -420,6 +420,8 @@ function playSources(
   makeMs = (_index: number) => 0,
   // How long the page holds the sound's graph once it has planned with a chunk.
   graphMs = (_index: number) => 0,
+  // The player as Firefox loads it, and then sources that take what a buffer holds as it's set.
+  firefox?: typeof createLiveSources,
 ) {
   const context = {
     state: "running",
@@ -492,7 +494,7 @@ function playSources(
       return this.set;
     }
     set buffer(buffer) {
-      this.set = buffer;
+      this.set = firefox && buffer ? { ...buffer, sound: buffer.sound.slice() } : buffer;
       this.connect();
     }
     connect() {
@@ -536,7 +538,8 @@ function playSources(
     }),
   ];
   try {
-    const sources = createLiveSources(context as unknown as AudioContext, {} as AudioNode),
+    const create = firefox ?? createLiveSources,
+      sources = create(context as unknown as AudioContext, {} as AudioNode),
       given: ReturnType<typeof chunkAt>[] = [];
     for (const [index, { frame, at }] of chunks.entries()) {
       while (timer && timer.at < at) {
@@ -733,20 +736,35 @@ test("a page that's slow to make a source leaves no hole between the last sound 
 
 test("a page that holds the sound's graph right after it has planned leaves no hole", () => {
   // Chrome deletes all the sources it has collected at once, and its output takes in no new one meanwhile.
-  for (let index = 200; index < 212; index++) {
-    const { sound, layers, late } = playSources(
-      arrivals(230, (at) => (at * 7) % 9),
-      () => 0,
-      undefined,
-      -1,
-      undefined,
-      undefined,
-      (at) => (at === index ? 30 : 0),
-    );
-    expect(late).toBe(0);
-    expect(layers.every((count) => count === 1)).toBe(true);
-    expect(bend(sound)).toBeLessThan(0.04);
-  }
+  // It may have been held up just before, and plan again and again for the chunks that waited.
+  for (const heldMs of [0, 25])
+    for (let index = 200; index < 206; index++) {
+      const { sound, layers, late } = playSources(
+        arrivals(230, (at) => (at * 7) % 9),
+        () => 0,
+        undefined,
+        -1,
+        undefined,
+        undefined,
+        (at) => (at === index ? heldMs : at === index + 2 ? 30 : 0),
+      );
+      expect(late).toBe(0);
+      expect(layers.every((count) => count === 1)).toBe(true);
+      expect(bend(sound)).toBeLessThan(0.04);
+    }
+});
+
+test("Firefox plays the same from the page, though it takes what a buffer holds as it's set", async () => {
+  const { userAgent } = navigator,
+    be = (value: string) =>
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+  be("Firefox/146.0");
+  const path = `${import.meta.dir}/../src/client/session/live-sources?firefox`,
+    { createLiveSources: firefox } = await import(path).finally(() => be(userAgent)),
+    chunks = arrivals(800, (index) => (index % 97 === 0 ? 28 : 0.3)),
+    soundOf = (player?: typeof createLiveSources) =>
+      playSources(chunks, () => 0, undefined, -1, undefined, undefined, undefined, player).sound;
+  expect(soundOf(firefox)).toEqual(soundOf());
 });
 
 test("a stream that starts anew on the page's player ends the old one, without a click", () => {
