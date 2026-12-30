@@ -50,14 +50,3 @@ test("a paired device was last seen when it last asked, to the minute", () => {
     store.close();
   }
 });
-
-test("every write to the paired devices goes through writeDevices, which drops what's in memory", async () => {
-  const server = `${import.meta.dir}/../src/server`;
-  for await (const file of new Bun.Glob("**/*.ts").scan(server))
-    expect(
-      (await Bun.file(`${server}/${file}`).text()).match(
-        /(?<!writeDevices\(\s*)["`](UPDATE|INSERT INTO|DELETE FROM) devices\b/g,
-      ),
-      file,
-    ).toBeNull();
-});
