@@ -36,9 +36,10 @@ const farTooMuch = 15 * ms;
 const fits = 0.8;
 const patience = 500 * ms;
 const pause = 50 * ms;
-// A stall is hidden this long; what's repeated longer is heard as such. It fades out in the last 10 ms, and in over 5.
+// A stall is hidden this long; what's repeated longer is heard as such. So from there on it dies away over this long. The
+// next sound comes in over 5 ms, at the delay from before the stall.
 const hides = 40 * ms;
-const fadeOut = 10 * ms;
+const fadeOut = 120 * ms;
 const fadeIn = 5 * ms;
 // It never falls further behind the soonest chunk than this: from there on a stall is silence. Further only where the air
 // is like that all the time, as where a Wi-Fi brings its packets in bursts, or at the third such stall within seconds:
@@ -61,6 +62,8 @@ const mask = size - 1;
 const atRest = () => ({
   // Before its first sound, and after a stall too long to hide.
   isSilent: true,
+  // The stall is too long to hide: what it repeats dies away, unless the next sound is there before that.
+  isDying: false,
   // The frame of sound that's played next, and how far past it.
   next: 0,
   part: 0,
@@ -215,10 +218,9 @@ export function createLiveHider() {
   };
   // How much sound follows what it plays next, before it has to go back.
   const left = () => end - ahead - place.next;
-  // The sound runs out: goes back by a stretch, `room` at most.
-  const goBack = (from: number, room: number) => {
-    const at = place.next;
-    search(at, from, Math.min(room, place.stretch ? from + most : most), true);
+  // The sound runs out: goes back by a stretch between two lengths.
+  const goBack = (from: number, to: number) => {
+    search(place.next, from, to, true);
     const { stretch } = found;
     place.stretch = stretch;
     place.repeated += stretch;
@@ -235,10 +237,13 @@ export function createLiveHider() {
     place.repeated += place.leaves;
     place.leaves *= -1;
     place.change = blended + 1;
+    place.isDying = false;
   };
   // Falls silent, without a click from what was played last.
   const hush = () => {
     place.isSilent = true;
+    place.isDying = false;
+    place.gain = 0;
     place.step0 = place.last0;
     place.step1 = place.last1;
     place.settling = place.last0 || place.last1 ? settles : 0;
@@ -251,13 +256,18 @@ export function createLiveHider() {
   // Goes on at the delay it needs: as before a stall, once all that it held is there.
   const comeBack = (now: number) => {
     const at = Math.round(now - need());
-    if (at < place.next || end - at <= overlap) return;
+    // What dies away may still blend from one place into another.
+    if (place.isDying && place.change) return;
+    if (at < Math.max(place.next, place.dryAt) || end - at <= fadeIn + ahead) return;
     // Counted only now, as a page that plans ahead takes most of the silence it plans back. What Core left out is none.
     if (place.dryAt >= 0) place.lost++;
+    place.leaves = at - place.next;
+    place.change = place.isDying ? fadeIn : 0;
+    place.length = fadeIn;
     place.next = at;
-    place.isSilent = false;
+    place.isSilent = place.isDying = false;
     place.dryAt = -1;
-    place.repeated = place.stretch = place.change = place.gain = place.part = 0;
+    place.repeated = place.stretch = 0;
   };
   // How much faster or slower it plays, having left a stretch out if far too much is in hand.
   const comeDown = (now: number, frames: number) => {
@@ -294,7 +304,7 @@ export function createLiveHider() {
       // Core left something out: that's silence, after what's in hand. It dies away and comes in again over 2 ms.
       const isApart = frame > end;
       if (isApart) {
-        if (place.isSilent) place.dryAt = -1;
+        if (place.isSilent || place.isDying) place.dryAt = -1;
         for (const channel of [...sound, sum]) {
           const last = channel[(end - 1) & mask]!;
           for (let i = Math.max(end, frame - size); i < frame; i++)
@@ -317,7 +327,7 @@ export function createLiveHider() {
     // The sound that plays from frame `now` on.
     render(now: number, output: readonly Float32Array[]) {
       const frames = output[0]!.length;
-      if (place.isSilent) comeBack(now);
+      if (place.isSilent || place.isDying) comeBack(now);
       const faster = place.isSilent || place.dryAt >= 0 ? 0 : comeDown(now, frames);
       for (let i = 0; i < frames; i++) {
         if (place.dryAt >= 0 && place.next > place.dryAt + 1) {
@@ -329,8 +339,10 @@ export function createLiveHider() {
           // The same few milliseconds over and over would buzz, so it goes further back each time.
           const from = place.stretch ? place.stretch + 2 * ms : least,
             room = air.soon + furthest - (now + i - place.next);
-          if (place.repeated < hides && from <= room) goBack(from, room);
-          else hush();
+          place.isDying ||= place.repeated >= hides || from > room;
+          // What dies away goes back only once, by at least as long as that takes.
+          if (place.isDying) goBack(fadeOut, 2 * fadeOut);
+          else goBack(from, Math.min(room, place.stretch ? from + most : most));
         }
         const rest = settle();
         if (place.isSilent) {
@@ -348,14 +360,14 @@ export function createLiveHider() {
           value1 += (read(sound[1]!, at) - value1) * old;
           place.change--;
         }
-        // The last stretch it repeats fades, unless chunks come meanwhile.
-        const there = left(),
-          goal = place.repeated >= hides && there < fadeOut ? there / fadeOut : 1;
-        place.gain = Math.min(goal, place.gain + 1 / fadeIn);
+        place.gain = place.isDying
+          ? Math.max(0, place.gain - 1 / fadeOut)
+          : Math.min(1, place.gain + 1 / fadeIn);
         place.last0 = value0 * place.gain + place.step0 * rest;
         place.last1 = value1 * place.gain + place.step1 * rest;
         output[0]![i] = place.last0;
         if (output[1]) output[1][i] = place.last1;
+        if (!place.gain) hush();
         place.next++;
         place.part += faster;
         if (place.part >= 1) {
@@ -371,8 +383,9 @@ export function createLiveHider() {
       return !place.settling && place.isSilent;
     },
     isFar,
+    // What dies away isn't the sound that's there: that takes its place as soon as it can.
     get left() {
-      return left() - 2;
+      return place.isDying ? 0 : left() - 2;
     },
     // How much later than its capture's frame it plays what it plays from `now` on, in frames.
     delay: (now: number) => now - place.next - place.part,

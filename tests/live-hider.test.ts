@@ -74,6 +74,23 @@ const bend = (sound: ArrayLike<number>, from = 0, to = sound.length) => {
   return most;
 };
 const notesBend = bend(Array.from({ length: 48_000 }, (_, i) => note(i)));
+// How much later than its capture the notes play at a frame (ms), by the best match.
+const delayOf = (sound: Float32Array, from: number) => {
+  let best = Infinity,
+    delay = 0;
+  for (let d = 0; d < 120 * ms; d++) {
+    let off = 0;
+    for (let i = 0; i < 480 && off < best; i += 4)
+      off += (sound[from + i]! - note(from + i - d)) ** 2;
+    if (off < best) [best, delay] = [off, d];
+  }
+  return delay / ms;
+};
+// What's repeated for too long dies away over this long.
+const fadeMs = 120;
+// Nothing comes for so long from 3 seconds on, then all at once.
+const stalled = (stallMs: number) => (index: number) =>
+  Math.max(0.3, index < 600 ? 0 : stallMs - (index - 600) * 5);
 
 test("Live plays 7 ms after its chunks on a cable, wherever its output's clock stands", () => {
   for (const ahead of [0, 7_654_321]) {
@@ -119,11 +136,34 @@ test("an output whose clock runs faster than the capture's plays a little slower
 test("a stall too long to hide falls silent once, and it goes on where it was", () => {
   const { sound, stats, delayAt } = play(arrivals(2000, (index) => (index === 600 ? 400 : 0.3)));
   const [silence, ...others] = silences(sound);
-  // 400 ms less what it had in hand and what it hid.
-  expect(silence).toBeWithin(300, 385);
+  // 400 ms less what it had in hand, what it hid and what died away.
+  expect(silence).toBeWithin(300 - fadeMs, 385 - fadeMs);
   expect(others).toEqual([]);
   expect(stats.lost).toBe(1);
   expect(delayAt(9)).toBeWithin(12, 17);
+});
+
+test("what's repeated for too long dies away evenly", () => {
+  const { sound } = play(arrivals(1200, stalled(400))),
+    level = (at: number) =>
+      Math.sqrt(sound.subarray(at - 240, at + 240).reduce((sum, sample) => sum + sample ** 2, 0)),
+    silentAt = sound.findIndex((_, i) => i > 3 * 48_000 && !sound[i - 1] && !sound[i]) - 1;
+  for (const share of [0.2, 0.4, 0.6, 0.8])
+    expect(level(silentAt - share * fadeMs * ms) / level(2 * 48_000)).toBeCloseTo(share, 0.8);
+  // It had some 12 ms in hand and hid 40 to 80.
+  expect(silentAt / ms - 3000 - fadeMs).toBeWithin(50, 95);
+});
+
+test("the next sound takes the place of what dies away, at once and without a click", () => {
+  // From when that has just begun to its last few ms.
+  for (let stallMs = 85; stallMs < 80 + fadeMs; stallMs += 10) {
+    const { sound, stats } = play(arrivals(1200, stalled(stallMs))),
+      cameAt = (3005 + stallMs) * ms;
+    expect(silences(sound)).toEqual([]);
+    expect(stats.lost).toBe(1);
+    expect(delayOf(sound, cameAt + 10 * ms)).toBeCloseTo(delayOf(sound, cameAt + 200 * ms), 0);
+    expect(bend(sound)).toBeLessThan(2 * notesBend);
+  }
 });
 
 test("after a stall, however long, it's back at its delay with the last of what was held", () => {
@@ -150,7 +190,7 @@ test("with nearly 90 ms in hand already it hides no stall, as it would fall furt
   );
   // Once it knows them.
   const [silence, ...others] = silences(sound.subarray(3 * 48_000));
-  expect(silence).toBeWithin(300, 330);
+  expect(silence).toBeWithin(300 - fadeMs, 330 - fadeMs);
   expect(others).toEqual([]);
 });
 
@@ -238,8 +278,8 @@ test("what Core left out is silence, after what's in hand, and what follows play
       { sound, stats, delayAt } = play(chunks),
       [silence, ...others] = silences(sound);
     expect(bend(sound)).toBeLessThan(0.04);
-    // Of 100 ms it hides 40, and the edges take 2.
-    expect(silence).toBeWithin(missingMs === 5 ? 2 : 40, missingMs + 1);
+    // What it hides and what dies away takes most of 100 ms, and the edges take 2.
+    expect(silence).toBeWithin(2, missingMs === 5 ? 6 : 40);
     expect(others).toEqual([]);
     expect(stats.lost).toBe(0);
     expect(delayAt(4) - delayAt(2.9)).toBeWithin(-3, 3);
@@ -327,6 +367,28 @@ test("an output that stood still while the way back blended in comes back with t
   const from = now - hider.delay(now) - ms;
   for (const [i, sample] of sound.entries())
     expect(sample).toBeCloseTo((note(from + i) * (i + 1)) / (5 * ms), 4);
+});
+
+test("a chunk that comes just as what's repeated starts to die away is played, though it needs more delay now", () => {
+  const hider = createLiveHider(),
+    sound = new Float32Array(ms);
+  let now = 0,
+    sent = 0,
+    late = 0;
+  const go = (comes: boolean) => {
+    while (comes && (sent + 1) * chunkFrames + late <= now)
+      hider.push(chunkAt(sent++ * chunkFrames), now);
+    hider.render(now, [sound]);
+    now += ms;
+  };
+  while (now < 48_000) go(true);
+  while (!hider.save().isDying) go(false);
+  // From here on they all come as late as this one.
+  late = now - (sent + 1) * chunkFrames;
+  while (now < 96_000) {
+    go(true);
+    expect(hider.save().gain).toBeGreaterThan(0.95);
+  }
 });
 
 test("where nothing fits, it goes back without a click: the sound it leaves fades into the one it repeats", () => {
@@ -579,21 +641,8 @@ test("a page with enough in hand plays a chunk that waited in time, though it's 
     // As its timers are late.
     () => 15,
   );
-  // How much later than its capture it plays the notes at a moment, by the best match.
-  const delayAt = (second: number) => {
-    const from = second * 48_000;
-    let best = Infinity,
-      delay = 0;
-    for (let d = 0; d < 80 * ms; d++) {
-      let off = 0;
-      for (let i = 0; i < 480 && off < best; i += 4)
-        off += (sound[from + i]! - note(from + i - d)) ** 2;
-      if (off < best) [best, delay] = [off, d];
-    }
-    return delay / ms;
-  };
   // It has come down from its start by then.
-  const delays = [4, 5, 6, 7].map(delayAt);
+  const delays = [4, 5, 6, 7].map((second) => delayOf(sound, second * 48_000));
   expect(Math.max(...delays) - Math.min(...delays)).toBeLessThan(1);
 });
 
@@ -602,10 +651,23 @@ test("a page hides a stall as long as a worklet does, falls silent once, and res
   const lateMs = (index: number) => Math.max(0.3, index < 800 ? 0 : 6000 - (index + 1) * 5),
     { sound, wakes } = playSources(arrivals(1600, lateMs), () => 0),
     [silence, ...others] = silences(sound);
-  expect(silence).toBeWithin(1900, 1965);
+  expect(silence).toBeWithin(1900 - fadeMs, 1965 - fadeMs);
   expect(others).toEqual([]);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
-  expect(wakes.filter((sec) => sec > 4.1 && sec < 5.9)).toEqual([]);
+  expect(wakes.filter((sec) => sec > 4.2 && sec < 5.9)).toEqual([]);
+});
+
+test("a page plays the next sound at once, not only once what it repeats has died away", () => {
+  for (const stallMs of [90, 130, 180]) {
+    const { sound, late, stats } = playSources(arrivals(1200, stalled(stallMs)), () => 0),
+      cameAt = (3005 + stallMs) * ms;
+    expect(late).toBe(0);
+    expect(stats.lost).toBe(1);
+    expect(silences(sound)).toEqual([]);
+    // What the output has already takes 7 to 9 ms, and the blend 5.
+    expect(delayOf(sound, cameAt + 15 * ms)).toBeCloseTo(delayOf(sound, cameAt + 200 * ms), 0);
+    expect(bend(sound)).toBeLessThan(2 * notesBend);
+  }
 });
 
 test("a page that's slow to plan what hides the next chunk plays none of it while there's sound", () => {
