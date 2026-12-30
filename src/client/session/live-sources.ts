@@ -39,13 +39,16 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   // The first frame that can still change. The page's clock stands while a callback is rendered.
   const changeable = () =>
     (Math.ceil(((context.currentTime + context.baseLatency) * rate + 128) / block) + 1) * block;
-  // Starts the hider's sound from a frame on, as long as it goes on.
-  const plan = (from: number, goesOn: (at: number) => boolean) => {
+  // Starts the hider's sound from a frame on: what it has where chunks came, and what hides the next one up to a frame.
+  const plan = (from: number, to: number, isNew = false) => {
     let count = 0;
+    if (isNew) known = from;
     // What was started has ended: the page was held up for longer than it had planned.
     if (from > (pieces.at(-1)?.end ?? 0) - settles) hider.stopped();
-    while (count < parts.length && goesOn(from + count * block)) {
+    while (count < parts.length) {
       const at = from + count * block;
+      if (isNew && known === at && hider.left >= block) known += block;
+      else if (at >= to) break;
       hider.save(places[(at / block) % blocks]);
       hider.render(at, parts[count]!);
       if (hider.isQuiet) break;
@@ -81,7 +84,11 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
       piece.end = at;
     }
     const length = end - from,
-      buffer = context.createBuffer(sound.length, end - at + settles, rate);
+      // A buffer that has been played is filled again. New ones leave garbage, and collecting that holds the page up.
+      played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
+      buffer =
+        pieces.splice(played, played < 0 ? 0 : 1)[0]?.buffer ??
+        context.createBuffer(sound.length, longest + settles, rate);
     sound.forEach((channel, side) => {
       for (let i = 0; i < settles; i++)
         channel[length + i] = channel[length - 1]! * (1 - i / settles);
@@ -89,26 +96,28 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
     });
     const source = new AudioBufferSourceNode(context, { buffer });
     source.connect(output);
-    source.start(at / rate);
+    // Chrome rounds the length up, and what follows in a buffer that's filled again is old sound. The last frame of what
+    // settles is next to silent, so it can go.
+    source.start(at / rate, 0, (end - at + settles - 1) / rate);
     pieces.push({ source, buffer, from: at, end: end + settles });
   };
   const takeBack = (from: number) => {
     if (from < end) hider.restore(places[(from / block) % blocks]!);
   };
-  // Plans what's there with the chunks that came since, at once. Only then what hides the next one, as far as the page may
-  // be held up, and further while none comes.
+  // Plans what's there with the chunks that came since, at once, and what hides the next one, as far as the page may be held
+  // up, and further while none comes.
   const planAnew = () => {
     clearTimeout(timer);
     const earliest = changeable();
-    pieces = pieces.filter((piece) => piece.end >= earliest);
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
       for (const { chunk, at } of came.splice(0)) hider.push(chunk, at);
-      plan(from, () => hider.left >= block);
-      known = end;
+      // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
+      // goes out first.
+      plan(from, known - earliest < enough / 3 ? 0 : earliest + reach, true);
     }
-    plan(Math.max(end, earliest), (at) => at < earliest + reach);
+    plan(Math.max(end, earliest), earliest + reach);
     // Again before little is left of what's there, or else of what hides the next chunk.
     if (hider.isQuiet || context.state !== "running") return;
     const until = known - earliest > enough ? known : end;
@@ -129,7 +138,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
       takeBack(from);
       hider.reset();
       // The last of its sound settles.
-      plan(from, () => true);
+      plan(from, Infinity);
       pieces = [];
       came = [];
       known = end = 0;
