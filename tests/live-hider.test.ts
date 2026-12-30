@@ -440,49 +440,135 @@ test("what Core left out just as what's repeated starts to die away makes no cli
   expect(bend(sound)).toBeLessThan(0.04);
 });
 
+test("what Core left out in a stall that dies away makes no click, though what follows is late too", () => {
+  // How long it has died away by then.
+  for (let diesMs = 30; diesMs <= 90; diesMs += 20) {
+    const hider = createLiveHider(),
+      sound = new Float32Array(1300 * ms);
+    let now = 0,
+      sent = 0;
+    const go = (until: number) => {
+      while (sent + chunkFrames <= until) {
+        hider.push(chunkAt(sent), now);
+        sent += chunkFrames;
+      }
+      hider.render(now, [sound.subarray(now, now + ms)]);
+      now += ms;
+    };
+    while (now < 48_000) go(now);
+    while (!hider.save().isDying) go(0);
+    for (let i = 0; i < diesMs; i++) go(0);
+    // One chunk of what the stall held, 30 ms after what's there, and only then the rest.
+    sent += 30 * ms;
+    go(sent + chunkFrames);
+    for (let i = 0; i < 5; i++) go(0);
+    while (now < sound.length) go(now);
+    expect(bend(sound)).toBeLessThan(4 * notesBend);
+  }
+});
+
 test("after what died away it goes on no sooner than where the sound ran out, though chunks come later now", () => {
   let returns = 0;
-  for (let stallMs = 75; stallMs < 100; stallMs++) {
-    const hider = createLiveHider(),
-      sound = new Float32Array(ms),
-      queue = arrivals(400, (index) =>
-        index % 40 === 39 ? 70 : index < 300 ? 0.3 : Math.max(3, stallMs - (index - 300) * 5),
-      );
-    let before = hider.save();
-    for (let now = 0; now < 1900 * ms; now += ms) {
-      while (queue.length && queue[0]!.at <= now) hider.push(chunkAt(queue.shift()!.frame), now);
-      hider.render(now, [sound]);
-      const place = hider.save();
-      if (before.isDying && !place.isDying && !place.isSilent) {
-        returns++;
-        expect(place.next - ms).toBeGreaterThanOrEqual(before.dryAt - 1);
+  for (const isHeldUp of [false, true])
+    for (let stallMs = 75; stallMs < 100; stallMs++) {
+      const hider = createLiveHider(),
+        sound = new Float32Array(ms),
+        queue = arrivals(400, (index) =>
+          index % 40 === 39 ? 70 : index < 300 ? 0.3 : Math.max(3, stallMs - (index - 300) * 5),
+        );
+      let ranOutAt = -1;
+      for (let now = 0; now < 1900 * ms; now += ms) {
+        while (queue.length && queue[0]!.at <= now) hider.push(chunkAt(queue.shift()!.frame), now);
+        // A page that's held up plays on to the end of its plan, and is silent from there on.
+        if (isHeldUp && hider.save().isDying) hider.stopped();
+        hider.render(now, [sound]);
+        const place = hider.save();
+        if (place.isDying) ranOutAt = place.dryAt;
+        else if (ranOutAt >= 0) {
+          expect(place.next - (place.isSilent ? 0 : ms)).toBeGreaterThanOrEqual(ranOutAt - 1);
+          if (place.isSilent) continue;
+          returns++;
+          ranOutAt = -1;
+        }
       }
-      before = place;
     }
+  expect(returns).toBeGreaterThan(20);
+});
+
+test("a sound that runs out again just as it comes back from what dies away makes no click", () => {
+  // How much of it there is when it comes back, from too little to enough.
+  for (let more = 0; more < 10 * ms; more += ms / 4) {
+    const hider = createLiveHider(),
+      sound = new Float32Array(1200 * ms);
+    let now = 0,
+      sent = 0;
+    const send = (until: number) => {
+      const { channels } = chunkAt(sent);
+      hider.push(
+        {
+          frame: sent,
+          stampUs: 0,
+          channels: channels.map((side) => side.subarray(0, until - sent)),
+        },
+        now,
+      );
+      sent = until;
+    };
+    const go = () => {
+      hider.render(now, [sound.subarray(now, now + ms)]);
+      now += ms;
+    };
+    while (now < 48_000) {
+      while (sent + chunkFrames <= now) send(sent + chunkFrames);
+      go();
+    }
+    while (!hider.save().isDying || hider.save().change) go();
+    // Nothing is loud here, so one of the nearest stretches will do.
+    expect(hider.save().stretch).toBeLessThan(200 * ms);
+    // It needs 7 ms at least.
+    const until = now - 7 * ms + more;
+    while (sent < until) send(Math.min(sent + chunkFrames, until));
+    while (now < sound.length) go();
+    expect(bend(sound)).toBeLessThan(2 * notesBend);
   }
-  expect(returns).toBeGreaterThan(10);
 });
 
 test("a hit isn't heard again where a long stall dies away", () => {
-  for (let agoMs = 130; agoMs < 240; agoMs += 10) {
-    const hider = createLiveHider(),
-      stall = 48_000,
-      sound = new Float32Array(stall + 400 * ms),
-      hit = stall - agoMs * ms;
-    for (let now = 0; now < sound.length; now += ms) {
-      const frame = now - chunkFrames;
-      if (frame >= 0 && frame % chunkFrames === 0 && now <= stall) {
-        const chunk = chunkAt(frame);
-        // 20 ms of it, five times as loud as the rest.
-        for (const channel of chunk.channels)
-          for (const i of channel.keys())
-            channel[i]! *= frame + i >= hit && frame + i < hit + 20 * ms ? 1 : 0.2;
-        hider.push(chunk, now);
+  // Also one that's the other way round on the right, which both sides' sum doesn't show, and a very short one.
+  for (const [right, hitMs] of [
+    [1, 20],
+    [-1, 20],
+    [1, 5],
+  ] as const)
+    for (let agoMs = 130; agoMs < 240; agoMs += 11) {
+      const hider = createLiveHider(),
+        stall = 48_000,
+        sound = new Float32Array(stall + 400 * ms),
+        hit = stall - agoMs * ms;
+      for (let now = 0; now < sound.length; now += ms) {
+        const frame = now - chunkFrames;
+        if (frame >= 0 && frame % chunkFrames === 0 && now <= stall)
+          hider.push(
+            {
+              frame,
+              stampUs: 0,
+              // Five times as loud as the rest. The short one is noise that's gone at once.
+              channels: [1, right].map((side) =>
+                Float32Array.from({ length: chunkFrames }, (_, i) => {
+                  const at = frame + i - hit,
+                    noise =
+                      ((Math.sin(at * 82.03) * 43_758.5) % 1) * Math.exp((-3 * at) / (hitMs * ms)),
+                    loud = hitMs === 5 ? 0.5 * noise : 0.8 * note(frame + i);
+                  return 0.2 * note(frame + i) + (at >= 0 && at < hitMs * ms ? loud * side : 0);
+                }),
+              ),
+            },
+            now,
+          );
+        hider.render(now, [sound.subarray(now, now + ms)]);
       }
-      hider.render(now, [sound.subarray(now, now + ms)]);
+      expect(sound.subarray(stall + 20 * ms).every((sample) => Math.abs(sample) < 0.15)).toBe(true);
     }
-    expect(sound.subarray(stall + 20 * ms).every((sample) => Math.abs(sample) < 0.15)).toBe(true);
-  }
 });
 
 test("where nothing fits, it goes back without a click: the sound it leaves fades into the one it repeats", () => {
