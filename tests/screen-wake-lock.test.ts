@@ -65,6 +65,24 @@ test("releases on hiding, reacquires on return, and removes listeners at cleanup
   expect(f.requests).toHaveLength(2);
 });
 
+test("a browser that takes the lock back as the page is hidden hasn't refused it", async () => {
+  const f = fixture();
+  const stop = f.start();
+  await flush();
+  // Chrome does that before it sends visibilitychange.
+  f.document.visibilityState = "hidden";
+  await f.locks[0]!.release();
+  f.visibility("hidden");
+  f.visibility("visible");
+  await flush();
+  expect(f.requests).toHaveLength(2);
+  expect(f.statuses).toEqual(["active", "active"]);
+  // In sight it has.
+  await f.locks[1]!.release();
+  expect(f.statuses).toEqual(["active", "active", "released"]);
+  stop();
+});
+
 test("a late grant is released after teardown or hiding", async () => {
   for (const cleanup of [true, false]) {
     const f = fixture(),

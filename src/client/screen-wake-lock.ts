@@ -55,6 +55,9 @@ export function keepScreenAwake(document: Document, onStatus: (status: LockStatu
         () => {
           if (lock !== granted) return;
           lock = null;
+          // Hiding the page takes it back too, before visibilitychange. That's no refusal, and telling it would draw all of
+          // Couch anew: on return it's asked for again.
+          if (document.visibilityState !== "visible") return;
           // A browser may revoke the lock for battery or permission reasons.
           // Retry on returning to Couch or explicitly, never in a rejection loop.
           onStatus("released");
