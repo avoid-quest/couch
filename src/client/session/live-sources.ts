@@ -153,9 +153,10 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
       return came.length;
     },
     // A chunk that follows the last one, as it comes. A context that waits for a tap plays nothing: what it was given would
-    // pile up.
+    // pile up, and its arrays may be used again.
     push(chunk: LiveChunk) {
       if (context.state === "running") came.push({ chunk, at: changeable() });
+      else came = [];
     },
     // Once for all that came. They can wait while enough of the sound before them is planned.
     planIfDue() {

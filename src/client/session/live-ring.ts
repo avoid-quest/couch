@@ -12,7 +12,7 @@ import type { WorkletMessage } from "./live-feed";
 const blockFrames = 256;
 // The worklet takes what arrived at each callback. This many is 2.5 s of a native input's PCM, more than a network
 // stall that ends in one burst, and 5 s of most other sound, more than a group's room gets at once (live-feed.ts).
-// What comes to a page that stands still for longer isn't kept: then it goes on with the newest.
+// What comes to a page that stands still for longer isn't kept: it first plays a few ms of the oldest there is.
 const blocks = 1024;
 const frames = blocks * blockFrames;
 const channels = 2;
@@ -84,7 +84,6 @@ export function onLiveRing({ state }: LiveRing, take: () => void) {
   let hasEnded = false;
   void (async () => {
     while (!hasEnded) {
-      // Read first, so what comes while it takes the rest ends the wait at once.
       const count = Atomics.load(state, told);
       try {
         take();
@@ -92,8 +91,10 @@ export function onLiveRing({ state }: LiveRing, take: () => void) {
         // The next chunk may play.
         reportError(error);
       }
-      const { async: waits, value } = Atomics.waitAsync(state, told, count);
-      if (waits) await value;
+      // Told of more meanwhile, it waits for the next or 1 ms: else a page that takes longer than its chunks are apart would
+      // do nothing but this, not even close.
+      const now = Atomics.load(state, told);
+      await Atomics.waitAsync(state, told, now, now === count ? Infinity : 1).value;
     }
   })();
   return () => {

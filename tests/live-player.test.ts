@@ -103,6 +103,7 @@ class FixtureWorker {
   onmessage = (_event: { data: FromFeed }) => {};
   onerror = (_event: { message: string }) => {};
   feed: Feed | undefined;
+  ring: LiveRing | undefined;
   constructor() {
     workers.push(this);
   }
@@ -112,6 +113,7 @@ class FixtureWorker {
   }
   postMessage(message: ToFeed) {
     if (unloadable) return;
+    if (message.type === "port") this.ring = message.ring;
     if (message.type === "start")
       this.feed = new LiveFeed(
         message.config,
@@ -1011,12 +1013,19 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
     try {
       await player.unlock();
       const [context] = contexts as [FixtureContext],
+        [written, taken] = [0, 1].map((at) => () => workers.at(-1)!.ring!.state[at]!) as [
+          () => number,
+          () => number,
+        ],
+        comes = () => {
+          passes(5);
+          cores[0]!.onAudioData(sent(nowMs * 1000));
+        },
+        soon = () => new Promise((resolve) => setTimeout(resolve, 1)),
+        // Until the page has taken it all, however busy the computer is.
         send = async (count: number) => {
-          for (let i = 0; i < count; i++) {
-            passes(5);
-            cores[0]!.onAudioData(sent(nowMs * 1000));
-          }
-          await turn();
+          for (let i = 0; i < count; i++) comes();
+          while (taken() !== written()) await soon();
         };
       held = [];
       context.state = "suspended";
@@ -1030,16 +1039,25 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       starts.length = 0;
       await send(10);
       expect(starts).toHaveLength(2);
-      // Nor does it stay silent once the ring was full: 10 s, twice what it holds.
+      // Nor does it stay silent once the ring was full: 10 s, twice what it holds. It tells that it was.
+      player.sampleLoss(true);
       await send(2000);
       starts.length = 0;
-      for (let i = 0; i < 20; i++) await send(1);
+      for (let i = 0; i < 40; i++) await send(1);
       expect(starts.length).toBeGreaterThan(5);
+      flush(cores[0]!);
+      expect(player.sampleLoss(true)).toBeGreaterThan(0);
       expect(held).toEqual([]);
       cores[0]!.onStreamClear();
       starts.length = 0;
       await send(8);
       expect(starts).toEqual([]);
+      // Nobody takes anything once its context has closed.
+      context.state = "closed";
+      context.stateChanged();
+      comes();
+      for (let i = 0; i < 5; i++) await soon();
+      expect(taken()).not.toBe(written());
     } finally {
       held = undefined;
       player.destroy();

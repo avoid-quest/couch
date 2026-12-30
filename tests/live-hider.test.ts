@@ -839,7 +839,10 @@ function playSources(
       if (index === startsAnew) sources.reset();
       const chunk = chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0));
       given.push(chunk);
+      const waiting = sources.length;
       sources.push(chunk);
+      // The shared ring uses no array again that one of them still has.
+      expect(sources.length).toBe(waiting + 1);
       sources.planIfDue();
       const from = context.now * 48_000,
         to = from + graphMs(index) * ms;
