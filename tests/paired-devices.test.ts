@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { openStore } from "../src/server/store";
 
 test("what changes a paired device is read back at once", () => {
@@ -30,4 +30,23 @@ test("what changes a paired device is read back at once", () => {
   expect(store.deviceForToken(token)).toBeNull();
   expect(store.administratorExists()).toBe(false);
   store.close();
+});
+
+test("a paired device was last seen when it last asked, to the minute", () => {
+  const store = openStore(":memory:"),
+    phone = "p".repeat(43),
+    paired = Date.now();
+  try {
+    setSystemTime(paired);
+    store.pair(phone, "Phone");
+    setSystemTime(paired + 30_000);
+    store.touchDevice(phone);
+    expect(store.device(phone)?.lastSeenAt).toBe(paired);
+    setSystemTime(paired + 61_000);
+    store.touchDevice(phone);
+    expect(store.device(phone)?.lastSeenAt).toBe(paired + 61_000);
+  } finally {
+    setSystemTime();
+    store.close();
+  }
 });

@@ -1029,7 +1029,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
     saveDeviceTv(id: string, tv: boolean) {
       if (id === (installation().deviceId ?? "host"))
         db.query("UPDATE installation SET tv = ? WHERE id = 1").run(Number(tv));
-      else writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
+      // Each page that connects says it anew.
+      else if (pairedDevices().get(id)?.tv !== Number(tv))
+        writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
     },
     // A speaker's Sendspin static delay as it last reported it; its player keeps the value itself.
     deviceSyncDelay: (id: string) =>
