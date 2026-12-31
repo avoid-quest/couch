@@ -78,7 +78,7 @@ export function DetailHeader({
   thumbnail,
   images,
   shape = "video",
-  fit,
+  logo,
   duration,
   position,
   progress,
@@ -101,8 +101,8 @@ export function DetailHeader({
   thumbnail?: string;
   images?: CoverSizes;
   shape?: ArtShape;
-  /** Logos keep their margins: contain them in the frame. */
-  fit?: "contain";
+  /** A mark, which keeps its margins. */
+  logo?: boolean;
   duration?: number | null;
   position?: number;
   /** Progress the item's own position doesn't give (a broadcast's window), in the progress line's place. */
@@ -154,7 +154,7 @@ export function DetailHeader({
       thumbnail={thumbnail}
       images={images}
       shape={shape}
-      logo={fit === "contain"}
+      logo={logo}
       title={title}
       titled={
         titleHref && (

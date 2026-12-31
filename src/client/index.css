@@ -1678,9 +1678,7 @@ html[data-cursor-hidden] * {
   object-fit: cover;
   background: none;
   scale: var(--crop);
-  transition:
-    opacity 0.9s var(--ease-out),
-    scale 0.9s var(--ease-out);
+  transition: opacity 0.9s var(--ease-out);
 }
 [data-big="wide"] > div > .big-picture {
   overflow: hidden;
@@ -1772,7 +1770,7 @@ html[data-cursor-hidden] * {
     width: min(72%, 19rem * var(--art-ratio), 100% - 2 * var(--gutter));
   }
   .big[data-big="beside"] {
-    padding-top: calc(var(--top-bar, 4rem) + 2.25rem + min(72cqw, 19rem, 72cqw / var(--art-ratio)));
+    padding-top: calc(var(--top-bar, 4rem) + 2.25rem + min(19rem, 72cqw / var(--art-ratio)));
   }
   [data-home-lead] .shelf {
     --tile-h: 7rem;

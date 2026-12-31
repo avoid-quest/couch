@@ -463,7 +463,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
         thumbnail={programme?.artworkUrl ?? item.logoUrl}
         images={programme?.images}
         shape="square"
-        fit={programme?.artworkUrl ? undefined : "contain"}
+        logo={!programme?.artworkUrl}
         meta={
           programme
             ? undefined

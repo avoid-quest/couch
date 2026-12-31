@@ -10,7 +10,6 @@ import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
 import { SaveToggle } from "@/components/SaveToggle";
 import { ShelfHeading } from "@/components/Shelf";
 import { isTvPresentation } from "@/session/presentation";
-import { isMoved } from "@/light";
 import type { CoverSizes } from "../../../shared/media";
 
 /** An item that can stand large at the top of Home, and its tile in the row under it. */
@@ -92,10 +91,8 @@ export function Lead({
             aria-label={label}
             data-nav-row
             className="shelf"
-            // Only a hand that moves chooses: scrolled under a still pointer, the large picture stays.
-            onPointerMove={(event) =>
-              event.pointerType === "mouse" && isMoved(event) && point(event.target)
-            }
+            // Only a pointer that moves chooses: scrolled under a still one, the large picture stays.
+            onPointerMove={(event) => event.pointerType === "mouse" && point(event.target)}
             onPointerLeave={() => {
               clearTimeout(timer.current);
               asked.current = shown.id;
