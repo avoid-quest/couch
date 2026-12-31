@@ -140,6 +140,20 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const output = { sound: true, picture: false };
   const sound = await selectYouTubeMedia(delivery, { ...options, fetch, output });
   expect(sound.source).toBe(audio.url);
+
+  // YouTube can send a file's first byte and refuse what a player asks for: then the playlist's sound plays.
+  const refusing = Object.assign(
+    async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url) === master.url
+        ? new Response(text)
+        : new Headers(init?.headers).get("range") === "bytes=0-0"
+          ? new Response("x", { status: 206 })
+          : new Response(null, { status: 403 }),
+    { preconnect: () => {} },
+  );
+  const refused = await selectYouTubeMedia(delivery, { ...options, fetch: refusing, output });
+  expect(refused.source).toBe("https://manifest.googlevideo.com/original.m3u8");
+  expect(refused.hls).toBe(true);
 });
 
 test("HLS gives a device with VP9 that picture, though H.264 of its size has more bits, and others H.264", async () => {

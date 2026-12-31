@@ -46,7 +46,8 @@ async function probe(url: string, options: Options) {
   let response: Response;
   try {
     response = await catalogueTransport.fetch(url, {
-      headers: { Range: "bytes=0-0" },
+      // As a player asks: YouTube can send the first byte of a file and refuse the rest.
+      headers: { Range: "bytes=0-" },
       signal: options.signal,
     });
   } catch {
@@ -101,7 +102,15 @@ export async function selectYouTubeMedia(
       manifest,
       allowExternalSubtitlesOnMaster: true,
     });
-    if (parsed?.kind !== "master" || delivery.live || soundOnly) return media;
+    if (parsed?.kind !== "master" || delivery.live) return media;
+    const original = (tracks: typeof parsed.renditions) =>
+      tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0];
+    if (soundOnly) {
+      const track = original(parsed.renditions.filter((r) => r.type === "AUDIO" && r.url));
+      return track?.url
+        ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
+        : media;
+    }
     const variants = parsed.variants.filter(
       (v) =>
         v.resolution &&
@@ -130,8 +139,7 @@ export async function selectYouTubeMedia(
     const tracks = parsed.renditions.filter(
       (r) => r.type === "AUDIO" && r.groupId === group && r.url,
     );
-    const track =
-      tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0];
+    const track = original(tracks);
     if (group && !track?.url)
       throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const video = mediaUrl(chosen.url);
