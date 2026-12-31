@@ -85,7 +85,7 @@ export function UpNextTool({
           onClose={() => onOpenChange(false)}
         />
       ) : (
-        <MediaRowsSkeleton compact count={4} />
+        <MediaRowsSkeleton count={4} />
       )}
     </ToolPanel>
   );

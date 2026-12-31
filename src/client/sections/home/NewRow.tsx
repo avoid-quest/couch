@@ -46,27 +46,24 @@ export const NewRow = memo(function NewRow() {
       {!!items.length && (
         <Shelf title={title}>
           {items.map((item, index) => (
-            <li key={item.id} className="flex shrink-0">
-              <MediaTile
-                natural
-                data-page-first={index === 0 || undefined}
-                related={{ creator: item.creator, collection: item.collection }}
-                shape="square"
-                own={providerItemShape(providerNames[item.provider], item)}
-                title={item.title}
-                meta={metaLine(
-                  item.creator?.title,
-                  !!item.publishedAt && formatSeen(Date.parse(item.publishedAt)),
-                )}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                source={item.url}
-                aria-label={on(`Play ${item.title}`)}
-                disabled={!available}
-                onClick={() => play(item)}
-                menu={menu(item)}
-              />
-            </li>
+            <MediaTile
+              key={item.id}
+              data-page-first={index === 0 || undefined}
+              related={{ creator: item.creator, collection: item.collection }}
+              shape={providerItemShape(providerNames[item.provider], item)}
+              title={item.title}
+              meta={metaLine(
+                item.creator?.title,
+                !!item.publishedAt && formatSeen(Date.parse(item.publishedAt)),
+              )}
+              thumbnail={item.thumbnail}
+              images={item.images}
+              source={item.url}
+              aria-label={on(`Play ${item.title}`)}
+              disabled={!available}
+              onClick={() => play(item)}
+              menu={menu(item)}
+            />
           ))}
         </Shelf>
       )}

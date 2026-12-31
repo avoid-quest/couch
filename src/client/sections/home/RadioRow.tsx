@@ -11,7 +11,7 @@ import { useShell } from "@/sections/shell/shell-context";
 import { avoidRadioPlaylistId, stationSources, type RadioStation } from "../../../shared/radio";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
-import { besideLead, besideRow, Lead } from "./Lead";
+import { besideLead, Lead } from "./Lead";
 import { useOnAir, useStationMenu } from "./on-air";
 import { RowPlace } from "./RowPlace";
 
@@ -44,14 +44,13 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
       href={titled ? "/radio" : undefined}
     >
       {list.map((station, index) => (
-        <li key={station.id} className="flex shrink-0">
-          <StationTile
-            station={station}
-            line={line(station)}
-            show={show(station.id)}
-            pageFirst={titled && index === 0}
-          />
-        </li>
+        <StationTile
+          key={station.id}
+          station={station}
+          line={line(station)}
+          show={show(station.id)}
+          pageFirst={titled && index === 0}
+        />
       ))}
     </Shelf>
   );
@@ -138,8 +137,6 @@ function StationListRow({ station, line, show }: Station) {
   const menu = useStationMenu();
   return (
     <MediaRow
-      compact
-      className={besideRow}
       artFit={isLogo({ station, show }) ? "contain" : "cover"}
       art={
         <MediaArtwork
@@ -169,9 +166,6 @@ function StationTile({ station, line, show, pageFirst }: Station & { pageFirst: 
   const logo = isLogo({ station, show });
   return (
     <MediaTile
-      className="home-radio-tile"
-      fit="contain"
-      natural={!logo}
       logo={logo}
       data-page-first={pageFirst || undefined}
       shape="square"

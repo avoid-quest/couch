@@ -52,14 +52,13 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
           artAspect[shape],
           // As high as a square it would leave the title no room on a phone.
           shape === "video" && "max-md:h-auto max-md:w-[36vw]",
-          shape === "round" && "rounded-md",
         )}
       >
         <HitArt
           hit={hit}
           className={cn("aspect-auto size-full", hit.channel ? "object-contain" : "object-cover")}
         />
-        <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />
+        <ArtLevel level={level} />
       </div>
       <div className={cn("grid min-w-0 content-center gap-1.5 md:self-end", phoneText)}>
         <h2 className="line-clamp-2 md:line-clamp-3 text-heading leading-tight font-semibold break-words md:text-page">

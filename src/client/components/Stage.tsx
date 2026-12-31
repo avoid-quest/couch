@@ -2,7 +2,8 @@ import { useEffect, useRef, type ComponentProps, type CSSProperties, type ReactN
 import type { ArtShape } from "@/art-shape";
 import { cn } from "@/lib/utils";
 import { MediaArtwork, useArtRatio } from "./MediaArtwork";
-import { roomStyle, useArtwork } from "./AmbientLight";
+import { usePageLight } from "@/light";
+import { useArtwork } from "./Light";
 import type { CoverSizes } from "../../shared/media";
 import { coverAt } from "@/cover";
 
@@ -20,7 +21,6 @@ export const shapeRatio: Record<ArtShape, number> = {
   video: 16 / 9,
   poster: 2 / 3,
   square: 1,
-  round: 1,
 };
 /** A picture this much wider than tall is wide: on a phone it spans the column. */
 const wideRatio = 1.3;
@@ -57,9 +57,10 @@ export function Stage({
   className?: string;
   children: ReactNode;
 } & Omit<ComponentProps<"section">, "title" | "children">) {
-  const art = useArtwork(coverAt(thumbnail, images, 16));
-  const [picture, naturalRatio] = useArtRatio(thumbnail, shapeRatio[shape], images);
-  const ratio = shape === "round" ? 1 : naturalRatio;
+  const small = coverAt(thumbnail, images, 16);
+  const art = useArtwork(small);
+  usePageLight(small);
+  const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = root.current;
@@ -73,8 +74,8 @@ export function Stage({
       mark();
     };
   }, []);
-  const form = shape !== "round" && (vector(thumbnail) || art?.clear) ? "mark" : "object";
-  const wide = fit !== "contain" && shape !== "round" && ratio >= wideRatio;
+  const form = vector(thumbnail) || art?.clear ? "mark" : "object";
+  const wide = fit !== "contain" && ratio >= wideRatio;
   return (
     <header
       ref={root}
@@ -83,9 +84,8 @@ export function Stage({
       data-form={thumbnail ? form : undefined}
       aria-label={label}
       className={cn("stage", className)}
-      style={{ ...roomStyle(art?.light), "--art-ratio": ratio } as CSSProperties}
+      style={{ "--art-ratio": ratio } as CSSProperties}
     >
-      {thumbnail !== undefined && <div aria-hidden="true" className="room" />}
       {thumbnail && (
         <div
           ref={picture}

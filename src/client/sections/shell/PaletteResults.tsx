@@ -80,7 +80,7 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
       className={cn(
         "w-auto shrink-0",
         hit.channel ? "object-contain" : "object-cover",
-        shapeOf(hit) === "round" ? "aspect-square rounded-md" : "rounded-sm",
+        "rounded-sm",
         shapeOf(hit) === "video" ? "aspect-video" : "aspect-square",
         className,
       )}

@@ -25,8 +25,7 @@ export function RelatedRadio({
     enabled: connected && !!stationId && !known,
   });
   const station = known ?? query.data;
-  if (stationId && !station && query.isPending && connected)
-    return <MediaRowsSkeleton compact count={4} />;
+  if (stationId && !station && query.isPending && connected) return <MediaRowsSkeleton count={4} />;
   return <RadioItems key={station?.sourceId ?? "directory"} station={station} />;
 }
 
@@ -76,7 +75,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
           Connect to Couch to load stations.
         </p>
       )}
-      {summary?.loading && !hits.length && <MediaRowsSkeleton compact count={4} />}
+      {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
       <HitList showSource={false} hits={hits.slice(0, 4)} compact label="More stations" />
       <SourcesUnanswered summaries={summary ? [[source, summary]] : []} />
     </section>

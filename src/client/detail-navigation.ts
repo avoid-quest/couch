@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import {
   defaultStringifySearch,
   useLocation,
@@ -80,6 +80,14 @@ export const detailHref = (href: string) =>
   typeof location === "undefined"
     ? href
     : keepSection(href, sectionForPath(location.pathname, location.search));
+
+/** A link's press as the app's own; one with a modifier, or another button, stays the browser's. */
+export const plainClick =
+  (press: (event: MouseEvent<HTMLElement>) => void) => (event: MouseEvent<HTMLElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    press(event);
+  };
 
 export function queueItemLocation(entry: Pick<QueueEntry, "id" | "source" | "collection">) {
   const url = entry.source.replace(/^web:/, ""),

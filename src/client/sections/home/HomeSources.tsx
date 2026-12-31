@@ -10,7 +10,7 @@ import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { Button } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
-import { majorityShape, providerItemShape } from "@/art-shape";
+import { providerItemShape } from "@/art-shape";
 import { metaLine } from "@/media-caption";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
@@ -79,9 +79,12 @@ export const LiveTvRow = memo(function LiveTvRow() {
       {!!channels.length && (
         <Shelf title={title} href="/live-tv">
           {channels.map((channel, index) => (
-            <li key={channel.id} className="shrink-0">
-              <ChannelTile first={index === 0} channel={channel} {...actions(channel)} />
-            </li>
+            <ChannelTile
+              key={channel.id}
+              first={index === 0}
+              channel={channel}
+              {...actions(channel)}
+            />
           ))}
         </Shelf>
       )}
@@ -107,7 +110,6 @@ function ChannelTile({
     <MediaTile
       data-page-first={first || undefined}
       shape="video"
-      fit="contain"
       title={channel.name}
       meta={channelMeta(channel) || undefined}
       thumbnail={useChannelLogo(channel)}
@@ -155,7 +157,6 @@ export const SavedSourceRow = memo(function SavedSourceRow({
       )
     );
   const shape = (item: ProviderItem) => providerItemShape(name, item);
-  const frame = majorityShape(items.map(shape));
   return (
     <RowPlace
       id={provider}
@@ -167,24 +168,22 @@ export const SavedSourceRow = memo(function SavedSourceRow({
       {!!items.length && (
         <Shelf title={name} href={collectionLocation({ provider, url: "" })}>
           {items.map((item, index) => (
-            <li key={item.id} className="shrink-0">
-              <MediaTile
-                related={{ collection: item.collection, creator: item.creator }}
-                data-page-first={index === 0 || undefined}
-                shape={frame}
-                own={shape(item)}
-                dim={item.kind === "channel" && item.live === false}
-                title={item.title}
-                meta={metaLine(item.subtitle)}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                source={item.url}
-                aria-label={`Open ${item.title}`}
-                menu={[...homeVerb(item), ...browserActions(item.url)]}
-                href={collectionLocation(item)}
-                onClick={() => openProvider(item)}
-              />
-            </li>
+            <MediaTile
+              key={item.id}
+              related={{ collection: item.collection, creator: item.creator }}
+              data-page-first={index === 0 || undefined}
+              shape={shape(item)}
+              dim={item.kind === "channel" && item.live === false}
+              title={item.title}
+              meta={metaLine(item.subtitle)}
+              thumbnail={item.thumbnail}
+              images={item.images}
+              source={item.url}
+              aria-label={`Open ${item.title}`}
+              menu={[...homeVerb(item), ...browserActions(item.url)]}
+              href={collectionLocation(item)}
+              onClick={() => openProvider(item)}
+            />
           ))}
         </Shelf>
       )}

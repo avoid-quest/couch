@@ -66,6 +66,9 @@ import {
   DetailFocusRestoration,
   useDetailNavigation,
 } from "@/detail-navigation";
+import { Light } from "@/components/Light";
+import { coverAt } from "@/cover";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { cn } from "@/lib/utils";
 import { dismiss, failed, waitingForTap } from "@/toasts";
 import { deviceName } from "@/copy";
@@ -474,6 +477,7 @@ export function AppShell() {
     <ShellErrorBoundary>
       <DetailFocusRestoration />
       <ShellContext.Provider value={shell}>
+        <ShellLight />
         <CouchPlayer state={shell.section === "Remote" ? null : state} run={run}>
           <ShellChrome>
             <Outlet />
@@ -483,6 +487,12 @@ export function AppShell() {
       <MediaSessionBridge />
     </ShellErrorBoundary>
   );
+}
+
+/** The light behind every page, this one's own or what plays. */
+function ShellLight() {
+  const { artwork } = useWhatPlays();
+  return <Light playing={coverAt(artwork.thumbnail, artwork.images, 16)} />;
 }
 
 function MediaSessionBridge() {
@@ -608,7 +618,7 @@ function ShellChrome({ children }: PropsWithChildren) {
 
   if (credentials && setupPending)
     return (
-      <div className="app-shell drag-region flex flex-col bg-background">
+      <div className="app-shell drag-region flex flex-col">
         <LoadBoundary page title="Setup didn't load">
           <FirstRun credentials={credentials} />
         </LoadBoundary>
@@ -619,7 +629,7 @@ function ShellChrome({ children }: PropsWithChildren) {
   return (
     <div
       className={cn(
-        "app-shell flex flex-col bg-background",
+        "app-shell flex flex-col",
         tvPresentation && "tv-shell",
         !paired && "drag-region",
       )}

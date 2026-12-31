@@ -14,7 +14,7 @@ import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@avoid.quest/ui";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { FilterBar, FilterInput } from "@/components/ContentFilters";
+import { Strip, FilterInput } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
@@ -85,7 +85,7 @@ export function LiveTvPage() {
         <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />
       ) : (
         guide.data && (
-          <FilterBar label="Live TV filters">
+          <Strip label="Live TV filters">
             <FilterSelect
               label="Group"
               value={group || allGroups}
@@ -103,7 +103,7 @@ export function LiveTvPage() {
               maxLength={100}
               onChange={(filter) => go({ page: 1, filter }, true)}
             />
-          </FilterBar>
+          </Strip>
         )
       )}
       <p id="live-tv-channels" tabIndex={-1} role="status" className="sr-only">
@@ -112,7 +112,7 @@ export function LiveTvPage() {
       {guide.error && (
         <DidntLoad first title="Live TV didn't load" error={guide.error} onRetry={guide.refetch} />
       )}
-      {guide.isLoading && <MediaRowsSkeleton compact shape="video" label="Loading channels…" />}
+      {guide.isLoading && <MediaRowsSkeleton label="Loading channels…" />}
       {!!channels.length && (
         <MediaList
           aria-label="Live TV channels"
@@ -125,8 +125,6 @@ export function LiveTvPage() {
             return (
               <MediaRow
                 key={channel.id}
-                compact
-                shape="video"
                 pageFirst={index === 0}
                 source={`iptv:${channel.id}`}
                 title={channel.name}

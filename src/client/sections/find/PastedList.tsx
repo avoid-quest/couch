@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Skeleton } from "@avoid.quest/ui";
-import { majorityShape } from "@/art-shape";
-import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
+import { usePageLight } from "@/light";
 import { verbRow } from "@/components/DetailHeader";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { PlayButton } from "@/components/PlayButton";
@@ -23,19 +22,10 @@ import type { PlayOutput } from "../../../shared/play-on";
 import { linkTarget, providerNames, type VideoQuality } from "../../../shared/providers";
 import { BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
-import { pressPlays, shapeOf } from "./search-hits";
+import { pressPlays } from "./search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineResults";
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
-
-/**
- * The list's ground (docs/design.md, Room): the room, lit by the focused item's artwork, else the list's. It stays put
- * behind the page as it scrolls.
- */
-function ListRoom({ thumbnail }: { thumbnail?: string }) {
-  const light = useArtworkLight(thumbnail);
-  return <div aria-hidden="true" className="room search-room" style={roomStyle(light)} />;
-}
 
 /** The list's name, set large in the display face. */
 function ListTitle({ title }: { title: string }) {
@@ -60,7 +50,7 @@ function ListSkeleton() {
 }
 
 /**
- * A pasted list (a set, an album, a show, a station's style page) as its own page on the room: its title set large, what
+ * A pasted list (a set, an album, a show, a station's style page) as its own page: its title set large, what
  * it holds, then Play all with every other way to play it (focused first) and Open; then its items, a shelf per show when a radio
  * list gathers several, else as rows.
  */
@@ -79,7 +69,7 @@ export function PastedList({
   const navigation = useDetailNavigation();
   const page = summary?.page;
   const hits = (summary?.hits ?? []).map(pressPlays);
-  const [lit, setLit] = useState<string | null>(null);
+  usePageLight(page?.thumbnail ?? hits[0]?.thumbnail);
   const title = list.title ?? page?.title ?? new URL(url).hostname;
   // A radio list of several shows (a station's style page) shelves each show's episodes.
   const shows =
@@ -118,21 +108,7 @@ export function PastedList({
   const root = useRef<HTMLElement>(null);
   useFirstVerb(root, !disabled && props.canPlay, url);
   return (
-    <section
-      ref={root}
-      aria-label={title}
-      className="space-y-8"
-      onFocusCapture={(event) => {
-        const id = (event.target as HTMLElement).closest<HTMLElement>("[data-hit-id]")?.dataset
-          .hitId;
-        if (id) setLit(id);
-      }}
-    >
-      <ListRoom
-        thumbnail={
-          hits.find((hit) => hit.id === lit)?.thumbnail ?? page?.thumbnail ?? hits[0]?.thumbnail
-        }
-      />
+    <section ref={root} aria-label={title} className="space-y-8">
       <div className="grid gap-4">
         <ListTitle title={title} />
         {meta && <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>}
@@ -160,22 +136,17 @@ export function PastedList({
       </div>
       {summary?.loading && <ListSkeleton />}
       {shows.length > 1
-        ? shows.map(({ show, hits: episodes }) => {
-            const shape = majorityShape(episodes.slice(0, 12).map(shapeOf));
-            return (
-              <Shelf
-                key={show?.url ?? ""}
-                title={show?.title ?? title}
-                href={show && collectionLocation({ provider: target.provider, url: show.url })}
-              >
-                {episodes.map((hit) => (
-                  <li key={hit.id} className="shrink-0">
-                    <HitTile hit={hit} shape={shape} showSource={false} pageFirst={false} />
-                  </li>
-                ))}
-              </Shelf>
-            );
-          })
+        ? shows.map(({ show, hits: episodes }) => (
+            <Shelf
+              key={show?.url ?? ""}
+              title={show?.title ?? title}
+              href={show && collectionLocation({ provider: target.provider, url: show.url })}
+            >
+              {episodes.map((hit) => (
+                <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={false} />
+              ))}
+            </Shelf>
+          ))
         : hits.length > 0 && <HitList hits={hits} label={title} compact showSource={false} />}
       <SourcesUnanswered summaries={summary ? [[providerNames[target.provider], summary]] : []} />
       <SearchOnlineResults

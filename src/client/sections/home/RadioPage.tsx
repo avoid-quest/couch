@@ -5,7 +5,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components
 import { Button } from "@avoid.quest/ui";
 import { useCallback, useState } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { FilterBar, FilterChoice, FilterInput } from "@/components/ContentFilters";
+import { Strip, FilterChoice, FilterInput } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { PageHeader } from "@/components/PageHeader";
@@ -103,7 +103,7 @@ export function RadioPage() {
   return (
     <section data-page="Radio" className="min-w-0 space-y-6">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
-      <FilterBar label="Radio filters">
+      <Strip label="Radio filters">
         <FilterChoice
           label="Source"
           value={source}
@@ -145,13 +145,11 @@ export function RadioPage() {
             })
           }
         />
-      </FilterBar>
+      </Strip>
       <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
         {!loading ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}` : ""}
       </p>
-      {connected && loading && !hits.length && (
-        <MediaRowsSkeleton compact label="Loading stations…" />
-      )}
+      {connected && loading && !hits.length && <MediaRowsSkeleton label="Loading stations…" />}
       {hits.length ? (
         <HitList
           showSource={false}

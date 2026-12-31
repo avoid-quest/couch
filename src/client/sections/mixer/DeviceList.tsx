@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Button, ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
-import { FilterInput, underlined } from "@/components/ContentFilters";
+import { Button } from "@avoid.quest/ui";
+import { FilterChoice, FilterInput } from "@/components/ContentFilters";
 import { cn } from "@/lib/utils";
 import { arrange, counts, crowded, orderOf, type Filter, type Row } from "@/session/where-it-plays";
 import { pageLine } from "./parts";
@@ -33,21 +33,17 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
             onChange={setQuery}
             className="sm:max-w-none"
           />
-          <ToggleGroup
-            data-nav-row
-            aria-label="Show"
-            spacing={1}
-            loopFocus={false}
-            value={chosen ? [chosen] : []}
-            onValueChange={([next]) => setFilter(next ?? null)}
-            className="-ml-1 max-w-full flex-wrap"
-          >
-            {summary.map((item) => (
-              <ToggleGroupItem key={item.filter} value={item.filter} className={underlined}>
-                {item.label} <span className="tabular-nums">{item.count}</span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <div data-nav-row className="tabs -mx-1 overflow-x-auto [scrollbar-width:none]">
+            <FilterChoice
+              label="Show"
+              value={chosen ?? undefined}
+              onChange={(next) => setFilter(next === chosen ? null : next)}
+              options={summary.map(({ filter, label, count }) => ({
+                value: filter,
+                label: `${label} ${count}`,
+              }))}
+            />
+          </div>
         </div>
       )}
       <ul aria-label="Devices" className="grid">

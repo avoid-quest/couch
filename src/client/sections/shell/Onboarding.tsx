@@ -37,7 +37,6 @@ export function Onboarding({
       )}
       {...props}
     >
-      {!embedded && <div aria-hidden="true" className="room" />}
       <div
         className={cn(
           "mx-auto grid w-full items-center gap-x-[8vw] gap-y-10",

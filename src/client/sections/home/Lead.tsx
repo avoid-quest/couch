@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Skeleton } from "@avoid.quest/ui";
 import type { ArtShape } from "@/art-shape";
-import { useItemLight } from "@/components/AmbientLight";
+import { lights } from "@/light";
 import { ArtLevel, useLevel } from "@/components/Level";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { MediaList } from "@/components/MediaRow";
@@ -15,8 +15,6 @@ import type { CoverSizes } from "../../../shared/media";
 
 // Beside the lead stand three; five when a shelf below it would hold only one or two.
 export const besideLead = (count: number) => (count > 6 ? 3 : 5);
-/** A row beside the lead: its title is cut after a line, so they stand no taller than it. */
-export const besideRow = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
 
 /**
  * The first thing on Home, large: its picture opens its Details, its verbs stand under its title, and what follows it in
@@ -56,7 +54,6 @@ export function Lead({
   const details = useDetailNavigation();
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const light = useItemLight(coverAt(thumbnail, images, 16));
   const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
   return (
     <section
@@ -70,8 +67,7 @@ export function Lead({
         ref={picture}
         data-tile
         {...options.item}
-        onPointerEnter={light.onPointerEnter}
-        onFocus={light.onFocus}
+        {...lights(coverAt(thumbnail, images, 16))}
         className={`relative ${options.item.className ?? ""}`}
       >
         <ButtonLink
@@ -99,7 +95,7 @@ export function Lead({
               title={title}
               className="size-full object-cover"
             />
-            <ArtLevel level={level} className="size-10 text-body" />
+            <ArtLevel level={level} />
           </span>
         </ButtonLink>
         <ItemMenu

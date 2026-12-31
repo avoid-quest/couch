@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { historyQuery } from "@/api/progress";
-import { historyShape, type ArtShape } from "@/art-shape";
+import { historyShape } from "@/art-shape";
 import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaRow } from "@/components/MediaRow";
@@ -26,12 +26,8 @@ import { continueCaption, howFar, resumeVerb, timeLeft, type useContinue } from 
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
 import { useHistoryActions } from "./item-menus";
-import { besideLead, besideRow, Lead } from "./Lead";
+import { besideLead, Lead } from "./Lead";
 import { RowPlace } from "./RowPlace";
-
-// A list takes its items' majority shape; an item of another shape is contained in that frame.
-const shelfShape = (shapes: ArtShape[]) =>
-  shapes.every((shape) => shape === shapes[0]) ? (shapes[0] ?? "video") : "square";
 
 /** What was left halfway: as Home's lead the latest one large, with Play and Remove, and the next beside it. */
 export const ContinueRow = memo(function ContinueRow({
@@ -148,10 +144,7 @@ function ContinueListRow({ item }: { item: HistoryItem }) {
   const caption = mediaCaption(item);
   return (
     <MediaRow
-      compact
-      className={besideRow}
       related={{ collection: item.collection, creator: item.creator }}
-      shape={historyShape(item)}
       art={<MediaArtwork thumbnail={item.thumbnail} images={item.images} title={item.title} />}
       title={caption.title}
       meta={metaLine(caption.lead, timeLeft(item))}
@@ -164,7 +157,6 @@ function ContinueListRow({ item }: { item: HistoryItem }) {
 
 function ContinueShelf({ items, titled = false }: { items: HistoryItem[]; titled?: boolean }) {
   const { canPlay, resume, menu } = useHistoryActions();
-  const shape = shelfShape(items.map(historyShape));
   return (
     <Shelf
       title={homeRowLabels.continue}
@@ -172,25 +164,22 @@ function ContinueShelf({ items, titled = false }: { items: HistoryItem[]; titled
       href={titled ? "/saved?tab=played" : undefined}
     >
       {items.map((item, index) => (
-        <li key={item.mediaId} className="flex shrink-0">
-          <MediaTile
-            natural
-            data-history-details={item.mediaId}
-            data-page-first={(titled && index === 0) || undefined}
-            related={{ collection: item.collection, creator: item.creator }}
-            shape={shape}
-            own={historyShape(item)}
-            {...continueCaption(item)}
-            source={item.url}
-            thumbnail={item.thumbnail}
-            images={item.images}
-            progress={howFar(item)}
-            aria-label={`${resumeVerb(item)} ${item.title}`}
-            disabled={!canPlay(item)}
-            onClick={() => resume(item)}
-            menu={menu(item, true)}
-          />
-        </li>
+        <MediaTile
+          key={item.mediaId}
+          data-history-details={item.mediaId}
+          data-page-first={(titled && index === 0) || undefined}
+          related={{ collection: item.collection, creator: item.creator }}
+          shape={historyShape(item)}
+          {...continueCaption(item)}
+          source={item.url}
+          thumbnail={item.thumbnail}
+          images={item.images}
+          progress={howFar(item)}
+          aria-label={`${resumeVerb(item)} ${item.title}`}
+          disabled={!canPlay(item)}
+          onClick={() => resume(item)}
+          menu={menu(item, true)}
+        />
       ))}
     </Shelf>
   );
@@ -209,7 +198,6 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
     .filter((kept) => isOnHome(kept) && !(kept.kind === "later" && holds(kept.item)))
     .slice(0, shelfLength);
   const title = homeRowLabels.later;
-  const shape = shelfShape(items.map((kept) => factsOf(kept).shape));
   const failing = queries.find(({ query }) => query.error)?.query;
   if (failing && !items.length)
     return <DidntLoadShelf title={title} error={failing.error} onRetry={failing.refetch} />;
@@ -225,15 +213,13 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
       {!!items.length && (
         <Shelf title={title} href="/saved">
           {items.map((kept, index) => (
-            <li key={kept.key} className="flex shrink-0">
-              <KeptTile
-                kept={kept}
-                shape={shape}
-                pageFirst={index === 0}
-                primary={actions.primary(kept)}
-                menu={actions.menu(kept, [])}
-              />
-            </li>
+            <KeptTile
+              key={kept.key}
+              kept={kept}
+              pageFirst={index === 0}
+              primary={actions.primary(kept)}
+              menu={actions.menu(kept, [])}
+            />
           ))}
         </Shelf>
       )}
@@ -243,29 +229,25 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
 
 function KeptTile({
   kept,
-  shape,
   pageFirst,
   primary,
   menu,
 }: {
   kept: Kept;
-  shape: ArtShape;
   pageFirst: boolean;
   primary: ReturnType<ReturnType<typeof useKeptActions>["primary"]>;
   menu: MenuAction[];
 }) {
-  const { title, meta, shape: own } = factsOf(kept);
+  const { title, meta, shape } = factsOf(kept);
   const { kind, item } = kept;
   // A list and a station have no picture of an item, nor a page it leads to.
   const media = kind === "list" || kind === "radio" ? undefined : item;
   return (
     <MediaTile
-      natural
       data-saved-details={kind === "later" ? item.id : undefined}
       data-page-first={pageFirst || undefined}
       related={media && { collection: media.collection, creator: media.creator }}
       shape={shape}
-      own={own}
       title={title}
       meta={
         kind === "later"
@@ -303,7 +285,6 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
     shelfLength,
   );
   const title = homeRowLabels.recent;
-  const shape = shelfShape(items.map(historyShape));
   if (history.error && !history.data)
     return <DidntLoadShelf title={title} error={history.error} onRetry={history.refetch} />;
   return (
@@ -317,25 +298,22 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
       {!!items.length && (
         <Shelf title={title} href="/saved?tab=played">
           {items.map((item, index) => (
-            <li key={item.mediaId} className="flex shrink-0">
-              <MediaTile
-                natural
-                data-history-details={item.mediaId}
-                data-page-first={index === 0 || undefined}
-                related={{ collection: item.collection, creator: item.creator }}
-                shape={shape}
-                own={historyShape(item)}
-                title={historyCaption(item).title}
-                meta={metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)}
-                source={item.url}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                aria-label={`Details ${item.title}`}
-                href={itemLocation("history", item.mediaId)}
-                onClick={() => openDetails(item)}
-                menu={menu(item, false)}
-              />
-            </li>
+            <MediaTile
+              key={item.mediaId}
+              data-history-details={item.mediaId}
+              data-page-first={index === 0 || undefined}
+              related={{ collection: item.collection, creator: item.creator }}
+              shape={historyShape(item)}
+              title={historyCaption(item).title}
+              meta={metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)}
+              source={item.url}
+              thumbnail={item.thumbnail}
+              images={item.images}
+              aria-label={`Details ${item.title}`}
+              href={itemLocation("history", item.mediaId)}
+              onClick={() => openDetails(item)}
+              menu={menu(item, false)}
+            />
           ))}
         </Shelf>
       )}

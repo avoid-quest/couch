@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import {
   InputGroup,
@@ -13,57 +13,59 @@ import { cn } from "@/lib/utils";
 
 export type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
 
-/** A choice among words on one line: the chosen one is underlined, not filled. */
-export const underlined =
-  "shrink-0 rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-pressed:bg-transparent";
-
-/** A list's filters as one row above it, choices first and the text field last; it wraps on phones. */
-export function FilterBar({ label, ...props }: { label: string } & ComponentProps<"div">) {
+/** Strip: a page's filters, then at most two things to do after a line (`actions`). One line, under the header. */
+export function Strip({
+  label,
+  actions,
+  children,
+}: {
+  label: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex flex-wrap items-center gap-x-4 gap-y-2"
-      {...props}
-    />
+    <div role="group" aria-label={label} data-nav-row className="strip tabs glass">
+      {children}
+      {actions && (
+        <>
+          <span aria-hidden="true" className="mx-2 my-2 w-px shrink-0 bg-border" />
+          {actions}
+        </>
+      )}
+    </div>
   );
 }
 
-/**
- * A few choices, underlined as the header's sections are, so selection never fills what focus inverts. On a phone
- * they stay one line that scrolls sideways.
- */
+/** One of a few words, in a Strip or in a glass of its own (`tabs`). `value` may be none of them. */
 export function FilterChoice<T extends string>({
   label,
   value,
   onChange,
   options,
-  className,
 }: {
   label: string;
-  value: T;
+  value: T | undefined;
+  /** It says the chosen one too, when that is pressed again. */
   onChange: (value: T) => void;
   options: Option<T>[];
-  className?: string;
 }) {
   return (
     <ToggleGroup
       aria-label={label}
-      spacing={1}
+      spacing={0}
       loopFocus={false}
-      value={[value]}
-      onValueChange={([next]) => next && onChange(next)}
-      className={cn(
-        "max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none]",
-        className,
-      )}
+      value={value ? [value] : []}
+      onValueChange={([next]) => {
+        const said = next ?? value;
+        if (said) onChange(said);
+      }}
+      className="h-full"
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          tabIndex={choiceTabIndex(options, value, option.value)}
-          className={underlined}
+          tabIndex={choiceTabIndex(options, value ?? "", option.value)}
         >
           {option.label}
         </ToggleGroupItem>
@@ -90,14 +92,8 @@ export function FilterInput({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <InputGroup
-      className={cn(
-        "w-auto min-w-48 flex-1 sm:max-w-72",
-        className,
-        "has-[input:focus-visible]:bg-foreground has-[input:focus-visible]:text-background has-[input:focus-visible]:duration-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0",
-      )}
-    >
-      <InputGroupAddon className="group-has-[input:focus-visible]/input-group:text-background/65">
+    <InputGroup className={cn("w-auto min-w-48 flex-1 sm:max-w-72", className)}>
+      <InputGroupAddon>
         <Search aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
@@ -109,7 +105,7 @@ export function FilterInput({
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="[&::-webkit-search-cancel-button]:hidden focus-visible:placeholder:text-background/65"
+        className="[&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <InputGroupAddon align="inline-end" className="p-0 text-current">

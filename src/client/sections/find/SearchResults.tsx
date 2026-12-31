@@ -13,9 +13,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { majorityShape, type ArtShape } from "@/art-shape";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { Shelf, ShelfHeading } from "@/components/Shelf";
+import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
 import { houseSource, searchLocation, type SearchRouteState } from "@/search";
 import { hasScope, scopeLabels, type SearchScope } from "@/search-palette";
@@ -24,7 +23,7 @@ import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { FoundDevices, FoundSettings } from "./HouseThings";
 import { artistSongs, groupLabels, type Group, type GroupId } from "./search-groups";
-import { names, resultMeta, shapeOf } from "./search-hits";
+import { names, resultMeta } from "./search-hits";
 import { SearchFilters } from "./SearchFilters";
 import type { SearchHit } from "./SearchOnlineResults";
 import { useFirstVerb } from "./useFirstVerb";
@@ -75,22 +74,7 @@ const sameHits = (before: readonly SearchHit[], after: readonly SearchHit[]) =>
     return !!other && sameHit(hit, other);
   });
 
-const twoColumns =
-  "grid grid-cols-1 gap-x-12 border-t-0 lg:grid-cols-2 [&>li]:border-0 [&>li]:py-1.5";
-// A kind on its own fills the page: its tiles wrap as ProviderPage's posters do, each as wide as its column.
-const gridColumns = {
-  poster: "grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]",
-  square: "grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]",
-  round: "grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]",
-  video: "grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]",
-} as const satisfies Record<ArtShape, string>;
-const fluidTile = {
-  poster: "[--tile-art:150cqi]",
-  square: "[--tile-art:100cqi]",
-  round: "[--tile-art:100cqi]",
-  video: "[--tile-art:56.25cqi]",
-} as const satisfies Record<ArtShape, string>;
-
+const twoColumns = "grid-cols-1 gap-x-7 lg:grid-cols-2";
 /**
  * The results of the header's search: what to narrow it to, the best match with its songs, then a part per kind, in one
  * order whatever source each came from (useSearch). Nothing moves once it shows. How many sources are still asked, and
@@ -200,7 +184,7 @@ export function SearchResults({
           <BestMatchSkeleton searching={connected ? searching : undefined} />
           {!shown.length && (
             <div className="lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12 **:border-0">
-              <MediaRowsSkeleton compact count={rowLimit} label="Loading search results…" />
+              <MediaRowsSkeleton count={rowLimit} label="Loading search results…" />
             </div>
           )}
         </>
@@ -340,43 +324,18 @@ const Kind = memo(function Kind({
         />
       </section>
     );
-  const shape = majorityShape(hits.slice(0, shelfLimit).map(shapeOf));
-  const tile = (hit: SearchHit, index: number, className?: string) => (
+  const tiles = (isWhole ? hits : hits.slice(0, shelfLimit)).map((hit, index) => (
     <HitTile
+      key={hit.id}
       hit={hit}
-      shape={shape}
       meta={resultMeta(hit, id)}
       pageFirst={pageFirst && index === 0}
-      className={className}
     />
-  );
-  if (isWhole)
-    return (
-      <ul
-        aria-label={label}
-        className={cn("grid list-none gap-x-4 gap-y-6 p-0", gridColumns[shape])}
-      >
-        {hits.map((hit, index) => (
-          <li key={hit.id} className="@container min-w-0">
-            {tile(
-              hit,
-              index,
-              cn(
-                "w-full [&_[data-media-tile]]:w-full [&_[data-tile-art]]:w-full",
-                fluidTile[shape],
-              ),
-            )}
-          </li>
-        ))}
-      </ul>
-    );
+  ));
+  if (isWhole) return <Wall label={label}>{tiles}</Wall>;
   return (
     <Shelf title={label} href={href}>
-      {hits.slice(0, shelfLimit).map((hit, index) => (
-        <li key={hit.id} className="shrink-0">
-          {tile(hit, index)}
-        </li>
-      ))}
+      {tiles}
     </Shelf>
   );
 }, isSameKind);

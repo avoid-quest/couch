@@ -109,9 +109,7 @@ export function PageShelf({
           <MediaTilesSkeleton shape={shape} />
         ) : (
           hits.map((hit, index) => (
-            <li key={hit.id} className="flex shrink-0">
-              <HitTile natural hit={hit} shape={shape} showSource={false} pageFirst={index === 0} />
-            </li>
+            <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={index === 0} />
           ))
         )}
       </Shelf>

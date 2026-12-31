@@ -11,10 +11,11 @@ import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { RelatedCollection } from "@/components/RelatedCollection";
-import { FilterBar, FilterInput } from "@/components/ContentFilters";
+import { Strip, FilterInput } from "@/components/ContentFilters";
 import { Button } from "@avoid.quest/ui";
 import { BrowsePagination } from "@/components/BrowsePagination";
 import { MediaTile } from "@/components/MediaTile";
+import { Wall } from "@/components/Shelf";
 import {
   Empty,
   EmptyContent,
@@ -270,7 +271,7 @@ function CollectionPage({
           {(filterable ||
             (provider === "twitch" && !url) ||
             (provider === "movies123" && posterCatalogue)) && (
-            <FilterBar label="Collection filters">
+            <Strip label="Collection filters">
               {filterable && (
                 <FilterInput
                   label={paging.remote ? "Filter this page" : `Filter ${noun.toLocaleLowerCase()}`}
@@ -335,7 +336,7 @@ function CollectionPage({
                   </ButtonLink>
                 </>
               )}
-            </FilterBar>
+            </Strip>
           )}
           <h2 id="collection-items" tabIndex={-1} className="sr-only">
             <span role="status">
@@ -346,44 +347,34 @@ function CollectionPage({
           </h2>
           {/* The first tile or row starts the page when the header has no verbs (a source's home); verbs come first, so they win. */}
           {/* The rows it loads into: a source's music as squares, everything else as frames. */}
-          {cold && !posterCatalogue && (
-            <MediaRowsSkeleton
-              compact
-              shape={artShape(providerNames[provider]) === "square" ? "square" : "video"}
-            />
-          )}
+          {cold && !posterCatalogue && <MediaRowsSkeleton />}
           {posterCatalogue ? (
-            <ul
-              aria-label={`${collection.title} ${noun.toLocaleLowerCase()}`}
-              className="grid list-none grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-6 p-0"
-            >
-              {cold && <MediaTilesSkeleton shape="poster" fluid />}
+            <Wall label={`${collection.title} ${noun.toLocaleLowerCase()}`}>
+              {cold && <MediaTilesSkeleton shape="poster" />}
               {hits.slice(paging.start, paging.end).map((hit, index) => {
                 const item = page?.items.find((item) => item.url === hit.url);
                 return (
                   item && (
-                    <li key={hit.id} className="@container min-w-0">
-                      <MediaTile
-                        related={{ collection: item.collection, creator: item.creator }}
-                        className="w-full [--tile-art:150cqi] [&_[data-media-tile]]:w-full [&_[data-tile-art]]:w-full"
-                        data-page-first={index === 0 || undefined}
-                        title={hit.title}
-                        meta={metaLine(mediaSubtitle(item))}
-                        thumbnail={hit.thumbnail}
-                        images={hit.images}
-                        source={hit.url}
-                        shape="poster"
-                        aria-label={`Open ${hit.title}`}
-                        data-hit-id={hit.id}
-                        menu={hit.actions}
-                        href={collectionLocation(item)}
-                        onClick={() => openProvider(item)}
-                      />
-                    </li>
+                    <MediaTile
+                      key={hit.id}
+                      related={{ collection: item.collection, creator: item.creator }}
+                      data-page-first={index === 0 || undefined}
+                      title={hit.title}
+                      meta={metaLine(mediaSubtitle(item))}
+                      thumbnail={hit.thumbnail}
+                      images={hit.images}
+                      source={hit.url}
+                      shape="poster"
+                      aria-label={`Open ${hit.title}`}
+                      data-hit-id={hit.id}
+                      menu={hit.actions}
+                      href={collectionLocation(item)}
+                      onClick={() => openProvider(item)}
+                    />
                   )
                 );
               })}
-            </ul>
+            </Wall>
           ) : (
             <HitList
               showSource={false}

@@ -10,7 +10,6 @@ import { UpNextTool } from "@/sections/now/UpNextTool";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
-import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
 import { focusPageControl } from "@/navigation";
 import { cn } from "@/lib/utils";
@@ -19,7 +18,6 @@ import { NoticeLine, type Shown } from "./NoticeLine";
 import { LiveBar } from "@/sections/live/LiveBar";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import type { Action } from "../../../shared/protocol";
-import { coverAt } from "@/cover";
 
 // Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
 // for a commit during navigation, so the tallest registered one wins.
@@ -135,7 +133,7 @@ export function PlaceBar({
 }) {
   return (
     <div className={cn("pointer-events-none flex justify-end", barPlace)}>
-      <div className="bar-glass pointer-events-auto rounded-md p-1" style={roomStyle(null)}>
+      <div className="glass pointer-events-auto">
         <DevicesButton state={state} connected={connected} run={run} />
       </div>
     </div>
@@ -171,8 +169,6 @@ export function NowPlayingBar({
   );
   const { title, artwork, station } = useWhatPlays();
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
-  // The glass takes the playing artwork's colour (docs/design.md, Glass).
-  const light = useArtworkLight(coverAt(artwork.thumbnail, artwork.images, 16));
   if (!current) return null;
   // The player's words, less the title shown right above them and the plain states the transport already shows.
   // The status line says where it reconnects.
@@ -194,8 +190,7 @@ export function NowPlayingBar({
           focusWithin.current = false;
         }}
         aria-label="Now playing"
-        style={roomStyle(light)}
-        className="bar-glass [--muted-foreground:rgb(255_255_255/80%)]"
+        className="glass"
       >
         <NoticeLine line={line} />
         {livePlayback(state) ? (

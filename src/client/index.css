@@ -436,85 +436,109 @@ body.tv-presentation {
   outline: var(--focus-width, 2px) solid var(--ring);
   outline-offset: calc(-1 * var(--focus-width, 2px));
 }
-/* Media lights up (Design → Hover). A tile or a row is a picture, never a box: nothing tints, outlines or dims it.
-   Hovered or focused, its picture glows in its own first colour (--item-light, AmbientLight.tsx's useItemLight; a
-   faint white until the colour is read) and its meta line comes up to white; that is the one hover. Focus adds a white
-   ring around the picture, which the TV thickens while it lifts the tile 5% (Design → TV). The glow is at most the
-   backlight's luminance (0.07), so the white caption over its edge keeps 7:1. */
-[data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
+/* Tile: a picture with its name and one line. Its place says how high the picture stands; its own shape, between a
+   poster and a film's frame, how wide. */
+[data-tile] {
+  --shape: clamp(0.6667, var(--tile-ratio, 1), 1.7778);
+  position: relative;
+  flex: none;
+  width: calc(var(--tile-h) * var(--shape));
+  min-width: 0;
+}
+[data-tile-art] {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--tile-h);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  outline: 0.5px solid rgb(255 255 255 / 12%);
+}
+:is([data-tile-art], [data-row-art]) > .media-artwork,
+[data-row-art] > * > .media-artwork {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+:is([data-tile-art], [data-row-art])[data-logo] {
+  background: #77736d;
+}
+:is([data-tile-art], [data-row-art])[data-logo] > img {
+  padding: 10%;
+  object-fit: contain;
   background: none;
-  color: inherit;
 }
-:is([data-tile-art], [data-row-art]) {
-  --glow: transparent;
-  box-shadow: 0 0.75rem 2.75rem -0.5rem var(--glow);
-  outline: 0 solid var(--foreground);
-  outline-offset: 0.1875rem;
+[data-tile-art][data-dim] > .media-artwork {
+  filter: grayscale(1) brightness(0.5);
 }
-/* The ring answers as a control does (150 ms); the glow is there at once. A transitioned shadow repaints its blur on
-   every frame of the fade, under every tile or row the pointer (or a scroll under it) passes; a fade of a shadow on its
-   own layer cost more again, in layers and raster. */
+[data-tile-progress] {
+  position: absolute;
+  inset: auto 0.625rem 0.5625rem;
+  height: 0.1875rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: rgb(255 255 255 / 34%);
+}
+[data-tile-progress]::before {
+  content: "";
+  display: block;
+  width: calc(var(--done) * 100%);
+  height: 100%;
+  background: #fff;
+}
+/* What one points at, and on a TV what has the focus: its picture grows a little inside a white edge. Only the growing is
+   eased, which costs nothing to draw. */
 @media (prefers-reduced-motion: no-preference) {
-  :is([data-tile-art], [data-row-art]) {
-    transition: outline-width 0.15s var(--ease-out);
+  [data-tile-art] {
+    transition: scale 0.4s var(--ease-out);
   }
 }
-/* A tile by its own wrapper and a row by its own line: a shelf is a nav row too, and would light every tile in it. */
-[data-tile]:is(:has([data-media-tile]:focus-visible), :where(.tv-presentation *):has(:focus))
-  [data-tile-art],
-[data-nav-row]:is(:has([data-play]:focus-visible), :where(.tv-presentation *):has(:focus))
-  [data-row-art] {
-  --glow: var(--item-light, rgb(255 255 255 / 14%));
+[data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
+  outline: none;
 }
-[data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
+[data-tile]:has(
+  [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
+) {
+  z-index: 1;
+  --edge: var(--focus-width, 2px);
+}
+[data-tile]:has(
+    [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
+  )
   [data-tile-art] {
-  outline-width: 0.125rem;
-}
-[data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
-  [data-tile-meta] {
-  color: var(--foreground);
+  scale: 1.035;
+  outline: var(--edge) solid #fff;
+  box-shadow: 0 1.125rem 2.75rem rgb(0 0 0 / 45%);
 }
 @media (hover: hover) {
-  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled):hover)
-    [data-tile-art],
-  [data-nav-row]:where(:not(.tv-presentation *)):has([data-play]:not(:disabled)):hover
-    [data-row-art] {
-    --glow: var(--item-light, rgb(255 255 255 / 14%));
+  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover {
+    z-index: 1;
   }
-  [data-media-tile]:where(:not(.tv-presentation *)):not(:disabled):hover [data-tile-meta] {
-    color: var(--foreground);
+  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover
+    [data-tile-art] {
+    scale: 1.035;
+    outline: 1.5px solid rgb(255 255 255 / 85%);
+    box-shadow: 0 1.125rem 2.75rem rgb(0 0 0 / 45%);
   }
-}
-/* A press answers at once: the picture dims a little under the pointer. */
-[data-media-tile]:not(:disabled):active [data-tile-art] > .media-artwork {
-  opacity: 0.8;
-}
-/* From the sofa a ring alone is too faint: the TV lifts the focused tile, "…" with it, and thickens its ring. */
-.tv-presentation [data-tile] {
-  @apply motion-safe:transition-[scale];
 }
 .tv-presentation [data-media-tile] {
   scroll-margin-block: 1rem;
 }
-.tv-presentation
-  [data-tile]:has(
-    > [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
-  ) {
-  scale: 1.05;
-  z-index: 1;
+/* A tile's "…" lies over its picture's corner while one points at it or it has the focus. For a finger it isn't drawn: a
+   long press opens the menu, and a screen reader still finds the button. */
+[data-tile-menu] {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  z-index: 2;
+  color: #fff;
 }
-.tv-presentation
-  [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
-  [data-tile-art] {
-  outline-width: 0.25rem;
+[data-tile-menu],
+[data-tile-menu]:is(:hover, :focus, [aria-expanded="true"]) {
+  background: rgb(0 0 0 / 55%);
 }
-/* A shelf's tiles keep their own heights; their captions start level under artwork of one height. */
-[data-shelf-row] {
-  align-items: start;
-}
-/* An item's "…" waits for the pointer or focus, so a shelf or a long list isn't a row or column of them; touch always
-   shows it, and the TV on the focused tile, whose held OK opens it. It appears at once: a fade starts and ends an
-   animation on every row a scroll passes under the pointer. */
 .tv-presentation [data-tile]:not(:focus-within) [data-tile-menu]:not([aria-expanded="true"]) {
   opacity: 0;
 }
@@ -528,6 +552,230 @@ body.tv-presentation {
   [data-tile]:is(:hover, :focus-within) [data-tile-menu],
   [data-nav-row]:is(:hover, :focus-within) > * [data-row-menu] {
     opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  body:not(.tv-presentation) [data-tile-menu]:not(:focus-visible, [aria-expanded="true"]) {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A shelf runs out to the window's edges; its padding holds what a tile grows by, its edge and its shadow. */
+.shelf {
+  --tile-h: 11.25rem;
+  display: flex;
+  gap: var(--spacing-item);
+  margin: -1.5rem calc(-1 * var(--gutter));
+  padding: 1.75rem var(--gutter);
+  scroll-padding-inline: var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* A wall's lines are as wide as the page: its tiles share what is left between them. */
+.wall {
+  --tile-h: 9.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.375rem var(--spacing-item);
+}
+.wall > [data-tile] {
+  flex: var(--shape) 1 calc(var(--tile-h) * var(--shape) * 0.84);
+}
+.wall::after {
+  content: "";
+  flex: 4 1 12.5rem;
+}
+@media (max-width: 47.99rem) {
+  .shelf {
+    --tile-h: 8.5rem;
+    gap: 0.875rem;
+  }
+  .wall {
+    --tile-h: 6.625rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.125rem 0.875rem;
+  }
+  .wall > [data-tile] {
+    width: auto;
+  }
+  .wall::after {
+    display: none;
+  }
+}
+
+/* Row: picture or number, name with one line, one value at the right edge. */
+.rows {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  margin-inline: -0.75rem;
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  align-items: center;
+  gap: 0 1rem;
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-md);
+}
+.row:has(> :nth-child(2):not(.row-end)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* All of a row is its press. */
+.row > [data-play]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.row > [data-play]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
+  outline: none;
+}
+.row:has(> [data-play]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)) {
+  background: var(--fill);
+  outline: var(--focus-width, 2px) solid var(--ring);
+  outline-offset: calc(-1 * var(--focus-width, 2px));
+}
+@media (hover: hover) {
+  .row:where(:not(.tv-presentation *)):has(> [data-play]:not(:disabled)):hover {
+    background: var(--fill);
+  }
+}
+[data-row-art] {
+  position: relative;
+  display: grid;
+  width: 4.75rem;
+  height: 2.875rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+}
+.row-end {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.row-end > * {
+  pointer-events: auto;
+}
+[data-row-value] {
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+/* With a mouse the "…" takes the value's place, so that the values stand at the edge. */
+@media (hover: hover) and (pointer: fine) {
+  .row-end:has([data-row-value]) > [data-row-menu]:where(:not(.tv-presentation *)) {
+    position: absolute;
+    right: -0.375rem;
+  }
+  .row:where(:not(.tv-presentation *)):is(
+      :hover,
+      :has([data-row-menu]:is(:focus-visible, [aria-expanded="true"]))
+    )
+    .row-end:has([data-row-menu])
+    [data-row-value] {
+    opacity: 0;
+  }
+}
+
+/* Tabs: a few words in one glass, one of them chosen: the header's, a phone's, the strip's. */
+.tabs {
+  display: flex;
+  height: var(--control-height);
+  padding: 0.25rem;
+  white-space: nowrap;
+}
+.tabs :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]) {
+  --radius: 0.4375rem;
+  flex: none;
+  height: 100%;
+  padding-inline: 1.125rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  box-shadow: none;
+  color: rgb(255 255 255 / 76%);
+}
+.tabs
+  :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]):is(
+    [aria-current="page"],
+    [aria-pressed="true"]
+  ) {
+  background: rgb(255 255 255 / 17%);
+  color: #fff;
+}
+@media (hover: hover) {
+  .tabs
+    :is(
+      a,
+      [data-slot="toggle-group-item"],
+      [data-slot="select-trigger"],
+      [data-slot="button"]
+    ):where(:not(.tv-presentation *)):hover {
+    color: #fff;
+  }
+}
+/* Strip: tabs that stay under the header while the page scrolls. It never wraps: too long, it slides. */
+.strip {
+  position: sticky;
+  top: calc(var(--top-bar, 4.75rem) + 0.5rem);
+  z-index: 8;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+@media (max-width: 47.99rem) {
+  .strip {
+    max-width: calc(100% + var(--gutter));
+  }
+  .strip
+    :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]) {
+    padding-inline: 0.875rem;
+  }
+}
+
+/* Light (Light.tsx): one, behind the whole app. A picture of 64 pixels, stretched, and the page's ground over it, deeper
+   further down. A new one fades in; nothing else moves. */
+.light {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.light > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: light 1.5s var(--ease-out);
+  transition: opacity 1.5s var(--ease-out);
+}
+.light:not([data-lit]) > img {
+  opacity: 0;
+}
+.light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(8 8 7 / 0%), rgb(8 8 7 / 60%));
+}
+@keyframes light {
+  from {
+    opacity: 0;
   }
 }
 /* Opacity stays on the compositor; route snapshots stalled player entry under playback-clock updates. */
@@ -904,28 +1152,6 @@ html:has(body.tv-presentation),
 .player-timeline [data-slot="slider-track"] {
   background: rgb(255 255 255 / 25%);
 }
-/* The now-playing bar (NowPlayingBar.tsx; docs/design.md, Glass): a capsule of glass tinted with the playing artwork's
-   tone, floating over the page with a shadow under it. The backdrop is blurred, saturated and halved in brightness
-   before the tone (80%) lies over it, so its ink keeps 7:1 over anything that scrolls under it, white included. The
-   tone cross-fades over 600 ms when what plays changes. It is the one backdrop filter on a page (Up next over the player's room is the other). */
-.bar-glass {
-  border-radius: 1.25rem;
-  background: color-mix(in srgb, var(--tone) 80%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(1.5) brightness(0.5);
-  backdrop-filter: blur(28px) saturate(1.5) brightness(0.5);
-  box-shadow: var(--float-shadow);
-  transition: --tone 0.6s var(--ease-out);
-}
-@media (max-width: 39.99rem) {
-  .bar-glass {
-    border-radius: 1rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bar-glass {
-    transition: none;
-  }
-}
 /* The bar's timeline runs along its top edge between its corners: a rounded line whose played part glows a little,
    that thickens and shows its handle under a pointer, with a hit area taller than the line, centred on it. */
 .bar-timeline [data-slot="slider"] {
@@ -1054,11 +1280,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   margin-inline: -0.375rem;
   padding-inline: 0.375rem;
 }
-/* The room's light pools behind the artwork, never behind the copy. */
-.player-page > .room {
-  --room-x: 30%;
-  --room-y: 50%;
-}
 @media (max-width: 959px), (max-aspect-ratio: 5/4) {
   .player-summary {
     --art-h: calc(100cqh - 14rem);
@@ -1074,10 +1295,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   }
   [data-player-audio-copy] {
     width: 100%;
-  }
-  .player-page > .room {
-    --room-x: 50%;
-    --room-y: 32%;
   }
   /* Stacked, Info makes room under a smaller artwork, and the whole column scrolls when it still can't fit. */
   .player-page[data-info] .player-summary {
@@ -1332,107 +1549,33 @@ html[data-cursor-hidden] * {
 }
 
 @layer components {
-  /* The level (Level.tsx): Couch's one loop. Three bars rise and fall while sound comes out, each at its own pace, as
-     transforms, in steps; paused, buffering or loading they lie flat, as short thin bars, never three dots that read as a "…". Reduced motion holds them still at three heights. */
+  /* The level (Level.tsx): three bars, flat while no sound comes out. */
   .level {
     display: inline-flex;
     align-items: flex-end;
     gap: 20%;
     width: 1em;
     height: 1em;
-    flex-shrink: 0;
   }
   .level > span {
     flex: 1;
-    height: 100%;
+    height: 40%;
     background: currentColor;
-    transform: scaleY(0.4);
-    transform-origin: bottom;
-    transition: transform 0.15s var(--ease-out);
   }
   .level[data-level="moving"] > span:nth-child(1) {
-    transform: scaleY(0.6);
+    height: 60%;
   }
   .level[data-level="moving"] > span:nth-child(2) {
-    transform: scaleY(1);
+    height: 100%;
   }
   .level[data-level="moving"] > span:nth-child(3) {
-    transform: scaleY(0.8);
-  }
-  /* Stepping (Level.tsx), the bars jump from height to height; settling flat they ease. */
-  .level[data-level="moving"] > span {
-    transition: none;
+    height: 80%;
   }
 }
-/* The room (Stage.tsx, the player's Now playing; docs/design.md, Room): what a picture stands in, painted with its own
-   colours, sampled and dimmed so muted ink keeps 7:1 anywhere on it (artwork-light.ts, roomPeak). Its first colour pools
-   behind the picture, its second falls from the top corner, and a fine grain keeps the gradients from banding and gives
-   the dark a surface. All static: painted once, and when the picture changes its colours cross-fade (registered custom
-   properties) over 600 ms. Without colour (a white cover, a black-and-white logo) the room is a neutral graphite. */
-@property --room-a {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #171717;
-}
-@property --room-b {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #0b0b0b;
-}
-@property --light-a {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #222;
-}
-@property --tone {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #1c1c1e;
-}
-.room {
-  position: absolute;
-  inset: 0;
-  z-index: -3;
-  pointer-events: none;
-  overflow: hidden;
-  background:
-    radial-gradient(
-      55% 75% at var(--room-x, 78%) var(--room-y, 42%),
-      color-mix(in srgb, var(--light-a) 70%, var(--room-a)),
-      var(--room-a) 38%,
-      transparent 82%
-    ),
-    radial-gradient(70% 90% at 100% 0%, var(--room-b), transparent 70%),
-    linear-gradient(var(--room-b), #000);
-  transition:
-    --room-a 0.6s var(--ease-out),
-    --room-b 0.6s var(--ease-out),
-    --light-a 0.6s var(--ease-out);
-}
-.room::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--grain);
-  opacity: 0.06;
-}
-@media (prefers-reduced-motion: reduce) {
-  .room {
-    transition: none;
-  }
-}
-:root {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-/* What stands in the room: an object casts a soft, deep shadow onto it, as a sleeve on a shelf; a mark casts none. */
+/* What stands in the light casts a soft, deep shadow, as a sleeve on a shelf; a mark casts none. */
 :root {
   --object-shadow: 0 2rem 4rem -1rem rgb(0 0 0 / 72%), 0 0.5rem 1.25rem rgb(0 0 0 / 38%);
 }
-/* What floats over the page (the bar, Couch's line): a deep shadow under it and a 1px highlight along its top. */
-:root {
-  --float-shadow: 0 1rem 2.5rem -0.75rem rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 9%);
-}
-
 /* A Details page's one meta line: what it is, then its links, "YouTube, Blender" (DetailHeader). */
 .detail-meta {
   display: flex;
@@ -1472,12 +1615,6 @@ html[data-cursor-hidden] * {
 }
 .stage[data-stage="details"] {
   --stage-h: min(33vw, 60vh);
-}
-/* The room fades into the page's black at the stage's foot (it never reaches past it, where it would paint over the
-   next section); its light pools behind the picture. */
-.stage > .room {
-  --room-x: 80%;
-  mask-image: linear-gradient(#000 50%, transparent);
 }
 /* Picture and copy share a baseline in normal flow, so long titles can grow the Stage without colliding. */
 .stage-picture {
@@ -1578,10 +1715,6 @@ html[data-cursor-hidden] * {
   .stage:not(:has(> [data-stage-picture] > *)) {
     padding-top: calc(var(--top-bar, 4rem) + 1.25rem);
   }
-  .stage > .room {
-    --room-x: 50%;
-    --room-y: 25%;
-  }
   .stage-copy {
     grid-area: 2 / 1;
     max-width: none;
@@ -1590,14 +1723,6 @@ html[data-cursor-hidden] * {
   .stage:has(> [data-stage-picture] > *) .stage-copy {
     margin-top: 1.75rem;
   }
-}
-/* A pasted list stands in the room (PastedList.tsx): fixed behind the page under the header, so it
-   stays the ground as the page scrolls, its light pooling behind the hero's artwork at the left. */
-.search-room {
-  position: fixed;
-  top: var(--top-bar, 4rem);
-  --room-x: 18%;
-  --room-y: 30%;
 }
 /* Over a stage, while the page is at its top, the header is see-through, its ink kept by the dimmed room; scrolled, black again. */
 html[data-stage-under-header] .app-header {
@@ -1623,13 +1748,6 @@ html[data-stage-under-header] .app-header {
     visibility: visible;
   }
 }
-/* A missing poster keeps the same silhouette as its loaded neighbours in a mixed frame. */
-[data-tile-art][data-own="poster"] > span.media-artwork {
-  width: min(100%, calc(var(--tile-art) * 2 / 3));
-  margin-inline: auto;
-  border-radius: var(--radius-md);
-}
-
 [data-page="Home"] {
   gap: 2.5rem;
 }
@@ -1639,6 +1757,10 @@ html[data-stage-under-header] .app-header {
   display: grid;
   align-items: center;
   gap: 1rem;
+}
+[data-home-lead] > [data-tile] {
+  --tile-h: auto;
+  width: 100%;
 }
 [data-home-lead]:not([data-wide]) > [data-tile] {
   width: 60%;
@@ -1665,35 +1787,4 @@ html[data-stage-under-header] .app-header {
 }
 [data-row-preview] :is(header, [data-tile-menu], [data-row-menu], :has(> [aria-controls])) {
   display: none;
-}
-/* Whole pictures share a height; captions and progress share their visible edges. */
-[data-page="Home"] [data-natural],
-.home-radio-tile {
-  --tile-art: clamp(8.5rem, 12.5vw, 11.5rem);
-}
-[data-page="Home"] [data-natural][data-tile-shape="poster"] {
-  --tile-art: clamp(11rem, 16vw, 15rem);
-}
-[data-natural] [data-tile-art] {
-  width: min(calc(100vw - 2 * var(--gutter)), calc(var(--tile-art) * var(--tile-ratio)));
-}
-[data-natural] [data-tile-art][data-own="poster"] > span.media-artwork {
-  width: 100%;
-}
-@media (pointer: coarse) {
-  /* Keep a 44px hit target without painting a 44px disc over a small poster. */
-  [data-tile-menu] {
-    background: transparent;
-    backdrop-filter: none;
-  }
-  [data-tile-menu]::before {
-    content: "";
-    position: absolute;
-    inset: 6px;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 65%);
-  }
-  [data-tile-menu] svg {
-    position: relative;
-  }
 }

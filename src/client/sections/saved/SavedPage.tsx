@@ -225,7 +225,7 @@ function SavedList() {
           ))}
           {/* All of Core's lists at once, so that nothing moves as the next one comes. */}
           {isPending ? (
-            <MediaRowsSkeleton compact shape="video" />
+            <MediaRowsSkeleton />
           ) : shown.length ? (
             <>
               <div ref={list} className="grid min-w-0 gap-section">
@@ -337,22 +337,15 @@ function KeptRow({
   /** While several are being selected, a press selects. */
   pick?: { isPicked: boolean; toggle: () => void };
 }) {
-  const { title, meta, shape } = factsOf(kept);
+  const { title, meta } = factsOf(kept);
   const { kind, item } = kept;
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
-      compact
-      // Each picture keeps its own shape in a column as wide as a frame, so the titles stand under each other.
-      className={cn(
-        "grid-cols-[6rem_minmax(0,1fr)] border-b-0 py-1 [&>[data-row-art]]:w-(--row-art) [&_[data-play]>span]:line-clamp-1",
-        "max-sm:grid-cols-[4.5rem_minmax(0,1fr)] max-sm:[&>[data-row-art]]:w-[calc(var(--row-art)*0.75)]",
-        pick?.isPicked && "rounded-md bg-secondary",
-      )}
+      className={cn(pick?.isPicked && "bg-secondary")}
       data-saved-details={kind === "later" ? item.id : undefined}
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
-      shape={shape}
       artFit={kind === "radio" ? "contain" : undefined}
       art={
         <span className="relative">

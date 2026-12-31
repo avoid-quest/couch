@@ -37,8 +37,6 @@ const useShare = () => {
         : (state?.devices?.find((device) => device.id === source.deviceId)?.name ?? ""),
   });
 };
-// A title is cut after a line, or a long one would push everything else aside on a phone.
-const row = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
 
 /**
  * What else plays in the house and what somebody shares, on Home, and under the mixer where no header has it. What this window controls is in the bar, so it isn't
@@ -56,16 +54,10 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
       {titled && <ShelfHeading title="Playing now" />}
       <MediaList
         aria-label="Playing now"
-        className={cn("grid gap-x-section border-t-0", titled && "lg:grid-cols-2 tv:grid-cols-2")}
+        className={cn(titled && "gap-x-7 lg:grid-cols-2 tv:grid-cols-2")}
       >
         {playbacks.map(({ playback, source }) => (
-          <PlaybackRow
-            key={playback.id}
-            isNarrow={!titled}
-            playback={playback}
-            source={source}
-            menu={verbs(source)}
-          />
+          <PlaybackRow key={playback.id} playback={playback} source={source} menu={verbs(source)} />
         ))}
         {shares.map((source) => (
           <ShareRow key={source.id} source={source} menu={verbs(source)} />
@@ -78,13 +70,10 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
 function PlaybackRow({
   playback,
   source,
-  isNarrow,
   menu,
 }: {
   playback: PlaybackSummary;
   source?: LiveSource;
-  /** In a panel, where the title needs the room as on a phone. */
-  isNarrow: boolean;
   menu: MenuAction[];
 }) {
   const { state, connected, run } = useSessionGate();
@@ -108,13 +97,6 @@ function PlaybackRow({
     !(source && heldOutOf(source) === deviceId());
   return (
     <MediaRow
-      compact
-      className={cn(
-        row,
-        !playback.audioOnly && (isNarrow ? "[--row-art:4.5rem]" : "max-sm:[--row-art:4.5rem]"),
-      )}
-      // What has a picture is a film's or a video's frame; its cover stands whole in it.
-      shape={playback.audioOnly ? "square" : "video"}
       artFit="contain"
       art={
         <MediaArtwork
@@ -178,8 +160,6 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
   const { title, by } = useShare()(source);
   return (
     <MediaRow
-      compact
-      className={row}
       art={<MediaArtwork title={title} sign={shareSign(source)} />}
       title={title}
       meta={metaLine(isLive && "Live", source.metadata?.description, by)}

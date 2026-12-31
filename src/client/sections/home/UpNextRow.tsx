@@ -1,7 +1,6 @@
 import { useContext, useState } from "react";
 import { X } from "lucide-react";
 import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
-import { artShape, majorityShape, type ArtShape } from "@/art-shape";
 import { useDurationClock } from "@/components/DurationBar";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -14,21 +13,14 @@ import { useShell } from "@/sections/shell/shell-context";
 import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
-import { sourceLabel } from "@/source-label";
 import { formatDuration, formatEndTime } from "@/time-format";
 import type { QueueEntry } from "../../../shared/protocol";
-import { isRadio } from "../../../shared/radio";
 import { homeRowLabels } from "./home-rows";
 
 const QueuePanel = lazyNamed(
   () => import("@/sections/now/QueuePanel"),
   (loaded) => loaded.QueuePanel,
 );
-
-const entryShape = (entry: QueueEntry): ArtShape =>
-  isRadio(entry)
-    ? "square"
-    : artShape(sourceLabel(entry.source), entry.collection ? "episode" : "media");
 
 function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
@@ -56,7 +48,6 @@ export function UpNextRow() {
   // End times stand still while playing at constant speed, so only tick while paused or idle with upcoming items.
   const tickedNow = useDurationClock(upcoming.length > 0 && clockContext.rate === 0);
   const now = tickedNow || Date.now();
-  const shape = majorityShape(upcoming.slice(0, listLength).map(entryShape));
   const length = current
     ? current.endless
       ? null
@@ -85,7 +76,6 @@ export function UpNextRow() {
           <UpNextEntry
             key={entry.id}
             entry={entry}
-            shape={shape}
             pageFirst={index === 0}
             disabled={!available}
             onPlay={() => void run({ type: "play", entryId: entry.id })}
@@ -160,7 +150,6 @@ export function UpNextRow() {
 /** An Up next entry's row: its press plays it now, and its menu holds what its Up next row in the player does. */
 function UpNextEntry({
   entry,
-  shape,
   meta,
   disabled,
   onPlay,
@@ -168,7 +157,6 @@ function UpNextEntry({
   pageFirst,
 }: {
   entry: QueueEntry;
-  shape: ArtShape;
   meta?: string;
   disabled: boolean;
   onPlay: () => void;
@@ -178,11 +166,8 @@ function UpNextEntry({
   const caption = mediaCaption(entry);
   return (
     <MediaRow
-      compact
       pageFirst={pageFirst}
       related={{ collection: entry.collection, creator: entry.creator }}
-      shape={shape}
-      own={entryShape(entry)}
       title={caption.title}
       art={<MediaArtwork thumbnail={entry.thumbnail} images={entry.images} title={entry.title} />}
       meta={metaLine(caption.lead, meta)}

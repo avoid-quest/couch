@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
-import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
+import { usePageLight } from "@/light";
 import { IdentifySong } from "@/components/IdentifySong";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { coverAt } from "@/cover";
@@ -174,10 +174,7 @@ export function PlayerPage({
     { hotkey: "I", enabled: !!current, action: toggleInfo },
   ]);
 
-  // Beside the artwork the room takes its colours (docs/design.md, Room).
-  const roomLight = useArtworkLight(
-    artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined,
-  );
+  usePageLight(artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined);
   const pictureUnmapped =
     useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
@@ -201,9 +198,9 @@ export function PlayerPage({
   return (
     <section
       ref={root}
-      style={artworkStage ? roomStyle(roomLight) : undefined}
       className={cn(
-        "player-page fixed inset-0 isolate overflow-hidden bg-background",
+        "player-page fixed inset-0 isolate overflow-hidden",
+        !artworkStage && "bg-black",
         !shown && "cursor-none [&_*]:cursor-none",
       )}
       data-page="Now"
@@ -224,8 +221,6 @@ export function PlayerPage({
         if (!isInNotice(event.relatedTarget)) wake();
       }}
     >
-      {/* Video keeps black letterbox bars in every view. Artwork stands in its room. */}
-      {current && artworkStage && <div aria-hidden="true" className="room" />}
       <PlayerPicture
         surface={surface}
         shown={shown}

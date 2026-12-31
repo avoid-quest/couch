@@ -1,6 +1,7 @@
 import { Skeleton } from "@avoid.quest/ui";
-import type { ReactNode } from "react";
-import { artAspect, type ArtShape } from "@/art-shape";
+import type { CSSProperties, ReactNode } from "react";
+import type { ArtShape } from "@/art-shape";
+import { shapeRatio } from "@/components/Stage";
 import { cn } from "@/lib/utils";
 
 // One line of type as a bar at its own height, so a skeleton row or tile is as tall as what replaces it.
@@ -9,44 +10,23 @@ const line = (height: string, bar: string) => (
     <Skeleton className={bar} />
   </div>
 );
-const rowArt = {
-  video: "[--row-art:6rem]",
-  square: "[--row-art:3.5rem]",
-  round: "[--row-art:3.5rem]",
-  poster: "[--row-art:2.5rem]",
-} as const satisfies Record<ArtShape, string>;
-
-/** Cold reads only, in MediaRow's geometry (a compact row is its artwork's height). Cached content stays mounted while Query revalidates it. */
+/** Rows that aren't here yet, as high as those that come. Cached content stays while it is read again. */
 export function MediaRowsSkeleton({
-  compact = false,
-  shape = compact ? "square" : "video",
   count = 5,
   label = "Loading items…",
 }: {
-  compact?: boolean;
-  shape?: ArtShape;
   count?: number;
   label?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className="@container border-t" data-loading="rows">
+    <div role="status" aria-label={label} className="rows" data-loading="rows">
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }, (_, index) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className={cn(
-            "grid items-start border-b py-2",
-            compact
-              ? cn("gap-x-3 grid-cols-[var(--row-art)_minmax(0,1fr)]", rowArt[shape])
-              : "gap-x-4 grid-cols-[5rem_minmax(0,1fr)] @md:grid-cols-[6rem_minmax(0,1fr)]",
-          )}
-        >
-          <Skeleton className={cn("w-full rounded-sm", artAspect[shape])} />
-          <div className="grid gap-caption px-2.5 py-1.5">
-            {line("h-[1.3125rem]", "h-4 w-3/5 max-w-96")}
-            {line("h-[1.125rem]", "h-3.5 w-2/5 max-w-64")}
-            {!compact && line("h-7", "h-4 w-24")}
+        <div key={index} aria-hidden="true" className="row">
+          <Skeleton data-row-art />
+          <div>
+            {line("h-[1.375rem]", "h-4 w-3/5 max-w-96")}
+            {line("h-[1.125rem]", "h-3 w-2/5 max-w-64")}
           </div>
         </div>
       ))}
@@ -54,15 +34,13 @@ export function MediaRowsSkeleton({
   );
 }
 
-/** Direct children of Shelf's ordered list, in MediaTile's geometry: its artwork's height, a title line and a meta line. */
+/** Tiles that aren't here yet, in a Shelf's or a Wall's list. */
 export function MediaTilesSkeleton({
   shape = "video",
   count = 6,
-  fluid = false,
 }: {
   shape?: ArtShape;
   count?: number;
-  fluid?: boolean;
 }) {
   return (
     <>
@@ -70,21 +48,14 @@ export function MediaTilesSkeleton({
         <li
           key={index}
           aria-hidden="true"
-          className="grid shrink-0 content-start gap-2"
+          data-tile
           data-loading="tile"
+          style={{ "--tile-ratio": shapeRatio[shape] } as CSSProperties}
         >
-          <Skeleton
-            className={cn(
-              "rounded-md",
-              artAspect[shape],
-              fluid
-                ? "w-full"
-                : { poster: "h-60", square: "h-42", video: "h-36", round: "h-36" }[shape],
-            )}
-          />
-          <div className="grid content-start gap-caption">
-            {line("h-[1.3125rem]", "h-4 w-4/5")}
-            {line("h-[1.125rem]", "h-3.5 w-3/5")}
+          <Skeleton data-tile-art />
+          <div className="mt-2.5">
+            {line("h-[1.375rem]", "h-4 w-4/5")}
+            {line("h-[1.125rem]", "h-3 w-3/5")}
           </div>
         </li>
       ))}

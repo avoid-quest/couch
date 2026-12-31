@@ -19,7 +19,7 @@ import { useRemovals } from "@/sections/saved/removals";
 import { useSave } from "@/sections/saved/save";
 import { useSaved } from "@/sections/saved/useKept";
 import { DetailHeader } from "@/components/DetailHeader";
-import { tileShape } from "@/components/MediaTile";
+import { itemShape } from "@/art-shape";
 import { hasOnlySound } from "@/art-shape";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@avoid.quest/ui";
@@ -248,7 +248,7 @@ function QueueDetails({ id }: { id: string }) {
         radio={radio}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={radio ? "square" : tileShape(sourceLabel(item.source), !!item.collection)}
+        shape={radio ? "square" : itemShape(sourceLabel(item.source), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), sourceLabel(item.source)].filter(Boolean).join(" · ")}
         description={item.description}
@@ -304,7 +304,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         collection={item.collection}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={tileShape(item.sourceLabel, !!item.collection)}
+        shape={itemShape(item.sourceLabel, !!item.collection)}
         duration={item.duration}
         position={item.position}
         meta={[mediaSubtitle(item), item.sourceLabel].filter(Boolean).join(" · ")}
@@ -381,7 +381,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         collection={item.collection}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={tileShape(savedSourceLabel(item), !!item.collection)}
+        shape={itemShape(savedSourceLabel(item), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), savedSourceLabel(item)].filter(Boolean).join(" · ")}
         description={item.description}

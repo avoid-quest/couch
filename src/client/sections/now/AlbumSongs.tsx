@@ -78,7 +78,7 @@ export function AlbumSongs({ album }: { album: MediaCollection }) {
         quality={videoQualityPreference.quality}
         onEnqueued={() => {}}
       />
-      {summary?.loading && !hits.length && <MediaRowsSkeleton compact count={6} />}
+      {summary?.loading && !hits.length && <MediaRowsSkeleton count={6} />}
       {summary?.error && (
         <DidntLoad
           title={`${album.title} didn't load`}
