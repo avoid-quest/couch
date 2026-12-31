@@ -1,7 +1,12 @@
 import { SecureRandom } from "effect/crypto";
 import type { QueueEntry } from "../shared/protocol";
 import { movies123PageUrl } from "../shared/movies123";
-import { isYouTubePlaylistUrl, providerForUrl, publicProviderMediaUrl } from "../shared/providers";
+import {
+  isYouTubePlaylistUrl,
+  providerForUrl,
+  publicProviderMediaUrl,
+  type ProviderItem,
+} from "../shared/providers";
 import { providerMetadata, resolveProviderMetadata } from "./provider-metadata";
 import { loadProviderList } from "./providers";
 import { streamingCommunityWatchContext } from "./streamingcommunity";
@@ -14,6 +19,22 @@ function streamingEpisode(value: string) {
   const title = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/.exec(url.pathname)?.[1];
   const episode = /^\?e=(\d+)$/.exec(url.search)?.[1];
   return title && episode ? { origin: url.origin, title, episode } : null;
+}
+
+// RaiPlay lists what is on every day from its latest episode and a series from its first; what follows an episode is what
+// came out after it. Its title says when: "Puntata del 30/12/2026", or "S11E73" for a soap.
+const aired = ({ title }: ProviderItem) => {
+  const [, day, month, year] = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title) ?? [];
+  if (year) return Date.UTC(Number(year), Number(month) - 1, Number(day));
+  const [, season, episode] = /\bS(\d+)E(\d+)\b/i.exec(title) ?? [];
+  return episode ? Number(season) * 10_000 + Number(episode) : undefined;
+};
+function firstToLast(items: ProviderItem[]) {
+  // From one to the next, as a programme can hold its seasons from the latest, each from its first episode.
+  const steps = items
+    .flatMap((item) => aired(item) ?? [])
+    .map((at, index, all) => Math.sign(at - (all[index - 1] ?? at)));
+  return steps.reduce((sum, step) => sum + step, 0) < 0 ? items.toReversed() : items;
 }
 
 // Only a source's album or numbered series defines automatic continuation.
@@ -54,6 +75,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
         "animeunity",
         "mixcloud",
         "archives",
+        "raiplay",
       ].includes(provider) ||
       (provider === "youtube" && !isYouTubePlaylistUrl(collection.url))
     )
@@ -68,6 +90,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
     }
     const page = await loadList(provider, collection.url, signal);
     signal.throwIfAborted();
+    const items = provider === "raiplay" ? firstToLast(page.items) : page.items;
     const sameItem = (candidate: string) => {
       const next = episode && streamingEpisode(candidate);
       return (
@@ -82,7 +105,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
           next.episode === episode!.episode)
       );
     };
-    const matches = page.items.flatMap((item, index) => (sameItem(item.url) ? [index] : []));
+    const matches = items.flatMap((item, index) => (sameItem(item.url) ? [index] : []));
     // A video that is gone, or a list that changed, moves an item: where there is only one of it, it's still that one.
     const index =
       matches.find((match) => match === collection.index) ??
@@ -91,7 +114,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
     const title = page.title ?? collection.title;
     return {
       title,
-      entries: page.items.slice(index + 1).flatMap((item, offset) =>
+      entries: items.slice(index + 1).flatMap((item) =>
         item.kind !== "media" || item.live
           ? []
           : [
@@ -103,7 +126,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
                 ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
                 ...(item.duration === undefined ? {} : { duration: item.duration }),
                 ...(entry.quality ? { quality: entry.quality } : {}),
-                collection: { title, url: collection.url, index: index + offset + 1 },
+                collection: { title, url: collection.url, index: page.items.indexOf(item) },
               },
             ],
       ),

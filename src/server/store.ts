@@ -47,6 +47,12 @@ const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
 
+/** Whether two episodes are of one series: a season's page lies under its series'. */
+function isSameSeries(one: QueueEntry, other: QueueEntry) {
+  const [a, b] = [one, other].map(({ collection }) => collection && `${collection.url}/`);
+  return !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+}
+
 function profileName(value: unknown) {
   if (typeof value !== "string") throw new ViewingError("Enter a watching profile name.");
   const name = value.trim();
@@ -878,12 +884,13 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .all(continueFrom, limit)
         .map(({ at, ...row }) => ({ item: progressView(row), at }));
     },
-    playedSince(time: number) {
+    /** A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. */
+    playedSince(time: number, after: number) {
       return db
-        .query<{ mediaId: string; lastPlayedAt: number }, [number]>(
-          "SELECT mediaId, MAX(lastPlayedAt) AS lastPlayedAt FROM viewing_progress WHERE lastPlayedAt > ? GROUP BY mediaId",
+        .query<{ row: number; mediaId: string; lastPlayedAt: number }, [number, number]>(
+          "SELECT rowid AS row, mediaId, lastPlayedAt FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500",
         )
-        .all(time);
+        .all(after, time);
     },
     historySource(mediaId: string): QueueEntry | null {
       const row = db
@@ -967,6 +974,18 @@ export function openStore(path: string, remoteControlEnabled = false) {
             }),
           );
         }
+        // A series has one place in Continue: who goes on with an episode, or finishes one, leaves the others' turns behind.
+        const own = entry?.collection ? entry : next;
+        if (own && (item.watched || item.position >= continueFrom))
+          for (const { mediaId, entry: waiting } of db
+            .query<{ mediaId: string; entry: string }, []>(
+              "SELECT play.mediaId, source.entry FROM viewing_progress AS play JOIN history_sources AS source USING (mediaId) WHERE play.continueAt IS NOT NULL",
+            )
+            .all())
+            if (mediaId !== item.mediaId && isSameSeries(own, JSON.parse(waiting)))
+              db.query("UPDATE viewing_progress SET continueAt = NULL WHERE mediaId = ?").run(
+                mediaId,
+              );
         const nextId = next && playbackMediaId(next);
         if (next && nextId) {
           db.query(

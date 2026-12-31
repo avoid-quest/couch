@@ -112,10 +112,8 @@ const seriesSources: (ProviderId | undefined)[] = [
   "animeunity",
   "raiplay",
 ];
-const seriesSource = ({ source }: QueueEntry) => {
-  const provider = providerForUrl(source.replace(/^web:/, ""));
-  return seriesSources.includes(provider) ? provider : undefined;
-};
+const isEpisode = ({ source }: QueueEntry) =>
+  seriesSources.includes(providerForUrl(source.replace(/^web:/, "")));
 // Up next shows this many of the entries Autoplay will play with the state; the rest come in pages
 // as people scroll, so a 500-item playlist loads in ten.
 const AUTOPLAY_PREVIEW = 10;
@@ -316,6 +314,8 @@ export function createSession(
   const invalidate = (...domains: Domain[]) => {
     if (admitted()) options.invalidate?.(...domains);
   };
+  // The entry that Autoplay's list goes on after.
+  let listEntryId: string | undefined;
   const progress = createProgress(
     store,
     () => {
@@ -323,11 +323,9 @@ export function createSession(
       invalidate("progress");
     },
     options.now,
-    (finished) => {
-      const next = continuation?.entries[0];
-      const source = seriesSource(finished);
-      return next && source && seriesSource(next) === source ? next : undefined;
-    },
+    // Something queued in between isn't of the list that goes on after it.
+    (finished) =>
+      isEpisode(finished) && finished.id === listEntryId ? continuation?.entries[0] : undefined,
   );
   const persistProgress = (save: () => void, required = false) => {
     try {
@@ -791,6 +789,7 @@ export function createSession(
     const entry = Queue.current(playing)!;
     options.prepareAudio?.(entry);
     const endedAt = listEnd(continuation, state.currentEntryId);
+    const isOfList = !preserveContext || (context !== undefined && context !== continuation);
     audioOnly = false;
     progress.finish(true, (save) =>
       saveQueueCursor(
@@ -800,6 +799,7 @@ export function createSession(
         () => persistProgress(save, true),
       ),
     );
+    if (isOfList) listEntryId = entry.id;
     awaitingContinuation = false;
     if (preserveContext && continuationResolution) continuationManualSources.push(entry.source);
     if (!preserveContext)

@@ -9,7 +9,6 @@ import {
 } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
 import {
-  continueFrom,
   continueShown,
   type HistoryItem,
   type HistorySelection,
@@ -149,35 +148,35 @@ export function createCatalog({ radio, viewing }: Services) {
     if (source) identities.set(mediaId, identity);
     return identity;
   };
+  // Every play since `time`, a few hundred at a time with a breath between, so Live's sound passes.
+  const playsSince = async function* (time: number) {
+    let after = 0;
+    for (;;) {
+      const plays = viewing!.store.playedSince(time, after);
+      if (!plays.length) return;
+      yield plays;
+      after = plays.at(-1)?.row ?? after;
+      await setImmediate();
+    }
+  };
   // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
   // only its latest play says whether it's unfinished.
   const unfinished = async (limit: number) => {
     const held = viewing!.store.unfinishedHistory(limit);
     const oldest = held.at(-1);
     if (!oldest) return [];
-    const plays = viewing!.store.playedSince(oldest.at);
     const latest = new Map<string, number>();
-    for (const [index, play] of plays.entries()) {
-      // Core's first call works out every identity: about a millisecond's worth at a time, so Live's sound passes.
-      if (index % 100 === 0 && !identities.has(play.mediaId)) await setImmediate();
-      const identity = identityOf(play.mediaId);
-      if (identity) latest.set(identity, Math.max(play.lastPlayedAt, latest.get(identity) ?? 0));
-    }
-    // An episode whose turn it is gives way to one of its series that came to Continue later.
-    const lists = held.map(
-      ({ item }) => viewing!.store.historySource(item.mediaId)?.collection?.url,
-    );
-    const isOvertaken = (index: number) =>
-      lists.slice(0, index).some((list) => {
-        const own = lists[index];
-        return (
-          !!list && !!own && (`${list}/`.startsWith(`${own}/`) || `${own}/`.startsWith(`${list}/`))
-        );
-      });
-    return held.flatMap(({ item, at }, index) => {
+    let unknown = 0;
+    for await (const plays of playsSince(oldest.at))
+      for (const play of plays) {
+        // Core's first call works out every identity: about a millisecond's worth at a time, so Live's sound passes.
+        if (!identities.has(play.mediaId) && ++unknown % 100 === 0) await setImmediate();
+        const identity = identityOf(play.mediaId);
+        if (identity) latest.set(identity, Math.max(play.lastPlayedAt, latest.get(identity) ?? 0));
+      }
+    return held.flatMap(({ item, at }) => {
       const identity = identityOf(item.mediaId);
-      if (identity && (latest.get(identity) ?? 0) > at) return [];
-      return item.position < continueFrom && isOvertaken(index) ? [] : [item];
+      return identity && (latest.get(identity) ?? 0) > at ? [] : [item];
     });
   };
   // Everything ever played that can answer `query`: what has its words first, then what only nearly does, each latest
@@ -186,10 +185,16 @@ export function createCatalog({ radio, viewing }: Services) {
   const searchHistory = async (query: string, limit: number, signal: AbortSignal) => {
     const { store } = viewing!;
     const answers = howItAnswers(query);
-    const plays = store.playedSince(0).toSorted((a, b) => b.lastPlayedAt - a.lastPlayedAt);
+    const latest = new Map<string, number>();
+    for await (const plays of playsSince(0)) {
+      if (signal.aborted) return [];
+      for (const { mediaId, lastPlayedAt } of plays)
+        latest.set(mediaId, Math.max(lastPlayedAt, latest.get(mediaId) ?? 0));
+    }
+    const plays = [...latest].toSorted(([, a], [, b]) => b - a);
     const found: { item: HistoryItem; answer: number }[] = [];
     let sure = 0;
-    for (const [index, { mediaId }] of plays.entries()) {
+    for (const [index, [mediaId]] of plays.entries()) {
       if (index && index % 100 === 0) await setImmediate();
       if (signal.aborted || sure === limit) break;
       const item = store.sharedProgress(mediaId),

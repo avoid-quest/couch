@@ -37,7 +37,7 @@ import type { QueueEntry } from "../../../shared/protocol";
 import { providerForUrl, providerNames, type ProviderItem } from "../../../shared/providers";
 import { queueCursorIndex } from "../../../shared/queue";
 import type { RadioStation } from "../../../shared/radio";
-import type { HistoryItem } from "../../../shared/viewing";
+import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
 import { collectionLabel, type SearchHit } from "./SearchOnlineResults";
 import { pressPlays } from "./search-hits";
@@ -110,9 +110,15 @@ const opens = (latest: Latest, href: string) => ({
   run: () => latest.current.details.open(href),
 });
 
-function fromHistory(item: HistoryItem, latest: Latest, canPlay: boolean): SearchHit {
+function fromHistory(
+  item: HistoryItem,
+  latest: Latest,
+  canPlay: boolean,
+  isInContinue = false,
+): SearchHit {
   const { title, lead, subtitle } = mediaCaption(item);
-  const isLeft = item.position > 0 && !item.watched;
+  // What was left in its first minute was skipped, but for an episode whose turn it is.
+  const isLeft = !item.watched && item.position >= (isInContinue ? 1 : continueFrom);
   return heldHit({
     id: `played:${item.mediaId}`,
     source: item.sourceLabel ?? "",
@@ -167,13 +173,13 @@ function fromHistory(item: HistoryItem, latest: Latest, canPlay: boolean): Searc
   });
 }
 
-/** Things left halfway as hits, a film too going on at a press. */
+/** What Continue holds as hits, a film too going on at a press. */
 export function useHistoryHits(items: HistoryItem[] | undefined) {
   const { latest, canPlay } = useActs();
   return useMemo(
     () =>
       (items ?? []).map((item) => {
-        const hit = fromHistory(item, latest, canPlay);
+        const hit = fromHistory(item, latest, canPlay, true);
         const [first] = hit.actions;
         if (!first?.run) return hit;
         return {
