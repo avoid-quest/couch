@@ -155,3 +155,128 @@ test(
     }
   },
 );
+
+// The film on the TV, at 40 seconds, and nobody plays it any more.
+const switchedOff = async (f: Awaited<ReturnType<typeof liveFixture>>) => {
+  const tv = await f.connect(2, "&video=1&audio=1");
+  await f.receiver.command({
+    type: "enqueue",
+    entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+    playNow: true,
+    deviceId: tv.id,
+  });
+  await until(() => !!tv.load());
+  tv.report({ playbackId: tv.load()!.playbackId, position: 40, duration: 100, seekable: true });
+  await until(() => f.receiver.state.player.status === "playing");
+  await f.receiver.command({ type: "output", deviceId: tv.id, picture: false, level: 0 });
+  await until(() => f.receiver.state.outputs?.length === 0);
+  return { tv, playbackId: f.receiver.state.player.playbackId! };
+};
+
+test(
+  "Play goes on where the film was after its last device was switched off",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await switchedOff(f);
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      await until(() => tv.load()?.playbackId !== playbackId);
+      const { paused, startPosition } = tv.load()!;
+      assert.equal(paused, false);
+      assert.ok(startPosition! >= 40 && startPosition! < 42, `at ${startPosition}`);
+      assert.deepEqual(
+        f.receiver.state.outputs?.map((output) => output.deviceId),
+        [tv.id],
+      );
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play on a Playback without a device doesn't interrupt what the device plays by then",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await switchedOff(f);
+      await tv.command({
+        type: "enqueue",
+        entry: { id: "song", title: "Song", source: `${f.hub.origin}/api/health` },
+        playNow: true,
+        deviceId: tv.id,
+      });
+      await until(() => tv.state.currentEntryId === "song");
+      const { playbackId: song } = tv.load()!;
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.equal(played.ok, false);
+      assert.match(played.error!, /^Other is playing something else/);
+      assert.equal(tv.load()?.playbackId, song);
+      const film = f.receiver.state.playbacks?.find(({ title }) => title === "Film");
+      assert.deepEqual(film?.outputs, []);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play starts a film whose device was switched off while Core still opened it",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture(),
+      film = await filmServer();
+    try {
+      const answer = film.hold();
+      // A page on HTTPS gets the film through Core, which looks at it first.
+      const room = await f.connect(2, "&audio=1", true);
+      await f.receiver.command({
+        type: "enqueue",
+        entry: { id: "film", title: "Film", source: film.source },
+        playNow: true,
+        deviceId: room.id,
+      });
+      await until(() => f.receiver.state.outputs?.length === 1);
+      await f.receiver.command({ type: "output", deviceId: room.id, level: 0 });
+      await until(() => f.receiver.state.outputs?.length === 0);
+      const playbackId = f.receiver.state.player.playbackId!;
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      assert.equal(f.receiver.state.outputs?.length, 1);
+      assert.equal(room.load(), undefined);
+      answer();
+      await until(() => !!room.load());
+      assert.notEqual(room.load()!.paused, true);
+    } finally {
+      film.close();
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play on a shared source without a device leaves it waiting in Where it plays",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
+    try {
+      await f.publish("screen");
+      await f.publisher.command({
+        type: "playLive",
+        sourceId: "screen",
+        deviceId: f.publisher.id,
+      });
+      await until(() => !!f.publisher.state.player.playbackId);
+      const playbackId = f.publisher.state.player.playbackId!;
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      assert.deepEqual(f.publisher.state.outputs, []);
+      assert.equal(f.receiver.load(), undefined);
+    } finally {
+      await f.close();
+    }
+  },
+);

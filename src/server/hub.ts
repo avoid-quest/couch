@@ -2972,6 +2972,7 @@ export async function createHub(options: HubOptions) {
     output: Output,
     authorize: () => void,
     actor: string,
+    resumes = !!playback.choosing,
   ) => {
     const permitted = () => {
       authorize();
@@ -3016,9 +3017,9 @@ export async function createHub(options: HubOptions) {
       broadcast();
       return;
     }
-    // The output chosen for a waiting shared source starts it rather than resuming a pause it never had.
+    // The output chosen for a waiting shared source starts it rather than resuming a pause it never had, as Play does.
     const { playbackId } = stateOf(playback).player;
-    if (playback.choosing && playbackId)
+    if (resumes && playbackId)
       await playback.session.command({ type: "pause", playbackId, paused: false }, permitted);
     const moving = (playback.moving = Symbol());
     const generation = playback.generation,
@@ -3051,6 +3052,23 @@ export async function createHub(options: HubOptions) {
       }
     }
     broadcast();
+  };
+  // Play on a Playback whose last Device was switched off: it goes on on the actor's selected Device, which never
+  // leaves another Playback for it.
+  const resume = (playback: Playback, authorize: () => void, actor: string) => {
+    const deviceId = selected(actor);
+    const free = () => {
+      authorize();
+      requireControl(deviceId, actor);
+      const other = memberOf(deviceId);
+      if (other && other !== playback)
+        throw new ControllerError(
+          `${nameOf(deviceId)} is playing something else. Stop it there, then press Play again.`,
+          409,
+        );
+    };
+    free();
+    return sendTo(playback, outputFor(deviceId, actor), free, actor, true);
   };
   // Where it plays (#644 Actions): a Device's sound joins or leaves, and a screen's tile toggles
   // its picture. A speaker's delay is its own (Sendspin).
@@ -6368,7 +6386,15 @@ export async function createHub(options: HubOptions) {
                 previous?.release();
                 socket.data.speedHold = playback.session.holdSpeed(action.playbackId);
               }
-            } else await playback.session.command(action, permitted, playedBy);
+            } else if (
+              action.type === "pause" &&
+              !action.paused &&
+              !playback.outputs.length &&
+              !playback.moving &&
+              !sourceOf(playback)
+            )
+              await resume(playback, permitted, deviceId);
+            else await playback.session.command(action, permitted, playedBy);
             if (action.type === "stop") restoreControllers(playback);
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);
