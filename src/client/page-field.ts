@@ -10,10 +10,14 @@ export type PageField = {
   onEnter?: () => void;
 };
 
-let field: PageField | undefined;
+type Shown = {
+  page?: PageField;
+  /** What was typed there as somebody went on to look everywhere. */ left?: string;
+};
+let shown: Shown = {};
 const listeners = new Set<() => void>();
-const set = (next: PageField | undefined) => {
-  field = next;
+const set = (next: Shown) => {
+  shown = next;
   listeners.forEach((listener) => listener());
 };
 const subscribe = (listener: () => void) => {
@@ -21,13 +25,21 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** The field of the page that shows, if it has one. */
-export const usePageField = () => useSyncExternalStore(subscribe, () => field);
+/** The search of the page that shows, if it has one and nobody left it. */
+export const usePageField = () => useSyncExternalStore(subscribe, () => shown);
+
+/** The page's tag goes, and the field looks everywhere for what was typed, until another page shows. */
+export function searchEverywhere() {
+  const { page } = shown;
+  if (!page) return;
+  set({ page, left: page.value });
+  page.onChange("");
+}
 
 /** A page's own search, in the header's one field. */
 export function SearchHere(props: PageField) {
   const { label, value } = props;
-  useEffect(() => set(props), [label, value]);
-  useEffect(() => () => set(undefined), []);
+  useEffect(() => set({ ...shown, page: props }), [label, value]);
+  useEffect(() => () => set({}), []);
   return null;
 }

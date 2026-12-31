@@ -35,7 +35,7 @@ import {
   type Scope,
   type SearchScope,
 } from "@/search-scope";
-import { usePageField, type PageField } from "@/page-field";
+import { searchEverywhere, usePageField, type PageField } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
@@ -108,33 +108,17 @@ function scrollSelected(item: HTMLElement) {
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
 export function HeaderSearch(props: { className?: string }) {
-  const { pathname } = useLocation();
-  const page = usePageField();
-  // The page whose tag was taken away: there it looks everywhere, with what was typed.
-  const [left, setLeft] = useState<{ page: string; text: string }>();
-  const place = page && `${pathname} ${page.label}`;
-  if (page && left?.page !== place)
-    return (
-      <HereSearch
-        {...props}
-        page={page}
-        onLeave={() => {
-          setLeft({ page: place ?? "", text: page.value });
-          page.onChange("");
-        }}
-      />
-    );
-  return <SearchEverywhere key={place} {...props} typed={place ? left?.text : undefined} />;
+  const { page, left } = usePageField();
+  if (page && left === undefined) return <HereSearch {...props} page={page} />;
+  return <SearchEverywhere key={page?.label} {...props} typed={left} />;
 }
 
 /** The field on a page that holds a lot: it looks there. Its tag, or Backspace while it is empty, makes it look everywhere. */
 function HereSearch({
   page: { label, value, onChange, onEnter },
-  onLeave,
   className,
 }: {
   page: PageField;
-  onLeave: () => void;
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -151,7 +135,7 @@ function HereSearch({
     >
       <InputGroup className="glass pr-0">
         <InputGroupAddon className="shrink-0 pl-1.5">
-          <SearchToken label={label} onRemove={onLeave} />
+          <SearchToken label={label} onRemove={searchEverywhere} />
         </InputGroupAddon>
         <InputGroupInput
           ref={input}
@@ -168,7 +152,7 @@ function HereSearch({
           onKeyDown={(event) => {
             if (event.key === "Backspace" && !value) {
               event.preventDefault();
-              onLeave();
+              searchEverywhere();
             } else if (event.key === "Escape" && !isTvPresentation()) {
               event.preventDefault();
               if (value) onChange("");

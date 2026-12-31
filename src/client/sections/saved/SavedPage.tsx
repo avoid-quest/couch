@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { Circle, CircleCheck, ListMusic, Play } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
-import { FilterChoice, FilterInput, Strip } from "@/components/ContentFilters";
+import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -13,6 +13,7 @@ import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
+import { SearchHere, searchEverywhere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -88,7 +89,7 @@ export function SavedPage() {
 }
 
 function SavedList() {
-  const { credentials, focusSearch } = useShell();
+  const { credentials } = useShell();
   const { connected } = useSessionGate();
   const { tab, q = "" } = route.useSearch();
   const navigate = route.useNavigate();
@@ -169,15 +170,9 @@ function SavedList() {
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+      <SearchHere label="Saved" value={q} onChange={(q) => change({ tab, ...(q ? { q } : {}) })} />
       <div className="flex items-center gap-2">
         <PageHeader title="Saved" className="mb-0 mr-auto max-md:sr-only" />
-        <FilterInput
-          label="Search in Saved"
-          placeholder="Search in Saved"
-          className="max-sm:min-w-0"
-          value={q}
-          onChange={(q) => change({ tab, ...(q ? { q } : {}) })}
-        />
         {!isIdentified && (
           <>
             <FilterSelect
@@ -263,7 +258,7 @@ function SavedList() {
             !failed.length && (
               <SavedEmpty
                 title={q ? `Nothing found for “${q}”` : title}
-                action={<Button onClick={focusSearch}>Search</Button>}
+                action={<Button onClick={searchEverywhere}>Search</Button>}
               >
                 {q ? "Search looks everywhere else." : help}
               </SavedEmpty>
