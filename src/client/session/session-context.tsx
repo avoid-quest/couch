@@ -58,6 +58,7 @@ const keepsUndo = new Set<Action["type"]>([
   "speed",
   "holdSpeed",
   "track",
+  "playsOn",
 ]);
 
 function storedCredentials(): Credentials | null {

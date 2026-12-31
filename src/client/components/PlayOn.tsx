@@ -8,7 +8,8 @@ import type { PlayOutput } from "../../shared/play-on";
 
 /** Where an item can play: the online Devices, this window's first, and where Play goes. */
 export function usePlayOn() {
-  const state = useOptionalSessionGate()?.state;
+  const session = useOptionalSessionGate(),
+    state = session?.state;
   const here = deviceId(),
     self = thisDevice();
   const place = playPlace(state, here);
@@ -23,6 +24,11 @@ export function usePlayOn() {
     queueAllowed: playbackControls(state).queue,
     /** Why Play doesn't go where this Device chose. */
     missing: missingPlace(state, here, self),
+    /** Puts that away for good, once the Device it chose can't come back. */
+    forgetPlace:
+      session && state?.playsOn?.missing?.reason === "removed"
+        ? () => void session.run({ type: "playsOn", deviceId: null })
+        : undefined,
     /** A Play label with where it plays, unless only here: "Play on Kitchen speaker + 1". */
     on,
     /** Plays, with Play on's Devices passed to `work` for its request, then says where it plays. */

@@ -185,7 +185,18 @@ function Several({
                     label={`${label} on ${device.name}`}
                     title={label}
                     pressed={ticked[channel]}
-                    onChange={() => setTicks((now) => tickChannel(now, device.id, channel))}
+                    onChange={() => {
+                      const next = tickChannel(ticks, device.id, channel);
+                      // The last one off unticks the Device and takes both away: the focus stays in its row.
+                      if (!next.has(device.id))
+                        document.activeElement
+                          ?.closest("[data-line]")
+                          ?.querySelector<HTMLElement>(
+                            ':is([role="menuitemcheckbox"], [role="checkbox"]):not([aria-hidden])',
+                          )
+                          ?.focus();
+                      setTicks(next);
+                    }}
                   >
                     <Icon aria-hidden="true" />
                   </Channel>
@@ -324,15 +335,20 @@ export function PlayWays({
       head={menu && <Back parts={parts} label="Play on" onPress={() => setStep(undefined)} />}
     />
   );
+  const back = () => setStep(step === "several" && menu ? "devices" : undefined);
   return (
-    <div ref={list}>
+    <div
+      ref={list}
+      // Escape, and a TV's Back, go back one step before they close it.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !step) return;
+        event.preventDefault();
+        event.stopPropagation();
+        back();
+      }}
+    >
       {action && step === "several" ? (
-        <Several
-          action={action}
-          parts={parts}
-          act={act}
-          back={() => setStep(menu ? "devices" : undefined)}
-        />
+        <Several action={action} parts={parts} act={act} back={back} />
       ) : devices && step === "devices" ? (
         devices
       ) : (

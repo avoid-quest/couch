@@ -8,10 +8,14 @@ import { playOnTargets } from "./where-it-plays";
 
 type State = ClientSessionState | null | undefined;
 
-/** The Devices ordinary Play starts on: the one it goes to, then the others that play along there now. */
+/**
+ * The Devices ordinary Play starts on: the one it goes to, then the others that play along there now. A Live source's
+ * audience isn't one: each listens for itself.
+ */
 export function playPlace(state: State, here: string): string[] {
   const id = state?.playsOn?.deviceId ?? here;
   const mix = (state?.playbacks ?? [])
+    .filter((playback) => playback.mode !== "live")
     .map(({ outputs, held }) => [...outputs, ...(held ? [held] : [])].map((item) => item.deviceId))
     .find((ids) => ids.includes(id));
   return [id, ...(mix ?? []).filter((other) => other !== id)];
@@ -57,7 +61,9 @@ export function playDevices(state: State, here: string, self: string): PlayDevic
       id: device.id,
       name: mine ? self.replace(/^t/, "T") : device.name,
       ...(playback && ["loading", "playing"].includes(playback.status)
-        ? { playing: `Playing ${playback.title ?? "something"}` }
+        ? {
+            playing: `${playback.mode === "live" ? "Listening to" : "Playing"} ${playback.title ?? "something"}`,
+          }
         : playback?.status === "paused"
           ? { playing: "Paused" }
           : {}),

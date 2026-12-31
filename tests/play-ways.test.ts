@@ -44,6 +44,23 @@ test("Play says every Device it starts on, the one it goes to first", () => {
   expect(name(state({ playsOn: { deviceId: "tv" }, playbacks: [] }))).toBe("Living room TV");
 });
 
+test("a Live source's audience isn't where Play starts, and the list says who listens to it", () => {
+  const live = state({
+    playsOn: { deviceId: "phone" },
+    playbacks: [
+      {
+        id: "concert",
+        title: "The gig",
+        status: "playing",
+        mode: "live",
+        outputs: ["tv", "phone"].map((deviceId) => ({ deviceId, picture: false, sound: true })),
+      },
+    ] as unknown as ClientSessionState["playbacks"],
+  });
+  expect(playPlace(live, "phone")).toEqual(["phone"]);
+  expect(playDevices(live, "phone", "this phone")[1]!.playing).toBe("Listening to The gig");
+});
+
 test("Play says why it doesn't go where this Device chose, also once that one is gone", () => {
   const why = (deviceId: string, reason: "offline" | "private" | "removed") =>
     missingPlace(

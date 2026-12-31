@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronDown, Play } from "lucide-react";
+import { ChevronDown, Play, X } from "lucide-react";
 import {
   Button,
   ButtonGroup,
@@ -44,7 +44,7 @@ export function PlayButton({
   size?: "default" | "lg";
   pageFirst?: boolean;
 }) {
-  const { devices, on, queueAllowed, missing } = usePlayOn();
+  const { devices, on, queueAllowed, missing, forgetPlace } = usePlayOn();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLDivElement>(null);
   const ways = waysOf(actions).filter((way) =>
@@ -109,7 +109,21 @@ export function PlayButton({
           ))}
       </ButtonGroup>
       {missing && (
-        <p className="basis-full md:order-last text-meta text-muted-foreground">{missing}</p>
+        <p className="flex basis-full items-center gap-1 text-meta text-muted-foreground md:order-last">
+          {missing}
+          {forgetPlace && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 touch:size-11"
+              aria-label="Dismiss"
+              title="Dismiss"
+              onClick={forgetPlace}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </p>
       )}
     </>
   );

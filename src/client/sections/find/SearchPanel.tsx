@@ -631,7 +631,8 @@ function TopResult({ hit }: { hit: SearchHit }) {
         className={cn(
           "col-span-2 min-w-0 md:col-span-1 md:col-start-2",
           verbRow,
-          plays && "max-md:flex-nowrap max-md:[&>[data-row-options]]:ml-0!",
+          plays &&
+            "max-md:[&>[data-row-options]]:ml-0! max-md:[&>[data-slot=button-group]]:flex-1 max-md:[&>p]:order-last",
         )}
       >
         {plays ? (

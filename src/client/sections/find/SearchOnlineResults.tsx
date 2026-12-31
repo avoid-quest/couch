@@ -700,7 +700,7 @@ function OnlineResults(props: Props) {
             : playSeason
               ? episodeLabel({ title: "", collection: { ...season!, index: 0 } })
               : undefined;
-    const list = (playNow: boolean, on?: PlayOutput[]) =>
+    const list = (playNow: boolean, on?: PlayOutput[], placement?: "next") =>
       props.onCommand &&
       props.url &&
       linkPlays(linkTarget(props.url)) &&
@@ -721,6 +721,7 @@ function OnlineResults(props: Props) {
                   playNow,
                   quality: props.quality,
                   ...(on ? { outputs: on } : {}),
+                  ...(placement ? { placement } : {}),
                 }) ?? Promise.resolve(false),
             )
         : undefined;
@@ -779,7 +780,7 @@ function OnlineResults(props: Props) {
               playNext:
                 selected?.kind === "media" && props.onCommand
                   ? () => play(selected, false, "next")
-                  : undefined,
+                  : list(false, undefined, "next"),
               playLabel:
                 [resume ? "Resume" : start || playSeason ? "Play" : undefined, episode]
                   .filter(Boolean)
