@@ -903,7 +903,7 @@ for (const when of ["while its Undo stands", "later", "and the place it chose is
     }
   });
 
-test("what a Device queues goes to its own, then to its pick, then to the house, then to what it just stopped", async () => {
+test("what a Device queues goes to its pick, then to its own, then to the house, then to what it just stopped", async () => {
   const f = await fixture();
   try {
     const queue = async (id: string) => {
@@ -919,12 +919,12 @@ test("what a Device queues goes to its own, then to its pick, then to the house,
     await until(() => f.phone.state.currentEntryId === "own");
     await f.phone.command({ type: "selectPlayback", playbackId: radio });
     await until(() => f.phone.state.currentEntryId === "radio");
-    assert.equal(await queue("for-own"), "own");
-
-    await f.phone.command({ type: "stop" });
-    await f.phone.command({ type: "selectPlayback", playbackId: radio });
     assert.equal(await queue("for-pick"), "radio");
+    // The pick is over, so the window shows its own again.
     await f.speaker.command({ type: "stop" });
+    await until(() => f.phone.state.currentEntryId === "own");
+    assert.equal(await queue("for-own"), "own");
+    await f.phone.command({ type: "stop" });
     assert.equal(await queue("for-house"), "couch");
 
     // Nobody hears anything any more: it goes back to what this Device stopped last.

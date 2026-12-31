@@ -3198,9 +3198,9 @@ export async function createHub(options: HubOptions) {
     requireProgramme(playback, actorId);
     return playback;
   };
-  // Where Queue goes is another question than what the window shows: to what plays on this Device, else to what it looks
-  // at, as a pick, else to what the house hears, and only then to what was stopped there. The window then looks at the list
-  // it added to. A Device whose Play goes elsewhere, an open Remote and a TV queue on what they look at.
+  // Queue goes to what the window shows, if that plays. Only when it shows nothing that plays, it goes to what the house
+  // hears, else to what was stopped there, and the window then looks at the list it added to. A Device whose Play goes
+  // elsewhere, an open Remote and a TV queue on what they look at.
   const queued = (actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
     if (
@@ -3210,8 +3210,7 @@ export async function createHub(options: HubOptions) {
       store.deviceTv(actorId)
     )
       return viewed(actor);
-    const mine = memberOf(actorId),
-      inView = targets.has(actorId) || mine ? lookedAt(actorId) : undefined;
+    const inView = targets.has(actorId) || memberOf(actorId) ? lookedAt(actorId) : undefined;
     // What somebody plays on their own Device alone, but the Couch computer, a window sees and controls, but doesn't add to
     // unasked.
     const isShared = ({ outputs }: Playback) =>
@@ -3220,9 +3219,7 @@ export async function createHub(options: HubOptions) {
     const takesQueue = (playback: Playback) =>
       intentOf(playback) !== "live" && (!!playback.outputs.length || !sourceOf(playback));
     const playback =
-      [intentOf(mine) === "live" ? undefined : mine, inView].find(
-        (playback) => playback && !isOver(playback),
-      ) ??
+      (inView && !isOver(inView) ? inView : undefined) ??
       houseHears(
         actorId,
         (playback) => !isOver(playback) && isShared(playback) && takesQueue(playback),

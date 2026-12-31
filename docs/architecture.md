@@ -74,14 +74,13 @@ Playback at a time.
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
   Remote's Play goes to its TV.
-- **Where Queue goes** is another question than what a window shows: to what plays
-  on its own Device, else to what it looks at, as a pick, while that plays, else to
-  what the house hears (the Couch computer's Playback, else one waiting for a
-  Device, else the newest running one that isn't on somebody's own Device alone),
-  else to what was just stopped there, else to a new Up next on the Couch computer.
-  The window then looks at the list it added to. A Device whose Play goes
-  to a place it chose elsewhere, a TV and an open Remote queue on what they look at, or start one where
-  their Play goes.
+- **Where Queue goes**: to what the window shows, if that plays. Only when it shows
+  nothing that plays, to what the house hears (the Couch computer's Playback, else
+  one waiting for a Device, else the newest running one that isn't on somebody's own
+  Device alone), else to what was just stopped there, else to a new Up next on the
+  Couch computer. The window then looks at the list it added to. A Device whose Play
+  goes to a place it chose elsewhere, a TV and an open Remote queue on what they look
+  at, or start one where their Play goes.
 - Each controller looks at the Playback its selected Device serves. What its own
   Device plays comes first, whoever played it there, unless a person at the
   controller picked another that still plays. After a Stop it stays with what was
