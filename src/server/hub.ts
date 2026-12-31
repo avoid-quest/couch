@@ -847,6 +847,23 @@ export async function createHub(options: HubOptions) {
     });
   const playing = (playbackId: string) =>
     all().find((playback) => stateOf(playback).player.playbackId === playbackId);
+  const named = (id: string) => playing(id) ?? playbacks.get(id);
+  // A summary id names what its Playback plays when the command arrives.
+  const byItem = (action: Action): Action => {
+    switch (action.type) {
+      case "leave":
+      case "pause":
+      case "seek":
+      case "next":
+      case "stop": {
+        const playback = playbacks.get(action.playbackId ?? "");
+        const playbackId = playback && stateOf(playback).player.playbackId;
+        return playbackId ? { ...action, playbackId } : action;
+      }
+      default:
+        return action;
+    }
+  };
   // The output Device each controller chose or followed while Core runs.
   const targets = new Map<string, string>();
   // Windows share their Device's selection. The last open Remote chooses its TV temporarily.
@@ -1067,10 +1084,22 @@ export async function createHub(options: HubOptions) {
       audioDelay: playback ? stateOf(playback).player.audioDelay : undefined,
     });
   // In Live only the host changes another device's level or place; each listener keeps its own.
-  const lockedByLive = (actor: string, id: string) =>
+  const lockedByLive = (actor: string, id: string, playback = lookedAt(actor)) =>
     id !== actor &&
     actor !== hostId() &&
-    (intentOf(lookedAt(actor)) === "live" || intentOf(memberOf(id)) === "live");
+    (intentOf(playback) === "live" || intentOf(memberOf(id)) === "live");
+  // The Playback a device command names, else the looked-at one. A named one must not be private to the actor.
+  const addressed = (playbackId: string | undefined, actor: string) => {
+    if (playbackId === undefined) {
+      const playback = lookedAt(actor);
+      if (!playback) throw new Error("Play something first.");
+      return playback;
+    }
+    const playback = playbacks.get(playbackId);
+    if (!playback) throw new ControllerError("That playback has ended.", 409);
+    requirePlayback(playback, actor);
+    return playback;
+  };
   const requireAction = (playback: Playback, action: Action, actor: string) => {
     if (
       action.type === "track" &&
@@ -5784,7 +5813,7 @@ export async function createHub(options: HubOptions) {
         let result: ServerMessage = { type: "result", requestId: command.requestId, ok: true };
         let playedBy: PlaybackActor | undefined;
         try {
-          const action = command.action;
+          const action = byItem(command.action);
           playedBy = playingOn(
             playbackActor(socket.data.deviceId),
             "playNow" in action && action.playNow ? action.deviceId : null,
@@ -5816,7 +5845,7 @@ export async function createHub(options: HubOptions) {
               action.type !== "selectPlayback" &&
               "playbackId" in action &&
               action.playbackId &&
-              servedBy(guardedTarget) !== playing(action.playbackId)
+              servedBy(guardedTarget) !== named(action.playbackId)
             )
               throw new Error("The TV's playing item changed. Try again.");
             if (
@@ -5899,13 +5928,17 @@ export async function createHub(options: HubOptions) {
             reconcile(playback);
             broadcast();
           } else if (action.type === "leave") {
-            playback = playing(action.playbackId);
+            playback = named(action.playbackId);
             if (!playback || !playback.outputs.some((output) => output.deviceId === deviceId))
               throw new ControllerError("This device is no longer receiving that playback.", 409);
+            const inView = lookedAt(deviceId) === playback;
             leave(playback, deviceId);
-            // A listener leaving selects itself, never a remaining audience device.
-            remoteControllers.delete(deviceId);
-            targets.set(deviceId, deviceId);
+            // A listener leaving selects itself, never a remaining audience device. A window that looks at another
+            // Playback keeps it.
+            if (inView) {
+              remoteControllers.delete(deviceId);
+              targets.set(deviceId, deviceId);
+            }
             reconcile(playback);
             broadcast();
           } else if (action.type === "endLive") {
@@ -6182,8 +6215,7 @@ export async function createHub(options: HubOptions) {
               broadcast();
             }
           } else if (action.type === "inSync") {
-            const target = lookedAt(deviceId);
-            if (!target) throw new Error("Play something first.");
+            const target = addressed(action.playbackId, deviceId);
             authorizePlayback(target, authorize, deviceId)();
             requireAction(target, action, deviceId);
             store.playback(target.id).saveInSync(action.inSync);
@@ -6195,8 +6227,10 @@ export async function createHub(options: HubOptions) {
             action.type === "allSpeakers" ||
             action.type === "output"
           ) {
-            const target = lookedAt(deviceId);
-            if (!target) throw new Error("Play something first.");
+            const target = addressed(
+              action.type === "allSpeakers" ? undefined : action.playbackId,
+              deviceId,
+            );
             const permitted = authorizePlayback(
               target,
               authorize,
@@ -6205,7 +6239,7 @@ export async function createHub(options: HubOptions) {
             );
             permitted();
             requireAction(target, action, deviceId);
-            if (action.type === "output" && lockedByLive(deviceId, action.deviceId))
+            if (action.type === "output" && lockedByLive(deviceId, action.deviceId, target))
               throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
             if (action.type === "solo") {
               // Only this Device keeps the Playback: its picture, when it shows one, and its sound.
@@ -6352,6 +6386,9 @@ export async function createHub(options: HubOptions) {
                 : "entryId" in action
                   ? holding(action.entryId, action.type === "play")
                   : undefined;
+            // A command for something that no longer plays must not reach what this window looks at.
+            if (!playback && "playbackId" in action && action.playbackId)
+              throw new Error("The playing item changed. Use the current state and try again.");
             if (action.type === "undoStop") {
               playback = all().find((item) => item.session.stoppedId === action.stoppedId);
               if (!playback || (!mixOf(playback).length && lookedAt(deviceId) !== playback))

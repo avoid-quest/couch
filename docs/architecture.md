@@ -69,6 +69,9 @@ Playback at a time.
 - **Play on** a Device isolates that Device; ordinary Play keeps the current mix.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
+- Commands for outputs and transport can name a Playback by its id, whatever the
+  controller looks at. Core checks the actor's rights on that Playback and
+  refuses a private one; without an id they act on the one in view.
 - A Device owns one volume and mute (`devices` table). The Playback's
   **Volume** scales the sounding devices the actor may control, so the loudest
   reaches the chosen level. On the Linux TV, volume and mute are the system's.

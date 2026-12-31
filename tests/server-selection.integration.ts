@@ -633,3 +633,80 @@ for (const [how, end] of [
       }
     },
   );
+
+test("a command that names its Playback reaches it, whatever the window looks at", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "elsewhere", speakerId);
+    await f.play(f.phone, "in-view", hostId);
+    await until(() => f.phone.state.currentEntryId === "in-view");
+    const inView = f.phone.state.playback!,
+      elsewhere = f.phone.state.playbacks!.find((playback) => playback.id !== inView)!.id;
+    const devicesOf = (id: string) =>
+      f.phone.state.playbacks
+        ?.find((playback) => playback.id === id)
+        ?.outputs.map((output) => output.deviceId)
+        .sort();
+
+    await f.phone.command({
+      type: "output",
+      playbackId: elsewhere,
+      deviceId: phoneId,
+      level: 40,
+    });
+    await until(() => devicesOf(elsewhere)?.length === 2);
+    assert.deepEqual(devicesOf(elsewhere), [phoneId, speakerId].sort());
+    assert.deepEqual(devicesOf(inView), [hostId]);
+    assert.equal(f.phone.state.playback, inView);
+
+    await f.phone.command({ type: "leave", playbackId: elsewhere });
+    await until(() => devicesOf(elsewhere)?.length === 1);
+    assert.equal(f.phone.state.playback, inView);
+
+    // A client that names nothing still means what it looks at.
+    await f.phone.command({ type: "output", deviceId: phoneId, level: 40 });
+    await until(() => devicesOf(inView)?.length === 2);
+
+    await f.phone.command({ type: "stop", playbackId: elsewhere });
+    await until(() => !f.phone.state.playbacks?.find((item) => item.id === elsewhere)?.running);
+    assert.equal(f.phone.state.currentEntryId, "in-view");
+    await assert.rejects(
+      f.phone.command({ type: "output", playbackId: "gone", deviceId: phoneId, level: 40 }),
+      /playback has ended/,
+    );
+    await assert.rejects(
+      f.phone.command({ type: "pause", playbackId: "gone", paused: false }),
+      /playing item changed/,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test("naming a private Playback is refused and changes nothing", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "private", speakerId);
+    await f.speaker.command({ type: "sharing", sharing: { audio: false, video: false } });
+    await until(() => f.phone.state.playbacks?.at(0)?.private === true);
+    const playbackId = f.phone.state.playbacks![0]!.id;
+    for (const action of [
+      { type: "output", playbackId, deviceId: phoneId, level: 40 },
+      { type: "solo", playbackId, deviceId: phoneId },
+      { type: "inSync", playbackId, inSync: true },
+      { type: "pause", playbackId, paused: true },
+      { type: "seek", playbackId, position: 10 },
+      { type: "next", playbackId },
+      { type: "stop", playbackId },
+    ] satisfies Action[])
+      await assert.rejects(f.phone.command(action), /not sharing its outputs/);
+    await assert.rejects(f.phone.command({ type: "leave", playbackId }), /no longer receiving/);
+    assert.equal(f.speaker.state.currentEntryId, "private");
+    assert.deepEqual(
+      f.speaker.state.outputs?.map((output) => output.deviceId),
+      [speakerId],
+    );
+  } finally {
+    await f.close();
+  }
+});
