@@ -446,9 +446,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   const run = useCallback(
     async function send(asked: Action, targetDeviceId?: string, isAgain = false): Promise<boolean> {
       const { quality: usual, own } = qualities.current;
-      const action = forItsScreen(asked, usual, (id) =>
-        qualityOn(readObservation()?.devices, id, deviceId(), own),
-      );
+      const action = forItsScreen(asked, { usual, own }, readObservation(), deviceId());
       const owner = currentCredentials.current;
       const current = () => owner === currentCredentials.current;
       const started = Date.now();

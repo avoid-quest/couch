@@ -121,7 +121,7 @@ export function PlaybackPage() {
         >
           <ChoiceRow
             label="Video quality"
-            description={`For video that plays on ${thisDevice()}`}
+            description={`For video that starts on ${thisDevice()}`}
             value={videoQualityPreference.own}
             options={videoQualityOptions}
             onValueChange={videoQualityPreference.save}
