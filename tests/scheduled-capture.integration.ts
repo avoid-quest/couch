@@ -202,29 +202,32 @@ test(
   "a chunk of Live keeps only its own memory while it waits for everyone to play it",
   { timeout: 20_000 },
   async (t) => {
-    const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      () => {},
-    );
-    t.after(() => source.close());
-    const beside = { opus: [] as number[], pcm: [] as number[] };
-    source.subscribe((event) => {
-      if (event.type === "chunk")
-        beside[event.wire].push(event.data.buffer.byteLength - event.data.length);
-    });
-    const block = 120,
-      startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e5;
-    for (let sequence = 0; sequence < 40; sequence++)
-      source.write({
-        generation: "memory",
-        sequence,
-        samplePosition: sequence * block,
-        capturedAtUs: Math.round(startUs + (sequence * block * 1e6) / 48_000),
-        sampleRate: 48_000,
-        channels: 2,
-        pcm: new Float32Array(block * 2).fill(0.1),
+    // FFmpeg makes the PCM of any other rate than 48 kHz.
+    for (const sampleRate of [48_000, 44_100]) {
+      const source = createScheduledCapture(
+        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+        () => {},
+      );
+      t.after(() => source.close());
+      const beside = { opus: [] as number[], pcm: [] as number[] };
+      source.subscribe((event) => {
+        if (event.type === "chunk")
+          beside[event.wire].push(event.data.buffer.byteLength - event.data.length);
       });
-    await until(() => beside.opus.length > 5 && beside.pcm.length > 5, "no sound came out");
-    assert.deepEqual(new Set([...beside.opus, ...beside.pcm]), new Set([0]));
+      const block = 120,
+        startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e5;
+      for (let sequence = 0; sequence < 40; sequence++)
+        source.write({
+          generation: "memory",
+          sequence,
+          samplePosition: sequence * block,
+          capturedAtUs: Math.round(startUs + (sequence * block * 1e6) / sampleRate),
+          sampleRate,
+          channels: 2,
+          pcm: new Float32Array(block * 2).fill(0.1),
+        });
+      await until(() => beside.opus.length > 5 && beside.pcm.length > 5, "no sound came out");
+      assert.deepEqual(new Set([...beside.opus, ...beside.pcm]), new Set([0]));
+    }
   },
 );

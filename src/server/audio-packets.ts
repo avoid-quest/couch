@@ -35,7 +35,7 @@ export function oggPackets(onPacket: (packet: Buffer) => void) {
         const lace = pending[27 + index]!;
         partial.push(pending.subarray(at, (at += lace)));
         if (lace < 255) {
-          onPacket(Buffer.concat(partial));
+          onPacket(ownMemory(Buffer.concat(partial)));
           partial = [];
         }
       }
