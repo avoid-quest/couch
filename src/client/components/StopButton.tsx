@@ -8,7 +8,9 @@ import {
   DropdownMenuTrigger,
 } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
+import { deviceId } from "@/session/device-id";
 import { isTouch } from "@/session/presentation";
+import { leftStands } from "@/session/undo";
 import { SessionGateContext } from "@/session/gate-context";
 import type { stopsHere } from "@/session/where-it-plays";
 
@@ -54,6 +56,7 @@ export function StopButton({
           for (const action of undo) await gate.command(action);
         },
         left,
+        { stands: leftStands(state?.playback, deviceId()) },
       );
   };
   return (

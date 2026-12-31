@@ -20,6 +20,7 @@ import type { PlaylistLoadMode, SavedPlaylist, SavedPlaylistSummary } from "../.
 import { providerNames } from "../../shared/providers";
 import { Confirm } from "@/components/Confirm";
 import { playOnQuery, type PlayOutput } from "../../shared/play-on";
+import { savedUndoMs } from "../../shared/undo";
 
 const summary = (list: SavedPlaylistSummary) =>
   metaLine(
@@ -169,6 +170,7 @@ export function SavedPlaylists({
           );
         },
         { title: target.name },
+        { until: Date.now() + savedUndoMs },
       );
   };
   const full = playlists.length >= 100;

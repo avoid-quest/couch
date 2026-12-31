@@ -84,6 +84,7 @@ export function playbackActionAllowed(action: Action, controls: PlaybackControls
     case "remove":
     case "clearUpNext":
     case "restoreRemoved":
+    case "unqueue":
     case "move":
     case "play":
       return controls.queue;

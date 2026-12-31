@@ -10,7 +10,14 @@ type Resume = {
 } | null;
 
 export type UndoPlan =
-  | { text: string; about?: About; stoppedId: string; removed?: never }
+  | {
+      text: string;
+      about?: About;
+      stoppedId: string;
+      expectedQueueIds: string[];
+      removed?: never;
+      resume?: never;
+    }
   | {
       text: string;
       about?: About;
@@ -44,6 +51,7 @@ export function undoPlan(
           text: "Stopped",
           about: before.queue.find((entry) => entry.id === before.currentEntryId),
           stoppedId,
+          expectedQueueIds: ids(before),
         }
       : null;
   }
@@ -83,6 +91,56 @@ export function undoPlan(
   }
   return null;
 }
+
+/** Whether it can still be done, whatever this page looks at: Core knows what it is about by itself. */
+export function undoStands(plan: UndoPlan, playbackId: string | null | undefined) {
+  return (state: SessionState) => {
+    const playback = state.playbacks?.find(({ id }) => id === playbackId);
+    if (!playback) return false;
+    const isShown = state.playback === playbackId;
+    // Without a device of its own it plays again only where the page still looks at it. Core lets nobody undo a Stop once
+    // Up next is another.
+    if ("stoppedId" in plan)
+      return (
+        !playback.running &&
+        (isShown
+          ? same(ids(state), plan.expectedQueueIds)
+          : !!playback.outputs.length || !!playback.held)
+      );
+    // Putting back what played plays it again, which this page does step by step.
+    if (!isShown) return !plan.resume;
+    return (
+      plan.expectedQueueIds.every((id, index) => state.queue[index]?.id === id) &&
+      (!plan.resume || state.currentEntryId === plan.expectedCurrent)
+    );
+  };
+}
+
+/** Whether a device that stopped alone can still come back: what it left goes on, and it plays nothing else by now. */
+export const leftStands = (playbackId: string | null | undefined, deviceId: string) => {
+  // Core's answer can come before the state in which it is out.
+  let isOut = false;
+  return (state: SessionState) => {
+    const isIn = !!state.playbacks?.some(({ outputs }) =>
+      outputs.some((output) => output.deviceId === deviceId),
+    );
+    isOut ||= !isIn;
+    if (!isOut) return true;
+    const left = state.playbacks?.find(({ id }) => id === playbackId);
+    return !isIn && !!left && left.status !== "idle";
+  };
+};
+
+/** Whether something that was queued still waits to be taken back. */
+export const queuedStands =
+  (entryIds: string[], playbackId: string | null | undefined) => (state: SessionState) => {
+    if (state.playback !== playbackId)
+      return !!state.playbacks?.some(({ id }) => id === playbackId);
+    const cursor = state.queue.findIndex(
+      ({ id }) => id === (state.currentEntryId ?? state.queueCursorEntryId),
+    );
+    return state.queue.slice(cursor + 1).some(({ id }) => entryIds.includes(id));
+  };
 
 const ids = (state: SessionState) => state.queue.map((entry) => entry.id);
 const same = (a: string[], b: string[]) =>
@@ -136,6 +194,7 @@ export async function applyUndo(
   current: () => SessionState | null,
 ) {
   if ("stoppedId" in plan) return command({ type: "undoStop", stoppedId: plan.stoppedId });
+  if (!plan.resume) return command({ type: "restoreRemoved", token: plan.removed.token });
   let state = current();
   if (
     !state ||

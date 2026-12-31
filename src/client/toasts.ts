@@ -1,4 +1,5 @@
 import type { CoverSizes } from "../shared/media";
+import type { SessionState } from "../shared/protocol";
 import { errorText } from "./error-text";
 
 // What Couch says when something happened that one can't see, can be undone, or failed (docs/design.md, Messages): one
@@ -36,6 +37,8 @@ export type Line = {
   detail?: string;
   about?: About;
   action?: { label: string; run: () => void };
+  /** Whether its Undo can still be done, as Couch is now; without it nothing here can end it early. */
+  stands?: (state: SessionState) => boolean;
 };
 
 const listeners = new Set<() => void>();
@@ -60,6 +63,7 @@ const tell = () => listeners.forEach((listener) => listener());
 // Nothing leaves while somebody points at it, is on its button, has the page in the background, or can't see it for the tap.
 const holds = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+let end: ReturnType<typeof setTimeout> | undefined;
 let left = 0;
 let startedAt = 0;
 const resume = () => {
@@ -79,16 +83,20 @@ export function hold(reason: "pointer" | "focus" | "background" | "tap", on: boo
   else if (passing && timer === undefined) resume();
 }
 
-function show(line: Omit<Line, "id">, lasts = brief) {
+/** `until` is when it is over at the latest (`Date.now()`), also under a pointer: by then its button does nothing. */
+function show(line: Omit<Line, "id">, lasts = brief, until?: number) {
   pause();
+  clearTimeout(end);
   passing = { ...line, id: ++ids };
   left = lasts;
+  if (until !== undefined) end = setTimeout(close, until - Date.now());
   if (!holds.size) resume();
   tell();
 }
 /** Takes the line away. */
 export function close() {
   pause();
+  clearTimeout(end);
   if (passing) passing = undefined;
   else waiting = undefined;
   tell();
@@ -101,12 +109,14 @@ export function dismiss(kind: Kind) {
   if (waiting?.kind === kind) waiting = undefined;
   if (passing?.kind === kind) {
     pause();
+    clearTimeout(end);
     passing = undefined;
   }
   tell();
 }
 export function dismissAll() {
   pause();
+  clearTimeout(end);
   passing = waiting = undefined;
   dismiss("tap-to-hear");
   tell();
@@ -117,12 +127,14 @@ export const isInNotice = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest("[data-notice]");
 
 let playingOnDevice: string | undefined;
-/** Feedback and actions for the previous item or controlled device no longer apply. */
+/** The page controls another device or item: "Playing on" is about the one before, unless it named this one. */
 export function dismissPlaybackFeedback(controlling?: string) {
-  dismiss("queued");
-  dismiss("undo");
   // A command can finish before its snapshot. Its destination confirmation is still current there.
   if (playingOnDevice !== controlling) dismiss("playing-on");
+}
+/** An Undo goes once it can't be done any more, and not because the page looks elsewhere. */
+export function endUndo(state: SessionState) {
+  if (passing?.stands && !passing.stands(state)) dismiss(passing.kind);
 }
 
 // Couch's sentences end like one. A library's cause ("audio context closed") doesn't, and helps nobody here.
@@ -148,8 +160,13 @@ export const failed = (
     decision,
   );
 
-export const dismissUndo = () => dismiss("undo");
-export const undoable = (text: string, undo: () => void, about?: About, lasts?: number) =>
+export type UndoLimits = Pick<Line, "stands"> & { until?: number };
+export const undoable = (
+  text: string,
+  undo: () => void,
+  about?: About,
+  { stands, until }: UndoLimits = {},
+) =>
   show(
     {
       kind: "undo",
@@ -157,17 +174,20 @@ export const undoable = (text: string, undo: () => void, about?: About, lasts?: 
       detail: about?.title,
       about,
       action: { label: "Undo", run: undo },
+      stands,
     },
-    lasts,
+    brief,
+    until,
   );
 
-export const queued = (about: About | undefined, upNext: () => void) =>
+export const queued = (about?: About, undo?: () => void, stands?: Line["stands"]) =>
   show({
     kind: "queued",
     text: "Added to Up next",
     detail: about?.title,
     about,
-    action: { label: "Up next", run: upNext },
+    action: undo && { label: "Undo", run: undo },
+    stands,
   });
 export const playingOn = (name: string, deviceId: string) => {
   playingOnDevice = deviceId;

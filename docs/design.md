@@ -124,7 +124,9 @@ In `src/client/components`:
 Messages: **one line** (`src/client/toasts.ts`, drawn by `NoticeLine`) for what one can't
 see, for Undo and for what failed: the picture of what it is about, what happened, its title
 second and cut, one button and Close. A new one replaces the last. It stays 6 seconds, 20 for
-what failed, and what waits (Tap to hear, a list that loads) stays and comes back. It never takes the focus; a remote's
+what failed, and what waits (Tap to hear, a list that loads) stays and comes back. An Undo goes
+once it can't be done any more (`stands`, `until`), not because the page looks at another device.
+It never takes the focus; a remote's
 Up past the top reaches its button. It is a row of the bar, above what plays. Where nothing
 plays it stands alone in the bar's place, or at the top of the player and the first screens,
 and above an open Dialog or Sheet; the mixer's Sheet, which covers a phone's bar, has its row. The lost connection is the same line, before

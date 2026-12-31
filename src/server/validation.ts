@@ -217,6 +217,13 @@ function validAction(value: unknown): value is Action {
       return id(value.entryId);
     case "restoreRemoved":
       return id(value.token);
+    case "unqueue":
+      return (
+        Array.isArray(value.entryIds) &&
+        value.entryIds.length > 0 &&
+        value.entryIds.length <= 500 &&
+        value.entryIds.every(id)
+      );
     case "clearUpNext":
       return true;
     case "play":

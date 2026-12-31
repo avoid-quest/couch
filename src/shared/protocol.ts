@@ -369,6 +369,8 @@ export type Action =
   // Takes every waiting entry out of Up next at once; restoreRemoved puts them back.
   | { type: "clearUpNext" }
   | { type: "restoreRemoved"; token: string }
+  // Takes back what Queue added, as far as it still waits: one entry, or all of a list.
+  | { type: "unqueue"; entryIds: string[] }
   | { type: "move"; entryId: string; beforeEntryId: string | null }
   | { type: "play"; entryId: string; fromStart?: boolean }
   | { type: "videoQuality"; playbackId: string; quality: VideoQuality }

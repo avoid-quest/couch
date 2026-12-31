@@ -247,7 +247,8 @@ test("what was made ready is forgotten with a press or another order", async (t)
   await run({ type: "remove", entryId: "three" });
   await run({ type: "pause", playbackId, paused: false });
   await plays(60, "ended");
-  assert.equal(window.state.player.status, "idle");
+  // It waits for the Undo of what was removed, and plays nothing.
+  assert.equal(window.state.player.status, "ended");
   assert.equal(loads().length, 1);
 });
 

@@ -47,11 +47,7 @@ createRoot(document.getElementById("root")!, reactErrorOptions).render(
   <StrictMode>
     {hasId ? (
       <NativeModeGate>
-        <SessionGate
-          upNext={(targetDeviceId) =>
-            void router.navigate({ to: "/now", search: { queue: true, targetDeviceId } })
-          }
-        >
+        <SessionGate>
           <SessionRouter />
         </SessionGate>
       </NativeModeGate>
