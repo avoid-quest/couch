@@ -20,15 +20,19 @@ export function useFilledRows(
   const { credentials, recentRadio } = useShell();
   const { state, connected } = useSessionGate();
   const has = (...ids: HomeRow["id"][]) => connected && shown.some((row) => ids.includes(row.id));
+  // These results are read lazily by row id, so name their tracked props explicitly; an unread query proxy otherwise
+  // re-renders Home whenever staleTime expires or background refetches start.
   const later = useQuery({
     ...forLaterQuery(credentials),
     enabled: has("later"),
     select: ({ items }) => items.length > 0,
+    notifyOnChangeProps: ["data"],
   });
   const recent = useQuery({
     ...historyQuery(credentials),
     enabled: has("recent"),
     select: ({ items }) => items.length > 0,
+    notifyOnChangeProps: ["data"],
   });
   const favorites = useQuery({
     ...providerFavoritesQuery(credentials),
@@ -37,27 +41,32 @@ export function useFilledRows(
       sourceHomes.filter((provider) =>
         favorites.some((item) => item.provider === provider && !pageSection(item)),
       ),
+    notifyOnChangeProps: ["data"],
   });
   const newest = useQuery({
     ...newestQuery(credentials),
     enabled: has("new"),
     select: ({ items, isReading }) => items.length > 0 || (isReading ? undefined : false),
+    notifyOnChangeProps: ["data"],
   });
   const channels = useQuery({
     ...iptvSourcesQuery(credentials),
     enabled: has("live-tv"),
     select: ({ sources }) => sources.some((source) => source.channelCount),
+    notifyOnChangeProps: ["data"],
   });
   const stations = { enabled: has("radio") };
   const saved = useQuery({
     ...radioFavoritesListQuery(credentials),
     ...stations,
     select: ({ favorites }) => favorites.length > 0,
+    notifyOnChangeProps: ["data", "isPending"],
   });
   const builtIn = useQuery({
     ...radioSearchQuery(credentials, "avoid radio", ""),
     ...stations,
     select: ({ stations }) => stations.length > 0,
+    notifyOnChangeProps: ["data"],
   });
   return (id: HomeRow["id"]): boolean | undefined => {
     if (id === "continue") return continued.isPending ? undefined : continued.items.length > 0;

@@ -8,6 +8,7 @@ import {
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type InfiniteQueryObserverResult,
   type QueryClient,
 } from "@tanstack/react-query";
 import { collectionLocation } from "@/detail-navigation";
@@ -127,7 +128,6 @@ export type SearchCollection = {
 export type SearchResultSummary = {
   count: number;
   loading: boolean;
-  refreshing?: boolean;
   error: boolean;
   errorMessage?: string;
   retry?: () => void;
@@ -556,6 +556,19 @@ function buildProviderHits({
   });
 }
 
+// Once settled results are on screen, background polls (Twitch's 20 s refresh) only re-render when data, errors or pagination change.
+const settledBrowseProps: Array<keyof InfiniteQueryObserverResult> = [
+  "data",
+  "error",
+  "isPlaceholderData",
+  "hasNextPage",
+  "isFetchingNextPage",
+];
+const loadingBrowseProps: Array<keyof InfiniteQueryObserverResult> = [
+  ...settledBrowseProps,
+  "isFetching",
+];
+
 /**
  * One provider's search query for `useSearch`, sharing the house catalogs and action state so searching 12 providers
  * mounts only their 12 browse queries instead of duplicating favorites, saved, hidden and home observers per source.
@@ -594,6 +607,8 @@ export function useOnlineSearchSource({
   const client = useQueryClient();
   const credentials = useMemo(() => ({ origin, token }), [origin, token]);
   const request = useMemo(() => ({ query }), [query]);
+  const visibleKey = `${origin}\0${token}\0${query}`;
+  const settled = useRef({ key: "", ready: false });
   const refetchInterval = enabled && connected && active && provider === "twitch" ? 20_000 : false;
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(credentials, provider, request),
@@ -602,16 +617,25 @@ export function useOnlineSearchSource({
     refetchInterval,
     refetchIntervalInBackground: false,
     refetchOnMount: true,
+    notifyOnChangeProps:
+      provider === "twitch"
+        ? () =>
+            settled.current.key === visibleKey && settled.current.ready
+              ? settledBrowseProps
+              : loadingBrowseProps
+        : undefined,
   });
   const page = useMemo(
     () => (enabled ? mergeBrowsePages(browse.data) : null),
     [enabled, browse.data],
   );
   const isCarried = browse.isPlaceholderData;
-  const fetching = enabled && browse.isFetching;
-  const loading = fetching && (!page || isCarried);
+  useLayoutEffect(() => {
+    settled.current = { key: visibleKey, ready: enabled && !!page && !isCarried };
+  }, [visibleKey, enabled, page, isCarried]);
+  // Only read isFetching while waiting for results so settled background polls (Twitch) don't re-render when data is unchanged.
+  const loading = enabled && (!page || isCarried) && browse.isFetching;
   const error = enabled && browse.error ? errorText(browse.error) : "";
-  const visibleKey = `${origin}\0${token}\0${query}`;
   const [visibleState, setVisibleState] = useState({ key: visibleKey, count: 60 });
   if (visibleState.key !== visibleKey) setVisibleState({ key: visibleKey, count: 60 });
   const visible = Math.max(visibleState.count, page?.items.length ?? 0);
@@ -682,7 +706,7 @@ export function useOnlineSearchSource({
     ],
   );
   async function more() {
-    if (!page || fetching || !connected) return;
+    if (!page || browse.isFetchingNextPage || loading || !connected) return;
     if (visible < shown.length) {
       setVisibleState((current) => ({ ...current, count: visible + 6 }));
       return;
@@ -698,8 +722,7 @@ export function useOnlineSearchSource({
     controls.current = { more, browse };
   });
   const hasMore = visible < shown.length || browse.hasNextPage;
-  const refreshing = fetching && !!page && !isCarried;
-  const moreDisabled = !connected || fetching;
+  const moreDisabled = !connected || loading || browse.isFetchingNextPage;
   return useMemo<SearchResultSummary | undefined>(() => {
     if (!enabled || (!connected && !page)) return undefined;
     if (loading && !hits.length && !error && !page?.warning && !hasMore && !page) return undefined;
@@ -707,7 +730,6 @@ export function useOnlineSearchSource({
       page: page ?? undefined,
       count: shown.length,
       loading,
-      refreshing,
       error: !!error,
       errorMessage: error,
       retry: () => {
@@ -719,18 +741,7 @@ export function useOnlineSearchSource({
       moreDisabled,
       hits,
     };
-  }, [
-    enabled,
-    connected,
-    page,
-    shown.length,
-    loading,
-    refreshing,
-    error,
-    hasMore,
-    moreDisabled,
-    hits,
-  ]);
+  }, [enabled, connected, page, shown.length, loading, error, hasMore, moreDisabled, hits]);
 }
 
 export function SearchOnlineResults(props: Props) {
@@ -1134,7 +1145,6 @@ function OnlineResults(
       page: page ?? undefined,
       count: shown.length,
       loading,
-      refreshing: fetching && !!page,
       error: !!error,
       errorMessage: error,
       retry: () => {

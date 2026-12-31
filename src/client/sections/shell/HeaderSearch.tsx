@@ -44,11 +44,10 @@ import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recent
 const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 
 const none = "none";
-const providerSearchKey: readonly string[] = ["search", "providers"];
 const notFetching = () => false;
 const noopUnsubscribe = () => {};
 
-/** Only transitions on idle↔busy (and stays unsubscribed off `/search`), avoiding a re-render per source fetch count. */
+/** Only transitions on idle↔busy for unsettled provider searches (ignoring settled background refreshes like Twitch). */
 function useHasFetchingProviders(enabled: boolean) {
   const client = useQueryClient();
   const subscribe = useCallback(
@@ -66,10 +65,20 @@ function useHasFetchingProviders(enabled: boolean) {
         : noopUnsubscribe,
     [client, enabled],
   );
-  const getSnapshot = useCallback(
-    () => enabled && client.isFetching({ queryKey: providerSearchKey }) > 0,
-    [client, enabled],
-  );
+  const getSnapshot = useCallback(() => {
+    if (!enabled) return false;
+    for (const query of client.getQueryCache().getAll()) {
+      if (
+        query.queryKey[0] === "search" &&
+        query.queryKey[1] === "providers" &&
+        query.state.fetchStatus === "fetching" &&
+        query.state.status !== "success"
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [client, enabled]);
   return useSyncExternalStore(subscribe, getSnapshot, notFetching);
 }
 

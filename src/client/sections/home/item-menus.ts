@@ -141,8 +141,17 @@ export function useFoundActions() {
   const client = useQueryClient();
   const { play: playOn } = usePlayOn();
   const { isHidden, hide } = useHidden(credentials, connected);
-  const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
-  const favorites = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
+  // Read only when a tile menu is built; empty rows would otherwise leave the proxies untracked and re-render on staleTime.
+  const later = useQuery({
+    ...forLaterQuery(credentials),
+    enabled: connected,
+    notifyOnChangeProps: ["data"],
+  });
+  const favorites = useQuery({
+    ...providerFavoritesQuery(credentials),
+    enabled: connected,
+    notifyOnChangeProps: ["data"],
+  });
   const removals = useRemovals(credentials);
   // An album is kept as a channel is, whole.
   const save = async (item: ProviderItem) => {

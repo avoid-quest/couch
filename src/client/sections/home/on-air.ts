@@ -92,7 +92,12 @@ export function useStationSave() {
   const { connected } = useSessionGate();
   const client = useQueryClient();
   const removals = useRemovals(credentials);
-  const favorites = useQuery({ ...radioFavoritesListQuery(credentials), enabled: connected });
+  // Read lazily per station tile, so track `data` explicitly when a shelf has no stations yet.
+  const favorites = useQuery({
+    ...radioFavoritesListQuery(credentials),
+    enabled: connected,
+    notifyOnChangeProps: ["data"],
+  });
   const toggle = useMutation({
     mutationFn: async ({ station, saved }: { station: RadioStation; saved: boolean }) => {
       if (saved) return removals.fromFavorites({ kind: "radio", item: station });

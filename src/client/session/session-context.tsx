@@ -67,6 +67,23 @@ const installationKey = "couch.remote-installation-id";
 const nativeHost = isNativeHost();
 const tvPresentation = isTvPresentation();
 let cacheSequence = 0;
+const domains: readonly Domain[] = [
+  "progress",
+  "radio",
+  "iptv",
+  "providers",
+  "playlists",
+  "for-later",
+  "hidden",
+  "home",
+  "identified",
+  "devices",
+  "settings",
+  "sound",
+  "bluetooth",
+  "display",
+];
+
 // These change how the current item plays, never what an Undo brings back, so a coming Undo is still offered.
 const keepsUndo = new Set<Action["type"]>([
   "volume",
@@ -215,6 +232,24 @@ export function SessionGate({ children }: PropsWithChildren) {
     applyTvNavigation(key, false);
   });
 
+  // Session snapshots invalidate Query directly without re-rendering SessionGate when only
+  // domain versions changed (for example periodic playback progress saves).
+  const revisions = useRef<{ client: QueryClient; versions: SessionState["versions"] } | null>(
+    null,
+  );
+  const latestVersions = useRef<SessionState["versions"]>(undefined);
+  const activeQueryClient = useRef<QueryClient | null>(null);
+  const handleVersions = useCallback((versions: SessionState["versions"]) => {
+    latestVersions.current = versions;
+    const client = activeQueryClient.current;
+    const previous = revisions.current;
+    if (!client || !previous || previous.client !== client) return;
+    for (const domain of domains) {
+      if (versions?.[domain] !== previous.versions?.[domain]) outdate(client, domain);
+    }
+    revisions.current = { client, versions };
+  }, []);
+
   const {
     clock,
     readObservation,
@@ -233,7 +268,7 @@ export function SessionGate({ children }: PropsWithChildren) {
     liveAudioInputs,
     liveSharing,
     localLiveSourceId,
-  } = useSession(credentials, handleNavigation);
+  } = useSession(credentials, handleNavigation, handleVersions);
   useEffect(() => setLinkedPairingCode((code) => linkedCodeAfter(code, status)), [status]);
   const screenWakeLock = useScreenWakeLock(
     !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId()),
@@ -299,16 +334,12 @@ export function SessionGate({ children }: PropsWithChildren) {
     };
   const cache = cacheRef.current;
   const queryClient = cache.client;
+  activeQueryClient.current = queryClient;
   useLayoutEffect(() => () => queryClient.clear(), [queryClient]);
   const remoteControlEnabled = details?.remoteControlEnabled === true;
 
-  // Session snapshots invalidate Query directly: each changed domain revision
-  // outdates its query-key root. The first snapshot after a reconnect
-  // outdates everything, including revisions reset by a server restart.
-  const revisions = useRef<{ client: QueryClient; versions: SessionState["versions"] } | null>(
-    null,
-  );
-  const versions = state?.versions;
+  // The first snapshot after a reconnect or cache replacement outdates everything,
+  // including revisions reset by a server restart; subsequent version bumps run in handleVersions.
   useEffect(() => {
     if (!connected || !state) {
       revisions.current = null;
@@ -317,13 +348,11 @@ export function SessionGate({ children }: PropsWithChildren) {
       return;
     }
     const previous = revisions.current;
-    if (!previous || previous.client !== queryClient) outdate(queryClient);
-    else
-      for (const domain of Object.keys({ ...previous.versions, ...versions }) as Domain[]) {
-        if (versions?.[domain] !== previous.versions?.[domain]) outdate(queryClient, domain);
-      }
-    revisions.current = { client: queryClient, versions };
-  }, [versions, connected, !!state, queryClient, pairingRequired]);
+    if (!previous || previous.client !== queryClient) {
+      outdate(queryClient);
+      revisions.current = { client: queryClient, versions: latestVersions.current };
+    }
+  }, [connected, !!state, queryClient, pairingRequired]);
 
   useInterfaceSize(state?.appearance);
 
