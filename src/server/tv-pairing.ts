@@ -22,7 +22,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
     throw new ControllerError("This code expired. Use the one the TV shows now.", 404);
   };
   return {
-    /** Unauthenticated, so rate-limited like /api/pair. */
+    /** Unauthenticated, so at most 20 a minute. */
     request(id: unknown, name: unknown) {
       if (Date.now() - window >= 60_000) {
         window = Date.now();

@@ -4778,7 +4778,7 @@ export async function createHub(options: HubOptions) {
     viewing: { store, session: viewing, refreshHistory: metadata.refreshHistory },
   });
   let pairWindow = Date.now();
-  let pairAttempts = 0;
+  let wrongCodes = 0;
   const tvPairing = createTvPairing(store, () => invalidate("devices"));
 
   const allowed = (request: Request, requireOrigin: boolean): boolean => {
@@ -5126,10 +5126,7 @@ export async function createHub(options: HubOptions) {
   // Unauthenticated pairing: the LAN's own origins only, while sharing is on, with a JSON body.
   type Respond = (body: unknown, status?: number) => Response;
   const publicPairing =
-    (
-      handle: (body: Record<string, unknown>, respond: Respond) => Promise<Response>,
-      throttled = () => false,
-    ) =>
+    (handle: (body: Record<string, unknown>, respond: Respond) => Promise<Response>) =>
     async (request: Request) => {
       if (!allowed(request, true))
         return json(
@@ -5139,7 +5136,6 @@ export async function createHub(options: HubOptions) {
       const respond: Respond = (body, status = 200) => cors(request, json(body, status));
       if (!store.remoteControlEnabled())
         return respond({ error: REMOTES_OFF(store.installationName()) }, 503);
-      if (throttled()) return respond({ error: "Too many tries. Try again in a minute." }, 429);
       if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
         return respond({ error: "Send a JSON pairing request." }, 415);
       let body: unknown;
@@ -5183,31 +5179,32 @@ export async function createHub(options: HubOptions) {
             }),
           )
         : json({ error: "This address doesn't work. Open Couch at the address it shows." }, 403),
-    "POST /api/pair": publicPairing(
-      async (body, respond) => {
-        if (!("code" in body) || body.code !== pairingCode)
-          return respond({ error: "That code is wrong. Enter the one Couch shows now." }, 401);
-        const previous = typeof body.id === "string" ? store.device(body.id) : null;
-        const token = store.pair(
-          "id" in body ? body.id : undefined,
-          "name" in body ? body.name : undefined,
-        );
-        if (previous) retireDevice(previous.id, previous.name);
-        invalidate("devices");
-        return respond({
-          token,
-          device: store.deviceForToken(token),
-          installationId: store.installationId(),
-        });
-      },
-      () => {
-        if (Date.now() - pairWindow >= 60_000) {
-          pairWindow = Date.now();
-          pairAttempts = 0;
-        }
-        return ++pairAttempts > 20;
-      },
-    ),
+    "POST /api/pair": publicPairing(async (body, respond) => {
+      // Only wrong codes count, so a crowd with the right one pairs at once. No await may come between this look and
+      // the code's, or tries sent together would pass it.
+      if (Date.now() - pairWindow >= 60_000) {
+        pairWindow = Date.now();
+        wrongCodes = 0;
+      }
+      if (wrongCodes >= 20)
+        return respond({ error: "Too many tries. Try again in a minute." }, 429);
+      if (!("code" in body) || body.code !== pairingCode) {
+        wrongCodes++;
+        return respond({ error: "That code is wrong. Enter the one Couch shows now." }, 401);
+      }
+      const previous = typeof body.id === "string" ? store.device(body.id) : null;
+      const token = store.pair(
+        "id" in body ? body.id : undefined,
+        "name" in body ? body.name : undefined,
+      );
+      if (previous) retireDevice(previous.id, previous.name);
+      invalidate("devices");
+      return respond({
+        token,
+        device: store.deviceForToken(token),
+        installationId: store.installationId(),
+      });
+    }),
     // A TV asks for a code to show, then polls with its secret until an admin approves it (tv-pairing.ts).
     "POST /api/pair/tv": publicPairing(async (body, respond) =>
       respond(tvPairing.request(body.id, body.name)),
