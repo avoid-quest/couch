@@ -27,6 +27,7 @@ import {
   type RefObject,
 } from "react";
 import { isTvPresentation } from "@/session/presentation";
+import { isByKeys } from "@/navigation";
 import {
   Button,
   Collapsible,
@@ -265,6 +266,7 @@ export function SearchPanel(props: Props) {
   const expandedSources = expanded.key === resultsKey ? expanded.sources : [];
   const expand = (source: string) =>
     setExpanded({ key: resultsKey, sources: [...expandedSources, source] });
+  const capped = (source: string) => (expandedSources.includes(source) ? undefined : 12);
   const shelves = order
     .filter(inScope)
     .map((source) => ({
@@ -272,6 +274,38 @@ export function SearchPanel(props: Props) {
       hits: relevant.filter((hit) => hit !== top && hit.source === source),
     }))
     .filter((shelf) => shelf.hits.length);
+  // More from a source, in All: its shelf opens whole, and the first tile that wasn't there comes into view, focused for
+  // the keys. The shelf can be far above the button, and its new tiles off its right edge.
+  const awaited = useRef<{ key: string; source: string; seen: string[]; button: Element } | null>(
+    null,
+  );
+  const showMore = (source: string, button: Element) => {
+    if (filter !== "All") return;
+    const hits = shelves.find((shelf) => shelf.source === source)?.hits ?? [];
+    const seen = hits.slice(0, capped(source)).map((hit) => hit.id);
+    awaited.current = { key: resultsKey, source, seen, button };
+    expand(source);
+  };
+  useLayoutEffect(() => {
+    const more = awaited.current;
+    if (more?.key !== resultsKey) return;
+    const next = shelves
+      .find((shelf) => shelf.source === more.source)
+      ?.hits.find((hit) => !more.seen.includes(hit.id));
+    if (!next) return;
+    awaited.current = null;
+    // Whoever moved on meanwhile stays where they are.
+    if (![document.body, more.button].includes(document.activeElement!)) return;
+    const tile = panel.current?.querySelector<HTMLElement>(
+      `[data-hit-id="${CSS.escape(next.id)}"][data-media-tile]`,
+    );
+    tile?.scrollIntoView({
+      block: "center",
+      inline: "start",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+    if (isByKeys()) tile?.focus({ preventScroll: true });
+  });
   useLayoutEffect(() => {
     if (!props.active || !focusedHit.current || document.activeElement !== document.body) return;
     const row =
@@ -401,19 +435,17 @@ export function SearchPanel(props: Props) {
                 title={shelf.source}
                 href={searchLocation({ ...searchState, source: shelf.source })}
               >
-                {shelf.hits
-                  .slice(0, expandedSources.includes(shelf.source) ? undefined : 12)
-                  .map((hit, position) => (
-                    <li key={hit.id} className="shrink-0">
-                      <HitTile
-                        hit={hit}
-                        shape={shape}
-                        showSource={false}
-                        showCollection={showCollection}
-                        pageFirst={!top && index === 0 && position === 0}
-                      />
-                    </li>
-                  ))}
+                {shelf.hits.slice(0, capped(shelf.source)).map((hit, position) => (
+                  <li key={hit.id} className="shrink-0">
+                    <HitTile
+                      hit={hit}
+                      shape={shape}
+                      showSource={false}
+                      showCollection={showCollection}
+                      pageFirst={!top && index === 0 && position === 0}
+                    />
+                  </li>
+                ))}
                 {!expandedSources.includes(shelf.source) && shelf.hits.length > 12 && (
                   <li className="shrink-0 self-center">
                     <Button variant="ghost" onClick={() => expand(shelf.source)}>
@@ -424,7 +456,7 @@ export function SearchPanel(props: Props) {
               </Shelf>
             );
           })}
-          <MoreResults summaries={shown} onMore={expand} />
+          <MoreResults summaries={shown} onMore={showMore} />
           {/* A scope from the field that holds nothing says so, with the way back to everything the query found. */}
           {props.connected && !asking.length && !scoped.length && found.length > 0 && (
             <Empty role="status">
@@ -658,13 +690,13 @@ function SearchSkeleton() {
   );
 }
 
-/** What each source has beyond what it sent; its shelf opens whole (`onMore`), so what comes shows. */
+/** What each source has beyond what it sent; `onMore` shows where it lands. */
 function MoreResults({
   summaries,
   onMore,
 }: {
   summaries: Entry[];
-  onMore: (source: string) => void;
+  onMore: (source: string, button: Element) => void;
 }) {
   const more = summaries.filter(([, summary]) => summary.more);
   return more.length ? (
@@ -675,8 +707,8 @@ function MoreResults({
           variant="outline"
           className="h-auto min-h-8 max-w-full whitespace-normal"
           disabled={summary.moreDisabled}
-          onClick={() => {
-            onMore(source);
+          onClick={(event) => {
+            onMore(source, event.currentTarget);
             summary.more!();
           }}
         >
