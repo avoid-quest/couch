@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { deviceId } from "@/session/device-id";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+import { joinHere } from "@/sections/share/share";
 import { onBlocked } from "@/session/tap-to-hear";
 import type { Action, ReceiverState } from "../../../shared/protocol";
 import { heldOutOf } from "../../../shared/live-input";
@@ -58,11 +59,9 @@ export function useListening({
     if (isBusy.current || !source || (isListening && !playbackId)) return false;
     isBusy.current = true;
     setIsPending(true);
-    const isDone = await run(
-      isListening && playbackId
-        ? { type: "leave", playbackId }
-        : { type: "playLive", sourceId: source.id, deviceId: deviceId() },
-    );
+    const isDone = await (isListening && playbackId
+      ? run({ type: "leave", playbackId })
+      : joinHere(run, state, source));
     isBusy.current = false;
     setIsPending(false);
     return isDone;

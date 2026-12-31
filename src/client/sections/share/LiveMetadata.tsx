@@ -94,6 +94,8 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
             aria-label="Change the title"
             title="Change the title"
             aria-expanded={isRenaming}
+            // Closed now it would take back a title that is already on its way.
+            disabled={pending}
             onClick={() => {
               // A title somebody gave up on must not go out with the next Update.
               if (isRenaming) setDraft((now) => withoutRenaming(now, source.metadata));

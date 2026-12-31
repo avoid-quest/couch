@@ -25,6 +25,8 @@ const deviceIds = await import("../src/client/session/device-id");
 mock.module("../src/client/session/device-id", () => ({ ...deviceIds, deviceId: () => "here" }));
 let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
+const send = async (action: Action) => void sent.push(action);
+let command = send;
 mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
@@ -35,10 +37,11 @@ mock.module("../src/client/session/session-context", () => ({
     liveAudioInputs: async () => [],
     liveSharing: { current: () => null },
     run: async (action: Action) => !!sent.push(action),
-    command: async (action: Action) => void sent.push(action),
+    command: (action: Action) => command(action),
   }),
 }));
 const { ShareForm } = await import("../src/client/sections/share/ShareForm");
+const { LiveDetails } = await import("../src/client/sections/share/LiveMetadata");
 const { shareKinds } = await import("../src/client/sections/share/share");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -80,7 +83,7 @@ const film: PlaybackSummary = {
   outputs: [{ deviceId: "tv", picture: true, sound: true }],
 };
 beforeEach(() => {
-  [hooks, sent] = [[], []];
+  [hooks, sent, command] = [[], [], send];
   state = { devices: [device("here"), tv, device("phone")], playbacks: [] };
 });
 
@@ -108,4 +111,32 @@ test("a muted device is heard once the share plays there", async () => {
     { type: "mute", deviceId: "tv", muted: false },
     { type: "playLive", sourceId: "share", deviceId: "phone" },
   ]);
+});
+
+test("the pencil rests while a new title is on its way, so closing it can't take that back", async () => {
+  const source = { id: "gig", deviceId: "here", name: "", kind: "microphone" } as const;
+  const details = () => {
+    at = 0;
+    const all = elements(
+      LiveDetails({ source: { ...source, audio: true, video: false }, title: "Old" }),
+    );
+    return {
+      pencil: all.find((props) => props["aria-label"] === "Change the title")!,
+      fields: all.filter((props) => typeof props.of === "string"),
+      submit: all.find((props) => props.onSubmit)!.onSubmit as (event: object) => void,
+    };
+  };
+  (details().pencil.onClick as () => void)();
+  (details().fields[0]!.onChange as (value: object) => void)({ title: "New" });
+  let answer = () => {};
+  command = (action) => {
+    sent.push(action);
+    return new Promise((resolve) => (answer = resolve));
+  };
+  details().submit({ preventDefault() {} });
+  expect(details().pencil.disabled).toBe(true);
+  answer();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(details().pencil.disabled).toBe(false);
+  expect(details().fields[0]!.value).toEqual({ title: "New" });
 });

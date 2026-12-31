@@ -12,6 +12,7 @@ import { placeText } from "@/components/place";
 import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
+import { joinHere } from "@/sections/share/share";
 import { deviceId } from "@/session/device-id";
 import { playingElsewhere } from "@/session/playing-now";
 import { thisDevice } from "@/session/presentation";
@@ -170,7 +171,7 @@ function PlaybackRow({
 }
 
 function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) {
-  const { connected, run } = useSessionGate();
+  const { state, connected, run } = useSessionGate();
   const isLive = source.intent === "live";
   // The one who shares never receives it, so there the press asks where it plays.
   const verb = isLive ? "Join" : source.deviceId === deviceId() ? "Play on…" : "Play here";
@@ -188,7 +189,11 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
           variant={isLive ? "default" : "secondary"}
           aria-label={`${verb}: ${metaLine(title, by)}`}
           disabled={!connected}
-          onClick={() => void run({ type: "playLive", sourceId: source.id, deviceId: deviceId() })}
+          onClick={() =>
+            void (isLive
+              ? joinHere(run, state, source)
+              : run({ type: "playLive", sourceId: source.id, deviceId: deviceId() }))
+          }
         >
           {verb}
         </Button>
