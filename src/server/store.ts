@@ -837,6 +837,26 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }
       return items;
     },
+    /** What Continue holds: a position, and not watched, by its latest play. */
+    unfinishedHistory(limit: number): HistoryItem[] {
+      return db
+        .query<ProgressRow, [number]>(
+          `SELECT ${progressColumns} FROM viewing_progress AS play
+          WHERE position > 0 AND watched = 0 AND lastPlayedAt IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM viewing_progress AS newer WHERE newer.mediaId = play.mediaId AND
+              (newer.lastPlayedAt > play.lastPlayedAt OR (newer.lastPlayedAt = play.lastPlayedAt AND newer.rowid > play.rowid))
+          ) ORDER BY lastPlayedAt DESC, mediaId LIMIT ?`,
+        )
+        .all(limit)
+        .map(progressView);
+    },
+    playedSince(time: number) {
+      return db
+        .query<{ mediaId: string; lastPlayedAt: number }, [number]>(
+          "SELECT mediaId, MAX(lastPlayedAt) AS lastPlayedAt FROM viewing_progress WHERE lastPlayedAt > ? GROUP BY mediaId",
+        )
+        .all(time);
+    },
     historySource(mediaId: string): QueueEntry | null {
       const row = db
         .query<{ entry: string }, [string]>("SELECT entry FROM history_sources WHERE mediaId = ?")

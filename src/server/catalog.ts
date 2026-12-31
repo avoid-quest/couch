@@ -1,8 +1,19 @@
+import { setImmediate } from "node:timers/promises";
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { providerForUrl, providerMediaPage, providerNames } from "../shared/providers";
+import {
+  mediaIdentity,
+  providerForUrl,
+  providerMediaPage,
+  providerNames,
+} from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
-import type { HistoryItem, HistorySelection, WatchingProfile } from "../shared/viewing";
+import {
+  continueShown,
+  type HistoryItem,
+  type HistorySelection,
+  type WatchingProfile,
+} from "../shared/viewing";
 import type { VideoQuality } from "../shared/providers";
 import { validProviderCollection } from "./validation";
 import { RadioError, type createRadio } from "./radio";
@@ -55,6 +66,12 @@ export type Viewing = {
 };
 
 const progressIdentity = /^media:[a-f0-9]{64}$/;
+
+/** Its page on a provider, which a client may see: never a radio station's, a stream's or a direct link. */
+const publicPage = (entry: QueueEntry) =>
+  entry.source.startsWith("web:") && !entry.endless && entry.kind !== "radio"
+    ? providerMediaPage(entry.source.slice(4))
+    : undefined;
 
 class RequestError extends StatusError {}
 
@@ -118,6 +135,36 @@ export function createCatalog({ radio, viewing }: Services) {
     progressUndo.set(undoToken, { rows, expected, expiresAt, timer });
     return { undoToken, expiresAt };
   };
+  // A media ID is its source's hash, so its identity never changes. Kept, as Continue compares every play since its
+  // oldest item on the thread that also sends Live's sound.
+  const identities = new Map<string, string | undefined>();
+  const identityOf = (mediaId: string) => {
+    if (identities.has(mediaId)) return identities.get(mediaId);
+    const source = viewing!.store.historySource(mediaId);
+    const page = source && publicPage(source);
+    const identity = page ? mediaIdentity(page) : undefined;
+    if (source) identities.set(mediaId, identity);
+    return identity;
+  };
+  // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
+  // only its latest play says whether it's unfinished.
+  const unfinished = async (limit: number) => {
+    const items = viewing!.store.unfinishedHistory(limit);
+    const oldest = items.at(-1);
+    if (!oldest) return [];
+    const plays = viewing!.store.playedSince(oldest.lastPlayedAt!);
+    const latest = new Map<string, number>();
+    for (const [index, play] of plays.entries()) {
+      // Core's first call works out every identity: about a millisecond's worth at a time, so Live's sound passes.
+      if (index % 100 === 0 && !identities.has(play.mediaId)) await setImmediate();
+      const identity = identityOf(play.mediaId);
+      if (identity) latest.set(identity, Math.max(play.lastPlayedAt, latest.get(identity) ?? 0));
+    }
+    return items.filter((item) => {
+      const identity = identityOf(item.mediaId);
+      return !identity || (latest.get(identity) ?? 0) <= item.lastPlayedAt!;
+    });
+  };
   const historyView = (item: HistoryItem): HistoryItem => {
     const { queue, currentEntryId } = viewing!.session.state;
     const queueEntry =
@@ -144,10 +191,7 @@ export function createCatalog({ radio, viewing }: Services) {
       : saved;
     const provider = source && providerForUrl(source.source.replace(/^web:/, ""));
     const sourceLabel = provider ? providerNames[provider] : "Online";
-    const url =
-      source?.source.startsWith("web:") && !source.endless && source.kind !== "radio"
-        ? providerMediaPage(source.source.slice(4))
-        : undefined;
+    const url = source && publicPage(source);
     return {
       ...item,
       ...(url ? { url } : {}),
@@ -256,8 +300,14 @@ export function createCatalog({ radio, viewing }: Services) {
             ].includes(provider)
           )
             throw new RequestError("Invalid provider.");
+          const limit = queryInteger(searchParams, "limit", 40, 1, 100);
+          if (searchParams.has("unfinished")) {
+            const items = (await unfinished(limit)).map(historyView);
+            viewing.refreshHistory?.(items.slice(0, continueShown));
+            return Response.json({ items, profile: activeProfile });
+          }
           const items = viewing.store
-            .sharedHistory(queryInteger(searchParams, "limit", 40, 1, 100), (mediaId) => {
+            .sharedHistory(limit, (mediaId) => {
               if (!provider) return true;
               const source = queued.get(mediaId) ?? viewing.store.historySource(mediaId);
               return (

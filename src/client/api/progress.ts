@@ -15,6 +15,17 @@ export const historyQuery = (credentials: ApiCredentials, provider?: string) =>
     staleTime: 30_000,
   });
 
+/** What Continue holds, whatever was played since: the items Core counts as unfinished, latest first. */
+export const continueQuery = (credentials: ApiCredentials) =>
+  queryOptions({
+    queryKey: ["progress", "continue"] as const,
+    queryFn: ({ signal }) =>
+      apiJson<{ items: HistoryItem[] }>(credentials, "/api/progress/history?unfinished", {
+        signal,
+      }),
+    staleTime: 30_000,
+  });
+
 type Removal = { undoToken?: string; expiresAt?: number };
 const progressPath = (mediaId: string) => `/api/progress/${encodeURIComponent(mediaId)}`;
 const updateProgress = (

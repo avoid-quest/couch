@@ -13,6 +13,7 @@ import type { CollectionLink, MediaCollection, CoverSizes } from "../../../share
 import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
 import {
   linkTarget,
+  mediaIdentity,
   pageSection,
   providerMediaPage,
   providerShape,
@@ -32,13 +33,7 @@ import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
-import {
-  listsPlaying,
-  mediaIdentity,
-  nextEpisode,
-  progressFor,
-  seriesResumeFor,
-} from "./provider-progress";
+import { listsPlaying, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
 import { linkPlays } from "@/pasted-link";

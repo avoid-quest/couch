@@ -2,6 +2,8 @@ import type { CollectionLink, MediaCollection, CoverSizes } from "./media";
 import type { VideoQuality } from "./providers";
 import type { PlaybackActor, PlaybackCollection } from "./protocol";
 
+/** The most Home's Continue shows: the item that leads Home, then its shelf of 12. */
+export const continueShown = 13;
 export type HistorySelection = { collection: MediaCollection; quality?: VideoQuality };
 export type WatchingProfile = { id: string; name: string; personName?: string };
 type ViewingProgress = {
