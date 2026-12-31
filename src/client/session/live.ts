@@ -668,13 +668,16 @@ export function createLiveSession(options: {
         const native = live ? ((await couchApp?.nativeAudioInputs?.()) ?? []) : [];
         let inputs: MediaDeviceInfo[] = [];
         try {
-          // Browsers expose input names only after microphone access is granted.
-          probe = await navigator.mediaDevices
-            .getUserMedia({ audio: true, video: false })
-            .catch((reason) => {
-              throw captureError(reason, "microphone");
-            });
-          inputs = await navigator.mediaDevices.enumerateDevices();
+          // Browsers name inputs only with access to the microphone. Opening it asks for that, but it also
+          // listens for a moment, so it's opened only while the names are missing.
+          const known = await navigator.mediaDevices.enumerateDevices();
+          if (attempt === generation && !known.some((it) => it.kind === "audioinput" && it.label))
+            probe = await navigator.mediaDevices
+              .getUserMedia({ audio: true, video: false })
+              .catch((reason) => {
+                throw captureError(reason, "microphone");
+              });
+          inputs = probe ? await navigator.mediaDevices.enumerateDevices() : known;
         } catch (error) {
           if (!native.length) throw error;
         }
