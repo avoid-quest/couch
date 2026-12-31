@@ -76,15 +76,18 @@ Playback at a time.
   Remote's Play goes to its TV. Queue with nothing in view starts one Up next on
   the Couch computer, unless the Device chose a place, is a TV or has a Remote
   open; what merely runs on another Device isn't joined.
-- Each controller looks at the Playback its selected Device serves. When that
-  Playback stops or ends, Core moves the controller to the Playback running on
-  its own Device, else the newest running Playback it may control, else to where
-  its Play goes. A controller whose Device serves nothing looks at the Couch
-  computer's Playback, else one waiting for a Device, else the newest running
-  one, of those it may control; TVs keep to their own. Remote and its Up next select the TV only while open:
-  leaving them or disconnecting restores the previous Playback when it still
-  runs and may be controlled, else the same fallback. A restart restores queues
-  without outputs; Resume of the item a queue stopped at goes on with that queue.
+- Each controller looks at the Playback its selected Device serves. What its own
+  Device plays comes first, whoever played it there, unless a person at the
+  controller picked another that still plays. After a Stop it stays with what was
+  stopped, empty, for its Undo; once that is gone it is on its own Device, or
+  where its Play goes. It never goes on to what others play: that is under
+  Playing now. Only a controller that never had a Device, as a page that just
+  opened, looks at the Couch computer's Playback, else one waiting for a Device,
+  else the newest running one, of those it may control; a TV never does. Remote
+  and its Up next select the TV only while open: leaving them or disconnecting
+  restores the previous Playback when it still runs and may be controlled, else
+  its own. A restart restores queues without outputs; Resume of the item a queue
+  stopped at goes on with that queue.
 - A listener's ordinary Play on its own Device leaves the Live, as Play on does.
 - **Play on** isolates the Devices it names, each with picture, sound or both, in
   one Playback; it's refused, changing nothing, unless every one of them allows

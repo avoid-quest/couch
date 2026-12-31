@@ -882,6 +882,13 @@ export async function createHub(options: HubOptions) {
   };
   // The output Device each controller chose or followed while Core runs.
   const targets = new Map<string, string>();
+  // Those that a person at the window chose, by a pick or a Play. The others only followed what played on their Device.
+  const picked = new Set<string>();
+  const pick = (actor: string, device: string) => {
+    targets.set(actor, device);
+    if (device === actor) picked.delete(actor);
+    else picked.add(actor);
+  };
   // Windows share their Device's selection. The last open Remote chooses its TV temporarily.
   const remoteControllers = new Map<
     string,
@@ -933,13 +940,19 @@ export async function createHub(options: HubOptions) {
     return reason ? { deviceId, missing: { deviceId: choice, reason } } : { deviceId: choice };
   };
   // The Device a window controls: what it opened while that is shared, else its own while it receives something,
-  // else where its Play goes.
+  // else where its Play goes. What its own Device plays goes before another one's, unless somebody there picked that and
+  // it still plays.
   const selected = (actorId: string) => {
     const tv = remoteTv(actorId);
     if (tv) return tv;
     const target = targets.get(actorId);
     if (target === actorId) return target;
-    if (target && shares(target, actorId) && (memberOf(target) || newest(target))) return target;
+    if (target && shares(target, actorId) && (memberOf(target) || newest(target))) {
+      const own = memberOf(actorId),
+        there = memberOf(target);
+      const isOver = !picked.has(actorId) || !there || !isRunning(there);
+      return own && own !== there && isOver ? actorId : target;
+    }
     return memberOf(actorId) ? actorId : playsOn(actorId).deviceId;
   };
   // The Devices a request's Play on names (the WS action's deviceId or outputs, or REST's ?on=).
@@ -949,14 +962,15 @@ export async function createHub(options: HubOptions) {
     return actor;
   };
   // A window looks at the Playback in whose mix its selected Device is (a held publisher included). An idle
-  // one looks at the Couch computer's, else the newest Playback waiting for a Device (a saved Up next, or one whose last
-  // output was switched off), else the newest one running, of those it may control; a TV keeps to its own. What somebody
-  // plays on their own Device alone (`theirs`) it sees and controls, but doesn't add to unasked.
+  // one that has a Device (targets), and a TV, keep to it: only the newest Playback waiting for a Device (a saved Up
+  // next, or one whose last output was switched off) shows there. Any other looks at the Couch computer's, else at one
+  // that waits, else at the newest one running, of those it may control. What somebody plays on their own Device alone
+  // (`theirs`) it sees and controls, but doesn't add to unasked.
   const lookedAt = (deviceId: string, theirs = true) => {
     const own = memberOf(selected(deviceId));
     if (own || remoteControllers.has(deviceId)) return own;
     const waiting = all().findLast((playback) => !playback.outputs.length);
-    if (deviceId === hostId() || store.deviceTv(deviceId)) return waiting;
+    if (deviceId === hostId() || store.deviceTv(deviceId) || targets.has(deviceId)) return waiting;
     const host = memberOf(hostId());
     if (host && controls(host, deviceId)) return host;
     return (
@@ -972,15 +986,18 @@ export async function createHub(options: HubOptions) {
   // Windows controlling a Device that the Playback moved off follow it (Solo, mpv fallback, or the Device stops serving).
   const follow = (left: string[], to: string) => {
     for (const id of new Set([hostId(), ...store.devices().map((device) => device.id)])) {
-      const target = targets.get(id);
+      const target = targets.get(id),
+        opened = target && shares(target, id) ? target : undefined;
       // Outputs already moved: `left` restores an implicit receiver's previous selection.
       const choice =
-        target && shares(target, id)
-          ? target
+        picked.has(id) && opened
+          ? opened
           : left.includes(id) || memberOf(id)
             ? id
-            : playsOn(id).deviceId;
+            : (opened ?? playsOn(id).deviceId);
       if (!left.includes(choice)) continue;
+      // It follows what played on its own Device, which nobody picked.
+      if (choice === id || choice !== opened) picked.delete(id);
       const output = outputFor(to, id);
       targets.set(id, output.picture || output.sound ? to : id);
     }
@@ -1074,7 +1091,7 @@ export async function createHub(options: HubOptions) {
   };
   const selectDevice = (actor: string, device: string) => {
     remoteControllers.delete(actor);
-    targets.set(actor, device);
+    pick(actor, device);
   };
   const isRunning = (playback: Playback) => {
     const state = stateOf(playback);
@@ -1085,27 +1102,30 @@ export async function createHub(options: HubOptions) {
       (mpvPlayback === playback || playback.outputs.some((output) => newest(output.deviceId)))
     );
   };
-  const restoreSelection = (actor: string, previous?: Playback, ended?: Playback) => {
-    for (const playback of [previous, memberOf(actor), ...all().reverse()]) {
-      if (!playback || playback === ended || !isRunning(playback)) continue;
-      const device = controlDevice(playback, actor);
-      if (device) {
-        targets.set(actor, device);
-        return;
-      }
+  // What a window looked at before Remote, else its own.
+  const restoreSelection = (actor: string, previous: Playback | undefined) => {
+    targets.delete(actor);
+    for (const playback of [previous, memberOf(actor)]) {
+      const device = playback && isRunning(playback) && controlDevice(playback, actor);
+      if (!device) continue;
+      targets.set(actor, device);
+      return;
     }
-    if (!ended) targets.delete(actor);
     const current = memberOf(selected(actor));
-    if (current && current !== ended && !controls(current, actor)) targets.set(actor, actor);
+    if (current && !controls(current, actor)) targets.set(actor, actor);
   };
+  // What is over leaves its windows where their Play goes, or on their own Device if something else runs there: what plays
+  // elsewhere is under Playing now, a pick away. One that never had a Device goes on looking at what the house plays.
   const restoreControllers = (ended: Playback) => {
     const devices = mixOf(ended).map((output) => output.deviceId);
-    for (const actor of new Set([...targets.keys(), ...[...sockets].map(deviceOf)]))
-      if (
-        !remoteControllers.has(actor) &&
-        (lookedAt(actor) === ended || devices.includes(targets.get(actor) ?? ""))
-      )
-        restoreSelection(actor, undefined, ended);
+    for (const actor of new Set([...targets.keys(), ...devices])) {
+      if (remoteControllers.has(actor)) continue;
+      if (!devices.includes(targets.get(actor) ?? actor) && lookedAt(actor) !== ended) continue;
+      const place = playsOn(actor).deviceId,
+        there = memberOf(place);
+      targets.set(actor, there && there !== ended ? actor : place);
+      picked.delete(actor);
+    }
   };
   const releaseRemote = (socket: Socket<SocketData>) => {
     const actor = deviceOf(socket);
@@ -3065,7 +3085,7 @@ export async function createHub(options: HubOptions) {
     if (keeps) {
       selectDevice(actorId, deviceId);
       savePlaysOn(actorId, deviceId);
-    } else if (selected(actorId) !== deviceId) targets.set(actorId, deviceId);
+    } else if (selected(actorId) !== deviceId) pick(actorId, deviceId);
   };
   const splitOf = (on: PlayOutput[]) =>
     new Set(
@@ -6495,7 +6515,7 @@ export async function createHub(options: HubOptions) {
             }
             const select = () => {
               remoteControllers.delete(deviceId);
-              targets.set(deviceId, viewable?.deviceId ?? target);
+              pick(deviceId, viewable?.deviceId ?? target);
             };
             // Play where its buffered stream failed tries that stream again; the other receivers keep their peers.
             if (there && live.relayed(source.id, target) && bufferFailed(there)) {
@@ -6912,6 +6932,7 @@ export async function createHub(options: HubOptions) {
               removed = stateOf(playback).queue.find((entry) => entry.id === action.entryId)?.title;
             }
             const wasEmpty = action.type === "restoreRemoved" && !stateOf(playback).queue.length;
+            const inView = lookedAt(deviceId) === playback;
             if (action.type === "holdSpeed") {
               if (socket.data.speedHold?.playbackId !== action.playbackId) {
                 const previous = socket.data.speedHold;
@@ -6931,7 +6952,8 @@ export async function createHub(options: HubOptions) {
               await playback.session.command(action, permitted, playedBy);
               if (action.type === "pause" && !action.paused) await playback.resuming;
             }
-            // Nothing is left there but what its Undo brings back, so its windows go on to what else plays.
+            // Nothing is left there but what its Undo brings back. The window that did it stays with that, also one that
+            // only looked at what the house plays: it doesn't go on to the next.
             if (
               action.type === "stop" ||
               ((action.type === "remove" || action.type === "clearUpNext") &&
@@ -6939,18 +6961,21 @@ export async function createHub(options: HubOptions) {
             ) {
               if (action.type !== "stop")
                 result = { ...result, removal: stateOf(playback).queueRemoval };
-              restoreControllers(playback);
+              if (inView && !targets.has(deviceId) && !remoteControllers.has(deviceId)) {
+                pick(deviceId, controlDevice(playback, deviceId) ?? deviceId);
+                broadcast();
+              }
             }
             // The window that brings an emptied Up next back sees it again.
             if (wasEmpty && lookedAt(deviceId) !== playback && !remoteControllers.has(deviceId)) {
               const device = controlDevice(playback, deviceId);
-              if (device) targets.set(deviceId, device);
+              if (device) pick(deviceId, device);
               else targets.delete(deviceId);
               broadcast();
             }
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);
-              if (device && !remoteControllers.has(deviceId)) targets.set(deviceId, device);
+              if (device && !remoteControllers.has(deviceId)) pick(deviceId, device);
               broadcast();
             }
             if (

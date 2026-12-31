@@ -254,7 +254,7 @@ test("while nothing plays, what was cleared or removed from Up next comes back w
   }
 });
 
-test("Clear Up next has its Undo also where the page goes on to what plays elsewhere", async () => {
+test("Clear Up next has its Undo while something plays elsewhere, which the page doesn't go on to", async () => {
   const f = await fixture();
   try {
     for (const id of ["one", "two"]) {
@@ -269,7 +269,8 @@ test("Clear Up next has its Undo also where the page goes on to what plays elsew
     const before = f.phone.state;
     assert.equal(before.queue.length, 2);
     const removal = await f.phone.command({ type: "clearUpNext" });
-    await until(() => f.phone.state.currentEntryId === "elsewhere");
+    await until(() => !f.phone.state.queue.length);
+    assert.equal(f.phone.state.playback, before.playback);
     const after = emptied(before, f.phone.state, removal);
     const undo = undoPlan({ type: "clearUpNext" }, before, after);
     assert.ok(undo);
@@ -409,18 +410,104 @@ test("what was removed or queued can be undone while this page looks at another 
   }
 });
 
-test("an ended Playback returns to the newest running Playback the controller may control", async () => {
+for (const isTv of [true, false])
+  for (const by of ["itself", "a phone"])
+    test(`${isTv ? "a TV" : "a laptop"} that ${by} stops shows nothing of what plays elsewhere, and then what a phone plays there`, async () => {
+      const f = await fixture();
+      try {
+        const [own, other] = isTv ? [f.host, f.speaker] : [f.speaker, f.host],
+          [ownId, otherId] = isTv ? [hostId, speakerId] : [speakerId, hostId];
+        await f.play(own, "film", ownId);
+        await until(() => own.state.currentEntryId === "film");
+        const film = own.state.playback!;
+        await f.play(other, "elsewhere", otherId);
+        await f.phone.command({ type: "selectPlayback", playbackId: film });
+        await until(() => f.phone.state.playback === film);
+        const stopper = by === "itself" ? own : f.phone;
+        await stopper.command({ type: "stop" });
+        await until(() => own.state.currentEntryId !== "film");
+        for (const page of [own, stopper]) {
+          await until(() => page.state.currentEntryId === null);
+          // It stands under Playing now.
+          const elsewhere = page.state.playbacks?.find((item) => item.title === "elsewhere");
+          assert.equal(elsewhere?.running, true);
+          assert.notEqual(page.state.playback, elsewhere.id);
+        }
+        await f.play(f.phone, "new", ownId);
+        await until(() => own.state.currentEntryId === "new");
+        assert.deepEqual(outputsOf(own.state), [[ownId, true, true]]);
+        assert.equal(other.state.currentEntryId, "elsewhere");
+      } finally {
+        await f.close();
+      }
+    });
+
+test("a Device that left a group goes on showing it, until something is played on that Device", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "film", speakerId);
+    await until(() => f.speaker.state.currentEntryId === "film");
+    await f.speaker.command({ type: "output", deviceId: hostId, picture: true, level: 40 });
+    await until(() => f.speaker.state.outputs?.length === 2);
+    await f.speaker.command({ type: "output", deviceId: speakerId, picture: false, level: 0 });
+    await until(() => f.speaker.state.outputs?.length === 1);
+    assert.equal(f.speaker.state.currentEntryId, "film");
+    await f.play(f.phone, "new", speakerId);
+    await until(() => f.speaker.state.currentEntryId === "new");
+    assert.equal(f.host.state.currentEntryId, "film");
+  } finally {
+    await f.close();
+  }
+});
+
+test("what a person at a Device chose to look at stays while it plays, whatever is played there meanwhile", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.host, "radio", hostId);
+    await f.play(f.speaker, "film", speakerId);
+    await until(() => f.speaker.state.currentEntryId === "film");
+    await f.speaker.command({ type: "selectPlayback", playbackId: f.host.state.playback! });
+    await until(() => f.speaker.state.currentEntryId === "radio");
+    await f.play(f.phone, "new", speakerId);
+    await until(() => f.phone.state.currentEntryId === "new");
+    assert.equal(f.speaker.state.currentEntryId, "radio");
+    // Once that is over, the Device shows what it plays itself.
+    await f.host.command({ type: "stop" });
+    await until(() => f.speaker.state.currentEntryId === "new");
+    assert.equal(f.speaker.state.controlling, speakerId);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a phone's Remote stays with its TV after a Stop, and sees what is played there next", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "elsewhere", speakerId);
+    await f.play(f.host, "film", hostId);
+    await f.phone.command({ type: "control", deviceId: hostId });
+    await until(() => f.phone.state.currentEntryId === "film");
+    await f.phone.command({ type: "stop" }, hostId);
+    await until(() => f.phone.state.currentEntryId === null);
+    assert.equal(f.phone.state.controlling, hostId);
+    await f.play(f.host, "next", hostId);
+    await until(() => f.phone.state.currentEntryId === "next");
+    assert.equal(f.phone.state.controlling, hostId);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Playback that is emptied leaves its window on its own Device, whatever else runs", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "shared", hostId);
     await f.play(f.speaker, "newer", speakerId);
-    for (const expected of ["newer", "shared"]) {
-      await f.play(f.phone, "ended", phoneId);
-      await f.phone.command({ type: "remove", entryId: "ended" });
-      await until(() => f.phone.state.currentEntryId === expected);
-      assert.equal(f.phone.state.controls?.programme, true);
-      await f.speaker.command({ type: "sharing", sharing: { audio: false, video: false } });
-    }
+    await f.play(f.phone, "ended", phoneId);
+    await until(() => f.phone.state.currentEntryId === "ended");
+    await f.phone.command({ type: "remove", entryId: "ended" });
+    await until(() => f.phone.state.currentEntryId === null);
+    assert.equal(f.phone.state.controlling, phoneId);
   } finally {
     await f.close();
   }
