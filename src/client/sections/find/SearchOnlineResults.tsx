@@ -83,6 +83,10 @@ export type SearchHit = {
   /** The recording's pages on other sources, and the sources whose copies search folded into this hit. */
   copies?: string[];
   also?: string[];
+  /** The house has it: saved, played or up next (useHouseHits). */
+  held?: true;
+  /** Couch identified it: its press searches for it. */
+  identified?: true;
   primary: { label: string; disabled?: boolean; run: () => void; href?: string };
   /** Every verb, the primary's included; MediaRow's menu holds the rest. */
   actions: MenuAction[];

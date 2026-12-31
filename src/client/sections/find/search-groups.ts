@@ -4,12 +4,15 @@ import {
   answering,
   canReturn,
   foldCopies,
+  houseSource,
+  identityOf,
   resultKinds,
   searchRelevance,
   wordsOf,
   type ResultKind,
   type SearchKind,
 } from "../../search";
+import type { MenuAction } from "@/components/RowMenu";
 import type { SearchScope } from "../../search-palette";
 import { providerForUrl } from "../../../shared/providers";
 import { catalogues, collectionName } from "./search-hits";
@@ -36,11 +39,12 @@ export const sourceOrder = [
 ];
 const placeOf = (hit: SearchHit) => sourceOrder.indexOf(hit.source);
 
-/** What this device's house shares now stands before the kinds: it is no kind of its own. */
-export type GroupId = "shared" | ResultKind;
-const groupIds: readonly GroupId[] = ["shared", ...resultKinds];
+/** What the house shares now, and what it has, stand before the kinds. */
+export type GroupId = "shared" | "house" | ResultKind;
+const groupIds: readonly GroupId[] = ["shared", "house", ...resultKinds];
 export const groupLabels: Record<GroupId, string> = {
   shared: "Shared",
+  house: houseSource,
   songs: "Songs",
   albums: "Albums and playlists",
   films: "Films and series",
@@ -53,11 +57,12 @@ export type Group = { id: GroupId; hits: SearchHit[] };
 
 // What searchRelevance's `match` gives a hit whose whole title or artist is the query.
 const named = 3;
-const isPlaylist = (hit: SearchHit) => ["List", "playlist"].includes(collectionName(hit) ?? "");
+const isPlaylist = (hit: SearchHit) =>
+  !hit.held && ["List", "playlist"].includes(collectionName(hit) ?? "");
 const isOffline = (hit: SearchHit) => hit.collection === "Channel" && hit.live === false;
 const isSong = (hit: SearchHit) =>
-  // Bandcamp's search gives no lengths; what it calls a track is one.
-  hit.source === "Bandcamp" ||
+  // Bandcamp's search and an identified song give no length; what they call a track is one.
+  ["Bandcamp", ""].includes(hit.source) ||
   namesItsSong({
     source: providerForUrl(hit.url ?? ""),
     creator: hit.creator && { name: hit.creator.title },
@@ -100,23 +105,54 @@ function isOfKind(hit: SearchHit, kind?: SearchKind) {
   }
 }
 
+const everySource = "All";
+/** A hit's own verbs, then what another of the same page adds; its page is one of them already. */
+function withVerbs(own: MenuAction[], more: MenuAction[]) {
+  const said = new Set([...own.map((action) => action.label), "Open", "Play", "Play all"]);
+  return [...own, ...more.filter((action) => !said.has(action.label))];
+}
+
 /**
  * One search's hits as the page and the palette both show them: each recording once, under its kind, and within a kind
- * by how well they answer; among equals each source's best first, then each one's second. `shown` keep their places at
- * the head of their group. `loose` are the hits that miss a word of the query.
+ * by how well they answer; among equals each source's best first, then each one's second. What the `house` has comes
+ * first, together unless a kind is chosen. `shown` keep their places at the head of their group. `loose` are the hits that
+ * miss a word of the query.
  */
 export function groupHits(
   summaries: Record<string, SearchResultSummary>,
   { query, scope, typing = false }: { query: string; scope: SearchScope; typing?: boolean },
+  house: SearchHit[] = [],
   shown: readonly string[] = [],
   answered = false,
 ): { groups: Group[]; loose: SearchHit[] } {
-  const { match } = searchRelevance(query, typing);
+  const { match, credited } = searchRelevance(query, typing);
   const places = new Map(shown.map((id, index) => [id, index]));
-  const ranked = sourceOrder.flatMap((source) => {
-    if (scope.source !== "All" && scope.source !== source) return [];
+  // A page the house has is its own hit, which gains what only its source knows (its length, Hide, Add to Home).
+  const own = new Map(
+    house
+      .filter((hit) => [everySource, houseSource, hit.source].includes(scope.source))
+      // Its own search would only lead back to it.
+      .filter((hit) => !hit.identified || !credited(hit))
+      .map((hit) => [identityOf(hit), hit]),
+  );
+  const online = sourceOrder.map((source) =>
+    scope.source !== everySource && scope.source !== source
+      ? []
+      : (summaries[source]?.hits ?? []).filter((hit) => {
+          const identity = identityOf(hit),
+            held = own.get(identity);
+          if (!held) return true;
+          own.set(identity, {
+            ...held,
+            duration: held.duration ?? hit.duration,
+            actions: withVerbs(held.actions, hit.actions),
+          });
+          return false;
+        }),
+  );
+  const ranked = [[...own.values()], ...online].flatMap((hits) => {
     const counts = new Map<string, number>();
-    return (summaries[source]?.hits ?? [])
+    return hits
       .filter((hit) => isOfKind(hit, scope.kind))
       .map((hit) => {
         // Anybody can give a playlist the name of an artist, so it follows what is theirs.
@@ -129,6 +165,7 @@ export function groupHits(
   });
   ranked.sort(
     (a, b) =>
+      Number(!!b.hit.held) - Number(!!a.hit.held) ||
       (a.place === b.place ? 0 : a.place - b.place) ||
       b.strength - a.strength ||
       a.nth - b.nth ||
@@ -143,15 +180,14 @@ export function groupHits(
     // Every name one letter away is somebody's channel.
     return isOffline(hit) ? 1 : named / 10;
   };
-  const isAnswer = answering(
-    found,
-    (hit) => places.has(hit.id) || match(hit) >= enough(hit),
-    answered,
-  );
-  const answers = found.filter(isAnswer);
+  const isClose = (hit: SearchHit) => places.has(hit.id) || match(hit) >= enough(hit);
+  const isAnswer = answering(found, isClose, answered);
+  // What the house has and doesn't answer is no result at all.
+  const answers = found.filter((hit) => (hit.held ? isClose(hit) : isAnswer(hit)));
+  const standsUnder = (hit: SearchHit) => (hit.held && !scope.kind ? "house" : groupOf(hit));
   return {
-    groups: groupIds.map((id) => ({ id, hits: answers.filter((hit) => groupOf(hit) === id) })),
-    loose: found.filter((hit) => !isAnswer(hit)),
+    groups: groupIds.map((id) => ({ id, hits: answers.filter((hit) => standsUnder(hit) === id) })),
+    loose: found.filter((hit) => !hit.held && !isAnswer(hit)),
   };
 }
 
@@ -162,7 +198,8 @@ export function groupHits(
  * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. A playlist comes
  * after all of these, as anybody can give one the name of an artist or a show; just before it comes a channel that isn't
  * live, which has nothing on. An artist and a title name a release: the artist's own album leads their song of that name,
- * and both lead a video. After all of these comes whatever else answers, also with a word mistyped.
+ * and both lead a video. After all of these comes whatever else
+ * answers, also with a word mistyped.
  */
 export function topRank(query: string, typing = false) {
   const { strength, credited, match } = searchRelevance(query, typing);
@@ -180,7 +217,8 @@ export function topRank(query: string, typing = false) {
 
 // Couch's own list, or one the house added.
 const ownLists = ["avoid radio", "Radio playlists"];
-const isOwnStation = (hit: SearchHit) => ownLists.includes(hit.source);
+const isOwnStation = (hit: SearchHit) =>
+  ownLists.includes(hit.source) || (!!hit.held && hit.kind === "Radio");
 const isArtist = (hit: SearchHit) => collectionName(hit) === "artist";
 const isRecording = (hit: SearchHit) =>
   ["songs", "albums"].includes(groupOf(hit)) && !isPlaylist(hit);
@@ -193,14 +231,15 @@ const isWork = (hit: SearchHit) =>
 /**
  * What people most likely mean by a search: the first of these rules that anything found fits.
  * 1. An artist and a title together name one release.
- * 2. A station the house has, by the words of its name ("nts 2").
- * 3. An artist of that name, whom at least two results of the source with their page are by: what a source finds for
+ * 2. What the house saved, played or has up next, by its name.
+ * 3. A station of the house's lists, by the words of its name ("nts 2").
+ * 4. An artist of that name, whom at least two results of the source with their page are by: what a source finds for
  *    "Paranoid Android" is by Radiohead, not by the three who are called so.
- * 4. A film, a series or an archive's show of exactly that name.
- * 5. An artist as in 3, of nearly that name ("radiohed"), so a film called Heat comes before the band Heart.
- * 6. A song or an album of that name.
- * 7. Whatever else answers (`topRank`).
- * Within a rule, the title and artist that most sources agree on, then the one a source has first.
+ * 5. A film, a series or an archive's show of exactly that name.
+ * 6. An artist as in 4, of nearly that name ("radiohed"), so a film called Heat comes before the band Heart.
+ * 7. A song or an album of that name.
+ * 8. Whatever else answers (`topRank`).
+ * A song that Couch identified only leads to a search, so it never stands here. Within a rule, the title and artist that most sources agree on, then the one a source has first.
  */
 export const leadingHit = (hits: readonly SearchHit[], query: string, typing = false) =>
   leading(hits, query, typing)?.hit;
@@ -211,7 +250,8 @@ type Rule = {
   isCertain?: true;
   isRanked?: true;
 };
-function leading(hits: readonly SearchHit[], query: string, typing: boolean) {
+function leading(found: readonly SearchHit[], query: string, typing: boolean) {
+  const hits = found.filter((hit) => !hit.identified);
   const { credited, strength, isNearly } = searchRelevance(query, typing);
   const rank = topRank(query, typing);
   const works = hits.filter(isWork).map((hit) => ({
@@ -239,6 +279,7 @@ function leading(hits: readonly SearchHit[], query: string, typing: boolean) {
   const isNamed = (hit: SearchHit) => strength(hit.title) === 3;
   const rules: Rule[] = [
     { fits: credited, isCertain: true, isRanked: true },
+    { fits: (hit) => !!hit.held && isNamed(hit), isCertain: true },
     { fits: (hit) => isOwnStation(hit) && strength(hit.title) >= 2, isCertain: true },
     { fits: (hit) => isArtist(hit) && isNamed(hit) && isKnown(hit), isCertain: true },
     { fits: (hit) => isFilmOrShow(hit) && isNamed(hit), isCertain: true },
@@ -293,7 +334,7 @@ export function readyGroups(
 ) {
   const ready = new Set<GroupId>();
   for (const { id, hits } of groups) {
-    const isOpen = id !== "shared" && asking.some((source) => canReturn(source, id));
+    const isOpen = id !== "shared" && id !== "house" && asking.some((s) => canReturn(s, id));
     if (hits.length && (!isOpen || elapsed >= most)) ready.add(id);
     else if (isOpen && elapsed < nearlyAll) break;
   }
@@ -333,10 +374,17 @@ export function bestMatch(
     (hits.find((hit) => hit.id === was.id) ??
       hits.find((hit) => was.url && hit.copies?.includes(was.url)));
   if (shown && (before.isHeld || frozen)) return shown;
-  if (asking.length && elapsed < most) return shown;
+  // What the house has by that name, or a station it saved, leads whatever comes. It is taken before it shows below.
+  const own = leading(
+    hits.filter((hit) => hit.held),
+    query,
+    typing,
+  );
+  if (asking.length && elapsed < most && !own?.isCertain) return shown;
   const lead = leading(hits, query, typing);
   const awaited = asking.filter(canOutrank);
   const isSettled =
+    !!own?.isCertain ||
     !awaited.length ||
     elapsed >= nearlyAll ||
     // A film site that hangs holds up only what a film could come before.
@@ -362,7 +410,9 @@ type Shown = {
  */
 export function useSearchGroups({
   summaries,
+  house,
   query,
+  asked,
   scope,
   typing = false,
   asking,
@@ -371,7 +421,11 @@ export function useSearchGroups({
   limit = () => Infinity,
 }: {
   summaries: Record<string, SearchResultSummary>;
+  /** What the house has, whether it answers or not. */
+  house: SearchHit[];
   query: string;
+  /** What the sources were asked: it follows a query being typed. */
+  asked: string;
   scope: SearchScope;
   typing?: boolean;
   asking: string[];
@@ -381,7 +435,7 @@ export function useSearchGroups({
   limit?: (group: GroupId) => number;
 }) {
   const key = JSON.stringify([query, scope.kind, scope.source]);
-  const elapsed = useElapsed(key);
+  const elapsed = useElapsed(JSON.stringify([asked, scope.kind, scope.source]));
   const held = useRef<Shown>({ key, ids: [], groups: [] });
   const before = held.current.key === key ? held.current : undefined;
   const isAnswered = !asking.length;
@@ -390,8 +444,8 @@ export function useSearchGroups({
   if (isAnswered && answeredKey !== key) setAnsweredKey(key);
   const answered = answeredKey === key;
   const { groups, loose } = useMemo(
-    () => groupHits(summaries, { query, scope, typing }, before?.ids, answered),
-    [summaries, key, typing, answered],
+    () => groupHits(summaries, { query, scope, typing }, house, before?.ids, answered),
+    [summaries, house, key, typing, answered],
   );
   const all = groups.flatMap((group) => group.hits);
   const best = bestMatch(all, {
@@ -429,7 +483,7 @@ export function useSearchGroups({
 
 /** The songs found of the artist a search leads with. */
 export function artistSongs(best: SearchHit | undefined, groups: readonly Group[]) {
-  if (!best || (collectionName(best) !== "artist" && best.collection !== "Channel")) return [];
+  if (!best || collectionName(best) !== "artist") return [];
   const songs = groups.find((group) => group.id === "songs")?.hits ?? [];
   const { by } = searchRelevance(best.title);
   return songs.filter(by);

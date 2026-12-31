@@ -15,6 +15,19 @@ export const historyQuery = (credentials: ApiCredentials, provider?: string) =>
     staleTime: 30_000,
   });
 
+/** Everything ever played that can answer `query`, latest first; more than a search shows of it. */
+export const historySearchQuery = (credentials: ApiCredentials, query: string) =>
+  queryOptions({
+    queryKey: ["progress", "search", query] as const,
+    queryFn: ({ signal }) =>
+      apiJson<{ items: HistoryItem[] }>(
+        credentials,
+        `/api/progress/history?${new URLSearchParams({ q: query.slice(0, 200), limit: "50" })}`,
+        { signal },
+      ),
+    staleTime: 30_000,
+  });
+
 /** What Continue holds, whatever was played since: the items Core counts as unfinished, latest first. */
 export const continueQuery = (credentials: ApiCredentials) =>
   queryOptions({

@@ -58,8 +58,12 @@ export const hitMeta = (hit: SearchHit, showCollection = true) =>
     lengthOf(hit),
     !!hit.also?.length && `also on ${names(hit.also)}`,
   );
-const lengthOf = (hit: SearchHit) =>
-  !hit.live && !hit.collection && hit.duration != null && formatRuntime(hit.duration);
+const lengthOf = (hit: SearchHit) => {
+  if (hit.live || hit.collection || hit.duration == null) return undefined;
+  return hit.position
+    ? `${formatRuntime(Math.max(0, hit.duration - hit.position))} left`
+    : formatRuntime(hit.duration);
+};
 
 /**
  * A result's one line, among others of every source: what it is (unless its `group` says so), who it is by, its length,
@@ -71,12 +75,11 @@ export function resultMeta(hit: SearchHit, group?: string) {
   return metaLine(
     !!what && !isSaid && what[0]?.toUpperCase() + what.slice(1),
     hit.creator?.title,
-    hitContext(hit)
+    ...hitContext(hit)
       .split(", ")
-      .filter((part) => !part.startsWith("plays from "))
-      .join(", "),
+      .filter((part) => !part.startsWith("plays from ")),
     lengthOf(hit),
-    names([hit.source, ...(hit.also ?? [])]),
+    names([hit.source, ...(hit.also ?? [])].filter(Boolean)),
   );
 }
 
@@ -91,9 +94,10 @@ export const hitSources = (hit: SearchHit) => [
  * page) moves to its menu; a film, series or channel keeps Open.
  */
 export function pressPlays(hit: SearchHit): SearchHit {
-  if (hit.primary.label !== "Open" || catalogues.includes(hit.source)) return hit;
+  if (!["Open", "Details"].includes(hit.primary.label) || catalogues.includes(hit.source))
+    return hit;
   const play = hit.actions.find(
-    (action) => (action.label === "Play" || action.label === "Play all") && action.run,
+    (action) => ["Play", "Play all", "Resume"].includes(action.label) && action.run,
   );
   if (!play) return hit;
   return {

@@ -11,7 +11,6 @@ import {
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
-import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useCommandState } from "cmdk";
 import {
   Button,
@@ -50,10 +49,8 @@ import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
 import { MediaArtwork } from "@/components/MediaArtwork";
-import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { forLaterQuery } from "@/api/for-later";
+import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { historyQuery } from "@/api/progress";
-import { providerFavoritesQuery } from "@/api/providers";
 import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { linkTarget, providerForUrl, providerNames } from "../../../shared/providers";
@@ -755,51 +752,19 @@ const placeOf = (item: Placed) => [
   item.creator?.title,
 ];
 
-// The lists Core holds that the palette draws on, read while it is open; no online source is searched for them.
-function useHeld() {
+// What was played last, whatever became of it.
+function usePlayed() {
   const { connected, credentials } = useSessionGate();
   const api = credentials ?? { origin: "", token: "" };
-  const held = { enabled: connected && !!credentials };
-  const later = useQuery({ ...forLaterQuery(api), ...held }).data?.items ?? [];
-  const kept = useQuery({ ...providerFavoritesQuery(api), ...held }).data?.favorites ?? [];
-  const played = useQuery({ ...historyQuery(api), ...held }).data?.items ?? [];
-  return {
-    saved: [
-      ...later.map((item) => ({
-        title: item.title,
-        context: placeOf(item).filter(Boolean).join(" "),
-        detail: metaLine(...placeOf(item)) || sourceOf(item.url),
-        url: item.url,
-        source: sourceOf(item.url),
-        thumbnail: item.thumbnail,
-        images: item.images,
-        href: itemLocation("saved", item.id),
-        key: `saved:${item.id}`,
-      })),
-      ...kept.map((item) => ({
-        title: item.title,
-        context: "",
-        detail: providerNames[item.provider],
-        url: item.url,
-        source: providerNames[item.provider],
-        thumbnail: item.thumbnail,
-        images: item.images,
-        href: collectionLocation(item),
-        key: `kept:${item.id}`,
-      })),
-    ],
-    played: played.map((item) => ({
-      title: item.title,
-      context: placeOf(item).filter(Boolean).join(" "),
-      detail: metaLine(...placeOf(item)) || item.sourceLabel || sourceOf(item.url),
-      url: item.url,
-      source: item.sourceLabel ?? sourceOf(item.url),
-      thumbnail: item.thumbnail,
-      images: item.images,
-      href: itemLocation("history", item.mediaId),
-      key: `played:${item.mediaId}`,
-    })),
-  };
+  const played = useQuery({ ...historyQuery(api), enabled: connected && !!credentials });
+  return (played.data?.items ?? []).map((item) => ({
+    title: item.title,
+    detail: metaLine(...placeOf(item)) || item.sourceLabel || sourceOf(item.url),
+    thumbnail: item.thumbnail,
+    images: item.images,
+    href: itemLocation("history", item.mediaId),
+    key: `played:${item.mediaId}`,
+  }));
 }
 
 /**
@@ -815,7 +780,7 @@ function Empty({
   onRecent: (query: string) => void;
   onOpen: (href: string) => void;
 }) {
-  const { played } = useHeld();
+  const played = usePlayed();
   const recent = recents.slice(0, 6),
     continuing = played.slice(0, 6);
   return (
@@ -853,9 +818,8 @@ function Empty({
 }
 
 /**
- * While typing: the best match as the top row (a hero on the TV), then what the client holds that matches (recent
- * searches, saved and played titles), then the first of each kind, as the results page orders them, and See all results
- * last, with the kinds that have more. Nothing moves once shown (useSearchGroups).
+ * While typing: the best match as the top row (a hero on the TV), then recent searches that match, what the house has and
+ * the first of each kind, as the results page orders them, and See all results last, with the kinds that have more. Nothing moves once shown (useSearchGroups).
  */
 function Typed({
   text,
@@ -950,7 +914,7 @@ function Typed({
     if (!searchRelevance(remote.query).close(hit)) return hit;
     const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
       const { label, run } = each;
-      if (!run || (label !== "Play" && label !== "Play all")) return each;
+      if (!run || !["Play", "Play all", "Resume"].includes(label)) return each;
       return {
         ...each,
         run: () => {
@@ -963,17 +927,7 @@ function Typed({
   };
   const toggle = (hit: SearchHit) => () =>
     setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
-  const held = useHeld();
-  // Suggestions follow the typing once it pauses; the query row follows every key.
-  const [settled] = useDebouncedValue(text, { wait: 120 });
-  // The top row shows once: what Couch holds of the same page doesn't repeat it below.
-  const notTop = (item: { url?: string }) =>
-    !top || !item.url || (item.url !== top.url && !top.copies?.includes(item.url));
-  const found = suggest(settled, scope, {
-    recents,
-    saved: held.saved.filter(notTop),
-    played: held.played.filter(notTop),
-  });
+  const found = suggest(text, recents);
   if (link)
     return (
       <PaletteLink
@@ -1017,42 +971,12 @@ function Typed({
           </div>
         </div>
       )}
-      {found.recents.length > 0 && (
+      {found.length > 0 && (
         <CommandGroup heading="Recent searches" data-search-recents>
-          {found.recents.map((query) => (
+          {found.map((query) => (
             <CommandItem key={query} value={`recent:${query}`} onSelect={() => onRecent(query)}>
               <span className="truncate">{query}</span>
             </CommandItem>
-          ))}
-        </CommandGroup>
-      )}
-      {found.saved.length > 0 && (
-        <CommandGroup heading="Saved">
-          {found.saved.map((item) => (
-            <TitleRow
-              key={item.key}
-              value={item.key}
-              title={item.title}
-              detail={item.detail}
-              thumbnail={item.thumbnail}
-              images={item.images}
-              onSelect={() => onOpen(item.href)}
-            />
-          ))}
-        </CommandGroup>
-      )}
-      {found.played.length > 0 && (
-        <CommandGroup heading="Played">
-          {found.played.map((item) => (
-            <TitleRow
-              key={item.key}
-              value={item.key}
-              title={item.title}
-              detail={item.detail}
-              thumbnail={item.thumbnail}
-              images={item.images}
-              onSelect={() => onOpen(item.href)}
-            />
           ))}
         </CommandGroup>
       )}

@@ -1,6 +1,5 @@
 import { useRef, type PointerEvent, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
-import { useDebouncedValue } from "@tanstack/react-pacer";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
 import { Kbd, Spinner } from "@avoid.quest/ui";
@@ -8,7 +7,6 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { usePlayOn } from "@/components/PlayOn";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
-import { askAfter, askFrom } from "@/search";
 import type { SearchScope } from "@/search-palette";
 import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { groupLabels } from "@/sections/find/search-groups";
@@ -17,8 +15,20 @@ import { useSearch } from "@/sections/find/useSearch";
 
 // The palette is a glance at the results: the first of each kind.
 const perKind = 3;
+
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
-const menuVerbs = ["Play", "Play all", "Play next", "Queue", "Queue all", "Open"];
+const menuVerbs = [
+  "Resume",
+  "Play",
+  "Play all",
+  "Play next",
+  "Queue",
+  "Queue all",
+  "Play where it was heard",
+  "Open",
+  "Details",
+  "Remove from Up next",
+];
 export const rowMenu = (hit: SearchHit) =>
   hit.actions
     .filter(
@@ -28,19 +38,23 @@ export const rowMenu = (hit: SearchHit) =>
     .sort((a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label));
 
 /**
- * The search for what's typed, as the results page shows it (useSearch), once typing pauses. The best match stays once
- * the selection moves (`moved`). See all results opens on what the palette already has.
+ * The search for what's typed, as the results page shows it (useSearch). The best match stays once the selection moves
+ * (`moved`). See all results opens on what the palette already has.
  */
 export function usePaletteHits(text: string, scope: SearchScope, moved: boolean) {
   // As typed, so a space after the last word finishes it (searchRelevance).
-  const [typed] = useDebouncedValue(text, { wait: askAfter });
-  const query = typed.trim().length >= askFrom ? typed : "";
-  const search = useSearch({ query, scope, typing: true, frozen: moved, limit: () => perKind });
+  const search = useSearch({
+    query: text,
+    scope,
+    typing: true,
+    frozen: moved,
+    limit: () => perKind,
+  });
   const groups = search.groups.map((group) => ({ ...group, hits: group.hits.slice(0, perKind) }));
   return {
-    query: query.trim(),
+    query: text.trim(),
     top: search.best,
-    awaitsTop: !!query && search.awaitsBest,
+    awaitsTop: search.awaitsBest,
     groups,
     hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
     /** The kinds that hold more than shows. */

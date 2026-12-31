@@ -1,5 +1,11 @@
 import { searchWords } from "@avoid.quest/sources";
-import { canReturn, searchRelevance, type SearchKind, type SearchRouteState } from "./search";
+import {
+  canReturn,
+  houseSource,
+  searchRelevance,
+  type SearchKind,
+  type SearchRouteState,
+} from "./search";
 
 /** What a search is narrowed to before it runs: the results page's kind and source, or none. */
 export type SearchScope = Pick<SearchRouteState, "kind" | "source">;
@@ -36,6 +42,7 @@ const scopes: Scope[] = [
   { kind: "audio", label: kindLabels.audio, words: [], typed: true },
   { kind: "radio", label: kindLabels.radio, words: [], typed: true },
   { kind: "live", label: kindLabels.live, words: ["streams", "stream"], typed: true },
+  { source: houseSource, label: houseSource, words: ["saved", "played"] },
   { source: "Radio archives", label: "Radio archives", words: ["archives", "lyl", "nts"] },
   { source: "Mixcloud", label: "Mixcloud", words: ["mc"] },
   { source: "SoundCloud", label: "SoundCloud", words: ["sc"] },
@@ -112,41 +119,11 @@ export const scopeLabels = (current: SearchScope) => [
 ];
 export const hasScope = (current: SearchScope) => !!current.kind || current.source !== "All";
 
-/** A held title; `context` (its series, album or artist) matches too. */
-type Titled = { title: string; source?: string; context?: string };
-/**
- * The field's suggestions while typing, from what the client already holds: recent searches, and saved and played
- * titles. Never a source's search. A scope narrows them to the titles whose source it can hold.
- */
-export function suggest<T extends Titled, P extends Titled>(
-  text: string,
-  current: SearchScope,
-  held: { recents: string[]; saved: T[]; played: P[] },
-  limit = 3,
-) {
+/** The recent searches that the typed text begins or is part of. */
+export function suggest(text: string, recents: string[], limit = 3) {
   const { strong } = searchRelevance(text, true);
   const typed = fold(text.trim());
-  const titled = <I extends Titled>(items: I[]) =>
-    items
-      .filter(
-        (item) =>
-          strong({ title: `${item.title} ${item.context ?? ""}` }) &&
-          (current.source === "All" || !item.source || item.source === current.source) &&
-          (!item.source || canReturn(item.source, current.kind)),
-      )
-      .slice(0, limit);
-  const seen = new Set<string>();
-  const once = <I extends Titled>(item: I) => {
-    const key = item.title.toLocaleLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  };
-  return {
-    recents: held.recents
-      .filter((query) => fold(query.trim()) !== typed && strong({ title: query }))
-      .slice(0, limit),
-    saved: titled(held.saved).filter(once),
-    played: titled(held.played).filter(once),
-  };
+  return recents
+    .filter((query) => fold(query.trim()) !== typed && strong({ title: query }))
+    .slice(0, limit);
 }

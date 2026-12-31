@@ -194,3 +194,64 @@ test("a half-watched film stays in Continue however much was finished since", as
     store.close();
   }
 });
+
+test("a search finds everything ever played, by its title or by whom it is, however long ago", async () => {
+  const store = openStore(":memory:");
+  const plays = 250;
+  for (let index = 0; index < plays; index++)
+    store.saveProgress(
+      "household",
+      {
+        mediaId: `media:${String(index).padStart(64, "0")}`,
+        title: index ? `Mix ${index}` : "Maria También",
+        position: 0,
+        duration: 200,
+        watched: false,
+        lastPlayedAt: index + 1,
+      },
+      {
+        id: `entry-${index}`,
+        source: `web:https://soundcloud.com/a/${index}`,
+        title: "Any",
+        ...(index
+          ? {}
+          : { creator: { title: "Khruangbin", url: "https://soundcloud.com/khruangbin" } }),
+      },
+    );
+  try {
+    const titles = async (query: string) =>
+      (await read(store, `?q=${encodeURIComponent(query)}`)).map(({ title }) => title);
+    assert.deepEqual(await titles("maria tambien"), ["Maria También"]);
+    assert.deepEqual(await titles("khruang"), ["Maria También"]);
+    assert.deepEqual(await titles("kruangbin"), ["Maria También"]);
+    assert.deepEqual(await titles("mix 249"), ["Mix 249"]);
+    assert.deepEqual(await titles("blender"), []);
+  } finally {
+    store.close();
+  }
+});
+
+test("an old play is found behind many newer ones that are called nearly so", async () => {
+  const store = openStore(":memory:");
+  const plays = ["Heat", ...Array.from({ length: 60 }, (_, index) => `Heart song ${index}`)];
+  for (const [index, title] of plays.entries())
+    store.saveProgress(
+      "household",
+      {
+        mediaId: `media:${String(index).padStart(64, "0")}`,
+        title,
+        position: 0,
+        duration: 200,
+        watched: false,
+        lastPlayedAt: index + 1,
+      },
+      { id: `entry-${index}`, source: `web:https://soundcloud.com/a/${index}`, title },
+    );
+  try {
+    const found = await read(store, "?limit=50&q=heat");
+    assert.equal(found[0].title, "Heat");
+    assert.equal(found.length, 50);
+  } finally {
+    store.close();
+  }
+});

@@ -15,6 +15,7 @@ import {
   type WatchingProfile,
 } from "../shared/viewing";
 import type { VideoQuality } from "../shared/providers";
+import { howItAnswers } from "../shared/search-words";
 import { validProviderCollection } from "./validation";
 import { RadioError, type createRadio } from "./radio";
 import { playbackMediaId, ViewingError } from "./progress";
@@ -166,6 +167,37 @@ export function createCatalog({ radio, viewing }: Services) {
       return !identity || (latest.get(identity) ?? 0) <= item.lastPlayedAt!;
     });
   };
+  // Everything ever played that can answer `query`: what has its words first, then what only nearly does, each latest
+  // first, so many near ones never hide an old one that was meant. A long history is read a hundred plays at a time, about
+  // a millisecond's worth, so Live's sound passes.
+  const searchHistory = async (query: string, limit: number, signal: AbortSignal) => {
+    const { store } = viewing!;
+    const answers = howItAnswers(query);
+    const plays = store.playedSince(0).toSorted((a, b) => b.lastPlayedAt - a.lastPlayedAt);
+    const found: { item: HistoryItem; answer: number }[] = [];
+    let sure = 0;
+    for (const [index, { mediaId }] of plays.entries()) {
+      if (index && index % 100 === 0) await setImmediate();
+      if (signal.aborted || sure === limit) break;
+      const item = store.sharedProgress(mediaId),
+        source = store.historySource(mediaId);
+      const said = [
+        item?.title,
+        source?.creator?.title,
+        source?.subtitle,
+        source?.collection?.title,
+        source?.collection?.parent?.title,
+      ];
+      const answer = answers(said.join(" "));
+      if (!item || !answer) continue;
+      found.push({ item, answer });
+      if (answer === 3) sure++;
+    }
+    return found
+      .toSorted((a, b) => b.answer - a.answer)
+      .slice(0, limit)
+      .map(({ item }) => item);
+  };
   const historyView = (item: HistoryItem): HistoryItem => {
     const { queue, currentEntryId } = viewing!.session.state;
     const queueEntry =
@@ -306,6 +338,13 @@ export function createCatalog({ radio, viewing }: Services) {
             const items = (await unfinished(limit)).map(historyView);
             viewing.refreshHistory?.(items.slice(0, continueShown));
             return Response.json({ items, profile: activeProfile });
+          }
+          const query = searchParams.get("q")?.trim();
+          if (query !== undefined) {
+            if (!query || query.length > 200)
+              throw new RequestError("Search with up to 200 letters.");
+            const found = await searchHistory(query, limit, request.signal);
+            return Response.json({ items: found.map(historyView), profile: activeProfile });
           }
           const items = viewing.store
             .sharedHistory(limit, (mediaId) => {

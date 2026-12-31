@@ -1,5 +1,6 @@
-import { linkTarget, providerForUrl } from "../shared/providers";
+import { linkTarget, mediaIdentity, providerForUrl } from "../shared/providers";
 import { searchWords } from "@avoid.quest/sources";
+import { isInside, isMistyped } from "../shared/search-words";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
 /**
@@ -33,6 +34,21 @@ function pageKey(url?: string) {
     return;
   }
 }
+
+/**
+ * What a hit is, wherever it was found: a station by its id, a film or an episode by its own (whose address can change
+ * its site, its name and its language, and tells episodes apart only after the "?"), anything else by its page.
+ */
+export function identityOf(hit: Pick<SearchHit, "id" | "url" | "radio">) {
+  const { id, url, radio } = hit;
+  const before = identities.get(hit);
+  if (before) return before;
+  const identity = radio ? `radio:${radio.id}` : (url && mediaIdentity(url)) || pageKey(url) || id;
+  identities.set(hit, identity);
+  return identity;
+}
+// Every answer looks at all of them again.
+const identities = new WeakMap<Pick<SearchHit, "id" | "url" | "radio">, string>();
 
 type Named = Pick<SearchHit, "title"> &
   Partial<Pick<SearchHit, "source" | "meta" | "creator" | "context" | "radio" | "kind">>;
@@ -70,7 +86,7 @@ export function wordsOf(hit: Named): Words {
   return words;
 }
 
-type Copyable = Named & Pick<SearchHit, "source" | "url" | "duration" | "copies" | "also">;
+type Copyable = Named & Pick<SearchHit, "source" | "url" | "duration" | "copies" | "also" | "held">;
 // Uploads of one recording agree to a tenth of a second between catalogues; an hour's mix loses some silence at its ends.
 const sameLength = (one: number, other: number) =>
   Math.abs(one - other) <= Math.max(2, 0.01 * Math.max(one, other));
@@ -112,7 +128,8 @@ export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
     const target = entry ?? { hit, pages: [] };
     if (entry) {
       const all = [entry.hit, ...others.map((other) => other.hit), hit];
-      const first = naming.length ? hit : entry.hit;
+      // What the house has stands for every copy.
+      const first = naming.length && !entry.hit.held ? hit : entry.hit;
       const folded = all.filter((each) => each !== first);
       entry.hit = {
         ...first,
@@ -147,8 +164,11 @@ export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
   return [...kept].map((entry) => entry.hit);
 }
 
+/** The scope of what the house has: saved, played, up next. */
+export const houseSource = "Saved and played";
 const searchSources = [
   "All",
+  houseSource,
   "Shared sources",
   "YouTube",
   "Bandcamp",
@@ -266,23 +286,6 @@ export function typedRow(text: string, connected: boolean) {
 export const answering = <Hit>(hits: Hit[], close: (hit: Hit) => boolean, answered: boolean) =>
   answered && !hits.some(close) ? () => true : close;
 
-// Chinese, Japanese and Thai put no spaces between words.
-const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
-/** One letter wrong, missing or too many, or two turned round; short words and numbers are too alike to tell. */
-function isMistyped(asked: string, word: string) {
-  if (asked.length < 4 || Math.abs(asked.length - word.length) > 1 || /\d/.test(asked + word))
-    return false;
-  let same = 0;
-  while (same < asked.length && asked[same] === word[same]) same++;
-  const left = asked.slice(same),
-    right = word.slice(same);
-  return (
-    left.slice(1) === right.slice(1) ||
-    left.slice(1) === right ||
-    left === right.slice(1) ||
-    `${left[1]}${left[0]}${left.slice(2)}` === right
-  );
-}
 /**
  * How hits answer a query. A word matches a whole word of the hit, folded; while `typing`, the last word may be the start
  * of one until a space finishes it, so "dj al" already finds DJ Alé and "dj ale " or a submitted "dj ale" doesn't find
@@ -295,7 +298,7 @@ export function searchRelevance(query: string, typing = false) {
   const matches = (part: string, word: string) =>
     part === word ||
     (open && word === words.at(-1) && part.startsWith(word)) ||
-    (unspaced.test(word) && part.includes(word));
+    isInside(word, part);
   const exact = answers(words, matches),
     mistyped = answers(
       words,
