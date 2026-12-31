@@ -22,7 +22,8 @@ import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/NowPlayingBar";
 import { comesNext } from "./player-presentation";
 import { SoughtFrame } from "./SoughtFrame";
-import { hasUpNext, UpNextButton } from "./UpNextButton";
+import { hasUpNext } from "./UpNextButton";
+import { UpNextTool } from "./UpNextTool";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
@@ -42,6 +43,7 @@ export function PlayerBand({
   queueTrigger,
   queueOpen,
   setQueueOpen,
+  queueFocus,
   panel,
   setPanel,
   fullscreen,
@@ -55,6 +57,8 @@ export function PlayerBand({
   queueTrigger: RefObject<HTMLButtonElement | null>;
   queueOpen: boolean;
   setQueueOpen: (open: boolean) => void;
+  /** What has the focus once Up next closes; true for its button. */
+  queueFocus: () => HTMLElement | true;
   panel: boolean;
   setPanel: (open: boolean) => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
@@ -148,12 +152,17 @@ export function PlayerBand({
                   run={run}
                 />
               )}
-              <UpNextButton
-                ref={queueTrigger}
-                state={state}
-                aria-expanded={queueOpen}
-                onClick={() => setQueueOpen(!queueOpen)}
-              />
+              {state && (
+                <UpNextTool
+                  button={queueTrigger}
+                  state={state}
+                  connected={connected}
+                  run={run}
+                  open={queueOpen}
+                  onOpenChange={setQueueOpen}
+                  finalFocus={queueFocus}
+                />
+              )}
               {/* One press for subtitles, where there are any; which ones is in Options. */}
               <CaptionsButton
                 disabled={!transportReady}

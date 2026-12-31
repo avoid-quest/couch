@@ -912,7 +912,7 @@ html:has(body.tv-presentation),
 /* The mixer's Sheet (phones, the TV, long lists) stays as it is: solid, since it lies over the band, whose controls would
    show through a translucent one. */
 html:has(.player-page[data-osd]) [data-slot="popover-content"],
-.player-page[data-osd] :is(.player-queue, .player-next-up) {
+.player-page[data-osd] .player-next-up {
   background: var(--player-surface);
   box-shadow: none;
 }
@@ -939,28 +939,15 @@ html:has([data-slot="popover-content"]) .player-next-up {
   text-align: center;
   pointer-events: none;
 }
-/* A playing picture never moves or resizes for a panel. Up next over it is a panel at the right above the band, as
-   Netflix's episodes panel (full width on phones); the Next card waits above the band at the right. */
+/* What waits after the last thing played (PlayerPage); else Up next opens over its button. */
 .player-queue {
   display: none;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow-y: auto;
   pointer-events: auto;
 }
-/* It is one of the band's panels (Volume, Devices, the gear's menu): their surface and corner, their wide width,
-   their .75rem inset, and the same place, 8px above the band and ending at the gutter. */
-.player-page[data-osd][data-queue-open] .player-queue {
-  display: flex;
-  position: absolute;
-  z-index: 30;
-  right: var(--gutter);
-  bottom: calc(var(--bottom-bar, 0px) + 8px);
-  width: min(32rem, calc(100% - 2 * var(--gutter)));
-  max-height: calc(100% - var(--player-top, 0px) - var(--bottom-bar, 0px) - 1.5rem);
-  padding: 0.25rem 0.75rem 0.75rem;
-  border-radius: var(--radius-lg);
-}
+/* The Next card waits above the band at the right. */
 .player-next-up {
   position: absolute;
   z-index: 20;
@@ -1200,45 +1187,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   grid-column: 3;
   justify-self: end;
 }
-@media (min-width: 960px) {
-  /* The artwork has the room; Up next, summoned from its button, is a panel over the room at the right above the band,
-     as it is over a picture. */
-  .player-page[data-artwork-stage][data-queue-open] .player-queue {
-    display: flex;
-    position: absolute;
-    z-index: 30;
-    right: 0;
-    bottom: 0;
-    width: min(28rem, 100%);
-    max-height: 100%;
-    padding: 0.25rem 0.75rem 0.75rem;
-    border-radius: var(--radius-lg);
-    background: rgb(12 12 12 / 82%);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
-    backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 70%);
-  }
-  /* The copy steps aside under it, so the panel never cuts its title in two. */
-  .player-page[data-artwork-stage][data-queue-open]:not([data-beside]) [data-player-audio-copy] {
-    visibility: hidden;
-  }
-}
 @media (max-width: 959px) {
-  /* On phones Up next lies over the middle of the picture, and what the status says would show through its rows. */
-  .player-page[data-osd][data-queue-open] .player-status {
-    visibility: hidden;
-  }
-  /* On phones audio's Up next replaces the artwork. */
-  [data-artwork-stage][data-queue-open] .player-workspace {
-    inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1rem);
-  }
-  [data-artwork-stage][data-queue-open] .player-main {
-    display: none;
-  }
-  [data-artwork-stage][data-queue-open] .player-queue {
-    display: flex;
-    grid-row: 1;
-  }
   .player-control-row {
     column-gap: 0.5rem;
   }
@@ -1335,16 +1284,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
     font-size: 1.125rem;
   }
 }
-@media (max-width: 959px) and (max-height: 500px) {
-  /* Between the two bands a phone on its side has no room for a single row, so Up next takes theirs until it closes. */
-  [data-artwork-stage][data-queue-open] .player-workspace {
-    inset-block: 0.5rem;
-  }
-  :is([data-artwork-stage], [data-osd])[data-queue-open] :is(.player-top, .player-band) {
-    display: none;
-  }
-}
-
 .player-page[data-player-idle][data-queue-open] .player-workspace {
   inset: 4.5rem var(--gutter) 1rem;
   display: flex;

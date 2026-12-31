@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
-import { useCloseOnBack } from "@avoid.quest/ui";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { IdentifySong } from "@/components/IdentifySong";
-import { playbackCapabilities, toolPanel } from "@/components/PlaybackTransport";
+import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { coverAt } from "@/cover";
 import { restoreDetailFocus } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
@@ -31,15 +30,6 @@ import { IdentifyButton, useHeardHere } from "./StationDay";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-// From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.
-const wideQuery = "(min-width: 960px)";
-const subscribeWide = (onChange: () => void) => {
-  const media = window.matchMedia(wideQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-};
-const isWide = () => window.matchMedia(wideQuery).matches;
-
 export function PlayerPage({
   queueOpen: requestedQueueOpen,
   onQueueOpenChange,
@@ -48,7 +38,7 @@ export function PlayerPage({
   // Leaving the player, by any route, leaves the full screen it entered.
   const exitFullscreen = fullscreen.exit;
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
-  const { nativeHost, videoQualityPreference } = useSessionGate();
+  const { nativeHost } = useSessionGate();
   const {
     credentials,
     available,
@@ -73,7 +63,6 @@ export function PlayerPage({
   const firstTransport = () =>
     root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)");
   const surface = () => root.current?.querySelector<HTMLElement>("[data-player-surface]");
-  const wide = useSyncExternalStore(subscribeWide, isWide);
 
   const [localQueueOpen, setLocalQueueOpen] = useState(false);
   const queueOpen = playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
@@ -85,31 +74,10 @@ export function PlayerPage({
     [onQueueOpenChange],
   );
   const queueTrigger = useRef<HTMLButtonElement>(null);
-  const queueClose = useRef<HTMLButtonElement>(null);
   const clickOpened = useRef<Element | null>(null);
-  const closeQueue = useCallback(() => {
-    setQueueOpen(false);
-    // Up next is still expanded until the route commits, so one a click opened hands focus to the picture here.
-    if (clickOpened.current && clickOpened.current === queueTrigger.current) {
-      clickOpened.current = null;
-      surface()?.focus({ preventScroll: true });
-      return;
-    }
-    const buttons = [
-      queueTrigger.current,
-      root.current?.querySelector<HTMLButtonElement>("button[data-play-button]:not(:disabled)"),
-    ];
-    // A TV's Down opened it from the picture, which has no controls then.
-    const isThere = (button?: HTMLElement | null) =>
-      !!button?.getClientRects().length && !button.closest("[inert]");
-    (buttons.find(isThere) ?? surface())?.focus({ preventScroll: true });
-  }, [setQueueOpen]);
-  const queueBeside = wide && artworkStage;
-  // On a phone each covers the player, so Back closes it first. A remote's Up next opens the player on the list, and Back
-  // returns to that remote.
-  const [cameForQueue, setCameForQueue] = useState(queueOpen);
-  if (cameForQueue && !queueOpen) setCameForQueue(false);
-  useCloseOnBack(queueOpen && !wide && !cameForQueue, closeQueue);
+  const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen]);
+  // A TV's Down opened it from the picture, which gets the focus back.
+  const openedFromPicture = useRef(false);
 
   // The gear's menu belongs to what plays: another item closes it.
   const [panelFor, setPanelFor] = useState<string | null>(null);
@@ -118,7 +86,7 @@ export function PlayerPage({
     setPanelFor(null);
   }, [active, player?.playbackId]);
 
-  const info = usePlayerInfo(surface, wide);
+  const info = usePlayerInfo(surface);
   // While this device shares, the bands stay up, so the top band's Stop sharing stays on screen.
   const autoHide = connected && player?.status === "playing" && !artworkStage && !sharing;
   const { shown, peek, hide, wake } = useControlsShown({
@@ -130,10 +98,6 @@ export function PlayerPage({
     held: panel || queueOpen,
     covered: info.overPicture,
   });
-  // Back from a row's Details returns to its opener; else Up next opens on Close.
-  useEffect(() => {
-    if (queueOpen && !restoreDetailFocus(location.state.detailFocus)) queueClose.current?.focus();
-  }, [queueOpen]);
   const { transportReady } = playbackCapabilities(state, connected);
   // Unattended playback starts on the picture so automatic focus cannot pin the bands open.
   // A TV's keys act on a picture; beside artwork, and where something is wrong, they start on what can be pressed.
@@ -178,7 +142,11 @@ export function PlayerPage({
     panel,
     closePanel: () => setPanelFor(null),
     queueOpen,
-    openQueue: () => setQueueOpen(true),
+    openQueue: () => {
+      openedFromPicture.current = true;
+      wake(true);
+      setQueueOpen(true);
+    },
     closeQueue,
     info: info.info,
     infoOverPicture: info.overPicture,
@@ -220,10 +188,6 @@ export function PlayerPage({
   // An explicitly opened queue remains available after playback stops.
   if (!current && !queueOpen && !playerTarget) return null;
 
-  // Up next over a picture grows from its button, as the band's Popovers do; it ends at the tools' edge as they do.
-  const queueOrigin = queueOpen
-    ? `calc(100% - ${(queueTrigger.current?.offsetWidth ?? 0) / 2 - (toolPanel(queueTrigger.current).alignOffset ?? 0)}px) 100%`
-    : undefined;
   const identifyKey = JSON.stringify([
     credentials.origin,
     credentials.token,
@@ -246,7 +210,7 @@ export function PlayerPage({
       data-osd={osd || undefined}
       data-artwork-stage={artworkStage || undefined}
       data-info={info.info || undefined}
-      data-queue-open={queueOpen || undefined}
+      data-queue-open={(queueOpen && !current) || undefined}
       data-player-idle={!current || undefined}
       data-beside={hasBeside || undefined}
       aria-label="Player"
@@ -270,7 +234,6 @@ export function PlayerPage({
         wake={wake}
         panel={panel}
         queueOpen={queueOpen}
-        queueBeside={queueBeside}
         closeQueue={closeQueue}
         closeInfo={info.overPicture ? () => info.show(false) : undefined}
         fullscreen={fullscreen}
@@ -315,32 +278,15 @@ export function PlayerPage({
             </div>
           )}
         </div>
-        {/* Up next is summoned from its button: over a picture, and over the room beside artwork, a panel at the right above
-          the band, as Netflix's episodes panel; on phones it takes the artwork's place. It closes from its heading row,
-          and what plays now heads the list where the player's own title is off screen: beside artwork, where the copy steps aside
-          under it (wide) or it takes the artwork's place (phones). */}
-        {queueOpen && (
-          <aside
-            data-player-queue
-            aria-label="Up next"
-            className={cn(
-              "player-queue",
-              (osd || queueBeside) &&
-                "duration-150 ease-out motion-safe:animate-in fade-in-0 zoom-in-90",
-            )}
-            style={osd || queueBeside ? { transformOrigin: queueOrigin } : undefined}
-          >
+        {/* What waits stays after the last thing played, where there is no button for it any more. */}
+        {queueOpen && !current && (
+          <aside data-player-queue className="player-queue">
             <QueuePanel
               state={state}
               credentials={credentials}
               connected={connected}
               available={available}
-              nativeHost={nativeHost}
-              defaultQuality={videoQualityPreference.quality}
               run={run}
-              current={artworkStage}
-              onClose={queueOpen ? closeQueue : undefined}
-              closeRef={queueClose}
             />
           </aside>
         )}
@@ -355,7 +301,11 @@ export function PlayerPage({
           clickOpened={clickOpened}
           queueTrigger={queueTrigger}
           queueOpen={queueOpen}
-          setQueueOpen={setQueueOpen}
+          setQueueOpen={(open) => {
+            if (open) openedFromPicture.current = false;
+            setQueueOpen(open);
+          }}
+          queueFocus={() => (openedFromPicture.current ? (surface() ?? true) : true)}
           panel={panel}
           setPanel={(open) => {
             setPanelFor((open && player?.playbackId) || null);

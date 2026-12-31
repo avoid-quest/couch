@@ -23,7 +23,7 @@ const listLength = 4;
 /** Up next as a timetable: each entry starts when the one before it ends. */
 export function UpNextRow() {
   const { credentials, available, current } = useShell();
-  const { state, connected, run, nativeHost, videoQualityPreference } = useSessionGate();
+  const { state, connected, run } = useSessionGate();
   const [isOpen, setIsOpen] = useState(false);
   const playbackClock = usePlaybackClock();
   const now = useDurationClock();
@@ -119,8 +119,6 @@ export function UpNextRow() {
               credentials={credentials}
               connected={connected}
               available={available}
-              nativeHost={nativeHost}
-              defaultQuality={videoQualityPreference.quality}
               run={run}
               titled={false}
             />

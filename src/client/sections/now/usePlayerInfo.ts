@@ -8,13 +8,13 @@ import { usePlaying } from "./usePlaying";
  * show's genres and host), in place beside artwork and over the foot of a picture. It belongs to what this Playback
  * shows, so another entry or Playback starts calm, while a new programme on the same station keeps it open.
  */
-export function usePlayerInfo(surface: () => HTMLElement | null | undefined, wide: boolean) {
+export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
   const { state, current, artworkStage } = usePlaying();
   const location = useLocation();
   const infoKey = current ? `${state?.playback}:${current.id}:${current.source}` : null;
   const [infoFor, setInfoFor] = useState<string | null>(null);
   const info = !!infoKey && infoFor === infoKey;
-  useCloseOnBack(info && !wide, () => setInfoFor(null));
+  useCloseOnBack(info, () => setInfoFor(null));
   useEffect(() => {
     setInfoFor(null);
   }, [infoKey]);
