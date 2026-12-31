@@ -740,6 +740,58 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   expect(f.requests.at(-1)!.url).toBe("https://media.example/1.ts?sig=new");
 });
 
+test("links of every age read the latest renewal, also where picture and sound share a key", async () => {
+  const f = fixture();
+  let age = 0;
+  const at = (path: string, of = age) => `https://media.example/${path}?age=${of}`;
+  const publish = () => {
+    f.manifest(
+      source,
+      `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",URI="${at("a.m3u8")}"\n#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${at("v.m3u8")}\n`,
+    );
+    for (const list of ["v", "a"])
+      f.manifest(
+        at(`${list}.m3u8`),
+        `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-KEY:METHOD=AES-128,URI="${at("key")}"\n#EXTINF:2,\n${at(`${list}1.ts`)}\n#EXTINF:2,\n${at(`${list}2.ts`)}\n#EXT-X-ENDLIST\n`,
+      );
+  };
+  publish();
+  const names = ["key", "v1.ts", "v2.ts", "a1.ts", "a2.ts"];
+  const renewal = {
+    current: { source },
+    renew: async () => {
+      for (const name of names)
+        f.replies.set(at(name), () => response(source, "", { status: 403 }));
+      age++;
+      publish();
+      return { source };
+    },
+  };
+  const media = await f.relay.prepare(
+    "playing",
+    { source, publicNetwork: true, renewal },
+    {},
+    target,
+    signal(),
+  );
+  const links = async (link: string) =>
+    [...(await (await f.serve(link)).text()).matchAll(/https:[^\s"]+/g)].map(([url]) => url);
+  // What a Device that starts now is given: the key and two segments, for picture and for sound.
+  const given = async () => (await Promise.all((await links(media.source)).map(links))).flat();
+  const all = await given();
+  for (let renewals = 1; renewals <= 3; renewals++) {
+    f.replies.set(at("v1.ts"), () => response(at("v1.ts"), "", { status: 403 }));
+    await f.serve(all.find((link) => link.includes(encodeURIComponent(at("v1.ts"))))!);
+    expect(age).toBe(renewals);
+    for (const link of all) {
+      expect((await f.serve(link)).status).toBe(200);
+      const name = new URL(new URL(link).searchParams.get("url")!).pathname.slice(1);
+      expect(f.requests.at(-1)!.url).toBe(at(name));
+    }
+    all.push(...(await given()));
+  }
+});
+
 test("an address renews the item once: a refused retry or an unchanged expiring address ends it", async () => {
   const f = fixture();
   const file = "https://media.example/video.mp4";
