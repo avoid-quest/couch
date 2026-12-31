@@ -90,7 +90,7 @@ test("what a browser throws while it captures goes to the log, and a person read
     ]) {
       globals.MediaStreamTrackProcessor = processor;
       await expect(prepareCaptureAudio({} as MediaStreamTrack, true)).rejects.toThrow(
-        new Error(SOUND_STOPPED),
+        new Error("The sound couldn't start. Try again."),
       );
     }
     globals.Worker = class extends EventTarget {
