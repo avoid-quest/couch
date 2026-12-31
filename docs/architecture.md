@@ -73,18 +73,34 @@ Playback at a time.
   window looks at never does, nor does a shared source's Play on. It's kept in
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
-  Remote's Play goes to its TV. Queue with nothing in view starts one Up next on
-  the Couch computer, unless the Device chose a place, is a TV or has a Remote
-  open; what merely runs on another Device isn't joined.
-- Each controller looks at the Playback its selected Device serves. When that
-  Playback stops or ends, Core moves the controller to the Playback running on
-  its own Device, else the newest running Playback it may control, else to where
-  its Play goes. A controller whose Device serves nothing looks at the Couch
-  computer's Playback, else one waiting for a Device, else the newest running
-  one, of those it may control; TVs keep to their own. Remote and its Up next select the TV only while open:
-  leaving them or disconnecting restores the previous Playback when it still
-  runs and may be controlled, else the same fallback. A restart restores queues
-  without outputs; Resume of the item a queue stopped at goes on with that queue.
+  Remote's Play goes to its TV.
+- **Where Queue goes** (`queued`): to what the window shows, if that plays, or is
+  paused, on a Device that's online. Only when it shows nothing like that, to what
+  the house hears (the Couch computer's Playback, else one waiting for a Device, else
+  the newest running one that isn't on somebody's own Device alone), else to what was
+  stopped there, waits or is offline, else to such a list anywhere, else to a new Up
+  next where its Play goes, or on the Couch computer if it chose no place. It never
+  goes to a share that waits, as nobody hears a song there. The window then looks at
+  the list it added to. A TV and an open Remote queue on what they look at.
+- **What a window looks at** (`lookedAt`): `views` keeps two Playbacks for each
+  Device, what it _had_ (it plays there or did last) and what a person there
+  _picked_ (chose, started elsewhere or added to). The pick goes first while it
+  plays on a Device that's online, or waits for one. Once it's stopped, ended or
+  offline it's over for good, whatever plays there next. Then comes what plays on
+  the Device, whoever played it there, then what it had: stopped and empty for its
+  Undo, playing where it moved, or waiting. A new Play that goes on with a stopped
+  Playback takes it out of every other Device's view. Without any of it a window
+  shows nothing, and what others play is under Playing now. Who leaves a Live, or is
+  removed from it, no longer has it.
+- A Device that has played, picked and stopped nothing since Core runs, as a phone
+  that just opened Couch, has no such entry. It looks at where its Play goes, else at
+  what the house hears; a TV doesn't do the latter. A connection that breaks off or a
+  second window changes nothing: they are the same Device.
+- Any TV can go on with what waits. A share that waits asks only on the Device that
+  shares it and where it was; AirPlay asks on all.
+- Remote and its Up next look at their TV only while open; what the Device looks at
+  stays as it is underneath. A restart restores queues without outputs; Resume of the
+  item a queue stopped at goes on with that queue.
 - A listener's ordinary Play on its own Device leaves the Live, as Play on does.
 - **Play on** isolates the Devices it names, each with picture, sound or both, in
   one Playback; it's refused, changing nothing, unless every one of them allows

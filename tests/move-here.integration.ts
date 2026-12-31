@@ -449,6 +449,49 @@ test(
 );
 
 test(
+  "a TV shows what plays on it: not what ends elsewhere, and what comes after a film that moved away",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
+    try {
+      const tv = await f.connect(2, "&tv=1&video=1&audio=1"),
+        phone = f.receiver,
+        source = `${f.hub.origin}/api/health`;
+      const play = async (by: typeof tv, id: string, deviceId: string, on = tv) => {
+        const entry = { id, title: id, source: `${source}?${id}` };
+        const played = await by.command({ type: "enqueue", entry, playNow: true, deviceId });
+        assert.ok(played.ok, played.error);
+        await until(() => on.state.currentEntryId === id && !!on.load());
+        await until(() => on.load()!.playbackId === on.state.player.playbackId);
+        on.report({ playbackId: on.load()!.playbackId, position: 10, duration: 100 });
+        await until(() => on.state.player.status === "playing");
+      };
+      await play(phone, "elsewhere", phone.id, phone);
+      await play(tv, "first", tv.id);
+      // It ends by itself.
+      tv.report({
+        playbackId: tv.load()!.playbackId,
+        status: "ended",
+        position: 100,
+        duration: 100,
+      });
+      await until(() => tv.state.playback === null);
+      assert.equal(tv.state.currentEntryId, null);
+      await play(phone, "second", tv.id);
+
+      // The phone takes it, and the TV shows where it is, until something is played on the TV.
+      const moved = await phone.command({ type: "solo", deviceId: phone.id });
+      assert.ok(moved.ok, moved.error);
+      await until(() => tv.state.outputs?.[0]?.deviceId === phone.id);
+      assert.equal(tv.state.currentEntryId, "second");
+      await play(phone, "third", tv.id);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
   "a Play that failed says that the film waits, and a device that joins later doesn't start it",
   { timeout: 20_000 },
   async () => {

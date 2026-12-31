@@ -235,20 +235,19 @@ for (const played of [false, true])
       const f = await liveFixture();
       try {
         const host = await f.connect(-1),
-          speaker = await f.connect(2, "&audio=1");
+          speaker = await f.connect(2, "&audio=1&video=1");
         if (played) {
           assert.equal(
             (
-              await host.command({
+              await speaker.command({
                 type: "enqueue",
                 entry: { id: "earlier", title: "Earlier", source: `${f.hub.origin}/api/health` },
                 playNow: true,
-                deviceId: speaker.id,
               })
             ).ok,
             true,
           );
-          await until(() => host.state.currentEntryId === "earlier");
+          await until(() => speaker.state.currentEntryId === "earlier");
         }
         assert.equal((await host.command(publication)).ok, true);
         assert.equal(
@@ -550,6 +549,74 @@ test("while people keep coming every page hears of each within a second, and not
       times = heard.map((at) => at.get(last)!),
       spread = Math.max(...times) - Math.min(...times);
     assert.ok(spread > 400, `all pages heard of the last one within ${Math.round(spread)} ms`);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const how of ["leaves", "is removed from"])
+  test(`who ${how} a Live with Remote open isn't led back into it as Remote closes`, async () => {
+    const f = await liveFixture();
+    try {
+      const host = await f.connect(-1, "&tv=1"),
+        stays = await f.connect(0, "&audio=1"),
+        gone = await f.connect(1, "&audio=1");
+      assert.equal((await host.command(publication)).ok, true);
+      for (const page of [stays, gone]) {
+        const join = { type: "playLive", sourceId: "concert", deviceId: page.id } as const;
+        assert.equal((await page.command(join)).ok, true);
+      }
+      await until(() => host.state.playbacks![0]?.outputs.length === 2);
+      const playbackId = host.state.playbacks![0]!.id;
+      const remote = (deviceId: string | null) => gone.command({ type: "control", deviceId });
+      assert.equal((await remote(host.id)).ok, true);
+      await until(() => gone.state.controlling === host.id);
+      const out =
+        how === "leaves"
+          ? await gone.command({ type: "leave", playbackId })
+          : await host.command({ type: "removeLiveListener", playbackId, deviceId: gone.id });
+      assert.equal(out.ok, true, out.error);
+      assert.equal((await remote(null)).ok, true);
+      await until(() => gone.state.controlling === gone.id);
+      assert.notEqual(gone.state.playback, playbackId);
+      assert.equal(gone.state.currentEntryId, null);
+    } finally {
+      await f.close();
+    }
+  });
+
+test("who left a Live, or was taken out of it, shows nothing of it, and queues without it", async () => {
+  const f = await liveFixture();
+  try {
+    const host = await f.connect(-1),
+      stays = await f.connect(0, "&audio=1"),
+      leaves = await f.connect(1, "&audio=1"),
+      removed = await f.connect(2, "&audio=1");
+    assert.equal((await host.command(publication)).ok, true);
+    for (const page of [stays, leaves, removed]) {
+      const join = { type: "playLive", sourceId: "concert", deviceId: page.id } as const;
+      assert.equal((await page.command(join)).ok, true);
+      await until(() => page.state.playbacks!.some(({ mode }) => mode === "live"));
+    }
+    await until(() => host.state.playbacks![0]?.outputs.length === 3);
+    const live = host.state.playbacks![0]!.id;
+    assert.equal((await leaves.command({ type: "leave", playbackId: live })).ok, true);
+    const out = { type: "removeLiveListener", playbackId: live, deviceId: removed.id } as const;
+    assert.equal((await host.command(out)).ok, true);
+    await until(() => stays.state.playbacks![0]?.outputs.length === 1);
+    for (const page of [leaves, removed]) {
+      await until(() => page.state.playback !== live);
+      assert.equal(page.state.currentEntryId, null);
+      const entry = { id: page.id, title: "Song", source: `${f.hub.origin}/api/health` };
+      const queued = await page.command({ type: "enqueue", entry });
+      assert.equal(queued.ok, true, queued.error);
+      await until(() => page.state.queue.some(({ id }) => id === page.id));
+    }
+    assert.equal(stays.state.playback, live);
+    assert.equal(stays.state.queue.length, 1);
+    // The last one, too, though the Live goes on without anybody.
+    assert.equal((await stays.command({ type: "leave", playbackId: live })).ok, true);
+    await until(() => stays.state.playback !== live);
   } finally {
     await f.close();
   }
