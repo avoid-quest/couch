@@ -1,51 +1,43 @@
 import { useMutation } from "@tanstack/react-query";
 import { NotSaved } from "@/components/Problem";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Switch } from "@avoid.quest/ui";
+import { SettingsGroup, SwitchRow } from "@/components/SettingsRow";
+import { othersPlayHere } from "@/copy";
 import {
   localDeviceSharing,
   saveLocalDeviceSharing,
   useLocalDeviceSharing,
 } from "@/session/device-id";
+import { thisDevice } from "@/session/presentation";
 import type { DeviceSharing } from "../../../../shared/device-sharing";
 
+const choices: { capability: keyof DeviceSharing; label: string }[] = [
+  { capability: "audio", label: "Speakers" },
+  { capability: "video", label: "Screen" },
+];
+
+/** What others may use of this device. Core accepts it only from the device's own connection, never from an admin. */
 export function DeviceSharingSettings() {
   const sharing = useLocalDeviceSharing();
   const saving = useMutation({
     mutationFn: ({ capability, enabled }: { capability: keyof DeviceSharing; enabled: boolean }) =>
       saveLocalDeviceSharing({ ...localDeviceSharing(), [capability]: enabled }),
   });
-  const choices: Array<{ capability: keyof DeviceSharing; label: string; description: string }> = [
-    {
-      capability: "audio",
-      label: "Speakers",
-      description: "Other devices can play through this device's speakers and set their volume.",
-    },
-    {
-      capability: "video",
-      label: "Screen",
-      description: "Other devices can show video on this device's screen.",
-    },
-  ];
-  // Consent belongs to this device: Core accepts it only from this device's own connection, never from an admin.
   return (
-    <SettingsSection title="Let other devices use" data-tv-local-only>
-      {choices.map(({ capability, label, description }) => (
-        <SettingsRow
+    <SettingsGroup
+      title="Let others play here"
+      description={othersPlayHere(sharing.audio || sharing.video, thisDevice())}
+      data-tv-local-only
+    >
+      {choices.map(({ capability, label }) => (
+        <SwitchRow
           key={capability}
           label={label}
-          description={description}
           problem={saving.variables?.capability === capability && <NotSaved save={saving} />}
-        >
-          <Switch
-            size="sm"
-            aria-label={`Let other devices use ${label.toLowerCase()}`}
-            checked={sharing[capability]}
-            disabled={saving.isPending}
-            onCheckedChange={(enabled) => saving.mutate({ capability: capability, enabled })}
-          />
-        </SettingsRow>
+          checked={sharing[capability]}
+          disabled={saving.isPending}
+          onCheckedChange={(enabled) => saving.mutate({ capability, enabled })}
+        />
       ))}
-    </SettingsSection>
+    </SettingsGroup>
   );
 }

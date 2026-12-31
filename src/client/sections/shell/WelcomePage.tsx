@@ -13,6 +13,7 @@ import {
 import { NotSaved, Problem } from "@/components/Problem";
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
+import { othersPlayHere } from "@/copy";
 import { cn } from "@/lib/utils";
 import { useOnAir } from "@/sections/home/on-air";
 import {
@@ -23,7 +24,7 @@ import {
   useLocalDeviceSharing,
 } from "@/session/device-id";
 import { playsAlong, playsInTheHouse, playStation } from "@/session/first-minute";
-import { deviceKind, isTouch } from "@/session/presentation";
+import { deviceKind, isTouch, thisDevice } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
 import type { PlaybackSummary } from "../../../shared/protocol";
@@ -247,11 +248,7 @@ function LetOthersPlay() {
         <FieldLabel htmlFor="let-others-play" className="text-(length:--text-body)">
           Let others play here
         </FieldLabel>
-        <FieldDescription>
-          {isOn
-            ? `So music and films can follow you to this ${deviceKind()}.`
-            : `This ${deviceKind()} only controls. Nothing plays here unless you start it.`}
-        </FieldDescription>
+        <FieldDescription>{othersPlayHere(isOn, thisDevice())}</FieldDescription>
         <NotSaved save={save} />
       </FieldContent>
       <Switch

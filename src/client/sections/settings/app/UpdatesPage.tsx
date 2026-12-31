@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
-import { couchApp } from "@/session/native-context";
 import { errorText } from "@/error-text";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";
@@ -19,7 +18,6 @@ function UpdatesContent() {
   const { administrator } = useSettingsScope();
   const [error, setError] = useState<string | null>(null);
   const channels = targets.filter((target) => target.state);
-  const local = targets.find((target) => target.local);
   const run = (action: () => Promise<unknown>) => {
     setError(null);
     void action().catch((reason) => setError(errorText(reason)));
@@ -54,15 +52,6 @@ function UpdatesContent() {
               </Select>
             </SettingsRow>
           ))}
-        </SettingsSection>
-      )}
-      {local && !local.tv && couchApp && (
-        <SettingsSection>
-          <SettingsRow label="Logs" description="What Couch did in this run and the one before.">
-            <Button variant="outline" onClick={() => run(couchApp!.showLogs)}>
-              Show logs
-            </Button>
-          </SettingsRow>
         </SettingsSection>
       )}
       <Problem error={error} />

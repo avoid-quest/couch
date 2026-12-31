@@ -29,24 +29,26 @@ export function useSettingsScope() {
 export const pageLabel = (page: SettingsPage) =>
   page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
 
+/** Whether a TV shows this Couch, the Couch computer's own or one that joined: all of them share one text size. */
+export function useHasTv() {
+  const { details, state } = useSessionGate();
+  return !!details?.tvPresentation || !!state?.devices?.some((device) => device.tv);
+}
+
 /**
  * Whether this device can use a page. What it may not change isn't shown to it: TV and sound, Network, the lists of
- * channels and stations and the Couch's updates are an admin's. TV and sound needs a computer that has them.
+ * channels and stations and the Couch's updates are an admin's. TV and sound needs one of them.
  */
 export function useCanOpen() {
   const { details } = useSessionGate();
   const { administrator } = useSettingsScope();
+  const hasTv = useHasTv();
   return (page: SettingsPage) => {
     if (page === "network" || page.startsWith("source-")) return administrator;
     if (page === "tv")
       return (
         administrator &&
-        !!(
-          details?.systemAudio ||
-          details?.tvPresentation ||
-          details?.tvModeChangeable ||
-          details?.tvAppliance
-        )
+        !!(hasTv || details?.systemAudio || details?.tvModeChangeable || details?.tvAppliance)
       );
     if (page === "updates") return administrator || !!couchApp?.updates;
     return true;

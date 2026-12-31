@@ -808,7 +808,7 @@ handle("error-reporting", (event, enabled) => {
     enabled &&
     (choice.mode === "remote" || new URL(event.senderFrame!.url).origin !== localOrigin)
   )
-    throw new Error("To turn on error reports, choose This computer under Connection.");
+    throw new Error("To turn on error reports, choose This computer under Couch.");
   write(reportingPath, JSON.stringify(enabled));
   errorReporting = enabled;
   setDesktopReporting(enabled);

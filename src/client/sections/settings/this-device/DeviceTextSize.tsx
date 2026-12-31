@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Problem } from "@/components/Problem";
-import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { SettingsRow } from "@/components/SettingsRow";
-import { interfaceSizes, type InterfaceSize } from "../../../../shared/appearance";
+import { ChoiceRow } from "@/components/SettingsRow";
+import { interfaceSizes } from "../../../../shared/appearance";
 import { saveRemoteInterfaceSize, useRemoteInterfaceSize } from "../../../interface-size";
 
 const sizeChoices = interfaceSizes.map((size) => ({
@@ -10,28 +9,21 @@ const sizeChoices = interfaceSizes.map((size) => ({
   label: size.label,
 }));
 
-/** Text size on this device only. A TV's text size is the Couch's, in Settings → TV. */
+/** Text size on this device only. A TV's is the Couch's (TvInterfaceSize). */
 export function DeviceTextSize() {
   const size = useRemoteInterfaceSize();
   const [unsaved, setUnsaved] = useState(false);
-  const change = async (value: InterfaceSize) =>
-    setUnsaved(!(await saveRemoteInterfaceSize(value)));
+  const change = async (value: string) => {
+    const next = interfaceSizes.find((size) => String(size.value) === value);
+    if (next) setUnsaved(!(await saveRemoteInterfaceSize(next.value)));
+  };
   return (
-    <>
-      <SettingsRow
-        label="Text size"
-        description="Not video or subtitles."
-        problem={
-          <Problem error={unsaved && "It works for now, but this browser didn't keep it."} />
-        }
-      >
-        <ChoiceGroup
-          label="Text size on this device"
-          value={String(size)}
-          options={sizeChoices}
-          onValueChange={(value) => void change(Number(value) as InterfaceSize)}
-        />
-      </SettingsRow>
-    </>
+    <ChoiceRow
+      label="Text size"
+      value={String(size)}
+      options={sizeChoices}
+      onValueChange={(value) => void change(value)}
+      problem={<Problem error={unsaved && "It works for now, but this browser didn't keep it."} />}
+    />
   );
 }

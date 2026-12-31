@@ -289,8 +289,8 @@ covers only frontend routes). `src/client/register-sw.ts` registers `/sw.js` onl
 in production browsers with a secure context, never in the app window. Nothing
 keeps a backgrounded page alive, so the client relies on reconnecting. A page in
 sight asks Core for a sign of life (`src/client/session/alive.ts`), since a network that
-died can leave its connection open for minutes. **Keep
-screen awake** holds a Screen Wake Lock while this device plays.
+died can leave its connection open for minutes. **Keep the
+screen awake while playing** holds a Screen Wake Lock while this device plays.
 
 ## Build
 

@@ -61,7 +61,7 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
   };
   return (
     <>
-      <SettingsSection title="Connection" description="The Couch this browser shows.">
+      <SettingsSection title="Couch">
         {[{ origin, name }, ...others].map((item) => (
           <SettingsRow key={item.origin} label={item.name} description={new URL(item.origin).host}>
             {/* The Couch in use has no Switch, so its Forget stays a button. */}
