@@ -265,6 +265,8 @@ type CouchState = Pick<
   | "liveSources"
 >;
 
+// leave, pause, seek, next and stop take a playing item's id or a PlaybackSummary's: that one stays with the
+// Playback when its item changes. inSync, solo and output take a PlaybackSummary's, else mean the looked-at Playback.
 export type Action =
   | {
       type: "publishLive";
@@ -293,7 +295,7 @@ export type Action =
       sound?: boolean;
     }
   // The controlled Playback's live inputs play in sync on its devices, buffered, or directly on each.
-  | { type: "inSync"; inSync: boolean }
+  | { type: "inSync"; inSync: boolean; playbackId?: string }
   | { type: "compressor"; playbackId: string; settings: Partial<CompressorSettings> }
   | { type: "fx"; playbackId: string; settings: FxSettings }
   | { type: "sharing"; sharing: DeviceSharing }
@@ -370,11 +372,18 @@ export type Action =
   // Solo: only that Device keeps the controlled Playback, with its picture (when it shows one) and
   // sound. allSpeakers (All, which only older clients offer) trims the Playback's existing sound from 0 to 100,
   // preserving its outputs and every Device's volume and mute.
-  | { type: "solo"; deviceId: string }
+  | { type: "solo"; deviceId: string; playbackId?: string }
   | { type: "allSpeakers"; level: number }
   // A Device's picture and sound in the controlled Playback. level is the fader: 0 takes the
   // Device's sound out, more sets its volume and puts its sound in.
-  | { type: "output"; deviceId: string; picture?: boolean; level?: number; delay?: number };
+  | {
+      type: "output";
+      deviceId: string;
+      playbackId?: string;
+      picture?: boolean;
+      level?: number;
+      delay?: number;
+    };
 
 export type ClientMessage = {
   type: "command";

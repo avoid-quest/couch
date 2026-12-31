@@ -21,6 +21,7 @@ import { safePlaybackError } from "./playback-log";
 
 const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
+const optionalId = (value: unknown) => value === undefined || id(value);
 const number = (value: unknown, max: number): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
 const liveMetadata = (value: unknown) =>
@@ -140,7 +141,7 @@ function validAction(value: unknown): value is Action {
     case "askEveryDevice":
       return typeof value.enabled === "boolean";
     case "inSync":
-      return typeof value.inSync === "boolean";
+      return typeof value.inSync === "boolean" && optionalId(value.playbackId);
     case "compressor":
       return id(value.playbackId) && isCompressorPatch(value.settings);
     case "fx":
@@ -291,12 +292,13 @@ function validAction(value: unknown): value is Action {
     case "sharing":
       return isDeviceSharing(value.sharing);
     case "solo":
-      return id(value.deviceId);
+      return id(value.deviceId) && optionalId(value.playbackId);
     case "allSpeakers":
       return number(value.level, 100) && Number.isInteger(value.level);
     case "output":
       return (
         id(value.deviceId) &&
+        optionalId(value.playbackId) &&
         (value.picture === undefined || typeof value.picture === "boolean") &&
         (value.level === undefined || number(value.level, 100)) &&
         (value.delay === undefined || number(value.delay, 5000)) &&
