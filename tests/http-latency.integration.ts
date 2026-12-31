@@ -1,10 +1,11 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import * as http from "node:http";
 import * as https from "node:https";
 import * as net from "node:net";
@@ -205,50 +206,138 @@ test(
   },
 );
 
-// Node says yes to a mark on a TLS socket and the packets leave without it: ask the kernel.
-test(
-  "Wi-Fi sends a Device's sound first while it plays Live, and only then",
-  { skip: !!spawnSync("ss", ["-V"]).error, timeout: 20_000 },
-  async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), "couch-wifi-first-"));
-    const tls = await certificate(directory, ["127.0.0.1"]);
-    const core = createSendspin({ name: "Priority", admit: () => true, changed() {} });
-    const server = await serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      tls,
-      maxRequestBodySize: 4096,
-      fetch: async (request, upgrade) => {
-        const device = new URL(request.url).pathname.slice(1);
-        const taken = upgrade(
-          device
-            ? { rawUpgrade: (message, socket, head) => core.upgrade(message, socket, head, device) }
-            : {},
-        );
-        return taken ? undefined : new Response();
-      },
-      websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
-    });
-    t.after(async () => {
-      await core.close();
-      await server.stop();
-      await rm(directory, { recursive: true, force: true });
-    });
-    const connect = async (scheme: "ws" | "wss", device: string) => {
+// Couch's web server with its sound behind it: a Device's sound connection is /<its ID>.
+async function soundServer(t: TestContext) {
+  const directory = await mkdtemp(join(tmpdir(), "couch-sound-server-"));
+  const tls = await certificate(directory, ["127.0.0.1"]);
+  const core = createSendspin({ name: "Sound", admit: () => true, changed() {} });
+  const taken: net.Socket[] = [];
+  const server = await serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    tls,
+    maxRequestBodySize: 4096,
+    fetch: async (request, upgrade) => {
+      const device = new URL(request.url).pathname.slice(1);
+      const upgraded = upgrade(
+        device
+          ? {
+              rawUpgrade: (message, socket, head) => {
+                taken.push(socket);
+                core.upgrade(message, socket, head, device);
+              },
+            }
+          : {},
+      );
+      return upgraded ? undefined : new Response();
+    },
+    websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
+  });
+  t.after(async () => {
+    await core.close();
+    await server.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  return {
+    core,
+    port: server.port,
+    /** Core's ends of the sound connections. */
+    taken,
+    connect(scheme: "ws" | "wss", device: string) {
       const socket = new WebSocket(`${scheme}://127.0.0.1:${server.port}/${device}`, {
         ca: tls.cert,
         allowPartialTrustChain: true,
       });
       socket.on("error", () => {});
-      const [response] = await once(socket, "upgrade");
-      const filter = `sport = :${server.port} and dport = :${response.socket.localPort}`;
+      return socket;
+    },
+  };
+}
+
+// Core reads what it passes on into two buffers that take turns. One it used again too early would send later bytes in
+// place of earlier ones. Over HTTPS Node encrypts each packet at once: only over HTTP does one wait in its buffer.
+for (const [scheme, stops] of [
+  ["wss", false],
+  ["wss", true],
+  ["ws", true],
+] as const)
+  test(
+    `every byte reaches a listener over ${scheme === "wss" ? "HTTPS" : "HTTP"}${stops ? " that stops reading for a while" : ""}`,
+    { timeout: 30_000 },
+    async (t) => {
+      const { connect, taken } = await soundServer(t);
+      const listener = connect(scheme, "listener");
+      await once(listener, "open");
+      const asked: string[] = [],
+        answered: string[] = [];
+      // The answer to a question about Core's clock repeats what the listener wrote as its own time.
+      listener.on("message", (data) => {
+        const answer =
+          /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
+            String(data),
+          );
+        if (answer) answered.push(answer[1]!);
+      });
+      const say = (type: string, payload: object) =>
+        listener.send(JSON.stringify({ type, payload }));
+      const ask = (times: number) => {
+        for (let i = 0; i < times; i++) {
+          const text = `${asked.length} `.padStart(6).repeat(5000);
+          asked.push(text);
+          say("client/time", { client_transmitted: text });
+        }
+      };
+      say("client/hello", {
+        client_id: "listener",
+        version: 1,
+        name: "Listener",
+        supported_roles: ["metadata@v1"],
+      });
+      await once(listener, "message"); // Core greets back, and takes questions from then on.
+      if (stops) {
+        listener.pause();
+        const socket = taken[0]!;
+        while (!socket.writableNeedDrain) {
+          ask(8);
+          await sleep(50);
+        }
+        ask(64);
+        await sleep(500);
+        assert.ok(
+          socket.writableLength < 256 * 1024,
+          `Core stops reading with the listener, but holds ${socket.writableLength} bytes`,
+        );
+        listener.resume();
+      }
+      ask(64);
+      const end = performance.now() + 15_000;
+      while (
+        answered.length < asked.length &&
+        listener.readyState === WebSocket.OPEN &&
+        performance.now() < end
+      )
+        await sleep(10);
+      const wrong = asked.findIndex((text, i) => answered[i] !== text);
+      assert.equal(wrong, -1, `answer ${wrong} of ${asked.length} is wrong or missing`);
+    },
+  );
+
+// Node says yes to a mark on a TLS socket and the packets leave without it: ask the kernel.
+test(
+  "Wi-Fi sends a Device's sound first while it plays Live, and only then",
+  { skip: !!spawnSync("ss", ["-V"]).error, timeout: 20_000 },
+  async (t) => {
+    const { core, port, connect } = await soundServer(t);
+    const markOf = async (scheme: "ws" | "wss", device: string) => {
+      const [response] = await once(connect(scheme, device), "upgrade");
+      const filter = `sport = :${port} and dport = :${response.socket.localPort}`;
       return () => /tos:\S+/.exec(String(spawnSync("ss", ["-tnH", "--tos", filter]).stdout))?.[0];
     };
     const marks = [
-      await connect("wss", "phone"),
-      await connect("ws", "phone"),
-      await connect("wss", "other"),
-      await connect("wss", ""),
+      await markOf("wss", "phone"),
+      await markOf("ws", "phone"),
+      await markOf("wss", "other"),
+      await markOf("wss", ""),
     ];
     const marked = () => marks.map((mark) => mark() === "tos:0xc0");
     const phone = [{ deviceId: "phone", level: 100 }];
@@ -272,6 +361,6 @@ test(
     const group = core.group("playback", () => {});
     group.members(phone);
     load(group, "live");
-    assert.equal((await connect("wss", "phone"))(), "tos:0xc0", "a connection opened during Live");
+    assert.equal((await markOf("wss", "phone"))(), "tos:0xc0", "a connection opened during Live");
   },
 );

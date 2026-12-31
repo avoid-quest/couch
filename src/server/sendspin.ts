@@ -370,7 +370,26 @@ export function createSendspin(options: {
           socket.destroy();
           return;
         }
-        const upstream = connect(port, "127.0.0.1");
+        // Two buffers take turns for all of a listener's packets. A new one for each, as pipe() makes, leaves V8 so
+        // many to free with fifty listeners that Core stands still for some 27 ms about once a minute.
+        let reading = Buffer.allocUnsafeSlow(16 * 1024),
+          leaving = Buffer.allocUnsafeSlow(16 * 1024);
+        const upstream = connect({
+          port,
+          host: "127.0.0.1",
+          onread: {
+            buffer: () => reading,
+            callback: (bytes) => {
+              const packet = reading.subarray(0, bytes);
+              // While the listener still has bytes to take, the other buffer may be among them.
+              if (socket.writableLength) return socket.write(Buffer.from(packet));
+              [reading, leaving] = [leaving, reading];
+              return socket.write(packet);
+            },
+          },
+        });
+        socket.on("drain", () => upstream.resume());
+        upstream.once("end", () => socket.end());
         connections.add(upstream);
         upstream.once("close", () => connections.delete(upstream));
         const timeout = setTimeout(() => {
@@ -388,7 +407,6 @@ export function createSendspin(options: {
           );
           if (head.length) upstream.write(head);
           socket.pipe(upstream);
-          upstream.pipe(socket);
           socket.resume();
         });
         upstream.on("error", () => socket.destroy());
