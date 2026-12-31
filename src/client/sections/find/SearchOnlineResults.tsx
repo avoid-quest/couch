@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -90,6 +91,8 @@ export type SearchHit = {
   held?: true;
   /** Couch identified it: its press searches for it. */
   identified?: true;
+  /** What stands for it when it has no picture of its own. */
+  sign?: LucideIcon;
   primary: { label: string; disabled?: boolean; run: () => void; href?: string };
   /** Every verb, the primary's included; MediaRow's menu holds the rest. */
   actions: MenuAction[];

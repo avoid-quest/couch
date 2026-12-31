@@ -30,7 +30,7 @@ import {
   type LiveAudioSettings,
   type NativeInputBufferPreference,
 } from "../../../shared/audio-settings";
-import { viewerLine, type Viewer } from "./share";
+import { listenerLine, type Viewer } from "./share";
 
 export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const { run, connected } = useSessionGate();
@@ -50,7 +50,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
                 viewer.error ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {viewerLine(viewer, undefined)}
+              {listenerLine(viewer)}
             </span>
           </div>
           <DropdownMenu loopFocus={false} modal={isTouch()}>

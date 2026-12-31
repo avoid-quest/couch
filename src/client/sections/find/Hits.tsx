@@ -25,6 +25,7 @@ export function HitArt({ hit, ...props }: { hit: SearchHit; className?: string }
       images={hit.images}
       title={hit.title}
       collection={!!hit.collection && hit.collection !== "Album"}
+      sign={hit.sign}
       {...props}
     />
   );

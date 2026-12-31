@@ -178,7 +178,6 @@ export function createLiveInputs<Socket>(options: {
       if (!publication) throw new Error("That isn't shared anymore.");
       if (publication.owner !== socket)
         throw new Error("Only the window that shares this can change it.");
-      if (publication.source.intent !== "live") throw new Error("Only Live has details to change.");
       publication.source.metadata = metadata({ ...publication.source.metadata, ...patch });
       options.changed();
       return publication.source;

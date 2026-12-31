@@ -119,6 +119,9 @@ In `src/client/components`:
   under Sound, and behind each device's name, whose page has a row for each setting.
   While nothing plays it stands alone, only if Play goes to another device or an item
   waits for one, and says and chooses where Play goes
+- `ShareControl` (`src/client/sections/share`): Share in the header, and while this
+  device shares a pill in its place, above the bar on a phone: what goes out, how many
+  receive it, and Stop. Both open over their button, or from below on a phone
 - `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
   (`components/place.ts`) a group's name, so nothing is named twice
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),

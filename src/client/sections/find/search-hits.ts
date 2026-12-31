@@ -79,7 +79,8 @@ export function resultMeta(hit: SearchHit, group?: string) {
       .split(", ")
       .filter((part) => !part.startsWith("plays from ")),
     lengthOf(hit),
-    names([hit.source, ...(hit.also ?? [])].filter(Boolean)),
+    // A share says whose it is, and its group that it is one.
+    hit.source !== "Shared sources" && names([hit.source, ...(hit.also ?? [])].filter(Boolean)),
   );
 }
 

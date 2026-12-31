@@ -58,7 +58,7 @@ import { deviceId, showsPicture } from "@/session/device-id";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { placeText } from "@/components/place";
-import { LiveSharingStatus } from "@/sections/shell/LiveSharingStatus";
+import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { cn } from "@/lib/utils";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { titleFit, titleLength } from "@/components/Stage";
@@ -907,7 +907,7 @@ export function PlayerPage({
             )}
 
             <div className="ml-auto flex shrink-0 items-center gap-3">
-              <LiveSharingStatus />
+              <SharingInPlayer />
               <div ref={setIdentifyControls} className="empty:hidden" />
               {current && artworkStage && infoButton}
             </div>
@@ -927,7 +927,7 @@ export function PlayerPage({
               {linkedTitle}
             </h1>
             <div className="row-start-2 flex shrink-0 items-baseline gap-4 text-base text-muted-foreground tabular-nums">
-              {sharing && <LiveSharingStatus />}
+              {sharing && <SharingInPlayer />}
               {!radio && <PlayerEndTime state={state} />}
               {tvPresentation && <DigitalClock />}
               <div ref={setIdentifyControls} className="self-center empty:hidden" />

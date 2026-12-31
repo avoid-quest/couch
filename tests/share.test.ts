@@ -4,10 +4,14 @@ import type { ClientSessionState } from "../src/client/session/session";
 import {
   firstTargets,
   shareKinds,
+  shareRows,
   shareTargets,
+  shareTitle,
+  switchActions,
   viewersOf,
 } from "../src/client/sections/share/share";
-import type { DeviceSummary } from "../src/shared/protocol";
+import type { LiveSource } from "../src/shared/live-input";
+import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 
 const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
   id,
@@ -125,6 +129,160 @@ describe("who's watching", () => {
       ["bedroom", true, false],
     ]);
   });
+});
+
+describe("the devices of a running share", () => {
+  const source: LiveSource = {
+    id: "s",
+    deviceId: "here",
+    name: "here · Screen",
+    kind: "screen",
+    audio: true,
+    video: true,
+  };
+  const on = (deviceId: string) => ({ deviceId, picture: true, sound: true });
+  const shared = (
+    id: string,
+    outputs: PlaybackSummary["outputs"],
+    extra = {},
+  ): PlaybackSummary => ({
+    id,
+    status: "playing",
+    mode: "direct",
+    plays: "screen",
+    liveSourceId: "s",
+    outputs,
+    ...extra,
+  });
+  const film = { ...shared("film", [on("kitchen")]), liveSourceId: undefined };
+  const house = (playbacks: PlaybackSummary[], devices: DeviceSummary[] = []) =>
+    ({
+      devices: [device("here"), device("tv"), device("kitchen"), device("phone")].map(
+        (item) => devices.find(({ id }) => id === item.id) ?? item,
+      ),
+      playback: "film",
+      outputs: film.outputs,
+      queue: [],
+      liveSources: [source],
+      playbacks: [film, ...playbacks],
+    }) as unknown as ClientSessionState;
+  const switches = (state: ClientSessionState) =>
+    shareRows(state, source, "here").rows.map((row) => [row.device.id, row.plays.on]);
+  const press = (state: ClientSessionState, id: string) => {
+    const { rows, playbacks } = shareRows(state, source, "here");
+    return switchActions(
+      rows.find((row) => row.device.id === id)!,
+      playbacks.get(id),
+      source,
+    );
+  };
+
+  test("are those of its own playback, whatever the window looks at, without the one that shares", () => {
+    expect(switches(house([shared("share", [on("tv")])]))).toEqual([
+      ["tv", true],
+      ["kitchen", false],
+      ["phone", false],
+    ]);
+    expect(press(house([]), "tv")).toEqual([{ type: "playLive", sourceId: "s", deviceId: "tv" }]);
+  });
+
+  test("are on in every playback that plays it, and leave the one they are in", () => {
+    const state = house([shared("one", [on("tv")]), shared("two", [on("phone")])]);
+    expect(Object.fromEntries(switches(state))).toEqual({ tv: true, kitchen: false, phone: true });
+    expect(press(state, "phone")).toEqual([
+      { type: "output", deviceId: "phone", playbackId: "two", picture: false, level: 0 },
+    ]);
+    expect(press(state, "kitchen")).toMatchObject([{ playbackId: "one" }]);
+  });
+
+  test("play on once one is back after the last one left, since Core paused it", () => {
+    expect(press(house([shared("share", [], { status: "paused" })]), "tv").at(-1)).toEqual({
+      type: "pause",
+      playbackId: "share",
+      paused: false,
+    });
+    // Somebody's own Pause stays.
+    const paused = house([shared("share", [on("tv")], { status: "paused" })]);
+    expect(press(paused, "phone").map((action) => action.type)).toEqual(["output"]);
+  });
+
+  test("are heard when they join muted", () => {
+    const muted = device("tv", { muted: true });
+    const unmute = { type: "mute", deviceId: "tv", muted: false };
+    expect(press(house([], [muted]), "tv")).toContainEqual(unmute);
+    expect(press(house([shared("share", [on("phone")])], [muted]), "tv")).toContainEqual(unmute);
+  });
+
+  test("can't join one that somebody plays privately", () => {
+    const closed = device("tv", { sharing: { audio: false, video: false } });
+    const { rows } = shareRows(
+      house([shared("share", [on("tv")], { private: true })], [closed]),
+      source,
+      "here",
+    );
+    expect(rows.map((row) => [row.device.id, row.plays.enabled, row.status])).toEqual([
+      ["tv", false, "Private"],
+      ["kitchen", false, "Private"],
+      ["phone", false, "Private"],
+    ]);
+  });
+});
+
+test("a private viewer locks only its own switch, also after the last other one left", () => {
+  const source: LiveSource = {
+    id: "s",
+    deviceId: "here",
+    name: "here · Screen",
+    kind: "screen",
+    audio: true,
+    video: true,
+  };
+  const shared = (id: string, extra: Partial<PlaybackSummary>): PlaybackSummary => ({
+    id,
+    status: "playing",
+    mode: "direct",
+    plays: "screen",
+    liveSourceId: "s",
+    outputs: [],
+    ...extra,
+  });
+  const state = {
+    devices: [
+      device("here"),
+      device("phone", { sharing: { audio: false, video: false } }),
+      device("tv"),
+    ],
+    queue: [],
+    liveSources: [source],
+    playbacks: [
+      shared("closed", {
+        private: true,
+        outputs: [{ deviceId: "phone", picture: true, sound: true }],
+      }),
+      shared("left", { status: "paused" }),
+    ],
+  } as unknown as ClientSessionState;
+  const { rows, playbacks } = shareRows(state, source, "here");
+  expect(Object.fromEntries(rows.map((row) => [row.device.id, row.plays.enabled]))).toEqual({
+    phone: false,
+    tv: true,
+  });
+  expect(playbacks.get("tv")?.id).toBe("left");
+});
+
+test("a share is named by what was picked, not by what was asked for", () => {
+  const picked = (displaySurface?: string) =>
+    shareTitle({
+      source: { kind: "screen", name: "Laptop · Screen" } as LiveSource,
+      surface: "window",
+      stream: {
+        getVideoTracks: () => [{ getSettings: () => ({ displaySurface }) }],
+      } as unknown as MediaStream,
+    });
+  expect(picked("monitor")).toBe("Screen");
+  expect(picked("window")).toBe("Window");
+  // One that doesn't say it was asked for a window.
+  expect(picked()).toBe("Window");
 });
 
 describe("routes", () => {

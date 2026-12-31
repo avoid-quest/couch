@@ -19,7 +19,15 @@ export type LiveSource = {
   startedAt?: number;
   metadata?: LiveMetadata;
 };
-export const liveTitle = (source: LiveSource) => source.metadata?.title || source.name;
+const kindNames: Partial<Record<LiveSource["kind"], string>> = {
+  screen: "Screen",
+  // Read on other devices too, where it isn't "this" computer's.
+  "system-audio": "Computer's sound",
+  microphone: "Audio input",
+};
+/** What a share is called on every device: by its title, else by what it is. Whose it is stands beside it. */
+export const liveTitle = (source: LiveSource) =>
+  source.metadata?.title || (kindNames[source.kind] ?? source.name);
 /**
  * The device held out of its own source: the publisher, which never sees or hears its share echoed back. A Live
  * audio input has none, so the Couch computer's own outputs can play it like any other device's.

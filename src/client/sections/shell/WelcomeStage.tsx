@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
+import { shareSign } from "@/components/share-sign";
 import { shapeRatio } from "@/components/Stage";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
@@ -76,9 +77,15 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
   if (playback && playback.id === state?.playback && current)
     return { title, artwork, from: station?.title ?? current.creator?.title ?? current.subtitle };
   const name = playback?.title ?? "";
+  const share = state?.liveSources?.find((source) => source.id === playback?.liveSourceId);
   return {
     title: name,
-    artwork: { thumbnail: playback?.thumbnail, images: undefined, title: name },
+    artwork: {
+      thumbnail: playback?.thumbnail,
+      images: undefined,
+      title: name,
+      sign: share && shareSign(share),
+    },
   };
 }
 

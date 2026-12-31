@@ -4,72 +4,107 @@ import { Button } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
+import { useDesktop } from "@/useDesktop";
 import { SharePanel } from "./SharePanel";
-import { viewersOf } from "./share";
+import { shareTitle, viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
-/**
- * The header's Share (docs/live-inputs.md): a button on a device that can capture, and,
- * while this device shares, a separate row showing what goes out, who watches, and Stop sharing. Both stay this
- * device's own: another device's Remote never reaches them on a TV. Settings can hide the button (a TV does by
- * default), never the capsule.
- */
-export function ShareControl() {
-  const { state, localLiveSourceId, liveSharing, tvPresentation } = useSessionGate();
+/** What this device shares, who receives it, and Stop sharing; null while it shares nothing. */
+function useSharing() {
+  const { state, localLiveSourceId, liveSharing, endLive } = useSessionGate();
+  const [isStopping, setIsStopping] = useState(false);
   const source = state?.liveSources?.find((item) => item.id === localLiveSourceId);
   const sharing = source ? liveSharing.current() : null;
-  const viewers = source ? viewersOf(state, source.id) : [];
-  const stop = useStop();
-  const { shown } = useShowShare();
-  const [share, askForShare] = usePart(loadShare);
-  const isSharing = !!sharing;
+  if (!source || !sharing) return null;
+  const stop = async () => {
+    if (isStopping) return;
+    setIsStopping(true);
+    try {
+      await endLive();
+    } catch (reason) {
+      failed("Couldn't stop sharing", reason);
+    } finally {
+      setIsStopping(false);
+    }
+  };
+  return { sharing, viewers: viewersOf(state, source.id), stop, isStopping };
+}
+export type Sharing = NonNullable<ReturnType<typeof useSharing>>;
+
+/** The capture runs on once nobody receives it: one line, each time the last one leaves, gone once one is back or it ends. */
+function useStillSharing(shared: Sharing | null) {
+  const { liveSharing } = useSessionGate();
+  const wasReceived = useRef(false);
+  const count = shared?.viewers.length ?? 0;
+  const id = shared?.sharing.source.id;
   useEffect(() => {
-    if (isSharing) askForShare();
-  }, [isSharing]);
-  // The capture keeps running once nobody watches: one line, each time the last viewer leaves, gone once a viewer
-  // returns or the share ends; its Stop stops only the share it spoke of.
-  const watched = useRef(false);
-  useEffect(() => {
-    if (viewers.length) {
-      watched.current = true;
-      dismiss("sharing");
-    } else if (watched.current && sharing) {
-      watched.current = false;
-      const id = sharing.source.id;
+    if (shared && !count && wasReceived.current)
       stillSharing(
-        sharing.source.name,
+        shareTitle(shared.sharing),
+        // It stops only the share it spoke of.
         () => {
-          if (liveSharing.current()?.source.id === id) void stop.run();
+          if (liveSharing.current()?.source.id === id) void shared.stop();
         },
-        sharing.source.intent === "live",
+        shared.sharing.source.intent === "live",
       );
-    }
-    if (!sharing) {
-      watched.current = false;
-      dismiss("sharing");
-    }
-  }, [viewers.length, sharing?.source.id]);
+    else dismiss("sharing");
+    wasReceived.current = count > 0;
+  }, [count, id]);
+}
+
+/** On a phone what this device shares is a line above the bar; elsewhere it stands in the header. */
+const useIsInHeader = () => {
+  const { tvPresentation } = useSessionGate();
+  return useDesktop() || tvPresentation;
+};
+
+/**
+ * The header's Share (docs/live-inputs.md): a button on a device that can capture, and while it shares, what goes out,
+ * who receives it, and Stop. Both stay this device's own: another device's Remote never reaches them on a TV. Settings
+ * can hide the button (a TV does by default), never what goes out.
+ */
+export function ShareControl() {
+  const { tvPresentation } = useSessionGate();
+  const shared = useSharing();
+  const isInHeader = useIsInHeader();
+  const { shown } = useShowShare();
+  useStillSharing(shared);
+  if (shared)
+    return isInHeader ? (
+      <Pill shared={shared} className="@max-[70rem]/header:[&_[data-share-title]]:sr-only" />
+    ) : null;
+  if (!shown || !navigator.mediaDevices?.getUserMedia) return null;
   return (
-    <>
-      <div className="app-header-share-entry size-11">
-        {!sharing && shown && !!navigator.mediaDevices?.getUserMedia && (
-          <ShareButton className="size-11 px-0" tv={tvPresentation}>
-            <ScreenShare aria-hidden="true" />
-          </ShareButton>
-        )}
-      </div>
-      {sharing && share && (
-        <div className="app-header-sharing min-w-0">
-          <share.SharingCapsule
-            sharing={sharing}
-            viewers={viewers}
-            stop={stop}
-            tv={tvPresentation}
-          />
-        </div>
-      )}
-    </>
+    <div className="app-header-share">
+      <ShareButton className="size-11 px-0" tv={tvPresentation}>
+        <ScreenShare aria-hidden="true" />
+      </ShareButton>
+    </div>
   );
+}
+
+/** The same above the bar, on a phone. */
+export function SharingLine({ className }: { className?: string }) {
+  const shared = useSharing();
+  const isInHeader = useIsInHeader();
+  return shared && !isInHeader ? (
+    <div className={className}>
+      <Pill shared={shared} isWide />
+    </div>
+  ) : null;
+}
+
+/** The same in the player, which has neither of them; on a phone its top row has no room for the name. */
+export function SharingInPlayer() {
+  const shared = useSharing();
+  return shared && <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />;
+}
+
+function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) {
+  const { tvPresentation } = useSessionGate();
+  const [share, askForShare] = usePart(loadShare);
+  useEffect(askForShare, []);
+  return share ? <share.SharingPill {...props} tv={tvPresentation} /> : null;
 }
 
 /** Share: the header's, or Settings' while the header hides it. */
@@ -108,21 +143,4 @@ export function ShareButton({
       {open && share && <share.StartShare onDone={() => setOpen(false)} />}
     </SharePanel>
   );
-}
-
-function useStop() {
-  const { endLive } = useSessionGate();
-  const [pending, setPending] = useState(false);
-  const run = async () => {
-    if (pending) return;
-    setPending(true);
-    try {
-      await endLive();
-    } catch (reason) {
-      failed("Couldn't stop sharing", reason);
-    } finally {
-      setPending(false);
-    }
-  };
-  return { pending, run };
 }

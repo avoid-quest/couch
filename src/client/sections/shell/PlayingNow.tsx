@@ -4,6 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
 import { MediaArtwork } from "@/components/MediaArtwork";
+import { shareSign } from "@/components/share-sign";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
@@ -24,15 +25,16 @@ const useElsewhere = () => {
   const { state } = useSessionGate();
   return useMemo(() => playingElsewhere(state, deviceId()), [state]);
 };
-/** A share by what it is and whose: the name of a screen or a sound begins with its device's, "Studio laptop · Screen". */
+/** A share by its name, and whose it is on every other device. */
 const useShare = () => {
   const { state } = useSessionGate();
-  return (source: LiveSource) => {
-    const title = liveTitle(source);
-    const by = state?.devices?.find((device) => device.id === source.deviceId)?.name ?? "";
-    const own = by && title.startsWith(`${by} · `) ? title.slice(by.length + 3) : title;
-    return { title: own, by };
-  };
+  return (source: LiveSource) => ({
+    title: liveTitle(source),
+    by:
+      source.deviceId === deviceId()
+        ? ""
+        : (state?.devices?.find((device) => device.id === source.deviceId)?.name ?? ""),
+  });
 };
 // A title is cut after a line, or a long one would push everything else aside on a phone.
 const row = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
@@ -113,7 +115,13 @@ function PlaybackRow({
       // What has a picture is a film's or a video's frame; its cover stands whole in it.
       shape={playback.audioOnly ? "square" : "video"}
       artFit="contain"
-      art={<MediaArtwork thumbnail={playback.thumbnail} title={title} />}
+      art={
+        <MediaArtwork
+          thumbnail={playback.thumbnail}
+          title={title}
+          sign={source && shareSign(source)}
+        />
+      }
       title={title}
       meta={
         by ? `${by} on ${placeText(state, playback, thisDevice())}` : placeText(state, playback)
@@ -171,14 +179,14 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
     <MediaRow
       compact
       className={row}
-      art={<MediaArtwork title={title} />}
+      art={<MediaArtwork title={title} sign={shareSign(source)} />}
       title={title}
       meta={metaLine(isLive && "Live", source.metadata?.description, by)}
       menu={menu.filter((action) => !["Play", "Join"].includes(action.label))}
       actions={
         <Button
           variant={isLive ? "default" : "secondary"}
-          aria-label={`${verb}: ${title}, ${by}`}
+          aria-label={`${verb}: ${metaLine(title, by)}`}
           disabled={!connected}
           onClick={() => void run({ type: "playLive", sourceId: source.id, deviceId: deviceId() })}
         >
@@ -200,7 +208,7 @@ const wide = "hidden @min-[1400px]/header:inline-flex",
  * else one as its picture, and a press on the rest opens them all.
  */
 export function PlayingNowButtons() {
-  const { state, connected } = useSessionGate();
+  const { state, connected, localLiveSourceId } = useSessionGate();
   const { selectPlayback } = useShell();
   const { playbacks, shares } = useElsewhere();
   const nameOf = useShare();
@@ -209,6 +217,7 @@ export function PlayingNowButtons() {
       id: playback.id,
       title: source ? nameOf(source).title : (playback.title ?? ""),
       thumbnail: playback.thumbnail,
+      sign: source && shareSign(source),
       place: placeText(state, playback),
       isShare: false,
     })),
@@ -218,12 +227,15 @@ export function PlayingNowButtons() {
         id: source.id,
         title,
         thumbnail: undefined,
+        sign: shareSign(source),
         place: source.intent === "live" ? title : by || title,
         isShare: true,
       };
     }),
   ];
   if (!all.length) return null;
+  // What this device shares needs the room, and its Stop must never leave the window.
+  if (localLiveSourceId) return <Rest count={all.length} />;
   return (
     <div role="group" aria-label="Playing now" className="flex shrink-0 gap-1">
       {all.slice(0, 2).map((item, index) => {
@@ -233,6 +245,7 @@ export function PlayingNowButtons() {
             <MediaArtwork
               thumbnail={item.thumbnail}
               title={item.title}
+              sign={item.sign}
               className="aspect-square h-7 w-auto shrink-0 rounded-sm"
             />
             <span className="hidden max-w-36 truncate @min-[1400px]/header:inline">
@@ -273,7 +286,7 @@ export function PlayingNowButtons() {
 }
 
 /** What the header has no room for: a number that opens the whole list, until one of it is what this window controls. */
-function Rest({ count, className }: { count: number; className: string }) {
+function Rest({ count, className }: { count: number; className?: string }) {
   const { state } = useSessionGate();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [state?.playback]);

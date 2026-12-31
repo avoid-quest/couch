@@ -804,16 +804,21 @@ export async function createHub(options: HubOptions) {
   const failures = new WeakMap<Socket<SocketData>, Set<string>>();
   const sentStates = new WeakMap<Socket<SocketData>, Partial<Record<SessionPart, string>>>();
   // A queue is replaced when it changes, never edited, so each is written once however often its Playback is sent.
-  // Only a Live source's name and description change under its entry.
+  // Only a share's name and description change under its entry.
   const writtenQueues = new WeakMap<readonly QueueEntry[], string>();
-  const queueMessage = (queue: readonly QueueEntry[]) => {
+  const queueMessage = (queue: readonly QueueEntry[], actor: string) => {
     const written = writtenQueues.get(queue);
     if (written) return written;
     const shown = queue.map((entry) => {
       const source = live.source(entry.liveSourceId ?? "");
-      return source?.intent === "live"
-        ? { ...entry, title: liveTitle(source), subtitle: source.metadata?.description }
-        : entry;
+      if (!source || source.kind === "airplay") return entry;
+      // The device that shares it needs no word on whose it is.
+      const owner = source.deviceId === actor ? undefined : nameOf(source.deviceId);
+      return {
+        ...entry,
+        title: liveTitle(source),
+        subtitle: source.metadata?.description ?? owner,
+      };
     });
     const message = JSON.stringify({ type: "queue", queue: shown } satisfies ServerMessage);
     if (!queue.some((entry) => entry.liveSourceId)) writtenQueues.set(queue, message);
@@ -3940,7 +3945,7 @@ export async function createHub(options: HubOptions) {
         return {
           id: playback.id,
           title:
-            source?.intent === "live"
+            source && (current || source.intent === "live")
               ? liveTitle(source)
               : ((current ?? state.queue[cursor + 1])?.title ?? null),
           // Shown 40 points high, beside its name.
@@ -4120,7 +4125,7 @@ export async function createHub(options: HubOptions) {
       // Each part goes only when it changed for this window.
       const sent = sentStates.get(socket) ?? {};
       sentStates.set(socket, sent);
-      const queue = queueMessage(state.queue);
+      const queue = queueMessage(state.queue, actor);
       // The window takes a queue with the Playback that follows it, so that goes again too.
       if (sent.queue !== queue) sent.playback = undefined;
       for (const [part, message] of [
@@ -6417,7 +6422,7 @@ export async function createHub(options: HubOptions) {
             }
             if (joining.length > 1)
               throw new ControllerError(
-                `${source.name} plays in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
+                `${liveTitle(source)} plays in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
                 409,
               );
             let fresh = false,
@@ -6433,7 +6438,7 @@ export async function createHub(options: HubOptions) {
               // Joining gives control of that playback, so it needs the control Where it plays would (#644 Outputs).
               if (source.intent !== "live" && !controls(playback, deviceId))
                 throw new ControllerError(
-                  `${source.name} is private on ${playback.outputs.map((output) => nameOf(output.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
+                  `${liveTitle(source)} is private on ${playback.outputs.map((output) => nameOf(output.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
                   403,
                 );
               await setOutput(

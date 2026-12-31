@@ -80,7 +80,7 @@ import { Onboarding } from "./Onboarding";
 import { NoticeAlone, useLine } from "./NoticeLine";
 import { StatusLine } from "./StatusLine";
 import { UpdateCue } from "@/sections/updates/UpdateCue";
-import { ShareControl } from "@/sections/share/ShareControl";
+import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
 import { useNativeWindowTitle } from "@/native-window-title";
 import { useTrayStatus } from "./tray-status";
 import { useMediaSession } from "@/session/media-session";
@@ -768,9 +768,6 @@ function ShellChrome({ children }: PropsWithChildren) {
                 </div>
                 {/* Phones keep the sections in the bottom tab bar, for thumb reach, unless held sideways (index.css); a narrow TV has no touch, so it keeps them here. */}
                 <SectionTabs className="app-header-nav flex items-center gap-1 touch:hidden tv:flex" />
-                {/* Share keeps a compact entry slot. Its active capsule occupies its own grid row, so neither it nor
-                  variable status text can move or resize navigation and search. HeaderSearch stays mounted. */}
-                <ShareControl />
                 <div className="app-header-search flex min-w-0 items-center gap-3">
                   <HeaderSearch className="flex-1 sm:min-w-48" />
                   {/* Home itself has its own row of it, and a phone's header is full: there it's in the mixer. */}
@@ -779,6 +776,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                       <PlayingNowButtons />
                     </div>
                   )}
+                  <ShareControl />
                 </div>
                 {tvPresentation && (
                   <DigitalClock className="app-header-tools text-muted-foreground" />
@@ -834,6 +832,7 @@ function ShellChrome({ children }: PropsWithChildren) {
               )}
             >
               {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
+              {hasFooter && <SharingLine className="px-2 pb-1.5" />}
               {nowPlaying && state && (
                 <NowPlayingBar
                   line={line}
