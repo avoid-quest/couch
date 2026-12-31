@@ -40,7 +40,6 @@ import {
   dropScope,
   hasScope,
   isChosen,
-  kindLabels,
   scopeLabels,
   suggest,
   type Scope,
@@ -55,7 +54,6 @@ import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-
 import { forLaterQuery } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
-import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
 import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { linkTarget, providerForUrl, providerNames } from "../../../shared/providers";
@@ -64,6 +62,8 @@ import type { RadioStation } from "../../../shared/radio";
 import { readSearchRecents, rememberSearch } from "./search-recents";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
+import { groupLabels } from "@/sections/find/search-groups";
+import { names } from "@/sections/find/search-hits";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 import type { CoverSizes } from "../../../shared/media";
 
@@ -82,7 +82,7 @@ const sourceOf = (url?: string) => {
 
 /**
  * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
- * in, recent searches and what was played; typing suggests what Core holds, and what the fast sources find.
+ * in, recent searches and what was played; typing suggests what Core holds, and what the sources find.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
  * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
  * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
@@ -759,15 +759,11 @@ const placeOf = (item: Placed) => [
 // The lists Core holds that the palette draws on, read while it is open; no online source is searched for them.
 function useHeld() {
   const { connected, credentials } = useSessionGate();
-  const { recentRadio } = useShell();
   const api = credentials ?? { origin: "", token: "" };
   const held = { enabled: connected && !!credentials };
   const later = useQuery({ ...forLaterQuery(api), ...held }).data?.items ?? [];
   const kept = useQuery({ ...providerFavoritesQuery(api), ...held }).data?.favorites ?? [];
   const played = useQuery({ ...historyQuery(api), ...held }).data?.items ?? [];
-  const stations = useQuery({ ...radioFavoritesListQuery(api), ...held }).data?.favorites ?? [];
-  const catalogue =
-    useQuery({ ...radioSearchQuery(api, "avoid radio", ""), ...held }).data?.stations ?? [];
   return {
     saved: [
       ...later.map((item) => ({
@@ -804,7 +800,6 @@ function useHeld() {
       href: itemLocation("history", item.mediaId),
       key: `played:${item.mediaId}`,
     })),
-    stations: [...(recentRadio ?? []), ...stations, ...catalogue] as RadioStation[],
   };
 }
 
@@ -859,10 +854,9 @@ function Empty({
 }
 
 /**
- * While typing: the closest match from the fast sources as the top row (a hero on the TV), then what the client holds
- * that matches (the scopes the text names, recent searches, saved and played titles, stations), then the fast sources'
- * hits a section each as they answer, and See all results last. Nothing moves once shown: the top row keeps its place,
- * and a source that answers later comes in below the others.
+ * While typing: the best match as the top row (a hero on the TV), then what the client holds that matches (recent
+ * searches, saved and played titles), then the first of each kind, as the results page orders them, and See all results
+ * last, with the kinds that have more. Nothing moves once shown (useSearchGroups).
  */
 function Typed({
   text,
@@ -980,7 +974,6 @@ function Typed({
     recents,
     saved: held.saved.filter(notTop),
     played: held.played.filter(notTop),
-    stations: held.stations,
   });
   if (link)
     return (
@@ -1016,7 +1009,7 @@ function Typed({
           </CommandGroup>
         ))}
       {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
-      {!top && remote.asking.length > 0 && (
+      {remote.awaitsTop && (
         <div aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4">
           <Skeleton className="size-14 tv:size-48" />
           <div className="grid gap-2">
@@ -1064,26 +1057,9 @@ function Typed({
           ))}
         </CommandGroup>
       )}
-      {found.stations.length > 0 && (
-        <CommandGroup heading="Stations">
-          {found.stations.map((station) => (
-            <TitleRow
-              key={station.id}
-              value={`station:${station.id}`}
-              title={station.name}
-              detail={station.groupTitle ?? kindLabels.radio}
-              thumbnail={station.logoUrl}
-              onSelect={() => {
-                if (searchRelevance(text).strong({ title: station.name })) onPlayed(text.trim());
-                onPlayStation(station);
-              }}
-            />
-          ))}
-        </CommandGroup>
-      )}
-      {remote.sections.map((section) => (
-        <CommandGroup key={section.source} heading={section.source}>
-          {section.hits.map((hit) => (
+      {remote.groups.map((group) => (
+        <CommandGroup key={group.id} heading={groupLabels[group.id]}>
+          {group.hits.map((hit) => (
             <HitRow
               key={hit.id}
               hit={remembering(hit)}
@@ -1101,6 +1077,11 @@ function Typed({
           {labels.length > 0 && (
             <span className="max-w-1/2 shrink-0 truncate text-muted-foreground">
               in {labels.join(", ")}
+            </span>
+          )}
+          {remote.more.length > 0 && (
+            <span className="min-w-0 flex-1 truncate text-right text-meta text-muted-foreground max-sm:hidden">
+              More {names(remote.more)}
             </span>
           )}
         </CommandItem>

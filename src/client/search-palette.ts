@@ -3,28 +3,39 @@ import { canReturn, searchRelevance, type SearchKind, type SearchRouteState } fr
 
 /** What a search is narrowed to before it runs: the results page's kind and source, or none. */
 export type SearchScope = Pick<SearchRouteState, "kind" | "source">;
-export type Scope = { label: string; words: string[] } & (
-  | { kind: SearchKind; source?: never }
-  | { source: string; kind?: never }
-);
+export type Scope = {
+  label: string;
+  words: string[];
+  /** It answers to its name, and stands in the row only while it is chosen. */
+  typed?: boolean;
+} & ({ kind: SearchKind; source?: never } | { source: string; kind?: never });
 
-export const kindLabels: Record<SearchKind, string> = {
-  films: "Films & series",
-  live: "Streams",
-  radio: "Radio",
-  music: "Music",
+const kindLabels: Record<SearchKind, string> = {
+  songs: "Songs",
+  albums: "Albums",
+  films: "Films",
   videos: "Videos",
+  mixes: "Mixes",
+  stations: "Stations",
+  channels: "Channels",
+  music: "Music",
   audio: "Audio",
+  radio: "Radio",
+  live: "Streams",
 };
-// The kinds in the results' order, then the sources in the chip row's order; each answers to its name and the short
-// forms people type.
+// The kinds in the results' order, then the sources; each answers to its name and the short forms people type.
 const scopes: Scope[] = [
+  { kind: "songs", label: kindLabels.songs, words: ["song", "tracks", "track"] },
+  { kind: "albums", label: kindLabels.albums, words: ["album"] },
   { kind: "films", label: kindLabels.films, words: ["film", "movies", "movie", "series", "shows"] },
-  { kind: "radio", label: kindLabels.radio, words: ["stations", "station", "fm"] },
-  { kind: "live", label: kindLabels.live, words: ["streams", "stream"] },
-  { kind: "music", label: kindLabels.music, words: ["songs", "albums", "album"] },
-  { kind: "audio", label: kindLabels.audio, words: [] },
   { kind: "videos", label: kindLabels.videos, words: ["video"] },
+  { kind: "mixes", label: kindLabels.mixes, words: ["mix"] },
+  { kind: "stations", label: kindLabels.stations, words: ["station", "fm"] },
+  { kind: "channels", label: kindLabels.channels, words: ["channel", "artists", "artist"] },
+  { kind: "music", label: kindLabels.music, words: [], typed: true },
+  { kind: "audio", label: kindLabels.audio, words: [], typed: true },
+  { kind: "radio", label: kindLabels.radio, words: [], typed: true },
+  { kind: "live", label: kindLabels.live, words: ["streams", "stream"], typed: true },
   { source: "Radio archives", label: "Radio archives", words: ["archives", "lyl", "nts"] },
   { source: "Mixcloud", label: "Mixcloud", words: ["mc"] },
   { source: "SoundCloud", label: "SoundCloud", words: ["sc"] },
@@ -62,27 +73,11 @@ function matchScopes(text: string): Scope[] {
 /** What Tab completes the field's text to: the best scope, when the text is all one scope's name. */
 export const completeScope = (text: string): Scope | undefined => matchScopes(text)[0];
 
-// The chip row's lead: the kinds and platforms people reach for most, so a wide palette shows both before More.
-const chipLead = [
-  "Music",
-  "Radio",
-  "Radio archives",
-  "Spotify",
-  "SoundCloud",
-  "Bandcamp",
-  "Mixcloud",
-  "YouTube",
-  "Films & series",
-];
-const chipRank = (scope: Scope) => {
-  const at = chipLead.indexOf(scope.label);
-  return at < 0 ? chipLead.length : at;
-};
-/** The chip row under the field: the lead kinds and platforms, then the other kinds and sources that can answer. */
+/** The row under the field: the kinds, then the sources that can answer. */
 export const chipScopes = (current: SearchScope) =>
-  scopes
-    .filter((scope) => scope.kind || canReturn(scope.source, current.kind))
-    .sort((a, b) => chipRank(a) - chipRank(b));
+  scopes.filter((scope) =>
+    scope.kind ? !scope.typed || isChosen(current, scope) : canReturn(scope.source, current.kind),
+  );
 
 export const isChosen = (current: SearchScope, scope: Scope) =>
   scope.kind ? current.kind === scope.kind : current.source === scope.source;
@@ -119,32 +114,27 @@ export const hasScope = (current: SearchScope) => !!current.kind || current.sour
 
 /** A held title; `context` (its series, album or artist) matches too. */
 type Titled = { title: string; source?: string; context?: string };
-type Station = { name: string };
 /**
- * The field's suggestions while typing, from what the client already holds: recent searches, saved and played
- * titles, and stations. Never a source's search. A scope narrows them: stations only for radio, titles never for it,
- * and a source only its own titles.
+ * The field's suggestions while typing, from what the client already holds: recent searches, and saved and played
+ * titles. Never a source's search. A scope narrows them to the titles whose source it can hold.
  */
-export function suggest<T extends Titled, P extends Titled, S extends Station>(
+export function suggest<T extends Titled, P extends Titled>(
   text: string,
   current: SearchScope,
-  held: { recents: string[]; saved: T[]; played: P[]; stations: S[] },
+  held: { recents: string[]; saved: T[]; played: P[] },
   limit = 3,
 ) {
   const { strong } = searchRelevance(text, true);
   const typed = fold(text.trim());
-  const radio = !current.kind || current.kind === "radio";
   const titled = <I extends Titled>(items: I[]) =>
-    current.kind === "radio"
-      ? []
-      : items
-          .filter(
-            (item) =>
-              strong({ title: `${item.title} ${item.context ?? ""}` }) &&
-              (current.source === "All" || !item.source || item.source === current.source) &&
-              (current.kind !== "audio" || !item.source || canReturn(item.source, "audio")),
-          )
-          .slice(0, limit);
+    items
+      .filter(
+        (item) =>
+          strong({ title: `${item.title} ${item.context ?? ""}` }) &&
+          (current.source === "All" || !item.source || item.source === current.source) &&
+          (!item.source || canReturn(item.source, current.kind)),
+      )
+      .slice(0, limit);
   const seen = new Set<string>();
   const once = <I extends Titled>(item: I) => {
     const key = item.title.toLocaleLowerCase();
@@ -158,17 +148,5 @@ export function suggest<T extends Titled, P extends Titled, S extends Station>(
       .slice(0, limit),
     saved: titled(held.saved).filter(once),
     played: titled(held.played).filter(once),
-    stations:
-      radio &&
-      (current.source === "All" ||
-        ["avoid radio", "Radio playlists", "Radio directory"].includes(current.source))
-        ? held.stations
-            .filter((station) => strong({ title: station.name }))
-            .filter(
-              (station, index, all) =>
-                all.findIndex((other) => other.name === station.name) === index,
-            )
-            .slice(0, limit)
-        : [],
   };
 }

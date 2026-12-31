@@ -1,14 +1,7 @@
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
-import {
-  canReturn,
-  linkOf,
-  searchLocation,
-  answering,
-  searchRelevance,
-  type SearchRouteState,
-} from "../../search";
+import { linkOf, searchLocation, type SearchRouteState } from "../../search";
 import {
   chipScopes,
   chooseScope,
@@ -17,17 +10,8 @@ import {
   scopeLabels,
   type SearchScope,
 } from "../../search-palette";
-import {
-  useMemo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { isTvPresentation } from "@/session/presentation";
-import { isByKeys } from "@/navigation";
 import {
   Button,
   Collapsible,
@@ -45,12 +29,7 @@ import {
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
 import type { Action } from "../../../shared/protocol";
-import {
-  linkTarget,
-  type ProviderId,
-  type ProviderItem,
-  type VideoQuality,
-} from "../../../shared/providers";
+import { linkTarget, type ProviderItem, type VideoQuality } from "../../../shared/providers";
 import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-navigation";
 import {
   SearchOnlineResults,
@@ -58,12 +37,13 @@ import {
   type SearchHit,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { Shelf } from "@/components/Shelf";
+import { Shelf, ShelfHeading } from "@/components/Shelf";
+import { groupLabels, type Group } from "./search-groups";
+import { useSearch } from "./useSearch";
 import { artAspect, majorityShape, type ArtShape } from "@/art-shape";
 import { metaLine } from "@/media-caption";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { cn } from "@/lib/utils";
-import { SearchRadioResults } from "./SearchRadioResults";
 import { hitRelated, HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { PastedLink } from "./PastedLink";
 import { ScopeChips } from "./ScopeChips";
@@ -74,17 +54,7 @@ import { ArtLevel, useLevel } from "@/components/Level";
 import { verbRow } from "@/components/DetailHeader";
 import { StageTitle } from "@/components/Stage";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
-import { useLiveSourceHits } from "./useLiveSourceHits";
-import {
-  hitMeta,
-  hitSources,
-  pressPlays,
-  quickSources,
-  shapeOf,
-  sourceOrder,
-  useSourceHits,
-  useTopHit,
-} from "./search-hits";
+import { hitMeta, hitSources, pressPlays, shapeOf } from "./search-hits";
 import {
   linkAction,
   linkWays,
@@ -114,7 +84,8 @@ export type Props = {
 };
 type Entry = [source: string, summary: SearchResultSummary];
 
-const radioSources = ["avoid radio", "Radio playlists", "Radio directory"] as const;
+// A shelf is a sample; its heading opens the rest.
+const shelfLimit = 12;
 
 // One source's tiles wrap as ProviderPage's posters do, each as wide as its column.
 const gridColumns = {
@@ -178,140 +149,36 @@ function SearchTitle({ title }: { title: string }) {
 }
 
 /**
- * The results of the header's search (`searchState`, the route's), on the room: the query set large, the kinds it found,
- * the closest match as a hero, then a shelf per source in the order they answered, so a late source never moves what is
- * above it; one source fills the page as a grid. Sources that didn't answer close the page in one quiet line. Or a
- * pasted link.
+ * The results of the header's search (`searchState`, the route's), on the room: the query set large, what to narrow it
+ * to, the best match as a hero, then a shelf per kind, whatever source it came from (useSearch). Sources that didn't
+ * answer close the page in one quiet line. Or a pasted link.
  */
 export function SearchPanel(props: Props) {
   const { searchState } = props;
   const query = searchState.query;
   const kind = searchState.kind;
-  const [remoteSummaries, setSummaries] = useState<Record<string, SearchResultSummary>>({});
-  const liveHits = useLiveSourceHits(query);
-  const summaries = useMemo<Record<string, SearchResultSummary>>(
-    () => ({
-      ...remoteSummaries,
-      "Shared sources": { count: liveHits.length, hits: liveHits, loading: false, error: false },
-    }),
-    [remoteSummaries, liveHits],
-  );
+  const url = linkOf(query);
+  const filter = searchState.source;
   const resultsKey = JSON.stringify([query, props.origin, props.token]);
-  const [seenResults, setSeenResults] = useState(resultsKey);
-  if (resultsKey !== seenResults) {
-    setSeenResults(resultsKey);
-    setSummaries({});
-  }
-  const reportResults = useCallback(
-    (source: string, summary: SearchResultSummary) =>
-      setSummaries((current) => ({ ...current, [source]: summary })),
-    [],
-  );
   const [quality, setQuality, resetQuality] = useEnqueueVideoQuality(
     props.defaultQuality ?? "auto",
   );
   const panel = useRef<HTMLElement>(null);
-  const url = linkOf(query);
-  const filter = searchState.source;
-  // Only the sources that can return the kind are asked, waited on, or report a problem.
-  const inScope = (source: string) =>
-    (filter === "All" || filter === source) && canReturn(source, kind);
-  const providers = url
-    ? []
-    : (
-        [
-          "youtube",
-          "bandcamp",
-          "soundcloud",
-          "archives",
-          "mixcloud",
-          "spotify",
-          "raiplay",
-          "twitch",
-          "streamingcommunity",
-          "movies123",
-          "animesaturn",
-          "animeunity",
-        ] as ProviderId[]
-      ).filter((provider) => inScope(providerNames[provider]));
-  const pending = (source: string) => !summaries[source] || summaries[source].loading;
-  const { order, hits, within } = useSourceHits(resultsKey, summaries, query);
-  const asking = sourceOrder.filter((source) => inScope(source) && pending(source));
-  // Once every source in the scope has answered, asking one of them again takes nothing away that shows.
-  const scopeKey = JSON.stringify([resultsKey, kind, filter]);
-  const [answered, setAnswered] = useState("");
-  if (!asking.length && answered !== scopeKey) setAnswered(scopeKey);
-  // What the search asked for, and what merely came back: a hit is close when it mentions every word of the query.
-  const close = answering(hits, searchRelevance(query).close, answered === scopeKey);
   const focusedHit = useRef<string | null>(null);
-  // The kind and source are the header field's scope, chosen before or after the results. The filters come from what
-  // was found, so no choice made here can come up empty: a kind is offered once it has a hit, and inside a kind, a
-  // source once it has a hit of it. A scope chosen in the field shows too, and says so when it holds nothing.
-  const isFound = (hit: SearchHit) =>
-    close(hit) && (kind !== "audio" || canReturn(hit.source, kind));
-  const found = hits.filter(isFound);
-  const scoped = within(filter, kind);
-  const relevant = scoped.filter(close);
-  const loose = scoped.filter((hit) => !close(hit));
-  // The closest match leads and holds still for the query and kind, so nothing moves under the focus while browsing.
-  // The room takes the colour of the focused item, else the top one's; once a hit has the focus, the top one holds.
+  // The room takes the colour of the focused item, else the best match's; once a hit has the focus, that one holds.
   const [focused, setFocused] = useState<{ key: string; id: string } | null>(null);
   const lit = focused?.key === resultsKey ? focused.id : null;
-  const waiting = quickSources.some((source) => inScope(source) && pending(source));
-  const top = useTopHit(`${resultsKey}:${kind ?? "all"}`, relevant, query, waiting, !!lit);
-  const litHit = relevant.find((hit) => hit.id === lit) ?? top;
-  // The focus freezes the hero, so it waits for the quick sources a stronger match could still come from.
-  useFirstVerb(panel, !!top && !top.primary.disabled && !waiting, resultsKey);
-  const [expanded, setExpanded] = useState<{ key: string; sources: string[] }>({
-    key: resultsKey,
-    sources: [],
+  const current: SearchScope = { kind, source: filter };
+  const isNarrowed = hasScope(current);
+  const { best, awaitsBest, groups, loose, count, asking, summaries, sources } = useSearch({
+    query: url ? "" : query,
+    scope: current,
+    active: props.active,
+    // A narrowed search shows all it finds.
+    limit: isNarrowed ? undefined : shelfLimit,
   });
-  const expandedSources = expanded.key === resultsKey ? expanded.sources : [];
-  const expand = (source: string) =>
-    setExpanded({ key: resultsKey, sources: [...expandedSources, source] });
-  const capped = (source: string) => (expandedSources.includes(source) ? undefined : 12);
-  const shelves = order
-    .filter(inScope)
-    .map((source) => ({
-      source,
-      hits: relevant.filter((hit) => hit !== top && hit.source === source),
-    }))
-    .filter((shelf) => shelf.hits.length);
-  // More from a source, in All: its shelf opens whole, and the first tile that wasn't there comes into view, focused for
-  // the keys. The shelf can be far above the button, and its new tiles off its right edge.
-  const awaited = useRef<{ key: string; source: string; seen: string[]; button: Element } | null>(
-    null,
-  );
-  const stay = () => {
-    awaited.current = null;
-  };
-  const showMore = (source: string, button: Element) => {
-    if (filter !== "All") return;
-    const hits = shelves.find((shelf) => shelf.source === source)?.hits ?? [];
-    const seen = hits.slice(0, capped(source)).map((hit) => hit.id);
-    awaited.current = { key: resultsKey, source, seen, button };
-    expand(source);
-  };
-  useLayoutEffect(() => {
-    const more = awaited.current;
-    if (more?.key !== resultsKey) return;
-    const next = shelves
-      .find((shelf) => shelf.source === more.source)
-      ?.hits.find((hit) => !more.seen.includes(hit.id));
-    if (!next) return;
-    awaited.current = null;
-    // Whoever moved on meanwhile stays where they are, as does whoever scrolled (`stay`).
-    if (![document.body, more.button].includes(document.activeElement!)) return;
-    const tile = panel.current?.querySelector<HTMLElement>(
-      `[data-hit-id="${CSS.escape(next.id)}"][data-media-tile]`,
-    );
-    tile?.scrollIntoView({
-      block: "center",
-      inline: "start",
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-    if (isByKeys()) tile?.focus({ preventScroll: true });
-  });
+  const litHit = groups.flatMap((group) => group.hits).find((hit) => hit.id === lit) ?? best;
+  useFirstVerb(panel, !!best && !best.primary.disabled, resultsKey);
   useLayoutEffect(() => {
     if (!props.active || !focusedHit.current || document.activeElement !== document.body) return;
     const row =
@@ -319,7 +186,7 @@ export function SearchPanel(props: Props) {
         `[data-hit-id="${CSS.escape(focusedHit.current)}"] [data-play], [data-hit-id="${CSS.escape(focusedHit.current)}"][data-media-tile]`,
       ) ?? panel.current?.querySelector<HTMLElement>("[data-play], [data-media-tile]");
     row?.focus({ preventScroll: true });
-  }, [relevant, props.active]);
+  }, [groups, props.active]);
   // A shelf heading that changed the source, or a chip that went once unchosen, left with its control; the focus goes to
   // the chosen chip.
   const shownFilters = useRef(`${kind}:${filter}`);
@@ -331,33 +198,17 @@ export function SearchPanel(props: Props) {
         ?.querySelector<HTMLElement>('[data-chip][aria-pressed="true"]')
         ?.focus({ preventScroll: true });
   }, [kind, filter]);
-  const shown: Entry[] = Object.entries(summaries).filter(([source]) => inScope(source));
-  // The chips come from what was found, so no choice made here comes up empty: each counts what pressing it shows, and
-  // shows once that is something. A chosen one always shows; the page says when it holds nothing. Audio overlaps music
-  // and videos, so it shows only when chosen.
-  const current: SearchScope = { kind, source: filter };
-  const holds = (state: SearchScope) => within(state.source, state.kind).filter(isFound).length;
   const chips = [
     {
       label: "All",
-      checked: !hasScope(current),
-      // All clears the kind too, Audio's included.
-      count: hits.filter(close).length,
+      checked: !isNarrowed,
       onPress: () => props.onSearchChange({ query, source: "All" }),
     },
-    ...chipScopes(current).flatMap((scope) => {
-      const checked = isChosen(current, scope);
-      const count = holds(checked ? current : chooseScope(current, scope));
-      if (!checked && (!count || scope.kind === "audio")) return [];
-      return [
-        {
-          label: scope.label,
-          checked,
-          count,
-          onPress: () => props.onSearchChange({ ...searchState, ...chooseScope(current, scope) }),
-        },
-      ];
-    }),
+    ...chipScopes(current).map((scope) => ({
+      label: scope.label,
+      checked: isChosen(current, scope),
+      onPress: () => props.onSearchChange({ ...searchState, ...chooseScope(current, scope) }),
+    })),
   ];
   const everything = () => props.onSearchChange({ query, source: "All" });
   const [looseOpen, setLooseOpen] = useState(false);
@@ -366,8 +217,6 @@ export function SearchPanel(props: Props) {
       ref={panel}
       className="min-w-0 space-y-8"
       aria-label={url ? "Pasted link" : "Search results"}
-      onWheel={stay}
-      onTouchMove={stay}
       onFocusCapture={(event) => {
         focusedHit.current =
           (event.target as HTMLElement).closest<HTMLElement>("[data-hit-id]")?.dataset.hitId ??
@@ -383,90 +232,38 @@ export function SearchPanel(props: Props) {
         <>
           <SearchRoom thumbnail={coverAt(litHit?.thumbnail, litHit?.images, 16)} />
           <SearchTitle title={query} />
-          {/* The row holds its height while sources answer, so nothing below moves as chips arrive. On a phone or touch
-              screen it stays under the header while the shelves scroll, as the palette's does. */}
-          {(found.length > 0 || asking.length > 0 || hasScope(current)) && (
-            <div className="min-h-control touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-mt-2 touch:mb-6 touch:min-h-15 touch:bg-background touch:px-(--gutter) touch:py-2">
-              {(found.length > 0 || hasScope(current)) && (
-                <ScopeChips query={resultsKey} chips={chips} />
-              )}
-            </div>
-          )}
+          {/* On a phone or touch screen it stays under the header while the shelves scroll, as the palette's does. */}
+          <div className="min-h-control touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-mt-2 touch:mb-6 touch:min-h-15 touch:bg-background touch:px-(--gutter) touch:py-2">
+            <ScopeChips chips={chips} />
+          </div>
           <p role="status" className="sr-only">
-            {!relevant.length && asking.length
+            {!count && asking.length
               ? `Searching for “${query}”…`
-              : `${relevant.length} ${relevant.length === 1 ? "result" : "results"} for “${query}”.`}
+              : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
             {asking.length > 0 &&
               ` ${asking.length === 1 ? `Still asking ${asking[0]}.` : `Still asking ${asking.length} sources.`}`}
           </p>
-          {!scoped.length && asking.length > 0 && <SearchSkeleton />}
-          {/* The hero's place is kept while the quick sources answer, so nothing under it moves when it comes. */}
-          {scoped.length > 0 && !top && waiting && <HeroSkeleton />}
-          {top && <TopResult key={top.id} hit={top} />}
-          {shelves.map((shelf, index) => {
-            const shape = majorityShape(shelf.hits.slice(0, 12).map(shapeOf));
-            // A word every hit of a shelf shares (RaiPlay's "Programme") says nothing, so it goes.
-            const showCollection = !(
-              shelf.hits.length > 1 &&
-              shelf.hits.every(
-                (hit) => hit.collection && hit.collection === shelf.hits[0]!.collection,
-              )
-            );
-            // One source fills the page as a grid, without its heading or the twelve-tile cap.
-            if (filter !== "All")
-              return (
-                <ul
-                  key={shelf.source}
-                  aria-label={shelf.source}
-                  className={cn("grid list-none gap-x-4 gap-y-6 p-0", gridColumns[shape])}
-                >
-                  {shelf.hits.map((hit, position) => (
-                    <li key={hit.id} className="@container min-w-0">
-                      <HitTile
-                        hit={hit}
-                        shape={shape}
-                        showSource={false}
-                        showCollection={showCollection}
-                        pageFirst={!top && position === 0}
-                        className={cn(
-                          "w-full [&_[data-media-tile]]:w-full [&_[data-tile-art]]:w-full",
-                          fluidTile[shape],
-                        )}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              );
-            return (
-              <Shelf
-                key={shelf.source}
-                title={shelf.source}
-                href={searchLocation({ ...searchState, source: shelf.source })}
-              >
-                {shelf.hits.slice(0, capped(shelf.source)).map((hit, position) => (
-                  <li key={hit.id} className="shrink-0">
-                    <HitTile
-                      hit={hit}
-                      shape={shape}
-                      showSource={false}
-                      showCollection={showCollection}
-                      pageFirst={!top && index === 0 && position === 0}
-                    />
-                  </li>
-                ))}
-                {!expandedSources.includes(shelf.source) && shelf.hits.length > 12 && (
-                  <li className="shrink-0 self-center">
-                    <Button variant="ghost" onClick={() => expand(shelf.source)}>
-                      {shelf.hits.length - 12} more
-                    </Button>
-                  </li>
-                )}
-              </Shelf>
-            );
-          })}
-          <MoreResults summaries={shown} onMore={showMore} />
-          {/* A scope from the field that holds nothing says so, with the way back to everything the query found. */}
-          {props.connected && !asking.length && !scoped.length && found.length > 0 && (
+          {/* The best match's place is kept while it is chosen, so nothing under it moves when it comes. */}
+          {awaitsBest && <HeroSkeleton />}
+          {best && <TopResult key={best.id} hit={best} />}
+          {awaitsBest && !groups.length && <ShelfSkeleton />}
+          {groups.map((group, index) => (
+            <ResultGroup
+              key={group.id}
+              group={group}
+              // Narrowed, a kind fills the page.
+              whole={isNarrowed}
+              pageFirst={!best && index === 0}
+              href={
+                group.id === "shared"
+                  ? searchLocation({ ...searchState, source: "Shared sources" })
+                  : searchLocation({ ...searchState, kind: group.id })
+              }
+            />
+          ))}
+          {isNarrowed && <MoreResults summaries={summaries} />}
+          {/* A scope that holds nothing says so, with the way back to everything the query finds. */}
+          {props.connected && isNarrowed && !asking.length && !count && !loose.length && (
             <Empty role="status">
               <EmptyHeader>
                 <EmptyTitle>
@@ -477,15 +274,16 @@ export function SearchPanel(props: Props) {
               </EmptyHeader>
               <EmptyContent>
                 <Button data-page-first variant="outline" onClick={everything}>
-                  Show all {found.length} {found.length === 1 ? "result" : "results"}
+                  Search everything
                 </Button>
               </EmptyContent>
             </Empty>
           )}
           {props.connected &&
+            !isNarrowed &&
             !asking.length &&
-            !found.length &&
-            !shown.some(([, summary]) => summary.error) && (
+            !count &&
+            !summaries.some(([, summary]) => summary.error) && (
               <Empty role="status">
                 <EmptyHeader>
                   <EmptyTitle>
@@ -523,34 +321,10 @@ export function SearchPanel(props: Props) {
             </Collapsible>
           )}
           {/* Sources that didn't answer close the page in one quiet line, so the results lead. */}
-          <SourcesUnanswered summaries={shown} />
+          <SourcesUnanswered summaries={summaries} />
+          {sources}
         </>
       )}
-      {providers.map((provider) => (
-        <SearchOnlineResults
-          key={`${provider}:${query}`}
-          {...props}
-          onResults={reportResults}
-          active={props.active}
-          provider={provider}
-          query={query}
-          quality={quality}
-          onEnqueued={resetQuality}
-        />
-      ))}
-      {!url &&
-        radioSources
-          .filter(inScope)
-          .map((source) => (
-            <SearchRadioResults
-              key={`${source}:${query}`}
-              {...props}
-              onResults={reportResults}
-              active={props.active}
-              query={query}
-              source={source}
-            />
-          ))}
       {url && linkTarget(url)?.shape === "playlist" && (
         <PastedList key={url} url={url} {...props} quality={quality} onDone={resetQuality} />
       )}
@@ -696,7 +470,21 @@ function HeroSkeleton() {
   );
 }
 
-/** Search's cold load in the geometry it becomes: the closest match, then a shelf. */
+/** A shelf's place while the first results come. */
+function ShelfSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-3">
+      <div className="flex min-h-11 items-center">
+        <Skeleton className="h-6 w-40" />
+      </div>
+      <ol className="-m-1 flex gap-4 overflow-hidden p-1 pb-3">
+        <MediaTilesSkeleton shape="square" />
+      </ol>
+    </div>
+  );
+}
+
+/** A pasted list's cold load in the geometry it becomes. */
 function SearchSkeleton() {
   return (
     <div
@@ -706,26 +494,69 @@ function SearchSkeleton() {
       className="space-y-8"
     >
       <HeroSkeleton />
-      <div aria-hidden="true" className="grid gap-3">
-        <div className="flex min-h-11 items-center">
-          <Skeleton className="h-6 w-40" />
-        </div>
-        <ol className="-m-1 flex gap-4 overflow-hidden p-1 pb-3">
-          <MediaTilesSkeleton shape="square" />
-        </ol>
-      </div>
+      <ShelfSkeleton />
     </div>
   );
 }
 
-/** What each source has beyond what it sent; `onMore` shows where it lands. */
-function MoreResults({
-  summaries,
-  onMore,
+/** What was found of one kind: a shelf whose heading opens all of it, or, when it is the `whole` page, a grid. */
+function ResultGroup({
+  group,
+  whole,
+  href,
+  pageFirst,
 }: {
-  summaries: Entry[];
-  onMore: (source: string, button: Element) => void;
+  group: Group;
+  whole: boolean;
+  href: string;
+  pageFirst: boolean;
 }) {
+  const shape = majorityShape(group.hits.slice(0, shelfLimit).map(shapeOf));
+  // A word every hit shares (an "Album" among albums) says nothing, so it goes.
+  const showCollection = !(
+    group.hits.length > 1 &&
+    group.hits.every((hit) => hit.collection && hit.collection === group.hits[0]?.collection)
+  );
+  if (whole)
+    return (
+      <section aria-label={groupLabels[group.id]} className="grid gap-2">
+        <ShelfHeading title={groupLabels[group.id]} />
+        <ul className={cn("grid list-none gap-x-4 gap-y-6 p-0", gridColumns[shape])}>
+          {group.hits.map((hit, index) => (
+            <li key={hit.id} className="@container min-w-0">
+              <HitTile
+                hit={hit}
+                shape={shape}
+                showCollection={showCollection}
+                pageFirst={pageFirst && index === 0}
+                className={cn(
+                  "w-full [&_[data-media-tile]]:w-full [&_[data-tile-art]]:w-full",
+                  fluidTile[shape],
+                )}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  return (
+    <Shelf title={groupLabels[group.id]} href={href}>
+      {group.hits.slice(0, shelfLimit).map((hit, index) => (
+        <li key={hit.id} className="shrink-0">
+          <HitTile
+            hit={hit}
+            shape={shape}
+            showCollection={showCollection}
+            pageFirst={pageFirst && index === 0}
+          />
+        </li>
+      ))}
+    </Shelf>
+  );
+}
+
+/** What each source has beyond what it sent. */
+function MoreResults({ summaries }: { summaries: Entry[] }) {
   const more = summaries.filter(([, summary]) => summary.more);
   return more.length ? (
     <div className="flex flex-wrap gap-2">
@@ -735,10 +566,7 @@ function MoreResults({
           variant="outline"
           className="h-auto min-h-8 max-w-full whitespace-normal"
           disabled={summary.moreDisabled}
-          onClick={(event) => {
-            onMore(source, event.currentTarget);
-            summary.more!();
-          }}
+          onClick={summary.more}
         >
           More from {source}
         </Button>

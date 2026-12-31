@@ -9,7 +9,6 @@ export type Chip = {
   /** Its name, which keys it in the row and in the palette's selection (`chip:${key}`). */
   label: string;
   checked: boolean;
-  count?: number;
   /** What the keyboard does with it besides a press: Tab chooses the chip the field's text names. */
   hint?: ReactNode;
   onPress: () => void;
@@ -52,25 +51,22 @@ function useFit(signature: string, total: number) {
  * The search's chip row (Design → Tokens: a capsule on the quiet fill): All, the kinds, then the sources, the chosen
  * ones checked as a ChoiceGroup's are, so focus inverts unambiguously. A press narrows at once and a chosen one's press
  * removes it. In the palette the chips are its rows, which Left and Right move along (HeaderSearch); on the results
- * page they are buttons, each with its count. A wide screen shows what fits and More; a phone and the TV scroll.
+ * page they are buttons. A wide screen shows what fits and More; a phone and the TV scroll.
  */
 export function ScopeChips({
   chips,
-  query = "",
   palette = false,
   onMore,
   className,
 }: {
   chips: Chip[];
-  /** The results' query: chips that come as its sources answer fade in. */
-  query?: string;
   /** The palette's rows rather than the page's buttons. */
   palette?: boolean;
   /** More was pressed in the palette: the first chip it showed, for the selection. */
   onMore?: (label: string) => void;
   className?: string;
 }) {
-  const signature = chips.map((chip) => `${chip.label}:${chip.count ?? ""}`).join("|");
+  const signature = chips.map((chip) => chip.label).join("|");
   const { row, fit } = useFit(signature, chips.length);
   // What More showed first, once pressed.
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -104,10 +100,6 @@ export function ScopeChips({
     line.scrollLeft +=
       Math.min(0, option.left - bounds.left) || Math.max(0, option.right - bounds.right);
   }, [signature, checked.join("|"), wraps]);
-  const arrived = useArrivals(
-    query,
-    chips.map((chip) => chip.label),
-  );
   const look = "shrink-0 gap-1.5 rounded-full px-3.5 whitespace-nowrap";
   return (
     <div
@@ -147,17 +139,10 @@ export function ScopeChips({
             aria-pressed={chip.checked}
             data-chip={chip.label}
             onClick={chip.onPress}
-            className={cn(
-              look,
-              arrived(chip.label) &&
-                "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
-            )}
+            className={look}
           >
             {chip.checked && <Check aria-hidden="true" className="-ml-1" />}
             {chip.label}
-            {chip.count != null && (
-              <span className="font-normal text-muted-foreground tabular-nums">{chip.count}</span>
-            )}
           </Button>
         ),
       )}
@@ -182,11 +167,4 @@ export function ScopeChips({
         ))}
     </div>
   );
-}
-
-/** Which chips were already there when the query's results first showed, so only later arrivals fade in. */
-function useArrivals(key: string, labels: string[]) {
-  const first = useRef<{ key: string; labels: Set<string> } | null>(null);
-  if (first.current?.key !== key) first.current = { key, labels: new Set(labels) };
-  return (label: string) => !first.current!.labels.has(label);
 }
