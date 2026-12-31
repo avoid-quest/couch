@@ -1,3 +1,4 @@
+import { searchLocation } from "@/search";
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
 import { useHere } from "@/session/here";
@@ -33,7 +34,7 @@ import {
 } from "@/components/PlaybackTransport";
 import { DigitalClock } from "@/components/DigitalClock";
 import { sourceLabel } from "@/source-label";
-import { PlaybackGear } from "@/components/PlaybackSettings";
+import { PlaybackGear } from "@/components/PlaybackGear";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
@@ -103,7 +104,7 @@ export function PlayerPage({
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const shell = useShell();
   const { credentials, available, active, current } = shell;
-  const { show: currentProgramme, title, showHref, artwork: art, station } = useWhatPlays();
+  const { show: currentProgramme, title, artwork: art, station } = useWhatPlays();
   const {
     state,
     connected,
@@ -654,7 +655,10 @@ export function PlayerPage({
       className="[&_[data-slot=breadcrumb-list]]:text-base"
     />
   );
-  const titleHref = showHref ?? detailHref;
+  // A show has no page of its own, so its title searches for it.
+  const titleHref = currentProgramme?.title
+    ? searchLocation({ query: currentProgramme.title, source: "All" })
+    : detailHref;
   const linkedTitle = titleHref ? (
     <ContentLink href={titleHref} className="no-underline hover:underline">
       {title}

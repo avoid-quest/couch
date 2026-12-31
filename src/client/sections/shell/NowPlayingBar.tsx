@@ -5,7 +5,7 @@ import type { ClientSessionState } from "@/session/session";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ChevronUp } from "lucide-react";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
-import { PlaybackGear } from "@/components/PlaybackSettings";
+import { PlaybackGear } from "@/components/PlaybackGear";
 import { UpNextButton } from "@/sections/now/UpNextButton";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { Button } from "@avoid.quest/ui";

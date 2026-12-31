@@ -37,7 +37,7 @@ import { ButtonLink } from "@/components/ButtonLink";
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run, error, setError } = useSessionGate();
   const shell = useShell();
-  const { title, showHref, station } = useWhatPlays();
+  const { title, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   // With every TV off, the one seen last.
   const seen = useQuery({
@@ -160,7 +160,7 @@ export function RemotePage() {
               : !target.online
                 ? `${target.name} is off.`
                 : !allowed
-                  ? `${target.name} is private. On the TV, go to Settings, General and turn on Speakers or Screen.`
+                  ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → General.`
                   : !ready
                     ? "Selecting TV…"
                     : "Connected"}
@@ -186,7 +186,7 @@ export function RemotePage() {
                 <h2 className="truncate text-base font-medium">
                   {current ? (
                     <ContentLink
-                      href={showHref ?? queueItemLocation(current)}
+                      href={queueItemLocation(current)}
                       className="no-underline hover:underline"
                     >
                       {title}

@@ -1,4 +1,3 @@
-import { searchLocation } from "@/search";
 import { useStationShow } from "@/sections/home/on-air";
 import { useShell } from "@/sections/shell/shell-context";
 
@@ -12,8 +11,6 @@ export function useWhatPlays() {
   return {
     show,
     title: show?.title || current?.title,
-    /** A show has no page of its own, so its title searches for it. */
-    showHref: show?.title ? searchLocation({ query: show.title, source: "All" }) : undefined,
     artwork: show?.artworkUrl
       ? { thumbnail: show.artworkUrl, images: show.images, title: show.title }
       : { thumbnail: current?.thumbnail, images: current?.images, title: current?.title ?? "" },
