@@ -7,7 +7,7 @@ import { useSessionGate } from "@/session/session-context";
 import type { SettingsPage } from "../../../shared/settings-pages";
 import { SettingsLayout } from "./SettingsLayout";
 import { SettingsSources } from "./SettingsSources";
-import { useSettingsScope } from "./settings-scope";
+import { useHasTv, useSettingsScope } from "./settings-scope";
 import { BluetoothSettings } from "./couch/BluetoothSettings";
 import { DevicesSettings } from "./couch/DevicesSettings";
 import { DisplaySettings } from "./couch/DisplaySettings";
@@ -146,6 +146,7 @@ export function TvAndSoundPage() {
   const { credentials } = useShell();
   const { connected, details, state, tvPresentation } = useSessionGate();
   const { couch } = useSettingsScope();
+  const hasTv = useHasTv();
   const isAppliance = details?.tvAppliance ?? details?.tvPresentation;
   const hasMode = details?.tvModeChangeable || details?.tvAppliance;
   return (
@@ -172,20 +173,19 @@ export function TvAndSoundPage() {
         </SettingsSection>
       )}
       {credentials && details?.tvPresentation && (
-        <>
-          <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
-          {state?.appearance && (
-            <SettingsSection>
-              <TvInterfaceSize
-                appearance={state.appearance}
-                credentials={credentials}
-                connected={connected}
-                administrator
-                native={tvPresentation}
-              />
-            </SettingsSection>
-          )}
-        </>
+        <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
+      )}
+      {hasTv && state?.appearance && (
+        <SettingsSection>
+          <TvInterfaceSize
+            label="Text size on TVs"
+            appearance={state.appearance}
+            credentials={credentials}
+            connected={connected}
+            administrator
+            native={tvPresentation}
+          />
+        </SettingsSection>
       )}
     </SettingsLayout>
   );

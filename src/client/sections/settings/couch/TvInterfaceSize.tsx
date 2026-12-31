@@ -20,6 +20,7 @@ const sizeChoices = interfaceSizes.map((size) => ({
 
 /** The TV's shared text size: try a size there, then keep or revert it within 20 seconds. */
 export function TvInterfaceSize({
+  label = "Text size",
   appearance,
   credentials,
   connected,
@@ -27,6 +28,7 @@ export function TvInterfaceSize({
   native,
   previewOnly = false,
 }: {
+  label?: string;
   appearance: TvAppearance;
   credentials: Credentials | null;
   connected: boolean;
@@ -53,7 +55,7 @@ export function TvInterfaceSize({
     <>
       <SettingsRow
         data-tv-local-only={native ? "" : undefined}
-        label="Text size"
+        label={label}
         description={
           administrator
             ? previewOnly
