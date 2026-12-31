@@ -112,7 +112,7 @@ export function SearchResults({
   const { query, kind, source } = searchState;
   const scope: SearchScope = { kind, source };
   const panel = useRef<HTMLElement>(null);
-  const { best, awaitsBest, isComplete, groups, loose, count, things, asking, summaries, sources } =
+  const { best, awaitsBest, isComplete, groups, loose, count, things, asking, summaries } =
     useSearch({
       query,
       scope,
@@ -274,7 +274,6 @@ export function SearchResults({
         )}
         <SourcesUnanswered summaries={summaries} />
       </div>
-      {sources}
     </section>
   );
 }

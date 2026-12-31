@@ -506,7 +506,6 @@ function Typed({
         </CommandItem>
       </CommandGroup>
       <PaletteFoot asking={remote.asking} failed={remote.failed} keys={keys.hint(selected)} />
-      {remote.sources}
     </>
   );
 }

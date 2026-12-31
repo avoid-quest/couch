@@ -44,8 +44,11 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 /** A day ("2026-10-22", or a time in it) as a meta line says it, "22 Oct 2026": day first, so it holds no comma of its own. */
-export const formatDay = (day: string | number) =>
-  dayFormat.format(new Date(typeof day === "string" ? `${day}T00:00` : day));
+export const formatDay = (day: string | number) => {
+  const date = new Date(typeof day === "string" ? `${day}T00:00` : day);
+  // A source may send a day that doesn't exist, which a formatter throws at.
+  return Number.isNaN(date.getTime()) ? String(day) : dayFormat.format(date);
+};
 
 /** Browsing reads runtime in minutes; the playback timeline keeps exact seconds. */
 export function formatRuntime(seconds: number) {

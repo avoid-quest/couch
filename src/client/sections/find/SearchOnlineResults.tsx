@@ -594,10 +594,10 @@ export function useOnlineSearchSource({
   const client = useQueryClient();
   const credentials = useMemo(() => ({ origin, token }), [origin, token]);
   const request = useMemo(() => ({ query }), [query]);
-  const refetchInterval = enabled && active && provider === "twitch" ? 20_000 : false;
+  const refetchInterval = enabled && connected && active && provider === "twitch" ? 20_000 : false;
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(credentials, provider, request),
-    enabled,
+    enabled: enabled && connected,
     placeholderData: carried ? keepPreviousData : undefined,
     refetchInterval,
     refetchIntervalInBackground: false,
@@ -701,7 +701,7 @@ export function useOnlineSearchSource({
   const refreshing = fetching && !!page && !isCarried;
   const moreDisabled = !connected || fetching;
   return useMemo<SearchResultSummary | undefined>(() => {
-    if (!enabled) return undefined;
+    if (!enabled || (!connected && !page)) return undefined;
     if (loading && !hits.length && !error && !page?.warning && !hasMore && !page) return undefined;
     return {
       page: page ?? undefined,
@@ -719,7 +719,18 @@ export function useOnlineSearchSource({
       moreDisabled,
       hits,
     };
-  }, [enabled, page, shown.length, loading, refreshing, error, hasMore, moreDisabled, hits]);
+  }, [
+    enabled,
+    connected,
+    page,
+    shown.length,
+    loading,
+    refreshing,
+    error,
+    hasMore,
+    moreDisabled,
+    hits,
+  ]);
 }
 
 export function SearchOnlineResults(props: Props) {

@@ -70,7 +70,6 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     things: search.things,
     asking: search.asking,
     failed: search.summaries.filter(([, summary]) => summary.error),
-    sources: search.sources,
   };
 }
 

@@ -104,7 +104,8 @@ export function useSearch({
   // A browser reads about six things at a time, so what the house has is read a moment before the sources are asked.
   const isTheirTurn = useDeferredValue(last, "") === last;
   const wantedNow = new Set(last && isTheirTurn ? inScope : []);
-  const remoteEnabled = connected && !!last && isTheirTurn;
+  // While the connection is gone nobody is asked, and what was found stays.
+  const remoteEnabled = !!last && isTheirTurn;
   const actions = useSearchAction({ origin, token, connected });
   const quality = videoQualityPreference?.quality ?? "auto";
   const onlineBase = {
@@ -276,6 +277,5 @@ export function useSearch({
       const summary = summaries[source];
       return summary ? [[source, summary]] : [];
     }),
-    sources: null,
   };
 }

@@ -277,12 +277,13 @@ function useRadioSearchSource({
   const options = radioSearchQuery(credentials, source, query);
   const search = useQuery({
     ...options,
-    enabled,
+    enabled: enabled && connected,
     placeholderData: carried ? keepPreviousData : undefined,
     refetchOnMount: true,
   });
   const stations = enabled ? (search.data?.stations ?? emptyStations) : emptyStations;
-  const loading = enabled && (search.isPending || (search.isPlaceholderData && search.isFetching));
+  const loading =
+    enabled && connected && (search.isPending || (search.isPlaceholderData && search.isFetching));
   const error = enabled
     ? search.error
       ? errorText(search.error)
@@ -326,7 +327,7 @@ function useRadioSearchSource({
     };
   });
   return useMemo<SearchResultSummary | undefined>(() => {
-    if (!enabled) return undefined;
+    if (!enabled || (!connected && !search.data)) return undefined;
     if (loading && !hits.length && !error && !saveError) return undefined;
     return {
       count: results.length,
@@ -337,7 +338,7 @@ function useRadioSearchSource({
       warning: saveError || undefined,
       hits,
     };
-  }, [enabled, results.length, hits, loading, error, saveError]);
+  }, [enabled, connected, search.data, results.length, hits, loading, error, saveError]);
 }
 
 /**
@@ -386,7 +387,7 @@ export function useRadioSearchSources({
   const credentials = useMemo(() => ({ origin, token }), [origin, token]);
   const programmes = useQuery({
     ...radioProgrammesQuery(credentials),
-    enabled: enabled && active && (wantAvoid || wantPlaylists),
+    enabled: enabled && connected && active && (wantAvoid || wantPlaylists),
     refetchInterval: 60_000,
   });
   const guides = useMemo(() => Object.values(programmes.data ?? {}), [programmes.data]);
