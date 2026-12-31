@@ -17,11 +17,11 @@ import type { HistoryItem } from "../../../shared/viewing";
 import type { Credentials } from "../../session/session";
 import { SavedEmpty, SavedError, SavedStatus } from "./SavedStatus";
 
-/** How far an item got, in the meta line's words: what's left while part watched, else its length. */
+/** How far an item got, in the meta line's words: what's left where Play resumes it, else its length. */
 const progress = (item: HistoryItem) =>
   item.duration == null
     ? undefined
-    : item.position > 0 && !item.watched
+    : item.position > 0
       ? `${formatDuration(Math.max(0, item.duration - item.position))} left`
       : formatDuration(item.duration);
 
@@ -97,7 +97,7 @@ export function PlayedSection({
                 primary={{ label: "Details", href, onClick: () => details.open(href) }}
                 menu={[
                   {
-                    label: item.position > 0 && !item.watched ? "Resume" : "Play",
+                    label: item.position > 0 ? "Resume" : "Play",
                     disabled: !playable,
                     run: () => void play(start),
                   },
