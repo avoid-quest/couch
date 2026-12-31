@@ -243,6 +243,9 @@ export function NowPlayingBar({
                       {current.subtitle}
                     </span>
                   )}
+                  {current.liveSourceId && !livePlayback(state) && (
+                    <span className="truncate">{current.subtitle}</span>
+                  )}
                   <MediaContext
                     creator={current.creator}
                     collection={current.collection}

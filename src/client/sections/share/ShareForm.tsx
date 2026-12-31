@@ -35,6 +35,7 @@ import {
   playThere,
   selectionOf,
   shareTargets,
+  surfaceName,
   takesShare,
   type ShareKind,
 } from "./share";
@@ -199,6 +200,15 @@ export function ShareForm({
       }).finally(() => {
         starting.current = false;
       });
+      const sharing = liveSharing.current();
+      const title = kind.pictures && sharing && surfaceName(sharing);
+      // Core knows only that it is a screen; without this the others read just that.
+      if (title)
+        await command({
+          type: "updateLiveMetadata",
+          sourceId: started.id,
+          metadata: { title },
+        }).catch(() => {});
       onDone();
       // Without a choice it waits in Home's Playing now.
       if (!chosen.length) {

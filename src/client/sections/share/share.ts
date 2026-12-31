@@ -1,9 +1,14 @@
 import { AppWindow, Cable, Monitor, Volume2, type LucideIcon } from "lucide-react";
-import type { ClientSessionState } from "@/session/session";
+import { metaLine } from "@/media-caption";
+import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
+import type { ClientSessionState } from "@/session/session";
+import { picker, receiverStatus, soundActions, type Row } from "@/session/where-it-plays";
 import type { CaptureKind, CaptureSource } from "../../../shared/capture";
 import {
   defaultLiveFrameRate,
+  heldOutOf,
+  liveTitle,
   type LiveSelection,
   type LiveSource,
   type LiveVideoFrameRate,
@@ -50,13 +55,19 @@ export const shareKinds: ShareKind[] = [
   },
 ];
 
-/** The kind a running share was started as, by how it captures. */
-export const shareKindOf = (capture: CaptureKind, surface?: LiveSelection["surface"]) =>
-  shareKinds.find(
-    (kind) =>
-      kind.capture === capture &&
-      (!kind.pictures || kind.pictures === (surface === "window" ? "window" : "screen")),
-  ) ?? screen;
+/** The picture that was picked: a browser's own picker offers more than the kind chosen in Couch. */
+const pickedSurface = ({ stream, surface }: Pick<LiveSharing, "stream" | "surface">) =>
+  stream.getVideoTracks()[0]?.getSettings().displaySurface ?? surface;
+/** A running share's name for the others, where Core can't tell it from its kind. */
+export const surfaceName = (sharing: Pick<LiveSharing, "stream" | "surface">) => {
+  const surface = pickedSurface(sharing);
+  return surface === "window" ? "Window" : surface === "browser" ? "Browser tab" : undefined;
+};
+/** A running share on the device that shares it, by the name every other device reads. */
+export const shareTitle = (sharing: Pick<LiveSharing, "source" | "stream" | "surface">) =>
+  sharing.source.metadata?.title ||
+  (sharing.source.kind === "screen" && surfaceName(sharing)) ||
+  liveTitle(sharing.source);
 
 /** What a running share sends, for "Sharing screen". */
 export const sharedWhat = (source: LiveSource) =>
@@ -203,25 +214,83 @@ export function viewersOf(
   return [...viewers.values()];
 }
 
-const receiverWords: Partial<Record<ReceiverState, string>> = {
-  joining: "joining",
-  behind: "behind",
-  stalled: "stalled",
-  relayed: "through Couch",
-};
 /**
- * What a viewer's row says under its name: its channels and its route on the sharer's own panel, where every row names
- * it (docs/live-inputs.md); its state and Can't play as the mixer says them.
+ * The mixer's rows for a share, whatever this window looks at, and the Playback each belongs to. A share can play in
+ * several: a device is on in the one that plays there, and joins the first.
  */
-export function viewerLine(viewer: Viewer, route: LiveRoute | undefined) {
-  if (viewer.error) return `Can't play: ${viewer.error}`;
-  const channels =
-    viewer.picture && viewer.sound ? "Picture and sound" : viewer.picture ? "Picture" : "Sound";
-  const state = viewer.state && receiverWords[viewer.state];
-  if (state) return `${channels}, ${state}`;
-  // Core's delivery wins over absent or stale WebRTC candidate statistics.
-  if (viewer.delivery === "scheduled")
-    return viewer.sound && viewer.state === "playing" ? `${channels}, in sync` : channels;
-  if (viewer.delivery && viewer.delivery !== "webrtc") return channels;
-  return route ? `${channels}, ${route === "relay" ? "through the relay" : "direct"}` : channels;
+export function shareRows(state: ClientSessionState | null, source: LiveSource, here: string) {
+  const playbacks = new Map<string, PlaybackSummary>();
+  if (!state) return { rows: [], playbacks };
+  const all = state.playbacks?.filter((item) => item.liveSourceId === source.id) ?? [];
+  const pick = (playback?: PlaybackSummary) =>
+    picker(
+      { ...state, playback: playback?.id ?? null, outputs: playback?.outputs ?? [] },
+      { here },
+    );
+  const main =
+    all.find((item) => item.outputs.length && !item.private) ??
+    // One whose last device left still takes the next; only where there is none do the switches rest.
+    all.find((item) => !item.private) ??
+    all[0];
+  const { rows, inSync } = pick(main);
+  return {
+    main,
+    // Who may not control a private one can't change how it plays either.
+    inSync: main?.private ? undefined : inSync,
+    playbacks,
+    rows: rows
+      .filter((row) => row.device.id !== heldOutOf(source))
+      .map((row): Row => {
+        const { id } = row.device;
+        const own = all.find((item) => item.outputs.some((output) => output.deviceId === id));
+        const playback = own ?? main;
+        if (playback) playbacks.set(id, playback);
+        if (own && own !== main) return pick(own).rows.find((item) => item.device.id === id) ?? row;
+        if (own || !main?.private || !row.plays.enabled) return row;
+        return {
+          ...row,
+          status: "Private",
+          plays: { ...row.plays, enabled: false, reason: "Private" },
+        };
+      }),
+  };
 }
+
+/** What a device's switch sends. */
+export function switchActions(
+  row: Row,
+  playback: PlaybackSummary | undefined,
+  source: LiveSource,
+): Action[] {
+  const { device, plays } = row;
+  if (!playback) return playThere(device, source);
+  const { action } = plays;
+  const actions = soundActions(
+    row,
+    action.type === "output" ? { ...action, playbackId: playback.id } : action,
+  );
+  // Core paused it when its last device left, and the next one would see that picture stand.
+  return !plays.on && !playback.outputs.length
+    ? [...actions, { type: "pause", playbackId: playback.id, paused: false }]
+    : actions;
+}
+
+/** What isn't as usual where a device plays this: which part of it, how it gets there, or what is wrong. */
+export function viewerLine(
+  viewer: Viewer,
+  route: LiveRoute | undefined,
+  source: Pick<LiveSource, "audio" | "video">,
+) {
+  const status = receiverStatus(viewer);
+  if (viewer.error) return status;
+  const isPart = source.audio && source.video && viewer.picture !== viewer.sound;
+  // Core's delivery wins over absent or stale WebRTC candidate statistics.
+  const isRelayed = (!viewer.delivery || viewer.delivery === "webrtc") && route === "relay";
+  return metaLine(
+    isPart && (viewer.picture ? "Picture only" : "Sound only"),
+    status || (isRelayed && "Through the relay"),
+  );
+}
+
+/** How a listener of a Live is doing: each hears it as soon as it can, so nobody is in sync. */
+export const listenerLine = (viewer: Viewer) => receiverStatus(viewer) || "Listening";

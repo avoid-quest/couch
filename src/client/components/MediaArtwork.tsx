@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Folder } from "lucide-react";
+import { Folder, type LucideIcon } from "lucide-react";
 import { pickImage } from "@avoid.quest/sources";
 import { cn } from "@/lib/utils";
 import { coverSizes, coverWidth } from "@/cover";
@@ -37,6 +37,7 @@ export function MediaArtwork({
   images,
   title,
   collection = false,
+  sign: Sign,
   bare = false,
   priority = false,
   className = "",
@@ -46,6 +47,8 @@ export function MediaArtwork({
   images?: CoverSizes;
   title: string;
   collection?: boolean;
+  /** What stands for it when it never has a picture, as a share (share-sign.ts): in place of the cover in type. */
+  sign?: LucideIcon;
   bare?: boolean;
   /** The page's largest picture (a Stage's): fetched first, never lazily. */
   priority?: boolean;
@@ -177,9 +180,11 @@ export function MediaArtwork({
     >
       <span
         className="absolute inset-0 flex text-white"
-        style={{ background: `oklch(.3 .05 ${hue(title)})` }}
+        style={{ background: Sign ? "oklch(.25 0 0)" : `oklch(.3 .05 ${hue(title)})` }}
       >
-        {collection ? (
+        {Sign ? (
+          <Sign className="m-auto size-[40cqi] max-h-1/2" />
+        ) : collection ? (
           <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
         ) : (
           <>

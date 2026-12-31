@@ -124,7 +124,8 @@ function fixture(): ClientSessionState {
     liveSources: [
       {
         id: "source",
-        name: "Concert",
+        name: "Publisher · Audio input",
+        metadata: { title: "Concert" },
         deviceId: "publisher",
         kind: "microphone",
         video: false,

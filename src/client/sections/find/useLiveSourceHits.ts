@@ -1,17 +1,25 @@
 import { deviceId } from "@/session/device-id";
 import { useMemo } from "react";
+import { shareSign } from "@/components/share-sign";
+import { metaLine } from "@/media-caption";
 import { useSessionGate } from "@/session/session-context";
 import type { SearchHit } from "./SearchOnlineResults";
-import { heldOutOf, liveTitle } from "../../../shared/live-input";
+import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
 
 /** Active device inputs use the same search rows and playback actions as other sources. */
 export function useLiveSourceHits(query: string): SearchHit[] {
   const { state, connected, run } = useSessionGate();
+  const ownerOf = (source: LiveSource) =>
+    source.deviceId === deviceId()
+      ? undefined
+      : state?.devices?.find((device) => device.id === source.deviceId)?.name;
+  // Devices change often, their names seldom: the results stay the same objects meanwhile.
+  const owners = state?.liveSources?.map(ownerOf).join();
   return useMemo(
     () =>
       (state?.liveSources ?? [])
         .filter((source) =>
-          [source.name, source.metadata?.title, source.metadata?.description].some((text) =>
+          [source.name, liveTitle(source), source.metadata?.description].some((text) =>
             text?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
           ),
         )
@@ -28,21 +36,17 @@ export function useLiveSourceHits(query: string): SearchHit[] {
               ...(live ? { deviceId: deviceId() } : {}),
             });
           };
-          const label = source.video
-            ? source.audio
-              ? "Screen and audio"
-              : "Screen without audio"
-            : source.kind === "system-audio"
-              ? "System audio"
-              : source.kind === "airplay"
-                ? "AirPlay"
-                : "Audio input";
-          const meta = live ? "Live audio" : label;
           return {
             id: `live:${source.id}`,
             source: "Shared sources",
             title: liveTitle(source),
-            meta: source.metadata?.description || (source.name.endsWith(` · ${meta}`) ? "" : meta),
+            meta: metaLine(
+              live && "Live",
+              source.metadata?.description,
+              source.video && !source.audio && "without sound",
+              ownerOf(source),
+            ),
+            sign: shareSign(source),
             kind: "Stream",
             live: true,
             video: source.video,
@@ -86,6 +90,6 @@ export function useLiveSourceHits(query: string): SearchHit[] {
             ],
           };
         }),
-    [state?.liveSources, connected, run, query],
+    [state?.liveSources, owners, connected, run, query],
   );
 }
