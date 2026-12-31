@@ -1624,6 +1624,7 @@ export async function createHub(options: HubOptions) {
         source,
       );
   };
+  const waitingForDevice = "Waiting for a Device.";
   const release = (playback: Playback, deviceId: string, wait = true) => {
     live.closePlayback(playback.id, deviceId);
     if (playback.leaving?.deviceId === deviceId) playback.leaving.end();
@@ -1639,7 +1640,7 @@ export async function createHub(options: HubOptions) {
     }
     playback.generation = (playback.generation ?? 0) + 1;
     if (wait && !playback.outputs.length && intentOf(playback) !== "live")
-      playback.session.wait("Waiting for a Device.");
+      playback.session.wait(waitingForDevice);
   };
   // A Device that stops serving anything (its fader to 0, consent withdrawn, unpaired) leaves its
   // controllers, away ones too, on the rest of the mix. One that moves to another Playback keeps them.
@@ -2977,9 +2978,7 @@ export async function createHub(options: HubOptions) {
     const permitted = () => {
       authorize();
       if (!output.picture && !output.sound)
-        throw new Error(
-          "Playback destination was withdrawn. Try Move here again to play it there.",
-        );
+        throw new Error("Playback destination was withdrawn. Try again.");
       requireOutput(output, actor);
       requireReplacement(output.deviceId, actor);
       requireReceiver(playback, output.deviceId);
@@ -3033,7 +3032,7 @@ export async function createHub(options: HubOptions) {
         !sockets.has(tab) ||
         newest(output.deviceId) !== tab
       )
-        throw new Error("Playback or destination changed. Try Move here again.");
+        throw new Error("Playback or destination changed. Try again.");
     };
     playback.next = tab;
     playback.joining = output;
@@ -3053,10 +3052,11 @@ export async function createHub(options: HubOptions) {
     }
     broadcast();
   };
-  // Play on a Playback whose last Device was switched off: it goes on on the actor's selected Device, which never
-  // leaves another Playback for it.
-  const resume = (playback: Playback, authorize: () => void, actor: string) => {
-    const deviceId = selected(actor);
+  // Play on a Playback whose last Device was switched off: it goes on on the actor's selected Device, a TV's on that
+  // TV, which never leaves another Playback for it.
+  const resume = async (playback: Playback, authorize: () => void, actor: string) => {
+    const tv = store.deviceTv(actor),
+      deviceId = tv ? actor : selected(actor);
     const free = () => {
       authorize();
       requireControl(deviceId, actor);
@@ -3068,7 +3068,16 @@ export async function createHub(options: HubOptions) {
         );
     };
     free();
-    return sendTo(playback, outputFor(deviceId, actor), free, actor, true);
+    try {
+      await sendTo(playback, outputFor(deviceId, actor), free, actor, true);
+    } catch (error) {
+      // It waits as before, so a Device that joins later doesn't start it for a Play that failed.
+      if (!playback.outputs.length) playback.session.wait(waitingForDevice);
+      throw error;
+    }
+    if (!tv) return;
+    selectDevice(actor, actor);
+    broadcast();
   };
   // Where it plays (#644 Actions): a Device's sound joins or leaves, and a screen's tile toggles
   // its picture. A speaker's delay is its own (Sendspin).

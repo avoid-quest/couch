@@ -1312,13 +1312,16 @@ export function createSession(
     // No output is online: the Playback pauses where it is and waits (#644 Offline). The wait
     // supersedes a Play its output never confirmed; only a later Play resumes it.
     // brokeOff: its last word was an error of its own leaving, not of the item, which may not have come to its place yet.
+    // Nor has one that still loads: its place is where the load starts.
     wait(message: string, brokeOff = false) {
       const { status } = state.player;
       if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
         return;
       pendingPause = null;
       loadsPaused = false;
-      const position = state.player.position || (brokeOff && loaded?.startPosition) || 0;
+      const opening = loaded?.playbackId === state.player.playbackId && !started();
+      const position =
+        state.player.position || ((brokeOff || opening) && loaded?.startPosition) || 0;
       state.player = {
         ...state.player,
         status: "paused",
@@ -1335,7 +1338,8 @@ export function createSession(
       const entry = state.queue.find((item) => item.id === state.currentEntryId);
       if (entry && state.player.status === "loading" && !started())
         throw new Error("Wait for this item to start, then play it there.");
-      if (!entry || !loaded || !started() || !options.resolveSource) {
+      const opened = loaded?.playbackId === state.player.playbackId;
+      if (!entry || !opened || !started() || !options.resolveSource) {
         switchOver();
         broadcast();
         return;
