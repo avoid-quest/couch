@@ -79,7 +79,7 @@
   --font-display: var(--font-sans);
   --font-heading: var(--font-sans);
   --color-soft: var(--soft);
-  --color-glass: var(--glass);
+  --color-solid: var(--solid);
   --radius-control-xs: var(--radius);
   --radius-control-sm: var(--radius);
   --spacing-control-ends: 1.125rem;
@@ -144,6 +144,8 @@
      white picture, and lets it glow a little over a dark one. */
   --glass: rgb(44 42 40 / 50%);
   --glass-filter: blur(40px) saturate(2) contrast(0.55) brightness(0.5);
+  /* The same without anything showing through: for a TV, and for what lies on glass. */
+  --solid: #242220;
   --rim: inset 0 0 0 0.5px rgb(255 255 255 / 17%), inset 0 1px 0 rgb(255 255 255 / 15%);
   --card: var(--background);
   --card-foreground: var(--foreground);
@@ -177,15 +179,22 @@
   --control-text-sm: 1rem;
   --gutter: clamp(1.125rem, 3.34vw, 3rem);
 }
-/* A TV draws no blur, and who asks for less transparency gets none. */
+/* A TV draws no blur, who asks for less transparency gets none, and a browser without it would show the page through.
+   (Menus take their ground on :root, so a TV says theirs again.) */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --glass: #242220;
+    --glass: var(--solid);
     --glass-filter: none;
   }
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: var(--solid);
+  }
+}
 body.tv-presentation {
-  --glass: #242220;
+  --glass: var(--solid);
+  --popover: var(--solid);
   --glass-filter: none;
 }
 /* The one glass (docs/design.md, Pane). Never one in another. */
