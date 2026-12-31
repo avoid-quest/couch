@@ -338,13 +338,19 @@ export function openStore(path: string, remoteControlEnabled = false) {
     if (!found) throw new ControllerError("This device is no longer paired.", 404);
     return found;
   };
+  /** An older Couch forgets a device without its groups, so one that isn't here any more is left out. */
   const groups = (): DeviceGroup[] =>
     db
       .query<{ id: string; name: string; outputs: string }, []>(
         "SELECT id, name, outputs FROM device_groups ORDER BY rowid",
       )
       .all()
-      .map(({ id, name, outputs }) => ({ id, name, outputs: JSON.parse(outputs) }));
+      .map(({ id, name, outputs }): DeviceGroup => ({ id, name, outputs: JSON.parse(outputs) }))
+      .map((group) => ({
+        ...group,
+        outputs: group.outputs.filter(({ deviceId }) => device(deviceId)),
+      }))
+      .filter(({ outputs }) => outputs.length > 1);
   const writeGroup = ({ id, name, outputs }: DeviceGroup) =>
     db
       .query(
@@ -1243,15 +1249,15 @@ export function openStore(path: string, remoteControlEnabled = false) {
     revokeDevice(id: string) {
       db.transaction(() => {
         requireDevice(id);
-        writeDevices("DELETE FROM devices WHERE id = ?").run(id);
-        db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
-        db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
         for (const group of groups()) {
           const outputs = group.outputs.filter(({ deviceId }) => deviceId !== id);
           if (outputs.length === group.outputs.length) continue;
           if (outputs.length > 1) writeGroup({ ...group, outputs });
           else removeGroup(group.id);
         }
+        writeDevices("DELETE FROM devices WHERE id = ?").run(id);
+        db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
+        db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
       }).immediate();
     },
     deviceForToken,

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { openDatabase } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import type { Action, DeviceGroup } from "../src/shared/protocol";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -113,6 +117,29 @@ test("a device that is forgotten leaves its groups, and one left with a single d
   assert.deepEqual(page.state.groups, left);
   await couch.restart();
   assert.deepEqual((await couch.connect()).state.groups, left);
+});
+
+test("a device an older Couch forgot is in no group, which can still change", () => {
+  const directory = mkdtempSync(join(tmpdir(), "couch-groups-"));
+  const path = join(directory, "couch.sqlite");
+  const store = openStore(path);
+  try {
+    for (const id of [phone, tv, otherTv]) store.pair(id);
+    store.saveGroup(downstairs);
+    store.saveGroup({ id: "all", name: "All", outputs: on(phone, tv, otherTv) });
+    // The older one knows no groups.
+    const older = openDatabase(path);
+    older.query("DELETE FROM devices WHERE id = ?").run(tv);
+    older.close();
+    store.pair(admin);
+    assert.deepEqual(store.groups(), [{ id: "all", name: "All", outputs: on(phone, otherTv) }]);
+    const left = store.groups()[0]?.outputs ?? [];
+    store.saveGroup({ id: "all", outputs: [...left, ...on(admin)] });
+    assert.deepEqual(store.groups()[0]?.outputs, on(phone, otherTv, admin));
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("a device that comes with another ID stays in its groups", () => {
