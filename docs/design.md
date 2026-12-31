@@ -38,8 +38,8 @@ is scarce, their tabs stand in the header.
 - **Room** (`.room`, `artwork-light.ts`): behind a Stage and the player's Now
   playing, the room is painted with two colours read from the artwork (via
   `/api/artwork`), set dark enough that ink keeps 7:1, with a static grain.
-  Search's results and a pasted list's page stand in the room too, lit by the
-  top or focused item, neutral without artwork. Artwork colour is the only
+  A pasted list's page stands in the room too, lit by the list or the focused
+  item, neutral without artwork. Artwork colour is the only
   colour besides the red of a button that removes. Video keeps black bars and no artwork light.
 - **Glass** (`.bar-glass`): the now-playing bar is a capsule floating over the
   page, its backdrop blurred and tinted with the artwork's tone. Besides the

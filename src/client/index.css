@@ -1662,7 +1662,7 @@ html[data-cursor-hidden] * {
 [data-page="Home"] > [data-playing-now] ~ .stage > .room {
   mask-image: linear-gradient(transparent, #000 30% 50%, transparent);
 }
-/* Search results and a pasted list stand in the room (SearchPanel.tsx): fixed behind the page under the header, so it
+/* A pasted list stands in the room (PastedList.tsx): fixed behind the page under the header, so it
    stays the ground as the page scrolls, its light pooling behind the hero's artwork at the left. */
 .search-room {
   position: fixed;
@@ -1670,7 +1670,7 @@ html[data-cursor-hidden] * {
   --room-x: 18%;
   --room-y: 30%;
 }
-/* The query or the list's title, a step under a Details page's. */
+/* The list's title, a step under a Details page's. */
 .search-title {
   --title-short: 4rem;
   --title-medium: 3.25rem;

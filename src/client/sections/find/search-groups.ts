@@ -54,6 +54,7 @@ export type Group = { id: GroupId; hits: SearchHit[] };
 // What searchRelevance's `match` gives a hit whose whole title or artist is the query.
 const named = 3;
 const isPlaylist = (hit: SearchHit) => ["List", "playlist"].includes(collectionName(hit) ?? "");
+const isOffline = (hit: SearchHit) => hit.collection === "Channel" && hit.live === false;
 const isSong = (hit: SearchHit) =>
   // Bandcamp's search gives no lengths; what it calls a track is one.
   hit.source === "Bandcamp" ||
@@ -137,9 +138,14 @@ export function groupHits(
   // Where some hits have every word as typed, one with a word mistyped has to be named so: "blender" means no Fender
   // Bender, and "kruangbin" means the band, whoever else is called that.
   const isTyped = ranked.some(({ strength }) => strength >= 1);
+  const enough = (hit: SearchHit) => {
+    if (!isTyped) return 0.1;
+    // Every name one letter away is somebody's channel.
+    return isOffline(hit) ? 1 : named / 10;
+  };
   const isAnswer = answering(
     found,
-    (hit) => places.has(hit.id) || match(hit) >= (isTyped ? named / 10 : 0.1),
+    (hit) => places.has(hit.id) || match(hit) >= enough(hit),
     answered,
   );
   const answers = found.filter(isAnswer);
@@ -166,7 +172,7 @@ export function topRank(query: string, typing = false) {
     if (words < 2 || (hit.live && words !== 3)) return hit.live || isPlaylist(hit) ? 0 : match(hit);
     if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
     if (isPlaylist(hit)) return words * 4 - 1;
-    if (hit.collection === "Channel" && hit.live === false) return words * 4 - 0.5;
+    if (isOffline(hit)) return words * 4 - 0.5;
     if (hit.source === "Radio archives" && !hit.collection) return words * 4;
     return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
   };
@@ -362,7 +368,7 @@ export function useSearchGroups({
   asking,
   frozen = false,
   carried = false,
-  limit = Infinity,
+  limit = () => Infinity,
 }: {
   summaries: Record<string, SearchResultSummary>;
   query: string;
@@ -372,7 +378,7 @@ export function useSearchGroups({
   /** Somebody is choosing while the text is still answered. */
   frozen?: boolean;
   carried?: boolean;
-  limit?: number;
+  limit?: (group: GroupId) => number;
 }) {
   const key = JSON.stringify([query, scope.kind, scope.source]);
   const elapsed = useElapsed(key);
@@ -403,7 +409,9 @@ export function useSearchGroups({
   useLayoutEffect(() => {
     held.current = {
       key,
-      ids: isHeld ? ready.flatMap((group) => group.hits.slice(0, limit).map((hit) => hit.id)) : [],
+      ids: isHeld
+        ? ready.flatMap((group) => group.hits.slice(0, limit(group.id)).map((hit) => hit.id))
+        : [],
       groups: isHeld ? ready.map((group) => group.id) : [],
       best,
       isHeld,
@@ -417,4 +425,12 @@ export function useSearchGroups({
     count: all.length,
     loose: answered ? loose : [],
   };
+}
+
+/** The songs found of the artist a search leads with. */
+export function artistSongs(best: SearchHit | undefined, groups: readonly Group[]) {
+  if (!best || (collectionName(best) !== "artist" && best.collection !== "Channel")) return [];
+  const songs = groups.find((group) => group.id === "songs")?.hits ?? [];
+  const { by } = searchRelevance(best.title);
+  return songs.filter(by);
 }

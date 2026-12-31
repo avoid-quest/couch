@@ -319,6 +319,8 @@ export function searchRelevance(query: string, typing = false) {
      * the weight").
      */
     credited: exact.credited,
+    /** Whether the query is the hit's artist. */
+    by: exact.by,
     /**
      * How well a hit answers the query: 4 for its artist and title, 3 for either alone, 2 for every word in its title, 1
      * for every word somewhere, a tenth of that when a word is mistyped, and 0 when a word is missing.
@@ -360,6 +362,7 @@ function answers(
       rest.every((word, index) => matches(title[index] ?? "", word));
     return reads([...artist, ...title]) || reads([...title, ...artist]) || around;
   };
+  const by = (hit: Named) => reads(wordsOf(hit).artist);
   const close = (hit: Named) =>
     !words.length ||
     (hit.kind === "Radio" && words.every((word) => wordsOf(hit).title.join(" ").includes(word))) ||
@@ -368,11 +371,12 @@ function answers(
     isName: (title: string) => reads(searchWords(title)),
     strength,
     credited,
+    by,
     close,
     match: (hit: Named) => {
       if (credited(hit)) return 4;
       const title = strength(hit);
-      if (title === 3 || reads(wordsOf(hit).artist)) return 3;
+      if (title === 3 || by(hit)) return 3;
       return title === 2 ? 2 : close(hit) ? 1 : 0;
     },
   };

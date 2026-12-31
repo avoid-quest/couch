@@ -12,7 +12,7 @@ import { askAfter, askFrom } from "@/search";
 import type { SearchScope } from "@/search-palette";
 import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { groupLabels } from "@/sections/find/search-groups";
-import { hitMeta, names, shapeOf } from "@/sections/find/search-hits";
+import { resultMeta, names, shapeOf } from "@/sections/find/search-hits";
 import { useSearch } from "@/sections/find/useSearch";
 
 // The palette is a glance at the results: the first of each kind.
@@ -35,7 +35,7 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
   // As typed, so a space after the last word finishes it (searchRelevance).
   const [typed] = useDebouncedValue(text, { wait: askAfter });
   const query = typed.trim().length >= askFrom ? typed : "";
-  const search = useSearch({ query, scope, typing: true, frozen: moved, limit: perKind });
+  const search = useSearch({ query, scope, typing: true, frozen: moved, limit: () => perKind });
   const groups = search.groups.map((group) => ({ ...group, hits: group.hits.slice(0, perKind) }));
   return {
     query: query.trim(),
@@ -205,7 +205,7 @@ export function HitRow({
             {hit.title}
           </span>
           <span className="truncate text-meta text-muted-foreground tv:text-sm">
-            {hitMeta(hit, true, true)}
+            {resultMeta(hit)}
           </span>
         </span>
         {menuable && <MoreButton label={hit.title} onPress={onMenu} />}
@@ -243,7 +243,7 @@ export function TopHero({
           <p className="font-display text-4xl leading-tight font-semibold tracking-tight">
             {hit.title}
           </p>
-          <p className="text-base text-muted-foreground">{hitMeta(hit, true, true)}</p>
+          <p className="text-base text-muted-foreground">{resultMeta(hit)}</p>
           <div className="flex gap-2">
             <CommandItem
               value="top:main"

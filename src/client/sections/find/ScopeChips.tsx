@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
@@ -48,21 +46,18 @@ function useFit(signature: string, total: number) {
 }
 
 /**
- * The search's chip row (Design → Tokens: a capsule on the quiet fill): All, the kinds, then the sources, the chosen
+ * The palette's chip row (Design → Tokens: a capsule on the quiet fill): All, the kinds, then the sources, the chosen
  * ones checked as a ChoiceGroup's are, so focus inverts unambiguously. A press narrows at once and a chosen one's press
- * removes it. In the palette the chips are its rows, which Left and Right move along (HeaderSearch); on the results
- * page they are buttons. A wide screen shows what fits and More; a phone and the TV scroll.
+ * removes it. The chips are rows of the palette, which Left and Right move along (HeaderSearch). A wide screen shows
+ * what fits and More; a phone and the TV scroll.
  */
 export function ScopeChips({
   chips,
-  palette = false,
   onMore,
   className,
 }: {
   chips: Chip[];
-  /** The palette's rows rather than the page's buttons. */
-  palette?: boolean;
-  /** More was pressed in the palette: the first chip it showed, for the selection. */
+  /** More was pressed: the first chip it showed, for the selection. */
   onMore?: (label: string) => void;
   className?: string;
 }) {
@@ -79,11 +74,6 @@ export function ScopeChips({
     if (!revealed || !onMore) return;
     const frame = requestAnimationFrame(() => onMore(revealed));
     return () => cancelAnimationFrame(frame);
-  }, [revealed]);
-  // On the page, More's focus goes on to the first chip it showed.
-  useLayoutEffect(() => {
-    if (revealed && !palette && document.activeElement === document.body)
-      row.current?.querySelector<HTMLElement>(`[data-chip="${CSS.escape(revealed)}"]`)?.focus();
   }, [revealed]);
   // A row that scrolls keeps the chip just chosen in view (a scope checks a kind and a source), else the first chosen;
   // only the row scrolls, never the page.
@@ -104,9 +94,6 @@ export function ScopeChips({
   return (
     <div
       ref={row}
-      role={palette ? undefined : "group"}
-      aria-label={palette ? undefined : "Search in"}
-      data-nav-row={palette ? undefined : true}
       className={cn(
         "flex min-w-0 gap-2",
         wraps
@@ -116,55 +103,31 @@ export function ScopeChips({
         className,
       )}
     >
-      {shown.map((chip) =>
-        palette ? (
-          <CommandItem
-            key={chip.label}
-            value={`chip:${chip.label}`}
-            data-chip={chip.label}
-            data-checked={chip.checked}
-            onSelect={chip.onPress}
-            className={cn(
-              look,
-              "min-h-control! bg-secondary text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:order-first [&>svg]:-ml-1",
-            )}
-          >
-            {chip.label}
-            {chip.hint}
-          </CommandItem>
-        ) : (
-          <Button
-            key={chip.label}
-            variant="secondary"
-            aria-pressed={chip.checked}
-            data-chip={chip.label}
-            onClick={chip.onPress}
-            className={look}
-          >
-            {chip.checked && <Check aria-hidden="true" className="-ml-1" />}
-            {chip.label}
-          </Button>
-        ),
+      {shown.map((chip) => (
+        <CommandItem
+          key={chip.label}
+          value={`chip:${chip.label}`}
+          data-chip={chip.label}
+          data-checked={chip.checked}
+          onSelect={chip.onPress}
+          className={cn(
+            look,
+            "min-h-control! bg-secondary text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:order-first [&>svg]:-ml-1",
+          )}
+        >
+          {chip.label}
+          {chip.hint}
+        </CommandItem>
+      ))}
+      {wraps && hidden[0] && (
+        <CommandItem
+          value="chip:more"
+          onSelect={() => setRevealed(hidden[0]?.label ?? null)}
+          className={cn(look, "min-h-control! text-sm! text-muted-foreground")}
+        >
+          More
+        </CommandItem>
       )}
-      {wraps &&
-        hidden.length > 0 &&
-        (palette ? (
-          <CommandItem
-            value="chip:more"
-            onSelect={() => setRevealed(hidden[0]!.label)}
-            className={cn(look, "min-h-control! text-sm! text-muted-foreground")}
-          >
-            More
-          </CommandItem>
-        ) : (
-          <Button
-            variant="ghost"
-            onClick={() => setRevealed(hidden[0]!.label)}
-            className={cn(look, "text-muted-foreground")}
-          >
-            More
-          </Button>
-        ))}
     </div>
   );
 }

@@ -34,12 +34,15 @@ export function HitTile({
   shape,
   showCollection = true,
   showSource = true,
+  meta,
   natural,
   pageFirst,
   className,
 }: {
   hit: SearchHit;
   shape: ArtShape;
+  /** In place of the usual line. */
+  meta?: string;
   showCollection?: boolean;
   /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
@@ -64,7 +67,7 @@ export function HitTile({
       shape={shape}
       own={shapeOf(hit)}
       title={hit.title}
-      meta={hitMeta(hit, showCollection, showSource)}
+      meta={meta ?? metaLine(hitMeta(hit, showCollection), showSource && hit.source)}
       thumbnail={hit.thumbnail}
       images={hit.images}
       source={hitSources(hit)}
@@ -95,6 +98,8 @@ export const HitList = memo(function HitList({
   showSource = true,
   numberOf,
   pageLinks = [],
+  meta,
+  className,
 }: {
   hits: SearchHit[];
   label: string;
@@ -104,6 +109,9 @@ export const HitList = memo(function HitList({
   showSource?: boolean;
   numberOf?: (hit: SearchHit) => number;
   pageLinks?: readonly (string | undefined)[];
+  /** In place of the usual line. */
+  meta?: (hit: SearchHit) => string;
+  className?: string;
 }) {
   const session = useOptionalSessionGate();
   if (!hits.length) return null;
@@ -115,7 +123,7 @@ export const HitList = memo(function HitList({
   const onPage = (url?: string) => !!url && pageLinks.includes(url);
   return (
     <div className="min-w-0">
-      <MediaList aria-label={label}>
+      <MediaList aria-label={label} className={className}>
         {hits.map((hit, index) => {
           // A live hit's press plays it while Play is enabled; otherwise it keeps its Open destination.
           const play =
@@ -142,17 +150,18 @@ export const HitList = memo(function HitList({
               title={episode.title}
               number={numberOf?.(hit)}
               meta={
-                track
+                meta?.(hit) ??
+                (track
                   ? !hit.live && hit.duration != null
                     ? formatDuration(hit.duration)
                     : undefined
                   : compact
-                    ? metaLine(episode.lead, hitMeta(hit, !sameKind, showSource))
+                    ? metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source)
                     : metaLine(
                         hitContext(hit),
                         !sameKind && hit.collection,
                         showSource && hit.source,
-                      )
+                      ))
               }
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
               shape={shape}

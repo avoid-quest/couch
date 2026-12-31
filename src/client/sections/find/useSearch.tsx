@@ -5,7 +5,7 @@ import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { pressPlays } from "./search-hits";
-import { sourceOrder, useSearchGroups } from "./search-groups";
+import { sourceOrder, useSearchGroups, type GroupId } from "./search-groups";
 import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineResults";
 import { SearchRadioResults } from "./SearchRadioResults";
 import { useLiveSourceHits } from "./useLiveSourceHits";
@@ -56,7 +56,7 @@ export function useSearch({
   active?: boolean;
   /** Somebody is choosing while the text is still answered: the best match stays. */
   frozen?: boolean;
-  limit?: number;
+  limit?: (group: GroupId) => number;
 }) {
   const shell = useShell();
   const { connected, credentials, run, videoQualityPreference } = useSessionGate();
@@ -76,7 +76,9 @@ export function useSearch({
     setReports({ key, query: asked, summaries: carried ? reports.summaries : {}, carried });
   }
   const report = useCallback(
-    (source: string, summary: SearchResultSummary) =>
+    (source: string, summary: SearchResultSummary) => {
+      // Offline nobody is asked, which isn't an answer.
+      if (!connected) return;
       setReports((current) => {
         const before = current.summaries[source];
         const next =
@@ -84,8 +86,9 @@ export function useSearch({
             ? { ...before, loading: true }
             : { ...summary, hits: summary.hits?.map(pressPlays) };
         return { ...current, summaries: { ...current.summaries, [source]: next } };
-      }),
-    [],
+      });
+    },
+    [connected],
   );
   const shared = useLiveSourceHits(asked);
   const summaries = useMemo<Record<string, SearchResultSummary>>(

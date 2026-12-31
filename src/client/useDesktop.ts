@@ -15,3 +15,5 @@ function useMedia(query: string) {
 export const useDesktop = () => useMedia("(min-width: 960px) and (pointer: fine)");
 /** A desktop wide enough for a volume beside the bar's other tools. */
 export const useWideDesktop = () => useMedia("(min-width: 1280px) and (pointer: fine)");
+/** Room for two columns, whatever points at them. */
+export const useWide = () => useMedia("(min-width: 1024px)");

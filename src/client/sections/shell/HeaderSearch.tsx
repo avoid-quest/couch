@@ -577,7 +577,6 @@ export function HeaderSearch({ className }: { className?: string }) {
           >
             {!link && (
               <ScopeChips
-                palette
                 chips={[
                   {
                     label: "All",
