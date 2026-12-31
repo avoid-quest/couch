@@ -741,12 +741,12 @@ const placeOf = (item: Placed) => [
   item.creator?.title,
 ];
 
-// The cached lists the palette draws on; each is read from the client's cache and never fetched from here.
+// The lists Core holds that the palette draws on, read while it is open; no online source is searched for them.
 function useHeld() {
-  const { credentials } = useSessionGate();
+  const { connected, credentials } = useSessionGate();
   const { recentRadio } = useShell();
   const api = credentials ?? { origin: "", token: "" };
-  const held = { enabled: false } as const;
+  const held = { enabled: connected && !!credentials };
   const later = useQuery({ ...forLaterQuery(api), ...held }).data?.items ?? [];
   const kept = useQuery({ ...providerFavoritesQuery(api), ...held }).data?.favorites ?? [];
   const played = useQuery({ ...historyQuery(api), ...held }).data?.items ?? [];
