@@ -186,8 +186,9 @@ export function useSourceHits(
  * someone else, and a live stream leads only on its exact title. Between equal titles, what plays leads a channel or a
  * list, and the title as typed (accents too) a folded one; a radio archive's episode named like the search (a guest's
  * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. A playlist comes
- * after all of these, as anybody can give one the name of an artist or a show. An artist and a title name a release: the
- * artist's own album leads their song of that name, and both lead a video.
+ * after all of these, as anybody can give one the name of an artist or a show; just before it comes a channel that isn't
+ * live, which has nothing on. An artist and a title name a release: the artist's own album leads their song of that name,
+ * and both lead a video.
  */
 export function topRank(query: string, typing = false) {
   const { strength, credited } = searchRelevance(query, typing);
@@ -197,9 +198,21 @@ export function topRank(query: string, typing = false) {
     if (words < 2 || (hit.live && words !== 3)) return 0;
     if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
     if (["List", "playlist"].includes(collectionName(hit) ?? "")) return words * 4 - 1;
+    if (hit.collection === "Channel" && hit.live === false) return words * 4 - 0.5;
     if (hit.source === "Radio archives" && !hit.collection) return words * 4;
     return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
   };
+}
+
+/**
+ * The hit that leads a search, if any can: the one `shown` until another ranks higher (`topRank`), so nothing changes
+ * places on a tie. The first choice between equal ones goes by `sourceOrder`, whoever answered first.
+ */
+export function leadingHit(hits: SearchHit[], rank: (hit: SearchHit) => number, shown?: SearchHit) {
+  const best = Math.max(0, ...hits.map(rank));
+  if (!best || (shown && rank(shown) >= best)) return shown;
+  const place = (hit: SearchHit) => sourceOrder.indexOf(hit.source);
+  return hits.filter((hit) => rank(hit) === best).toSorted((a, b) => place(a) - place(b))[0];
 }
 
 // Radio archives waits up to 4 s for a station that hangs, but the quick sources have nearly always answered in three;
@@ -224,9 +237,7 @@ export function useTopHit(
     return () => clearTimeout(timer);
   }, [key]);
   const rank = topRank(query, typing);
-  const best = Math.max(0, ...hits.map(rank));
-  const candidate =
-    (waiting && late !== key) || !best ? undefined : hits.find((hit) => rank(hit) === best);
+  const early = waiting && late !== key;
   const [held, setHeld] = useState<{ key: string; id: string; url?: string } | null>(null);
   // A late hit naming the held one as its copy stands for it from then on (foldCopies).
   const shown =
@@ -234,7 +245,7 @@ export function useTopHit(
       ? (hits.find((hit) => hit.id === held.id) ??
         (held.url ? hits.find((hit) => hit.copies?.includes(held.url!)) : undefined))
       : undefined;
-  const top = shown && (frozen || rank(shown) >= best) ? shown : candidate;
+  const top = early || (shown && frozen) ? shown : leadingHit(hits, rank, shown);
   useLayoutEffect(() => {
     if (top && (held?.key !== key || held.id !== top.id))
       setHeld({ key, id: top.id, url: top.url });

@@ -124,3 +124,77 @@ test("provider, query, URL and cursor remain distinct and resolved TTLs expire",
     providers.close();
   }
 });
+
+/** A catalog whose reads each wait for `finish`, as upstream sites that are slow to answer. */
+function slowCatalog() {
+  const running = new Map<string, () => void>();
+  const started: string[] = [];
+  const providers = catalog(({ query = "" }) => {
+    started.push(query);
+    return new Promise((resolve) => running.set(query, () => resolve(page)));
+  });
+  const finish = async (query: string) => {
+    running.get(query)!();
+    running.delete(query);
+    await tick();
+  };
+  return { providers, started, running, finish };
+}
+
+test("more reads than Core makes at once wait their turn, and all answer", async () => {
+  const { providers, started, running, finish } = slowCatalog();
+  try {
+    const reads = Array.from({ length: 20 }, (_, i) => providers.handle(request(`q${i}`)));
+    await tick();
+    assert.equal(started.length, 13);
+    while (running.size) await finish(running.keys().next().value!);
+    assert.deepEqual(
+      (await Promise.all(reads)).map((response) => response.status),
+      Array.from({ length: 20 }, () => 200),
+    );
+    assert.deepEqual(
+      started,
+      Array.from({ length: 20 }, (_, i) => `q${i}`),
+    );
+  } finally {
+    providers.close();
+  }
+});
+
+test("a read canceled in line asks nobody, and one canceled upstream keeps its place until it settles", async () => {
+  const { providers, started, finish } = slowCatalog();
+  const first = new AbortController();
+  const inLine = new AbortController();
+  try {
+    const reads = Array.from({ length: 15 }, (_, i) =>
+      providers.handle(request(`q${i}`, { 0: first.signal, 13: inLine.signal }[i])),
+    );
+    await tick();
+    inLine.abort();
+    assert.equal((await reads[13]!).status, 502);
+    first.abort();
+    assert.equal((await reads[0]!).status, 502);
+    await tick();
+    assert.equal(started.length, 13);
+    await finish("q0");
+    assert.deepEqual(started.slice(13), ["q14"]);
+    // The canceled read holds nothing: asked for again, it runs as soon as there is room.
+    const again = providers.handle(request("q13"));
+    await finish("q1");
+    assert.equal(started.at(-1), "q13");
+    await finish("q13");
+    assert.equal((await again).status, 200);
+  } finally {
+    providers.close();
+  }
+});
+
+test("closing answers the reads in line without starting them", async () => {
+  const { providers, started } = slowCatalog();
+  const reads = Array.from({ length: 15 }, (_, i) => providers.handle(request(`q${i}`)));
+  await tick();
+  providers.close();
+  for (const response of await Promise.all(reads)) assert.equal(response.status, 502);
+  await tick();
+  assert.equal(started.length, 13);
+});

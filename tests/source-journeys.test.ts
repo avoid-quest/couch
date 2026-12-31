@@ -1,7 +1,7 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { providerPageQuery } from "../src/client/api/providers";
-import { providerMediaPage, type ProviderPage } from "../src/shared/providers";
+import { providerMediaPage, type ProviderId, type ProviderPage } from "../src/shared/providers";
 import {
   mediaIdentity,
   listsPlaying,
@@ -65,6 +65,37 @@ test("opened sole season displays episodes under the original series without los
     expect(page.item).toEqual(item);
     expect(page.items).toEqual(episodes.items);
     expect(requests).toEqual([series, season]);
+  } finally {
+    client.clear();
+  }
+});
+
+test("a one-letter search doesn't ask the sites that refuse it, and still finds a RaiPlay channel", async () => {
+  const channel = {
+    id: "rai4",
+    provider: "raiplay",
+    kind: "media",
+    title: "Rai 4",
+    url: "https://www.raiplay.it/dirette/rai4",
+    live: true,
+  };
+  request.mockImplementation((async (input) => {
+    const { pathname, searchParams } = new URL(String(input));
+    requests.push(pathname);
+    if (searchParams.get("q")) return Response.json({ error: "Too short." }, { status: 400 });
+    return Response.json({ items: [channel] });
+  }) as typeof fetch);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const search = (provider: ProviderId, query: string) =>
+    client.fetchQuery(
+      providerPageQuery({ origin: "http://couch.local", token: "test" }, provider, { query }),
+    );
+  try {
+    for (const provider of ["movies123", "animesaturn", "animeunity"] as const)
+      expect(await search(provider, "4")).toEqual({ items: [] });
+    expect(requests).toEqual([]);
+    expect((await search("raiplay", "4")).items.map((each) => each.title)).toEqual(["Rai 4"]);
+    expect(await search("raiplay", "x")).toEqual({ items: [] });
   } finally {
     client.clear();
   }
