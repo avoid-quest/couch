@@ -401,8 +401,8 @@ export type Action =
   // every other leaves. All of it is allowed, or nothing changes.
   | { type: "arrange"; outputs: PlayOutput[]; playbackId?: string }
   | { type: "allSpeakers"; level: number }
-  // A Device's picture and sound in the controlled Playback. level is the fader: 0 takes the
-  // Device's sound out, more sets its volume and puts its sound in.
+  // A Device's picture and sound in the controlled Playback. level 0 takes the Device's
+  // sound out and keeps its volume, more sets its volume and puts its sound in.
   | {
       type: "output";
       deviceId: string;

@@ -3387,7 +3387,6 @@ export async function createHub(options: HubOptions) {
     if (!playback.synced && current && next.sound !== current.sound) level(playback);
     broadcast(joinsLive ? [deviceId, actor] : undefined);
   };
-  // A Device's volume or mute reaches its player live, Direct or Synced.
   // The whole arrangement at once (Action "arrange"). Only what changes needs a right, so another Device's private
   // picture may stay while its shared sound goes.
   const arrange = async (
@@ -3484,6 +3483,7 @@ export async function createHub(options: HubOptions) {
     follow(left, lead.deviceId);
     broadcast();
   };
+  // A Device's volume or mute reaches its player live, Direct or Synced.
   const setSound = async (
     deviceId: string,
     change: { volume?: number; muted?: boolean },
@@ -6560,7 +6560,7 @@ export async function createHub(options: HubOptions) {
             } else if (action.type === "allSpeakers") {
               setTrim(target, action.level, deviceId);
             } else {
-              // The fader: 0 takes the Device's sound out and keeps its volume; more sets the volume and puts its sound in.
+              // A level of 0 takes the Device's sound out and keeps its volume; more sets the volume and puts its sound in.
               if (
                 (action.picture || action.level) &&
                 !target.outputs.some((output) => output.deviceId === action.deviceId)
