@@ -9,6 +9,7 @@ import { registerAppShellWorker } from "./register-sw";
 import { router } from "./router";
 import { listenForKeyPresses } from "./key-presses";
 import { loadDeviceId } from "./session/device-id";
+import { livePlayback } from "./session/playback-controls";
 import { couchApp } from "./session/native-context";
 import { catchEarlyTaps, loadPlayer } from "./session/parts";
 import { isTvPresentation } from "./session/presentation";
@@ -24,14 +25,18 @@ catchEarlyTaps();
 if (couchApp || isTvPresentation()) void loadPlayer().catch(() => {});
 
 function SessionRouter() {
-  const { queryClient, identity, localHost, connected } = useSessionGate();
+  const { queryClient, identity, localHost, connected, state } = useSessionGate();
+  const isLive = state ? livePlayback(state) : undefined;
   // beforeLoad and the rendered shell share the live identity. Re-evaluate
   // existing matches after role/revocation/reconnect transitions as well.
   useLayoutEffect(() => {
     void router.invalidate();
   }, [queryClient, identity?.authority, identity?.device?.id, identity?.claimAvailable, connected]);
   return (
-    <RouterProvider router={router} context={{ queryClient, identity, localHost, connected }} />
+    <RouterProvider
+      router={router}
+      context={{ queryClient, identity, localHost, connected, isLive }}
+    />
   );
 }
 
