@@ -15,6 +15,7 @@ import type {
 import type { MediaCollection } from "../shared/media";
 import { maxCollectionIndex, providerForUrl, providerNames } from "../shared/providers";
 import { isDeviceSharing } from "../shared/device-sharing";
+import { isPlayOn, type PlayOutput } from "../shared/play-on";
 import { isCompressorPatch } from "@avoid.quest/media/effects";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
@@ -37,12 +38,25 @@ const providerIds = new Set(Object.keys(providerNames));
 const mediaShapes = new Set(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
   value === undefined || ["auto", "best", "1080p", "720p", "480p"].includes(String(value));
+const playOutputs = (value: unknown): value is PlayOutput[] =>
+  Array.isArray(value) &&
+  value.every(
+    (output) =>
+      Predicate.isObject(output) &&
+      id(output.deviceId) &&
+      [output.picture, output.sound].every(
+        (channel) => channel === undefined || typeof channel === "boolean",
+      ),
+  ) &&
+  isPlayOn(value);
 const playOptions = (value: Record<string, unknown>) =>
   (value.playNow === undefined || typeof value.playNow === "boolean") &&
   (value.fromStart === undefined ||
     (value.playNow === true && typeof value.fromStart === "boolean")) &&
   (value.placement === undefined || (value.placement === "next" && value.playNow !== true)) &&
-  (value.deviceId === undefined || (value.playNow === true && id(value.deviceId)));
+  (value.deviceId === undefined || (value.playNow === true && id(value.deviceId))) &&
+  (value.outputs === undefined ||
+    (value.playNow === true && value.deviceId === undefined && playOutputs(value.outputs)));
 const httpUrl = (value: unknown): value is string => {
   if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f]/.test(value))
     return false;
@@ -147,6 +161,7 @@ function validAction(value: unknown): value is Action {
     case "fx":
       return id(value.playbackId) && parseFxSettings(value.settings) !== undefined;
     case "control":
+    case "playsOn":
       return value.deviceId === null || id(value.deviceId);
     case "text":
       return (
@@ -589,6 +604,7 @@ export function parseCommand(message: string): ClientMessage {
       placement,
       collection,
       deviceId,
+      outputs,
     } = value.action;
     return {
       type: "command",
@@ -618,6 +634,7 @@ export function parseCommand(message: string): ClientMessage {
         ...(quality === undefined ? {} : { quality }),
         ...(placement === undefined ? {} : { placement }),
         ...(deviceId === undefined ? {} : { deviceId }),
+        ...(outputs === undefined ? {} : { outputs }),
       },
     };
   }
@@ -633,6 +650,7 @@ export function parseCommand(message: string): ClientMessage {
         ...(value.action.playNow === undefined ? {} : { playNow: value.action.playNow }),
         ...(value.action.placement === undefined ? {} : { placement: value.action.placement }),
         ...(value.action.deviceId === undefined ? {} : { deviceId: value.action.deviceId }),
+        ...(value.action.outputs === undefined ? {} : { outputs: value.action.outputs }),
       },
     };
   }

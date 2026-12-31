@@ -55,7 +55,12 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
 
         // It loads the next item by itself.
         const entry = { id: "next", title: "Next", source: `${f.hub.origin}/api/health` };
-        await f.receiver.command({ type: "enqueue", entry, playNow: true });
+        await f.receiver.command({
+          type: "enqueue",
+          entry,
+          playNow: true,
+          deviceId: f.receiver.id,
+        });
         await until(() => loadsSince(f.receiver, before) === 1);
         assert.notEqual(f.receiver.load()!.playbackId, playbackId);
         await until(() => !isListening(f.receiver));

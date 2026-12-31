@@ -52,7 +52,7 @@ export const choosesHere = (
     action.playNow !== false &&
     playback.liveSourceId === action.sourceId &&
     !!source &&
-    heldOutOf(source) === (action.deviceId ?? before?.controlling)
+    heldOutOf(source) === (action.deviceId ?? before?.playsOn?.deviceId)
   );
 };
 

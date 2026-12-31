@@ -67,16 +67,26 @@ Playback is a queue, current item, position, pause, speed and tracks, plus its
 outputs: each Device's `Output { picture, sound }`. A Device's outputs serve one
 Playback at a time.
 
+- **Where Play goes** (`playsOn` in `hub.ts`, `SessionState.playsOn`): the Device
+  each Device chose, also an idle one, else itself while it's online, else the
+  Couch computer. Play on, Move here and the `playsOn` action choose it; what a
+  window looks at never does, nor does a shared source's Play on. It's kept in
+  the `device_plays_on` table. While the chosen Device is offline, private or
+  unpaired, Play goes to the default and `playsOn.missing` says why. An open
+  Remote's Play goes to its TV.
 - Each controller looks at the Playback its selected Device serves. When that
   Playback stops or ends, Core moves the controller to the Playback running on
-  its own Device, else the newest running Playback it may control, else the
-  usual idle selection. A controller with nothing selected looks at a Playback
-  waiting for a Device, else the newest running one it may control; TVs keep to
-  their own. Remote and its Up next select the TV only while open:
+  its own Device, else the newest running Playback it may control, else to where
+  its Play goes. A controller whose Device serves nothing looks at the Couch
+  computer's Playback, else one waiting for a Device, else the newest running
+  one, of those it may control; TVs keep to their own. Remote and its Up next select the TV only while open:
   leaving them or disconnecting restores the previous Playback when it still
   runs and may be controlled, else the same fallback. A restart restores queues
   without outputs; Resume of the item a queue stopped at goes on with that queue.
-- **Play on** a Device isolates that Device; ordinary Play keeps the current mix.
+- **Play on** isolates the Devices it names, each with picture, sound or both, in
+  one Playback; it's refused, changing nothing, unless every one of them allows
+  it. Ordinary Play keeps the mix of the Device it goes to. REST names them as
+  `?on=<id>`, once per Device, with `.picture` or `.sound` for only that.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
 - Commands for outputs and transport can name a Playback by its id, whatever the

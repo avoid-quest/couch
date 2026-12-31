@@ -40,6 +40,7 @@ import {
   type PlaybackClock,
   type PlaybackCommand,
   type PlaybackSummary,
+  type PlaysOn,
   type PlayerState,
   type QueueEntry,
   type ReceiverState,
@@ -95,6 +96,7 @@ import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
+import { isPlayOn, parsePlayOn, type PlayOutput } from "../shared/play-on";
 import {
   ControllerError,
   createDevices,
@@ -888,41 +890,75 @@ export async function createHub(options: HubOptions) {
       return false;
     }
   };
-  // An explicit choice stays selected while it is shared. Otherwise a receiving Device
-  // shows its own playback; idle controllers default to the server's own Device.
-  const selected = (actorId: string) => {
+  // Where each Device's Play goes, as it chose. Unlike what its windows look at (targets), nothing else moves it.
+  const chosen = store.playsOn();
+  const savePlaysOn = (actorId: string, deviceId: string | null) => {
+    if (deviceId) chosen.set(actorId, deviceId);
+    else chosen.delete(actorId);
+    store.savePlaysOn(actorId, deviceId);
+  };
+  // The TV that the Device's last open Remote controls.
+  const remoteTv = (actorId: string) => {
     const binding = remoteControllers.get(actorId);
-    if (binding) return [...binding.windows.values()].at(-1)!;
+    return binding && [...binding.windows.values()].at(-1)!;
+  };
+  const playsOn = (actorId: string): PlaysOn => {
+    const tv = remoteTv(actorId);
+    if (tv) return { deviceId: tv };
+    const choice = chosen.get(actorId),
+      deviceId = newest(actorId) ? actorId : hostId();
+    if (!choice || choice === actorId) return { deviceId };
+    const reason =
+      choice !== hostId() && !store.device(choice)
+        ? "removed"
+        : !newest(choice)
+          ? "offline"
+          : !shares(choice, actorId)
+            ? "private"
+            : undefined;
+    return reason ? { deviceId, missing: { deviceId: choice, reason } } : { deviceId: choice };
+  };
+  // The Device a window controls: what it opened while that is shared, else its own while it receives something,
+  // else where its Play goes.
+  const selected = (actorId: string) => {
+    const tv = remoteTv(actorId);
+    if (tv) return tv;
     const target = targets.get(actorId);
     if (target === actorId) return target;
-    const choice =
-      target && shares(target, actorId) ? target : memberOf(actorId) ? actorId : hostId();
-    return memberOf(choice) || newest(choice) ? choice : actorId;
+    if (target && shares(target, actorId) && (memberOf(target) || newest(target))) return target;
+    return memberOf(actorId) ? actorId : playsOn(actorId).deviceId;
   };
-  // The Device a request's Play on names (the WS action's deviceId, or REST's ?on=).
-  const playOn = new WeakMap<PlaybackActor, string>();
-  const playingOn = (actor: PlaybackActor | undefined, on: string | null | undefined) => {
-    if (actor && on) playOn.set(actor, on);
+  // The Devices a request's Play on names (the WS action's deviceId or outputs, or REST's ?on=).
+  const playOn = new WeakMap<PlaybackActor, PlayOutput[]>();
+  const playingOn = (actor: PlaybackActor | undefined, on: PlayOutput[] | undefined) => {
+    if (actor && on?.length) playOn.set(actor, on);
     return actor;
   };
   // A window looks at the Playback in whose mix its selected Device is (a held publisher included). An idle
-  // one looks at the newest Playback waiting for a Device (a saved Up next, or one whose last output was switched off),
-  // else the newest one running that it may control, so it can reach it; a TV keeps to its own.
-  const lookedAt = (deviceId: string) =>
-    memberOf(selected(deviceId)) ??
-    (remoteControllers.has(deviceId)
-      ? undefined
-      : (all().findLast((playback) => !playback.outputs.length) ??
-        (deviceId === hostId() || store.deviceTv(deviceId)
-          ? undefined
-          : all().findLast((playback) => isRunning(playback) && controls(playback, deviceId)))));
+  // one looks at the Couch computer's, else the newest Playback waiting for a Device (a saved Up next, or one whose last
+  // output was switched off), else the newest one running, of those it may control; a TV keeps to its own.
+  const lookedAt = (deviceId: string) => {
+    const own = memberOf(selected(deviceId));
+    if (own || remoteControllers.has(deviceId)) return own;
+    const waiting = all().findLast((playback) => !playback.outputs.length);
+    if (deviceId === hostId() || store.deviceTv(deviceId)) return waiting;
+    const host = memberOf(hostId());
+    if (host && controls(host, deviceId)) return host;
+    return (
+      waiting ?? all().findLast((playback) => isRunning(playback) && controls(playback, deviceId))
+    );
+  };
   // Windows controlling a Device that the Playback moved off follow it (Solo, mpv fallback, or the Device stops serving).
   const follow = (left: string[], to: string) => {
     for (const id of new Set([hostId(), ...store.devices().map((device) => device.id)])) {
       const target = targets.get(id);
       // Outputs already moved: `left` restores an implicit receiver's previous selection.
       const choice =
-        target && shares(target, id) ? target : left.includes(id) || memberOf(id) ? id : hostId();
+        target && shares(target, id)
+          ? target
+          : left.includes(id) || memberOf(id)
+            ? id
+            : playsOn(id).deviceId;
       if (!left.includes(choice)) continue;
       const output = outputFor(to, id);
       targets.set(id, output.picture || output.sound ? to : id);
@@ -2937,26 +2973,61 @@ export async function createHub(options: HubOptions) {
     playbacks.set(id, playback);
     return playback;
   };
-  // Every Play reserves here once its item has checked out. Ordinary Play keeps the selected mix, a held
-  // publisher included; Play on isolates its named Device, held or in a mix, which the actor then selects.
-  const own = (actor: PlaybackActor | undefined) => {
+  // The outputs Play on names, every Device's rights checked before any of them leaves what it plays.
+  const namedOutputs = (on: PlayOutput[], actorId: string) =>
+    on.map(({ deviceId, picture, sound }): Output => {
+      requireControl(deviceId, actorId);
+      if (on.length > 1 && !newest(deviceId)) throw new Error(`${nameOf(deviceId)} is offline.`);
+      const allowed = outputFor(deviceId, actorId),
+        // Only its sound, or only its picture, asks for that channel even where it isn't shared, to be refused.
+        output = {
+          ...allowed,
+          picture: picture ?? (sound === false || allowed.picture),
+          sound: sound ?? (picture === false || allowed.sound),
+        };
+      requireOutput(output, actorId);
+      requireReplacement(deviceId, actorId);
+      return output;
+    });
+  // Play on makes its (first) Device the one this window controls, and where its next Play goes. A shared source's
+  // place is only its own. Ordinary Play shows the window what it started.
+  const showPlay = (actorId: string, deviceId: string, keeps: boolean) => {
+    if (keeps) {
+      selectDevice(actorId, deviceId);
+      savePlaysOn(actorId, deviceId);
+    } else if (selected(actorId) !== deviceId) targets.set(actorId, deviceId);
+  };
+  // Every Play reserves here once its item has checked out. Ordinary Play keeps the mix it goes to, a held
+  // publisher included; Play on isolates the Devices it names, held or in a mix, which the actor then selects.
+  const own = (actor: PlaybackActor | undefined, source?: LiveSource) => {
     const actorId = actor?.deviceId ?? hostId(),
-      on = actor && playOn.get(actor);
-    if (on) {
-      requireControl(on, actorId);
-      requireReplacement(on, actorId);
-    }
-    const deviceId = on ?? selected(actorId);
+      on = actor && playOn.get(actor),
+      outputs = on && namedOutputs(on, actorId),
+      deviceId = outputs?.[0]?.deviceId ?? playsOn(actorId).deviceId;
     requireControl(deviceId, actorId);
+    // Named Devices keep a playback only where they are its whole mix: a held publisher stays with its programme.
+    const stays = (playback: Playback) => {
+      const mix = mixOf(playback).map((output) => output.deviceId);
+      return (
+        !on ||
+        (intentOf(playback) !== "live" &&
+          mix.length === on.length &&
+          on.every((output) => mix.includes(output.deviceId)))
+      );
+    };
     let playback = on ? servedBy(deviceId) : memberOf(deviceId);
-    // Its Device keeps a playback only where nothing else is in its mix: a held publisher stays with its programme.
-    if (!playback || (on && (mixOf(playback).length > 1 || intentOf(playback) === "live"))) {
+    if (playback && stays(playback)) {
+      requireProgramme(playback, actorId);
+      // Left unsaid, each keeps the picture and sound it had there.
+      if (outputs && on.some((output) => (output.picture ?? output.sound) !== undefined))
+        assign(playback, outputs);
+    } else {
       if (playback && intentOf(playback) !== "live") requireProgramme(playback, actorId);
       playback = createPlayback();
       playback.createdFor = actor;
-      assign(playback, [outputFor(deviceId, actorId)]);
-    } else requireProgramme(playback, actorId);
-    if (on) selectDevice(actorId, on);
+      assign(playback, outputs ?? [outputFor(deviceId, actorId)]);
+    }
+    showPlay(actorId, deviceId, !!on && !source);
     playback.outputs = playback.outputs.map((output) => ({
       ...output,
       local: output.local || output.deviceId === actorId,
@@ -2971,16 +3042,17 @@ export async function createHub(options: HubOptions) {
   };
   const mediaPlayback = (actor: PlaybackActor | undefined, playNow: boolean) =>
     playNow ? own(actor) : viewed(actor);
-  // A saved Playback with no outputs starts where ordinary Play would: on the selected Device's
-  // whole mix, moved at once so none of it reloads on the way, or on that Device alone, as with Play on.
+  // A saved Playback with no outputs starts where ordinary Play would: on that Device's whole mix,
+  // moved at once so none of it reloads on the way, or only on the Devices Play on names.
   const present = (playback: Playback, actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
     requirePlayback(playback, actorId);
     if (!playback.outputs.length) {
       const on = actor && playOn.get(actor),
-        deviceId = on ?? selected(actorId),
+        named = on && namedOutputs(on, actorId),
+        deviceId = named?.[0]?.deviceId ?? playsOn(actorId).deviceId,
         mix = on ? undefined : servedBy(deviceId),
-        outputs = mix?.outputs ?? [outputFor(deviceId, actorId)];
+        outputs = named ?? mix?.outputs ?? [outputFor(deviceId, actorId)];
       requireControl(deviceId, actorId);
       for (const output of outputs) requireReplacement(output.deviceId, actorId);
       if (mix) {
@@ -2988,8 +3060,8 @@ export async function createHub(options: HubOptions) {
         reconcile(mix);
       }
       assign(playback, outputs);
-      if (mix) reconcile(playback);
-      if (on) selectDevice(actorId, on);
+      if (outputs.length > 1) reconcile(playback);
+      showPlay(actorId, deviceId, !!on);
     }
     playback.outputs = playback.outputs.map((output) => ({
       ...output,
@@ -3083,11 +3155,11 @@ export async function createHub(options: HubOptions) {
     }
     broadcast();
   };
-  // Play on a Playback whose last Device was switched off: it goes on on the actor's selected Device, a TV's on that
+  // Play on a Playback whose last Device was switched off: it goes on where the actor's Play goes, a TV's on that
   // TV, which never leaves another Playback for it.
   const resume = async (playback: Playback, authorize: () => void, actor: string) => {
     const tv = store.deviceTv(actor),
-      deviceId = tv ? actor : selected(actor);
+      deviceId = tv ? actor : playsOn(actor).deviceId;
     const free = () => {
       authorize();
       requireControl(deviceId, actor);
@@ -3507,8 +3579,10 @@ export async function createHub(options: HubOptions) {
       devices?.every((id) => {
         const playback = memberOf(id);
         if (playback) return intentOf(playback) === "live";
-        // Where another page has it selected, as an idle one has the host, Play goes elsewhere once it's gone.
-        return id !== hostId() && ![...targets].some(([by, to]) => to === id && by !== id);
+        // Where another page has it selected or its Play goes to it, that changes once it's gone.
+        return (
+          id !== hostId() && ![...targets, ...chosen].some(([by, to]) => to === id && by !== id)
+        );
       })
         ? devices
         : undefined,
@@ -3752,7 +3826,8 @@ export async function createHub(options: HubOptions) {
           ),
         ),
         actions = capabilities(target, actor),
-        view = `${playback?.id}:${device}:${volume}:${JSON.stringify(actions)}`;
+        playsOnView = playsOn(actor),
+        view = `${playback?.id}:${device}:${volume}:${JSON.stringify([actions, playsOnView])}`;
       const state = playback ? stateOf(playback) : idle();
       if (!views.has(view)) {
         const { queue: _queue, outputs: _outputs, ...session } = state;
@@ -3772,6 +3847,7 @@ export async function createHub(options: HubOptions) {
               },
               ...(anchored ? { positionAt: anchored.at } : {}),
               controlling: device,
+              playsOn: playsOnView,
               textField: remote.field(tvSocket(device)),
               playback: playback?.id ?? null,
               mixTrim: playback?.mixTrim ?? 100,
@@ -4351,6 +4427,7 @@ export async function createHub(options: HubOptions) {
     }
     shared.delete(id);
     targets.delete(id);
+    chosen.delete(id);
     remoteControllers.delete(id);
     for (const socket of sockets)
       if (socket.data.deviceId === id) {
@@ -5253,10 +5330,13 @@ export async function createHub(options: HubOptions) {
     if (url.pathname === "/api/devices/me" && request.method === "GET")
       return cors(request, await devices.handle(request, identity));
     {
-      const playedBy = playingOn(
-        playbackActor(trusted ? null : caller.device!.id),
-        !websocket && /\/(?:load|play)$/.test(url.pathname) ? url.searchParams.get("on") : null,
-      );
+      const on =
+        !websocket && /\/(?:load|play)$/.test(url.pathname)
+          ? parsePlayOn(url.searchParams.getAll("on"))
+          : [];
+      if (on.length && !isPlayOn(on))
+        return cors(request, json({ error: "Name each device once." }, 400));
+      const playedBy = playingOn(playbackActor(trusted ? null : caller.device!.id), on);
       const currentIdentity = identity;
       const authorize = () => {
         const current = identity();
@@ -5815,14 +5895,15 @@ export async function createHub(options: HubOptions) {
         let playedBy: PlaybackActor | undefined;
         try {
           const action = byItem(command.action);
-          playedBy = playingOn(
-            playbackActor(socket.data.deviceId),
-            "playNow" in action && action.playNow ? action.deviceId : null,
-          );
+          const explicitPlayOn =
+            "playNow" in action && action.playNow
+              ? ("outputs" in action && action.outputs) ||
+                (action.deviceId ? [{ deviceId: action.deviceId }] : undefined)
+              : undefined;
+          playedBy = playingOn(playbackActor(socket.data.deviceId), explicitPlayOn);
           const deviceId = deviceOf(socket);
           const authorize = socket.data.authorize;
           const guardedTarget = command.targetDeviceId;
-          const explicitPlayOn = "playNow" in action && action.playNow && action.deviceId;
           const remoteTarget =
             guardedTarget ??
             (remoteControllers.has(deviceId) && !explicitPlayOn ? selected(deviceId) : undefined);
@@ -5948,7 +6029,7 @@ export async function createHub(options: HubOptions) {
             const source = live.source(action.sourceId);
             if (!source) throw new Error("That live source has ended.");
             const playNow = action.playNow !== false;
-            const target = action.deviceId ?? selected(deviceId),
+            const target = action.deviceId ?? playsOn(deviceId).deviceId,
               allowed = outputFor(target, deviceId),
               output = {
                 ...allowed,
@@ -6042,7 +6123,10 @@ export async function createHub(options: HubOptions) {
                 !!action.deviceId && source.intent === "live" && !!mix && intentOf(mix) === "live";
               playback = continuing
                 ? createPlayback()
-                : mediaPlayback(playingOn(playedBy, action.deviceId ?? null), true);
+                : own(
+                    playingOn(playedBy, action.deviceId ? [{ deviceId: action.deviceId }] : []),
+                    source,
+                  );
               if (continuing) playback.createdFor = playedBy;
             } else {
               fresh = true;
@@ -6113,6 +6197,15 @@ export async function createHub(options: HubOptions) {
             const device = picked && isRunning(picked) && controlDevice(picked, deviceId);
             if (!device) throw new Error("That playback is no longer running.");
             selectDevice(deviceId, device);
+            broadcast();
+          } else if (action.type === "playsOn") {
+            authorize();
+            if (action.deviceId) {
+              requireControl(action.deviceId, deviceId);
+              if (!newest(action.deviceId))
+                throw new Error(`${nameOf(action.deviceId)} is offline.`);
+            }
+            savePlaysOn(deviceId, action.deviceId);
             broadcast();
           } else if (action.type === "control") {
             if (action.deviceId === null) releaseRemote(socket);
@@ -6288,6 +6381,7 @@ export async function createHub(options: HubOptions) {
               // A held publisher output, which exclusive allowed, does not return after the move.
               target.held = undefined;
               follow(left, action.deviceId);
+              if (!sourceOf(target)) savePlaysOn(deviceId, action.deviceId);
               broadcast();
             } else if (action.type === "allSpeakers") {
               setTrim(target, action.level, deviceId);

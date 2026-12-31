@@ -9,6 +9,7 @@ import { createHub } from "../src/server/hub";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import type { PlayOutput } from "../src/shared/play-on";
 import { applyUndo, undoPlan } from "../src/client/session/undo";
 import { withState } from "./whole-state.fixture";
 
@@ -25,6 +26,9 @@ async function until(predicate: () => boolean) {
   }
 }
 
+const outputsOf = (state: SessionState) =>
+  state.outputs?.map(({ deviceId, picture, sound }) => [deviceId, picture, sound]);
+
 async function fixture(seed?: (store: ReturnType<typeof openStore>, media: string) => void) {
   const directory = mkdtempSync(join(tmpdir(), "couch-server-selection-")),
     databasePath = join(directory, "couch.sqlite");
@@ -39,7 +43,8 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
     speakerToken = store.pair(speakerId, "Speaker");
   seed?.(store, media);
   store.close();
-  const hub = await createHub({ databasePath, hostToken, hostname: "127.0.0.1", port: 0 });
+  const start = () => createHub({ databasePath, hostToken, hostname: "127.0.0.1", port: 0 });
+  let hub = await start();
   const sockets: WebSocket[] = [];
   async function connect(token: string, id: string, sharing = "") {
     const socket = new WebSocket(
@@ -91,7 +96,6 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
     source: media,
   });
   return {
-    hub,
     host,
     phone,
     speaker,
@@ -113,6 +117,16 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
       phone.socket.close();
       await until(() => phone.socket.readyState === WebSocket.CLOSED);
       return connect(phoneToken, phoneId);
+    },
+    // Core stops and starts again, and the phone comes back.
+    restart: async () => {
+      for (const socket of sockets.splice(0)) socket.terminate();
+      await hub.close();
+      hub = await start();
+      return {
+        phone: await connect(phoneToken, phoneId),
+        speaker: (sharing = "&audio=1&video=1") => connect(speakerToken, speakerId, sharing),
+      };
     },
     close: async () => {
       for (const socket of sockets) socket.terminate();
@@ -242,15 +256,15 @@ test("leaving Remote never hands a window a Playback it did not control before",
     await f.phone.command({ type: "control", deviceId: hostId });
     await f.phone.command({ type: "control", deviceId: null });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    // Still nothing chosen: the Couch's own Device, and what an idle window looks at.
-    assert.equal(f.phone.state.controlling, hostId);
+    // Still nothing chosen: its own Device, and what an idle window looks at.
+    assert.equal(f.phone.state.controlling, phoneId);
     assert.equal(f.phone.state.playback, idle);
   } finally {
     await f.close();
   }
 });
 
-test("an idle window reaches what plays elsewhere, and its Play still starts on the Couch", async () => {
+test("an idle window reaches what plays elsewhere, and its Play starts on its own Device", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "elsewhere", speakerId);
@@ -262,7 +276,7 @@ test("an idle window reaches what plays elsewhere, and its Play still starts on 
     await until(() => f.phone.state.currentEntryId === "film");
     assert.deepEqual(
       f.phone.state.outputs?.map((output) => output.deviceId),
-      [hostId],
+      [phoneId],
     );
   } finally {
     await f.close();
@@ -275,19 +289,19 @@ test("unpairing a Playback's last receiver releases it even when nothing else pl
     await f.play(f.phone, "film", speakerId);
     await f.rest(`/api/devices/${speakerId}`, undefined, hostToken);
     await until(() => f.phone.state.devices?.some((device) => device.id === speakerId) === false);
-    assert.equal(f.phone.state.controlling, hostId);
+    assert.equal(f.phone.state.controlling, phoneId);
   } finally {
     await f.close();
   }
 });
 
 test(
-  "controllers start on server outputs and return to their selected live mix",
+  "controllers start on their own Device and return to their selected live mix",
   { timeout: 15_000 },
   async () => {
     const f = await fixture();
     try {
-      assert.equal(f.phone.state.controlling, hostId);
+      assert.equal(f.phone.state.controlling, phoneId);
       await f.phone.command({
         type: "enqueue",
         entry: f.entry("mix"),
@@ -313,7 +327,7 @@ test(
 );
 
 test(
-  "reconnecting to a selection that went idle falls back to the server's default outputs",
+  "Play on is where the next Play goes too, also once nothing plays there and after a reconnect",
   { timeout: 15_000 },
   async () => {
     const f = await fixture();
@@ -327,12 +341,187 @@ test(
       await f.phone.command({ type: "remove", entryId: "ended" });
       await until(() => !f.phone.state.playbacks?.length);
       assert.equal(f.phone.state.controlling, speakerId);
-      assert.equal((await f.reconnect()).state.controlling, hostId);
+      const returned = await f.reconnect();
+      assert.deepEqual(returned.state.playsOn, { deviceId: speakerId });
+      await returned.command({ type: "enqueue", entry: f.entry("next"), playNow: true });
+      await until(() => returned.state.currentEntryId === "next");
+      assert.deepEqual(outputsOf(returned.state), [[speakerId, true, true]]);
     } finally {
       await f.close();
     }
   },
 );
+
+test("an idle Device chosen for Play keeps it across a restart, and another window's stays its own", async () => {
+  const f = await fixture();
+  try {
+    await f.phone.command({ type: "playsOn", deviceId: speakerId });
+    await until(() => f.phone.state.playsOn?.deviceId === speakerId);
+    assert.equal(f.phone.state.playbacks?.length, 0);
+    assert.deepEqual(f.speaker.state.playsOn, { deviceId: speakerId });
+    assert.deepEqual(f.host.state.playsOn, { deviceId: hostId });
+    await assert.rejects(f.speaker.command({ type: "playsOn", deviceId: phoneId }), /not sharing/);
+
+    const again = await f.restart();
+    // The speaker isn't back yet: Play goes to the phone meanwhile, which says why.
+    assert.deepEqual(again.phone.state.playsOn, {
+      deviceId: phoneId,
+      missing: { deviceId: speakerId, reason: "offline" },
+    });
+    await again.speaker();
+    await until(() => again.phone.state.playsOn?.deviceId === speakerId);
+    await again.phone.command({ type: "enqueue", entry: f.entry("film"), playNow: true });
+    await until(() => again.phone.state.currentEntryId === "film");
+    assert.deepEqual(outputsOf(again.phone.state), [[speakerId, true, true]]);
+    await again.phone.command({ type: "playsOn", deviceId: null });
+    await until(() => again.phone.state.playsOn?.deviceId === phoneId);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Play falls back to this Device, and says why, once the chosen one is private or removed", async () => {
+  const f = await fixture();
+  try {
+    await f.phone.command({ type: "playsOn", deviceId: speakerId });
+    await f.speaker.command({ type: "sharing", sharing: { audio: false, video: false } });
+    await until(() => f.phone.state.playsOn?.missing?.reason === "private");
+    await f.phone.command({ type: "enqueue", entry: f.entry("here"), playNow: true });
+    await until(() => f.phone.state.currentEntryId === "here");
+    assert.deepEqual(outputsOf(f.phone.state), [[phoneId, true, true]]);
+    await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
+    await until(() => f.phone.state.playsOn?.deviceId === speakerId);
+    await f.rest(`/api/devices/${speakerId}`, undefined, hostToken);
+    await until(() => f.phone.state.playsOn?.missing?.reason === "removed");
+    assert.equal(f.phone.state.playsOn?.deviceId, phoneId);
+  } finally {
+    await f.close();
+  }
+});
+
+test("what this window looks at leaves where its Play goes alone", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "radio", speakerId);
+    await f.play(f.phone, "film", phoneId);
+    const radio = f.speaker.state.playback!;
+    await f.phone.command({ type: "selectPlayback", playbackId: radio });
+    await until(() => f.phone.state.playback === radio);
+    assert.deepEqual(f.phone.state.playsOn, { deviceId: phoneId });
+    await f.phone.command({ type: "enqueue", entry: f.entry("next"), playNow: true });
+    await until(() => f.phone.state.currentEntryId === "next");
+    assert.deepEqual(outputsOf(f.phone.state), [[phoneId, true, true]]);
+    assert.equal(f.speaker.state.currentEntryId, "radio");
+  } finally {
+    await f.close();
+  }
+});
+
+test("Play on several Devices starts one Playback there, picture and sound apart, and leaves the rest playing", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.host, "cartoons", hostId);
+    await f.play(f.speaker, "radio", speakerId);
+    await f.phone.command({
+      type: "enqueue",
+      entry: f.entry("film"),
+      playNow: true,
+      outputs: [
+        { deviceId: speakerId, sound: false },
+        { deviceId: phoneId, picture: false },
+      ],
+    });
+    await until(() => f.phone.state.currentEntryId === "film");
+    const film = f.phone.state.playback;
+    assert.deepEqual(outputsOf(f.phone.state), [
+      [speakerId, true, false],
+      [phoneId, false, true],
+    ]);
+    assert.equal(
+      f.phone.state.playbacks?.find((item) => item.id === film)?.delivery,
+      "scheduled",
+      "they play in sync",
+    );
+    assert.equal(f.phone.state.playsOn?.deviceId, speakerId);
+    assert.equal(f.host.state.currentEntryId, "cartoons");
+    // The same Devices go on in their Playback, now with everything on both.
+    await f.phone.command({
+      type: "enqueue",
+      entry: f.entry("second"),
+      playNow: true,
+      outputs: [
+        { deviceId: speakerId, picture: true, sound: true },
+        { deviceId: phoneId, picture: true, sound: true },
+      ],
+    });
+    await until(() => f.phone.state.currentEntryId === "second");
+    assert.equal(f.phone.state.playback, film);
+    assert.deepEqual(outputsOf(f.phone.state), [
+      [speakerId, true, true],
+      [phoneId, true, true],
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Play on several Devices changes nothing when one of them isn't shared, is offline or is named twice", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "here", phoneId);
+    await f.play(f.speaker, "radio", speakerId);
+    await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
+    const playOn = (outputs: PlayOutput[]) =>
+      f.phone.command({ type: "enqueue", entry: f.entry("film"), playNow: true, outputs });
+    const unchanged = () => {
+      assert.deepEqual(
+        f.host.state.playbacks?.map((item) => item.outputs.map((output) => output.deviceId)),
+        [[phoneId], [speakerId]],
+      );
+      assert.deepEqual(f.phone.state.playsOn, { deviceId: phoneId });
+    };
+    await assert.rejects(
+      playOn([{ deviceId: phoneId }, { deviceId: speakerId, picture: true }]),
+      /Speaker is not sharing video/,
+    );
+    unchanged();
+    await f.speaker.command({ type: "stop" });
+    f.host.socket.close();
+    await until(() => !f.phone.state.devices?.find((device) => device.id === hostId)?.online);
+    await assert.rejects(playOn([{ deviceId: phoneId }, { deviceId: hostId }]), /offline/);
+    const twice = `/api/progress/x/play?on=${phoneId}&on=${phoneId}.sound`;
+    await assert.rejects(f.rest(twice, { profileId: "household" }), /once/);
+    assert.equal(f.phone.state.currentEntryId, "here");
+  } finally {
+    await f.close();
+  }
+});
+
+test("history plays on several Devices, one with only sound", async () => {
+  let mediaId = "";
+  const f = await fixture((store, source) => {
+    const film = { id: "film", title: "film", source };
+    mediaId = playbackMediaId(film)!;
+    store.saveProgress(
+      "household",
+      { mediaId, title: "film", position: 9, duration: 90, watched: false, lastPlayedAt: 1 },
+      film,
+    );
+  });
+  try {
+    await f.rest(
+      `/api/progress/${encodeURIComponent(mediaId)}/play?on=${speakerId}&on=${phoneId}.sound`,
+      { profileId: "household" },
+    );
+    await until(() => f.phone.state.queue[0]?.title === "film");
+    assert.deepEqual(outputsOf(f.phone.state), [
+      [speakerId, true, true],
+      [phoneId, false, true],
+    ]);
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "ordinary Play keeps a mix and explicit Play on isolates only its named output",
@@ -340,6 +529,7 @@ test(
   async () => {
     const f = await fixture();
     try {
+      await f.phone.command({ type: "playsOn", deviceId: hostId });
       await f.phone.command({ type: "enqueue", entry: f.entry("waiting") });
       await f.phone.command({ type: "output", deviceId: speakerId, level: 30 });
       await until(() => f.phone.state.outputs?.length === 2);
@@ -385,6 +575,7 @@ test(
   async () => {
     const f = await fixture();
     try {
+      await f.phone.command({ type: "playsOn", deviceId: hostId });
       await f.phone.command({ type: "enqueue", entry: f.entry("waiting") });
       await f.phone.command({ type: "output", deviceId: speakerId, level: 30 });
       await until(() => f.phone.state.outputs?.length === 2);
@@ -555,6 +746,7 @@ test(
     const f = await fixture();
     try {
       await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
+      await f.phone.command({ type: "playsOn", deviceId: hostId });
       await f.phone.command({ type: "enqueue", entry: f.entry("waiting") });
       await f.speaker.command({ type: "output", deviceId: speakerId, picture: true, level: 30 });
       await until(

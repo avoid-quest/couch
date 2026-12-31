@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
 import { iptvLogoQuery } from "@/api/iptv";
-import { playOnQuery, usePlayOn } from "@/components/PlayOn";
+import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import type { GuideChannel, GuideRow } from "../../../shared/iptv";
 import { formatClock } from "@/time-format";
+import { playOnQuery } from "../../../shared/play-on";
 
 /** What's on a channel now and next, then its group where the list mixes them. */
 export const channelMeta = (channel: GuideRow, group = "") =>
@@ -37,7 +38,11 @@ export function useChannelActions() {
     }) =>
       playNow
         ? play(
-            (on) => apiSend(credentials, `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`),
+            (on) =>
+              apiSend(
+                credentials,
+                `/api/iptv/channels/${channel.id}/play${playOnQuery(on ? [{ deviceId: on }] : [])}`,
+              ),
             deviceId,
           )
         : queue(channel.name, () => apiSend(credentials, `/api/iptv/channels/${channel.id}/queue`)),

@@ -260,7 +260,7 @@ function OnlineResults(props: Props) {
   const state = useOptionalSessionGate()?.state;
   // Play's announcement needs current destinations, not unrelated player snapshots.
   const destinations = JSON.stringify([
-    state?.controlling,
+    state?.playsOn?.deviceId,
     state?.devices?.map(({ id, name }) => [id, name]),
   ]);
   // The episode this window's Playback plays, here or on the TV, is in the player, so a series' Play offers the next

@@ -117,6 +117,7 @@ test(
       const peerId = rtc(f.receiver.load()!);
       const group = f.publisher.state.playback!;
       const source = `${f.hub.origin}/api/health`;
+      await f.publisher.command({ type: "playsOn", deviceId: f.receiver.id });
       assert.equal(
         (
           await f.publisher.command({

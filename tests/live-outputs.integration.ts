@@ -470,9 +470,7 @@ test("a page plays elsewhere at once as the device it would play on opens or clo
   try {
     await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
     const other = await f.connect(2);
-    assert.equal(other.state.controlling, other.id);
-    const host = await f.connect(-1);
-    await atOnce(other, () => other.state.controlling === host.id);
+    assert.equal(other.state.playsOn?.deviceId, other.id);
     // What it chose stays chosen when nothing plays there any more.
     const { ok, error } = await other.command({
       type: "enqueue",
@@ -485,7 +483,9 @@ test("a page plays elsewhere at once as the device it would play on opens or clo
     await until(() => !other.state.playbacks?.length);
     assert.equal(other.state.controlling, f.receiver.id);
     f.receiver.socket.close();
-    await atOnce(other, () => other.state.controlling === other.id);
+    await atOnce(other, () => other.state.playsOn?.deviceId === other.id);
+    await f.connect(1, "&audio=1&video=1");
+    await atOnce(other, () => other.state.playsOn?.deviceId === f.receiver.id);
   } finally {
     await f.close();
   }

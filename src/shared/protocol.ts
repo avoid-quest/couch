@@ -9,6 +9,7 @@ import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./li
 import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import type { FxSettings } from "./fx";
+import type { PlayOutput } from "./play-on";
 import type { RemoteTextField } from "./remote";
 import type { Edit, SessionPart } from "./session-parts";
 import type { SetupStep } from "./setup";
@@ -184,6 +185,13 @@ export type DeviceSummary = {
   muted: boolean;
 };
 
+// Where this Device's Play goes: the Device it chose, else itself, else the Couch computer. While its Remote is open: that TV.
+// missing: the one it chose can't be used now, so Play goes to deviceId until it can or another is chosen.
+export type PlaysOn = {
+  deviceId: string;
+  missing?: { deviceId: string; reason: "offline" | "private" | "removed" };
+};
+
 // The Playback this window looks at, with what every window shares: Devices, Playbacks and settings.
 // controlling: this server's selected output Device (the server's own by default), whose Playback is in view.
 export type SessionState = {
@@ -191,6 +199,7 @@ export type SessionState = {
   positionAt?: number;
   controls?: PlaybackControls;
   controlling?: string;
+  playsOn?: PlaysOn;
   textField?: RemoteTextField | null;
   queue: readonly QueueEntry[];
   // upcoming: the first entries Autoplay will play after Up next, in order, of total; GET /api/autoplay
@@ -303,12 +312,22 @@ export type Action =
   | { type: "sharing"; sharing: DeviceSharing }
   | { type: "askEveryDevice"; enabled: boolean }
   | { type: "control"; deviceId: string | null }
+  // Where this Device's Play goes from now on, which Core keeps; null returns to its default (PlaysOn).
+  | { type: "playsOn"; deviceId: string | null }
   // The PlaybackSummary id stays with the queue when its playing item changes.
   | { type: "selectPlayback"; playbackId: string }
   | { type: "navigate"; key: NavigationKey; deviceId?: string }
   | { type: "text"; deviceId: string; token: string; text: string; submit?: boolean }
-  // With playNow, deviceId plays on that Device, which this window then controls.
-  | { type: "enqueue"; entry: QueueEntry; playNow?: boolean; placement?: "next"; deviceId?: string }
+  // With playNow, deviceId plays on that Device, which this window then controls and its next Play goes to.
+  // outputs names several instead, the one it goes to first: they start one Playback together.
+  | {
+      type: "enqueue";
+      entry: QueueEntry;
+      playNow?: boolean;
+      placement?: "next";
+      deviceId?: string;
+      outputs?: PlayOutput[];
+    }
   | {
       type: "enqueueProvider";
       provider: ProviderId;
@@ -322,6 +341,7 @@ export type Action =
       placement?: "next";
       collection?: PlaybackCollection;
       deviceId?: string;
+      outputs?: PlayOutput[];
     }
   | {
       type: "enqueueRadio";
@@ -330,6 +350,7 @@ export type Action =
       playNow?: boolean;
       placement?: "next";
       deviceId?: string;
+      outputs?: PlayOutput[];
     }
   | {
       type: "enqueueWeb";
@@ -342,6 +363,7 @@ export type Action =
       fromStart?: boolean;
       placement?: "next";
       deviceId?: string;
+      outputs?: PlayOutput[];
     }
   | { type: "remove"; entryId: string }
   // Takes every waiting entry out of Up next at once; restoreRemoved puts them back.
