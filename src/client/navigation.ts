@@ -227,29 +227,36 @@ function moveFocus(key: string) {
   // Right stay in them.
   const wait = (element: HTMLElement) =>
     (last(element) ? 100_000 : 0) + (inBar && !inBar.contains(element) ? 50_000 : 0);
-  const forwards = destinations
-    .filter((element) => element !== active)
-    .map((element) => {
-      const to = box(element);
-      const dx = to.x + to.width / 2 - cx,
-        dy = to.y + to.height / 2 - cy;
-      const forward = (horizontal ? dx : dy) * sign;
-      const penalty = sideways(to);
-      // Up and Down reach a control in the active's own row only past its edge and in line with it: a wrapped line,
-      // Continue's Details under its tile, a device's Sync line under its row. Never one beside it, though a shorter or
-      // taller caption moves that one's centre.
-      // Left/Right stay on the same visual line. A sideways distance penalty alone
-      // can still choose a completely unrelated shelf when there is no neighbour.
-      const beside = horizontal
-        ? to.bottom <= from.top || to.top >= from.bottom
-        : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
-      return { element, forward, beside, score: forward + penalty + wait(element) };
-    })
-    .filter((candidate) => candidate.forward > 1)
-    .sort((a, b) => a.score - b.score);
-  const inLine = forwards.filter((candidate) => !candidate.beside);
-  // At the end of its line Right goes on to what stands beside it in the same row, level with it or not (Home's lead).
-  const candidates = row && !inLine.length ? forwards : inLine;
+  const ahead = (among: HTMLElement[]) =>
+    among
+      .filter((element) => element !== active)
+      .map((element) => {
+        const to = box(element);
+        const dx = to.x + to.width / 2 - cx,
+          dy = to.y + to.height / 2 - cy;
+        const forward = (horizontal ? dx : dy) * sign;
+        const penalty = sideways(to);
+        // Up and Down reach a control in the active's own row only past its edge and in line with it: a wrapped line,
+        // Continue's Details under its tile, a device's Sync line under its row. Never one beside it, though a shorter or
+        // taller caption moves that one's centre.
+        // Left/Right stay on the same visual line. A sideways distance penalty alone
+        // can still choose a completely unrelated shelf when there is no neighbour.
+        const beside = horizontal
+          ? to.bottom <= from.top || to.top >= from.bottom
+          : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
+        return { element, forward, beside, score: forward + penalty + wait(element) };
+      })
+      .filter((candidate) => candidate.forward > 1)
+      .sort((a, b) => a.score - b.score);
+  const inLine = (all: ReturnType<typeof ahead>) => all.filter((candidate) => !candidate.beside);
+  const forwards = ahead(destinations);
+  let candidates = inLine(forwards);
+  // At the end of its line Right goes on to what stands beside it in the same row, level with it or not (Home's lead), and
+  // at the row's end to the row beside it, in a list of two columns.
+  if (row && !inBar && !candidates.length)
+    candidates = forwards.length
+      ? forwards
+      : inLine(ahead(controls.filter((element) => row.parentElement?.contains(element))));
   // Up and Down from a row reach the nearest row or control first, so Home's shelves and their headings are walked
   // one by one, never skipped for a farther control that lines up. A row counts by its own box; ties keep the best
   // score. The header and the footer still come last: the page scrolls under the sticky header.

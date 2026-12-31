@@ -410,8 +410,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const refresh = () =>
     client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   const remove = async () => {
-    await removals.fromLater(item);
-    navigation.back("/saved");
+    if (await removals.fromLater(item)) navigation.back("/saved");
   };
   const move = async (offset: number) => {
     const adjacent = items[index + offset];

@@ -1,6 +1,7 @@
 import type { Action, SessionState } from "../../shared/protocol";
-import type { About } from "../toasts";
+import { failed, type About } from "../toasts";
 import { ALREADY_QUEUED } from "../../shared/play-on";
+import { TOO_LATE } from "../../shared/undo";
 
 /** Nobody answered a command in time: it may have happened all the same. */
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
@@ -132,6 +133,27 @@ export function canRepeat(action: Action, reason: unknown, state: Seen) {
 /** Whether a second time was refused because the first one, which nobody answered, did happen. */
 export const hadHappened = (reason: unknown) =>
   reason instanceof Error && reason.message === ALREADY_QUEUED;
+
+/** Whether an Undo was refused for good: Couch doesn't keep it any longer, or it was done already. */
+const isTooLate = (reason: unknown) => reason instanceof Error && reason.message === TOO_LATE;
+
+/** The press on Undo. Try again stands beside what failed where the Undo `repeats`: a second time does no harm. */
+export function undoPress(
+  undo: () => Promise<unknown>,
+  isCurrent: () => boolean,
+  about?: About,
+  repeats = false,
+) {
+  const press = () => {
+    if (!isCurrent()) return;
+    undo().catch((reason) => {
+      if (!isCurrent()) return;
+      const retry = repeats && !isTooLate(reason) ? press : undefined;
+      failed("Couldn't undo", reason, { about, retry });
+    });
+  };
+  return press;
+}
 
 /** The item an action is about, for the line's picture: its own, or what plays where it is about that. */
 export function aboutAction(action: Action, state: Seen): About | undefined {

@@ -285,7 +285,7 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
 function Sign({ line }: { line: Shown }) {
   if (line.sign === "offline")
     return <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />;
-  if (line.about) {
+  if (line.about && !line.about.several) {
     const { title, thumbnail, images } = line.about;
     return (
       <span className="relative shrink-0">

@@ -54,7 +54,7 @@ before the work starts.
 | --- | --- |
 | Pairing, device names, lending speakers and screen | Join a Couch |
 | Film, series and anime catalogues; Remote; Continue and resume | Movie night |
-| Up next, Undo, Autoplay, lists, For later | Everyone adds to Up next |
+| Up next, Undo, Autoplay, lists, Saved | Everyone adds to Up next |
 | Search, pasting a link, radio archives, Mixcloud, Spotify, Clear Up next | Find and play anything |
 | Sound on several devices, in step; device levels and Volume | Music through the house |
 | Picture and sound on different devices, Sound here, Earlier, Softer loud parts | Late film, quiet house |

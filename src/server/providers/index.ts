@@ -1,4 +1,6 @@
 import { Predicate } from "effect";
+import { takeRows, type Take } from "../saved";
+import { rememberSavedAt, savedTime, savedTimes } from "../saved-at";
 import { openDatabase } from "../sqlite";
 import {
   pageSection,
@@ -240,6 +242,7 @@ export function createProviders({
         db.query("UPDATE provider_favorites SET position = ? WHERE id = ?").run(index + 1, row.id);
     })();
   }
+  rememberSavedAt(db, "provider_favorites");
   const cache = new Map<string, { page: ProviderPage; expires: number }>();
   // Saved Twitch channels say whether they are live now. Twitch is asked at most every 20 s and nobody waits for it: the
   // list says what it last answered, and what changed since comes as a change. Unanswered, they are as they were saved.
@@ -327,8 +330,8 @@ export function createProviders({
       return;
     const id = providerItemId(provider, url);
     const row = db
-      .query<{ item: string; position: number }, [string]>(
-        "SELECT item, position FROM provider_favorites WHERE id = ?",
+      .query<{ item: string; position: number; savedAt: number | null }, [string]>(
+        "SELECT item, position, savedAt FROM provider_favorites WHERE id = ?",
       )
       .get(id);
     if (!row) return;
@@ -368,8 +371,8 @@ export function createProviders({
     db.transaction(() => {
       if (item.id !== id) db.query("DELETE FROM provider_favorites WHERE id = ?").run(id);
       db.query(
-        "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
-      ).run(item.id, JSON.stringify(item), row.position);
+        "INSERT INTO provider_favorites (id, item, position, savedAt) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+      ).run(item.id, JSON.stringify(item), row.position, row.savedAt);
     })();
     onChange();
   }
@@ -397,6 +400,19 @@ export function createProviders({
     });
 
   return {
+    /** Takes several out at once (saved.ts). */
+    take(asked: Parameters<Take>[0]) {
+      const taken = takeRows(db, "provider_favorites", asked);
+      if (!taken) return;
+      onChange();
+      return {
+        count: taken.count,
+        putBack: () => {
+          taken.putBack();
+          onChange();
+        },
+      };
+    },
     cachedItem,
     /** The saved pages that publish: a channel, an artist, a show or a programme, not an album or a playlist. */
     publishers: () =>
@@ -434,7 +450,11 @@ export function createProviders({
       try {
         if (closed) throw new ProviderError("The provider catalog is closing.", 503);
         if (pathname === "/api/providers/favorites") {
-          if (request.method === "GET") return Response.json({ favorites: liveNow(favorites()) });
+          if (request.method === "GET")
+            return Response.json({
+              favorites: liveNow(favorites()),
+              savedAt: savedTimes(db, "provider_favorites"),
+            });
           if (request.method !== "POST") return wrongMethod("GET, POST");
           if (request.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/json")
             throw new ProviderError("Send a JSON object.", 400);
@@ -453,8 +473,8 @@ export function createProviders({
           )
             throw new ProviderError("Saved is full (500). Remove something first.", 400);
           db.query(
-            "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM provider_favorites)) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
-          ).run(item.id, JSON.stringify(item));
+            "INSERT INTO provider_favorites (id, item, savedAt, position) VALUES (?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM provider_favorites)) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+          ).run(item.id, JSON.stringify(item), savedTime(body.savedAt));
           onChange();
           return Response.json({ item });
         }

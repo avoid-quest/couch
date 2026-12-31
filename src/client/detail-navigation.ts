@@ -177,7 +177,9 @@ export function DetailFocusRestoration() {
   const router = useRouter();
   const previousPage = useRef<string | null>(null);
   useEffect(() => {
-    const filterable = ["/search", "/collection", "/radio", "/live-tv"].includes(location.pathname);
+    const filterable = ["/search", "/collection", "/radio", "/live-tv", "/saved"].includes(
+      location.pathname,
+    );
     const params = new URLSearchParams(location.searchStr);
     if (filterable) {
       for (const name of [
@@ -186,6 +188,7 @@ export function DetailFocusRestoration() {
         "radioSource",
         "group",
         ...(location.pathname === "/search" ? ["source", "kind"] : []),
+        ...(location.pathname === "/saved" ? ["tab", "q"] : []),
       ])
         params.delete(name);
     }

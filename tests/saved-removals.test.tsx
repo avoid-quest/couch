@@ -1,116 +1,145 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { RadioStation } from "../src/shared/radio";
+import { undoPress } from "../src/client/session/what-failed";
+import { close, currentLine, undoable, type About, type UndoLimits } from "../src/client/toasts";
+import { createSaved } from "../src/server/saved";
+import type { ForLaterItem } from "../src/shared/for-later";
 
-let undo: (() => Promise<void>) | undefined;
 const context = await import("../src/client/session/session-context");
 await mock.module("../src/client/session/session-context", () => ({
   ...context,
   useOptionalSessionGate: () => ({
-    offerUndo: (_text: string, run: () => Promise<void>) => {
-      undo = run;
-    },
+    offerUndo: (
+      text: string,
+      undo: () => Promise<unknown>,
+      about?: About,
+      limits: UndoLimits = {},
+    ) =>
+      undoable(
+        text,
+        undoPress(undo, () => true, about, limits.repeats),
+        about,
+        limits,
+      ),
   }),
 }));
 const { useRemovals } = await import("../src/client/sections/saved/removals");
-const { radioFavoritesListQuery } = await import("../src/client/api/radio");
 
-const station = (id: string, name = id) => ({ id, name, url: `https://${id}/` }) as RadioStation;
-const credentials = { origin: "http://couch", token: "test" };
-
-// Core's favorites: a station saved again leads the list, and an order that names one no longer saved is refused.
-let favorites: RadioStation[] = [];
-/** What someone else does right after the list is read. */
-let afterRead: (() => void) | undefined;
-const core = spyOn(globalThis, "fetch");
+const network = spyOn(globalThis, "fetch");
 afterEach(() => {
-  core.mockReset();
+  network.mockReset();
+  close();
 });
-function serve(ids: string[]) {
-  favorites = ids.map((id) => station(id, `${id}, as saved`));
-  core.mockImplementation((async (input: string, init: RequestInit = {}) => {
-    const body = init.body ? JSON.parse(String(init.body)) : {};
-    if (init.method === "DELETE")
-      favorites = favorites.filter(({ id }) => !input.endsWith(`/${id}`));
-    else if (body.station) favorites = [body.station, ...favorites];
-    else if (body.order) {
-      const order: (RadioStation | undefined)[] = body.order.map((id: string) =>
-        favorites.find((item) => item.id === id),
-      );
-      if (order.includes(undefined))
-        return Response.json(
-          { error: "Saved stations changed. Try the move again." },
-          { status: 400 },
-        );
-      favorites = order as RadioStation[];
-    } else {
-      const answer = Response.json({ favorites });
-      afterRead?.();
-      afterRead = undefined;
-      return answer;
-    }
-    return Response.json({});
-  }) as typeof fetch);
-}
 
-/** Takes one out as a screen that knows the list does, lets someone else change the list, then presses Undo. */
-async function removeAndUndo(id: string, meanwhile = () => {}) {
-  const client = new QueryClient();
-  client.setQueryData(radioFavoritesListQuery(credentials).queryKey, { favorites });
+/** A page on a Core that holds `ids` in For later; `loses` says what gets lost on the way there or back, once each. */
+function page(ids: string[]) {
+  let kept = ids;
+  let loses: "request" | "answer" | undefined;
+  const none = () => undefined;
+  const saved = createSaved({
+    later(asked) {
+      const before = kept;
+      kept = kept.filter((id) => !asked.some((item) => item.id === id));
+      const count = before.length - kept.length;
+      return count ? { count, putBack: () => void (kept = before) } : undefined;
+    },
+    provider: none,
+    radio: none,
+    list: none,
+    played: none,
+    continue: none,
+  });
+  network.mockImplementation((async (input: string, init?: RequestInit) => {
+    const lost = loses;
+    loses = undefined;
+    if (lost === "request") throw new TypeError("Failed to fetch");
+    const answer = await saved.handle(new Request(input, init));
+    if (lost === "answer") throw new TypeError("Failed to fetch");
+    return answer;
+  }) as typeof fetch);
   let removals!: ReturnType<typeof useRemovals>;
   function Screen() {
-    removals = useRemovals(credentials);
+    removals = useRemovals({ origin: "http://couch.test", token: "test" });
     return null;
   }
   renderToStaticMarkup(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={new QueryClient()}>
       <Screen />
     </QueryClientProvider>,
   );
-  await removals.fromFavorites({ kind: "radio", item: station(id, "The tile's name") });
-  expect(favorites.map((item) => item.id)).not.toContain(id);
-  meanwhile();
-  await undo!();
-  return favorites.map((item) => item.id);
+  const item = (id: string): ForLaterItem => ({ id, title: id });
+  return {
+    kept: () => kept,
+    lose: (what: "request" | "answer") => void (loses = what),
+    remove: (...chosen: string[]) =>
+      removals.fromSaved(
+        chosen.map((id) => ({ key: id, kind: "later", item: item(id) })),
+        { title: `${chosen.length} items` },
+      ),
+    removeOne: (id: string) => removals.fromLater(item(id)),
+    /** Presses what the line offers, and waits for what comes of it. */
+    press: async (label: string) => {
+      const line = currentLine();
+      expect(line?.action?.label).toBe(label);
+      close();
+      line?.action?.run();
+      await Bun.sleep(5);
+    },
+  };
 }
+const line = () => {
+  const { text, action } = currentLine() ?? {};
+  return { text, button: action?.label };
+};
 
-test("Undo puts a station taken out of Saved back as it was saved, in its old place", async () => {
-  for (const id of ["a", "b", "c"]) {
-    serve(["a", "b", "c"]);
-    const before = favorites;
-    await removeAndUndo(id);
-    expect(favorites).toEqual(before);
-  }
+for (const lost of ["request", "answer"] as const)
+  test(`an Undo whose ${lost} got lost brings everything back at Try again`, async () => {
+    const couch = page(["a", "b", "c", "d"]);
+    expect(await couch.remove("a", "b", "c")).toBe(true);
+    expect(couch.kept()).toEqual(["d"]);
+    couch.lose(lost);
+    await couch.press("Undo");
+    expect(line()).toEqual({ text: "Couldn't undo", button: "Try again" });
+    await couch.press("Try again");
+    expect(currentLine()).toBeUndefined();
+    expect(couch.kept()).toEqual(["a", "b", "c", "d"]);
+  });
+
+for (const [what, remove] of [
+  ["several things", (couch: ReturnType<typeof page>) => couch.remove("a", "b")],
+  ["one", (couch: ReturnType<typeof page>) => couch.removeOne("a")],
+] as const)
+  test(`after a lost answer to the removal of ${what}, Try again still leads to Undo`, async () => {
+    const couch = page(["a", "b", "c"]);
+    couch.lose("answer");
+    expect(await remove(couch)).toBe(false);
+    const left = couch.kept();
+    expect(left).not.toContain("a");
+    expect(line()).toEqual({ text: "Couldn't remove", button: "Try again" });
+    await couch.press("Try again");
+    // Nothing went a second time.
+    expect(couch.kept()).toEqual(left);
+    expect(line().button).toBe("Undo");
+    await couch.press("Undo");
+    expect(couch.kept()).toEqual(["a", "b", "c"]);
+  });
+
+test("a removal that never reached Couch happens at Try again", async () => {
+  const couch = page(["a", "b"]);
+  couch.lose("request");
+  await couch.remove("a");
+  expect(couch.kept()).toEqual(["a", "b"]);
+  await couch.press("Try again");
+  expect(couch.kept()).toEqual(["b"]);
+  expect(line()).toEqual({ text: "Removed from Saved", button: "Undo" });
 });
 
-test("Undo keeps what someone else did to the list meanwhile", async () => {
-  const change = (ids: string[]) => () => {
-    favorites = ids.map((id) => station(id));
-  };
-  serve(["a", "b", "c", "d"]);
-  // Its neighbour went too: it follows the nearest one before it that's still there.
-  expect(await removeAndUndo("c", change(["a", "d"]))).toEqual(["a", "c", "d"]);
-  serve(["a", "b", "c", "d"]);
-  // Another order, and a new station.
-  expect(await removeAndUndo("c", change(["new", "d", "b", "a"]))).toEqual([
-    "new",
-    "d",
-    "b",
-    "c",
-    "a",
-  ]);
-  serve(["a", "b", "c"]);
-  // It led the list, and still comes before the one it came before.
-  expect(await removeAndUndo("a", change(["new", "b", "c"]))).toEqual(["new", "a", "b", "c"]);
-  serve(["a", "b"]);
-  expect(await removeAndUndo("b", change(["new"]))).toEqual(["b", "new"]);
-});
-
-test("Undo finds the place again when the list changes while it is put back", async () => {
-  serve(["a", "b", "c", "d"]);
-  afterRead = () => {
-    favorites = favorites.filter(({ id }) => id !== "d");
-  };
-  expect(await removeAndUndo("c")).toEqual(["a", "b", "c"]);
+test("what Couch refuses for good offers no Try again", async () => {
+  const couch = page(["a"]);
+  await couch.remove("a");
+  network.mockImplementation((async () =>
+    Response.json({ error: "It's too late to undo this." }, { status: 410 })) as typeof fetch);
+  await couch.press("Undo");
+  expect(line()).toEqual({ text: "Couldn't undo", button: undefined });
 });

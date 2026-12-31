@@ -10,7 +10,7 @@ await mock.module("../src/client/session/session-context", () => ({
     queue: (_title: string, work: () => Promise<unknown>) => work(),
   }),
 }));
-const { useQueuePlayed } = await import("../src/client/sections/saved/PlayedSection");
+const { useQueuePlayed } = await import("../src/client/sections/saved/queue-played");
 const { currentLine } = await import("../src/client/toasts");
 
 test("Try again after a refused Play next puts the item next, not last", async () => {

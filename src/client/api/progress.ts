@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { HistoryItem } from "../../shared/viewing";
-import { apiJson, apiSend, type ApiCredentials } from "./client";
+import { apiJson, type ApiCredentials } from "./client";
 
 // Keys are rooted in the "progress" session domain the server bumps.
 export const historyQuery = (credentials: ApiCredentials, provider?: string) =>
@@ -38,15 +38,3 @@ export const continueQuery = (credentials: ApiCredentials) =>
       }),
     staleTime: 30_000,
   });
-
-type Removal = { undoToken?: string; expiresAt?: number };
-const progressPath = (mediaId: string) => `/api/progress/${encodeURIComponent(mediaId)}`;
-const updateProgress = (
-  credentials: ApiCredentials,
-  mediaId: string,
-  body: { watched?: boolean; clearResume?: true },
-) => apiSend<Removal>(credentials, progressPath(mediaId), body, "POST", 10_000);
-export const removeFromContinue = (credentials: ApiCredentials, mediaId: string) =>
-  updateProgress(credentials, mediaId, { clearResume: true });
-export const undoProgressAction = (credentials: ApiCredentials, undoToken: string) =>
-  apiSend(credentials, "/api/progress/undo", { token: undoToken });

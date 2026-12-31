@@ -41,7 +41,9 @@ export function requireAdministrator(identity: () => DeviceIdentity | null) {
 const methods = (allow: string) =>
   new Response(null, { status: 405, headers: { Allow: allow, "Cache-Control": "no-store" } });
 
-export async function settingField(request: Request, field: string, maxBytes = 8192) {
+export const settingField = async (request: Request, field: string, maxBytes?: number) =>
+  (await settingFields(request, [field], maxBytes))[field];
+export async function settingFields(request: Request, fields: string[], maxBytes = 8192) {
   if (
     request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
   )
@@ -66,9 +68,13 @@ export async function settingField(request: Request, field: string, maxBytes = 8
   } catch {
     throw new ControllerError("Invalid JSON body.");
   }
-  if (!Predicate.isObject(value) || Object.keys(value).length !== 1 || !(field in value))
-    throw new ControllerError(`Send only ${field}.`);
-  return value[field];
+  if (
+    !Predicate.isObject(value) ||
+    Object.keys(value).length !== fields.length ||
+    !fields.every((field) => field in value)
+  )
+    throw new ControllerError(`Send only ${fields.join(" and ")}.`);
+  return value;
 }
 
 export function createDevices({

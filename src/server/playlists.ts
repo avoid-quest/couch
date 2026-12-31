@@ -1,5 +1,6 @@
 import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
+import { takeRows, type Take } from "./saved";
 import { openDatabase } from "./sqlite";
 import type {
   PlaylistLoadMode,
@@ -11,7 +12,6 @@ import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { ControllerError } from "./devices";
 import { ProviderError } from "./providers/http";
 import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
-import { savedUndoMs } from "../shared/undo";
 
 type Options = {
   databasePath: string;
@@ -223,9 +223,6 @@ export function createPlaylists({
     id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
     revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL, entries TEXT NOT NULL, source TEXT
   )`);
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS saved_playlist_undo (token TEXT PRIMARY KEY, playlist TEXT NOT NULL, expiresAt INTEGER NOT NULL)",
-  );
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(saved_playlists)")
@@ -249,13 +246,12 @@ export function createPlaylists({
       throw new PlaylistError("Somebody changed this list meanwhile. Try again.");
     if (row.revision !== revision) throw new PlaylistError(CHANGED_ELSEWHERE, 409);
   };
-  const uniqueName = (name: string, id = "") => {
-    if (
-      db
-        .query("SELECT 1 FROM saved_playlists WHERE name_key = ? AND id != ?")
-        .get(name.toLowerCase(), id)
-    )
-      throw new PlaylistError("Another list has that name.", 409);
+  const isTaken = (name: string, id = "") =>
+    !!db
+      .query("SELECT 1 FROM saved_playlists WHERE name_key = ? AND id != ?")
+      .get(name.toLowerCase(), id);
+  const uniqueName = (name: string, id?: string) => {
+    if (isTaken(name, id)) throw new PlaylistError("Another list has that name.", 409);
   };
   const selectedQueue = (scope: unknown, playedBy?: PlaybackActor) => {
     if (scope !== undefined && scope !== "upNext")
@@ -266,6 +262,25 @@ export function createPlaylists({
   };
 
   return {
+    /** Takes several out at once (saved.ts). */
+    take(asked: Parameters<Take>[0]) {
+      const taken = takeRows(db, "saved_playlists", asked, (row) => {
+        let name = String(row.name);
+        // Another list has its name by now.
+        for (let number = 2; isTaken(name); number++)
+          name = `${String(row.name).slice(0, 75)} ${number}`;
+        return { ...row, name, name_key: name.toLowerCase() };
+      });
+      if (!taken) return;
+      onChange();
+      return {
+        count: taken.count,
+        putBack: () => {
+          taken.putBack();
+          onChange();
+        },
+      };
+    },
     async handle(
       request: Request,
       authorize = () => {},
@@ -336,45 +351,6 @@ export function createPlaylists({
           onChange();
           return Response.json({ playlist: view(row) }, { status: 201 });
         }
-        if (pathname === "/api/playlists/restore") {
-          if (request.method !== "POST") return methods("POST");
-          const input = await body(request);
-          authorize();
-          fields(input, ["token"]);
-          if (typeof input.token !== "string" || !identifier(input.token))
-            throw new PlaylistError("Choose a list to restore.");
-          const token = input.token;
-          const row = db.transaction(() => {
-            const saved = db
-              .query<{ playlist: string; expiresAt: number }, [string]>(
-                "SELECT playlist, expiresAt FROM saved_playlist_undo WHERE token = ?",
-              )
-              .get(token);
-            if (!saved || saved.expiresAt <= Date.now())
-              throw new PlaylistError("It's too late to undo this.", 404);
-            const playlist = JSON.parse(saved.playlist) as Row;
-            if (
-              db
-                .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
-                .get()!.count >= 100
-            )
-              throw new PlaylistError("Couch keeps up to 100 lists. Delete one first.");
-            uniqueName(playlist.name);
-            db.query("INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)").run(
-              playlist.id,
-              playlist.name,
-              playlist.name.toLowerCase(),
-              playlist.revision,
-              playlist.updatedAt,
-              playlist.entries,
-              playlist.source,
-            );
-            db.query("DELETE FROM saved_playlist_undo WHERE token = ?").run(token);
-            return playlist;
-          })();
-          onChange();
-          return Response.json({ playlist: view(row) });
-        }
         const match = /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(pathname);
         if (!match) throw new PlaylistError("Playlist endpoint not found.", 404);
         const id = match[1]!;
@@ -409,15 +385,8 @@ export function createPlaylists({
           requireRevision(row, input.revision);
           if (request.method === "DELETE") {
             fields(input, ["revision"]);
-            const token = SecureRandom.uuidV4Unsafe();
-            db.query("DELETE FROM saved_playlist_undo WHERE expiresAt <= ?").run(Date.now());
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
-            db.query("INSERT INTO saved_playlist_undo VALUES (?, ?, ?)").run(
-              token,
-              JSON.stringify(row),
-              Date.now() + savedUndoMs,
-            );
-            return { changed: true, playlist: null, undoToken: token };
+            return { changed: true, playlist: null };
           }
           const entries = JSON.parse(row.entries) as QueueEntry[];
           switch (input.operation) {
@@ -470,20 +439,16 @@ export function createPlaylists({
           }
           const previous = get(id);
           if (row.name === previous.name && row.entries === previous.entries)
-            return { changed: false, playlist: view(row), undoToken: null };
+            return { changed: false, playlist: view(row) };
           row.revision++;
           row.updatedAt = Date.now();
           db.query(
             "UPDATE saved_playlists SET name = ?, name_key = ?, revision = ?, updatedAt = ?, entries = ? WHERE id = ?",
           ).run(row.name, row.name.toLowerCase(), row.revision, row.updatedAt, row.entries, id);
-          return { changed: true, playlist: view(row), undoToken: null };
+          return { changed: true, playlist: view(row) };
         })();
         if (result.changed) onChange();
-        return Response.json(
-          result.playlist
-            ? { playlist: result.playlist }
-            : { ok: true, undoToken: result.undoToken },
-        );
+        return Response.json(result.playlist ? { playlist: result.playlist } : { ok: true });
       } catch (error) {
         return Response.json(
           {

@@ -53,7 +53,14 @@ import {
   type About,
   type UndoLimits,
 } from "../toasts";
-import { aboutAction, canRepeat, hadHappened, sameItem, whatFailed } from "./what-failed";
+import {
+  aboutAction,
+  canRepeat,
+  hadHappened,
+  undoPress,
+  sameItem,
+  whatFailed,
+} from "./what-failed";
 
 const tokenKey = "couch.remote-token";
 const installationKey = "couch.remote-installation-id";
@@ -372,17 +379,8 @@ export function SessionGate({ children }: PropsWithChildren) {
   const offerUndo = useCallback(
     (text: string, undo: () => Promise<unknown>, about?: About, limits?: UndoLimits) => {
       const owner = currentCredentials.current;
-      undoable(
-        text,
-        () => {
-          if (!owner || owner !== currentCredentials.current) return;
-          undo().catch((reason) => {
-            if (owner === currentCredentials.current) failed("Couldn't undo", reason, { about });
-          });
-        },
-        about,
-        limits,
-      );
+      const isCurrent = () => !!owner && owner === currentCredentials.current;
+      undoable(text, undoPress(undo, isCurrent, about, limits?.repeats), about, limits);
     },
     [],
   );
@@ -430,10 +428,12 @@ export function SessionGate({ children }: PropsWithChildren) {
               ? { title, thumbnail: added[0]?.thumbnail }
               : undefined;
         const entryIds = added.map(({ id }) => id);
-        const undo = () =>
-          void command({ type: "unqueue", entryIds }).catch((reason) => {
-            if (owner === currentCredentials.current) failed("Couldn't undo", reason, { about });
-          });
+        const undo = undoPress(
+          () => command({ type: "unqueue", entryIds }),
+          () => owner === currentCredentials.current,
+          about,
+          true,
+        );
         queued(
           about,
           entryIds.length ? undo : undefined,
@@ -544,7 +544,12 @@ export function SessionGate({ children }: PropsWithChildren) {
                   readObservation,
                 ),
               plan.about,
-              { stands: undoStands(plan, before.playback), until: started + undoMs },
+              {
+                stands: undoStands(plan, before.playback),
+                until: started + undoMs,
+                // Playing it again takes several steps.
+                repeats: !plan.resume,
+              },
             );
         }
         return current();

@@ -29,7 +29,7 @@ import * as Queue from "@avoid.quest/media/queue";
 import type { AudioQueueError } from "@avoid.quest/media";
 import { Result } from "effect";
 import type { SoundRouteState } from "../shared/sound";
-import { undoMs } from "../shared/undo";
+import { TOO_LATE, undoMs } from "../shared/undo";
 
 type Metadata = Pick<
   QueueEntry,
@@ -1719,7 +1719,7 @@ export function createSession(
         }
         case "restoreRemoved": {
           const undo = removedEntries.get(action.token);
-          if (!undo) throw new Error("It's too late to undo this.");
+          if (!undo) throw new Error(TOO_LATE);
           saveQueue(checked(Queue.undoRemove(queue, undo.removed)));
           clearTimeout(undo.timer);
           removedEntries.delete(action.token);
@@ -1731,7 +1731,7 @@ export function createSession(
           const waiting = Queue.upNext(queue)
             .map((entry) => entry.id)
             .filter((id) => taken.has(id));
-          if (!waiting.length) throw new Error("It's too late to undo this.");
+          if (!waiting.length) throw new Error(TOO_LATE);
           saveQueue(checked(Queue.remove(queue, waiting)).queue);
           broadcast();
           break;
@@ -1881,7 +1881,7 @@ export function createSession(
         }
         case "undoStop": {
           if (!stopped || stopped.changed || stopped.player.playbackId !== action.stoppedId)
-            throw new Error("It's too late to undo this.");
+            throw new Error(TOO_LATE);
           play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
           break;
         }

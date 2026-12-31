@@ -58,7 +58,7 @@ import {
 import { audioExtensions } from "../shared/media";
 import { createSession, type MediaSource } from "./session";
 import { createAppearance } from "./appearance";
-import { openStore } from "./store";
+import { openStore, type ProgressSnapshot } from "./store";
 import {
   parseCommand,
   parseLiveFailed,
@@ -94,6 +94,8 @@ import { createPassThrough } from "./pass-through";
 import { createRepacks } from "./ts-repack";
 import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
+import { TOO_LATE } from "../shared/undo";
+import { createSaved, type Take } from "./saved";
 import { createHome } from "./home";
 import { createNewest } from "./newest";
 import { createPlaylists } from "./playlists";
@@ -4280,27 +4282,6 @@ export async function createHub(options: HubOptions) {
       invalidate("progress");
       return common.activeProfile;
     },
-    editProgress(mediaId, changes, item) {
-      if (changes.clearResume && busy(mediaId))
-        throw new ViewingError("It's playing now. Stop it first.", 409);
-      store.editSharedProgress(common.activeProfile.id, mediaId, changes, item);
-      for (const playback of all()) playback.session.forget(mediaId);
-      invalidate("progress");
-    },
-    removeHistory(mediaId) {
-      if (busy(mediaId)) throw new ViewingError("It's playing now. Stop it first.", 409);
-      const removed = store.takeSharedProgress(mediaId);
-      if (!removed.length) throw new ViewingError("It's no longer in Played.", 404);
-      for (const playback of all()) playback.session.forget(mediaId);
-      invalidate("progress");
-      return removed;
-    },
-    restoreProgress(removed, expected = []) {
-      if (removed[0] && busy(removed[0].mediaId))
-        throw new ViewingError("It's playing now. Stop it first.", 409);
-      store.restoreSharedProgress(removed, expected);
-      invalidate("progress");
-    },
     loadQueue: (entries, mode, authorize, playedBy, placement) => {
       const playback = mediaPlayback(playedBy, mode === "play");
       playback.session.loadQueue(
@@ -4690,6 +4671,55 @@ export async function createHub(options: HubOptions) {
           playedBy,
         );
     },
+  });
+  const PLAYING_NOW = "It's playing now. Stop it first.";
+  /** Takes something played out of Played or Continue; what plays now would be back at once. */
+  const takeProgress = (
+    asked: Parameters<Take>[0],
+    take: (mediaId: string) => ProgressSnapshot,
+    putBack: (rows: ProgressSnapshot, left: ProgressSnapshot) => void,
+  ) => {
+    const free = asked.filter(({ id }) => !busy(id));
+    if (!free.length) throw new ControllerError(PLAYING_NOW, 409);
+    const taken = free.flatMap(({ id }) => {
+      const rows = take(id);
+      if (!rows.length) return [];
+      for (const playback of all()) playback.session.forget(id);
+      return [{ rows, left: store.sharedProgressRows(id) }];
+    });
+    if (!taken.length) return;
+    invalidate("progress");
+    return {
+      count: taken.length,
+      putBack() {
+        for (const { rows, left } of taken) putBack(rows, left);
+        invalidate("progress");
+      },
+    };
+  };
+  const saved = createSaved({
+    later: forLater.take,
+    provider: providers.take,
+    radio: radio.takeFavorites,
+    list: playlists.take,
+    played: (asked) =>
+      takeProgress(asked, store.takeSharedProgress, (rows) => {
+        // Played again since, it is in Played already.
+        if (rows[0] && !store.sharedProgress(rows[0].mediaId)) store.restoreSharedProgress(rows);
+      }),
+    continue: (asked) =>
+      takeProgress(
+        asked,
+        (id) => {
+          const rows = store.sharedProgressRows(id);
+          store.clearResume(id);
+          return rows;
+        },
+        (rows, left) => {
+          if (rows[0] && busy(rows[0].mediaId)) throw new ControllerError(PLAYING_NOW, 409);
+          store.restoreSharedProgress(rows, left);
+        },
+      ),
   });
   // Ends everything a Device's token authorized: its connections, audio, publications and outputs.
   const retireDevice = (id: string, name?: string) => {
@@ -5694,6 +5724,8 @@ export async function createHub(options: HubOptions) {
             return cors(request, await hidden.handle(request, authorize));
           if (url.pathname === "/api/new")
             return cors(request, whatsNew.handle(request, authorize));
+          if (/^\/api\/saved(?:\/|$)/.test(url.pathname))
+            return cors(request, await saved.handle(request, authorize));
           if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
             const pairedAt = playedBy && store.device(playedBy.deviceId)?.createdAt;
             return cors(request, await home.handle(request, authorize, pairedAt));
@@ -6816,7 +6848,7 @@ export async function createHub(options: HubOptions) {
             if (action.type === "undoStop") {
               playback = all().find((item) => item.session.stoppedId === action.stoppedId);
               if (!playback || (!mixOf(playback).length && lookedAt(deviceId) !== playback))
-                throw new Error("It's too late to undo this.");
+                throw new Error(TOO_LATE);
             }
             // What these take back stays where it was, whatever this window looks at by now.
             if (action.type === "restoreRemoved")
