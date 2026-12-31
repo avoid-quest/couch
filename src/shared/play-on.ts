@@ -1,21 +1,21 @@
 /** A Device an explicit Play names, and what it plays there: without picture and sound, all it may. */
 export type PlayOutput = { deviceId: string; picture?: boolean; sound?: boolean };
 
-const only = ({ picture, sound }: PlayOutput) =>
-  picture === false ? ".sound" : sound === false ? ".picture" : "";
+const channels = ({ picture, sound }: PlayOutput) =>
+  picture === undefined && sound === undefined
+    ? ""
+    : `${picture === false ? "" : ".picture"}${sound === false ? "" : ".sound"}`;
 
-/** Play on for a REST play request: `?on=` names each Device, with `.picture` or `.sound` for just that. */
+/** Play on for a REST play request: `?on=` names each Device, with `.picture`, `.sound` or both to say what it plays. */
 export const playOnQuery = (on: PlayOutput[] = []) =>
-  on.length ? `?${on.map((output) => `on=${output.deviceId}${only(output)}`).join("&")}` : "";
+  on.length ? `?${on.map((output) => `on=${output.deviceId}${channels(output)}`).join("&")}` : "";
 
 export const parsePlayOn = (on: string[]) =>
   on.map((value): PlayOutput => {
-    const [deviceId = "", channel] = value.split(".");
-    return {
-      deviceId,
-      ...(channel === "picture" ? { sound: false } : {}),
-      ...(channel === "sound" ? { picture: false } : {}),
-    };
+    const [deviceId = "", ...named] = value.split(".");
+    return named.length
+      ? { deviceId, picture: named.includes("picture"), sound: named.includes("sound") }
+      : { deviceId };
   });
 
 /** Each Device once, playing something. */

@@ -9,7 +9,7 @@ import { createHub } from "../src/server/hub";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
-import type { PlayOutput } from "../src/shared/play-on";
+import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
 import { applyUndo, undoPlan } from "../src/client/session/undo";
 import { withState } from "./whole-state.fixture";
 
@@ -96,6 +96,7 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
     source: media,
   });
   return {
+    connect,
     host,
     phone,
     speaker,
@@ -460,6 +461,94 @@ test("Play on several Devices starts one Playback there, picture and sound apart
       [speakerId, true, true],
       [phoneId, true, true],
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("everyone who queues before anything plays fills one Up next on the Couch, unless they chose a place", async () => {
+  let guestToken = "";
+  const guestId = "g".repeat(43);
+  const f = await fixture((store) => {
+    guestToken = store.pair(guestId, "Guest");
+  });
+  try {
+    const guest = await f.connect(guestToken, guestId);
+    for (const [who, id] of [
+      [f.phone, "one"],
+      [guest, "two"],
+      [f.speaker, "three"],
+    ] as const)
+      await who.command({ type: "enqueue", entry: f.entry(id) });
+    for (const who of [f.phone, guest, f.speaker, f.host])
+      await until(() => who.state.queue.map((entry) => entry.id).join() === "one,two,three");
+    assert.equal(f.phone.state.playbacks?.length, 1);
+    assert.deepEqual(outputsOf(f.phone.state), [[hostId, true, true]]);
+    // Where Play goes stays this Device.
+    assert.deepEqual(f.phone.state.playsOn, { deviceId: phoneId });
+  } finally {
+    await f.close();
+  }
+  const g = await fixture();
+  try {
+    await g.phone.command({ type: "playsOn", deviceId: speakerId });
+    await g.phone.command({ type: "enqueue", entry: g.entry("here") });
+    await until(() => g.phone.state.queue.length === 1);
+    assert.deepEqual(outputsOf(g.phone.state), [[speakerId, true, true]]);
+  } finally {
+    await g.close();
+  }
+});
+
+test("a split of picture and sound is for its own Play: the next one plays everything it may", async () => {
+  let mediaId = "";
+  const f = await fixture((store, source) => {
+    const film = { id: "film", title: "film", source };
+    mediaId = playbackMediaId(film)!;
+    store.saveProgress(
+      "household",
+      { mediaId, title: "film", position: 9, duration: 90, watched: false, lastPlayedAt: 1 },
+      film,
+    );
+  });
+  try {
+    const play = (id: string, outputs: PlayOutput[]) =>
+      f.phone.command({ type: "enqueue", entry: f.entry(id), playNow: true, outputs });
+    const apart = [
+      { deviceId: speakerId, picture: true, sound: false },
+      { deviceId: phoneId, picture: false, sound: true },
+    ];
+    const everything = [
+      [speakerId, true, true],
+      [phoneId, true, true],
+    ];
+    await play("film", apart);
+    await until(() => f.phone.state.currentEntryId === "film");
+    // Music, which names no channels.
+    await play("music", [{ deviceId: speakerId }, { deviceId: phoneId }]);
+    await until(() => f.phone.state.currentEntryId === "music");
+    assert.deepEqual(outputsOf(f.phone.state), everything);
+    // A film with both on, as history, For later and Live TV send it.
+    await play("again", apart);
+    await until(() => f.phone.state.currentEntryId === "again");
+    const both = playOnQuery(
+      everything.map(([deviceId]) => ({
+        deviceId: String(deviceId),
+        picture: true,
+        sound: true,
+      })),
+    );
+    await f.rest(`/api/progress/${encodeURIComponent(mediaId)}/play${both}`, {
+      profileId: "household",
+    });
+    await until(() => JSON.stringify(outputsOf(f.phone.state)) === JSON.stringify(everything));
+    // A film on one Device that showed only the last one's picture.
+    await play("silent", [{ deviceId: speakerId, picture: true, sound: false }]);
+    await until(() => f.phone.state.currentEntryId === "silent");
+    assert.deepEqual(outputsOf(f.phone.state), [[speakerId, true, false]]);
+    await f.play(f.phone, "heard", speakerId);
+    await until(() => f.phone.state.currentEntryId === "heard");
+    assert.deepEqual(outputsOf(f.phone.state), [[speakerId, true, true]]);
   } finally {
     await f.close();
   }

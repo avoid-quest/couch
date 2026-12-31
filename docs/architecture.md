@@ -73,7 +73,9 @@ Playback at a time.
   window looks at never does, nor does a shared source's Play on. It's kept in
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
-  Remote's Play goes to its TV.
+  Remote's Play goes to its TV. Queue with nothing in view starts one Up next on
+  the Couch computer, unless the Device chose a place, is a TV or has a Remote
+  open.
 - Each controller looks at the Playback its selected Device serves. When that
   Playback stops or ends, Core moves the controller to the Playback running on
   its own Device, else the newest running Playback it may control, else to where
@@ -86,7 +88,8 @@ Playback at a time.
 - **Play on** isolates the Devices it names, each with picture, sound or both, in
   one Playback; it's refused, changing nothing, unless every one of them allows
   it. Ordinary Play keeps the mix of the Device it goes to. REST names them as
-  `?on=<id>`, once per Device, with `.picture` or `.sound` for only that.
+  `?on=<id>`, once per Device, with `.picture`, `.sound` or both; without them it
+  plays everything it may.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
 - Commands for outputs and transport can name a Playback by its id, whatever the

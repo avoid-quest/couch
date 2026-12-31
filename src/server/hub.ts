@@ -2999,11 +2999,15 @@ export async function createHub(options: HubOptions) {
   };
   // Every Play reserves here once its item has checked out. Ordinary Play keeps the mix it goes to, a held
   // publisher included; Play on isolates the Devices it names, held or in a mix, which the actor then selects.
-  const own = (actor: PlaybackActor | undefined, source?: LiveSource) => {
+  const own = (
+    actor: PlaybackActor | undefined,
+    source?: LiveSource,
+    place = playsOn(actor?.deviceId ?? hostId()).deviceId,
+  ) => {
     const actorId = actor?.deviceId ?? hostId(),
       on = actor && playOn.get(actor),
       outputs = on && namedOutputs(on, actorId),
-      deviceId = outputs?.[0]?.deviceId ?? playsOn(actorId).deviceId;
+      deviceId = outputs?.[0]?.deviceId ?? place;
     requireControl(deviceId, actorId);
     // Named Devices keep a playback only where they are its whole mix: a held publisher stays with its programme.
     const stays = (playback: Playback) => {
@@ -3018,9 +3022,8 @@ export async function createHub(options: HubOptions) {
     let playback = on ? servedBy(deviceId) : memberOf(deviceId);
     if (playback && stays(playback)) {
       requireProgramme(playback, actorId);
-      // Left unsaid, each keeps the picture and sound it had there.
-      if (outputs && on.some((output) => (output.picture ?? output.sound) !== undefined))
-        assign(playback, outputs);
+      // A shared source takes its outputs only once the Session admits it.
+      if (outputs && !source) assign(playback, outputs);
     } else {
       if (playback && intentOf(playback) !== "live") requireProgramme(playback, actorId);
       playback = createPlayback();
@@ -3034,10 +3037,21 @@ export async function createHub(options: HubOptions) {
     }));
     return playback;
   };
-  // Queue and control act on the looked-at Playback; with none, the selected Device starts one.
+  // Before anything plays, everyone who queues fills the one Up next on the Couch computer. A Device that chose a place,
+  // an open Remote and a TV start theirs where their Play goes.
+  const queuesOn = (actorId: string) =>
+    !chosen.has(actorId) &&
+    !remoteControllers.has(actorId) &&
+    !store.deviceTv(actorId) &&
+    newest(hostId()) &&
+    shares(hostId(), actorId)
+      ? hostId()
+      : undefined;
+  // Queue and control act on the looked-at Playback; with none, they start one.
   const viewed = (actor: PlaybackActor | undefined) => {
-    const playback = lookedAt(actor?.deviceId ?? hostId()) ?? own(actor);
-    requireProgramme(playback, actor?.deviceId ?? hostId());
+    const actorId = actor?.deviceId ?? hostId(),
+      playback = lookedAt(actorId) ?? own(actor, undefined, queuesOn(actorId));
+    requireProgramme(playback, actorId);
     return playback;
   };
   const mediaPlayback = (actor: PlaybackActor | undefined, playNow: boolean) =>
