@@ -3,7 +3,7 @@ import { canSetReporting } from "@/error-reporting";
 import { couchApp } from "@/session/native-context";
 import type { ConnectionDetails } from "../../../shared/devices";
 import type { SettingsPage } from "../../../shared/settings-pages";
-import { pageLabel, useCanOpen, useSettingsScope } from "./settings-scope";
+import { pageLabel, useCanOpen, useHasTv, useSettingsScope } from "./settings-scope";
 
 /** Who looks for a setting, and what this device and its Couch have. */
 type Viewer = {
@@ -14,6 +14,8 @@ type Viewer = {
   canCapture: boolean;
   /** No admin is left, or a recovery code waits. */
   canClaim: boolean;
+  /** A TV shows this Couch, its own or one that joined. */
+  hasTv: boolean;
   couch: ConnectionDetails | null;
 };
 export type Setting = {
@@ -33,7 +35,10 @@ const admin = ({ administrator }: Viewer) => administrator;
 const linux = ({ couch }: Viewer) => !!couch?.systemAudio;
 const managed = ({ couch }: Viewer) => couch?.lanError !== undefined;
 
-/** Every row of Settings, for its search. */
+/**
+ * Every row of Settings, for its search. A row that is new, gets another name or moves needs that here, too: without an
+ * entry nobody finds it, and with a name that isn't on the page the search leads only to the page.
+ */
 export const settings: Setting[] = [
   { label: "Name", page: "device", words: "rename call device" },
   {
@@ -63,7 +68,8 @@ export const settings: Setting[] = [
   {
     label: "Couch",
     page: "device",
-    words: "connection switch another join forget host this computer server address",
+    words:
+      "connection switch another join forget leave unpair sign log out host this computer server address",
   },
   { label: "Version", page: "device", words: "about number" },
   { label: "Quit Couch", page: "device", words: "close exit stop", has: () => !!couchApp?.quit },
@@ -108,7 +114,11 @@ export const settings: Setting[] = [
     words: "rename call",
     has: ({ administrator, host }) => administrator && !host,
   },
-  { label: "All devices", page: "devices", words: "admin remove forget role paired duplicates" },
+  {
+    label: "All devices",
+    page: "devices",
+    words: "make admin remove forget role paired duplicates",
+  },
   {
     label: "Admin code",
     page: "devices",
@@ -166,10 +176,10 @@ export const settings: Setting[] = [
     has: ({ couch }) => couch?.airplay === "available",
   },
   {
-    label: "Text size",
+    label: "Text size on TVs",
     page: "tv",
     words: "font bigger larger zoom letters read eyes",
-    has: ({ tv, couch }) => !tv && !!couch?.tvPresentation,
+    has: ({ hasTv }) => hasTv,
   },
   {
     label: "TV mode",
@@ -228,11 +238,31 @@ export const settings: Setting[] = [
   },
 ];
 
+/** Wi-Fi is one word. */
 const wordsIn = (text: string) =>
   text
     .toLowerCase()
+    .replaceAll("-", "")
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
+
+/** Whether each typed word begins one of `words`. Two may be one there, or the other way round: "full screen", "textsize". */
+function begin(typed: string[], words: string[]): boolean {
+  const known = [...words, ...words.slice(1).map((word, index) => `${words[index]}${word}`)];
+  const isKnown = (part: string) =>
+    [part, part.replace(/(?<=.{3})s$/u, "")].some((form) =>
+      known.some((word) => word.startsWith(form)),
+    );
+  return (
+    !typed.length ||
+    [1, 2].some(
+      (count) =>
+        count <= typed.length &&
+        isKnown(typed.slice(0, count).join("")) &&
+        begin(typed.slice(count), words),
+    )
+  );
+}
 
 /**
  * Those where each typed word begins a word of the name, of what else people call it or of its page. A name comes first
@@ -245,12 +275,10 @@ export function findSettings(
 ) {
   const typed = wordsIn(text);
   if (!typed.length) return [];
-  const begins = (within: string) => {
-    const words = wordsIn(within);
-    return typed.every((part) => words.some((word) => word.startsWith(part)));
-  };
   const place = ({ label, words, page }: Setting) =>
-    [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex(begins);
+    [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex((within) =>
+      begin(typed, wordsIn(within)),
+    );
   return all.filter((setting) => place(setting) >= 0).toSorted((a, b) => place(a) - place(b));
 }
 
@@ -259,12 +287,14 @@ export function useSettingsSearch(text: string) {
   const { details, tvPresentation, identity } = useSessionGate();
   const { administrator, host } = useSettingsScope();
   const canOpen = useCanOpen();
+  const hasTv = useHasTv();
   const viewer: Viewer = {
     administrator,
     host,
     tv: tvPresentation,
     canCapture: !!navigator.mediaDevices?.getUserMedia,
     canClaim: identity?.authority === "controller" && identity.claimAvailable,
+    hasTv,
     couch: details,
   };
   return findSettings(
