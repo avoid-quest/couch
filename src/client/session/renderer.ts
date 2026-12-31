@@ -44,7 +44,7 @@ let changedAt: number | undefined;
 /** Where the clock last led that item, and when. */
 let ledTo = 0;
 let ledAt = 0;
-/** The picture that was loaded ahead. It starts once its sound runs: one that waits for that to begin starts late. */
+/** What was loaded ahead. A picture starts once its sound runs: one that waits for that to begin starts late. */
 let ready: Load | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
@@ -165,12 +165,17 @@ const channel = (): Channel<Item> | undefined => {
   const playing = player.mix.channels[CHANNEL];
   return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
 };
-const now = () => player.state.channels[CHANNEL];
+/** What the player says of that, and nothing while the last item still plays there. */
+const now = () => {
+  const heard = player.state.channels[CHANNEL];
+  return heard?.next ? undefined : heard;
+};
 /**
  * Where it is. hls.js knows how long an item is before it goes to its place, and the player says 0 until then. A
  * picture of shared sound goes where that sound's clock is, and Core sends it no seek.
  */
-const position = () => player.time(CHANNEL) || (channel()?.source?.load.follow ? 0 : goesTo);
+const position = () =>
+  (now() && player.time(CHANNEL)) || (channel()?.source?.load.follow ? 0 : goesTo);
 const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
 /** The player has turned to what comes next: what Core has it play is over. */
 const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
@@ -178,12 +183,16 @@ const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
 let last: { state: PlayerState; at: number } | undefined;
 const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
 const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
+/** What lacked data 0.3 seconds after Next, as on a slow line. */
+let late: string | undefined;
 /** Pause means silence, but an echo would ring on. */
 const hush = (isPaused = !!now()?.paused) => {
   const { muted, source } = channel() ?? {};
   if (!source) return;
-  const isHushed = isSilent(source.load) || (isPaused && fxActive(source.load.fx));
-  if (muted !== isHushed) change({ muted: isHushed });
+  // The last item plays on unheard then, as a pause would ask for the next one again, and goes at once when that comes.
+  const isLate = !!late && player.state.channels[CHANNEL]?.next?.id === late;
+  const isHushed = isSilent(source.load) || isLate || (isPaused && fxActive(source.load.fx));
+  if (muted !== isHushed) change({ muted: isHushed, fade: isLate ? 0.01 : undefined });
 };
 const start = () => {
   hush(false);
@@ -251,12 +260,20 @@ const put = (next: Channel<Item> | null) => {
     if (isNext && !needsTimestamps(load)) changedAt = performance.now();
   }
   if (!load || waiting()?.id !== load.playbackId) change(null);
-  // It was loaded ahead. A picture stays to its end, and what else still plays stops at once all the same.
+  // It was loaded ahead, and a pause would have the player throw that away: what still plays goes on until this does.
   else if (load.follow) {
     ready = load;
     // The browser has stopped the last one, as in a page out of sight, and the next one would stand still with it.
     if (now()?.status === "paused") change(null);
-  } else if (!isOver()) player.pause(CHANNEL);
+    // Not in Safari: nobody could try whether an iPhone lets one song begin beside another.
+  } else if (!isOver() && "GestureEvent" in globalThis) player.pause(CHANNEL);
+  else if (!isOver()) {
+    ready = load;
+    setTimeout(() => {
+      late = load.playbackId;
+      hush();
+    }, 300);
+  }
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
   if (!load || load.follow) return;
@@ -358,6 +375,11 @@ const act = (command: PlaybackCommand) => {
       break;
     case "seek": {
       if (stream) break;
+      // The player would send the last item there while that still plays, so it ends first.
+      if (player.state.channels[CHANNEL]?.next) {
+        player.pause(CHANNEL);
+        start();
+      }
       const { duration = Infinity, status } = now() ?? {};
       const lastPlace = Math.max(0, duration - justBeforeEnd);
       // One more press on the way to the end, once it is over.
@@ -619,7 +641,7 @@ const describe = () => {
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
-  // The next picture can't play, and the player went back to the last one. By itself it tells Core why.
+  // The next one can't play, and the player went back to the last one. By itself it tells Core why.
   if (ready && waiting()?.id === playbackId) {
     const next = channelOf(ready);
     return atOnce(() => {
