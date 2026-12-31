@@ -444,11 +444,12 @@ export function playOnTargets(state: State, here: string) {
 
 /**
  * Whether the mixer chooses where Play goes: nothing plays, or what waits lost its last device, and Play goes on with it
- * there. A share asks where it plays instead, and on a TV what waits goes on on that TV.
+ * there. A share asks where it plays instead, and on a TV what waits goes on on that TV. What was stopped keeps its
+ * devices for its Undo, but plays no more.
  */
 export function choosesPlace(state: ClientSessionState, isTv: boolean) {
   const waiting = state.queue.find((entry) => entry.id === state.currentEntryId);
-  return !state.outputs?.length && !waiting?.liveSourceId && !(isTv && waiting);
+  return !waiting || (!state.outputs?.length && !waiting.liveSourceId && !isTv);
 }
 
 /**

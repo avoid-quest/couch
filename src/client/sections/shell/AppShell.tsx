@@ -36,7 +36,7 @@ import {
 } from "@/sections/shell/PlaybackDevice";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import { errorText, useSessionGate } from "@/session/session-context";
-import { NowPlayingBar, useBottomBar } from "./NowPlayingBar";
+import { NowPlayingBar, PlaceBar, useBottomBar } from "./NowPlayingBar";
 import { PlayingNowButtons } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
@@ -87,7 +87,7 @@ import { useMediaSession } from "@/session/media-session";
 import { whenIdle } from "@/session/parts";
 import { reloadAppShell } from "@/register-sw";
 import { hear, onBlocked } from "@/session/tap-to-hear";
-import { showsPicture } from "@/session/device-id";
+import { deviceId, showsPicture } from "@/session/device-id";
 
 // The sections in tab order, with their icons in the phone tab bar. Search is the header's field, not a tab.
 const sections: [string, LucideIcon][] = [
@@ -749,6 +749,11 @@ function ShellChrome({ children }: PropsWithChildren) {
     (active || player?.status === "error" || player?.status === "ended") &&
     !playerVisible &&
     !remoteVisible;
+  // While nothing plays, only what nobody would expect is said: Play goes to another device, or an item waits for one.
+  // Remote's own page is about one TV.
+  const playsElsewhere = !!state?.playsOn && state.playsOn.deviceId !== deviceId();
+  const showsPlace =
+    !nowPlaying && !playerVisible && !remoteVisible && (playsElsewhere || !!current);
   // The footer holds the now-playing bar and the phone tab bar; its height is --bottom-bar.
   const footer = useRef<HTMLDivElement>(null);
   useBottomBar(footer, paired && !setupPending && !onPlayer && !isWelcome, nowPlaying);
@@ -915,6 +920,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                   onOpen={shell.openPlayer}
                 />
               )}
+              {showsPlace && state && <PlaceBar state={state} connected={connected} run={run} />}
               <SectionTabs bar className="hidden bg-background touch:flex tv:hidden" />
             </div>
           )}

@@ -72,7 +72,11 @@ export function Mixer({
     );
   const props = { state, connected, run };
   const pages = usePages(view);
-  const { choose, inSync, rows } = picker(state, { here: deviceId() });
+  // Where Play goes is chosen for what comes, whatever was stopped there.
+  const { choose, inSync, rows } = picker(
+    choosesPlace ? { ...state, playback: null, outputs: [] } : state,
+    { here: deviceId() },
+  );
   if (choosesPlace) return <PlaceList {...props} rows={rows} onChosen={onClose} />;
   const row =
     typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;

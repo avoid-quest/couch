@@ -18,6 +18,7 @@ import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { stopsHere } from "@/session/where-it-plays";
+import { useWideDesktop } from "@/useDesktop";
 import { LiveClock } from "./LiveClock";
 import { StopButton } from "./StopButton";
 
@@ -587,13 +588,12 @@ export function toolPanel(trigger: HTMLElement | null): {
   };
 }
 
-/** The band's and now-playing bar's volume: a speaker that opens the slider and Mute in a Popover, so the dock stays icons. */
-export function VolumeButton({ state, connected, run, className }: Props & { className?: string }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  // Controlled, so it places itself as it opens (toolPanel).
-  const [open, setOpen] = useState(false);
-  const tv = isTvPresentation();
+/**
+ * The band's and the now-playing bar's volume, beside their other tools where a desktop has room. Elsewhere it stands in
+ * the mixer; who listens to a Live has none, so there a speaker opens it.
+ */
+export function ToolVolume({ state, connected, run }: Props) {
+  const isWide = useWideDesktop() && !isTvPresentation();
   const sourceId = state.playbacks?.find(
     (playback) => playback.id === state.playback,
   )?.liveSourceId;
@@ -604,11 +604,33 @@ export function VolumeButton({ state, connected, run, className }: Props & { cla
     )
   )
     return null;
+  if (isWide)
+    return (
+      <PlaybackVolume
+        state={state}
+        connected={connected}
+        run={run}
+        showValue={false}
+        className="w-44 flex-none pr-3"
+      />
+    );
+  return livePlayback(state) ? (
+    <VolumeButton state={state} connected={connected} run={run} />
+  ) : null;
+}
+
+/** A speaker that opens the slider and Mute in a Popover. */
+function VolumeButton({ state, connected, run }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Controlled, so it places itself as it opens (toolPanel).
+  const [open, setOpen] = useState(false);
+  const tv = isTvPresentation();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={trigger}
-        render={<Button variant="ghost" size="icon-lg" className={className} />}
+        render={<Button variant="ghost" size="icon-lg" />}
         aria-label="Volume"
         title="Volume"
       >

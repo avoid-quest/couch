@@ -110,12 +110,13 @@ In `src/client/components`:
 - `DevicesButton` (`src/client/sections/mixer`): where it plays, by name. Its press
   opens the mixer over the button, or from below on a phone: a switch for "plays
   here", then its picture, its sound and how loud. What is rare is a press further,
-  under Sound, and behind each device's name, whose page has a row for each setting. While
-  nothing plays it says and chooses where Play goes
+  under Sound, and behind each device's name, whose page has a row for each setting.
+  While nothing plays it stands alone, only if Play goes to another device or an item
+  waits for one, and says and chooses where Play goes
 - `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
   (`components/place.ts`) a group's name, so nothing is named twice
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),
-  `PlaybackThumbnail`, `VolumeButton`, `Level`
+  `PlaybackThumbnail`, `ToolVolume`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface
 
 Messages: **toasts** (`src/client/toasts.ts`, a fixed set of kinds, at most one

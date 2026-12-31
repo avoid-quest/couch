@@ -23,7 +23,7 @@ import { SessionGateContext } from "@/session/gate-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { chooserFor, chooserRequest, choosesPlace, reopens } from "@/session/where-it-plays";
-import { useDesktop } from "@/useDesktop";
+import { useDesktop, useWideDesktop } from "@/useDesktop";
 import type { Action } from "../../../shared/protocol";
 import { Mixer, parentOf, type View } from "./Mixer";
 
@@ -34,13 +34,13 @@ type Props = {
   className?: string;
   /** In place of where it plays. */
   label?: string;
-  /** In the player that a Remote opened: Stop there is the TV's. */
+  /** In the player that a Remote opened: Stop there is the TV's, and what else plays isn't its matter. */
   isRemote?: boolean;
-  /** Only its sign, where there is no room for a name. */
-  compact?: boolean;
+  /** What else plays stands under the devices too: the player has no header for it. */
+  elsewhere?: boolean;
 };
 
-/** Where it plays, by name. A press opens the mixer: over the button, or from below on a phone. */
+/** Where it plays, by name; on a phone only a sign of it. A press opens the mixer: over the button, or from below there. */
 export function DevicesButton(props: Props) {
   // Another playback starts closed, with its own order.
   return <Panel key={props.state.playback} {...props} />;
@@ -53,12 +53,13 @@ function Panel({
   className,
   label,
   isRemote = false,
-  compact = false,
+  elsewhere = false,
 }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const tv = isTvPresentation();
-  const isDesktop = useDesktop();
+  const isDesktop = useDesktop(),
+    isWide = useWideDesktop();
   // The session remembers the request that was closed, so the now-playing bar and the player each open for it at most
   // once. Core's request opens every window that looks at the playback; this window's own opens only here.
   const gate = useContext(SessionGateContext);
@@ -84,17 +85,24 @@ function Panel({
   };
   const { id, name: place } = shownPlace(state);
   const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
+  // A phone's bar and player say the place themselves.
+  const isSign = isPlaying && !label;
   const trigger = (
     <Button
       ref={button}
-      variant={label ? "secondary" : "ghost"}
-      size={compact ? "icon-lg" : "default"}
-      className={cn("min-w-0", className)}
+      variant="secondary"
+      className={cn(
+        "min-w-0",
+        !label && "max-w-52",
+        isSign &&
+          "max-sm:size-(--player-target) max-sm:bg-transparent max-sm:px-0 max-sm:[&_svg]:size-5",
+        className,
+      )}
       aria-label={`Devices: ${place}`}
       title={`Devices: ${place}`}
     >
       <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
-      {!compact && <span className="truncate">{label ?? place}</span>}
+      <span className={cn("truncate", isSign && "max-sm:hidden")}>{label ?? place}</span>
     </Button>
   );
   // Back leaves a page of the mixer first.
@@ -124,6 +132,11 @@ function Panel({
       onClose={() => change(false)}
     />
   );
+  const others = view === "devices" && !isRemote && (
+    <div className="mt-2 border-t pt-2 empty:hidden">
+      <PlayingNow titled={false} />
+    </div>
+  );
   if (tv || isDesktop)
     return (
       <Popover open={open} onOpenChange={onOpenChange}>
@@ -137,7 +150,8 @@ function Panel({
             // As high as the room over the bar, or it would open beside the button instead.
             className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
           >
-            {mixer(tv)}
+            {mixer(tv || !isWide)}
+            {elsewhere && others}
           </PopoverContent>
         )}
       </Popover>
@@ -174,11 +188,7 @@ function Panel({
             </p>
           )}
           {mixer(true)}
-          {view === "devices" && (
-            <div className="mt-2 border-t pt-2 empty:hidden">
-              <PlayingNow titled={false} />
-            </div>
-          )}
+          {others}
         </div>
       </SheetContent>
     </Sheet>
