@@ -56,9 +56,17 @@ export function CantPlay({
         )}
         {children}
         {next && (
-          <Button size="lg" variant="secondary" disabled={disabled} onClick={() => onNext(next)}>
+          <Button
+            size="lg"
+            variant="secondary"
+            className="max-w-full"
+            disabled={disabled}
+            onClick={() => onNext(next)}
+          >
             <SkipForwardIcon aria-hidden="true" className="fill-current" />
-            Play {next.title.length > longTitle ? "the next one" : next.title}
+            <span className="truncate">
+              Play {next.title.length > longTitle ? "the next one" : next.title}
+            </span>
           </Button>
         )}
       </div>

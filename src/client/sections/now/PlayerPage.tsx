@@ -14,6 +14,7 @@ import { useSessionGate } from "@/session/session-context";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { canIdentify } from "../../../shared/identified-song";
+import { AlbumSongs } from "./AlbumSongs";
 import { NextUp } from "./NextUp";
 import { PlayerBand } from "./PlayerBand";
 import { PlayerInfo } from "./PlayerInfo";
@@ -61,6 +62,7 @@ export function PlayerPage({
     artworkStage,
     osd,
     sharing,
+    album,
   } = usePlaying();
   const location = useLocation();
   const root = useRef<HTMLElement>(null);
@@ -232,6 +234,8 @@ export function PlayerPage({
     />
   );
 
+  // What belongs to it stands beside its artwork.
+  const beside = album && <AlbumSongs key={album.url} album={album} />;
   return (
     <section
       ref={root}
@@ -246,6 +250,7 @@ export function PlayerPage({
       data-info={info.info || undefined}
       data-queue-open={queueOpen || undefined}
       data-player-idle={!current || undefined}
+      data-beside={!!beside || undefined}
       aria-label="Player"
       onPointerMove={() => wake(true)}
       onFocus={(event) =>
@@ -301,6 +306,7 @@ export function PlayerPage({
           {current && artworkStage && (
             <PlayerSummary info={info.info} infoRegion={info.region} identifySong={identifySong} />
           )}
+          {beside && <div className="player-beside">{beside}</div>}
         </div>
         {/* Up next is summoned from its button: over a picture, and over the room beside artwork, a panel at the right above
           the band, as Netflix's episodes panel; on phones it takes the artwork's place. It closes from its heading row,

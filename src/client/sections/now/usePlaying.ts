@@ -1,3 +1,5 @@
+import { hasOnlySound } from "@/art-shape";
+import { sourceLabel } from "@/source-label";
 import { useShell } from "@/sections/shell/shell-context";
 import { showsPicture } from "@/session/device-id";
 import { livePlayback } from "@/session/playback-controls";
@@ -18,7 +20,13 @@ export function usePlaying() {
   // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
   const separate = !!playback?.hostOnly && showsPicture(state);
   const picture = showsPicture(state) && !separate;
-  const artworkStage = isAudioOnly(playback, current, player?.tracks) || !picture;
+  // A song's source has no picture, which its tracks say only once it has loaded.
+  const music =
+    !!current &&
+    !current.liveSourceId &&
+    hasOnlySound(sourceLabel(current.source)) &&
+    !isRadio(current);
+  const artworkStage = music || isAudioOnly(playback, current, player?.tracks) || !picture;
   return {
     credentials,
     available,
@@ -36,6 +44,8 @@ export function usePlaying() {
     station,
     radio: isRadio(current),
     live: livePlayback(state),
+    /** The album, set or show a song was played from, whose songs stand beside it. */
+    album: music ? current.collection : undefined,
     separate,
     picture,
     /** It stands beside its artwork: sound, or a picture that shows somewhere else. */

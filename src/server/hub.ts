@@ -3185,6 +3185,13 @@ export async function createHub(options: HubOptions) {
     }));
     return playback;
   };
+  // What is pressed in the player plays, or waits, in the Playback it shows, wherever that Device's own Play goes.
+  const shownPlayback = (id: string, actor: PlaybackActor | undefined, playNow: boolean) => {
+    const playback = playbacks.get(id);
+    if (!playback) throw new Error("This isn't playing anymore.");
+    requireProgramme(playback, actor?.deviceId ?? hostId());
+    return playNow ? present(playback, actor) : playback;
+  };
   // Solo (#644 Actions): the Device takes over the Playback's outputs, and the current item
   // continues there where it was.
   const sendTo = async (
@@ -4978,7 +4985,10 @@ export async function createHub(options: HubOptions) {
       }
       if (pending instanceof Promise) pending.catch(() => {}); // Awaited below, unless Play is refused first.
       // Play starts on the selected Device; Queue adds to the looked-at Playback (#644 ticket 9).
-      const playback = mediaPlayback(playedBy, !!action.playNow),
+      const shown = action.type === "enqueueProvider" ? action.playbackId : undefined,
+        playback = shown
+          ? shownPlayback(shown, playedBy, !!action.playNow)
+          : mediaPlayback(playedBy, !!action.playNow),
         { session } = playback;
       const bound = authorize;
       authorize = authorizePlayback(

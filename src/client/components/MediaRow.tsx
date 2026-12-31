@@ -135,8 +135,11 @@ export function MediaRow({
       ...options.target,
       "aria-label": label,
       title: label !== `${primary.label} ${title}` ? label : undefined,
-      className:
+      className: cn(
         "group/main h-auto w-full min-w-0 rounded-md text-foreground flex-col items-start justify-center gap-caption self-stretch px-2.5 py-1.5 text-left font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0",
+        // As tall as its "…" under a finger, and level with it.
+        number != null && "touch:min-h-11 touch:py-2.5",
+      ),
     } as const);
   // A pointer over the row lights its artwork, as a tile's (index.css); nothing tints the row.
   return (
@@ -176,7 +179,7 @@ export function MediaRow({
       {number != null && (
         <span
           aria-hidden="true"
-          className="flex justify-end self-start pt-1.5 text-right text-sm leading-6 text-muted-foreground tabular-nums"
+          className="flex justify-end self-start pt-1.5 text-right touch:pt-2.5 text-sm leading-6 text-muted-foreground tabular-nums"
         >
           {level ? (
             <Level moving={level === "moving"} className="mt-1.5 text-xs text-foreground" />
@@ -240,7 +243,12 @@ export function MediaRow({
             </div>
           )}
         </div>
-        <ItemMenu data-row-menu menu={options} title={title} className="mt-1.5" />
+        <ItemMenu
+          data-row-menu
+          menu={options}
+          title={title}
+          className={number == null ? "mt-1.5" : undefined}
+        />
       </div>
       {actions && (
         <ItemActions

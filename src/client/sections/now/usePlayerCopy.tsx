@@ -16,7 +16,8 @@ import { usePlaying } from "./usePlaying";
 
 /** What the player says of what plays: its linked title, its trail, its byline and where it comes from. */
 export function usePlayerCopy() {
-  const { credentials, connected, current, show, title, station, radio } = usePlaying();
+  const { credentials, connected, current, show, title, station, radio, artworkStage } =
+    usePlaying();
   const homeVerb = useHomeVerb();
   const radioGuides = useQuery({
     ...radioProgrammesQuery(credentials),
@@ -57,10 +58,15 @@ export function usePlayerCopy() {
     collectionLinks(current?.collection)[0] ??
     (linkTarget(current?.creator?.url ?? "") ? current?.creator : undefined);
   // A station's link names it under its show; without a show the title is the station, and already opens it. The
-  // collections holding what plays are its trail, above the title as on a Stage.
+  // collections holding what plays are its trail over a picture, above the title as on a Stage, and beside artwork part
+  // of this line.
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
-      <MediaContext creator={current.creator} radio={station} />
+      <MediaContext
+        creator={current.creator}
+        collection={artworkStage ? current.collection : undefined}
+        radio={station}
+      />
       {page && <RowOptions title={page.title} actions={homeVerb(page)} />}
     </span>
   );

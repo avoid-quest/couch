@@ -504,15 +504,16 @@ export function SessionGate({ children }: PropsWithChildren) {
               action.type === "enqueueWeb") &&
               action.playNow) ||
               (action.type === "playLive" && action.playNow !== false))
-          )
-            announcePlay(
-              readObservation(),
+          ) {
+            const named =
               "outputs" in action && action.outputs
                 ? action.outputs
                 : action.deviceId
                   ? [{ deviceId: action.deviceId }]
-                  : undefined,
-            );
+                  : undefined;
+            // On the player its devices button says where it plays.
+            if (named || location.pathname !== "/now") announcePlay(readObservation(), named);
+          }
           // A TV resumes on itself.
           if (current() && !tvPresentation && resumesSomewhere(action, before))
             announcePlay(readObservation());
