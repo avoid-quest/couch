@@ -20,6 +20,8 @@ declare module "@tanstack/react-router" {
     detailFocus?: FocusTarget;
     pageOpener?: PageOpener;
     playerInfo?: boolean;
+    // The row that Settings' search leads to.
+    setting?: { label: string; advanced?: true };
     // The entry's key before it kept its opener, which gives it another; the router knows its scroll by it.
     scrollKey?: string;
   }

@@ -25,6 +25,9 @@ type RowProps = Omit<ComponentProps<"div">, "children"> & {
   children?: ReactNode;
 };
 
+/** By its name a search finds a setting on its page (settings-list.ts). */
+const settingName = (label: ReactNode) => (typeof label === "string" ? label : undefined);
+
 /**
  * One setting: its name on the left and its answer on the right, divided from the next. A field takes a line of its own
  * where the two don't fit beside each other.
@@ -41,6 +44,7 @@ export function SettingsRow({
   const name = "min-w-0 text-(length:--text-body)/(--text-body--line-height) font-medium";
   return (
     <Field
+      data-setting={settingName(label)}
       className={cn(
         "relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/60 py-3 *:w-auto",
         className,
@@ -161,6 +165,7 @@ export function SettingsGroup({
       role="group"
       aria-labelledby={id}
       data-slot="settings-group"
+      data-setting={settingName(title)}
       className="border-b border-border/60 pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
       {...props}
     >
@@ -189,7 +194,11 @@ export function SettingsSection({
   children?: ReactNode;
 }) {
   return (
-    <FieldSet className={cn("min-w-0 gap-2 [overflow-wrap:anywhere]", className)} {...props}>
+    <FieldSet
+      data-setting={settingName(title)}
+      className={cn("min-w-0 gap-2 [overflow-wrap:anywhere]", className)}
+      {...props}
+    >
       {title && (
         <FieldLegend className="mb-0 font-heading leading-7 font-semibold tracking-[-0.015em] data-[variant=legend]:text-(length:--text-heading)">
           {title}

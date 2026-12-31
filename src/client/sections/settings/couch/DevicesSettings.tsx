@@ -157,7 +157,10 @@ export function DevicesSettings({
     <>
       <SettingsSection data-devices>
         {manager && (
-          <div className="mt-0! flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
+          <div
+            data-setting="Pair a device"
+            className="mt-0! flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3"
+          >
             <Button
               ref={pairingRef}
               data-page-first
