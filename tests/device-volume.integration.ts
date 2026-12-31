@@ -249,8 +249,12 @@ test(
       await a!.command({ type: "output", deviceId: c!.id, picture: true });
       const aLevels = await f.speaker(0),
         bLevels = await f.speaker(1);
+      // A speaker gets its level before the devices hear that it's there.
       await until(
-        () => aLevels.at(-1) === sendspinVolume(70) && bLevels.at(-1) === sendspinVolume(40),
+        () =>
+          aLevels.at(-1) === sendspinVolume(70) &&
+          bLevels.at(-1) === sendspinVolume(40) &&
+          a!.state.outputs?.filter((output) => output.delayActive).length === 2,
       );
       const outputs = a!.state.outputs,
         deviceLevels = a!.state.devices?.map((device) => [device.id, device.volume, device.muted]);
