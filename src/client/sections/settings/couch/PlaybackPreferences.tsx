@@ -77,7 +77,7 @@ export function PlaybackPreferences({
         </SelectTrigger>
         <SelectList>
           {playbackLanguages(value)
-            .filter((item) => item.code && !choices.some((choice) => choice.value === item.code))
+            .filter((item) => !choices.some((choice) => choice.value === item.code))
             .map((item) => (
               <SelectItem key={item.code} value={item.code}>
                 {item.name}
