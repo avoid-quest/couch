@@ -42,6 +42,8 @@ let changedAt: number | undefined;
 let dueAt: number | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
+/** Where Core last sent it. */
+let goesTo = 0;
 
 // From Core's load to the channel.
 
@@ -150,6 +152,8 @@ const channel = (): Channel<Item> | undefined => {
   return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
 };
 const now = () => player.state.channels[CHANNEL];
+/** Where it is. hls.js knows how long an item is before it goes to its place, and the player says 0 until then. */
+const position = () => player.time(CHANNEL) || goesTo;
 const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
 /** The player has turned to what comes next: what Core has it play is over. */
 const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
@@ -215,6 +219,7 @@ const put = (next: Channel<Item> | null) => {
   streamError = null;
   sharedSpeed = undefined;
   changedAt = undefined;
+  goesTo = next?.startAt ?? 0;
   if (load?.follow) {
     const isNext =
       followed?.follow?.group === load.follow.group && followed.playbackId !== load.playbackId;
@@ -318,7 +323,9 @@ const act = (command: PlaybackCommand) => {
       player.pause(CHANNEL);
       break;
     case "seek":
-      if (!stream) player.seek(CHANNEL, command.position);
+      if (stream) break;
+      goesTo = command.position;
+      player.seek(CHANNEL, command.position);
       break;
     case "speed":
       if (!stream) change({ speed: command.speed });
@@ -478,7 +485,7 @@ const state = (): PlayerState => {
     playbackId,
     status: statusOf(item),
     buffering,
-    position: player.time(CHANNEL),
+    position: position(),
     duration: radio ? null : (duration ?? null),
     volume: Math.round((player.mix.outputs?.main?.volume ?? 1) * 100),
     seekable: duration !== undefined,
@@ -513,7 +520,7 @@ const send = (hasMoved = false) => {
 /** The time of what plays here, for the controls. */
 const localTime = new (class extends EventTarget {
   get currentTime() {
-    return isOver() ? state().position : player.time(CHANNEL);
+    return isOver() ? state().position : position();
   }
 })();
 setLocalMedia(() => {

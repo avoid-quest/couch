@@ -54,7 +54,8 @@ export function connectPlayer(options: {
     play(command: PlaybackCommand) {
       if (command.type === "load") {
         ({ playbackId } = command);
-        if (!disconnect) report({ ...nothing, playbackId, status: "loading" });
+        const { startPosition: position = 0 } = command;
+        if (!disconnect) report({ ...nothing, playbackId, status: "loading", position });
       }
       // Nothing played here since it connected, so there is nothing to change or stop.
       if (!playbackId) return;
@@ -76,6 +77,7 @@ export function connectPlayer(options: {
             ...nothing,
             playbackId,
             status: "error",
+            position: command.startPosition ?? 0,
             error: `${localDeviceName() ?? "This device"} couldn't load the player. Check its connection and try again.`,
           });
         },

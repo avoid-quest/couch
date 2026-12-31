@@ -134,6 +134,16 @@ test("a player that can't load is an error of the item that wants it, and the ne
   expect(happened.slice(-2)).toEqual(["player load", "player reports"]);
 });
 
+test("an item keeps its place while the player loads, also when that can't", async () => {
+  const player = connect();
+  player.play(load("a", { startPosition: 183 }));
+  expect(reports.at(-1)).toMatchObject({ position: 183, status: "loading" });
+  await settle();
+  answers[0]!.reject(new Error("offline"));
+  await settle();
+  expect(reports.at(-1)).toMatchObject({ position: 183, status: "error" });
+});
+
 test("in Safari an error waits until a page that is being left is gone, but not on a hidden page", async () => {
   jest.useFakeTimers();
   try {
