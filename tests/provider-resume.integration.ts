@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createSession } from "../src/server/session";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
+import { createContinue } from "../src/server/continue";
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
 import { ControllerError } from "../src/server/devices";
@@ -61,7 +62,11 @@ for (const source of [
       );
       const catalog = createCatalog({
         radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-        viewing: { store, session: session as unknown as Viewing },
+        viewing: {
+          store,
+          session: session as unknown as Viewing,
+          continuing: createContinue({ store }),
+        },
       });
       try {
         const response = await catalog.handle(
@@ -206,7 +211,11 @@ test("history selection validates context and preserves profile, authorization a
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: { store, session: session as unknown as Viewing },
+    viewing: {
+      store,
+      session: session as unknown as Viewing,
+      continuing: createContinue({ store }),
+    },
   });
   const request = (changes: Record<string, unknown>, authorize?: () => void) =>
     catalog.handle(
@@ -399,7 +408,11 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: { store, session: session as unknown as Viewing },
+    viewing: {
+      store,
+      session: session as unknown as Viewing,
+      continuing: createContinue({ store }),
+    },
   });
   const ask = async (path: string) => {
     const response = await catalog.handle(
@@ -460,6 +473,27 @@ for (const [how, position, end] of [
       couch.close();
     }
   });
+
+test("an episode that never gets past its first moment leaves its series where it was", async () => {
+  const couch = seriesCouch(following);
+  try {
+    await couch.play(episode(4), 700, "stop");
+    couch.session.command({ type: "enqueue", entry: episode(5), playNow: true });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const report = { ...couch.session.state.player, duration: 1500, seekable: true, position: 0 };
+    couch.session.observe({ ...report, status: "playing" });
+    // As it starts, and once it was stopped there.
+    assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    couch.session.command({ type: "stop" });
+    assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    assert.deepEqual(
+      (await couch.ask("history")).items.map(({ title }: { title: string }) => title),
+      ["Episode 4"],
+    );
+  } finally {
+    couch.close();
+  }
+});
 
 test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
   const couch = seriesCouch(following);

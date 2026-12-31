@@ -160,6 +160,14 @@ each keep theirs, and Undo is a change like any other. A browser that kept a Hom
 of its own before that brings it once (`bringHome`): its shows join, and a row
 stays hidden only if no device that came showed it.
 
+**Continue** (`src/server/continue.ts`) holds what somebody left after its first minute, and
+the episode after one that was finished. A series has one place there: its latest play says
+where it was left, so older leftovers of it don't show, and one without a next episode
+goes. An item counts as played once it gets past 0:00. What was finished before Couch
+kept the next episode gets it once, when a Home first asks: at most as many series as
+Continue shows, one after the other. If a site doesn't answer, Core tries once more
+after its next start.
+
 **Saved** is four tables in one order (`src/server/saved-order.ts`): the lowest
 `position` first, whichever table holds it. The lists' stand in a table of their own,
 so that an older Couch can still write its lists. What is saved goes on top. A move says

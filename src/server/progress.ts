@@ -142,6 +142,9 @@ export function createProgress(
       )
         return;
       if (!Number.isFinite(player.position) || player.position < 0) return;
+      // Its player is there but nothing played yet, and may never: what it had is still so.
+      if (!active.observed && player.seekable && player.position === 0 && player.status !== "ended")
+        return;
       const duration =
         player.duration !== null && Number.isFinite(player.duration) && player.duration > 0
           ? player.duration
