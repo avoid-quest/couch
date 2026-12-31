@@ -275,7 +275,7 @@ export function NowPlayingBar({
                 run={run}
                 open={menu}
                 onOpenChange={setMenu}
-                detailsFocus={() => '[data-now-playing] button[aria-label="Playback"]'}
+                detailsFocus={() => '[data-now-playing] button[aria-label="Options"]'}
                 className={desktop}
               />
               {/* A mini-player's expand arrow, as YouTube Music's: up, into the player, unlike fullscreen's corners. */}

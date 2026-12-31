@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Settings } from "lucide-react";
-import { useRef, type MouseEvent } from "react";
-import { Button, Popover, PopoverTrigger } from "@avoid.quest/ui";
+import { useRef, useState, type MouseEvent } from "react";
+import { Button } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
-import { PlaybackMenu, playbackMenuRow } from "@/components/PlaybackSettings";
+import { PlaybackMenu, playbackMenuRow, type PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
+import { ToolPanel } from "@/components/ToolPanel";
 import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
 import { isAudioOnly } from "@/sections/now/player-presentation";
 import { useShell } from "@/sections/shell/shell-context";
@@ -13,8 +14,8 @@ import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../shared/protocol";
 
 /**
- * The gear and its menu, for whatever plays, here or on another device. A capture has nothing in it. `detailsFocus` is
- * the control that Back from Details returns to; without one the page chooses.
+ * Options, for whatever plays, here or on another device. A capture has nothing in it. Where what plays has no menu of its
+ * own (the bar), Details ends the rows, and `detailsFocus` is the control that Back from there returns to.
  */
 export function PlaybackGear({
   state,
@@ -30,12 +31,13 @@ export function PlaybackGear({
   run: (action: Action) => Promise<boolean>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  detailsFocus: (event: MouseEvent) => string | undefined;
+  detailsFocus?: (event: MouseEvent) => string | undefined;
   className?: string;
 }) {
   const { credentials, current } = useShell();
   const detailNavigation = useDetailNavigation();
   const gear = useRef<HTMLButtonElement>(null);
+  const [view, setView] = useState<PlaybackView | null>(null);
   if (!current || current.liveSourceId || livePlayback(state)) return null;
   const { player, preferences } = state;
   const permitted = !!preferences && playbackControls(state).programme;
@@ -45,25 +47,49 @@ export function PlaybackGear({
     onOpenChange(false);
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    detailNavigation.open(details, detailsFocus(event));
+    detailNavigation.open(details, detailsFocus?.(event));
   };
+  const { transportReady, seekable } = playbackCapabilities(state, connected);
+  const tracks = !isAudioOnly(playback, current, player.tracks);
+  // A station has nothing to choose: no button for it.
+  if (!tracks && !seekable && !detailsFocus) return null;
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger
-        ref={gear}
-        render={<Button variant="ghost" size="icon-lg" className={className} />}
-        data-panel="settings"
-        aria-label="Playback"
-        title="Playback"
-        disabled={!permitted}
-      >
-        <Settings aria-hidden="true" />
-      </PopoverTrigger>
-      {open && permitted && (
+    <ToolPanel
+      anchor={gear}
+      title="Options"
+      open={open}
+      onOpenChange={(next, { reason, cancel }) => {
+        // Back in a setting returns to the rows, as on a TV's own menus: a phone's own Back closes a sheet by its actions.
+        if (!next && view && (reason === "escape-key" || reason === "imperative-action")) {
+          cancel();
+          setView(null);
+          return;
+        }
+        setView(null);
+        onOpenChange(next);
+      }}
+      trigger={
+        <Button
+          ref={gear}
+          variant="ghost"
+          size="icon-lg"
+          className={className}
+          data-panel="settings"
+          aria-label="Options"
+          title="Options"
+          disabled={!permitted}
+        >
+          <Settings aria-hidden="true" />
+        </Button>
+      }
+    >
+      {permitted && (
         <PlaybackMenu
+          view={view}
+          setView={setView}
           entry={current}
           player={player}
-          ready={playbackCapabilities(state, connected).transportReady}
+          ready={transportReady}
           connected={connected}
           credentials={credentials}
           preferences={preferences}
@@ -71,22 +97,23 @@ export function PlaybackGear({
           videoQualities={state.videoQualities}
           onCommand={run}
           controls={state.controls}
-          tracks={!isAudioOnly(playback, current, player.tracks)}
-          trigger={gear.current}
+          tracks={tracks}
           details={
-            <ButtonLink
-              variant="ghost"
-              className={playbackMenuRow}
-              render={<Link to={detailHref(details)} />}
-              aria-label="Details"
-              onClick={openDetails}
-            >
-              Details
-              <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-            </ButtonLink>
+            detailsFocus && (
+              <ButtonLink
+                variant="ghost"
+                className={playbackMenuRow}
+                render={<Link to={detailHref(details)} />}
+                aria-label="Details"
+                onClick={openDetails}
+              >
+                Details
+                <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
+              </ButtonLink>
+            )
           }
         />
       )}
-    </Popover>
+    </ToolPanel>
   );
 }

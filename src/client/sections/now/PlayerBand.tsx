@@ -1,8 +1,21 @@
-import { useRef, type MouseEvent, type RefObject } from "react";
-import { ChevronDownIcon, ChevronUpIcon, Maximize, Minimize } from "lucide-react";
+import { useRef, type RefObject } from "react";
+import { CaptionsButton } from "@videojs/react";
+import {
+  CaptionsIcon,
+  CaptionsOffIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  Maximize,
+  Minimize,
+} from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { PlaybackGear } from "@/components/PlaybackGear";
-import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
+import {
+  PlaybackTimeline,
+  PlaybackTransport,
+  playbackCapabilities,
+  ToolVolume,
+} from "@/components/PlaybackTransport";
 import { RadioProgress } from "@/components/RadioSchedule";
 import { cn } from "@/lib/utils";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
@@ -13,8 +26,8 @@ import { hasUpNext, UpNextButton } from "./UpNextButton";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
-// The band's controls that open something to take focus (Popovers, Up next); Info shows its part in place.
-const opened = '[aria-expanded="true"]:not([data-info-toggle])';
+// The band's controls that open something to take focus (Popovers, Up next).
+const opened = '[aria-expanded="true"]';
 
 /**
  * A pointer leaves the keys to the shortcuts: once a click in the band has done its job, focus returns to the
@@ -58,11 +71,9 @@ export function PlayerBand({
     show,
     player,
   } = usePlaying();
+  const { transportReady } = playbackCapabilities(state, connected);
   const band = useRef<HTMLDivElement>(null);
   useBottomBar(band, shown);
-  // Back returns the TV and a keyboard to the gear they opened Details from; a pointer's Back returns to the picture.
-  const gearFocus = (event: MouseEvent) =>
-    tvPresentation || !event.detail ? '.player-page button[aria-label="Playback"]' : undefined;
   return (
     <div
       ref={band}
@@ -143,8 +154,28 @@ export function PlayerBand({
                 aria-expanded={queueOpen}
                 onClick={() => setQueueOpen(!queueOpen)}
               />
-              {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
-                turns subtitles on and off. It opens over the picture above the gear. A capture has none of these. */}
+              {/* One press for subtitles, where there are any; which ones is in Options. */}
+              <CaptionsButton
+                disabled={!transportReady}
+                label={({ subtitlesShowing }) =>
+                  subtitlesShowing ? "Turn subtitles off" : "Turn subtitles on"
+                }
+                render={(props, { subtitlesShowing }) => (
+                  <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon-lg"
+                    title="Subtitles"
+                    disabled={!transportReady}
+                  >
+                    {subtitlesShowing ? (
+                      <CaptionsIcon aria-hidden="true" />
+                    ) : (
+                      <CaptionsOffIcon aria-hidden="true" />
+                    )}
+                  </Button>
+                )}
+              />
               {state && (
                 <PlaybackGear
                   state={state}
@@ -152,7 +183,6 @@ export function PlayerBand({
                   run={run}
                   open={panel}
                   onOpenChange={setPanel}
-                  detailsFocus={gearFocus}
                 />
               )}
               {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork; an iPhone's

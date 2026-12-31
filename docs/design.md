@@ -128,6 +128,7 @@ In `src/client/components`:
   follows the playback clock
 - `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
   (`components/place.ts`) a group's name, so nothing is named twice
+- `ToolPanel`: what a tool of the bar or the player opens (Options, Up next), over its button, or from below on a phone
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),
   `PlaybackThumbnail`, `ToolVolume`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface

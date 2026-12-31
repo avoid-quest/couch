@@ -13,6 +13,8 @@ function useMedia(query: string) {
 }
 // A desktop's pointer and width: there a panel hangs from its button, so the bar and the transport stay usable.
 export const useDesktop = () => useMedia("(min-width: 960px) and (pointer: fine)");
+/** Wider than a phone held upright. */
+export const useRoomForText = () => useMedia("(min-width: 40rem)");
 /** A desktop wide enough for a volume beside the bar's other tools. */
 export const useWideDesktop = () => useMedia("(min-width: 1280px) and (pointer: fine)");
 /** Room for two columns, whatever points at them. */
