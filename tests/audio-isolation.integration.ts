@@ -1,7 +1,7 @@
 import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -12,11 +12,13 @@ import {
   Identity,
   Roles,
   SendspinClient,
+  SendspinSession,
   serverNowUs,
 } from "@sonn-audio/node-sendspin";
 import { createScheduledAudio, type Member } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
-import type { Socket } from "node:net";
+import { connect, type Socket } from "node:net";
+import { syncBuiltinESMExports } from "node:module";
 import type { LiveSource } from "../src/shared/live-input";
 import { AudioScheduler } from "@sendspin/sendspin-js";
 
@@ -865,6 +867,7 @@ async function concert(t: TestContext) {
   const player = async (codecs = ["pcm", "opus"], identity = Identity.generate()) => {
     let chunks = new Set<string>(),
       count = 0;
+    const stamps: number[] = [];
     const client = new SendspinClient(identity.peerId, "Listener", [Roles.PLAYER], {
       encryption: { identity, suite: "25519_AESGCM_SHA256" },
       playerSupport: {
@@ -880,7 +883,8 @@ async function concert(t: TestContext) {
     });
     clients.push(client);
     // Couch's Opus frames are 200 bytes Live and 1200 relaxed, whatever the stream says it carries.
-    client.addAudioChunkListener((_at, data, { codec }) => {
+    client.addAudioChunkListener((at, data, { codec }) => {
+      stamps.push(at);
       const wire = [200, 1200].includes(data.length) ? "opus" : "pcm";
       chunks.add(codec === wire ? wire : `${wire} labelled ${codec}`);
       count++;
@@ -900,6 +904,7 @@ async function concert(t: TestContext) {
         return [...chunks].join();
       },
       heard: () => count,
+      stamps,
       // While it can't play, or while it does.
       async asksFor(codec: string, { away = false, rate = 48_000 } = {}) {
         if (away) {
@@ -915,17 +920,22 @@ async function concert(t: TestContext) {
   };
   type Player = Awaited<ReturnType<typeof player>>;
   const room = (id: string, captureIntent: "live" | "relaxed" = "live") => {
-    const group = audio.group(id, () => {});
+    const states: string[] = [],
+      group = audio.group(id, ({ status }) => void states.push(status));
     let members: Member[] = [];
-    group.send({
-      type: "load",
-      playbackId: id,
-      source: "",
-      liveSourceId: captureIntent,
-      live: true,
-      captureIntent,
-    });
+    const play = () =>
+      group.send({
+        type: "load",
+        playbackId: id,
+        source: "",
+        liveSourceId: captureIntent,
+        live: true,
+        captureIntent,
+      });
+    play();
     return {
+      states,
+      play,
       join(...players: Player[]) {
         members = [...members, ...players.map(({ id }) => ({ deviceId: id, level: 100 }))];
         group.members(members);
@@ -1083,6 +1093,158 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     assert.equal(await late.hears(), "pcm", "relaxed starts from what the player offers");
   });
 });
+
+for (const errors of [1, Infinity])
+  test(
+    `an error in sending to a Live listener ${errors === 1 ? "ends only that connection" : "that comes back each time costs nobody else a sample"}`,
+    { timeout: 30_000 },
+    async (t) => {
+      let left = 0;
+      // Before the concert closes, or errors that nothing catches would keep the run from ending.
+      t.after(() => void (left = 0));
+      const { player, room } = await concert(t),
+        other = await player(["pcm"]),
+        broken = await player(["pcm"]);
+      room("hall").join(other, broken);
+      await hear([other, broken]);
+      const { sendPcmAudioFrame } = SendspinSession.prototype;
+      t.mock.method(
+        SendspinSession.prototype,
+        "sendPcmAudioFrame",
+        function (this: SendspinSession, frame: Parameters<typeof sendPcmAudioFrame>[0]) {
+          if (this.getClientId() === broken.id && left-- > 0) throw new Error("It can't be sent.");
+          sendPcmAudioFrame.call(this, frame);
+        },
+      );
+      left = errors;
+      await until(() => !broken.client.isConnected);
+      // Its page connects again.
+      const again = await player(["pcm"], broken.identity);
+      if (errors === 1) assert.equal(await again.hears(), "pcm");
+      else await until(() => !again.client.isConnected);
+      await other.hears();
+      // Each block of the input is 10 ms.
+      const { stamps } = other;
+      assert.deepEqual(
+        stamps.slice(1).filter((at, i) => at - stamps[i]! !== 10_000),
+        [],
+      );
+    },
+  );
+
+test(
+  "an error of a group's own ends only that group, until it's played again",
+  { timeout: 30_000 },
+  async (t) => {
+    const { player, room } = await concert(t),
+      hall = room("hall"),
+      one = await player(["pcm"]),
+      other = await player(["pcm"]);
+    hall.join(one);
+    room("kitchen").join(other);
+    await hear([one, other]);
+    const { isAvailable } = SendspinSession.prototype;
+    let left = 1;
+    t.mock.method(SendspinSession.prototype, "isAvailable", function (this: SendspinSession) {
+      if (this.getClientId() === one.id && left-- > 0) throw new Error("Its group can't go on.");
+      return isAvailable.call(this);
+    });
+    await until(() => hall.states.at(-1) === "error");
+    hall.play();
+    assert.equal(await one.hears(), "pcm");
+    assert.deepEqual(
+      other.stamps.slice(1).filter((at, i) => at - other.stamps[i]! !== 10_000),
+      [],
+    );
+  },
+);
+
+test(
+  "an order or a request the audio worker can't read leaves it alone",
+  { timeout: 15_000 },
+  async (t) => {
+    const audio = createSendspin({
+      name: "Unreadable",
+      admit: () => true,
+      changed() {},
+      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    });
+    t.after(() => audio.close());
+    const states: string[] = [],
+      group = audio.group("programme", ({ status }) => void states.push(status));
+    audio.registerSource("capture", liveCapture);
+    group.screens(null as never);
+    await until(() => states.at(-1) === "error");
+    const { port } = new URL((await audio.directUpload("capture"))!),
+      socket = connect(Number(port), "127.0.0.1");
+    socket.on("error", () => {});
+    socket.write("GET // HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n");
+    await once(socket, "close");
+    // Another order, which only a worker that goes on answers.
+    group.screens(null as never);
+    await until(() => states.length === 2);
+  },
+);
+
+test(
+  "FFmpeg without a free file handle fails only what it was for",
+  { timeout: 15_000 },
+  async (t) => {
+    // Node gives it no pipes then, and tells the error once they've been asked for.
+    const processes = process.getBuiltinModule("node:child_process");
+    const spawn = t.mock.method(processes, "spawn", () => {
+      const child = Object.assign(new EventEmitter(), { kill: () => false });
+      setImmediate(() => child.emit("error", new Error("spawn ffmpeg EMFILE")));
+      setImmediate(() => child.emit("close", -24, null));
+      return child as ChildProcess;
+    });
+    syncBuiltinESMExports();
+    const failed: string[] = [];
+    const audio = createScheduledAudio({
+      name: "No handles",
+      admit: () => true,
+      changed() {},
+      ffmpeg: async () => "ffmpeg",
+      sourceFailed: (_id, error) => failed.push(error),
+    });
+    const web = createServer((_request, response) =>
+      response.writeHead(200, { "Content-Type": "audio/wav" }).end(),
+    );
+    await new Promise<void>((resolve) => web.listen(0, "127.0.0.1", resolve));
+    t.after(async () => {
+      spawn.mock.restore();
+      syncBuiltinESMExports();
+      await audio.close();
+      web.closeAllConnections();
+      await new Promise<void>((resolve) => web.close(() => resolve()));
+    });
+    audio.registerSource("capture", liveCapture);
+    audio.writeSource("capture", {
+      generation: "capture",
+      sequence: 0,
+      samplePosition: 0,
+      capturedAtUs: serverNowUs(),
+      sampleRate: 48_000,
+      channels: 2,
+      pcm: new Float32Array(960),
+    });
+    const group = audio.group("programme", ({ error }) => {
+      if (error) failed.push(error);
+    });
+    group.members([{ deviceId: "speaker", level: 100 }]);
+    group.send({
+      type: "load",
+      playbackId: "programme",
+      source: `http://127.0.0.1:${(web.address() as { port: number }).port}/tone.wav`,
+    });
+    await until(() => failed.length === 2);
+    await sleep(50);
+    assert.deepEqual(failed.sort(), [
+      "Couch could not start the capture encoder.",
+      "Couch couldn't start FFmpeg.",
+    ]);
+  },
+);
 
 test(
   "a speaker Core holds back or doesn't hear from for most of 5 s reports stalled",

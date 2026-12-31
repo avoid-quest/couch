@@ -987,11 +987,12 @@ test(
 for (const [behind, from, to] of [
   [undefined, 0, 0],
   [0, 900, 1500],
-  [900, 0, 1500],
+  // A browser tells its place, and so this, with a fraction.
+  [900.4, 0, 1500],
   [5000, 0, 0],
 ] as const)
   test(
-    `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${1000 - behind!} ms` : "nothing"}`,
+    `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${Math.round(1000 - behind!)} ms` : "nothing"}`,
     { timeout: 20_000, skip },
     async (t) => {
       const { group, station, receiver } = await fixture(t);
@@ -1013,7 +1014,7 @@ for (const [behind, from, to] of [
       assert.ok(ms >= from && ms <= to, `it began at ${ms}`);
       // The station's first sound was due when that Device heard it, or later, if Core got it later.
       const due = Date.now() + lead - ms - sentAt;
-      if (behind === 900) assert.ok(due > behind - 60, `its first sound was due after ${due} ms`);
+      if (behind === 900.4) assert.ok(due > behind - 60, `its first sound was due after ${due} ms`);
       // Nobody waits longer for it.
       assert.ok(lead > 700 && lead < 1200, `its first sound came ${lead} ms ahead`);
     },

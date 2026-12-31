@@ -1,3 +1,4 @@
+import { redact } from "../../packaging/tv/redact.js";
 import { mediaAddress } from "./media-diagnostics";
 import { reportPlaybackFailure } from "./sentry";
 
@@ -77,5 +78,18 @@ export function logPlaybackError(
       /[\p{Cc}\u2028\u2029]/gu,
       " ",
     ),
+  );
+}
+
+/** An error nobody expected and where it arose, by file and line. The folders go: they can carry somebody's name. */
+export function logCrash(where: string, error: unknown) {
+  const stack = String((error instanceof Error && error.stack) || error);
+  const lines = stack.replace(/\S*[\\/](?=[^\\/\s]+:\d+:\d+)/g, "").split("\n");
+  console.warn(
+    `Couch: ${where} failed:`,
+    lines
+      .map((line) => redact(line))
+      .join(" ")
+      .slice(0, 1000),
   );
 }

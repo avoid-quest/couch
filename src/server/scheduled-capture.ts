@@ -252,9 +252,14 @@ export function createScheduledCapture(
         ],
         { stdio: ["pipe", "pipe", "pipe", "pipe"] },
       ));
+      // Before its pipes are used: without a free file handle it has none, and the error comes later.
+      process.on("error", () => {
+        if (child === process) fail("Couch could not start the capture encoder.");
+      });
       childStarted?.(process);
       process.once("close", lease.release);
       lease = undefined;
+      if (!process.stdout) return; // Without pipes it didn't start: the error says so.
       let opusOffset = 0,
         pcmOffset = 0,
         diagnostic = "",
@@ -307,9 +312,6 @@ export function createScheduledCapture(
       });
       (process.stdin as Writable).on("error", () => {
         if (child === process) fail("The capture encoder stopped accepting audio.");
-      });
-      process.on("error", () => {
-        if (child === process) fail("Couch could not start the capture encoder.");
       });
       process.on("close", () => {
         if (child === process) fail(`The capture encoder stopped. ${diagnostic.trim()}`);
