@@ -155,6 +155,16 @@ function validAction(value: unknown): value is Action {
         (value.picture === undefined || typeof value.picture === "boolean") &&
         (value.sound === undefined || typeof value.sound === "boolean")
       );
+    case "saveGroup":
+      return (
+        Predicate.isObject(value.group) &&
+        id(value.group.id) &&
+        (value.group.name === undefined || typeof value.group.name === "string") &&
+        (value.group.outputs === undefined ||
+          (playOutputs(value.group.outputs) && value.group.outputs.length > 1))
+      );
+    case "removeGroup":
+      return id(value.id);
     case "askEveryDevice":
       return typeof value.enabled === "boolean";
     case "inSync":
@@ -603,6 +613,23 @@ export function parseCommand(message: string): ClientMessage {
         ...guard,
         action: { type: "fx", playbackId: value.action.playbackId, settings },
       };
+  }
+  if (value.action.type === "saveGroup") {
+    // A group is kept too, so it is rebuilt from its checked fields as well.
+    const { id, name, outputs } = value.action.group;
+    return {
+      type: "command",
+      requestId: value.requestId,
+      ...guard,
+      action: {
+        type: "saveGroup",
+        group: {
+          id,
+          name,
+          outputs: outputs?.map(({ deviceId, picture, sound }) => ({ deviceId, picture, sound })),
+        },
+      },
+    };
   }
   if (value.action.type === "navigate")
     return {

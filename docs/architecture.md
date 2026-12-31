@@ -113,6 +113,12 @@ Playback at a time.
 - `arrange` sets what a Playback plays on as a whole, as Sound here does: each
   Device named plays the picture, the sound or both, and the others leave. Core
   checks the rights to all that changes first, and refuses it whole.
+- A **group** (`device_groups` table, `SessionState.groups`) is a list of outputs saved under
+  a name, for everybody who uses this Couch. Any paired Device saves, changes and removes
+  one, as it gives nobody a right on its Devices: Play on and `arrange` play on it, and
+  check those. Who joins or leaves what plays there doesn't change it. A change names only
+  what changes, so two people who change one at once each keep theirs. A Device that is
+  forgotten leaves its groups, and one left with a single Device goes.
 - Commands for outputs and transport can name a Playback by its id, whatever the
   controller looks at. Core checks the actor's rights on that Playback and
   refuses a private one; without an id they act on the one in view.

@@ -4089,6 +4089,7 @@ export async function createHub(options: HubOptions) {
         quality: newest(device.id)?.data.quality,
         ...soundOf(device.id),
       })),
+      groups: store.groups(),
       liveSources: live.sources(),
     };
     const views = new Map<string, string>();
@@ -6430,6 +6431,12 @@ export async function createHub(options: HubOptions) {
             await enqueued;
             if (closed) return;
             playback = lookedAt(deviceId);
+          } else if (action.type === "saveGroup" || action.type === "removeGroup") {
+            // Anybody may, as with Home and Saved: a group gives nobody a right on its devices.
+            authorize();
+            if (action.type === "saveGroup") store.saveGroup(action.group);
+            else store.removeGroup(action.id);
+            broadcast();
           } else if (action.type === "askEveryDevice") {
             authorize();
             if (
