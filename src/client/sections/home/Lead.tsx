@@ -10,6 +10,7 @@ import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
 import { SaveToggle } from "@/components/SaveToggle";
 import { ShelfHeading } from "@/components/Shelf";
 import { isTvPresentation } from "@/session/presentation";
+import { isMoved } from "@/light";
 import type { CoverSizes } from "../../../shared/media";
 
 /** An item that can stand large at the top of Home, and its tile in the row under it. */
@@ -51,12 +52,14 @@ export function Lead({
 }) {
   const [pointed, setPointed] = useState<string>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const asked = useRef<string>(undefined);
   const list = useRef<HTMLOListElement>(null);
   const shown = items.find((item) => item.id === pointed) ?? items[0];
   const point = (target: EventTarget) => {
     const tile = target instanceof Element && target.closest("[data-tile]");
     const item = tile && items[[...(list.current?.children ?? [])].indexOf(tile)];
-    if (!item) return;
+    if (!item || item.id === asked.current) return;
+    asked.current = item.id;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setPointed(item.id), restsMs);
   };
@@ -89,8 +92,14 @@ export function Lead({
             aria-label={label}
             data-nav-row
             className="shelf"
-            onPointerOver={(event) => event.pointerType === "mouse" && point(event.target)}
-            onPointerLeave={() => clearTimeout(timer.current)}
+            // Only a hand that moves chooses: scrolled under a still pointer, the large picture stays.
+            onPointerMove={(event) =>
+              event.pointerType === "mouse" && isMoved(event) && point(event.target)
+            }
+            onPointerLeave={() => {
+              clearTimeout(timer.current);
+              asked.current = shown.id;
+            }}
             onFocus={(event) => point(event.target)}
           >
             {items.map((item) => item.tile)}
