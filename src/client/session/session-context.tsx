@@ -48,6 +48,16 @@ const installationKey = "couch.remote-installation-id";
 const nativeHost = isNativeHost();
 const tvPresentation = isTvPresentation();
 let cacheSequence = 0;
+// These change how the current item plays, never what an Undo brings back, so an offered or coming Undo stays.
+const keepsUndo = new Set<Action["type"]>([
+  "volume",
+  "mute",
+  "seek",
+  "pause",
+  "speed",
+  "holdSpeed",
+  "track",
+]);
 
 function storedCredentials(): Credentials | null {
   try {
@@ -378,8 +388,9 @@ export function SessionGate({
       const current = () => owner === currentCredentials.current;
       const started = performance.now();
       const before = readObservation();
-      dismissUndo();
-      const attempt = ++commandAttempt.current;
+      const keeps = keepsUndo.has(action.type);
+      if (!keeps) dismissUndo();
+      const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
       setError(null);
       try {
         if (
