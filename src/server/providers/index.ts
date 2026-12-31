@@ -2,6 +2,7 @@ import { Predicate } from "effect";
 import { takeRows, type Take } from "../saved";
 import { openSaved, placesIn, topPlace } from "../saved-order";
 import {
+  mediaIdentity,
   publishes,
   providerForUrl,
   type BrowseRequest,
@@ -398,7 +399,9 @@ export function createProviders({
     /** What a saved page published last. */
     async latest({ provider, url }: ProviderItem, signal: AbortSignal): Promise<Latest> {
       const page = (url: string) => browse[provider]({ url }, withDeadline(signal, newestTime));
-      const media = (items: ProviderItem[]) => items.filter((item) => item.kind === "media");
+      // What is live now is over by the time somebody looks; its recording comes with a day of its own.
+      const media = (items: ProviderItem[]) =>
+        items.filter((item) => item.kind === "media" && !item.live);
       if (provider === "youtube") {
         const dated = feedsRestUntil > Date.now() ? [] : await feed(url, signal);
         // A feed is shorter than the list, so neither says that the other's are all there is.
@@ -406,16 +409,25 @@ export function createProviders({
         return { items, isWhole: false };
       }
       const all = await page(url);
-      // A programme's episodes are in its latest season.
-      const part = provider === "raiplay" ? newestPart(all) : undefined;
+      // A programme's episodes, and a series', are in its latest season.
+      const isSeries = provider === "raiplay" || provider === "streamingcommunity";
+      const part = isSeries ? newestPart(all) : undefined;
       const list = part ? await page(part.url) : all;
       // A longer season can have its newest at its end, and RaiPlay gives it whole.
       const { items, nextCursor } =
-        part && list.nextCursor
+        provider === "raiplay" && part && list.nextCursor
           ? await loadRaiPlayProgramme(part.url, withDeadline(signal, newestTime)).catch(() => list)
           : list;
       // An artist on Bandcamp publishes albums.
-      return { items: provider === "bandcamp" ? items : media(items), isWhole: !nextCursor };
+      const latest = provider === "bandcamp" ? items : media(items);
+      return {
+        // When StreamingCommunity moves every episode has another address, and none of them is new.
+        items:
+          provider === "streamingcommunity"
+            ? latest.map((item) => ({ ...item, id: mediaIdentity(item.url) ?? item.id }))
+            : latest,
+        isWhole: !nextCursor,
+      };
     },
     async handle(request: Request, authorize = () => {}): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);

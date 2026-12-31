@@ -102,6 +102,7 @@ import { createSaved, type Take } from "./saved";
 import { savedDomains } from "../shared/saved";
 import { createHome } from "./home";
 import { createNewest } from "./newest";
+import { createOftenPlayed } from "./often-played";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
 import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
@@ -4754,9 +4755,13 @@ export async function createHub(options: HubOptions) {
     onChange: () => invalidate("providers"),
     streamingCommunityOrigin: healStreamingCommunity,
   });
+  const oftenPlayed = createOftenPlayed(store);
   const whatsNew = createNewest({
     databasePath: options.databasePath,
-    followed: providers.publishers,
+    followed: async () => {
+      const saved = providers.publishers();
+      return [...saved, ...(await oftenPlayed(saved))];
+    },
     read: providers.latest,
     onChange: () => invalidate("providers"),
   });
@@ -5866,7 +5871,7 @@ export async function createHub(options: HubOptions) {
           if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
             return cors(request, await hidden.handle(request, authorize));
           if (url.pathname === "/api/new")
-            return cors(request, whatsNew.handle(request, authorize));
+            return cors(request, await whatsNew.handle(request, authorize));
           if (/^\/api\/saved(?:\/|$)/.test(url.pathname))
             return cors(request, await saved.handle(request, authorize));
           if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
