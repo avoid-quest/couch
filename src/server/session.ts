@@ -1125,6 +1125,10 @@ export function createSession(
     autoplay:
       state.preferences?.profile.autoplay !== false ? (continuation ?? undefined) : undefined,
   });
+  const upNext = () => {
+    const after = Queue.next(withAutoplay());
+    return after ? Queue.current(after) : undefined;
+  };
   const advanceNext = (authorize = () => {}, playedBy?: PlaybackActor) => {
     const after = Queue.next(withAutoplay());
     if (!after) return false;
@@ -1503,6 +1507,10 @@ export function createSession(
     },
     get position() {
       return positionNow();
+    },
+    /** What follows by itself once the current item ends. */
+    get upNext() {
+      return upNext();
     },
     get stoppedId() {
       return stopped?.player.playbackId;
@@ -2063,8 +2071,8 @@ export function createSession(
       }
       options.observe?.(state.player);
       const left = suppressClock ? Infinity : (player.duration ?? Infinity) - player.position,
-        after = player.status === "playing" && left < aheadSeconds && Queue.next(withAutoplay());
-      if (after) options.comesNext?.(Queue.current(after)!);
+        entry = player.status === "playing" && left < aheadSeconds && upNext();
+      if (entry) options.comesNext?.(entry);
       broadcast(true, suppressClock);
       if (ended) {
         const manual =

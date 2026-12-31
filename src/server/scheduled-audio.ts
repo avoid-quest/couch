@@ -48,11 +48,11 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   // with it, had it connected as this load was sent.
   since?: number;
 };
-/** What a group is sent. next: what comes after its item, to have ready. */
+/** What a group is sent. next: what comes after its item, to have ready. Without a load: that comes no more. */
 export type GroupCommand =
   | SyncedLoad
   | Exclude<PlaybackCommand, { type: "load" | "next" }>
-  | { type: "next"; load: SyncedLoad };
+  | { type: "next"; load?: SyncedLoad };
 export type Member = { deviceId: string; level: number };
 // A speaker's level plays as it does on a lone Device: the player's own curve gets the number for that gain.
 const volumeCommand = (level: number) => ({
@@ -101,6 +101,10 @@ type Run = {
   clock?: { at: number; offset: number }[];
   released: number;
   decodedEnd?: number;
+  // From when on its speakers have the sound of what comes next, once they do; false once that was taken back. That
+  // one's: what it lent them, by the number of chunks, and when its first sample plays.
+  followed?: number | false;
+  lent?: Record<Wire, number> & { base: number };
   exit?: number | null;
   timer: ReturnType<typeof setInterval>;
 };
@@ -146,6 +150,17 @@ const stallSeconds = 5;
 // Synchronization"). One that sent Core nothing for longer is frozen (a paused or suspended tab),
 // even while its browser still drains its socket; such a second counts toward stalled too.
 const quietUs = 10_000_000;
+// Takes back what a player has from this time on (Sendspin stream/clear with from_timestamp). The SDK has no call for it
+// yet, and its own clear would take the sound before that, too.
+const clearFrom = (session: SendspinSession, fromUs: number) =>
+  (session as unknown as { sendJson(message: object): void }).sendJson({
+    type: "stream/clear",
+    payload: {
+      server_transmitted: serverNowUs(),
+      roles: ["player"],
+      from_timestamp: Math.floor(fromUs),
+    },
+  });
 // A player with an output delay plays that much ahead of the stamps.
 const ownDelayUs = (session: SendspinSession) =>
   (session.getPlayerTiming().staticDelayMs ?? 0) * 1000;
@@ -363,12 +378,13 @@ export function createScheduledAudio(options: {
   };
 
   // One item for a Playback's speakers. giveUp: it comes next, so it's decoded and nobody hears of it until its
-  // turn. Called if it can't play.
+  // turn. Called if it can't play. before: the run it can go on behind (see lend).
   function item(
     id: string,
     observe: (state: PlayerState) => void,
     logError?: (source: string | undefined, error: string) => void,
     giveUp?: () => void,
+    before?: (aheadUs: number) => Run | undefined,
   ) {
     const groupId = sendspinGroup(id);
     let members: Member[] = [];
@@ -580,7 +596,8 @@ export function createScheduledAudio(options: {
     };
     // Ends FFmpeg. Speakers drop what they buffered: a paused or seeking Playback goes quiet at once.
     // A pause ends the player stream and keeps the cover (Sendspin stream/end); Play starts a new one.
-    const halt = (how: "clear" | "pause" | "end" = "clear") => {
+    // "stay": what comes next plays on in the same streams.
+    const halt = (how: "clear" | "pause" | "end" | "stay" = "clear") => {
       generation++;
       playedSince = undefined;
       if (!run) return;
@@ -588,6 +605,7 @@ export function createScheduledAudio(options: {
       run.child?.kill("SIGKILL");
       run.dispose?.();
       run = undefined;
+      if (how === "stay") return;
       each((session) => {
         liveListeners()?.delete(session);
         if (how === "end") {
@@ -1130,6 +1148,36 @@ export function createScheduledAudio(options: {
         .map((wire) => current.queues[wire]);
     };
     const startOf = (list: Chunk[]) => list[0]?.offset ?? Infinity;
+    const isAhead = (current: Run, lists: Chunk[][], neededUs = aheadToStartUs) =>
+      current.exit !== undefined ||
+      lists.every((list) => {
+        const { offset, duration } = list.at(-1)!;
+        return offset + duration - list[0]!.offset >= neededUs;
+      });
+    // What comes next plays right behind the last sample of the item before it: that one's run sends what is decoded of
+    // it, on the same streams, as early as its speakers need a start. If it isn't ready by then, it waits for its turn.
+    const lend = (current: Run) => {
+      const last = !current.lent && before?.(sendAhead() * 1000),
+        lists = Object.values(current.queues);
+      if (!last || lists.some((list) => !list.length)) return;
+      // Nothing more of it leaves before its turn.
+      if (!isAhead(current, lists, Math.max(aheadToStartUs, sendAhead() * 1000 + reserveUs)))
+        return;
+      const first = Math.min(...lists.map(startOf)),
+        base = last.base! + last.released - first,
+        ended = Math.round(last.base! + last.decodedEnd!);
+      // Opus fills its last packet with silence. PCM gets as much: the SDK's player takes a short gap for a clock that's
+      // off, and plays on too early.
+      const data = Buffer.alloc(Math.round((base - ended) * 0.048) * 4);
+      last.sent.pcm.push({ at: ended, end: base, data });
+      for (const wire of wires)
+        for (const { offset, duration, data } of current.queues[wire])
+          last.sent[wire].push({ at: base + offset, end: base + offset + duration, data });
+      last.followed = base + first;
+      current.lent = { base, opus: current.queues.opus.length, pcm: current.queues.pcm.length };
+      // They get it at the pace of a start.
+      for (const cursor of last.cursors.values()) cursor.since = serverNowUs();
+    };
     // Sends every chunk that is due to every speaker on its wire: one write per speaker.
     // arrived: a captured chunk's wire, which only its own listeners wait for.
     const advance = (current: Run, arrived?: Wire) => {
@@ -1175,7 +1223,7 @@ export function createScheduledAudio(options: {
         }
       }
       if (current.base === undefined) {
-        if (giveUp) return;
+        if (giveUp) return lend(current);
         // Every speaker hears it from the first chunk on, whichever wire that comes on.
         const lists = heardLists(current),
           firsts = lists.map(startOf),
@@ -1192,17 +1240,11 @@ export function createScheduledAudio(options: {
         }
         if (last === Infinity || !current.anchored) return;
         current.waitsUntil ??= now + reserveUs - ahead;
-        const isAhead =
-            current.exit !== undefined ||
-            lists.every((list) => {
-              const { offset, duration } = list.at(-1)!;
-              return offset + duration - list[0]!.offset >= aheadToStartUs;
-            }),
-          // A page connects its speaker only once it's asked to play, and the Device that plays already goes on till then.
-          areThere = members.every(
-            ({ deviceId }) => sessions.get(deviceId)?.isAvailable() !== undefined,
-          );
-        if (!(isAhead && areThere) && now < current.waitsUntil) return;
+        // A page connects its speaker only once it's asked to play, and the Device that plays already goes on till then.
+        const areThere = members.every(
+          ({ deviceId }) => sessions.get(deviceId)?.isAvailable() !== undefined,
+        );
+        if (!(isAhead(current, lists) && areThere) && now < current.waitsUntil) return;
         // Chunk timestamps are shared by the group; each player adds its own delay.
         current.base = joins ?? now + ahead - first;
         current.opens = current.base + last;
@@ -1358,7 +1400,8 @@ export function createScheduledAudio(options: {
         )
           current.pipes[wire]!.resume();
       }
-      if (arrived) return;
+      // Ended, it only sends what comes next until that has its turn.
+      if (arrived || state.status === "ended") return;
       // Waiting for the source: the speakers, Live listeners at their steps, have played everything they were sent. With
       // no Live listener there it waits as long as for one: sound comes once it's captured, so the last is always over.
       const drained =
@@ -1372,7 +1415,7 @@ export function createScheduledAudio(options: {
           : "loading";
       if (current.exit === 0 && drained) {
         const at = position();
-        halt("end");
+        if (!current.followed) halt("end");
         state = { ...state, position: at, status: "ended", buffering: false };
         report();
       } else if (
@@ -1482,11 +1525,57 @@ export function createScheduledAudio(options: {
         sessions.get(clientId)?.sendMetadata(metadata());
         begin(clientId);
       },
-      // Another item takes its place.
-      leave: () => halt(),
+      // Its run, while what comes next can still follow it without a gap: that has to leave in the next second. Not one
+      // that breaks off, as Core may try it again.
+      ending(aheadUs: number) {
+        if (
+          run?.exit !== 0 ||
+          run.base === undefined ||
+          run.followed !== undefined ||
+          run.queues.opus.length ||
+          run.queues.pcm.length
+        )
+          return;
+        const spare = run.base + run.released - aheadUs - serverNowUs(),
+          end = run.start + (run.decodedEnd! / 1e6) * run.speed;
+        return spare >= 0 && spare <= reserveUs && end + 2 >= (state.duration ?? 0)
+          ? run
+          : undefined;
+      },
+      // What comes next is something else, or nothing: its speakers haven't heard any of it yet. Whatever does come waits
+      // for its turn and a stream of its own: the Opus decoders still hold the end of what they decoded.
+      takeBack() {
+        const from = run?.followed;
+        if (!run || !from) return;
+        run.followed = false;
+        for (const wire of wires) run.sent[wire] = run.sent[wire].filter(({ at }) => at < from);
+        for (const [session, cursor] of run.cursors) {
+          if (!cursor.sent || cursor.sent.at < from) continue;
+          clearFrom(session, from);
+          cursor.sent = run.sent[wireOf(session)!]?.at(-1);
+        }
+        if (state.status === "ended") halt("end");
+      },
+      // Another item takes its place. Gives its run if that plays already.
+      leave() {
+        const last = state.status === "ended" && run?.followed ? run : undefined;
+        halt(last ? "stay" : "clear");
+        return last;
+      },
       // Its turn has come.
-      begin() {
+      begin(last?: Run) {
         giveUp = undefined;
+        if (run?.lent && last) {
+          const { base } = run.lent;
+          for (const wire of wires)
+            for (const { offset, duration } of run.queues[wire].splice(0, run.lent[wire]))
+              run.released = Math.max(run.released, offset + duration);
+          run.base = base;
+          run.clock = [{ at: base, offset: 0 }];
+          run.sent = last.sent;
+          run.cursors = last.cursors;
+          state = { ...state, status: "playing" };
+        }
         each((session) => session.sendMetadata(metadata()));
         report();
         if (run) tick(run);
@@ -1590,6 +1679,7 @@ export function createScheduledAudio(options: {
       members: Member[] = [],
       screens: string[] = [];
     const drop = () => {
+      playing.takeBack();
       next?.item.close();
       next = undefined;
     };
@@ -1614,16 +1704,19 @@ export function createScheduledAudio(options: {
         if (command.type === "next") {
           drop();
           const { load } = command;
-          if (load.hasAudio === false || !members.length) return;
-          next = { playbackId: load.playbackId, item: item(id, heed, logError, drop) };
+          if (!load || load.hasAudio === false || !members.length) return;
+          next = {
+            playbackId: load.playbackId,
+            item: item(id, heed, logError, drop, (aheadUs) => playing.ending(aheadUs)),
+          };
           next.item.members(members);
           next.item.screens(screens);
           next.item.send(load);
         } else if (command.type === "load" && command.playbackId === next?.playbackId) {
-          playing.leave();
+          const last = playing.leave();
           playing = next.item;
           next = undefined;
-          playing.begin();
+          playing.begin(last);
         } else {
           drop();
           playing.send(command);
