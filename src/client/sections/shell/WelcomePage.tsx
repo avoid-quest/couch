@@ -126,7 +126,7 @@ function Stations({ state }: { state: ClientSessionState }) {
   const play = useMutation({
     mutationFn: async (station: RadioStation) => {
       // Played here, this window looks at it, which the other device then joins.
-      if ((await enqueueRadio(station, true, deviceId())) && other)
+      if ((await enqueueRadio(station, true, { on: [{ deviceId: deviceId() }] })) && other)
         await run(playOnToo(other, undefined, other.sharing?.video));
     },
   });
