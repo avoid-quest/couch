@@ -14,7 +14,7 @@ import type { RadioGuide } from "../../../shared/radio";
 import { heardIn } from "./player-presentation";
 import { usePlaying } from "./usePlaying";
 
-const heading = "text-title font-semibold";
+const heading = "text-body font-semibold";
 
 /** The songs that anybody identified in what plays. */
 export function useHeardHere(enabled: boolean) {

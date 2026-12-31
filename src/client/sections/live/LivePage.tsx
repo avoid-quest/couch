@@ -4,7 +4,6 @@ import { Button } from "@avoid.quest/ui";
 import { LiveClock } from "@/components/LiveClock";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
-import { titleFit, titleLength } from "@/components/Stage";
 import { usePlayerFullscreen } from "@/sections/now/usePlayerFullscreen";
 import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
@@ -63,7 +62,7 @@ export function LivePage({
       >
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className="-ml-2.5"
           data-back
           aria-label={backLabel}
@@ -77,7 +76,7 @@ export function LivePage({
           {canFullscreen && (
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               className="max-sm:hidden"
               aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
@@ -94,13 +93,11 @@ export function LivePage({
           <div className="@container grid min-w-0 gap-2">
             <h1
               title={title}
-              data-length={titleLength(title)}
-              style={titleFit(title)}
-              className="display-title line-clamp-3 min-w-0 pb-[.12em] text-balance"
+              className="text-page font-semibold wrap-anywhere line-clamp-3 min-w-0 text-balance"
             >
               {title}
             </h1>
-            {now && <p className="text-title text-pretty wrap-anywhere">{now}</p>}
+            {now && <p className="text-body text-pretty wrap-anywhere">{now}</p>}
             <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
               <LiveClock startedAt={source.startedAt} />
               <span role="status">{word}</span>
@@ -123,7 +120,6 @@ export function LivePage({
           )}
           <ListenButton
             listening={listening}
-            size="lg"
             // A remote starts here. A laptop doesn't: its Space bar would leave the concert.
             autoFocus={tvPresentation}
             className="max-sm:w-full sm:justify-self-start"

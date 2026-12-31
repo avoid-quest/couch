@@ -30,9 +30,8 @@ export function Onboarding({
   return (
     <section
       aria-labelledby={id}
-      data-embedded={embedded || undefined}
       className={cn(
-        "onboarding relative isolate flex w-full flex-1 flex-col justify-center py-12",
+        "relative isolate flex w-full flex-1 flex-col justify-center py-12",
         !embedded && "px-(--gutter)",
         className,
       )}

@@ -54,7 +54,7 @@ export const menuParts: Parts = {
       className={cn(
         step === "back" && "font-medium",
         strong &&
-          "mt-2 min-h-(--control-height-lg) justify-center rounded-full bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground",
+          "mt-2 min-h-(--control-height-lg) justify-center rounded-md bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground",
       )}
       onClick={onPress}
       {...props}
@@ -108,7 +108,6 @@ export const sheetParts: Parts = {
     <Button
       data-step={step}
       variant={strong ? "default" : "ghost"}
-      size={strong ? "lg" : "default"}
       className={strong ? "mt-3 w-full" : cn(sheetRow, step === "back" && "pr-14 font-medium")}
       onClick={onPress}
       {...props}
@@ -128,7 +127,7 @@ export const sheetParts: Parts = {
   Channel: ({ label, title, pressed, onChange, children }) => (
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="icon"
       aria-label={label}
       title={title}
       aria-pressed={pressed}

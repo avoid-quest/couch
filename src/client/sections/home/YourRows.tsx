@@ -114,7 +114,7 @@ function ContinueLead({ item, beside }: { item: HistoryItem; beside: HistoryItem
       ))}
     >
       {isPlaying ? (
-        <Button data-page-first variant="secondary" size="lg" onClick={() => changeSection("Now")}>
+        <Button data-page-first variant="secondary" onClick={() => changeSection("Now")}>
           Open player
         </Button>
       ) : (
@@ -129,7 +129,7 @@ function ContinueLead({ item, beside }: { item: HistoryItem; beside: HistoryItem
           />
           <Button
             variant="ghost"
-            size="icon-lg"
+            size="icon"
             aria-label={`Remove ${item.title} from Continue`}
             title="Remove from Continue"
             disabled={!connected}

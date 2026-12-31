@@ -31,7 +31,7 @@ export function ChoiceRow<Value extends string>({
       >
         <SelectTrigger
           id={id}
-          className="-mr-3 border-transparent bg-transparent text-(length:--text-body) text-muted-foreground hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
+          className="-mr-3 border-transparent bg-transparent text-sm text-muted-foreground hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
         >
           <SelectValue placeholder={placeholder}>
             {options.find((option) => option.value === value)?.label}

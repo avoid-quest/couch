@@ -60,7 +60,7 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
       {!showsOff && offline.length > 0 && (
         <Button
           variant="ghost"
-          className={cn(pageLine, "text-(length:--text-meta) text-muted-foreground")}
+          className={cn(pageLine, "text-xs text-muted-foreground")}
           onClick={() => setShowsOff(true)}
         >
           {offline.length === 1 ? "1 device is off" : `${offline.length} devices are off`}
@@ -73,7 +73,6 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
           </p>
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setFilter(null);
               setQuery("");

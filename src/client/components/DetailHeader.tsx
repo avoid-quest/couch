@@ -23,11 +23,8 @@ import type { PlayOutput } from "../../shared/play-on";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
-/** A header's verbs: on a phone the primary takes the line, and the verb that starts the next pulls back by its padding
- * so its word or glyph lines up with the title above; a row that starts on a glyph (a channel's Save) pulls it back too.
- * An open menu's focus guards and Play's line about its place stand beside the verbs and don't count. */
-export const verbRow =
-  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:nth-child(1_of_[data-size])]:-ml-3 max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])]:w-full max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])~[data-size=lg]:nth-child(2_of_[data-size])]:-ml-5 max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])~[data-size=icon-lg]:nth-child(2_of_[data-size])]:-ml-3";
+/** A header's verbs: on a phone the first takes what the others leave. */
+export const verbRow = "flex flex-wrap items-center gap-2 max-md:[&>:first-child]:flex-1";
 
 /** Save as a bookmark that fills once saved: one fixed-width toggle, so Saved moves nothing beside it. */
 function SaveToggle({
@@ -37,7 +34,7 @@ function SaveToggle({
   return (
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="icon"
       aria-label="Save"
       aria-pressed={saved}
       title={saved ? "Remove from Saved" : "Save"}
@@ -81,7 +78,6 @@ export function Description({ text, className }: { text?: string | null; classNa
       {(long || open) && (
         <Button
           variant="ghost"
-          size="sm"
           aria-expanded={open}
           aria-controls={id}
           className="-ml-2 px-2"
@@ -224,7 +220,6 @@ export function DetailHeader({
                 <Button
                   data-page-first={first === "queue" || undefined}
                   variant="ghost"
-                  size="lg"
                   disabled={queueDisabled}
                   onClick={queue.run}
                 >
@@ -234,7 +229,6 @@ export function DetailHeader({
               {next && (
                 <Button
                   variant="ghost"
-                  size="lg"
                   disabled={next.disabled || queueAllowed === false}
                   onClick={next.run}
                 >
@@ -252,7 +246,7 @@ export function DetailHeader({
             />
           )}
           {/* The page's own "…", always shown: the header is no item that reveals it. */}
-          <ItemMenu menu={rest} size="icon-lg" title={title} className="opacity-100" />
+          <ItemMenu menu={rest} size="icon" title={title} className="opacity-100" />
         </div>
       )}
       <Description text={description} />

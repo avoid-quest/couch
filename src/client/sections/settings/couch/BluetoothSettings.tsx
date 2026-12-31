@@ -132,7 +132,6 @@ export function BluetoothSettings({
             {active && own && !searching && (
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={!connected || pending}
                 onClick={() => change({ op: "cancel", token: current.id })}
               >

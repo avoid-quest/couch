@@ -33,7 +33,7 @@ export function StopButton({
     return (
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className={className}
         aria-label="Stop"
         title="Stop"
@@ -66,7 +66,7 @@ export function StopButton({
       <Button
         ref={trigger}
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className={className}
         aria-label="Stop"
         aria-haspopup="menu"

@@ -36,7 +36,7 @@ export function SettingsRow({
   className,
   ...props
 }: SettingsRowProps) {
-  const name = "min-w-0 text-(length:--text-body)/(--text-body--line-height) font-medium";
+  const name = "min-w-0 text-sm font-medium";
   return (
     <Field
       data-setting={settingName(label)}
@@ -60,7 +60,7 @@ export function SettingsRow({
           <FieldTitle className={name}>{label}</FieldTitle>
         )}
         {description && (
-          <FieldDescription className="mt-0! max-w-[56ch] text-(length:--text-meta) text-pretty">
+          <FieldDescription className="mt-0! max-w-[56ch] text-xs text-pretty">
             {description}
           </FieldDescription>
         )}
@@ -149,7 +149,7 @@ export function SettingsSection({
       {...props}
     >
       {title && (
-        <FieldLegend className="mb-0 font-heading leading-7 font-semibold tracking-[-0.015em] data-[variant=legend]:text-(length:--text-heading)">
+        <FieldLegend className="mb-0 leading-7 font-semibold data-[variant=legend]:text-(length:--text-heading)">
           {title}
         </FieldLegend>
       )}

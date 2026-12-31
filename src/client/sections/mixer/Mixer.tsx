@@ -185,7 +185,7 @@ function Page({
           data-page-back
           type="button"
           aria-label={`Back from ${title}`}
-          className="flex min-h-11 items-center gap-1 rounded-full pr-4 text-left text-body font-semibold"
+          className="flex min-h-11 items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
           onClick={onBack}
         >
           <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />

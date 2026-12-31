@@ -141,7 +141,7 @@ function PlaybackRow({
           {!menu.length && !isLive && (
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               aria-label={`${pause.label} ${title}`}
               title={pause.label}
               disabled={pause.disabled}
@@ -203,7 +203,7 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
 }
 
 const chip =
-  "h-11 shrink-0 gap-2 px-2 text-(length:--text-meta) text-muted-foreground @min-[1400px]/header:min-w-0 @min-[1400px]/header:shrink";
+  "h-11 shrink-0 gap-2 px-2 text-xs text-muted-foreground @min-[1400px]/header:min-w-0 @min-[1400px]/header:shrink";
 // Names stand only in a header that has the room; in pixels, since a rem grows with the window.
 const wide = "hidden @min-[1400px]/header:inline-flex",
   narrow = "@min-[1400px]/header:hidden";

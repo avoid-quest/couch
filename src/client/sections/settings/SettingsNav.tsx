@@ -68,7 +68,7 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
       {!tvPresentation && (
         <SearchInput
           aria-label="Search settings"
-          className="rounded-full"
+          className="rounded-md"
           placeholder="Search settings"
           autoComplete="off"
           value={text}
@@ -95,8 +95,8 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 variant="ghost"
                 className={
                   index
-                    ? "h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-(length:--text-body) font-medium text-foreground"
-                    : "h-control-lg w-full justify-start gap-3 rounded-md px-3.5 text-(length:--text-body) font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+                    ? "h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium text-foreground"
+                    : "h-control-lg w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
                 }
                 data-settings-page={id}
                 data-page-first={(index ? row === 0 : current === id) || undefined}
@@ -127,7 +127,7 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 )}
                 <span className="min-w-0 truncate">{pageLabel(id)}</span>
                 {id === "updates" && isUpdateReady && (
-                  <span className={cn("size-2 rounded-full bg-current", !index && "ml-auto")}>
+                  <span className={cn("size-2 rounded-xs bg-current", !index && "ml-auto")}>
                     <span className="sr-only">, update ready</span>
                   </span>
                 )}

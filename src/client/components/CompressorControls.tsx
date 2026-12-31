@@ -67,7 +67,7 @@ export function CompressorControls({
           Softer loud parts
         </Label>
         <CollapsibleTrigger
-          render={<Button variant="ghost" size="sm" />}
+          render={<Button variant="ghost" />}
           aria-label="Advanced settings of Softer loud parts"
         >
           Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />

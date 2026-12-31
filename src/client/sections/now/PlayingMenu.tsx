@@ -13,7 +13,7 @@ import { AddToList } from "./AddToList";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-const target = "size-(--player-target) shrink-0";
+const target = "shrink-0";
 
 /** What one can do with what plays, as with any item: Save beside it, the rest in its menu. */
 export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo: () => void }) {
@@ -48,7 +48,7 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
       {hasSign && keep && (
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className={target}
           aria-label={keep.label}
           title={keep.label}
@@ -62,7 +62,7 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
         menu={menu}
         title={title ?? current.title}
         runAfterClose
-        size="icon-lg"
+        size="icon"
         className={target}
       />
       <AddToList place={place} entry={listing} onClose={() => setListing(null)} />

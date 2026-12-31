@@ -39,11 +39,7 @@ function ListRoom({ thumbnail }: { thumbnail?: string }) {
 
 /** The list's name, set large in the display face. */
 function ListTitle({ title }: { title: string }) {
-  return (
-    <div className="search-title @container">
-      <StageTitle title={title}>{title}</StageTitle>
-    </div>
-  );
+  return <StageTitle title={title} />;
 }
 
 /** A pasted list's cold load in the geometry it becomes. */
@@ -151,7 +147,6 @@ export function PastedList({
           />
           <Button
             variant="ghost"
-            size="lg"
             onClick={() => navigation.open(collectionLocation({ provider: target.provider, url }))}
           >
             Open

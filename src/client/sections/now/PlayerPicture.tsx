@@ -218,7 +218,7 @@ export function PlayerPicture({
       {hold.isFast && player?.speed === 2 && (
         <span
           role="status"
-          className="pointer-events-none absolute top-1/4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--player-surface) px-3 py-1 text-sm font-medium text-white"
+          className="pointer-events-none absolute top-1/4 left-1/2 z-10 -translate-x-1/2 rounded-md bg-(--player-surface) px-3 py-1 text-sm font-medium text-white"
         >
           2×
         </span>

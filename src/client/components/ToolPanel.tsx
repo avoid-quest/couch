@@ -73,7 +73,7 @@ export function ToolPanel({
           <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between bg-background pt-2">
             <SheetTitle>{title}</SheetTitle>
             <SheetClose
-              render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
+              render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
               aria-label="Close"
               title="Close"
             >

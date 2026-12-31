@@ -14,7 +14,6 @@
         "@dnd-kit/sortable": "^10.0.0",
         "@effect/tsgo": "0.79.0",
         "@fontsource-variable/inter-tight": "^5.3.1",
-        "@fontsource-variable/mona-sans": "^5.3.1",
         "@opendaw/lib-dom": "0.0.101",
         "@opendaw/lib-std": "0.0.93",
         "@opendaw/stock-plugins": "0.0.10",
@@ -504,8 +503,6 @@
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
     "@fontsource-variable/inter-tight": ["@fontsource-variable/inter-tight@5.3.1", "", {}, "sha512-+MF6IfFFDb20tp/oy9Cux6tGv363Li5ctAYrEuSiJHvyTDF18fWzBKRDBfCpo1XYe9qYo3KA3zjJT0q6xP5X9g=="],
-
-    "@fontsource-variable/mona-sans": ["@fontsource-variable/mona-sans@5.3.1", "", {}, "sha512-pPgji4uOmY32JI9zfn8C0mo/l6M0BohPoUkBzE7ZjrkEogAOYzNEBTCBNOnz7Jk2I+qtypDtuYIID+AQ34H87Q=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

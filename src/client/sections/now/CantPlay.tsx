@@ -37,9 +37,7 @@ export function CantPlay({
       className={cn("grid gap-5", osd ? "player-status" : "justify-items-start")}
     >
       <div className={cn("grid max-w-xl gap-2 wrap-anywhere", osd && "justify-items-center")}>
-        <p className={cn("font-display font-semibold", osd ? "text-page" : "text-heading")}>
-          {what}
-        </p>
+        <p className={cn("font-semibold", osd ? "text-page" : "text-heading")}>{what}</p>
         <p className="text-body text-muted-foreground">
           {rest ?? (onRetry ? "Try again later, or play something else." : "Play something else.")}
         </p>
@@ -49,7 +47,7 @@ export function CantPlay({
         className={cn("pointer-events-auto flex flex-wrap gap-2 pt-2", osd && "justify-center")}
       >
         {onRetry && (
-          <Button data-page-first size="lg" disabled={disabled} onClick={onRetry}>
+          <Button data-page-first disabled={disabled} onClick={onRetry}>
             <RotateCcwIcon aria-hidden="true" />
             {TRY_AGAIN}
           </Button>
@@ -57,7 +55,6 @@ export function CantPlay({
         {children}
         {next && (
           <Button
-            size="lg"
             variant="secondary"
             className="max-w-full"
             disabled={disabled}

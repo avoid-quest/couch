@@ -89,16 +89,13 @@ export function Confirm({
   const verbButton = (
     <Button
       variant={question?.destructive ? "destructive" : "default"}
-      size={desktop ? "default" : "lg"}
       disabled={busy}
       onClick={onConfirm}
     >
       {question?.verb}
     </Button>
   );
-  const cancelButton = (
-    <Button ref={cancel} variant="secondary" size={desktop ? "default" : "lg"} disabled={busy} />
-  );
+  const cancelButton = <Button ref={cancel} variant="secondary" disabled={busy} />;
   if (desktop)
     return (
       <Popover open={open} onOpenChange={change} modal="trap-focus">

@@ -108,12 +108,11 @@ export function ItemNotFound({ title = "This isn't here anymore" }: { title?: st
     <>
       <PageHeader breadcrumb={<ContentBreadcrumb />} title={title} className="mb-6" />
       <div data-nav-row className="flex flex-wrap gap-2">
-        <Button data-page-first size="lg" onClick={focusSearch}>
+        <Button data-page-first onClick={focusSearch}>
           Search
         </Button>
         <Button
           variant="ghost"
-          size="lg"
           onClick={() => (history.canGoBack() ? history.back() : history.push(sectionUrl(section)))}
         >
           Back

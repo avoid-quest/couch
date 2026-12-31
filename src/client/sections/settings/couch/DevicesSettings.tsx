@@ -164,7 +164,6 @@ export function DevicesSettings({
             <Button
               ref={pairingRef}
               data-page-first
-              size="lg"
               disabled={!connected || !pairUrl || !remoteControlEnabled}
               onClick={() => setPairingOpen(true)}
             >
@@ -330,7 +329,7 @@ export function DevicesSettings({
             ) : (
               <>
                 <p
-                  className="font-display text-5xl font-semibold break-all tabular-nums"
+                  className="text-page font-semibold break-all tabular-nums"
                   data-administrator-code
                 >
                   {setupCode.data.code}

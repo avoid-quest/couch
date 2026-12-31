@@ -44,7 +44,6 @@ export default function DeviceForm() {
       <div className="grid justify-items-start gap-3">
         <Button
           autoFocus
-          size="lg"
           data-host-here
           disabled={device.pending}
           onClick={() => void device.choose("local")}
@@ -89,7 +88,7 @@ export default function DeviceForm() {
           </ul>
         )}
         <AnotherCouchForm
-          className="border-b-0 pt-4 [&_[data-slot=field-content]]:basis-full [&_[data-slot=field-label]]:text-title [&_[data-slot=field-label]]:font-medium"
+          className="border-b-0 pt-4 [&_[data-slot=field-content]]:basis-full [&_[data-slot=field-label]]:text-body [&_[data-slot=field-label]]:font-medium"
           description="Join a Couch that runs on another computer; this one still plays. Its address is in that Couch's Settings, under Network."
           address={address}
           onAddressChange={(value) => {

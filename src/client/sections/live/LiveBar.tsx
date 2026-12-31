@@ -28,10 +28,7 @@ export function LiveBar({
     now = source.metadata?.description;
   const isFine = !error && (!word || word === listeningWords.listening);
   return (
-    <div
-      data-bar-row
-      className="flex items-center gap-4 py-3 pr-4 pl-3 max-sm:gap-3 max-sm:p-2 [&_[data-size=icon-lg]]:size-(--player-target)"
-    >
+    <div data-bar-row className="flex items-center gap-4 py-3 pr-4 pl-3 max-sm:gap-3 max-sm:p-2">
       <button
         type="button"
         tabIndex={-1}
@@ -44,7 +41,7 @@ export function LiveBar({
       <div data-bar-title className="grid min-w-0 flex-1 gap-1">
         <Button
           variant="link"
-          className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-(length:--text-title) leading-tight font-medium text-foreground touch:min-h-0 max-sm:text-(length:--text-body)"
+          className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-sm leading-tight font-medium text-foreground touch:min-h-0"
           aria-label={`Open player: ${title}`}
           onClick={onOpen}
         >
@@ -77,7 +74,7 @@ export function LiveBar({
         <Button
           data-player-last
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           aria-label="Open player"
           title="Open player"
           onClick={onOpen}

@@ -105,7 +105,6 @@ export function PastedLink({
         {station && (
           <PlayButton
             pageFirst
-            size="default"
             title={station.name}
             label={`Play ${station.name}`}
             what=""
@@ -128,13 +127,13 @@ export function PastedLink({
           />
         )}
         {station === null && (
-          <ButtonLink variant="outline" href={url} target="_blank" rel="noopener noreferrer">
+          <ButtonLink variant="secondary" href={url} target="_blank" rel="noopener noreferrer">
             Open in browser
           </ButtonLink>
         )}
         {target && target.shape !== "station" && (
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => navigation.open(collectionLocation({ provider: target.provider, url }))}
           >
             Open page
@@ -142,7 +141,6 @@ export function PastedLink({
         )}
         {plays && (
           <PlayButton
-            size="default"
             title={hostname + pathname}
             label="Play"
             disabled={disabled || !props.canPlay || !props.onCommand}

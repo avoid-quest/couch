@@ -111,18 +111,10 @@ export function Stage({
   );
 }
 
-/**
- * How long a title is, which sets its size and weight (index.css, .display-title): a short one runs large and heavy, a
- * long one steps down a size and a little weight and wraps to more lines, at the same width, so every title reads in
- * one voice and is set whole, never clipped.
- */
-export const titleLength = (title: string) =>
-  title.length > 44 ? "xlong" : title.length > 26 ? "long" : title.length > 14 ? "medium" : "short";
-/** The title's longest word, in characters, which caps its size so that word fits its column whole (index.css). */
-export const titleFit = (title: string) =>
-  ({ "--word": Math.max(4, ...title.split(/\s+/).map((word) => word.length)) }) as CSSProperties;
+// The big size is for names. A sentence, or a word too long for a phone at that size, takes a page name's.
+const isLong = (title: string) => title.length > 28 || /\S{15}/.test(title);
 
-/** The Stage's title, in the display face, set by its length so a long one still reads as type, never a paragraph. */
+/** The big picture's title. */
 export function StageTitle({
   title,
   as: Heading = "h1",
@@ -140,9 +132,11 @@ export function StageTitle({
     <Heading
       id={id}
       tabIndex={-1}
-      data-length={titleLength(title)}
-      style={titleFit(title)}
-      className={cn("display-title text-balance outline-none", className)}
+      className={cn(
+        "font-semibold text-balance wrap-anywhere outline-none",
+        isLong(title) ? "text-page" : "text-display",
+        className,
+      )}
     >
       {children ?? title}
     </Heading>

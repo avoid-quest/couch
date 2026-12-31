@@ -28,8 +28,7 @@ export function IdentifySong({
             <Button
               ref={trigger}
               variant="ghost"
-              size="icon-lg"
-              className="size-(--player-target)"
+              size="icon"
               aria-label={pending ? "Identifying…" : "Identify song"}
               title="Identify song"
               disabled={!connected || pending}
@@ -46,7 +45,7 @@ export function IdentifySong({
               )}
             </Button>
             {pending && (
-              <Button ref={cancelControl} variant="ghost" size="sm" onClick={cancel}>
+              <Button ref={cancelControl} variant="ghost" onClick={cancel}>
                 Cancel
               </Button>
             )}
@@ -73,7 +72,7 @@ export function IdentifySong({
             {(error || (result && !result.track)) && (
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 aria-label="Clear result"
                 title="Clear result"
                 onClick={clear}

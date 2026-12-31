@@ -313,7 +313,7 @@ function SourceChip({
     ...props,
     "aria-label": label,
     className:
-      "h-auto min-h-control min-w-0 max-w-full flex-wrap text-(length:--text-body) font-normal whitespace-normal [overflow-wrap:anywhere]",
+      "h-auto min-h-control min-w-0 max-w-full flex-wrap text-sm font-normal whitespace-normal [overflow-wrap:anywhere]",
   } as const;
   return (
     <li className="relative flex min-w-0 max-w-full">

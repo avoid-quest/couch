@@ -44,10 +44,7 @@ function StatusDot({ connected }: { connected: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "size-2 shrink-0 rounded-full border border-current",
-        connected && "bg-current",
-      )}
+      className={cn("size-2 shrink-0 rounded-xs border border-current", connected && "bg-current")}
     />
   );
 }

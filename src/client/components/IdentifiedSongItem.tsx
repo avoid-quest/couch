@@ -83,7 +83,6 @@ export function IdentifiedSongItem({
       {onPlayFrom && heardIn.position !== undefined && (
         <Button
           variant="ghost"
-          size="sm"
           className="tabular-nums"
           aria-label={`Play ${heardIn.title} from ${formatDuration(heardIn.position)}`}
           title={`Play from ${formatDuration(heardIn.position)}`}
@@ -96,7 +95,7 @@ export function IdentifiedSongItem({
       {onDismiss && (
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label="Clear result"
           title="Clear result"
           onClick={onDismiss}

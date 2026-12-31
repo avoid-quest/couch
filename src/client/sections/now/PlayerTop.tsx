@@ -53,8 +53,8 @@ export function PlayerTop({
   const back = (
     <Button
       variant="ghost"
-      size="icon-lg"
-      className="-ml-2.5 size-(--player-target) shrink-0"
+      size="icon"
+      className="-ml-2.5 shrink-0"
       aria-label={backLabel}
       title={backLabel}
       onClick={shell.leavePlayer}
@@ -111,7 +111,7 @@ export function PlayerTop({
           <div className="row-start-2">{back}</div>
           <h1
             title={title}
-            className="row-start-2 min-w-0 line-clamp-2 text-2xl leading-tight font-semibold tracking-[-.02em] break-words md:text-3xl"
+            className="row-start-2 min-w-0 line-clamp-2 text-heading leading-tight font-semibold break-words md:text-page"
           >
             {linkedTitle}
           </h1>

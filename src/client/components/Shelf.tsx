@@ -64,7 +64,7 @@ export function Shelf({
           <div className="ml-auto flex gap-1 tv:hidden [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               aria-label={`Previous ${title}`}
               aria-controls={id}
               disabled={!edges.previous}
@@ -74,7 +74,7 @@ export function Shelf({
             </Button>
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               aria-label={`Next ${title}`}
               aria-controls={id}
               disabled={!edges.next}

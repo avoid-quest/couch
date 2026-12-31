@@ -21,7 +21,6 @@ export function PlayButton({
   disabled,
   onPlay,
   actions,
-  size = "lg",
   pageFirst,
 }: {
   title: string;
@@ -33,7 +32,6 @@ export function PlayButton({
   onPlay: () => void;
   /** The item's verbs; the arrow holds the ways to play among them. */
   actions: MenuAction[];
-  size?: "default" | "lg";
   pageFirst?: boolean;
 }) {
   const { devices, on, queueAllowed, missing, forgetPlace } = usePlayOn();
@@ -52,11 +50,10 @@ export function PlayButton({
   };
   return (
     <>
-      <ButtonGroup ref={button} data-size={size} className="max-w-full min-w-0">
+      <ButtonGroup ref={button} className="max-w-full min-w-0">
         <Button
           data-page-first={pageFirst || undefined}
           data-play
-          size={size}
           className={cn("min-w-0", sheet && "flex-1")}
           aria-label={on(`${label} ${what}`.trim())}
           disabled={disabled}
@@ -69,7 +66,6 @@ export function PlayButton({
         {ways.length > 0 && (
           <Button
             ref={arrowTrigger}
-            size={size}
             className="shrink-0 px-3"
             aria-label={`More ways to play ${title}`}
             aria-haspopup={sheet ? "dialog" : "menu"}
@@ -126,8 +122,8 @@ export function PlayButton({
           {forgetPlace && (
             <Button
               variant="ghost"
-              size="icon-sm"
-              className="shrink-0 touch:size-11"
+              size="icon"
+              className="shrink-0"
               aria-label="Close"
               title="Close"
               onClick={forgetPlace}

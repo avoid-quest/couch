@@ -202,7 +202,7 @@ export function MediaRow({
               : "[&_img]:object-cover",
             own === "round" &&
               shape !== "round" &&
-              "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-full [&_img]:object-cover",
+              "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-md [&_img]:object-cover",
           )}
         >
           {art}

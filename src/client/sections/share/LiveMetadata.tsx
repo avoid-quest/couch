@@ -84,7 +84,7 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
     >
       <div data-share-head className="grid px-1">
         <div className="flex items-center gap-1">
-          <h2 title={title} className="line-clamp-2 min-w-0 text-title font-semibold wrap-anywhere">
+          <h2 title={title} className="line-clamp-2 min-w-0 text-body font-semibold wrap-anywhere">
             {title}
           </h2>
           <Button

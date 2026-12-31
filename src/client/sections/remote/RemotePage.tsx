@@ -147,7 +147,7 @@ export function RemotePage() {
             </SelectList>
           </Select>
         ) : (
-          <p className="min-w-0 break-words text-lg font-medium">
+          <p className="min-w-0 break-words text-body font-medium">
             {target?.name ?? "No TV connected"}
           </p>
         )}
@@ -249,7 +249,7 @@ export function RemotePage() {
       )}
       {!target && (
         <ButtonLink
-          variant="outline"
+          variant="secondary"
           className="justify-self-start"
           render={<Link to="/settings/couch/devices" />}
         >
@@ -349,7 +349,7 @@ function RemoteText({
           Clear
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           className="min-h-11"
           disabled={disabled || !field?.submit}
           onClick={() => void submit(true)}

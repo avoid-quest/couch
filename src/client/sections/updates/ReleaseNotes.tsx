@@ -154,7 +154,6 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           {more && (
             <Button
               variant="ghost"
-              size="sm"
               className={cn(!since && "-ml-3")}
               aria-expanded={all}
               onClick={() => setAll(!all)}
@@ -180,7 +179,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           {credentials && (
             <>
               {" "}
-              <Button variant="ghost" size="sm" onClick={() => void query.refetch()}>
+              <Button variant="ghost" onClick={() => void query.refetch()}>
                 Try again
               </Button>
             </>

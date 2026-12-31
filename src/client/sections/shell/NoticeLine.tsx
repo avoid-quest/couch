@@ -300,7 +300,7 @@ function Sign({ line }: { line: Shown }) {
         {line.sign === "failed" && (
           <TriangleAlertIcon
             aria-hidden="true"
-            className="absolute -right-1.5 -bottom-1.5 size-4.5 rounded-full bg-bar p-0.5"
+            className="absolute -right-1.5 -bottom-1.5 size-4.5 rounded-md bg-bar p-0.5"
           />
         )}
       </span>

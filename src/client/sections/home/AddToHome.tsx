@@ -33,7 +33,7 @@ export function AddToHome({
   const [open, setOpen] = useState(false);
   const isDesktop = useDesktop();
   const trigger = (
-    <Button variant="ghost" size="lg">
+    <Button variant="ghost">
       <Plus aria-hidden="true" />
       Add
     </Button>

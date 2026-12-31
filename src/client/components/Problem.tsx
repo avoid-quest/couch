@@ -51,9 +51,7 @@ export function DidntLoad({
       )}
     >
       <div className="grid max-w-prose gap-1">
-        <p className={page ? "font-display text-page font-semibold" : "text-body font-semibold"}>
-          {title}
-        </p>
+        <p className={page ? "text-page font-semibold" : "text-body font-semibold"}>{title}</p>
         {!!error && <p className="text-body text-muted-foreground">{errorText(error)}</p>}
       </div>
       {(onRetry || children) && (
@@ -113,7 +111,7 @@ export function Problem({
             type="button"
             variant="link"
             // A finger's room lies over the line, so the line stays as high as its words and beside its sign.
-            className="relative h-auto p-0 text-(length:--text-meta) touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
+            className="relative h-auto p-0 text-xs touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}

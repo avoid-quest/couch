@@ -47,7 +47,7 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
   return { origin, token: result.token, installationId: result.installationId };
 }
 
-const slot = "h-14 min-w-0 w-auto flex-1 text-2xl font-medium tabular-nums";
+const slot = "h-14 min-w-0 w-auto flex-1 text-heading font-medium tabular-nums";
 
 /** Saves a pairing and opens the page that follows it. A TV's code, scanned before the phone was paired, comes first. */
 export function useJoin() {
@@ -132,7 +132,7 @@ export function PairForm({
         </InputOTP>
       </Field>
       <Problem id="pairing-error" error={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={isPending || code.length !== 6}>
+      <Button type="submit" className="w-full" disabled={isPending || code.length !== 6}>
         {isPending ? "Pairing…" : "Pair"}
       </Button>
     </form>

@@ -66,8 +66,8 @@ export function PlayerSigns() {
               <div {...props}>
                 <Icon className="size-9" />
                 Volume {parseInt(value ?? "", 10) || 0}
-                <VolumeIndicator.Fill className="h-1.5 w-32 overflow-hidden rounded-full bg-white/25">
-                  <span className="block h-full w-(--media-volume-fill) rounded-full bg-white" />
+                <VolumeIndicator.Fill className="h-1.5 w-32 overflow-hidden rounded-md bg-white/25">
+                  <span className="block h-full w-(--media-volume-fill) rounded-md bg-white" />
                 </VolumeIndicator.Fill>
               </div>
             );

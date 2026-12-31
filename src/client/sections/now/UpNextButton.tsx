@@ -36,7 +36,7 @@ export function UpNextButton({
       <Button
         data-panel="queue"
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         aria-label="Up next"
         title="Up next"
         disabled={empty}

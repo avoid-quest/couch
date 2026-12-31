@@ -138,7 +138,6 @@ export function HomePage() {
           {home.data && (
             <Button
               variant="secondary"
-              size="lg"
               className="justify-self-start"
               onPointerEnter={EditHome.preload}
               onFocus={EditHome.preload}

@@ -115,7 +115,6 @@ export function FilterInput({
         <InputGroupAddon align="inline-end" className="p-0 text-current">
           <InputGroupButton
             size="icon-sm"
-            className="touch:size-11"
             aria-label="Clear filter"
             onClick={() => {
               onChange("");

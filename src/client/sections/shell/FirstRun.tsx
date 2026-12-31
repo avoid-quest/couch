@@ -87,7 +87,6 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         {failure}
         <Button
           autoFocus
-          size="lg"
           data-page-first
           className="justify-self-start"
           disabled={busy}
@@ -122,7 +121,6 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         {failure}
         <Button
           autoFocus
-          size="lg"
           data-page-first
           className="justify-self-start"
           disabled={busy}
@@ -185,7 +183,7 @@ function CouchName({ name, onSave }: { name: string; onSave: (name: string) => P
       <Field orientation="horizontal" className="flex-wrap gap-3">
         <FieldLabel
           htmlFor="couch-name"
-          className="flex-none! text-(length:--text-body) font-normal text-muted-foreground"
+          className="flex-none! text-sm font-normal text-muted-foreground"
         >
           This Couch is called
         </FieldLabel>

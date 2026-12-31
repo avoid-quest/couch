@@ -64,7 +64,7 @@ export function CouchSwitch({
             ) : (
               <Button
                 variant="ghost"
-                className="-ml-2.5 min-w-0 shrink gap-2 text-lg font-semibold tracking-tight touch:min-w-11"
+                className="-ml-2.5 min-w-0 shrink gap-2 text-body font-semibold touch:min-w-11"
                 aria-label={`${name}: ${status}`}
               />
             )

@@ -3,7 +3,6 @@ import { MonitorIcon, Music2 } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { RadioStationLine } from "@/components/RadioSchedule";
-import { titleFit, titleLength } from "@/components/Stage";
 import { useDetailNavigation } from "@/detail-navigation";
 import { InfoText } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
@@ -55,13 +54,8 @@ export function PlayerSummary({
       </div>
       {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
       <div data-player-audio-copy className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base">
-        {/* Set whole in the display face, its size and width by its length, as the Stage's title. */}
         {title && (
-          <h1
-            data-length={titleLength(title)}
-            style={titleFit(title)}
-            className="display-title min-w-0 text-balance"
-          >
+          <h1 className="text-page font-semibold wrap-anywhere min-w-0 text-balance">
             {linkedTitle}
           </h1>
         )}

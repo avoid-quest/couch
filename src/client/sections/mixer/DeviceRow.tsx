@@ -62,7 +62,6 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   return (
     <ButtonLink
       variant="ghost"
-      size="sm"
       className="shrink-0 px-2 font-normal text-muted-foreground touch:min-h-11"
       aria-label={`Remote for ${device.name}`}
       render={<Link to="/remote" search={{ tv: device.id }} />}

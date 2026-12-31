@@ -52,7 +52,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
                 data-share-back
                 type="button"
                 aria-label={`Back from ${labelOf(picked)}`}
-                className="flex min-h-11 cursor-pointer items-center gap-1 rounded-full pr-4 text-left text-body font-semibold"
+                className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
                 onClick={() => setPicked(null)}
               >
                 <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />

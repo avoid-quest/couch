@@ -30,7 +30,7 @@ export function SharingPill({
       data-live-sharing
       data-tv-local-only
       className={cn(
-        "flex min-w-0 items-center rounded-full bg-secondary p-0.5",
+        "flex min-w-0 items-center rounded-md bg-secondary p-0.5",
         isWide && "w-full bg-bar shadow-(--float-shadow)",
         className,
       )}
@@ -45,11 +45,11 @@ export function SharingPill({
             type="button"
             aria-label={`Sharing ${title}, ${count}`}
             title={`Sharing ${title}`}
-            className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full py-1 pr-2 pl-1 text-left text-body touch:min-h-11"
+            className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md py-1 pr-2 pl-1 text-left text-body touch:min-h-11"
           >
             <Preview
               sharing={sharing}
-              className={cn("h-8 shrink-0", sharing.source.video && "rounded-full")}
+              className={cn("h-8 shrink-0", sharing.source.video && "rounded-md")}
             />
             <span
               data-share-title
@@ -69,7 +69,7 @@ export function SharingPill({
       </SharePanel>
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className="shrink-0"
         aria-label={isStopping ? "Stopping…" : "Stop sharing"}
         title="Stop sharing"

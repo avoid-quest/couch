@@ -104,8 +104,7 @@ function Panel({
       className={cn(
         "min-w-0",
         !label && "max-w-52",
-        isSign &&
-          "max-sm:size-(--player-target) max-sm:bg-transparent max-sm:px-0 max-sm:[&_svg]:size-5",
+        isSign && "max-sm:max-sm:bg-transparent max-sm:px-0 max-sm:[&_svg]:size-5",
         className,
       )}
       aria-label={`Devices: ${place}`}
@@ -233,7 +232,7 @@ function Playing({
         skips={false}
       />
       <SheetClose
-        render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
+        render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
         aria-label="Close"
         title="Close"
       >

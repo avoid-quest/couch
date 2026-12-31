@@ -186,23 +186,23 @@ export function PlaybackTimeline({
         >
           <TimeSlider.Track
             data-slot="slider-track"
-            className="relative h-1 w-full rounded-full bg-muted"
+            className="relative h-1 w-full rounded-md bg-muted"
           >
             {canSeek && (
               <TimeSlider.Buffer
                 data-slot="slider-buffered"
-                className="absolute inset-y-0 left-0 w-(--media-slider-buffer) rounded-full bg-foreground/35"
+                className="absolute inset-y-0 left-0 w-(--media-slider-buffer) rounded-md bg-foreground/35"
               />
             )}
             <TimeSlider.Fill
               data-slot="slider-range"
-              className="absolute inset-y-0 left-0 w-(--media-slider-fill) rounded-full bg-primary"
+              className="absolute inset-y-0 left-0 w-(--media-slider-fill) rounded-md bg-primary"
             />
           </TimeSlider.Track>
           <TimeSlider.Thumb
             data-slot="slider-thumb"
             data-page-first={pageFirst || undefined}
-            className="absolute left-(--media-slider-fill) block size-3 -translate-x-1/2 rounded-full border border-ring bg-foreground ring-ring/30 after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 focus-visible:ring-2 focus-visible:outline-hidden"
+            className="absolute left-(--media-slider-fill) block size-3 -translate-x-1/2 rounded-md border border-ring bg-foreground ring-ring/30 after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 focus-visible:ring-2 focus-visible:outline-hidden"
           />
           <TimeSlider.Preview
             data-timeline-preview
@@ -324,7 +324,7 @@ function SkipButton({ seconds, disabled }: { seconds: -10 | 10; disabled: boolea
           {...props}
           data-skips
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className={cn(transportInk, "relative [&_svg]:size-7")}
           title={label}
           disabled={disabled}
@@ -415,7 +415,7 @@ export function PlaybackTransport({
             data-page-first={(pageFirst && enabled[0]) || undefined}
             data-play-button
             variant="ghost"
-            size="icon-lg"
+            size="icon"
             className={transportInk}
             title={slotLabel(button, retry)}
             disabled={!enabled[0]}
@@ -442,7 +442,7 @@ export function PlaybackTransport({
       {skips && (
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className={cn(transportInk, moreClassName)}
           aria-label="Next"
           title="Next"
@@ -505,7 +505,7 @@ export function PlaybackVolume({
     >
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         aria-label={silent ? "Unmute" : "Mute"}
         title={silent ? "Unmute" : "Mute"}
         disabled={!ready}
@@ -623,7 +623,7 @@ function VolumeButton({ state, connected, run }: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={trigger}
-        render={<Button variant="ghost" size="icon-lg" />}
+        render={<Button variant="ghost" size="icon" />}
         aria-label="Volume"
         title="Volume"
       >

@@ -114,7 +114,6 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
           playlist && (
             <>
               <PlayButton
-                size="default"
                 title={playlist.name}
                 label="Play"
                 disabled={disabled || !canPlay || !playlist.entries.length}

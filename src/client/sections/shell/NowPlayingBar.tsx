@@ -135,7 +135,7 @@ export function PlaceBar({
 }) {
   return (
     <div className={cn("pointer-events-none flex justify-end", barPlace)}>
-      <div className="bar-glass pointer-events-auto rounded-full! p-1" style={roomStyle(null)}>
+      <div className="bar-glass pointer-events-auto rounded-md p-1" style={roomStyle(null)}>
         <DevicesButton state={state} connected={connected} run={run} />
       </div>
     </div>
@@ -178,8 +178,7 @@ export function NowPlayingBar({
   // The status line says where it reconnects.
   const status = statusLine(playbackStatus(state, connected));
   // The band's zones, order and sizes: what plays, then Play/Pause, Stop and Next centred, then Volume, Devices, Up next,
-  // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
-  // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
+  // the Playback gear, then Open player in the slot where the band has fullscreen, each at its x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
   // Devices and Open player so choosing devices stays one tap away while browsing.
   const desktop = "max-sm:hidden";
   // The bar is the player's band, minimized: a capsule of tinted glass floating over the page, its corners and its
@@ -204,7 +203,7 @@ export function NowPlayingBar({
         ) : (
           <div
             data-bar-row
-            className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 py-3 pr-4 pl-3 max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-x-0 max-sm:py-2 max-sm:pr-2 max-sm:pl-2 [&_[data-size=icon-lg]]:size-(--player-target)"
+            className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 py-3 pr-4 pl-3 max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-x-0 max-sm:py-2 max-sm:pr-2 max-sm:pl-2"
           >
             <PlaybackTimeline
               state={state}
@@ -228,7 +227,7 @@ export function NowPlayingBar({
               <div data-bar-title className="grid min-w-0 flex-1 gap-1">
                 <Button
                   variant="link"
-                  className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-(length:--text-title) leading-tight font-medium text-foreground touch:min-h-0 max-sm:text-(length:--text-body)"
+                  className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-sm leading-tight font-medium text-foreground touch:min-h-0"
                   aria-label={`Open player: ${title}`}
                   onClick={() => onOpen()}
                 >
@@ -290,7 +289,7 @@ export function NowPlayingBar({
               <Button
                 data-player-last
                 variant="ghost"
-                size="icon-lg"
+                size="icon"
                 aria-label="Open player"
                 title="Open player"
                 onClick={() => onOpen()}

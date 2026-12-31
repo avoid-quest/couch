@@ -384,7 +384,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
         <InputGroup
           className={cn(
-            "h-field border-transparent bg-muted touch:h-11 dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+            "h-control has-[[data-slot=input-group-control]:focus-visible]:ring-0",
             open
               ? "border-foreground"
               : "has-[input:focus]:border-foreground has-[input:focus]:bg-foreground has-[input:focus]:text-background has-[input:focus]:duration-0",
@@ -431,7 +431,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                     input.current?.focus();
                   }}
                   className={cn(
-                    "min-w-8 max-w-32 truncate rounded-full bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
+                    "min-w-8 max-w-32 truncate rounded-md bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
                     !open &&
                       "group-has-[input:focus]/input-group:bg-background/15 group-has-[input:focus]/input-group:text-background",
                   )}
@@ -457,7 +457,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             maxLength={4096}
             autoComplete="off"
             className={cn(
-              "h-full min-w-16 text-(length:--text-title) md:text-(length:--text-title) caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
+              "h-full min-w-16 text-sm  caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
               !open && "group-has-[input:focus]/input-group:placeholder:text-background/65",
             )}
             value={value}

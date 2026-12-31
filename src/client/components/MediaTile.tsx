@@ -16,7 +16,7 @@ import { ButtonLink } from "@/components/ButtonLink";
 
 // A channel keeps its circle in a frame of another shape: as large as the frame's shorter side, centred.
 const roundInFrame =
-  "mx-auto aspect-square! h-auto! w-[min(100%,var(--tile-art))]! rounded-full object-cover";
+  "mx-auto aspect-square! h-auto! w-[min(100%,var(--tile-art))]! rounded-md object-cover";
 /** A media item's shape (art-shape.ts): an episode is a frame, the rest go by their source. */
 export const tileShape = (source: string | undefined, episode: boolean) =>
   artShape(source, episode ? "episode" : "media");
@@ -119,7 +119,7 @@ export function MediaTile({
           title={title}
           className={cn(
             "aspect-auto size-full bg-background",
-            shape === "round" && fillsFrame(own, shape) && "rounded-full",
+            shape === "round" && fillsFrame(own, shape) && "rounded-md",
             fit === "contain" || (!natural && (logo || !fillsFrame(own, shape)))
               ? "object-contain"
               : "object-cover",

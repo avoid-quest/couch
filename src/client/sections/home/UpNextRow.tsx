@@ -130,7 +130,7 @@ export function UpNextRow() {
           <SheetHeader className="sticky top-0 z-10 flex-row items-center justify-between gap-2 border-b bg-background px-6 py-4">
             <SheetTitle>Up next</SheetTitle>
             <SheetClose
-              render={<Button variant="ghost" size="icon-lg" className="-mr-2.5 size-11" />}
+              render={<Button variant="ghost" size="icon" className="-mr-2.5 size-11" />}
               aria-label="Close"
               title="Close"
             >

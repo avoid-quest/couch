@@ -84,7 +84,7 @@ export function RemotePad({
   const button = (key: NavigationKey, label: string, icon: ReactNode) => (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       aria-label={`TV ${label}`}
       disabled={!connected}
       onClick={() => navigate(key)}
@@ -133,7 +133,7 @@ export function RemotePad({
             if (ok.current?.release() ?? true) navigate("select");
             ok.current = null;
           }}
-          className="absolute inset-[31%] h-auto rounded-full text-lg"
+          className="absolute inset-[31%] h-auto rounded-full text-body"
         >
           OK
         </Button>

@@ -141,7 +141,7 @@ export const ScopeChips = memo(function ScopeChips({
     line.scrollLeft +=
       Math.min(0, option.left - bounds.left) || Math.max(0, option.right - bounds.right);
   }, [signature, checked.join("|"), wraps]);
-  const look = "shrink-0 gap-1.5 rounded-full px-3.5 whitespace-nowrap";
+  const look = "shrink-0 gap-1.5 rounded-md px-3.5 whitespace-nowrap";
   return (
     <div
       ref={row}

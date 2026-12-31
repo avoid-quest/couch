@@ -98,7 +98,7 @@ export function PlayerBand({
       {/* The timeline, then the now-playing bar's own row: Play/Pause, Stop and Next in the middle, and at the right the
         bar's tools in its order, sound first, then content, then view: Volume, Devices, Up next and the Playback
         gear, then the last slot: fullscreen here, bottom right as on every player, where the bar has Open player. So
-        each sits at the bar's x. Every control is a ghost icon (icon-lg) at the band's target (--player-target); those
+        each sits at the bar's x. Every control is a ghost icon; those
         at the row's ends pull back (-2.5) so their glyphs line up with the timeline's times. */}
       <div className="grid gap-1">
         {state && (
@@ -118,7 +118,7 @@ export function PlayerBand({
             event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
           }
         >
-          <div className="player-control-row [&_[data-size=icon-lg]]:size-(--player-target)">
+          <div className="player-control-row">
             {state && (
               <PlaybackTransport
                 state={state}
@@ -163,7 +163,7 @@ export function PlayerBand({
                   <Button
                     {...props}
                     variant="ghost"
-                    size="icon-lg"
+                    size="icon"
                     title="Subtitles"
                     disabled={!transportReady}
                   >
@@ -191,7 +191,7 @@ export function PlayerBand({
                 <Button
                   data-player-last
                   variant="ghost"
-                  size="icon-lg"
+                  size="icon"
                   aria-label={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                   title={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                   onClick={() => void fullscreen.toggle()}
@@ -204,13 +204,7 @@ export function PlayerBand({
                 </Button>
               ) : (
                 tvPresentation &&
-                !artworkStage && (
-                  <span
-                    data-player-last
-                    aria-hidden="true"
-                    className="size-(--player-target) shrink-0"
-                  />
-                )
+                !artworkStage && <span data-player-last aria-hidden="true" className="shrink-0" />
               )}
             </div>
           </div>

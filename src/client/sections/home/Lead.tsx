@@ -99,7 +99,7 @@ export function Lead({
               title={title}
               className="size-full object-cover"
             />
-            <ArtLevel level={level} className="size-10 text-lg" />
+            <ArtLevel level={level} className="size-10 text-body" />
           </span>
         </ButtonLink>
         <ItemMenu
@@ -114,14 +114,14 @@ export function Lead({
         <div className="grid gap-1.5">
           <h2
             title={title}
-            className="line-clamp-3 font-display text-page font-semibold text-balance max-md:text-2xl wrap-anywhere"
+            className="line-clamp-3 text-page font-semibold text-balance max-md:text-heading wrap-anywhere"
           >
             {title}
           </h2>
           {meta && <p className="text-body text-pretty text-muted-foreground">{meta}</p>}
         </div>
         {progress}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 max-md:[&>[data-size=lg]]:flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 max-md:[&>:first-child]:flex-1">
           {children}
         </div>
       </div>

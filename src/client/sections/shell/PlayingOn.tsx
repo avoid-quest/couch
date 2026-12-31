@@ -66,9 +66,7 @@ export function PlayingOn({
   ) : undefined;
   const names = (
     <span className="grid min-w-0 text-left">
-      <span className="line-clamp-3 text-title font-semibold [overflow-wrap:anywhere]">
-        {title}
-      </span>
+      <span className="line-clamp-3 text-body font-semibold [overflow-wrap:anywhere]">{title}</span>
       {from && <span className="truncate text-meta text-muted-foreground">{from}</span>}
     </span>
   );
@@ -103,7 +101,7 @@ export function PlayingOn({
           {playback.mode !== "live" && (
             <Button
               variant="ghost"
-              size="icon-lg"
+              size="icon"
               aria-label={isPaused ? "Play" : "Pause"}
               title={isPaused ? "Play" : "Pause"}
               disabled={!connected || !["playing", "paused"].includes(playback.status)}
@@ -162,15 +160,10 @@ export function PlayingOn({
         </ul>
       </div>
       <div className="grid gap-3 max-lg:mt-auto lg:justify-items-start">
-        {isBlocked && !own.error && (
-          <Button size="lg" onClick={hear}>
-            Tap to hear
-          </Button>
-        )}
+        {isBlocked && !own.error && <Button onClick={hear}>Tap to hear</Button>}
         {own.error && (
           <Button
-            size="lg"
-            variant="outline"
+            variant="secondary"
             disabled={!connected || tryAgain.isPending}
             onClick={() => tryAgain.mutate()}
           >
@@ -179,7 +172,6 @@ export function PlayingOn({
         )}
         <Button
           autoFocus={!isTouch()}
-          size="lg"
           variant={isBlocked ? "outline" : "default"}
           data-page-first
           data-back

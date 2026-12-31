@@ -127,7 +127,7 @@ function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
       className="grid h-auto w-36 content-start justify-stretch gap-2 rounded-md p-0 text-left whitespace-normal aria-pressed:bg-transparent"
       onClick={() => !disabled && run()}
     >
-      <span data-tile-art className="block aspect-square overflow-hidden rounded-full">
+      <span data-tile-art className="block aspect-square overflow-hidden rounded-md">
         <MediaArtwork
           thumbnail={channel.thumbnail}
           title={channel.title}
@@ -139,7 +139,7 @@ function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
         className={
           saved
             ? "flex h-control items-center justify-center gap-1.5 text-body font-normal text-muted-foreground"
-            : "flex h-control items-center justify-center gap-1.5 rounded-full bg-secondary text-body font-normal"
+            : "flex h-control items-center justify-center gap-1.5 rounded-md bg-secondary text-body font-normal"
         }
       >
         <Sign aria-hidden="true" className="size-4" />

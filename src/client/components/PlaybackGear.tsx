@@ -80,7 +80,7 @@ export function PlaybackGear({
         <Button
           ref={gear}
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className={className}
           data-panel="settings"
           aria-label="Options"
