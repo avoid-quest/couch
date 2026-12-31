@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Action, PlaybackControls } from "../src/shared/protocol";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { ClientSessionState } from "../src/client/session/session";
+import type { VolumeMove } from "../src/client/session/move-volume";
 
 // Exercise the product components and their emitted commands. Only browser/hook
 // boundaries are replaced; these tests do not qualify physical audio or timing.
@@ -172,7 +173,7 @@ type Props = {
   disabled?: boolean;
   value?: number;
   onClick?: () => unknown;
-  onCommit?: (value: number) => unknown;
+  begin?: () => VolumeMove;
   [key: string]: unknown;
 };
 const elements = (node: ReactNode): { type: unknown; key: string | null; props: Props }[] =>
@@ -290,14 +291,14 @@ test("audience volume and mute read and change only its own device; Remote can n
   const tree = PlaybackVolume({ state, connected: true, run });
   const all = elements(tree);
   expect(all.find((item) => item.props.label === "Your volume")!.props.value).toBe(27);
-  await all.find((item) => item.props.label === "Your volume")!.props.onCommit!(40);
+  await all.find((item) => item.props.label === "Your volume")!.props.begin!().end(40);
   await all.find((item) => item.props["aria-label"] === "Mute")!.props.onClick!();
   expect(sent).toEqual([
     { type: "volume", deviceId: here, volume: 40 },
     { type: "mute", deviceId: here, muted: true },
   ]);
   const remote = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId: "tv" }));
-  await remote.find((item) => item.props.label === "Volume")!.props.onCommit!(32);
+  await remote.find((item) => item.props.label === "Volume")!.props.begin!().end(32);
   // That TV was muted.
   expect(sent.slice(-2)).toEqual([
     { type: "volume", deviceId: "tv", volume: 32 },
@@ -312,9 +313,9 @@ test("turning up what is muted lets it be heard, for one device as for all of th
   const turn = async (volume: number, targetDeviceId?: string) => {
     sent.length = 0;
     const slider = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId })).find(
-      (element) => element.props.onCommit,
+      (element) => element.props.begin,
     )!;
-    await slider.props.onCommit!(volume);
+    await slider.props.begin!().end(volume);
     return [...sent];
   };
   expect(await turn(40)).toEqual([

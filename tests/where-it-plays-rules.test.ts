@@ -12,7 +12,7 @@ import {
   reopens,
   soundActions,
   stopsHere,
-  volumeActions,
+  volumeAction,
 } from "../src/client/session/where-it-plays";
 import type { DeviceSummary, Output, PlaybackSummary } from "../src/shared/protocol";
 import type { LiveSource } from "../src/shared/live-input";
@@ -333,12 +333,14 @@ describe("consent", () => {
 
   test("a device turned down to 0 is only silent: its sound and its slider stay", () => {
     const state = session({ outputs: [both("tv")] });
-    expect(volumeActions(row(state, "tv"), 0)).toEqual([
-      { type: "volume", deviceId: "tv", volume: 0 },
-    ]);
+    expect(volumeAction(row(state, "tv"), 0)).toEqual({
+      type: "volume",
+      deviceId: "tv",
+      volume: 0,
+    });
     const silent = row({ ...state, devices: [device(here), device("tv", { volume: 0 })] }, "tv");
     expect(silent.level).toMatchObject({ enabled: true, sound: true, value: 0 });
-    expect(volumeActions(silent, 30)).toEqual([{ type: "output", deviceId: "tv", level: 30 }]);
+    expect(volumeAction(silent, 30)).toEqual({ type: "output", deviceId: "tv", level: 30 });
     // Its Sound sign is what takes the sound out.
     expect(silent.sound.action).toEqual({ type: "output", deviceId: "tv", level: 0 });
   });

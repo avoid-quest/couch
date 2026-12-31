@@ -10,6 +10,7 @@ import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
+import { moveVolume } from "@/session/move-volume";
 import { isTvPresentation } from "@/session/presentation";
 import { adjust, sliders } from "@/navigation";
 import { formatDuration, formatEndTime } from "@/time-format";
@@ -529,12 +530,18 @@ export function PlaybackVolume({
           disabled={!ready}
           // A remote's press moves Volume 2, fine enough for a level between quiet and loud.
           keyboardStep={isTvPresentation() ? 2 : 1}
-          // Turned up it is heard again, as a device's own is (soundActions).
-          onCommit={async (volume) => {
-            const on = target ? { deviceId: target } : {};
-            if (!(await run({ type: "volume", volume, ...on }))) return false;
-            return !silent || !volume || run({ type: "mute", muted: false, ...on });
-          }}
+          playback={target ? undefined : state.playback}
+          begin={() =>
+            moveVolume(run, {
+              deviceId: target,
+              isMuted: silent,
+              last: (volume) => ({
+                type: "volume",
+                volume,
+                ...(target ? { deviceId: target } : {}),
+              }),
+            })
+          }
         />
       )}
       {/* Its number reads like each device fader's, with no "%". */}

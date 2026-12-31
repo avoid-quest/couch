@@ -6,8 +6,9 @@ import { ButtonLink } from "@/components/ButtonLink";
 import { DeviceName } from "@/components/DeviceName";
 import { RangeControl } from "@/components/RangeControl";
 import { cn } from "@/lib/utils";
+import { moveVolume } from "@/session/move-volume";
 import { isTouch, isTvPresentation } from "@/session/presentation";
-import { hereToo, soundActions, volumeActions, type Row } from "@/session/where-it-plays";
+import { hereToo, soundActions, volumeAction, type Row } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
 import { nameOf, rowName, type MixerProps } from "./parts";
 
@@ -76,11 +77,9 @@ export function Device({ row, connected, run, onOpen }: Change & { row: Row; onO
   const id = useId();
   const { device, output, plays, status } = row;
   const name = rowName(row);
-  const send = async (actions: Action[]) => {
-    for (const action of actions) if (!(await run(action))) return false;
-    return true;
+  const change = async (action: Action) => {
+    for (const next of soundActions(row, action)) if (!(await run(next))) return;
   };
-  const change = (action: Action) => send(soundActions(row, action));
   return (
     <>
       <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
@@ -110,15 +109,7 @@ export function Device({ row, connected, run, onOpen }: Change & { row: Row; onO
           onCheckedChange={() => void change(plays.action)}
         />
       </div>
-      {output && (
-        <Parts
-          row={row}
-          name={name}
-          connected={connected}
-          change={change}
-          onVolume={(volume) => send(volumeActions(row, volume))}
-        />
-      )}
+      {output && <Parts row={row} name={name} connected={connected} run={run} change={change} />}
     </>
   );
 }
@@ -131,14 +122,12 @@ function Parts({
   row,
   name,
   connected,
+  run,
   change,
-  onVolume,
-}: {
+}: Change & {
   row: Row;
   name: string;
-  connected: boolean;
-  change: (action: Action) => Promise<boolean>;
-  onVolume: (volume: number) => Promise<boolean>;
+  change: (action: Action) => Promise<void>;
 }) {
   const { device, showsPictures, picture, sound, level } = row;
   const isHeard = sound.on && !device.muted;
@@ -182,7 +171,13 @@ function Parts({
             value={level.value}
             max={100}
             disabled={!connected || !level.enabled}
-            onCommit={onVolume}
+            begin={() =>
+              moveVolume(run, {
+                deviceId: device.id,
+                isMuted: device.muted,
+                last: (volume) => volumeAction(row, volume),
+              })
+            }
           />
         </div>
       ) : (
