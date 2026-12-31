@@ -71,6 +71,8 @@ const adapters = (
   spotify: browseSpotify,
 });
 const providerIds = new Set(Object.keys(adapters(async () => "")));
+// Every source's search, and RaiPlay's live channels beside it, at once.
+const maxReads = providerIds.size + 1;
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
   if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value))
@@ -271,8 +273,34 @@ export function createProviders({
     { promise: Promise<ProviderPage>; controller: AbortController; waiters: number }
   >();
   const shutdown = new AbortController();
+  const waiting: Array<() => void> = [];
   let active = 0;
   let closed = false;
+  // Counts distinct upstream work, including canceled work still settling. Past the limit a read waits in line, which
+  // it leaves when it is canceled.
+  function takeTurn(signal: AbortSignal) {
+    if (active < maxReads) {
+      active++;
+      return Promise.resolve();
+    }
+    const turn = Promise.withResolvers<void>();
+    const start = () => {
+      signal.removeEventListener("abort", leave);
+      active++;
+      turn.resolve();
+    };
+    const leave = () => {
+      waiting.splice(waiting.indexOf(start), 1);
+      turn.reject(signal.reason);
+    };
+    waiting.push(start);
+    signal.addEventListener("abort", leave, { once: true });
+    return turn.promise;
+  }
+  function endTurn() {
+    active--;
+    waiting.shift()?.();
+  }
   const wrongMethod = (allow: string) =>
     Response.json({ error: "Method not allowed." }, { status: 405, headers: { Allow: allow } });
   function cachedItem(
@@ -477,13 +505,9 @@ export function createProviders({
         callerSignal.throwIfAborted();
         let work = pending.get(key);
         if (!work) {
-          // Count distinct upstream work, including canceled work still settling.
-          if (active >= providerIds.size + 1)
-            throw new ProviderError("The catalog is busy. Try again shortly.", 503);
           const controller = new AbortController();
           const signal = AbortSignal.any([controller.signal, shutdown.signal]);
-          active++;
-          const promise = (async () => {
+          const read = async () => {
             signal.throwIfAborted();
             const page = await browse[provider](
               {
@@ -500,10 +524,12 @@ export function createProviders({
               expires: Date.now() + (provider === "twitch" ? 20_000 : 60_000),
             });
             return page;
-          })().finally(() => {
-            active--;
-            if (pending.get(key)?.controller === controller) pending.delete(key);
-          });
+          };
+          const promise = takeTurn(signal)
+            .then(() => read().finally(endTurn))
+            .finally(() => {
+              if (pending.get(key)?.controller === controller) pending.delete(key);
+            });
           work = { promise, controller, waiters: 0 };
           pending.set(key, work);
         }
