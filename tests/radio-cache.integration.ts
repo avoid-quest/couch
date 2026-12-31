@@ -36,7 +36,7 @@ test("configured playlist rows take precedence over fresh directory search metad
     const [search] = await radio.search({ q: "FM" });
     assert.equal(search?.name, "Directory FM");
     assert.deepEqual(await radio.getStation(stationId), local);
-    assert.equal(directoryCalls, 1);
+    assert.equal(directoryCalls, 2);
   } finally {
     radio.close();
   }
@@ -85,6 +85,40 @@ test("a favorite saved with main's station ID is still found, played and matched
     assert.equal(search.pathname, "/json/stations/search");
     assert.equal(search.searchParams.get("countrycode"), "IT");
     assert.equal(search.searchParams.has("is_https"), false);
+  } finally {
+    radio.close();
+  }
+});
+
+test("a directory search finds stations by name, then by genre, each once", async () => {
+  let genres = false;
+  const station = (id: number, name: string) => ({
+    stationuuid: `00000000-0000-4000-8000-00000000000${id}`,
+    name,
+    url: `https://audio.example/${id}`,
+    homepage: "",
+    countrycode: "US",
+    codec: "MP3",
+    bitrate: 128,
+  });
+  const radio = createRadio({
+    databasePath: ":memory:",
+    servers: ["https://fixture.api.radio-browser.info"],
+    fetch: async (input) => {
+      const { searchParams } = new URL(String(input));
+      if (searchParams.get("tag") === "jazz" && !genres) return new Response(null, { status: 500 });
+      if (searchParams.get("tag") === "jazz")
+        return Response.json([station(1, "KEXP"), station(2, "Jazz FM")]);
+      if (searchParams.get("name") === "jazz") return Response.json([station(2, "Jazz FM")]);
+      return Response.json([]);
+    },
+  });
+  try {
+    const names = async () => (await radio.search({ q: "jazz" })).map(({ name }) => name);
+    // Those found by name don't wait for a directory that can't tell genres, and the next search asks for them again.
+    assert.deepEqual(await names(), ["Jazz FM"]);
+    genres = true;
+    assert.deepEqual(await names(), ["Jazz FM", "KEXP"]);
   } finally {
     radio.close();
   }

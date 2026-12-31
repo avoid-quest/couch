@@ -135,7 +135,8 @@ test("Kit's sources send no trace headers to a third party through Core's runtim
     t.after(() => radio.close());
     await radio.search({ q: "jazz" });
   }
-  assert.equal(received.length, 2);
+  // Each search asks for the name and for the genre.
+  assert.equal(received.length, 4);
   for (const headers of received)
     for (const name of ["b3", "traceparent", "tracestate"])
       assert.equal(headers[name], undefined, name);

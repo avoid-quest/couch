@@ -25,7 +25,14 @@ import {
 } from "@avoid.quest/ui";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { focusPageControl, openLayer } from "@/navigation";
-import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search";
+import {
+  isLink,
+  linkOf,
+  readSearchState,
+  searchLocation,
+  searchRelevance,
+  typedRow,
+} from "@/search";
 import {
   chipScopes,
   chooseScope,
@@ -75,7 +82,7 @@ const sourceOf = (url?: string) => {
 
 /**
  * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
- * in, recent searches and what was played; typing suggests only what the client already holds.
+ * in, recent searches and what was played; typing suggests what Core holds, and what the fast sources find.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
  * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
  * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
@@ -151,6 +158,10 @@ export function HeaderSearch({ className }: { className?: string }) {
   useEffect(() => {
     setRecents(installationId ? readSearchRecents(installationId) : []);
   }, [installationId]);
+  const remember = (query: string) => {
+    if (query && !isLink(query) && installationId)
+      setRecents(rememberSearch(installationId, query));
+  };
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
     if (!query && !results) {
       // OK on the TV's magnifier, which stands before the field.
@@ -163,8 +174,7 @@ export function HeaderSearch({ className }: { className?: string }) {
     const href = query
       ? searchLocation({ query, ...(isLink(query) ? { source: "All" } : scope) })
       : "/";
-    if (query && !isLink(query) && installationId)
-      setRecents(rememberSearch(installationId, query));
+    remember(query);
     if (action !== "clear") {
       setOpen(false);
       // The on-screen keyboard would cover the results.
@@ -417,6 +427,10 @@ export function HeaderSearch({ className }: { className?: string }) {
             )}
             value={value}
             onChange={(event) => type(event.target.value)}
+            // The field keeps the focus after a choice, so a press opens the palette again.
+            onClick={() => {
+              if (!open) show();
+            }}
             onCompositionStart={() => {
               composing.current = true;
             }}
@@ -598,6 +612,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                 rowKeys={rowKeys}
                 onSelectRow={setSelected}
                 onRun={(run) => leave(run)}
+                onPlayed={remember}
                 onSearch={() => search(text, "enter")}
                 onRecent={pick}
                 onOpen={(href) => leave(() => details.open(href))}
@@ -741,12 +756,12 @@ const placeOf = (item: Placed) => [
   item.creator?.title,
 ];
 
-// The cached lists the palette draws on; each is read from the client's cache and never fetched from here.
+// The lists Core holds that the palette draws on, read while it is open; no online source is searched for them.
 function useHeld() {
-  const { credentials } = useSessionGate();
+  const { connected, credentials } = useSessionGate();
   const { recentRadio } = useShell();
   const api = credentials ?? { origin: "", token: "" };
-  const held = { enabled: false } as const;
+  const held = { enabled: connected && !!credentials };
   const later = useQuery({ ...forLaterQuery(api), ...held }).data?.items ?? [];
   const kept = useQuery({ ...providerFavoritesQuery(api), ...held }).data?.favorites ?? [];
   const played = useQuery({ ...historyQuery(api), ...held }).data?.items ?? [];
@@ -861,6 +876,7 @@ function Typed({
   rowKeys,
   onSelectRow,
   onRun,
+  onPlayed,
   onSearch,
   onRecent,
   onOpen,
@@ -880,6 +896,8 @@ function Typed({
   rowKeys: RefObject<RowKeys | null>;
   onSelectRow: (value: string) => void;
   onRun: (run: () => void) => void;
+  /** A search whose result was played, to come back to. */
+  onPlayed: (query: string) => void;
   onSearch: () => void;
   onRecent: (query: string) => void;
   onOpen: (href: string) => void;
@@ -934,6 +952,22 @@ function Typed({
       rowKeys.current = null;
     };
   });
+  // Playing a hit makes its query a recent search, once its words are whole ones in the hit: "khruan" finds the band too.
+  const remembering = (hit: SearchHit): SearchHit => {
+    if (!searchRelevance(remote.query).close(hit)) return hit;
+    const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
+      const { label, run } = each;
+      if (!run || (label !== "Play" && label !== "Play all")) return each;
+      return {
+        ...each,
+        run: () => {
+          onPlayed(remote.query);
+          run();
+        },
+      };
+    };
+    return { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
+  };
   const toggle = (hit: SearchHit) => () =>
     setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
   const held = useHeld();
@@ -964,10 +998,21 @@ function Typed({
     <>
       {top &&
         (tv ? (
-          <TopHero hit={top} menu={opened === top.id} onMenu={toggle(top)} onRun={onRun} />
+          <TopHero
+            hit={remembering(top)}
+            menu={opened === top.id}
+            onMenu={toggle(top)}
+            onRun={onRun}
+          />
         ) : (
           <CommandGroup>
-            <HitRow hit={top} large menu={opened === top.id} onMenu={toggle(top)} onRun={onRun} />
+            <HitRow
+              hit={remembering(top)}
+              large
+              menu={opened === top.id}
+              onMenu={toggle(top)}
+              onRun={onRun}
+            />
           </CommandGroup>
         ))}
       {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
@@ -1028,7 +1073,10 @@ function Typed({
               title={station.name}
               detail={station.groupTitle ?? kindLabels.radio}
               thumbnail={station.logoUrl}
-              onSelect={() => onPlayStation(station)}
+              onSelect={() => {
+                if (searchRelevance(text).strong({ title: station.name })) onPlayed(text.trim());
+                onPlayStation(station);
+              }}
             />
           ))}
         </CommandGroup>
@@ -1038,7 +1086,7 @@ function Typed({
           {section.hits.map((hit) => (
             <HitRow
               key={hit.id}
-              hit={hit}
+              hit={remembering(hit)}
               menu={opened === hit.id}
               onMenu={toggle(hit)}
               onRun={onRun}
