@@ -17,6 +17,8 @@ type Options = {
   databasePath: string;
   onChange: () => void;
   queue: (playedBy?: PlaybackActor) => readonly QueueEntry[];
+  /** The queue with what Autoplay goes on with, which can be longer than a list. */
+  evening?: (playedBy?: PlaybackActor) => readonly QueueEntry[];
   upNext?: (playedBy?: PlaybackActor) => readonly QueueEntry[];
   loadQueue: (
     entries: QueueEntry[],
@@ -53,6 +55,13 @@ function playlistName(value: unknown) {
   const name = value.trim().normalize("NFC");
   if (!name || name.length > 80) throw new PlaylistError("Use a name with 1 to 80 characters.");
   return name;
+}
+
+/** What a list is called until somebody names it: the day its evening began, which goes on until five. */
+function eveningName(now: Date) {
+  const began = new Date(now);
+  began.setHours(began.getHours() - 5);
+  return began.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 }
 
 async function body(request: Request) {
@@ -214,6 +223,7 @@ export function createPlaylists({
   databasePath,
   onChange,
   queue,
+  evening = queue,
   upNext,
   loadQueue,
   resolveSource,
@@ -253,10 +263,19 @@ export function createPlaylists({
   const uniqueName = (name: string, id?: string) => {
     if (isTaken(name, id)) throw new PlaylistError("Another list has that name.", 409);
   };
+  /** The name, or the name with a number where another list has it. */
+  const freeName = (wanted: string) => {
+    let name = wanted;
+    for (let number = 2; isTaken(name); number++) name = `${wanted.slice(0, 75)} ${number}`;
+    return name;
+  };
   const selectedQueue = (scope: unknown, playedBy?: PlaybackActor) => {
     if (scope !== undefined && scope !== "upNext")
       throw new PlaylistError("Choose a valid queue scope.");
-    if (scope !== "upNext") return queue(playedBy);
+    if (scope !== "upNext")
+      return evening(playedBy)
+        .filter((entry) => !entry.liveSourceId)
+        .slice(0, 500);
     if (!upNext) throw new PlaylistError("Up next is not available on this TV.", 503);
     return upNext(playedBy);
   };
@@ -273,10 +292,8 @@ export function createPlaylists({
     /** Takes several out at once (saved.ts). */
     take(asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "saved_playlists", asked, (row) => {
-        let name = String(row.name);
-        // Another list has its name by now.
-        for (let number = 2; isTaken(name); number++)
-          name = `${String(row.name).slice(0, 75)} ${number}`;
+        // Another list can have its name by now.
+        const name = freeName(String(row.name));
         return { ...row, name, name_key: name.toLowerCase() };
       });
       if (!taken) return;
@@ -333,7 +350,8 @@ export function createPlaylists({
                   : selectedQueue(input.scope, playedBy),
               };
           if (source) authorize();
-          const name = playlistName(resolution.name);
+          const chosen =
+            source || input.name !== undefined ? playlistName(resolution.name) : undefined;
           const entries = capturePlaylistEntries(resolution.entries);
           const row = db.transaction(() => {
             if (
@@ -342,7 +360,8 @@ export function createPlaylists({
                 .get()!.count >= 100
             )
               throw new PlaylistError("Couch keeps up to 100 lists. Delete one first.");
-            uniqueName(name);
+            if (chosen) uniqueName(chosen);
+            const name = chosen ?? freeName(eveningName(new Date()));
             const saved: Row = {
               id: SecureRandom.uuidV4Unsafe(),
               name,

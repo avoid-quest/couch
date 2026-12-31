@@ -204,6 +204,12 @@ for (const target of [undefined, tvId])
       );
       await until(() => f.phone.state.autoplay?.upcoming.length === 2);
       const [first, second] = f.phone.state.autoplay!.upcoming;
+      const evening = async () =>
+        ((await (await api("", {})).json()) as { playlist: SavedPlaylist }).playlist.entries.map(
+          ({ title }) => title,
+        );
+      const titles = f.phone.state.queue.map(({ title }) => title);
+      assert.deepEqual(await evening(), [...titles, first!.title, second!.title]);
       assert.equal(
         f.phone.state.queue.some((item) => item.id === second!.id),
         false,
@@ -227,6 +233,7 @@ for (const target of [undefined, tvId])
       await f.phone.command({ type: "control", deviceId: tvId });
       const profileId = f.phone.state.activeProfile.id;
       await f.phone.command({ type: "preferences", profileId, preferences: { autoplay: false } });
+      assert.deepEqual(await evening(), titles, "What Up next doesn't show isn't saved");
       assert.equal(
         (await f.phone.command({ type: "play", entryId: second!.id }, target)).ok,
         false,
