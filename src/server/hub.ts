@@ -526,8 +526,10 @@ export async function createHub(options: HubOptions) {
     // inSync: its live inputs play buffered in its Sendspin group when they span Devices (docs/adr/0001).
     // bufferFailure: the buffered stream its relayed receivers waited for failed during this item.
     // silenced: the levels its Volume last brought to 0, so raising it again restores their proportion.
+    // resuming: a Play that brings it to a Device again, whose outcome another Play meanwhile shares.
     generation?: number;
     moving?: symbol;
+    resuming?: Promise<void>;
     inSync?: boolean;
     bufferFailure?: { playbackId: string; error: string };
     silenced?: Map<string, number>;
@@ -1624,6 +1626,7 @@ export async function createHub(options: HubOptions) {
         source,
       );
   };
+  const waitingForDevice = "Waiting for a Device.";
   const release = (playback: Playback, deviceId: string, wait = true) => {
     live.closePlayback(playback.id, deviceId);
     if (playback.leaving?.deviceId === deviceId) playback.leaving.end();
@@ -1639,7 +1642,7 @@ export async function createHub(options: HubOptions) {
     }
     playback.generation = (playback.generation ?? 0) + 1;
     if (wait && !playback.outputs.length && intentOf(playback) !== "live")
-      playback.session.wait("Waiting for a Device.");
+      playback.session.wait(waitingForDevice);
   };
   // A Device that stops serving anything (its fader to 0, consent withdrawn, unpaired) leaves its
   // controllers, away ones too, on the rest of the mix. One that moves to another Playback keeps them.
@@ -2972,13 +2975,12 @@ export async function createHub(options: HubOptions) {
     output: Output,
     authorize: () => void,
     actor: string,
+    resumes = !!playback.choosing,
   ) => {
     const permitted = () => {
       authorize();
       if (!output.picture && !output.sound)
-        throw new Error(
-          "Playback destination was withdrawn. Try Move here again to play it there.",
-        );
+        throw new Error("Playback destination was withdrawn. Try again.");
       requireOutput(output, actor);
       requireReplacement(output.deviceId, actor);
       requireReceiver(playback, output.deviceId);
@@ -3016,9 +3018,9 @@ export async function createHub(options: HubOptions) {
       broadcast();
       return;
     }
-    // The output chosen for a waiting shared source starts it rather than resuming a pause it never had.
+    // The output chosen for a waiting shared source starts it rather than resuming a pause it never had, as Play does.
     const { playbackId } = stateOf(playback).player;
-    if (playback.choosing && playbackId)
+    if (resumes && playbackId)
       await playback.session.command({ type: "pause", playbackId, paused: false }, permitted);
     const moving = (playback.moving = Symbol());
     const generation = playback.generation,
@@ -3032,7 +3034,7 @@ export async function createHub(options: HubOptions) {
         !sockets.has(tab) ||
         newest(output.deviceId) !== tab
       )
-        throw new Error("Playback or destination changed. Try Move here again.");
+        throw new Error("Playback or destination changed. Try again.");
     };
     playback.next = tab;
     playback.joining = output;
@@ -3050,6 +3052,36 @@ export async function createHub(options: HubOptions) {
         playback.moving = undefined;
       }
     }
+    broadcast();
+  };
+  // Play on a Playback whose last Device was switched off: it goes on on the actor's selected Device, a TV's on that
+  // TV, which never leaves another Playback for it.
+  const resume = async (playback: Playback, authorize: () => void, actor: string) => {
+    const tv = store.deviceTv(actor),
+      deviceId = tv ? actor : selected(actor);
+    const free = () => {
+      authorize();
+      requireControl(deviceId, actor);
+      const other = memberOf(deviceId);
+      if (other && other !== playback)
+        throw new ControllerError(
+          `${nameOf(deviceId)} is playing something else. Stop it there, then press Play again.`,
+          409,
+        );
+    };
+    free();
+    try {
+      playback.resuming = sendTo(playback, outputFor(deviceId, actor), free, actor, true);
+      await playback.resuming;
+    } catch (error) {
+      // It waits as before, so a Device that joins later doesn't start it for a Play that failed.
+      if (!playback.outputs.length) playback.session.wait(waitingForDevice);
+      throw error;
+    } finally {
+      playback.resuming = undefined;
+    }
+    if (!tv) return;
+    selectDevice(actor, actor);
     broadcast();
   };
   // Where it plays (#644 Actions): a Device's sound joins or leaves, and a screen's tile toggles
@@ -6368,7 +6400,18 @@ export async function createHub(options: HubOptions) {
                 previous?.release();
                 socket.data.speedHold = playback.session.holdSpeed(action.playbackId);
               }
-            } else await playback.session.command(action, permitted, playedBy);
+            } else if (
+              action.type === "pause" &&
+              !action.paused &&
+              !playback.outputs.length &&
+              !playback.moving &&
+              !sourceOf(playback)
+            )
+              await resume(playback, permitted, deviceId);
+            else {
+              await playback.session.command(action, permitted, playedBy);
+              if (action.type === "pause" && !action.paused) await playback.resuming;
+            }
             if (action.type === "stop") restoreControllers(playback);
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);

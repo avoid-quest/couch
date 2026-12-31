@@ -77,8 +77,10 @@ test("Move here goes on where the film is by then", { timeout: 20_000 }, async (
 
 // A film's server that can keep Core waiting.
 const filmServer = async () => {
-  let gate = Promise.resolve();
+  let gate = Promise.resolve(),
+    asked = 0;
   const server = createServer(async (_request, response) => {
+    asked++;
     await gate;
     response.writeHead(206, {
       "Content-Type": "video/mp4",
@@ -92,6 +94,7 @@ const filmServer = async () => {
   assert.ok(address && typeof address === "object");
   return {
     source: `http://127.0.0.1:${address.port}/film.mp4`,
+    asked: () => asked,
     hold: () => {
       const { promise, resolve } = Promise.withResolvers<void>();
       gate = promise;
@@ -155,3 +158,272 @@ test(
     }
   },
 );
+
+// The film on the TV, at 40 seconds, and nobody plays it any more. Opened again, it only loads, at 40 seconds.
+const switchedOff = async (
+  f: Awaited<ReturnType<typeof liveFixture>>,
+  { source = `${f.hub.origin}/api/health`, secure = false, again = false } = {},
+) => {
+  const tv = await f.connect(2, "&video=1&audio=1", secure);
+  await f.receiver.command({
+    type: "enqueue",
+    entry: { id: "film", title: "Film", source },
+    playNow: true,
+    deviceId: tv.id,
+  });
+  await until(() => !!tv.load());
+  const first = tv.load()!.playbackId;
+  tv.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+  await until(() => f.receiver.state.player.status === "playing");
+  if (again) {
+    await f.receiver.command({ type: "stop", playbackId: first });
+    await f.receiver.command({ type: "play", entryId: "film" });
+    await until(() => tv.load()!.playbackId !== first);
+    assert.equal(tv.load()!.startPosition, 40);
+  }
+  await f.receiver.command({ type: "output", deviceId: tv.id, picture: false, level: 0 });
+  await until(() => f.receiver.state.outputs?.length === 0);
+  return { tv, playbackId: f.receiver.state.player.playbackId! };
+};
+
+test(
+  "Play goes on where the film was after its last device was switched off",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await switchedOff(f);
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      await until(() => tv.load()?.playbackId !== playbackId);
+      const { paused, startPosition } = tv.load()!;
+      assert.equal(paused, false);
+      assert.ok(startPosition! >= 40 && startPosition! < 42, `at ${startPosition}`);
+      assert.deepEqual(
+        f.receiver.state.outputs?.map((output) => output.deviceId),
+        [tv.id],
+      );
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play on a Playback without a device doesn't interrupt what the device plays by then",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await switchedOff(f);
+      await tv.command({
+        type: "enqueue",
+        entry: { id: "song", title: "Song", source: `${f.hub.origin}/api/health` },
+        playNow: true,
+        deviceId: tv.id,
+      });
+      await until(() => tv.state.currentEntryId === "song");
+      const { playbackId: song } = tv.load()!;
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.equal(played.ok, false);
+      assert.match(played.error!, /^Other is playing something else/);
+      assert.equal(tv.load()?.playbackId, song);
+      const film = f.receiver.state.playbacks?.find(({ title }) => title === "Film");
+      assert.deepEqual(film?.outputs, []);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+for (const after of ["nothing", "another film"])
+  test(
+    `Play starts a film whose device was switched off while Core still opened it, after ${after}`,
+    { timeout: 20_000 },
+    async () => {
+      const f = await liveFixture(),
+        film = await filmServer();
+      try {
+        // A page on HTTPS gets the film through Core, which looks at it first.
+        const room = await f.connect(2, "&audio=1", true);
+        if (after === "another film") {
+          await f.receiver.command({
+            type: "enqueue",
+            entry: { id: "first", title: "First", source: film.source },
+            playNow: true,
+            deviceId: room.id,
+          });
+          await until(() => !!room.load());
+          room.report({ playbackId: room.load()!.playbackId, position: 30, duration: 100 });
+          await until(() => f.receiver.state.player.status === "playing");
+        }
+        const before = room.load();
+        const answer = film.hold();
+        await f.receiver.command({
+          type: "enqueue",
+          entry: { id: "film", title: "Film", source: `${film.source}?2` },
+          playNow: true,
+          deviceId: room.id,
+        });
+        await until(() => f.receiver.state.currentEntryId === "film");
+        await until(() => f.receiver.state.outputs?.length === 1);
+        await f.receiver.command({ type: "output", deviceId: room.id, level: 0 });
+        await until(() => f.receiver.state.outputs?.length === 0);
+        const playbackId = f.receiver.state.player.playbackId!;
+        const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+        assert.ok(played.ok, played.error);
+        assert.equal(f.receiver.state.outputs?.length, 1);
+        assert.equal(room.load(), before);
+        answer();
+        await until(() => room.load() !== before);
+        assert.notEqual(room.load()!.paused, true);
+      } finally {
+        film.close();
+        await f.close();
+      }
+    },
+  );
+
+test(
+  "Play on a shared source without a device leaves it waiting in Where it plays",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
+    try {
+      await f.publish("screen");
+      await f.publisher.command({
+        type: "playLive",
+        sourceId: "screen",
+        deviceId: f.publisher.id,
+      });
+      await until(() => !!f.publisher.state.player.playbackId);
+      const playbackId = f.publisher.state.player.playbackId!;
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      assert.deepEqual(f.publisher.state.outputs, []);
+      assert.equal(f.receiver.load(), undefined);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play keeps a film's saved place when its device was switched off before it told its place",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await switchedOff(f, { again: true });
+      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      await until(() => tv.load()?.playbackId !== playbackId);
+      assert.equal(tv.load()!.startPosition, 40);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Play on a TV goes on on that TV, not on the Couch computer",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const host = await f.connect(-1),
+        { playbackId } = await switchedOff(f),
+        tv = await f.connect(0, "&tv=1&video=1&audio=1");
+      const played = await tv.command({ type: "pause", playbackId, paused: false });
+      assert.ok(played.ok, played.error);
+      await until(() => !!tv.load() || !!host.load());
+      assert.equal(host.load(), undefined);
+      await until(() => tv.state.controlling === tv.id && tv.state.outputs?.length === 1);
+      assert.equal(tv.state.outputs![0]!.deviceId, tv.id);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "a Play that failed says that the film waits, and a device that joins later doesn't start it",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture(),
+      film = await filmServer();
+    try {
+      const { tv: room, playbackId } = await switchedOff(f, { source: film.source, secure: true });
+      const answer = film.hold(),
+        asked = film.asked();
+      const playing = f.receiver.command({ type: "pause", playbackId, paused: false });
+      await until(() => film.asked() > asked);
+      room.socket.close();
+      await until(() => !f.receiver.state.devices?.find((device) => device.id === room.id)?.online);
+      answer();
+      const played = await playing;
+      assert.equal(played.ok, false);
+      assert.doesNotMatch(played.error!, /Move here/);
+      await until(() => f.receiver.state.player.error === "Waiting for a Device.");
+      const back = await f.connect(2, "&video=1&audio=1", true);
+      const joined = await f.receiver.command({ type: "output", deviceId: back.id, level: 50 });
+      assert.ok(joined.ok, joined.error);
+      await until(() => !!back.load());
+      assert.equal(back.load()!.paused, true);
+    } finally {
+      film.close();
+      await f.close();
+    }
+  },
+);
+
+for (const fails of [false, true])
+  test(
+    `Play pressed again while the film opens ${fails ? "fails" : "starts"} with the first`,
+    { timeout: 20_000 },
+    async () => {
+      const f = await liveFixture(),
+        film = await filmServer();
+      try {
+        const { tv, playbackId } = await switchedOff(f, { source: film.source, secure: true });
+        const answer = film.hold(),
+          asked = film.asked(),
+          before = tv.messages.length;
+        const press = (paused = false) => f.receiver.command({ type: "pause", playbackId, paused });
+        const first = press();
+        await until(() => film.asked() > asked);
+        await press(true);
+        let answered = false;
+        const second = press().finally(() => {
+          answered = true;
+        });
+        // An answer of its own would be here within a few others.
+        for (let answers = 0; answers < 5; answers++) await f.receiver.ask();
+        assert.equal(answered, false);
+        if (fails) {
+          tv.socket.close();
+          await until(
+            () => !f.receiver.state.devices?.find((device) => device.id === tv.id)?.online,
+          );
+        }
+        answer();
+        const results = await Promise.all([first, second]);
+        assert.deepEqual(
+          results.map(({ ok }) => ok),
+          [!fails, !fails],
+        );
+        if (fails) {
+          assert.ok(results[0].error);
+          assert.equal(results[1].error, results[0].error);
+          await until(() => f.receiver.state.player.error === "Waiting for a Device.");
+        } else {
+          await until(() => tv.load()?.playbackId !== playbackId);
+          assert.equal(tv.load()!.paused, false);
+          assert.equal(loadsSince(tv, before), 1);
+        }
+      } finally {
+        film.close();
+        await f.close();
+      }
+    },
+  );

@@ -24,6 +24,17 @@ test("a pause that Core gives a reason for says it, and one that somebody presse
   expect(playbackStatus(state("paused"), true).quiet).toBe(true);
 });
 
+test("without a device a film's pause stays quiet, and a shared source says why it waits", () => {
+  const error = "Mac is sharing this source. Choose where it plays.";
+  const player = { status: "paused", playbackId: "playback", error };
+  const film = state("paused", { player, outputs: [] });
+  expect(playbackStatus(film, true).quiet).toBe(true);
+  const queue = [{ id: "one", source: "live:screen", liveSourceId: "screen" }];
+  const shared = playbackStatus({ ...film, queue } as ClientSessionState, true);
+  expect(shared.quiet).toBeUndefined();
+  expect(shared.detail).toBe(error);
+});
+
 test("a device that can't play what other devices play says why, and theirs don't", async () => {
   await loadDeviceId();
   const error = "Failed to open media";

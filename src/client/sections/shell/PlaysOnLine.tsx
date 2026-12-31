@@ -21,6 +21,7 @@ import { isDesktop, subscribeDesktop } from "./Outputs";
 import { useShell } from "./shell-context";
 
 type Destination = NonNullable<ReturnType<typeof playsOn>>;
+const choose = "Choose what you control";
 
 function destination(at: Destination) {
   if (!at.elsewhere) return "This device";
@@ -29,19 +30,23 @@ function destination(at: Destination) {
 
 function PlaybackPicker({
   playbacks,
+  name,
   children,
 }: {
   playbacks: PlaybackSummary[];
+  name: string;
   children: ReactNode;
 }) {
   const { state, connected, tvPresentation } = useSessionGate();
   const { selectPlayback } = useShell();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  // A finger's target reaches past the text to the sides and down: right above it is the title's own.
   const trigger = (
     <button
       type="button"
+      aria-label={name}
       disabled={!connected}
-      className="flex min-w-0 max-w-full shrink-0 items-center gap-1 rounded-full px-1 font-medium text-foreground hover:bg-accent"
+      className="relative touch:after:absolute touch:after:-inset-x-2 touch:after:top-0 touch:after:-bottom-3 flex min-w-0 max-w-full shrink-0 items-center gap-1 rounded-full px-1 font-medium text-foreground hover:bg-accent"
     >
       {children}
       <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
@@ -92,7 +97,7 @@ function PlaybackPicker({
       <SheetTrigger render={trigger} />
       <SheetContent side="bottom" className="bg-background px-(--gutter) py-4">
         <div className="mx-auto grid w-full max-w-3xl gap-1">
-          <SheetTitle className="mb-2 pr-11">Choose what you control</SheetTitle>
+          <SheetTitle className="mb-2 pr-11">{choose}</SheetTitle>
           {playbacks.map((playback) => (
             <SheetClose
               key={playback.id}
@@ -133,15 +138,16 @@ export function PlaysOnLine({
   // Also when the controlled Playback stopped running (it can't play), so a running one stays in reach.
   const canPick = choices.some((playback) => playback.id !== state?.playback);
   // The same elements with or without where it plays, so a focused link survives another device joining.
-  const shown = !!at && (canPick || (at.elsewhere && !overPicture));
-  const label = at && (
+  const shown = canPick || (!!at?.elsewhere && !overPicture);
+  const place = at && `on ${at.deviceId === deviceId() && !at.more ? "This device" : at.name}`,
+    more = at?.more ? `+${at.more}` : "";
+  const label = (
     <>
-      <span className="truncate">
-        on {at.deviceId === deviceId() && !at.more ? "This device" : at.name}
-      </span>
-      {!!at.more && <span className="shrink-0">+{at.more}</span>}
+      <span className="truncate">{place ?? choose}</span>
+      {more && <span className="shrink-0">{more}</span>}
     </>
   );
+  const name = place ? `${choose}: ${place} ${more}`.trim() : choose;
   return (
     <div
       className={
@@ -163,7 +169,9 @@ export function PlaysOnLine({
       </div>
       {shown &&
         (canPick ? (
-          <PlaybackPicker playbacks={choices}>{label}</PlaybackPicker>
+          <PlaybackPicker playbacks={choices} name={name}>
+            {label}
+          </PlaybackPicker>
         ) : (
           <span className="flex min-w-0 max-w-full shrink-0 gap-1 font-medium text-foreground">
             {label}
