@@ -17,6 +17,10 @@ const leastInHand = 7 * ms;
 // A chunk this much later than those is hidden and not waited for, unless one comes that late again within those two
 // seconds.
 const stray = 5 * ms;
+// This soon after it, it's still the same stall: as Chrome collects a phone's garbage the page stands still, and right
+// after that once more, to delete the sources it has played. That one's chunks mostly came 20 to 84 ms after the first's,
+// and longer would only keep it from learning sooner that the air is worse now.
+const sameStall = 100 * ms;
 // What a stall held comes sooner and sooner, and tells nothing about the air. Once this much sound came no sooner any
 // more it has learned how late chunks are now, also before its first sound. More of it made nothing better on recorded
 // phones and cables.
@@ -163,11 +167,14 @@ export function createLiveHider() {
     // The output stood still: what came before tells nothing.
     if (late < known - furthest) forget();
     const isStray = late > known + stray,
-      isLong = late > soon + furthest;
-    if (!isLearning && isStray && now - (isLong ? stalledBefore : strayAt) > memory * partFrames) {
+      isLong = late > soon + furthest,
+      since = now - (isLong ? stalledBefore : strayAt),
+      isSame = !isLong && since < sameStall;
+    if (!isLearning && isStray && (isSame || since > memory * partFrames)) {
       isLearning = true;
       if (isLong) [stalledBefore, stalledAt] = [stalledAt, now];
-      else strayAt = now;
+      // Chunks that keep coming late are waited for that long after the first of them.
+      else if (!isSame) strayAt = now;
     }
     if (isLearning && isStray) {
       if (late < learned.soon - stray) Object.assign(learned, { frames: 0, late, soon: late });

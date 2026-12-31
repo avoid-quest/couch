@@ -22,7 +22,8 @@ const takesAsSet = /Firefox/.test(globalThis.navigator?.userAgent ?? "");
 // from: the frame its buffer begins at. end: of its sound, or of the 2 ms it dies away in where nothing follows in time.
 type Piece = { source: AudioBufferSourceNode; buffer: AudioBuffer; from: number; end: number };
 
-export function createLiveSources(context: AudioContext, output: AudioNode) {
+// keeps: its chunks' arrays are used again (live-ring.ts).
+export function createLiveSources(context: AudioContext, output: AudioNode, keeps = false) {
   const rate = context.sampleRate,
     hider = createLiveHider(),
     places: Place[] = Array.from({ length: blocks }, () => hider.save()),
@@ -132,7 +133,7 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
         hider.push(chunk, at);
         // The hider has a copy. A phone's browser would keep the chunk until it collects all its garbage, and does that
         // the sooner the more there is: it holds up the page, the Worker and the sound's own thread.
-        for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
+        if (!keeps) for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
       }
       // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
       // goes out first.
@@ -147,8 +148,16 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
 
   return {
     takeStats: hider.takeStats,
-    // A chunk that follows the last one, as it comes.
-    push: (chunk: LiveChunk) => void came.push({ chunk, at: changeable() }),
+    // The chunks that wait to be planned.
+    get length() {
+      return came.length;
+    },
+    // A chunk that follows the last one, as it comes. A context that waits for a tap plays nothing: what it was given would
+    // pile up, and its arrays may be used again.
+    push(chunk: LiveChunk) {
+      if (context.state === "running") came.push({ chunk, at: changeable() });
+      else came = [];
+    },
     // Once for all that came. They can wait while enough of the sound before them is planned.
     planIfDue() {
       if (came.length && (known - changeable() <= enough || hider.isFar(end))) planAnew();
