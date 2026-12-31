@@ -138,8 +138,10 @@ import { providerNames } from "../../../shared/providers";
 export const searchError = (reason: unknown) =>
   reason instanceof Error ? reason.message : "Didn't respond.";
 /**
- * One action at a time from a result list, for this connection: a reconnect or another Core ends what was started, and
- * a failure that outlives it isn't reported. `lifetime` is the connection's, unset while offline.
+ * Actions from a result list, for this connection: a reconnect or another Core ends what was started, and a failure
+ * that outlives it isn't reported. `action` runs one at a time; `start`, for Play, doesn't mind another running and
+ * only ignores a second press on what it's already starting (`target`). `lifetime` is the connection's, unset while
+ * offline.
  */
 export function useSearchAction(
   props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
@@ -153,19 +155,30 @@ export function useSearchAction(
     setBusy(false);
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
-  async function action(failure: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
-    if (busy || !props.connected || !lifetime.current || lifetime.current.signal.aborted) return;
-    const signal = lifetime.current.signal;
-    setBusy(true);
+  type Work = (signal: AbortSignal) => Promise<boolean | void>;
+  async function attempt(signal: AbortSignal, failure: string, work: Work) {
     try {
       await work(signal);
     } catch (reason) {
       if (!signal.aborted) failed(failure, reason);
-    } finally {
-      if (!signal.aborted) setBusy(false);
     }
   }
-  return { busy, lifetime, action };
+  const starting = useRef(new Set<string>());
+  async function start(target: string, failure: string, work: Work) {
+    const signal = lifetime.current?.signal;
+    if (!props.connected || !signal || signal.aborted || starting.current.has(target)) return;
+    starting.current.add(target);
+    await attempt(signal, failure, work);
+    starting.current.delete(target);
+  }
+  async function action(failure: string, work: Work) {
+    const signal = lifetime.current?.signal;
+    if (busy || !props.connected || !signal || signal.aborted) return;
+    setBusy(true);
+    await attempt(signal, failure, work);
+    if (!signal.aborted) setBusy(false);
+  }
+  return { busy, lifetime, action, start };
 }
 export function collectionLabel(item: ProviderItem): SearchHit["collection"] {
   if (item.kind === "media") return;
@@ -346,7 +359,7 @@ function OnlineResults(props: Props) {
   });
   const savedWeb = (item: ProviderItem) =>
     later.data?.items.find((entry) => entry.url === item.url);
-  const { busy, lifetime, action } = useSearchAction(props);
+  const { busy, lifetime, action, start } = useSearchAction(props);
   const removals = useRemovals(props);
   // Only presentation state is retained locally. Query owns pages, requests,
   // errors and retries, so changing a query or connection retires its reads.
@@ -373,7 +386,7 @@ function OnlineResults(props: Props) {
     deviceId?: string,
     fromStart = false,
   ) {
-    void action(`Couldn't ${playNow ? "play" : "queue"} ${item.title}.`, async (signal) => {
+    const send = async (signal: AbortSignal) => {
       const ok = await props.onCommand?.({
         type: "enqueueProvider",
         provider: item.provider,
@@ -390,7 +403,9 @@ function OnlineResults(props: Props) {
       });
       if (ok && !signal.aborted) props.onEnqueued();
       return ok ?? false;
-    });
+    };
+    if (playNow) void start(`${item.url} ${deviceId ?? ""}`, `Couldn't play ${item.title}.`, send);
+    else void action(`Couldn't queue ${item.title}.`, send);
   }
   function save(item: ProviderItem, saved: boolean) {
     void action(`Couldn't ${saved ? "remove" : "save"} ${item.title}.`, async (signal) => {

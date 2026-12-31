@@ -39,7 +39,7 @@ export function SearchRadioResults(props: Props) {
 function RadioResults(props: Props) {
   const client = useQueryClient();
   const navigation = useDetailNavigation();
-  const { busy, action } = useSearchAction(props);
+  const { busy, action, start } = useSearchAction(props);
   const removals = useRemovals(props);
   const title = props.source;
   const directory = title === "Radio directory",
@@ -82,20 +82,20 @@ function RadioResults(props: Props) {
   }
   function play(station: RadioStation, playNow: boolean, deviceId?: string) {
     const on = deviceId ? { deviceId } : {};
-    void action(
-      `Couldn't ${playNow ? "play" : "queue"} ${station.name}.`,
-      async () =>
-        (await props.onCommand?.(
-          station.sourceId
-            ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), playNow, ...on }
-            : {
-                type: "enqueue",
-                entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
-                playNow,
-                ...on,
-              },
-        )) ?? false,
-    );
+    const send = async () =>
+      (await props.onCommand?.(
+        station.sourceId
+          ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), playNow, ...on }
+          : {
+              type: "enqueue",
+              entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
+              playNow,
+              ...on,
+            },
+      )) ?? false;
+    if (playNow)
+      void start(`${station.id} ${deviceId ?? ""}`, `Couldn't play ${station.name}.`, send);
+    else void action(`Couldn't queue ${station.name}.`, send);
   }
   function save(station: RadioStation, saved: boolean) {
     void action(`Couldn't ${saved ? "remove" : "save"} ${station.name}.`, async (signal) => {
