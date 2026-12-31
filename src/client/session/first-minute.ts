@@ -11,6 +11,10 @@ const isSounding = ({ running, status }: PlaybackSummary) =>
 const plays = (playback: PlaybackSummary, id: string) =>
   playback.outputs.some((output) => output.deviceId === id);
 
+/** The Live that `here` may join. It comes before what else plays: whoever joins the Couch now most likely came for it. */
+export const liveInTheHouse = (state: State, here: string) =>
+  state.liveSources?.find((source) => source.intent === "live" && heldOutOf(source) !== here);
+
 /** The Playback that `here` may join: with several, the one on the most devices. A channel in mpv can't be joined. */
 export function playsInTheHouse(state: State, here: string) {
   const isOwnShare = (playback: PlaybackSummary) => {

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  liveInTheHouse,
   playOnToo,
   playsAlong,
   playsInTheHouse,
@@ -59,6 +60,24 @@ test("a new device is offered what plays on the most devices, of what it may joi
   } as const;
   const shared = playback("share", ["a"], { liveSourceId: share.id });
   expect(playsInTheHouse({ playbacks: [shared], liveSources: [share] }, here)).toBeUndefined();
+});
+
+test("a new device is offered a Live it can hear, not what its own sound sends", () => {
+  const live = {
+    id: "gig",
+    deviceId: "computer",
+    name: "Audio input",
+    kind: "microphone",
+    audio: true,
+    video: false,
+    intent: "live",
+  } as const;
+  expect(liveInTheHouse({ liveSources: [{ ...live, intent: "relaxed" }, live] }, here)?.id).toBe(
+    "gig",
+  );
+  expect(liveInTheHouse({ liveSources: [{ ...live, intent: "relaxed" }] }, here)).toBeUndefined();
+  const own = { ...live, deviceId: here, kind: "system-audio" } as const;
+  expect(liveInTheHouse({ liveSources: [own] }, here)).toBeUndefined();
 });
 
 test("with nothing playing, a TV plays along, else the Couch computer, never somebody else's phone", () => {
