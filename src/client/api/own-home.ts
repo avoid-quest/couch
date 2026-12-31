@@ -22,19 +22,23 @@ function saved(storage: Pick<Storage, "getItem">, key: string): HomeRow[] {
   });
   return known.filter((row, index) => known.findIndex((other) => other.id === row.id) === index);
 }
-const complete = (rows: HomeRow[], others: HomeRow[]) => [
-  ...rows,
-  ...others.filter((other) => !rows.some((row) => row.id === other.id)),
-];
 
-/** What this browser showed on its own Home, for the house's to take over; undefined once it has. */
+/**
+ * What this browser showed on its own Home, for the house's to take over; undefined once it has. Of an arranged one only
+ * the rows it kept: any that Couch got since stands in the house's Home at its own place, not at the end.
+ */
 export function ownHome(storage: Pick<Storage, "getItem">) {
   if (storage.getItem(storageKey) === moved) return;
   const home = saved(storage, storageKey);
   const discover = saved(storage, discoverKey);
+  if (home.length) return { rows: home, arranged: true };
   // Discover's rows followed the first four, which weren't its own.
-  const defaults = complete([...defaultHomeRows.slice(0, 4), ...discover], defaultHomeRows);
-  return { rows: complete(home, defaults), arranged: home.length + discover.length > 0 };
+  const own = defaultHomeRows
+    .slice(0, 4)
+    .filter(({ id }) => !discover.some((row) => row.id === id));
+  return discover.length
+    ? { rows: [...own, ...discover], arranged: true }
+    : { rows: defaultHomeRows, arranged: false };
 }
 export const ownHomeMoved = (storage: Pick<Storage, "setItem">) =>
   storage.setItem(storageKey, moved);

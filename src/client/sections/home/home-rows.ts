@@ -41,9 +41,6 @@ export function useHomeRows() {
   return useQuery({ ...homeQuery(credentials), enabled: connected });
 }
 
-/** Gives a page's list a row right after Continue, where it is seen; one hidden there comes back the same way. */
-const addedToHome = (row: HomeRow): HomeChange => ({ put: row, after: "continue" });
-
 /**
  * A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. A part of the page
  * `within` is named with it ("Blob, Puntate"): on Home, "Season 2" alone says nothing.
@@ -61,12 +58,23 @@ export function useHomeVerb() {
         change(changes);
         undoable(text, () => change(undoOf(rows, changes)), { title: name });
       };
+      // Right under Continue, where it is seen; one hidden there comes back the same way.
+      const after = ["continue"];
       return [
         row?.shown
           ? { label: "Remove from Home", run: () => act("Removed from Home", [{ remove: id }]) }
           : {
               label: "Add to Home",
-              run: () => act("Added to Home", [addedToHome({ id, name, shown: true })]),
+              run: () =>
+                act(
+                  "Added to Home",
+                  row
+                    ? [
+                        { id, shown: true },
+                        { id, after },
+                      ]
+                    : [{ add: { id, name, shown: true }, after }],
+                ),
             },
       ];
     },

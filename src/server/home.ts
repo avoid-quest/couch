@@ -15,8 +15,8 @@ import {
 
 // Each added show is a page Home reads when somebody scrolls to it; more than these nobody scrolls through.
 const maxRows = 100;
-// A hundred addresses with their names.
-const maxBytes = 64 * 1024;
+// A hundred addresses with their names, or in the order they had and the one they get back.
+const maxBytes = 128 * 1024;
 
 const isText = (value: unknown, max: number): value is string =>
   typeof value === "string" &&
@@ -32,13 +32,25 @@ function row(value: unknown): HomeRow {
     throw new ControllerError("Couch can't put this on Home.");
   return { id, shown, name: name.trim() };
 }
+function ids(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > maxRows || !value.every((id) => isText(id, 2048)))
+    throw new ControllerError("Choose a place on Home.");
+  return value;
+}
 function change(value: unknown): HomeChange {
   if (!Predicate.isObject(value)) throw new ControllerError("Choose what to change on Home.");
-  if (isText(value.remove, 2048)) return { remove: value.remove };
-  const { after } = value;
-  if (after !== undefined && after !== null && !isText(after, 2048))
-    throw new ControllerError("Choose a place on Home.");
-  return { put: row(value.put), ...(after === undefined ? {} : { after }) };
+  const { id, name, shown, was } = value;
+  const left = () => (was === undefined ? {} : { was: ids(was) });
+  if (value.order !== undefined) return { order: ids(value.order), ...left() };
+  if (isText(value.remove, 2048))
+    return { remove: value.remove, ...(value.undo === true ? { undo: true } : {}) };
+  if (value.add !== undefined) return { add: row(value.add), after: ids(value.after) };
+  if (!isText(id, 2048)) throw new ControllerError("Choose a row of Home.");
+  if (value.after !== undefined) return { id, after: ids(value.after), ...left() };
+  if (typeof shown === "boolean") return { id, shown };
+  if (!isHomePage(id) || !isText(name, 300) || (was !== undefined && typeof was !== "string"))
+    throw new ControllerError("Choose a name.");
+  return { id, name: name.trim(), ...(was === undefined ? {} : { was }) };
 }
 
 /** The house's Home: which rows it shows and in what order, the same on every screen. */

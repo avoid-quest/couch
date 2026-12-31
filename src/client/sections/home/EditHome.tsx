@@ -15,6 +15,7 @@ import { reorderedIds, SortableRow, useDndSensors, type RowDrag } from "@/lib/dn
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
 import {
+  above,
   defaultHomeRows,
   isHomePage,
   undoOf,
@@ -72,9 +73,7 @@ export default function EditHome({
   const drop = ({ active, over }: DragEndEvent) => {
     setCarriedByKeys(false);
     const next = over && reorderedIds(rows, (row) => row.id, `${active.id}`, `${over.id}`);
-    const at = next ? next.findIndex((row) => row.id === active.id) : -1;
-    const row = next?.[at];
-    if (next && row) change({ put: row, after: next[at - 1]?.id ?? null });
+    if (next) change({ id: `${active.id}`, after: above(next, `${active.id}`) });
   };
   const remove = (row: HomeRow, index: number) => {
     change({ remove: row.id });
@@ -84,7 +83,14 @@ export default function EditHome({
   const reset = () => {
     const pages = rows.filter((row) => isHomePage(row.id));
     const next = defaultHomeRows.toSpliced(1, 0, ...pages);
-    change(...next.map((row, index) => ({ put: row, after: next[index - 1]?.id ?? null })));
+    change(
+      ...defaultHomeRows.flatMap(({ id, shown }): HomeChange[] => {
+        const row = rows.find((other) => other.id === id);
+        if (!row) return [{ add: { id, shown }, after: [] }];
+        return row.shown === shown ? [] : [{ id, shown }];
+      }),
+      { order: next.map((row) => row.id) },
+    );
   };
   const nameOf = (id: UniqueIdentifier) => {
     const row = rows.find((other) => other.id === id);
@@ -116,7 +122,7 @@ export default function EditHome({
           rows={rows}
           preview={preview}
           onAdd={(row) => {
-            change({ put: row, after: rows.at(-1)?.id ?? null });
+            change({ add: row, after: rows.map(({ id }) => id).toReversed() });
             setFocused(row.id);
           }}
         />
@@ -157,7 +163,8 @@ export default function EditHome({
                     row={row}
                     drag={drag}
                     isEmpty={isFilled(row.id) === false}
-                    onChange={(next) => change({ put: next })}
+                    onShow={(shown) => change({ id: row.id, shown })}
+                    onRename={(name) => change({ id: row.id, name })}
                     onRemove={() => remove(row, index)}
                   >
                     {preview(row)}
@@ -179,14 +186,16 @@ function EditedRow({
   row,
   drag,
   isEmpty,
-  onChange,
+  onShow,
+  onRename,
   onRemove,
   children,
 }: {
   row: HomeRow;
   drag: RowDrag;
   isEmpty: boolean;
-  onChange: (row: HomeRow) => void;
+  onShow: (shown: boolean) => void;
+  onRename: (name: string) => void;
   onRemove: () => void;
   children: ReactNode;
 }) {
@@ -223,15 +232,13 @@ function EditedRow({
         {children}
       </RowPreview>
       <div className="flex items-center gap-0.5">
-        {isHomePage(row.id) && (
-          <Rename name={name} onRename={(next) => onChange({ ...row, name: next })} />
-        )}
+        {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
         <Button
           variant="ghost"
           size="icon-lg"
           aria-label={`${verb} ${name}`}
           title={verb}
-          onClick={() => onChange({ ...row, shown: !row.shown })}
+          onClick={() => onShow(!row.shown)}
         >
           {row.shown ? (
             <Eye aria-hidden="true" />

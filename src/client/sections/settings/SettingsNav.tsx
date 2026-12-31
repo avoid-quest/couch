@@ -21,6 +21,7 @@ import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
+import { useOpenSetting } from "@/sections/find/HouseThings";
 import { useSettingsSearch, type Setting } from "./settings-list";
 import { pageLabel, useCanOpen, useCaretakers } from "./settings-scope";
 
@@ -48,10 +49,10 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
   const current = active?.startsWith("source-") ? "sources" : active;
   const [text, setText] = useState("");
   const found = useSettingsSearch(text);
-  const show = ({ label, page, advanced }: Setting) => {
+  const open = useOpenSetting();
+  const show = (setting: Setting) => {
     setText("");
-    if (page === "home") return void navigate({ to: "/", search: { edit: true } });
-    void navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } });
+    open(setting);
   };
   return (
     <nav

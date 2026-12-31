@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { ownHome, ownHomeMoved } from "../src/client/api/own-home";
 import { createHome } from "../src/server/home";
 import {
+  above,
   changeRows,
   defaultHomeRows,
   undoOf,
@@ -86,7 +87,7 @@ test("a device paired since, which had no Home of its own, brings nothing back",
 test("once the house edited its Home, a late device adds its shows and changes nothing else", async () => {
   const home = house();
   await home.bring(defaultHomeRows, false);
-  await home.change({ put: { id: "radio", shown: false } }, { remove: "twitch" });
+  await home.change({ id: "radio", shown: false }, { remove: "twitch" });
   await home.bring([kexp, ...defaultHomeRows]);
   const rows = await home.rows();
   expect(rows[0]).toEqual(kexp);
@@ -95,46 +96,146 @@ test("once the house edited its Home, a late device adds its shows and changes n
   home.close();
 });
 
-test("two people who edit at once each keep what they did", async () => {
+test("a show the house removed doesn't come back with a device that still had it", async () => {
   const home = house();
-  // Both saw the same page: one moves Sources to the top while the other adds a show, hides Radio and takes Twitch off.
-  await home.change({ put: { id: "sources", shown: true }, after: null });
-  await home.change(
-    { put: blob, after: "continue" },
-    { put: { id: "radio", shown: false } },
-    { remove: "twitch" },
-  );
+  await home.bring([...defaultHomeRows, blob]);
+  await home.change({ remove: blob.id });
+  await home.bring([kexp, blob, ...defaultHomeRows]);
+  expect(ids(await home.rows())).toEqual([kexp.id, ...ids(defaultHomeRows)]);
+  // Somebody who wants it adds it again.
+  await home.change({ add: blob, after: ["continue"] });
+  expect(ids(await home.rows()).slice(1, 3)).toEqual(["continue", blob.id]);
+  home.close();
+});
+
+test("a show the house hid, named or moved says how it wants its Home: the next device changes nothing of it", async () => {
+  for (const [change, expected] of [
+    [
+      { id: blob.id, shown: false },
+      { ...blob, shown: false },
+    ],
+    [
+      { id: blob.id, name: "Il Blob" },
+      { ...blob, name: "Il Blob" },
+    ],
+    [{ id: blob.id, after: ["sources"] }, blob],
+  ] as const satisfies [HomeChange, HomeRow][]) {
+    const home = house();
+    // Two devices that never arranged anything, but for a show.
+    await home.bring([blob, ...defaultHomeRows], false);
+    await home.change(change);
+    const before = await home.rows();
+    await home.bring([blob, ...defaultHomeRows].toReversed(), true);
+    expect(await home.rows()).toEqual(before);
+    expect(before.find((row) => row.id === blob.id)).toEqual(expected);
+    home.close();
+  }
+});
+
+test("a show whose adding was undone comes with a device that has it, unless the house had removed it before", async () => {
+  const home = house();
+  await home.bring(defaultHomeRows, false);
+  const added: HomeChange[] = [{ add: blob, after: ["continue"] }];
+  const undo = undoOf(await home.rows(), added);
+  await home.change(...added);
+  await home.change(...undo);
+  expect(ids(await home.rows())).not.toContain(blob.id);
+  await home.bring([blob, ...defaultHomeRows]);
+  expect(ids(await home.rows())).toContain(blob.id);
+  // Removed, added again and that undone: it is removed again.
+  await home.change({ remove: blob.id });
+  await home.change(...added);
+  await home.change(...undo);
+  await home.bring([blob, ...defaultHomeRows]);
+  expect(ids(await home.rows())).not.toContain(blob.id);
+  home.close();
+});
+
+test("two people who edit at once each keep what they did, also to one row", async () => {
+  const home = house();
+  await home.change({ add: blob, after: ["continue"] });
+  // Both saw the same page. One names it and moves Sources up, the other hides it and takes Twitch off.
+  await home.change({ id: blob.id, name: "Il Blob" }, { id: "sources", after: [] });
+  await home.change({ id: blob.id, shown: false }, { remove: "twitch" });
+  // Too late: it is gone, and stays gone.
+  await home.change({ id: "twitch", shown: true }, { id: "twitch", after: [] });
   const rows = await home.rows();
-  expect(ids(rows).slice(0, 3)).toEqual(["sources", "continue", blob.id]);
-  expect(shownIn(rows, "radio")).toBe(false);
+  expect(rows.slice(0, 3)).toEqual([
+    { id: "sources", shown: true },
+    { id: "continue", shown: true },
+    { id: blob.id, name: "Il Blob", shown: false },
+  ]);
   expect(ids(rows)).not.toContain("twitch");
   home.close();
 });
 
-test("Undo puts back only what it is about: what was moved, hidden or added since stays", () => {
-  const start = [defaultHomeRows[0]!, blob, ...defaultHomeRows.slice(1)];
-  const removal: HomeChange[] = [{ remove: blob.id }];
-  const since: HomeChange[] = [{ put: { id: "radio", shown: false } }, { put: kexp, after: null }];
-  const now = [...removal, ...since, ...undoOf(start, removal)].reduce(changeRows, start);
-  expect(ids(now)).toEqual([kexp.id, ...ids(start)]);
-  expect(shownIn(now, "radio")).toBe(false);
-  const add: HomeChange[] = [{ put: kexp, after: "continue" }];
-  expect([...add, ...undoOf(start, add)].reduce(changeRows, start)).toEqual(start);
-  // Everything in another order, as Reset does.
-  const reset = defaultHomeRows
-    .toReversed()
-    .map((row, index, all): HomeChange => ({ put: row, after: all[index - 1]?.id ?? null }));
-  expect([...reset, ...undoOf(start, reset)].reduce(changeRows, start)).toEqual(start);
+/** What Home is once one did `mine`, others did `theirs`, and one pressed Undo. */
+const undone = (start: HomeRow[], mine: HomeChange[], theirs: HomeChange[]) =>
+  [...mine, ...theirs, ...undoOf(start, mine)].reduce(changeRows, start);
+const start: HomeRow[] = [{ id: "continue", shown: true }, blob, ...defaultHomeRows.slice(1)];
+
+for (const [what, mine] of [
+  ["a row that was named", [{ id: blob.id, name: "Il Blob" }]],
+  ["one that was hidden", [{ id: "radio", shown: false }]],
+  ["one that was moved", [{ id: "sources", after: [] }]],
+  ["one that was removed", [{ remove: blob.id }]],
+  ["one that was added", [{ add: kexp, after: ["continue"] }]],
+  [
+    "everything Reset changed",
+    [{ id: "upNext", shown: true }, { order: ids(defaultHomeRows).toReversed() }],
+  ],
+] as const satisfies [string, HomeChange[]][])
+  test(`Undo puts back ${what}, and what others did meanwhile stays`, () => {
+    expect(undone(start, [...mine], [])).toEqual(start);
+    const theirs: HomeChange[] = [
+      { id: "twitch", shown: false },
+      { id: "raiplay", shown: false },
+      { remove: "animesaturn" },
+    ];
+    expect(undone(start, [...mine], theirs)).toEqual(theirs.reduce(changeRows, start));
+  });
+
+test("Undo leaves alone what somebody changed again since", () => {
+  const named: HomeChange[] = [{ id: blob.id, name: "Il Blob" }];
+  const again: HomeChange[] = [{ id: blob.id, name: "Blob, ogni sera" }];
+  expect(undone(start, named, again)).toEqual(again.reduce(changeRows, start));
+  // The one who named it takes that back, though the other hid it.
+  const hid: HomeChange[] = [{ id: blob.id, shown: false }];
+  expect(undone(start, named, hid)).toEqual(hid.reduce(changeRows, start));
+});
+
+test("Undo of a move or of Reset leaves a row where somebody else put it since", () => {
+  const moved: HomeChange[] = [{ id: "sources", after: [] }];
+  const elsewhere: HomeChange[] = [{ id: "sources", after: ["radio"] }];
+  expect(undone(start, moved, elsewhere)).toEqual(elsewhere.reduce(changeRows, start));
+  // Something put right under it moves nothing of it.
+  const under: HomeChange[] = [{ add: kexp, after: ["sources"] }];
+  expect(ids(undone(start, moved, under)).filter((id) => id !== kexp.id)).toEqual(ids(start));
+
+  const reset: HomeChange[] = [{ order: ids(start).toReversed() }];
+  const rows = ids(undone(start, reset, [{ id: "twitch", after: [] }]));
+  expect(rows[0]).toBe("twitch");
+  expect(rows.filter((id) => id !== "twitch")).toEqual(ids(start).filter((id) => id !== "twitch"));
+});
+
+test("a row goes back under the nearest one that is left of those it stood under", () => {
+  const moved: HomeChange[] = [{ id: "radio", after: [] }];
+  expect(above(start, "radio").slice(0, 3)).toEqual(["upNext", "recent", "later"]);
+  const rows = undone(start, moved, [{ remove: "upNext" }, { remove: "recent" }]);
+  expect(ids(rows).slice(0, 4)).toEqual(["continue", blob.id, "later", "radio"]);
 });
 
 test("Core refuses what isn't a row", async () => {
   const home = house();
   for (const change of [
-    { put: { id: "nothing", shown: true } },
-    { put: { id: "https://example.com/", shown: true, name: "Elsewhere" } },
-    { put: { ...blob, id: `${blob.id}#part` } },
-    { put: { ...blob, name: " " } },
-    { put: blob, after: 3 },
+    { add: { id: "nothing", shown: true }, after: [] },
+    { add: { id: "https://example.com/", shown: true, name: "Elsewhere" }, after: [] },
+    { add: { ...blob, id: `${blob.id}#part` }, after: [] },
+    { add: { ...blob, name: " " }, after: [] },
+    { add: blob, after: 3 },
+    { id: "radio", name: "Mine" },
+    { id: "radio" },
+    { order: "radio" },
     null,
   ])
     expect((await home.ask("/api/home", { changes: [change] })).status).toBe(400);
@@ -163,11 +264,20 @@ test("a browser brings the Home it had, whatever is left of it, and only once", 
     ]),
   );
   const own = ownHome(storage);
-  expect(own?.arranged).toBe(true);
-  expect(own?.rows.slice(0, 2)).toEqual([{ id: "radio", shown: false }, blob]);
-  expect(own?.rows).toHaveLength(defaultHomeRows.length + 1);
+  expect(own).toEqual({ rows: [{ id: "radio", shown: false }, blob], arranged: true });
   ownHomeMoved(storage);
   expect(ownHome(storage)).toBeUndefined();
+});
+
+test("rows a browser never had stand at their own place in the Home it brings, not at its end", async () => {
+  const home = house();
+  // Arranged before Couch had Played recently and the anime sources.
+  const own = defaultHomeRows
+    .filter(({ id }) => !["recent", "animesaturn", "animeunity"].includes(id))
+    .toSpliced(1, 0, blob);
+  await home.bring(own);
+  expect(ids(await home.rows())).toEqual(ids(start));
+  home.close();
 });
 
 test("a browser from before Discover folded into Home brings the order its sources had", () => {
