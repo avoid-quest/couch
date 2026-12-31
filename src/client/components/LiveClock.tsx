@@ -13,7 +13,7 @@ export function LiveClock({ startedAt }: { startedAt?: number }) {
   }, [startedAt]);
   return (
     <span className="whitespace-nowrap tabular-nums">
-      Live{startedAt === undefined ? "" : ` · ${formatDuration((now - startedAt) / 1000)}`}
+      Live{startedAt === undefined ? "" : `, ${formatDuration((now - startedAt) / 1000)}`}
     </span>
   );
 }
