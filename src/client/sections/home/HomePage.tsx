@@ -12,7 +12,7 @@ import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
-import { ChannelsRow, LinkField, useNothingYet } from "./FirstVisit";
+import { ChannelsRow, PasteLink, useNothingYet } from "./FirstVisit";
 import { useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
@@ -46,8 +46,8 @@ const untouched = defaultHomeRows
   .join();
 
 /**
- * Home: what else plays, then the house's rows. The first with something in it leads, large, when it is Continue or Live
- * radio. Each row asks for its own content and keeps its own place, so a slow source holds nothing else up. Edit Home, at
+ * Home: the house's rows. The first with something in it leads, large, when it is Continue or Live radio, and what else
+ * plays stands right under it. Each row asks for its own content and keeps its own place, so a slow source holds nothing else up. Edit Home, at
  * its end, turns the page into its editor.
  */
 export function HomePage() {
@@ -118,8 +118,8 @@ export function HomePage() {
       ) : (
         <>
           <PageHeader title="Home" hidden />
-          <PlayingNow />
-          {home.isPending && <LeadSkeleton label="Home" />}
+          {home.isPending && <LeadSkeleton />}
+          {home.data && !lead && <PlayingNow />}
           {home.error && !home.data && (
             <DidntLoad
               page
@@ -131,8 +131,9 @@ export function HomePage() {
           {shown.map((item) => (
             <Fragment key={item.id}>
               {row(item)}
+              {item.id === lead && <PlayingNow />}
               {isFirstVisit && item.id === "radio" && <ChannelsRow />}
-              {isFirstVisit && item.id === "new" && <LinkField />}
+              {isFirstVisit && item.id === "new" && <PasteLink />}
             </Fragment>
           ))}
           {home.data && (

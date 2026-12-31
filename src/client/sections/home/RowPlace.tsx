@@ -66,7 +66,7 @@ export function RowPlace({
       {!loading ? (
         children
       ) : lastHeight === 0 ? null : lead ? (
-        <LeadSkeleton label={title} />
+        <LeadSkeleton />
       ) : (
         <Shelf title={title} loading>
           <MediaTilesSkeleton shape={shape} />

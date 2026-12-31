@@ -19,7 +19,7 @@ const paletteLimit = () => perKind;
 
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = [
-  "Resume",
+  "Continue",
   FROM_START,
   "Play",
   "Play all",

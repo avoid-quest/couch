@@ -660,7 +660,7 @@ test("what the house has comes first and once, and leads by its whole name", () 
     duration: 252,
     actions: [verb("Play"), verb("Hide")],
   } as SearchHit;
-  const own = { ...online, id: "played:1", held: true, actions: [verb("Resume")] } as SearchHit;
+  const own = { ...online, id: "played:1", held: true, actions: [verb("Continue")] } as SearchHit;
   const other = { ...own, id: "played:2", title: "Jazz", url: `${url}-2` } as SearchHit;
   const search = { query: "texas sun", scope: everything };
   const { groups, loose } = groupHits(summariesOf(online), search, [own, other]);
@@ -668,7 +668,7 @@ test("what the house has comes first and once, and leads by its whole name", () 
   expect(shown).toEqual([["house", "played:1"]]);
   expect(loose).toEqual([]);
   // It keeps its own verbs, and gains what only the source gives.
-  expect(groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Resume", "Hide"]);
+  expect(groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Continue", "Hide"]);
   // Nothing here answers, so the house shows none of it, even where nobody else does.
   expect(
     groupHits({}, { query: "blender", scope: everything }, [own], [], true).groups.flatMap(

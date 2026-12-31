@@ -253,12 +253,12 @@ export function SourcesLine() {
   const details = useDetailNavigation();
   const failing = useFailingSources();
   return (
-    <section aria-label="Sources" className="grid min-w-0 gap-stack">
+    <section aria-label="Sources" className="grid min-w-0">
       <ShelfHeading title="Sources" />
       <ul
         data-nav-row
         aria-label="Sources"
-        className="flex flex-wrap gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-2 max-md:[&>li]:shrink-0"
+        className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&>li]:shrink-0"
       >
         {sourceHomes.map((provider, index) => (
           <SourceChip
@@ -311,8 +311,6 @@ function SourceChip({
     variant: "secondary",
     ...props,
     "aria-label": label,
-    className:
-      "h-auto min-h-control min-w-0 max-w-full flex-wrap text-sm font-normal whitespace-normal [overflow-wrap:anywhere]",
   } as const;
   return (
     <li className="relative flex min-w-0 max-w-full">
@@ -349,7 +347,7 @@ export function DidntLoadShelf({
   onRetry: () => unknown;
 }) {
   return (
-    <section aria-label={title} className="grid min-w-0 gap-stack">
+    <section aria-label={title} className="grid min-w-0">
       <ShelfHeading title={title} />
       <DidntLoad first title={`${title} didn't load`} error={error} onRetry={onRetry} />
     </section>

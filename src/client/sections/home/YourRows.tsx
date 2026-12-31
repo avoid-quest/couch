@@ -1,16 +1,9 @@
 import { memo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { X } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
 import { historyQuery } from "@/api/progress";
 import { historyShape } from "@/art-shape";
-import { ProgressLine, useDurationClock } from "@/components/DurationBar";
-import { MediaArtwork } from "@/components/MediaArtwork";
-import { MediaRow } from "@/components/MediaRow";
 import { MediaTile } from "@/components/MediaTile";
-import { PlayButton } from "@/components/PlayButton";
-import { waysOf } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { Shelf } from "@/components/Shelf";
 import { itemLocation } from "@/detail-navigation";
@@ -20,16 +13,15 @@ import { useKeptActions } from "@/sections/saved/kept-actions";
 import { useSaved } from "@/sections/saved/useKept";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { formatSeen } from "@/time-format";
 import type { HistoryItem } from "../../../shared/viewing";
 import { continueCaption, howFar, resumeVerb, timeLeft, type useContinue } from "./continue";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
 import { useHistoryActions } from "./item-menus";
-import { besideLead, Lead } from "./Lead";
+import { Lead, type Leading } from "./Lead";
 import { RowPlace } from "./RowPlace";
 
-/** What was left halfway: as Home's lead the latest one large, with Play and Remove, and the next beside it. */
+/** What was left halfway: at the top of Home the latest stands large over all of them. */
 export const ContinueRow = memo(function ContinueRow({
   items,
   isPending,
@@ -39,10 +31,49 @@ export const ContinueRow = memo(function ContinueRow({
   lead,
 }: Omit<ReturnType<typeof useContinue>, "holds"> & { lead: boolean }) {
   const title = homeRowLabels.continue;
-  const first = items[0];
+  const { canPlay, resume, menu } = useHistoryActions();
+  const { current, changeSection } = useShell();
   if (error && !isKnown) return <DidntLoadShelf title={title} error={error} onRetry={retry} />;
-  const beside = items.slice(1, 1 + besideLead(items.length));
-  const below = items.slice(1 + beside.length);
+  const leading = items.map((item, index): Leading => {
+    const caption = mediaCaption(item);
+    const related = { collection: item.collection, creator: item.creator };
+    const picture = {
+      thumbnail: item.thumbnail,
+      images: item.images,
+      shape: historyShape(item),
+    };
+    // Started from here it keeps its place, and the bar has its controls.
+    const isPlaying = !!current && item.queueEntryId === current.id;
+    return {
+      id: item.mediaId,
+      title: caption.title,
+      line: metaLine(caption.lead, item.creator?.title ?? caption.subtitle, timeLeft(item)),
+      ...picture,
+      href: itemLocation("history", item.mediaId),
+      play: isPlaying
+        ? { label: "Open player", run: () => changeSection("Now") }
+        : { label: resumeVerb(item), run: () => resume(item), disabled: !canPlay(item) },
+      menu: menu(item, true),
+      related,
+      tile: (
+        <MediaTile
+          key={item.mediaId}
+          {...picture}
+          data-history-details={item.mediaId}
+          data-page-first={(!lead && index === 0) || undefined}
+          related={related}
+          {...continueCaption(item)}
+          source={item.url}
+          progress={howFar(item)}
+          aria-label={`${resumeVerb(item)} ${item.title}`}
+          disabled={!canPlay(item)}
+          onClick={() => resume(item)}
+          menu={menu(item, true)}
+        />
+      ),
+    };
+  });
+  const [first, ...others] = leading;
   return (
     <RowPlace
       id="continue"
@@ -53,137 +84,15 @@ export const ContinueRow = memo(function ContinueRow({
       onRetry={retry}
     >
       {!first ? null : lead ? (
-        <div className="grid min-w-0 gap-6">
-          <ContinueLead item={first} beside={beside} />
-          {/* A phone has no room beside the lead, so there the shelf holds them all. */}
-          {!!beside.length && (
-            <div className="md:hidden">
-              <ContinueShelf items={items.slice(1)} />
-            </div>
-          )}
-          {!!below.length && (
-            <div className="max-md:hidden">
-              <ContinueShelf items={below} />
-            </div>
-          )}
-        </div>
+        <Lead label={title} items={[first, ...others]} />
       ) : (
-        <ContinueShelf items={items} titled />
+        <Shelf title={title} href="/saved?tab=played">
+          {leading.map((item) => item.tile)}
+        </Shelf>
       )}
     </RowPlace>
   );
 });
-
-function ContinueLead({ item, beside }: { item: HistoryItem; beside: HistoryItem[] }) {
-  const { canPlay, resume, removeFromContinue, menu } = useHistoryActions();
-  const { connected } = useSessionGate();
-  const { current, changeSection } = useShell();
-  // Nothing else draws it again while something plays, and "3 hours ago" goes on.
-  const now = useDurationClock();
-  const caption = mediaCaption(item);
-  const actions = menu(item, true);
-  // Started from here it keeps its place, and the bar has its controls.
-  const isPlaying = !!current && item.queueEntryId === current.id;
-  return (
-    <Lead
-      label={homeRowLabels.continue}
-      title={caption.title}
-      meta={metaLine(
-        caption.lead,
-        item.creator?.title ?? caption.subtitle,
-        !!item.lastPlayedAt && formatSeen(item.lastPlayedAt, now),
-      )}
-      thumbnail={item.thumbnail}
-      images={item.images}
-      shape={historyShape(item)}
-      source={item.url}
-      href={itemLocation("history", item.mediaId)}
-      related={{ collection: item.collection, creator: item.creator }}
-      menu={actions}
-      progress={
-        !isPlaying && !!item.duration && item.position > 0 ? (
-          <ProgressLine position={item.position} duration={item.duration} />
-        ) : undefined
-      }
-      beside={beside.map((next) => (
-        <ContinueListRow key={next.mediaId} item={next} />
-      ))}
-    >
-      {isPlaying ? (
-        <Button data-page-first variant="secondary" onClick={() => changeSection("Now")}>
-          Open player
-        </Button>
-      ) : (
-        <>
-          <PlayButton
-            pageFirst
-            title={item.title}
-            label={resumeVerb(item)}
-            disabled={!canPlay(item)}
-            onPlay={() => resume(item)}
-            actions={waysOf(actions)}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Remove ${item.title} from Continue`}
-            title="Remove from Continue"
-            disabled={!connected}
-            onClick={() => removeFromContinue(item)}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </>
-      )}
-    </Lead>
-  );
-}
-
-function ContinueListRow({ item }: { item: HistoryItem }) {
-  const { canPlay, resume, menu } = useHistoryActions();
-  const caption = mediaCaption(item);
-  return (
-    <MediaRow
-      related={{ collection: item.collection, creator: item.creator }}
-      art={<MediaArtwork thumbnail={item.thumbnail} images={item.images} title={item.title} />}
-      title={caption.title}
-      meta={metaLine(caption.lead, timeLeft(item))}
-      source={item.url}
-      primary={{ label: resumeVerb(item), disabled: !canPlay(item), onClick: () => resume(item) }}
-      menu={menu(item, true)}
-    />
-  );
-}
-
-function ContinueShelf({ items, titled = false }: { items: HistoryItem[]; titled?: boolean }) {
-  const { canPlay, resume, menu } = useHistoryActions();
-  return (
-    <Shelf
-      title={homeRowLabels.continue}
-      heading={titled}
-      href={titled ? "/saved?tab=played" : undefined}
-    >
-      {items.map((item, index) => (
-        <MediaTile
-          key={item.mediaId}
-          data-history-details={item.mediaId}
-          data-page-first={(titled && index === 0) || undefined}
-          related={{ collection: item.collection, creator: item.creator }}
-          shape={historyShape(item)}
-          {...continueCaption(item)}
-          source={item.url}
-          thumbnail={item.thumbnail}
-          images={item.images}
-          progress={howFar(item)}
-          aria-label={`${resumeVerb(item)} ${item.title}`}
-          disabled={!canPlay(item)}
-          onClick={() => resume(item)}
-          menu={menu(item, true)}
-        />
-      ))}
-    </Shelf>
-  );
-}
 
 type Holds = ReturnType<typeof useContinue>["holds"];
 

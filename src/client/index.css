@@ -36,8 +36,10 @@
   a {
     text-underline-offset: 4px;
   }
+  /* The page's ground is the window's own, so that the light can lie between it and the page. */
   body {
     min-width: 0;
+    background: none;
   }
   /* What opens over the page follows by itself. */
   #root {
@@ -455,6 +457,10 @@ body.tv-presentation {
   background: var(--fill);
   outline: 0.5px solid rgb(255 255 255 / 12%);
 }
+/* Over the shadow its picture casts. */
+[data-tile-art] ~ * {
+  position: relative;
+}
 :is([data-tile-art], [data-row-art]) > .media-artwork,
 [data-row-art] > * > .media-artwork {
   width: 100%;
@@ -849,6 +855,30 @@ body.tv-presentation {
 }
 .wco .app-header .app-header-controls {
   padding-inline: var(--gutter);
+}
+
+/* The header has no ground of its own: the page's darkens under it as the page scrolls away beneath. */
+.app-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -2.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(rgb(8 8 7 / 92%) 36%, transparent);
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.electron) .app-header::before {
+      animation: header-ground linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 5.625rem;
+    }
+  }
+}
+@keyframes header-ground {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Primary controls never wrap. Names yield to search; Share stands beside search and takes its room while it runs.
@@ -1608,140 +1638,149 @@ html[data-cursor-hidden] * {
   font-size: inherit;
 }
 
-/* Unlayered, so a page's spacing utilities (space-y) never undo the stage's reach under the header. */
-/* The Stage (Stage.tsx, docs/design.md): Couch's one bold thing. It reaches up under the header and out to the window's
-   edges, in the picture's room. The picture stands whole at the right, at its own shape and a generous size, crisp,
-   with its shadow (a mark, a logo on nothing, without one): a wide frame too, at 16:9, so a thumbnail's own lettering is
-   part of the picture, never a ghost beside the title, and nothing ends in a hard edge. The copy sits at the bottom
-   left in the room left of it and never lies over it. The room is dimmed so the header's ink keeps 7:1 over it. */
-.stage {
-  --stage-h: min(34vw, 62svh);
-  --object-h: max(12rem, calc(var(--stage-h) - var(--top-bar, 4rem) - 3.5rem));
+/* Big picture (BigPicture.tsx): the top of Home and of an item's page. It reaches up under the header and out to the
+   window's edges, and its foot melts into the page. Everything in it stands in the flow, so a long title or large text
+   makes it higher instead of covering something. */
+.big {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: end;
-  align-content: end;
-  gap: clamp(2rem, 5vw, 5rem);
-  min-height: var(--stage-h);
-  margin: calc(-2rem - var(--top-bar, 4rem)) calc(-1 * var(--gutter)) 0;
-  padding: calc(var(--top-bar, 4rem) + 2rem) var(--gutter) 1.5rem;
-}
-.stage[data-stage="details"] {
-  --stage-h: min(33vw, 60vh);
-}
-/* Picture and copy share a baseline in normal flow, so long titles can grow the Stage without colliding. */
-.stage-picture {
-  grid-area: 1 / 2;
-  min-width: 0;
   display: flex;
-  justify-content: center;
-  align-items: end;
-}
-.stage-object {
-  width: min(100%, calc(var(--object-h) * var(--art-ratio)));
-  height: auto;
-  aspect-ratio: var(--art-ratio);
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--object-shadow);
-}
-/* A picture that loads cold settles into its place as it fades in, once; one already shown is there at once. */
-@media (prefers-reduced-motion: no-preference) {
-  .stage-object {
-    transition:
-      opacity 0.2s var(--ease-out),
-      translate 0.45s var(--ease-out);
-  }
-  .stage-object:not([data-loaded]) {
-    translate: 0 0.75rem;
-  }
-}
-.stage-picture[data-shape="round"] .stage-object {
-  border-radius: 50%;
-  object-fit: cover;
-}
-/* A frame fills its 16:9, so a letterboxed thumbnail loses its bars (useArtRatio). */
-.stage-picture[data-shape="video"] .stage-object {
-  object-fit: cover;
-}
-.stage[data-form="mark"] .stage-object {
-  box-shadow: none;
-  border-radius: 0;
-  background: transparent;
-}
-/* A picture that didn't load leaves no box: the room stands alone, as it does without one. */
-.stage-picture:empty {
-  display: none;
-}
-.stage-copy {
-  grid-area: 1 / 1;
-  position: relative;
-  display: grid;
-  align-content: end;
-  justify-items: start;
-  gap: 1rem;
-  width: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.25rem;
   min-width: 0;
+  min-height: min(82svh, 51.25rem);
+  margin: calc(-2rem - var(--top-bar, 4.75rem)) calc(-1 * var(--gutter)) 0;
+  padding: calc(var(--top-bar, 4.75rem) + 1rem) var(--gutter) 0;
+}
+.big[data-low] {
+  min-height: min(66svh, 38.75rem);
+  padding-bottom: 1.5rem;
+}
+.big-copy {
+  display: grid;
+  gap: 0.75rem;
+  width: min(45rem, 100%);
+}
+.big-copy > [data-nav-row] {
+  margin-top: 0.625rem;
+}
+.big-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.big-picture > img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  background: none;
+  scale: var(--crop);
+  transition:
+    opacity 0.9s var(--ease-out),
+    scale 0.9s var(--ease-out);
+}
+[data-big="wide"] > div > .big-picture {
+  overflow: hidden;
+  mask-image: linear-gradient(#000 58%, transparent 99%);
+}
+[data-big="wide"] > div > .big-picture > img {
+  object-position: 50% 36%;
+}
+/* The page's ground over the picture, as dark behind the words and behind the header as this picture asks for. */
+[data-big="wide"] > div > .big-picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(8 8 7 / max(0.62, var(--shade))),
+      rgb(8 8 7 / max(0.3, var(--shade))) 34%,
+      transparent 64%
+    ),
+    linear-gradient(
+      rgb(8 8 7 / max(0.4, var(--shade-top))) var(--top-bar, 4.75rem),
+      transparent calc(2.4 * var(--top-bar, 4.75rem))
+    );
+}
+[data-big="unknown"] > div > .big-picture {
+  visibility: hidden;
+}
+/* In its own shape it stands at the right, no larger than it is sharp. */
+[data-big="beside"] > div > .big-picture {
+  inset: calc(var(--top-bar, 4.75rem) + 1rem) var(--gutter) auto auto;
+  width: min(42%, max(var(--art-width), 24rem) * 1.1, 27rem * var(--art-ratio));
+  aspect-ratio: var(--art-ratio);
+  max-height: 27rem;
+}
+[data-big="beside"] > div > .big-picture > img {
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  object-position: 100% 0;
+}
+[data-big="beside"] > div > .big-picture:not([data-mark]) > img {
+  object-fit: cover;
+  box-shadow: 0 1.75rem 4.5rem rgb(0 0 0 / 45%);
+}
+@media (min-width: 48rem) {
+  [data-big="beside"] > .big-copy {
+    width: min(45rem, 54%);
+  }
+}
+/* What follows on Home: five to a line, each cut to one width, so that the line reads as one. */
+[data-home-lead] .shelf {
+  --tile-h: 8.25rem;
+}
+[data-home-lead] .shelf > [data-tile] {
+  width: calc((100cqw - 4 * var(--spacing-item)) / 5);
+  min-width: 13rem;
+}
+[data-home-lead] > :last-child {
   container-type: inline-size;
 }
-/* Without artwork the title uses the room, without reserving an empty column. */
-.stage:not(:has(> [data-stage-picture] > *)) .stage-copy {
-  grid-column: 1 / -1;
-  max-width: 46rem;
-}
-/* A Details page with nothing under its stage (a single video, a track) is its stage: it fills the window above the
-   bar and centres the copy and the picture in it, instead of standing over an empty page. Its skeleton keeps the
-   regular height, since what loads may yet stand over a list. */
-@media (min-width: 48rem) {
-  .stage[data-stage="details"]:not([data-loading]):not(:has(~ :not([hidden], .sr-only))) {
-    --stage-h: calc(100svh - var(--bottom-bar, 0px) - 1rem);
-    --object-h: min(calc(var(--stage-h) - var(--top-bar, 4rem) - 3.5rem), 34rem);
-    align-content: center;
-  }
-}
-/* Phones and narrow windows: the picture leads the column at the top, under the header, centred above the copy; a
-   wide one spans the column. */
 @media (max-width: 47.99rem) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+  .big,
+  .big[data-low] {
     min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    align-content: start;
+    padding-top: min(58svh, 27rem);
   }
-  .stage-picture {
-    grid-area: 1 / 1;
-    position: relative;
-    height: auto;
-    justify-content: center;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: calc(var(--top-bar, 4rem) + 1.25rem) var(--gutter) 0;
+  .big[data-big="none"] {
+    padding-top: calc(var(--top-bar, 4rem) + 2rem);
   }
-  .stage-object {
-    width: min(72vw, 22rem, calc(46vh * var(--art-ratio)));
+  [data-big="wide"] > div > .big-picture {
+    bottom: auto;
+    height: min(74svh, 37.5rem);
+    mask-image: linear-gradient(#000 52%, transparent);
   }
-  .stage-picture[data-wide] .stage-object {
-    width: 100%;
+  [data-big="wide"] > div > .big-picture > img {
+    object-position: 62% 30%;
   }
-  /* Without a picture the copy clears the header itself. */
-  .stage:not(:has(> [data-stage-picture] > *)) {
-    padding-top: calc(var(--top-bar, 4rem) + 1.25rem);
+  [data-big="wide"] > div > .big-picture::after {
+    background:
+      linear-gradient(
+        rgb(8 8 7 / max(0.3, var(--shade-top))) var(--top-bar, 4rem),
+        transparent calc(2.4 * var(--top-bar, 4rem))
+      ),
+      linear-gradient(0deg, rgb(8 8 7 / max(0.3, var(--shade))) 34%, transparent 64%);
   }
-  .stage-copy {
-    grid-area: 2 / 1;
-    max-width: none;
-    padding-bottom: 0.5rem;
+  [data-big="beside"] > div > .big-picture {
+    inset-inline: 0;
+    margin-inline: auto;
+    width: min(72%, 19rem * var(--art-ratio), 100% - 2 * var(--gutter));
   }
-  .stage:has(> [data-stage-picture] > *) .stage-copy {
-    margin-top: 1.75rem;
+  .big[data-big="beside"] {
+    padding-top: calc(var(--top-bar, 4rem) + 2.25rem + min(72cqw, 19rem, 72cqw / var(--art-ratio)));
   }
-}
-/* Over a stage, while the page is at its top, the header is see-through, its ink kept by the dimmed room; scrolled, black again. */
-html[data-stage-under-header] .app-header {
-  background: transparent;
+  [data-home-lead] .shelf {
+    --tile-h: 7rem;
+  }
+  [data-home-lead] .shelf > [data-tile] {
+    width: 12.5rem;
+    min-width: 0;
+  }
 }
 
 /* Navigation rows differ from pill actions: a quiet, softly squared selection. */
@@ -1764,37 +1803,11 @@ html[data-stage-under-header] .app-header {
   }
 }
 [data-page="Home"] {
-  gap: 2.5rem;
+  gap: 1.875rem;
 }
-/* Home's lead (Lead.tsx): the picture whole at the left, a wide one as a frame and any other at a frame's height, its title
-   and verbs beside it, then what follows it. A phone stacks them. */
-[data-home-lead] {
-  display: grid;
-  align-items: center;
-  gap: 1rem;
-}
-[data-home-lead] > [data-tile] {
-  --tile-h: auto;
-  width: 100%;
-}
-[data-home-lead]:not([data-wide]) > [data-tile] {
-  width: 60%;
-}
-/* It opens the page, so the focus on it brings the page back to its top. */
-[data-home-lead] :is(a, button) {
+/* What leads opens the page, so the focus on it brings the page back to its top. */
+[data-home-lead] .big-copy :is(a, button) {
   scroll-margin-top: 100vh;
-}
-@media (min-width: 48rem) {
-  [data-home-lead] {
-    grid-template-columns: calc(15rem * var(--art-ratio)) minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 2rem;
-  }
-  [data-home-lead][data-wide] {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, 1fr);
-  }
-  [data-home-lead]:not([data-wide]) > [data-tile] {
-    width: 100%;
-  }
 }
 /* A row small in Home's editor: its content alone, from its edge. */
 [data-row-preview] {

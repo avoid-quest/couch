@@ -9,7 +9,7 @@ import type { CoverSizes } from "../../shared/media";
 import { ArtLevel, useLevel } from "./Level";
 import { useRelatedMenu, type Related } from "./MediaContext";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
-import { shapeRatio } from "./Stage";
+import { shapeRatio } from "@/art-shape";
 
 /**
  * Tile: a picture with its name and one line, an item of a Shelf's or a Wall's list. Its place says how high the picture

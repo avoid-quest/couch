@@ -99,7 +99,7 @@ export function pressPlays(hit: SearchHit): SearchHit {
   if (!["Open", "Details"].includes(hit.primary.label) || catalogues.includes(hit.source))
     return hit;
   const play = hit.actions.find(
-    (action) => ["Play", "Play all", "Resume"].includes(action.label) && action.run,
+    (action) => ["Play", "Play all", "Continue"].includes(action.label) && action.run,
   );
   if (!play) return hit;
   return {

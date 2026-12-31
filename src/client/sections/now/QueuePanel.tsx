@@ -32,7 +32,7 @@ import {
   Switch,
 } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { shapeRatio } from "@/components/Stage";
+import { shapeRatio } from "@/art-shape";
 import { shareSign } from "@/components/share-sign";
 import { ChevronDown, GripVertical, Play, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";

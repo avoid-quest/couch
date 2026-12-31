@@ -23,7 +23,7 @@ export function PlayerSummary({
   const { current, player, show, title, artwork, separate, soundOnly } = usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
   const detailNavigation = useDetailNavigation();
-  // The artwork stands at its own shape (docs/design.md, Room).
+  // The artwork stands at its own shape.
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
   // Without artwork: what a device shares, a sound, or a picture that shows somewhere else.

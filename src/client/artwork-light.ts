@@ -6,13 +6,17 @@ import { ApiError, apiFetch, type ApiCredentials } from "./api/client";
  * Core fetches the picture for the read (src/server/artwork.ts), since most artwork hosts don't let a page read theirs;
  * the picture on screen is never touched.
  */
+/** The small copy's side, in pixels. */
+const size = 16;
 export type Rgb = readonly [number, number, number];
 /** What a read learns of a picture. */
 export type Art = {
   /** A small picture to stretch behind the page, as a data: URL. None where there is nothing to see. */
   light: string | null;
-  /** How bright it is where a title lies over it, 0 to 1. */
-  glare: number;
+  /** How bright it is, 0 to 1, where a title lies over it (the lower left) and where the header does. */
+  glare: { title: number; top: number };
+  /** How much larger it must be for the black bars in it to fall outside its frame, as around an old film. */
+  crop: number;
   /** Whether its edges are see-through (a logo). */
   clear: boolean;
 };
@@ -89,19 +93,40 @@ function softened(light: Rgb[], side: number): Rgb[] {
   });
 }
 
-/** How bright the lower left of a picture is, where its title stands: its brighter spots, not one alone. */
-function glareOf(pixels: ArrayLike<number>, side = 16) {
+/** How bright a part of a picture is: its brighter spots, not one alone. */
+function glareOf(pixels: ArrayLike<number>, rows: [from: number, to: number], columns: number) {
   const spots: number[] = [];
-  for (let y = Math.floor(side * 0.4); y < side; y++)
-    for (let x = 0; x < side * 0.55; x++) {
-      const index = (y * side + x) * 4;
+  for (let y = rows[0]; y < rows[1]; y++)
+    for (let x = 0; x < columns; x++) {
+      const index = (y * size + x) * 4;
       spots.push(luminance([pixels[index]!, pixels[index + 1]!, pixels[index + 2]!]));
     }
   return spots.sort((a, b) => a - b)[Math.floor(spots.length * 0.9)] ?? 0;
 }
 
+/** Black bars at both sides, or above and below, of a picture `wide` spots across and as many down. */
+export function cropOf(pixels: ArrayLike<number>, wide: number) {
+  const isDark = (x: number, y: number) =>
+    [0, 1, 2].every((channel) => pixels[(y * wide + x) * 4 + channel]! < 20);
+  const all = Array.from({ length: wide }, (_, index) => index);
+  const barAt = (isBar: (line: number) => boolean) => all.findIndex((line) => !isBar(line));
+  const between = (isBar: (line: number) => boolean) => {
+    const bar = Math.min(
+      barAt(isBar),
+      barAt((line) => isBar(wide - 1 - line)),
+    );
+    // More than a quarter at either side is a dark picture, not one between bars.
+    return bar > wide / 4 ? 0 : Math.max(0, bar);
+  };
+  const bar = Math.max(
+    between((x) => all.every((y) => isDark(x, y))),
+    between((y) => all.every((x) => isDark(x, y))),
+  );
+  return bar ? wide / (wide - 2 * bar - 1) : 1;
+}
+
 /** A picture whose edge is mostly see-through (a logo on nothing) stands without a shadow, which would outline its box. */
-function clearEdges(pixels: ArrayLike<number>, side = 16) {
+function clearEdges(pixels: ArrayLike<number>, side = size) {
   let edge = 0,
     clear = 0;
   for (let y = 0; y < side; y++)
@@ -113,7 +138,6 @@ function clearEdges(pixels: ArrayLike<number>, side = 16) {
   return clear > edge / 2;
 }
 
-const size = 16;
 function paint(pixels: ArrayLike<number>) {
   const light = softened(softened(dimmed(pixels), size), size);
   const small = document.createElement("canvas");
@@ -236,7 +260,17 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         if (!context) return null;
         context.drawImage(bitmap, 0, 0, size, size);
         const { data } = context.getImageData(0, 0, size, size);
-        return { light: paint(data), glare: glareOf(data), clear: clearEdges(data) };
+        // Bars are narrower than a spot of the small copy.
+        const wide = 64;
+        canvas.width = canvas.height = wide;
+        context.drawImage(bitmap, 0, 0, wide, wide);
+        const crop = cropOf(context.getImageData(0, 0, wide, wide).data, wide);
+        return {
+          light: paint(data),
+          glare: { title: glareOf(data, [5, 16], 9), top: glareOf(data, [0, 3], 16) },
+          crop,
+          clear: clearEdges(data),
+        };
       } finally {
         bitmap.close();
       }
@@ -248,7 +282,7 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         },
         (error) => {
           if (!(error instanceof ApiError) || error.status !== 415) return null;
-          const unread = { light: null, glare: 1, clear: false };
+          const unread = { light: null, glare: { title: 1, top: 1 }, crop: 1, clear: false };
           cache.set(src, unread);
           return unread;
         },

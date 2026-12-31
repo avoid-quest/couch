@@ -141,7 +141,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
         ? [{ label: "Details", run: () => details.open(itemLocation("radio", item.id)) }]
         : []),
       {
-        label: kind === "played" && item.position > 0 ? "Resume" : "Play",
+        label: kind === "played" && item.position > 0 ? "Continue" : "Play",
         disabled: !isPlayable,
         run: () => void play(kept),
       },

@@ -11,6 +11,12 @@ import { savedSourceLabel } from "./saved-source";
 export type ArtShape = "poster" | "square" | "video";
 export type ArtKind = "media" | "episode" | "collection" | "channel" | "station";
 
+/** Each kind's shape, as width over height, until the picture's own is known. */
+export const shapeRatio = {
+  video: 16 / 9,
+  poster: 2 / 3,
+  square: 1,
+} as const satisfies Record<ArtShape, number>;
 export const artAspect = {
   poster: "aspect-[2/3]",
   square: "aspect-square",

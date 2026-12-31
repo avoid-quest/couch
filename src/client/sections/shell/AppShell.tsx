@@ -670,7 +670,7 @@ function ShellChrome({ children }: PropsWithChildren) {
             <header
               ref={header}
               hidden={onPlayer || isWelcome}
-              className="app-header drag-region @container/header sticky top-0 z-30 shrink-0 bg-background motion-safe:transition-colors motion-safe:duration-200"
+              className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
             >
               <div className="app-header-controls drag-region window-controls-inset grid min-h-16 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
                 {/* On a phone the open search takes the whole row. */}

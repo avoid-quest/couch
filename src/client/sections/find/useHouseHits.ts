@@ -48,7 +48,7 @@ import { pressPlays } from "./search-hits";
 const pause = 120;
 
 type Ways = {
-  verb: "Play" | "Play all" | "Resume";
+  verb: "Play" | "Play all" | "Continue";
   disabled: boolean;
   soundOnly?: boolean;
   play: (on?: PlayOutput[]) => void;
@@ -136,7 +136,7 @@ function fromHistory(
     primary: opens(latest, itemLocation("history", item.mediaId)),
     actions: [
       ...waysToPlay({
-        verb: isLeft ? "Resume" : "Play",
+        verb: isLeft ? "Continue" : "Play",
         disabled: !canPlay || !(item.playable || item.queueEntryId),
         soundOnly: hasOnlySound(item.sourceLabel),
         play: (on) =>

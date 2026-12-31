@@ -3,7 +3,7 @@ import { DidntLoad } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
 import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
 import { metaLine } from "@/media-caption";
-import { DetailSkeleton } from "@/components/LoadingMedia";
+import { BigPictureSkeleton } from "@/components/BigPicture";
 import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { SearchNames } from "@/components/SearchNames";
@@ -171,7 +171,7 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
         ) : query.error ? (
           <ContentBreadcrumb />
         ) : connected ? (
-          <DetailSkeleton trail={<ContentBreadcrumb radio={kind === "radio"} />} />
+          <BigPictureSkeleton low above={<ContentBreadcrumb radio={kind === "radio"} />} />
         ) : (
           <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
         )}
@@ -310,7 +310,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         meta={[mediaSubtitle(item), item.sourceLabel].filter(Boolean).join(" · ")}
         description={item.description}
         play={{
-          label: item.position > 0 ? "Resume" : "Play",
+          label: item.position > 0 ? "Continue" : "Play",
           disabled: blocked || !playable,
           run: () => action.mutate(() => play(() => start())),
         }}

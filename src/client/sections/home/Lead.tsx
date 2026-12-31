@@ -1,148 +1,133 @@
-import type { CSSProperties, ReactNode } from "react";
-import { Skeleton } from "@avoid.quest/ui";
+import { useRef, useState, type ReactElement } from "react";
 import type { ArtShape } from "@/art-shape";
-import { lights } from "@/light";
-import { ArtLevel, useLevel } from "@/components/Level";
-import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { MediaList } from "@/components/MediaRow";
-import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { BigPicture, BigPictureSkeleton } from "@/components/BigPicture";
+import { ContentLink } from "@/components/ContentLink";
+import { verbRow } from "@/components/DetailHeader";
 import { useRelatedMenu, type Related } from "@/components/MediaContext";
-import { shapeRatio } from "@/components/Stage";
-import { ButtonLink } from "@/components/ButtonLink";
-import { coverAt } from "@/cover";
-import { detailHref, useDetailNavigation } from "@/detail-navigation";
+import { PlayButton } from "@/components/PlayButton";
+import { waysOf } from "@/components/PlayOn";
+import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { SaveToggle } from "@/components/SaveToggle";
+import { ShelfHeading } from "@/components/Shelf";
+import { isTvPresentation } from "@/session/presentation";
 import type { CoverSizes } from "../../../shared/media";
 
-// Beside the lead stand three; five when a shelf below it would hold only one or two.
-export const besideLead = (count: number) => (count > 6 ? 3 : 5);
-
-/**
- * The first thing on Home, large: its picture opens its Details, its verbs stand under its title, and what follows it in
- * the same row stands beside it (`beside`), on a phone in the shelf below.
- */
-export function Lead({
-  label,
-  title,
-  meta,
-  thumbnail,
-  images,
-  shape,
-  source,
-  href,
-  menu,
-  related,
-  progress,
-  children,
-  beside,
-}: {
-  label: string;
+/** An item that can stand large at the top of Home, and its tile in the row under it. */
+export type Leading = {
+  id: string;
   title: string;
-  meta?: string;
+  line?: string;
   thumbnail?: string;
   images?: CoverSizes;
   shape: ArtShape;
-  source?: string | readonly (string | undefined)[];
-  /** Its Details. */
+  logo?: boolean;
+  /** Its Details, behind its title. */
   href: string;
+  play: { label: string; run: () => void; disabled?: boolean };
   menu: MenuAction[];
   related?: Related;
-  progress?: ReactNode;
-  /** Its verbs. */
-  children: ReactNode;
-  beside?: ReactNode;
+  tile: ReactElement;
+};
+
+// A pointer on its way across the row changes nothing.
+const restsMs = 90;
+
+/**
+ * The top of Home: the first of a row, large, and the row itself under it. The tile one points at, or that has the focus,
+ * takes the large place and keeps it, so that its buttons can be reached.
+ */
+export function Lead({
+  label,
+  heading,
+  href,
+  items,
+}: {
+  label: string;
+  /** The row's name, where its tiles don't tell what they are. */
+  heading?: string;
+  /** All of the row. */
+  href?: string;
+  items: [Leading, ...Leading[]];
 }) {
-  const details = useDetailNavigation();
-  const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
-  const level = useLevel(source);
-  const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
+  const [pointed, setPointed] = useState<string>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const list = useRef<HTMLOListElement>(null);
+  const shown = items.find((item) => item.id === pointed) ?? items[0];
+  const point = (target: EventTarget) => {
+    const tile = target instanceof Element && target.closest("[data-tile]");
+    const item = tile && items[[...(list.current?.children ?? [])].indexOf(tile)];
+    if (!item) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPointed(item.id), restsMs);
+  };
   return (
-    <section
-      data-home-lead
-      data-nav-row
-      data-wide={ratio > 1.3 || undefined}
+    <BigPicture
+      as="h2"
       aria-label={label}
-      style={{ "--art-ratio": ratio } as CSSProperties}
-    >
-      <div
-        ref={picture}
-        data-tile
-        {...options.item}
-        {...lights(coverAt(thumbnail, images, 16))}
-        className={`relative ${options.item.className ?? ""}`}
-      >
-        <ButtonLink
-          variant="ghost"
-          data-media-tile
-          {...options.target}
-          aria-label={`Details ${title}`}
-          href={detailHref(href)}
-          className="block h-auto w-full rounded-md border-0 p-0"
-          onClick={(event) => {
-            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              return;
-            event.preventDefault();
-            details.open(href);
-          }}
+      data-home-lead
+      thumbnail={shown.thumbnail}
+      images={shown.images}
+      shape={shown.shape}
+      logo={shown.logo}
+      title={shown.title}
+      titled={
+        <ContentLink
+          href={shown.href}
+          className="no-underline"
+          // On a TV its Details are in the "…".
+          tabIndex={isTvPresentation() ? -1 : undefined}
         >
-          <span
-            data-tile-art
-            className="relative block aspect-(--art-ratio) overflow-hidden rounded-md"
+          {shown.title}
+        </ContentLink>
+      }
+      line={shown.line}
+      below={
+        <div className="min-w-0">
+          {heading && <ShelfHeading title={heading} href={href} />}
+          <ol
+            ref={list}
+            aria-label={label}
+            data-nav-row
+            className="shelf"
+            onPointerOver={(event) => event.pointerType === "mouse" && point(event.target)}
+            onPointerLeave={() => clearTimeout(timer.current)}
+            onFocus={(event) => point(event.target)}
           >
-            <MediaArtwork
-              priority
-              thumbnail={thumbnail}
-              images={images}
-              title={title}
-              className="size-full object-cover"
-            />
-            <ArtLevel level={level} />
-          </span>
-        </ButtonLink>
-        <ItemMenu
-          data-tile-menu
-          menu={options}
-          title={title}
-          tabIndex={-1}
-          className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white backdrop-blur-sm aria-expanded:bg-black/85 dark:hover:bg-black/85 hover:text-white touch:size-11"
-        />
-      </div>
-      <div className="grid min-w-0 content-center gap-3">
-        <div className="grid gap-1.5">
-          <h2
-            title={title}
-            className="line-clamp-3 text-page font-semibold text-balance max-md:text-heading wrap-anywhere"
-          >
-            {title}
-          </h2>
-          {meta && <p className="text-body text-pretty text-muted-foreground">{meta}</p>}
+            {items.map((item) => item.tile)}
+          </ol>
         </div>
-        {progress}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 max-md:[&>:first-child]:flex-1">
-          {children}
-        </div>
-      </div>
-      {beside && (
-        <MediaList aria-label={`More of ${label}`} className="border-t-0 max-md:hidden">
-          {beside}
-        </MediaList>
-      )}
-    </section>
+      }
+    >
+      <Verbs item={shown} />
+    </BigPicture>
   );
 }
 
-/** The lead's place while nobody knows yet what leads. */
-export function LeadSkeleton({ label }: { label: string }) {
+function Verbs({ item }: { item: Leading }) {
+  const options = useItemMenu([...item.menu, ...useRelatedMenu(item.related)]);
+  const save = item.menu.find(({ label }) => ["Save", "Remove from Saved"].includes(label));
   return (
-    <section data-home-lead data-wide aria-label={label} aria-busy className="[--art-ratio:1.7778]">
-      <Skeleton className="aspect-video w-full rounded-md" />
-      <div className="grid content-center gap-3">
-        <Skeleton className="h-9 w-4/5" />
-        <Skeleton className="h-5 w-2/5" />
-        <Skeleton className="mt-1 h-11 w-36" />
-      </div>
-      <span role="status" className="sr-only">
-        Loading {label}…
-      </span>
-    </section>
+    <div data-nav-row className={verbRow}>
+      <PlayButton
+        pageFirst
+        besideMenu
+        title={item.title}
+        label={item.play.label}
+        disabled={item.play.disabled}
+        onPlay={item.play.run}
+        actions={waysOf(item.menu)}
+      />
+      {save && (
+        <SaveToggle
+          saved={save.label !== "Save"}
+          disabled={save.disabled}
+          onClick={() => save.run?.()}
+        />
+      )}
+      <ItemMenu variant="secondary" menu={options} title={item.title} />
+    </div>
   );
 }
+
+/** Its place while nobody knows yet what leads. */
+export const LeadSkeleton = () => <BigPictureSkeleton />;

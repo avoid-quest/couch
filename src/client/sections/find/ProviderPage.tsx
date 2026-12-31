@@ -1,5 +1,6 @@
 import { DidntLoad } from "@/components/Problem";
-import { DetailSkeleton, MediaRowsSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
+import { BigPictureSkeleton } from "@/components/BigPicture";
+import { MediaRowsSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { browserActions } from "@/original-page";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
@@ -238,8 +239,9 @@ function CollectionPage({
         onEnqueued={() => {}}
       />
       {cold && url ? (
-        <DetailSkeleton
-          trail={
+        <BigPictureSkeleton
+          low
+          above={
             <ContentBreadcrumb title={collection.title} provider={provider} collection={trail} />
           }
         />

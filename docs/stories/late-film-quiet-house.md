@@ -2,8 +2,8 @@
 
 Status: preview
 
-It's midnight and the house is asleep. Nico finds a film on his phone, opens the
-arrow beside **Play** and chooses **Several devices…**: the TV with only its
+It's midnight and the house is asleep. Nico finds a film on his phone, presses
+**Play on…** and chooses **Several devices…**: the TV with only its
 **Picture**, his phone with only its **Sound**. He listens in his headphones. The
 voices run a little late, so in **Devices** he presses his phone's name and moves
 **Earlier**, and under **Sound** he turns on **Softer loud parts** so the

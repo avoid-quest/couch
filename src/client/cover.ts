@@ -12,6 +12,16 @@ export const coverAt = (
   width: number,
 ) => pickImage(coverSizes(thumbnail, images), { width })?.url ?? thumbnail;
 
+// YouTube's lists give its large picture at 720 wide; without its query the same address has all of it.
+const cutDown = /^https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/hq720\.jpg(?=\?)/;
+/** The cover at the largest size its source has. */
+export function largestCover(thumbnail: string | undefined, images: CoverSizes | undefined) {
+  const whole = thumbnail && cutDown.exec(thumbnail)?.[0];
+  return whole
+    ? { thumbnail: whole, images: [{ url: whole, width: 1280, height: 720 }] }
+    : { thumbnail, images };
+}
+
 /**
  * How many pixels wide a cover must be to fill an element of this size. A frame crops what has another shape, so a wide
  * picture in a square is as wide as its height asks for; one of unknown shape may be a 16:9 frame. On a sharp screen a

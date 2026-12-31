@@ -1,7 +1,7 @@
 import { Skeleton } from "@avoid.quest/ui";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import type { ArtShape } from "@/art-shape";
-import { shapeRatio } from "@/components/Stage";
+import { shapeRatio } from "@/art-shape";
 import { cn } from "@/lib/utils";
 
 // One line of type as a bar at its own height, so a skeleton row or tile is as tall as what replaces it.
@@ -60,32 +60,6 @@ export function MediaTilesSkeleton({
         </li>
       ))}
     </>
-  );
-}
-
-/** A Details page's Stage while it loads: the dark room with the copy's bars at the bottom left, no picture yet. */
-export function DetailSkeleton({ trail }: { shape?: ArtShape; trail?: ReactNode }) {
-  return (
-    <div
-      role="status"
-      aria-label="Loading details…"
-      data-loading="details"
-      data-stage="details"
-      className="stage"
-    >
-      <div className="stage-copy w-full">
-        {trail}
-        <div aria-hidden="true" className="grid w-full gap-4">
-          <Skeleton className="h-14 w-4/5" />
-          <Skeleton className="h-5 w-2/5" />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Skeleton className="h-11 w-28 max-md:w-full" />
-            <Skeleton className="h-11 w-20" />
-            <Skeleton className="h-11 w-20" />
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 

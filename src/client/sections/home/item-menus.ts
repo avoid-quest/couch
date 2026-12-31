@@ -26,6 +26,7 @@ export function useHistoryActions() {
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
   const queuePlayed = useQueuePlayed(credentials);
+  const save = useSave(credentials);
   const start = useMutation({
     mutationFn: ({
       item,
@@ -59,6 +60,7 @@ export function useHistoryActions() {
       disabled: !connected,
       run: () => queuePlayed(item, placement),
     })),
+    ...(item.url ? [save({ kind: "played", item })] : []),
     ...browserActions(item.url),
     {
       label: "Play on",

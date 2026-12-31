@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   contrast,
+  cropOf,
   dimmed,
   holdPicture,
   lightPeak,
@@ -28,6 +29,38 @@ test("the quietest ink keeps 4.5:1 over the light, whatever the picture", () => 
   }
 });
 
+test("a film between black bars is cropped to its picture, and a dark one isn't", () => {
+  const picture = (isBar: (x: number, y: number) => boolean) =>
+    Array.from({ length: 64 * 64 }, (_, index) =>
+      isBar(index % 64, Math.floor(index / 64)) ? [0, 0, 0, 255] : [120, 110, 60, 255],
+    ).flat();
+  // 4:3 in 16:9, then a wide film between bars above and below.
+  expect(
+    cropOf(
+      picture((x) => x < 8 || x > 55),
+      64,
+    ),
+  ).toBeCloseTo(64 / 47);
+  expect(
+    cropOf(
+      picture((_, y) => y < 7 || y > 56),
+      64,
+    ),
+  ).toBeCloseTo(64 / 49);
+  expect(
+    cropOf(
+      picture((x) => x < 8),
+      64,
+    ),
+  ).toBe(1);
+  expect(
+    cropOf(
+      picture((x) => x < 24 || x > 40),
+      64,
+    ),
+  ).toBe(1);
+});
+
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
   const src = "https://example.test/cover.jpg";
   const globals = globalThis as unknown as Record<string, unknown>;
@@ -43,7 +76,6 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
     return new Response("picture");
   };
   globals.createImageBitmap = async () => ({ close() {} });
-  const blue = Array.from({ length: 16 * 16 }, () => [30, 60, 220, 255]).flat();
   globals.ImageData = class {
     data = new Uint8ClampedArray(16 * 16 * 4);
   };
@@ -52,7 +84,9 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
       getContext: () => ({
         drawImage() {},
         putImageData() {},
-        getImageData: () => ({ data: blue }),
+        getImageData: (_x: number, _y: number, wide: number, high: number) => ({
+          data: Array.from({ length: wide * high }, () => [30, 60, 220, 255]).flat(),
+        }),
       }),
       toDataURL: () => "data:image/png;base64,blue",
     }),
@@ -80,7 +114,8 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
     for (let showing = 0; showing < 2; showing++)
       expect(await readArt("https://example.test/logo.svg", credentials)).toEqual({
         light: null,
-        glare: 1,
+        glare: { title: 1, top: 1 },
+        crop: 1,
         clear: false,
       });
     expect(asked).toBe(1);

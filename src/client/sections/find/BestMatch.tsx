@@ -29,7 +29,7 @@ const phoneText = "max-md:min-h-27";
 export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   const main = hit.primary,
     // Join and Open have no other place to play: their verbs stay in "…".
-    plays = ["Play", "Play all", "Resume"].includes(main.label);
+    plays = ["Play", "Play all", "Continue"].includes(main.label);
   const ways = plays ? waysOf(hit.actions) : [];
   const related = useRelatedMenu(hitRelated(hit));
   const rest = useItemMenu([

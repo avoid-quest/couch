@@ -5,7 +5,7 @@ import { verbRow } from "@/components/DetailHeader";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { PlayButton } from "@/components/PlayButton";
 import { Shelf } from "@/components/Shelf";
-import { StageTitle } from "@/components/Stage";
+import { BigTitle } from "@/components/BigPicture";
 import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
 import {
@@ -29,7 +29,7 @@ import { useFirstVerb } from "./useFirstVerb";
 
 /** The list's name, set large in the display face. */
 function ListTitle({ title }: { title: string }) {
-  return <StageTitle title={title} />;
+  return <BigTitle title={title} />;
 }
 
 /** A pasted list's cold load in the geometry it becomes. */

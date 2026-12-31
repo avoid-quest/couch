@@ -879,7 +879,7 @@ function OnlineResults(
                   }) ?? Promise.resolve(false),
               )
           : undefined;
-      // A series names the episode its Play starts: "Resume S1 E1", "Play S1 E2".
+      // A series names the episode its Play starts: "Continue S1 E1", "Play S1 E2".
       const episode =
         selected?.kind === "media"
           ? undefined
@@ -954,7 +954,7 @@ function OnlineResults(
             ? () => play(selected, false, "next")
             : list(false, undefined, "next"),
         playLabel:
-          [resume ? "Resume" : start || playSeason ? "Play" : undefined, episode]
+          [resume ? "Continue" : start || playSeason ? "Play" : undefined, episode]
             .filter(Boolean)
             .join(" ") || undefined,
         position: resume?.position,

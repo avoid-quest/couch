@@ -29,7 +29,7 @@ type Props = {
   /** What stands under the line, such as how far one got. */
   children?: ReactNode;
   description?: string;
-  /** The row's one main verb: Play, Resume or Open. A list's entries may have none. */
+  /** The row's one main verb: Play, Continue or Open. A list's entries may have none. */
   primary?: { label: string; onClick: () => void; disabled?: boolean; href?: string };
   /** Its other verbs, in its menu: its "…", right-click, a long press or a held OK. */
   menu?: MenuAction[];
@@ -67,7 +67,7 @@ export function MediaRow({
   const level = useLevel(source);
   const { on } = usePlayOn();
   const what = primary && `${primary.label} ${title}`;
-  const label = primary && /^(Play|Resume)$/.test(primary.label) ? on(what!) : what;
+  const label = primary && /^(Play|Continue)$/.test(primary.label) ? on(what!) : what;
   const body = (
     <>
       <span title={title} className="block truncate text-body">

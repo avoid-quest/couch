@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { usePageLight } from "@/light";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
-import { shapeRatio } from "@/components/Stage";
+import { shapeRatio } from "@/art-shape";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";

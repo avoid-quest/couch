@@ -100,7 +100,7 @@ export const timeLeft = ({ duration, position }: HistoryItem) =>
     : undefined;
 export const howFar = ({ duration, position }: HistoryItem) =>
   duration && position > 0 ? position / duration : undefined;
-export const resumeVerb = ({ position }: HistoryItem) => (position > 0 ? "Resume" : "Play");
+export const resumeVerb = ({ position }: HistoryItem) => (position > 0 ? "Continue" : "Play");
 export const continueCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return { title: caption.title, meta: metaLine(caption.lead, timeLeft(item)) };
