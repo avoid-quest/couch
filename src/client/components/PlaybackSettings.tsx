@@ -1,12 +1,24 @@
-import { playbackControls } from "@/session/playback-controls";
+import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { PlaybackControls } from "../../shared/protocol";
 import { usePlaybackClock } from "@/session/playback-clock";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight, Minus, Plus, Settings } from "lucide-react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, ButtonGroup, Input, PopoverContent } from "@avoid.quest/ui";
-import { toolPanel } from "@/components/PlaybackTransport";
+import {
+  Button,
+  ButtonGroup,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@avoid.quest/ui";
+import { ButtonLink } from "@/components/ButtonLink";
+import { playbackCapabilities, toolPanel } from "@/components/PlaybackTransport";
+import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
+import { isAudioOnly } from "@/sections/now/player-presentation";
+import { useShell } from "@/sections/shell/shell-context";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
 import type {
@@ -15,13 +27,13 @@ import type {
   QueueEntry,
   VideoQualityLabels,
 } from "../../shared/protocol";
-import type { ClientPlayerState, Credentials } from "@/session/session";
+import type { ClientPlayerState, ClientSessionState, Credentials } from "@/session/session";
 import { apiJson } from "@/api/client";
 import { playbackDefault, type PlaybackDefaultSetting } from "../../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import { videoQualityOffers } from "@/video-quality";
 
-export type PlaybackSettingsProps = {
+type PlaybackSettingsProps = {
   controls?: PlaybackControls;
   entry?: QueueEntry;
   player: ClientPlayerState;
@@ -321,15 +333,15 @@ const viewTitles: Record<View, string> = {
   chapters: "Chapters",
   audioDelay: "Audio delay",
 };
-export const playbackMenuRow = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
+const playbackMenuRow = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
 
 /**
  * The gear's menu, as YouTube's: a small menu above the gear over the picture, each row its setting and current value,
  * and a submenu that replaces it in place under a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and
- * Audio track rows; Details ends it. It is the Popover's content; the player owns the Popover and its trigger.
+ * Audio track rows; Details ends it. It is the Popover's content; PlaybackGear owns the Popover and its trigger.
  * `tracks` is false where there is no picture (audio), so Subtitles and Audio stay out.
  */
-export function PlaybackMenu({
+function PlaybackMenu({
   details,
   tracks: showTracks = true,
   trigger,
@@ -574,5 +586,84 @@ export function PlaybackMenu({
         </div>
       )}
     </PopoverContent>
+  );
+}
+
+/**
+ * The gear and its menu, for whatever plays, here or on another device. A capture has nothing in it. `detailsFocus` is
+ * the control that Back from Details returns to; without one the page chooses.
+ */
+export function PlaybackGear({
+  state,
+  connected,
+  run,
+  open,
+  onOpenChange,
+  detailsFocus,
+  className,
+}: {
+  state: ClientSessionState;
+  connected: boolean;
+  run: (action: Action) => Promise<boolean>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  detailsFocus: (event: MouseEvent) => string | undefined;
+  className?: string;
+}) {
+  const { credentials, current } = useShell();
+  const detailNavigation = useDetailNavigation();
+  const gear = useRef<HTMLButtonElement>(null);
+  if (!current || current.liveSourceId || livePlayback(state)) return null;
+  const { player, preferences } = state;
+  const permitted = !!preferences && playbackControls(state).programme;
+  const playback = state.playbacks?.find((item) => item.id === state.playback);
+  const details = queueItemLocation(current);
+  const openDetails = (event: MouseEvent<HTMLAnchorElement>) => {
+    onOpenChange(false);
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    detailNavigation.open(details, detailsFocus(event));
+  };
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger
+        ref={gear}
+        render={<Button variant="ghost" size="icon-lg" className={className} />}
+        data-panel="settings"
+        aria-label="Playback"
+        title="Playback"
+        disabled={!permitted}
+      >
+        <Settings aria-hidden="true" />
+      </PopoverTrigger>
+      {open && permitted && (
+        <PlaybackMenu
+          entry={current}
+          player={player}
+          ready={playbackCapabilities(state, connected).transportReady}
+          connected={connected}
+          credentials={credentials}
+          preferences={preferences}
+          profile={state.activeProfile}
+          videoQualities={state.videoQualities}
+          onCommand={run}
+          controls={state.controls}
+          tracks={!isAudioOnly(playback, current, player.tracks)}
+          trigger={gear.current}
+          details={
+            <ButtonLink
+              variant="ghost"
+              className={playbackMenuRow}
+              render={<Link to={detailHref(details)} />}
+              aria-label="Details"
+              onClick={openDetails}
+            >
+              Details
+              <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
+            </ButtonLink>
+          }
+        />
+      )}
+    </Popover>
   );
 }
