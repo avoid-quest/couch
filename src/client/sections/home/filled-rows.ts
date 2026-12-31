@@ -7,9 +7,9 @@ import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
+import type { HomeRow } from "../../../shared/home";
 import { pageSection } from "../../../shared/providers";
 import type { useContinue } from "./continue";
-import type { HomeRow } from "./home-rows";
 import { sourceHomes } from "./HomeSources";
 
 /** Whether each row has something to show; undefined while nobody knows. */

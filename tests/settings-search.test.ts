@@ -3,12 +3,16 @@ import { findSettings, settings } from "../src/client/sections/settings/settings
 import { settingsPages } from "../src/shared/settings-pages";
 
 const find = (text: string) =>
-  findSettings(settings, text, (page) => settingsPages[page].label).map(({ label }) => label);
+  findSettings(settings, text, (page) =>
+    page === "home" ? "Home" : settingsPages[page].label,
+  ).map(({ label }) => label);
 
 test("Settings finds a row by its name, its section and the words people use for it", () => {
   expect(find("bluetooth")).toEqual(["Bluetooth"]);
   expect(find("captions")).toEqual(["Subtitles"]);
   expect(find("wifi")).toEqual(["Share on network"]);
+  // Home is arranged on Home, and still found here.
+  expect(find("rows")).toEqual(["Edit Home"]);
   expect(find("QR")).toEqual(["Pair a device"]);
   // Every word counts, each from its beginning, in any order.
   expect(find("lang aud")).toEqual(["Audio language"]);

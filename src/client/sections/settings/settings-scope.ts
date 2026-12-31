@@ -7,7 +7,7 @@ import { lineStart } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { defaultDeviceName } from "../../../shared/devices";
-import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
+import { settingsPages, type SettingPlace } from "../../../shared/settings-pages";
 
 /**
  * Who is looking at Settings: this device's name, the Couch's name and whether this device can change the Couch. `known`
@@ -26,8 +26,10 @@ export function useSettingsScope() {
 }
 
 /** What a page is called, in the list, as its title and in the browser's: "This phone". */
-export const pageLabel = (page: SettingsPage) =>
-  page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
+export const pageLabel = (page: SettingPlace) => {
+  if (page === "home") return "Home";
+  return page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
+};
 
 /** Whether a TV shows this Couch, the Couch computer's own or one that joined: all of them share one text size. */
 export function useHasTv() {
@@ -43,7 +45,7 @@ export function useCanOpen() {
   const { details } = useSessionGate();
   const { administrator } = useSettingsScope();
   const hasTv = useHasTv();
-  return (page: SettingsPage) => {
+  return (page: SettingPlace) => {
     if (page === "network" || page.startsWith("source-")) return administrator;
     if (page === "tv")
       return (

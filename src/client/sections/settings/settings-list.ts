@@ -4,7 +4,7 @@ import { canSetReporting } from "@/error-reporting";
 import { couchApp } from "@/session/native-context";
 import { isMistyped } from "../../../shared/search-words";
 import type { ConnectionDetails } from "../../../shared/devices";
-import type { SettingsPage } from "../../../shared/settings-pages";
+import type { SettingPlace } from "../../../shared/settings-pages";
 import { pageLabel, useCanOpen, useHasTv, useSettingsScope } from "./settings-scope";
 
 /** Who looks for a setting, and what this device and its Couch have. */
@@ -23,7 +23,7 @@ type Viewer = {
 export type Setting = {
   /** Its row's name on the page, which is how the page finds it. */
   label: string;
-  page: SettingsPage;
+  page: SettingPlace;
   /** What else people call it. */
   words: string;
   /** Under its page's Advanced. */
@@ -103,7 +103,7 @@ export const settings: Setting[] = [
     advanced: true,
     has: ({ tv }) => inApp && !tv,
   },
-  { label: "Rows on Home", page: "home", words: "shelves order hide show move edit sections" },
+  { label: "Edit Home", page: "home", words: "rows shelves order hide show move sections" },
   {
     label: "Pair a device",
     page: "devices",
@@ -275,7 +275,7 @@ function begin(typed: string[], words: string[], nearly = false): boolean {
 export function findSettings(
   all: Setting[],
   text: string,
-  pageName: (page: SettingsPage) => string,
+  pageName: (page: SettingPlace) => string,
 ) {
   const typed = wordsIn(text);
   if (!typed.length) return [];

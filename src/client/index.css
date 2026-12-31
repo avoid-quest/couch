@@ -1771,6 +1771,13 @@ html[data-stage-under-header] .app-header {
     width: 100%;
   }
 }
+/* A row small in Home's editor: its content alone, from its edge. */
+[data-row-preview] {
+  --gutter: 0px;
+}
+[data-row-preview] :is(header, [data-tile-menu], [data-row-menu], :has(> [aria-controls])) {
+  display: none;
+}
 /* Whole pictures share a height; captions and progress share their visible edges. */
 [data-page="Home"] [data-natural],
 .home-radio-tile {

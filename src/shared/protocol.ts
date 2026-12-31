@@ -77,6 +77,7 @@ export type Domain =
   | "playlists"
   | "for-later"
   | "hidden"
+  | "home"
   | "identified"
   | "devices"
   | "settings"

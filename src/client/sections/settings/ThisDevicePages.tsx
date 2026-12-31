@@ -3,7 +3,6 @@ import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
 import { canSetReporting } from "@/error-reporting";
-import { homeRowLabels, removeFromHome, useHomeRows } from "@/sections/home/home-rows";
 import { ShareButton } from "@/sections/share/ShareControl";
 import { useShowShare } from "@/sections/share/show-share";
 import { useShell } from "@/sections/shell/AppShell";
@@ -13,7 +12,6 @@ import { useUpdateCenter } from "@/session/update-center";
 import { version } from "../../../../package.json" with { type: "json" };
 import { Advanced } from "./Advanced";
 import { LiveCaptureRate } from "./AdvancedAudioSettings";
-import { SectionRowsSettings } from "./SectionRowsSettings";
 import { SettingsLayout } from "./SettingsLayout";
 import { useSettingsScope } from "./settings-scope";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
@@ -132,19 +130,5 @@ function Logs() {
         Show logs
       </Button>
     </SettingsRow>
-  );
-}
-
-export function HomeSettingsPage() {
-  const home = useHomeRows();
-  return (
-    <SettingsLayout section="home">
-      <SectionRowsSettings
-        page="Home"
-        labels={homeRowLabels}
-        layout={home}
-        onRemove={removeFromHome}
-      />
-    </SettingsLayout>
   );
 }

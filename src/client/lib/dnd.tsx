@@ -45,6 +45,7 @@ export type RowDrag = {
   setNodeRef: (node: HTMLElement | null) => void;
   style: CSSProperties;
   handle: ReactNode;
+  isDragging: boolean;
 };
 
 // Render-prop wrapper so each surface keeps its own row markup and only adds
@@ -52,10 +53,13 @@ export type RowDrag = {
 export function SortableRow({
   id,
   label,
+  pageFirst = false,
   children,
 }: {
   id: string;
   label: string;
+  /** Its handle is where the page starts. */
+  pageFirst?: boolean;
   children: (drag: RowDrag) => ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -65,6 +69,7 @@ export function SortableRow({
     <>
       {children({
         setNodeRef,
+        isDragging,
         style: {
           transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
           transition,
@@ -76,6 +81,7 @@ export function SortableRow({
             size="icon"
             className="cursor-grab touch-none text-muted-foreground hover:text-foreground"
             aria-label={label}
+            data-page-first={pageFirst || undefined}
             {...attributes}
             {...listeners}
           >

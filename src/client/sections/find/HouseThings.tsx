@@ -17,11 +17,13 @@ import { settingsPages } from "../../../shared/settings-pages";
 export const settingPlace = ({ label, page }: Setting) =>
   pageLabel(page) === label ? undefined : pageLabel(page);
 
-/** Opens a setting's page at its row, as the search in Settings does. */
+/** Opens a setting's page at its row, or Home in its editor. */
 export function useOpenSetting() {
   const navigate = useNavigate();
   return ({ label, page, advanced }: Setting) =>
-    void navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } });
+    void (page === "home"
+      ? navigate({ to: "/", search: { edit: true } })
+      : navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } }));
 }
 
 /** A device as in the mixer, so it plays or stops from here; its name opens its page. */
@@ -83,7 +85,7 @@ export function FoundSettings({ settings }: { settings: Setting[] }) {
             meta={settingPlace(setting)}
             primary={{
               label: "Open",
-              href: settingsPages[setting.page].path,
+              href: setting.page === "home" ? "/?edit=true" : settingsPages[setting.page].path,
               onClick: () => open(setting),
             }}
           />

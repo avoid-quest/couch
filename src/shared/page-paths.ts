@@ -1,4 +1,9 @@
-import { settingsAliases, settingsPageForPath, settingsPages } from "./settings-pages.ts";
+import {
+  homeEditorAliases,
+  settingsAliases,
+  settingsPageForPath,
+  settingsPages,
+} from "./settings-pages.ts";
 
 // The sections in tab order, then the search results and the player. Sources are shelves on Home, not places.
 const pagePaths: Record<string, string> = {
@@ -36,6 +41,7 @@ export const frontendPaths = [
   ...earlierPaths,
   ...Object.values(settingsPages).map((page) => page.path),
   ...Object.keys(settingsAliases),
+  ...homeEditorAliases,
 ];
 
 // An item or collection page belongs to the section that opened it, which its URL carries as `from`, so its tab

@@ -94,6 +94,7 @@ import { createPassThrough } from "./pass-through";
 import { createRepacks } from "./ts-repack";
 import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
+import { createHome } from "./home";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
 import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
@@ -4648,6 +4649,10 @@ export async function createHub(options: HubOptions) {
     databasePath: options.databasePath,
     onChange: () => invalidate("hidden"),
   });
+  const home = createHome({
+    databasePath: options.databasePath,
+    onChange: () => invalidate("home"),
+  });
   const forLater = createForLater({
     webMetadata: (url, collection) =>
       providerMetadata(providers.cachedItem(url, collection), !!collection),
@@ -5680,6 +5685,10 @@ export async function createHub(options: HubOptions) {
             return cors(request, await forLater.handle(request, authorize, playedBy));
           if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
             return cors(request, await hidden.handle(request, authorize));
+          if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
+            const pairedAt = playedBy && store.device(playedBy.deviceId)?.createdAt;
+            return cors(request, await home.handle(request, authorize, pairedAt));
+          }
           if (url.pathname === "/api/autoplay" && request.method === "GET") {
             authorize();
             const playback = playbacks.get(url.searchParams.get("playback") ?? "");
@@ -7105,6 +7114,7 @@ export async function createHub(options: HubOptions) {
       playlists.close();
       forLater.close();
       hidden.close();
+      home.close();
       radioProgramme?.close();
       songIdentification.close();
       radio.close();

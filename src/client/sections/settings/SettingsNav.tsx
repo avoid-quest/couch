@@ -4,7 +4,6 @@ import {
   Blocks,
   ChevronRight,
   Download,
-  House,
   MonitorSpeaker,
   Network,
   Play,
@@ -22,12 +21,12 @@ import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
+import { useOpenSetting } from "@/sections/find/HouseThings";
 import { useSettingsSearch, type Setting } from "./settings-list";
 import { pageLabel, useCanOpen, useCaretakers } from "./settings-scope";
 
 const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
   { id: "device" },
-  { id: "home", icon: House },
   { id: "devices", icon: MonitorSpeaker },
   { id: "playback", icon: Play },
   { id: "sources", icon: Blocks },
@@ -50,9 +49,10 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
   const current = active?.startsWith("source-") ? "sources" : active;
   const [text, setText] = useState("");
   const found = useSettingsSearch(text);
-  const show = ({ label, page, advanced }: Setting) => {
+  const open = useOpenSetting();
+  const show = (setting: Setting) => {
     setText("");
-    void navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } });
+    open(setting);
   };
   return (
     <nav
