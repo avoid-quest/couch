@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Pause, Play } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -13,6 +13,7 @@ import { metaLine } from "@/media-caption";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import { deviceId } from "@/session/device-id";
 import { playingElsewhere } from "@/session/playing-now";
+import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
 import type { PlaybackSummary } from "../../../shared/protocol";
@@ -40,7 +41,7 @@ const row = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clam
  * What else plays in the house and what somebody shares, on Home. What this window controls is in the bar, so it isn't
  * said here; a press on one takes control of it, and the bar shows that one.
  */
-export function PlayingNow() {
+export function PlayingNow({ titled = true }: { titled?: boolean }) {
   const { playbacks, shares } = useElsewhere();
   // Everything one can do with a share is among its verbs in Search.
   const hits = useLiveSourceHits("");
@@ -49,16 +50,17 @@ export function PlayingNow() {
   if (!playbacks.length && !shares.length) return null;
   return (
     <section data-playing-now aria-label="Playing now" className="grid min-w-0 gap-1">
-      <ShelfHeading title="Playing now" />
+      {titled && <ShelfHeading title="Playing now" />}
       <MediaList
         aria-label="Playing now"
-        className="grid gap-x-section border-t-0 lg:grid-cols-2 tv:grid-cols-2"
+        className={cn("grid gap-x-section border-t-0", titled && "lg:grid-cols-2 tv:grid-cols-2")}
       >
         {playbacks.map(({ playback, source }) => (
           <PlaybackRow
             key={playback.id}
+            isNarrow={!titled}
             playback={playback}
-            isOwnShare={!!source && heldOutOf(source) === deviceId()}
+            source={source}
             menu={verbs(source)}
           />
         ))}
@@ -72,80 +74,90 @@ export function PlayingNow() {
 
 function PlaybackRow({
   playback,
-  isOwnShare,
+  source,
+  isNarrow,
   menu,
 }: {
   playback: PlaybackSummary;
-  isOwnShare: boolean;
+  source?: LiveSource;
+  /** In a panel, where the title needs the room as on a phone. */
+  isNarrow: boolean;
   menu: MenuAction[];
 }) {
-  const { state, connected } = useSessionGate();
+  const { state, connected, run } = useSessionGate();
   const { selectPlayback } = useShell();
-  const title = playback.title ?? "";
+  const playHereToo = usePlayHereToo();
+  const share = useShare();
+  // A share by its short name, and whose it is under it with where it plays: its own title is both.
+  const { title, by } = source ? share(source) : { title: playback.title ?? "", by: "" };
+  const isLive = playback.mode === "live",
+    isPaused = playback.status === "paused";
+  const pause = {
+    label: isPaused ? "Play" : "Pause",
+    disabled: !connected || !["playing", "paused"].includes(playback.status),
+    run: () => void run({ type: "pause", playbackId: playback.id, paused: !isPaused }),
+  };
+  // A channel in mpv plays only in its own window, and nobody receives their own share.
+  const mayJoin =
+    !isLive &&
+    !playback.hostOnly &&
+    !playback.outputs.some((output) => output.deviceId === deviceId()) &&
+    !(source && heldOutOf(source) === deviceId());
   return (
     <MediaRow
       compact
-      className={cn(row, !playback.audioOnly && "max-sm:[--row-art:4.5rem]")}
+      className={cn(
+        row,
+        !playback.audioOnly && (isNarrow ? "[--row-art:4.5rem]" : "max-sm:[--row-art:4.5rem]"),
+      )}
       // What has a picture is a film's or a video's frame; its cover stands whole in it.
       shape={playback.audioOnly ? "square" : "video"}
       artFit="contain"
       art={<MediaArtwork thumbnail={playback.thumbnail} title={title} />}
       title={title}
-      meta={placeText(state, playback)}
+      meta={
+        by ? `${by} on ${placeText(state, playback, thisDevice())}` : placeText(state, playback)
+      }
       primary={{
         label: "Control",
         disabled: !connected,
         onClick: () => void selectPlayback(playback.id),
       }}
-      menu={menu.filter((action) => action.label !== "Play")}
-      actions={<PlaybackActions playback={playback} isOwnShare={isOwnShare} />}
+      // A share has a menu already, so its Pause is there, and its name has the room on a phone.
+      menu={
+        menu.length && !isLive ? [pause, ...menu.filter((action) => action.label !== "Play")] : menu
+      }
+      actions={
+        <>
+          {!menu.length && !isLive && (
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              aria-label={`${pause.label} ${title}`}
+              title={pause.label}
+              disabled={pause.disabled}
+              onClick={pause.run}
+            >
+              {isPaused ? (
+                <Play aria-hidden="true" className="fill-current" />
+              ) : (
+                <Pause aria-hidden="true" className="fill-current" />
+              )}
+            </Button>
+          )}
+          {mayJoin && (
+            <Button
+              variant="secondary"
+              aria-label={`Play ${title} here too`}
+              disabled={!connected}
+              onClick={() => void playHereToo(playback)}
+            >
+              Play here too
+            </Button>
+          )}
+        </>
+      }
     />
-  );
-}
-
-/** Pause, and Play here too unless it plays here, for a Playback this window doesn't look at. */
-function PlaybackActions({
-  playback,
-  isOwnShare,
-}: {
-  playback: PlaybackSummary;
-  isOwnShare: boolean;
-}) {
-  const { connected, run } = useSessionGate();
-  const playHereToo = usePlayHereToo();
-  const title = playback.title ?? "";
-  if (playback.mode === "live") return null;
-  const isPaused = playback.status === "paused",
-    isHere = playback.outputs.some((output) => output.deviceId === deviceId());
-  const verb = isPaused ? "Play" : "Pause";
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label={`${verb} ${title}`}
-        title={verb}
-        disabled={!connected || !["playing", "paused"].includes(playback.status)}
-        onClick={() => void run({ type: "pause", playbackId: playback.id, paused: !isPaused })}
-      >
-        {isPaused ? (
-          <Play aria-hidden="true" className="fill-current" />
-        ) : (
-          <Pause aria-hidden="true" className="fill-current" />
-        )}
-      </Button>
-      {/* A channel in mpv plays only in its own window, and nobody receives their own share. */}
-      {!isHere && !isOwnShare && !playback.hostOnly && (
-        <Button
-          variant="secondary"
-          aria-label={`Play ${title} here too`}
-          disabled={!connected}
-          onClick={() => void playHereToo(playback)}
-        >
-          Play here too
-        </Button>
-      )}
-    </>
   );
 }
 
@@ -177,20 +189,25 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
   );
 }
 
-// The header keeps room for the search beside them; the rest is a press away, on Home.
-const buttons = 2;
-const chip = "h-11 min-w-0 gap-2 px-2 text-(length:--text-meta) text-muted-foreground";
+const chip =
+  "h-11 shrink-0 gap-2 px-2 text-(length:--text-meta) text-muted-foreground @min-[1400px]/header:min-w-0 @min-[1400px]/header:shrink";
+// Names stand only in a header that has the room; in pixels, since a rem grows with the window.
+const wide = "hidden @min-[1400px]/header:inline-flex",
+  narrow = "@min-[1400px]/header:hidden";
 
-/** The same on every other page of a laptop or a TV: a small button for each in the header. */
+/**
+ * The same on every other page of a laptop or a TV, small, in the header: two by their devices' names where it is wide,
+ * else one as its picture, and a press on the rest opens them all.
+ */
 export function PlayingNowButtons() {
   const { state, connected } = useSessionGate();
   const { selectPlayback } = useShell();
   const { playbacks, shares } = useElsewhere();
   const nameOf = useShare();
   const all = [
-    ...playbacks.map(({ playback }) => ({
+    ...playbacks.map(({ playback, source }) => ({
       id: playback.id,
-      title: playback.title ?? "",
+      title: source ? nameOf(source).title : (playback.title ?? ""),
       thumbnail: playback.thumbnail,
       place: placeText(state, playback),
       isShare: false,
@@ -207,10 +224,10 @@ export function PlayingNowButtons() {
     }),
   ];
   if (!all.length) return null;
-  const more = all.length - buttons;
   return (
-    <div role="group" aria-label="Playing now" className="flex min-w-0 gap-1">
-      {all.slice(0, buttons).map((item) => {
+    <div role="group" aria-label="Playing now" className="flex shrink-0 gap-1">
+      {all.slice(0, 2).map((item, index) => {
+        const className = cn(chip, index > 0 && wide);
         const face = (
           <>
             <MediaArtwork
@@ -218,7 +235,9 @@ export function PlayingNowButtons() {
               title={item.title}
               className="aspect-square h-7 w-auto shrink-0 rounded-sm"
             />
-            <span className="max-w-36 truncate @max-[60rem]/header:hidden">{item.place}</span>
+            <span className="hidden max-w-36 truncate @min-[1400px]/header:inline">
+              {item.place}
+            </span>
           </>
         );
         // A share is joined or played on Home, where its other verbs are.
@@ -226,8 +245,8 @@ export function PlayingNowButtons() {
           <ButtonLink
             key={item.id}
             variant="ghost"
-            className={chip}
-            aria-label={`Playing now: ${item.title}`}
+            className={className}
+            aria-label={`Playing now: ${item.title}, ${item.place}`}
             title={item.title}
             render={<Link to="/" />}
           >
@@ -237,7 +256,7 @@ export function PlayingNowButtons() {
           <Button
             key={item.id}
             variant="ghost"
-            className={chip}
+            className={className}
             disabled={!connected}
             aria-label={`Control ${item.title}, ${item.place}`}
             title={item.title}
@@ -247,16 +266,29 @@ export function PlayingNowButtons() {
           </Button>
         );
       })}
-      {more > 0 && (
-        <ButtonLink
-          variant="ghost"
-          className={chip}
-          aria-label={`Playing now: ${more} more`}
-          render={<Link to="/" />}
-        >
-          {more} more
-        </ButtonLink>
-      )}
+      {all.length > 1 && <Rest count={all.length - 1} className={narrow} />}
+      {all.length > 2 && <Rest count={all.length - 2} className={wide} />}
     </div>
+  );
+}
+
+/** What the header has no room for: a number that opens the whole list. */
+function Rest({ count, className }: { count: number; className: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={<Button variant="ghost" className={cn(chip, "tabular-nums", className)} />}
+        aria-label={`Playing now: ${count} more`}
+      >
+        + {count}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Playing now"
+        className="max-h-(--available-height) w-[min(26rem,calc(100vw-2rem))] gap-0 overflow-y-auto p-3"
+      >
+        <PlayingNow titled={false} />
+      </PopoverContent>
+    </Popover>
   );
 }
