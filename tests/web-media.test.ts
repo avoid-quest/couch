@@ -4,6 +4,7 @@ import { createWebMediaResolver } from "../src/server/web-media";
 import { catalogueTransport } from "../src/server/providers/http";
 import { inspectOtherSite } from "../src/server/other-sites";
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import * as spotify from "../src/server/providers/spotify";
 import * as youtube from "../src/server/youtube-playback";
 import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
@@ -85,6 +86,38 @@ test("a page whose only player is a YouTube embed plays through YouTube", async 
     expect(resolveYouTube.mock.calls[0]![0]).toBe("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
     expect(media.source).toBe(played.source);
   } finally {
+    resolveYouTube.mockRestore();
+  }
+});
+
+test("a Spotify track plays as a song: its own artist, and nothing of its upload's picture", async () => {
+  const track = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
+  const subtitle = "The Artist, plays from YouTube";
+  const match = spyOn(spotify, "matchSpotifyTrack").mockResolvedValue({
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    item: { provider: "spotify", id: "1", url: track, title: "The Song", kind: "media", subtitle },
+  });
+  const resolveYouTube = spyOn(youtube, "resolveYouTube").mockResolvedValue({
+    source: "https://rr1.googlevideo.com/videoplayback?itag=251",
+    videoQualities: { best: "1080p" },
+    subtitles: [{ url: "https://www.youtube.com/captions", language: "en", label: "English" }],
+    metadata: {
+      title: "The Song (Lyrics)",
+      creator: { title: "Lyrics Channel", url: "https://www.youtube.com/@lyrics" },
+      duration: 223,
+    },
+  });
+  try {
+    const media = await createWebMediaResolver()(track);
+    expect(resolveYouTube.mock.calls[0]![1].output).toEqual({ picture: false, sound: true });
+    expect(media).toMatchObject({
+      audioOnly: true,
+      metadata: { title: "The Song", subtitle, duration: 223 },
+    });
+    expect(media.metadata!.creator).toBeUndefined();
+    expect(media.videoQualities ?? media.subtitles ?? media.preview).toBeUndefined();
+  } finally {
+    match.mockRestore();
     resolveYouTube.mockRestore();
   }
 });
