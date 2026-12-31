@@ -740,6 +740,92 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   expect(f.requests.at(-1)!.url).toBe("https://media.example/1.ts?sig=new");
 });
 
+// An item whose addresses all carry its age, with one key for picture and sound. What a renewal replaced is refused.
+// sound: its segments at an age. fixed: its playlists keep their addresses.
+async function ageing(sound: (age: number) => number[] = () => [1, 2], fixed = false) {
+  const f = fixture();
+  const item = { age: 0 };
+  const at = (path: string, age = item.age) => `https://media.example/${path}?age=${age}`;
+  const publish = () => {
+    const playlist = (list: string) => at(`${list}.m3u8`, fixed ? 0 : item.age);
+    f.manifest(
+      source,
+      `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",URI="${playlist("a")}"\n#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n${playlist("v")}\n`,
+    );
+    for (const [list, segments] of [
+      ["v", [1, 2]],
+      ["a", sound(item.age)],
+    ] as const)
+      f.manifest(
+        playlist(list),
+        `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-KEY:METHOD=AES-128,URI="${at("key")}"\n${segments.map((segment) => `#EXTINF:2,\n${at(`${list}${segment}.ts`)}\n`).join("")}#EXT-X-ENDLIST\n`,
+      );
+  };
+  publish();
+  const refuse = (name: string) =>
+    f.replies.set(at(name), () => response(source, "", { status: 403 }));
+  const renewal = {
+    current: { source },
+    renew: async () => {
+      for (const name of ["key", "v1.ts", "v2.ts", "a0.ts", "a1.ts", "a2.ts"]) refuse(name);
+      item.age++;
+      publish();
+      return { source };
+    },
+  };
+  const media = await f.relay.prepare(
+    "playing",
+    { source, publicNetwork: true, renewal },
+    {},
+    target,
+    signal(),
+  );
+  const links = async (link: string) =>
+    [...(await (await f.serve(link)).text()).matchAll(/https:[^\s"]+/g)].map(([url]) => url);
+  // What a Device that starts now is given: the key and the segments, for picture and then for sound.
+  const given = async () => {
+    const [sounds, pictures] = await links(media.source);
+    return [...(await links(pictures!)), ...(await links(sounds!))];
+  };
+  const first = await given();
+  const link = (name: string) =>
+    first.find((url) => new URL(url).searchParams.get("url") === at(name, 0))!;
+  const renew = async () => {
+    refuse("v1.ts");
+    await f.serve(link("v1.ts"));
+  };
+  return { f, item, at, first, given, link, renew };
+}
+
+test("links of every age read the latest renewal, also where picture and sound share a key", async () => {
+  const { f, item, at, first, given, renew } = await ageing();
+  const all = [...first];
+  for (let renewals = 1; renewals <= 3; renewals++) {
+    await renew();
+    expect(item.age).toBe(renewals);
+    for (const link of all) {
+      expect((await f.serve(link)).status).toBe(200);
+      const name = new URL(new URL(link).searchParams.get("url")!).pathname.slice(1);
+      expect(f.requests.at(-1)!.url).toBe(at(name));
+    }
+    all.push(...(await given()));
+  }
+});
+
+test("a list whose length changed never answers an old link with another piece", async () => {
+  const { f, link, renew } = await ageing((age) => (age < 2 ? [1, 2] : [0, 1, 2]), true);
+  for (let renewals = 1; renewals <= 3; renewals++) await renew();
+  expect((await f.serve(link("a2.ts"))).status).toBe(403);
+});
+
+test("a shared key's first link lives on after one of its lists changed its length", async () => {
+  const { f, item, at, link, renew } = await ageing((age) => (age < 2 ? [1, 2] : [0, 1, 2]));
+  for (let renewals = 1; renewals <= 2; renewals++) await renew();
+  expect((await f.serve(link("key"))).status).toBe(200);
+  expect(f.requests.at(-1)!.url).toBe(at("key"));
+  expect(item.age).toBe(2);
+});
+
 test("an address renews the item once: a refused retry or an unchanged expiring address ends it", async () => {
   const f = fixture();
   const file = "https://media.example/video.mp4";

@@ -18,7 +18,7 @@ import type { AudioSelection, PlaybackCommand, PlayerState } from "../shared/pro
 import { loopbackPeer } from "./lan-listener";
 import { ffmpegErrorLog, logCrash, logPlaybackError, safePlaybackError } from "./playback-log";
 import { useHelper } from "./helpers";
-import { audioInput, pictureStartOf } from "./source-preparation";
+import { audioInput, coreRelay, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
 import { createScheduledCapture, opusBitrate, toStereo, type Ffmpeg } from "./scheduled-capture";
 import { createLiveLead, ownPlaceMs } from "./live-lead";
@@ -195,16 +195,6 @@ const wireOf = (session: SendspinSession) => wireIn(session.getStreamFormat());
 // PCM listeners one Live source serves before those who also take Opus get it. PCM takes about four times
 // Opus's bandwidth: with fifty listeners, ten on PCM delayed nobody, twenty made every Opus listener later.
 const pcmCrowd = 10;
-// Public media reaches this decoder only through Core's signed loopback relay, which checks every
-// upstream request itself; its playlists are read directly, as FFmpeg's proxy allows.
-const coreRelay = (url: string) => {
-  const parsed = URL.parse(url);
-  return (
-    parsed?.protocol === "http:" &&
-    ["127.0.0.1", "[::1]"].includes(parsed.hostname) &&
-    parsed.pathname.startsWith("/api/relay/")
-  );
-};
 // An endless stream's samples follow its timestamps: a forward jump of up to three minutes from
 // the previous frame (the longest Twitch ad break, whose audio FFmpeg's HLS reader drops) becomes
 // that much silence. Any other jump (an encoder restart, a misread wraparound) continues the samples.

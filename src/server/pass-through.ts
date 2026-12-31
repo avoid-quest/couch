@@ -1,5 +1,5 @@
 import { fetchWithValidatedRedirectResult, parseHlsManifest } from "@avoid.quest/sources";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, hash, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { GuideError } from "./iptv-feeds";
 import { serve, type Listener } from "./http";
@@ -66,6 +66,16 @@ type Read = {
   at: number;
   maxAge: number;
   answer: Promise<{ status: number; url: string; response: Response; text?: string }>;
+};
+
+// Upstream addresses a renewal replaced, for one Playback. A finished playlist can name 32,000 of 1.3 kB, anew every
+// six hours, so only its current ones are kept whole; an older one is known by its digest, as a place in the list.
+// lists: by the playlist's current address.
+type List = { urls: string[] };
+type Renewed = {
+  aliases: Map<string, string>;
+  lists: Map<string, List>;
+  places: Map<string, { list: List; at: number }>;
 };
 
 // A master, or a media playlist that won't change (VOD, ENDLIST), is read once for the item. An
@@ -348,11 +358,18 @@ export function createPassThrough(
     return relay?.playbackId === playbackId ? relay : undefined;
   };
   const reads = new Map<string, Read>();
-  // Upstream addresses a renewal replaced, per Playback: every link Core gave keeps working.
-  const renewed = new Map<string, Map<string, string>>();
+  // Per Playback: every link Core gave keeps working.
+  const renewed = new Map<string, Renewed>();
   const renewedAddress = (playbackId: string, url: string) => {
-    const aliases = renewed.get(playbackId);
-    for (let hops = 0; aliases?.has(url) && hops < 64; hops++) url = aliases.get(url)!;
+    const known = renewed.get(playbackId);
+    if (!known) return url;
+    // A place may lead to a list that ended, whose address another list renews: a key that both name.
+    for (let hops = 0; hops < 64; hops++) {
+      const place = known.places.get(hash("sha256", url, "base64url"));
+      const next = known.aliases.get(url) ?? place?.list.urls[place.at];
+      if (!next || next === url) break;
+      url = next;
+    }
     return url;
   };
   const forget = () => {
@@ -462,7 +479,12 @@ export function createPassThrough(
         shared(relay.playbackId, url, relay.publicNetwork, relayHeaders(relay, url)).catch(
           () => undefined,
         );
-      const aliases = renewed.get(relay.playbackId) ?? new Map<string, string>();
+      const known: Renewed = renewed.get(relay.playbackId) ?? {
+        aliases: new Map(),
+        lists: new Map(),
+        places: new Map(),
+      };
+      const { aliases, lists, places } = known;
       const pairs: Array<[string | undefined, string | undefined]> = [
         [previous.source, fresh.source],
         [previous.audioSource, fresh.audioSource],
@@ -490,16 +512,25 @@ export function createPassThrough(
       for (const [url, answer] of old) {
         if (playlistAge(answer.text) !== Infinity || variantsOf(answer.text, answer.url).length)
           continue;
-        const next = await read(aliases.get(url) ?? url);
+        const address = aliases.get(url) ?? url;
+        const next = await read(address);
         const from = await resourcesOf(answer.text, answer.url),
           to = next?.text === undefined ? [] : await resourcesOf(next.text, next.url);
-        for (const [index, segment] of from.entries()) {
-          if (index % 1000 === 0) await playlistTurn();
+        const same = from.length === to.length;
+        const list = lists.get(url) ?? { urls: from };
+        for (const [at, segment] of from.entries()) {
+          if (at % 250 === 0) await playlistTurn();
           finished.add(segment);
-          if (from.length === to.length && segment !== to[index]) aliases.set(segment, to[index]!);
+          if (!same) continue;
+          places.set(hash("sha256", segment, "base64url"), { list, at });
         }
+        // A list that changed its length ends here: its places would name other pieces of a later one.
+        lists.delete(url);
+        if (!same) continue;
+        list.urls = to;
+        lists.set(address, list);
       }
-      renewed.set(relay.playbackId, aliases);
+      renewed.set(relay.playbackId, known);
       renewal.current = {
         source: fresh.source,
         audioSource: fresh.audioSource,
