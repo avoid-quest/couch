@@ -3,6 +3,7 @@ import { Keyboard, Plus } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { PairingDialog } from "@/components/PairingDialog";
 import { useSessionGate } from "@/session/session-context";
+import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { CouchChoice } from "@/sections/settings/this-device/CouchChoice";
 import { deviceName } from "@/copy";
 import type { Credentials } from "@/session/session";
@@ -32,8 +33,9 @@ export function CouchSwitch({
   const [pairing, setPairing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const { host, remoteControlEnabled } = useSessionGate();
-  const canPair = !!host && remoteControlEnabled;
+  const { host, details, remoteControlEnabled } = useSessionGate();
+  const { administrator } = useSettingsScope();
+  const canPair = administrator && remoteControlEnabled && !!credentials;
   const name = deviceName(installationName);
   return (
     <>
@@ -105,8 +107,8 @@ export function CouchSwitch({
       </Popover>
       {canPair && (
         <PairingDialog
-          credentials={host}
-          urls={host.urls}
+          credentials={credentials}
+          urls={host?.urls ?? details?.urls ?? []}
           connected={connected}
           open={pairing}
           onOpenChange={setPairing}
