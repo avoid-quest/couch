@@ -12,7 +12,7 @@ import {
 } from "../../shared/providers";
 import type { Latest } from "../newest";
 import { newestPart } from "../../shared/newest-list";
-import { ProviderError, providerItemId, withDeadline } from "./http";
+import { pageItemId, ProviderError, providerItemId, withDeadline } from "./http";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import {
   streamingCommunityBrowse,
@@ -395,7 +395,10 @@ export function createProviders({
     },
     cachedItem,
     /** The saved pages New reads. */
-    publishers: () => favorites().filter(publishes),
+    publishers: () =>
+      favorites()
+        .filter(publishes)
+        .map((page) => ({ ...page, id: pageItemId(page.provider, page.url) })),
     /** What a saved page published last. */
     async latest({ provider, url }: ProviderItem, signal: AbortSignal): Promise<Latest> {
       const page = (url: string) => browse[provider]({ url }, withDeadline(signal, newestTime));

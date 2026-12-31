@@ -2,8 +2,8 @@ import { setImmediate } from "node:timers/promises";
 import type { QueueEntry } from "../shared/protocol";
 import { mediaIdentity, providerForUrl, publishes, type ProviderItem } from "../shared/providers";
 import { playsSince } from "./continue";
-import { providerItemId } from "./providers/http";
-import { isEpisode, seriesPage } from "./series";
+import { pageItemId } from "./providers/http";
+import { isEpisode, publicPage, seriesPage } from "./series";
 import type { Store } from "./store";
 
 const hour = 60 * 60_000;
@@ -12,8 +12,9 @@ const often = 3;
 // New reads each once an hour, beside everything saved; what the house plays most comes first.
 const atMost = 12;
 
-/** A page wherever its site is: StreamingCommunity's address moves, a title's number stays. */
-const pageKey = (url: string) => mediaIdentity(url) ?? url.replace(/\/$/, "").toLowerCase();
+/** A page wherever its site is, and a season as its series. */
+const pageKey = (url: string) =>
+  mediaIdentity(seriesPage(url)) ?? seriesPage(url).replace(/\/$/, "").toLowerCase();
 
 /** Where what comes after a played item is published: its series or programme, else who made it. */
 function publisherOf(entry: QueueEntry): ProviderItem | undefined {
@@ -24,7 +25,7 @@ function publisherOf(entry: QueueEntry): ProviderItem | undefined {
   if (!page || !provider || provider === "bandcamp") return;
   const url = seriesPage(page.url);
   const item: ProviderItem = {
-    id: providerItemId(provider, pageKey(url)),
+    id: pageItemId(provider, url),
     provider,
     kind: series ? "collection" : "channel",
     // An episode can come with its season alone, and names its series beside it.
@@ -41,30 +42,39 @@ function publisherOf(entry: QueueEntry): ProviderItem | undefined {
 export function createOftenPlayed(store: Store, now = Date.now) {
   const read = async (saved: ProviderItem[]) => {
     const isSaved = new Set(saved.map(({ url }) => pageKey(url)));
-    const played = new Map<string, { item: ProviderItem; times: number; at: number }>();
+    const played = new Map<string, { item: ProviderItem; things: Set<string>; at: number }>();
     let count = 0;
     for await (const plays of playsSince(store, now() - month))
       for (const { mediaId, lastPlayedAt: at, isSkipped } of plays) {
         // About a millisecond's worth at a time, so Live's sound passes.
         if (++count % 100 === 0) await setImmediate();
         const entry = isSkipped ? null : store.historySource(mediaId);
-        const item = entry && publisherOf(entry);
-        if (!item || isSaved.has(pageKey(item.url))) continue;
+        const item = entry ? publisherOf(entry) : undefined;
+        if (!entry || !item || isSaved.has(pageKey(item.url))) continue;
         const before = played.get(item.id);
+        // One thing can be in Played under several addresses, and for several people.
+        const thing = mediaIdentity(publicPage(entry) ?? "") ?? mediaId;
         played.set(item.id, {
-          times: (before?.times ?? 0) + 1,
+          things: (before?.things ?? new Set()).add(thing),
           ...(before && before.at > at ? { item: before.item, at: before.at } : { item, at }),
         });
       }
     return [...played.values()]
-      .filter(({ times }) => times >= often)
-      .toSorted((a, b) => b.times - a.times || b.at - a.at)
+      .filter(({ things }) => things.size >= often)
+      .toSorted((a, b) => b.things.size - a.things.size || b.at - a.at)
       .slice(0, atMost)
       .map(({ item }) => item);
   };
   let known: { at: number; items: Promise<ProviderItem[]> } | undefined;
   return async (saved: ProviderItem[]) => {
-    if (!known || Math.abs(now() - known.at) >= hour) known = { at: now(), items: read(saved) };
+    if (!known || Math.abs(now() - known.at) >= hour) {
+      const items = read(saved).catch((error): ProviderItem[] => {
+        console.error("What the house often plays couldn't be read", error);
+        known = undefined;
+        return [];
+      });
+      known = { at: now(), items };
+    }
     const isSaved = new Set(saved.map(({ url }) => pageKey(url)));
     return (await known.items).filter(({ url }) => !isSaved.has(pageKey(url)));
   };
