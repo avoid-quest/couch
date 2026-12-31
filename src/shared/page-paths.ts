@@ -11,8 +11,10 @@ const pagePaths: Record<string, string> = {
 };
 // Home's own pages: every station, and every Live TV channel.
 export const browsePaths = ["/radio", "/live-tv"];
+// What a device shows once it is paired (routes/welcome.tsx).
+export const welcomePath = "/welcome";
 // Where a TV's pairing code leads an admin's phone (routes/pair/tv.tsx), before that phone has opened Couch.
-const pairingPaths = ["/pair/tv"];
+const pairingPaths = ["/pair/tv", welcomePath];
 // Earlier pages, served so bookmarks reach their redirects (routes/find.tsx, live.tsx, library.tsx, where-it-plays.tsx,
 // discover/): Discover folded into Home.
 const earlierPaths = [

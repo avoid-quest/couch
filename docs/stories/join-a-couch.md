@@ -1,14 +1,17 @@
 # Join a Couch
 
-Status: preview
+Status: wip
 
-Davide arrives and wants to add a song. Chiara opens **Pair a device** on the
-Couch; Davide scans the QR code with his phone's camera, names it, taps **Pair**
-and he's in, with no app and no account. Later he turns on **Speakers** under
-**Let other devices use** so the music can play through his phone too.
+Davide arrives while a record plays in Chiara's kitchen. She opens **Pair a
+device** on the Couch, he scans the QR code with his phone's camera, and he's
+in, with no app and no account. His phone shows the record; he taps **Play here
+too** and it's **Playing on both**, in step, so it follows him to the balcony.
+**Let others play here** is already on, so Chiara can send music to his phone
+too.
 
 ## Good to know
 
-- A phone's speakers and screen start off, and nothing after pairing says so.
 - The browser may warn that the connection isn't private. Continue for this
   address only. The warning can come back later.
+- A phone paired with an older Couch keeps its speakers and screen as they were.
+  Turn them on in **Settings → General**, under **Let other devices use**.

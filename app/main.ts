@@ -818,7 +818,7 @@ const sharingPath = join(dataDir, "device-sharing.json");
 handle("device-sharing", (_event, sharing) => {
   if (sharing === undefined) {
     const saved: unknown = readJson(sharingPath);
-    return isDeviceSharing(saved) ? saved : defaultDeviceSharing;
+    return isDeviceSharing(saved) ? saved : { ...defaultDeviceSharing, chosen: false };
   }
   if (!isDeviceSharing(sharing)) throw new Error("Choose which outputs to share.");
   write(sharingPath, JSON.stringify(sharing));

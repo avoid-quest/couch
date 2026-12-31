@@ -105,7 +105,9 @@ const announceSharing = (next: DeviceSharing) => {
 };
 /** Reads the Couch app's choice; older apps without the bridge keep browser storage. */
 export async function loadLocalDeviceSharing() {
-  if (couchApp?.deviceSharing) announceSharing(await couchApp.deviceSharing());
+  if (!couchApp?.deviceSharing) return;
+  const { audio, video } = await couchApp.deviceSharing();
+  announceSharing({ audio, video });
 }
 
 export const localDeviceSharing = () => sharing;
@@ -114,6 +116,13 @@ export async function saveLocalDeviceSharing(value: DeviceSharing) {
   if (couchApp?.deviceSharing) await couchApp.deviceSharing(value);
   else write(sharingKey, JSON.stringify(value));
   announceSharing(value);
+}
+/** From its pairing on, a device shares its speakers and screen, unless somebody chose otherwise here before. */
+export async function shareOncePaired() {
+  const isChosen = couchApp?.deviceSharing
+    ? (await couchApp.deviceSharing()).chosen !== false
+    : read(sharingKey) !== null;
+  if (!isChosen) await saveLocalDeviceSharing({ audio: true, video: true });
 }
 
 export const subscribeDeviceIdentity = (listener: () => void) => {

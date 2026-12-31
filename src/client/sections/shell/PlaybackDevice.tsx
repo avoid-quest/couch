@@ -1,46 +1,24 @@
 import {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useEffect,
   useRef,
   useState,
   type PropsWithChildren,
 } from "react";
-import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
+import { Button } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { useMutation, useMutationState } from "@tanstack/react-query";
-import { SetupQr } from "@/components/SetupQr";
 import { RowOptions } from "@/components/RowMenu";
-import { useSessionGate } from "@/session/session-context";
-import { apiSend } from "@/api/client";
 import { forgetConnection } from "@/session/connection";
-import {
-  deviceId,
-  loadLocalDeviceName,
-  saveLocalDeviceName,
-  useLocalDeviceName,
-} from "@/session/device-id";
-import { defaultDeviceName } from "../../../shared/devices";
+import { loadLocalDeviceName } from "@/session/device-id";
 import { couchApp, type AppMode } from "@/session/native-context";
-import type { Credentials } from "@/session/session";
 import { TRY_AGAIN } from "@/copy";
 import { Onboarding } from "./Onboarding";
-import { sharingMutationKey } from "@/api/settings";
-import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import { StatusLine } from "./StatusLine";
 import { useNavigation } from "@/navigation";
 import { Confirm } from "@/components/Confirm";
-
-// Only the app's first start asks for these, so no other page waits for them.
-const NetworkSettings = lazy(() =>
-  import("@/sections/settings/couch/NetworkSettings").then(({ NetworkSettings }) => ({
-    default: NetworkSettings,
-  })),
-);
 
 export type Choice = AppMode;
 type Device = Choice & {
@@ -50,13 +28,7 @@ type Device = Choice & {
   forget: (address: string) => Promise<boolean>;
   completeLocalSetup: () => Promise<void>;
   chooseAgain: () => void;
-  setupStep: SetupStep;
-  setSetupStep: (step: SetupStep) => void;
-  advanced: boolean;
-  hostHere: (advanced: boolean) => void;
 };
-// Advanced setup asks the network step instead of the share step.
-type SetupStep = "name" | "share" | "network" | "join";
 const Context = createContext<Device | null>(null);
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 export const usePlaybackDevice = () => useContext(Context);
@@ -70,6 +42,13 @@ export function useShellReady(usable = true) {
   }, [usable]);
 }
 
+/** A computer that never chose hosts its own Couch, whose first page also leads to another one. */
+async function firstChoice(app: NonNullable<typeof couchApp>) {
+  const choice = await app.mode();
+  const isNew = !choice.mode && !choice.targets.length && !choice.localSetupComplete;
+  return (isNew && (await app.choose("local", null, false))) || choice;
+}
+
 // The app window shows this computer's Couch (Full mode) or another Couch's own
 // page (Client mode). Switching reloads the window, so the page never outlives its mode.
 export function NativeModeGate({ children }: PropsWithChildren) {
@@ -77,16 +56,12 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   const [pending, setPending] = useState(!!couchApp);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  // First run's step lives here: saving the name reconnects, which remounts the shell under it.
-  const [setupStep, setSetupStep] = useState<SetupStep>("name");
-  const [advanced, setAdvanced] = useState(false);
   useEffect(() => {
     if (!couchApp) return;
     let disposed = false;
     // The name loads beside the mode; a couch.sqlite failure must not keep the app from starting.
     void loadLocalDeviceName().catch(() => {});
-    void couchApp
-      .mode()
+    void firstChoice(couchApp)
       .then((value) => {
         if (!disposed) setChoice(value);
       })
@@ -174,18 +149,8 @@ export function NativeModeGate({ children }: PropsWithChildren) {
       }
     },
     completeLocalSetup: async () => setChoice(await app.completeLocalSetup()),
-    // Back from first run's name step shows the chooser again; Main keeps This computer until another choice.
-    chooseAgain: () => {
-      setChoice({ ...choice, mode: null });
-      setSetupStep("name");
-    },
-    setupStep,
-    setSetupStep,
-    advanced,
-    hostHere: (next) => {
-      setAdvanced(next);
-      void device.choose("local");
-    },
+    // From first run: Main keeps This computer until another choice.
+    chooseAgain: () => setChoice({ ...choice, mode: null }),
   };
   return (
     <Context.Provider value={device}>
@@ -238,7 +203,8 @@ function DeviceForm() {
   // The shell isn't mounted before a mode is chosen, so the chooser brings the TV remote's arrow keys itself (#644 ticket 12).
   useNavigation(() => {});
   // A known Couch that needs confirmation puts its address in the field, beside Stop and switch.
-  const selectRemote = async (target: string, confirmed = false) => {
+  // Leaving first run interrupts nobody, though its Couch is on the network already.
+  const selectRemote = async (target: string, confirmed = !device.localSetupComplete) => {
     try {
       await device.choose("remote", target, confirmed);
     } catch (reason) {
@@ -251,26 +217,15 @@ function DeviceForm() {
   return (
     <div className="grid w-full gap-10">
       <div className="grid justify-items-start gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            autoFocus
-            size="lg"
-            data-host-here
-            disabled={device.pending}
-            onClick={() => device.hostHere(false)}
-          >
-            Host on this computer
-          </Button>
-          <Button
-            size="lg"
-            variant="ghost"
-            className="text-muted-foreground"
-            disabled={device.pending}
-            onClick={() => device.hostHere(true)}
-          >
-            Advanced setup
-          </Button>
-        </div>
+        <Button
+          autoFocus
+          size="lg"
+          data-host-here
+          disabled={device.pending}
+          onClick={() => void device.choose("local")}
+        >
+          Host on this computer
+        </Button>
         <p className="max-w-prose text-sm text-muted-foreground">
           Phones, TVs and browsers on your network join it. Closing the window keeps Couch running
           so they still can; quit from its icon in the {trayName}.
@@ -515,209 +470,5 @@ export function AppCouchChoice({ installationName }: { installationName?: string
         }}
       />
     </>
-  );
-}
-
-/** A new local setup asks for this computer's name and whether to share it before anything else. */
-export function useLocalSetupPending(credentials: Credentials | null) {
-  const device = usePlaybackDevice();
-  return !!credentials && device?.mode === "local" && !device.localSetupComplete;
-}
-
-// The server bumps the devices revision, which refreshes remoteControlEnabled.
-// The app window is this Couch's Device, so its name is asked here, once. Then whether to share it on the network
-// and, when shared, how phones and TVs join; Back walks the steps, then returns to the chooser. Advanced setup swaps the
-// share step for Devices & network's own network rows.
-export function LocalSharingPrompt({ credentials }: { credentials: Credentials | null }) {
-  const device = usePlaybackDevice();
-  const pending = useLocalSetupPending(credentials);
-  const savedName = useLocalDeviceName();
-  const { host, details, connected, remoteControlEnabled } = useSessionGate();
-  const scope = useSettingsScope();
-  const step = device?.setupStep,
-    setStep = device?.setSetupStep ?? (() => {});
-  const [name, setName] = useState<string | null>(null);
-  const placeholder = defaultDeviceName(deviceId());
-  const saveName = useMutation({
-    mutationFn: () => saveLocalDeviceName(name?.trim() || savedName || placeholder),
-    onSuccess: () => setStep(device?.advanced ? "network" : "share"),
-  });
-  const sharing = useMutation({
-    mutationFn: async (enabled: boolean) => {
-      await apiSend(credentials!, "/api/settings/sharing", { enabled }, "POST", 10_000);
-      if (enabled) setStep("join");
-      else await device!.completeLocalSetup();
-    },
-  });
-  const finish = useMutation({ mutationFn: () => device!.completeLocalSetup() });
-  // Network's own Share on network save: wait for it, and trust what it saved until the devices revision catches up.
-  const networkSave = useMutationState({
-    filters: { mutationKey: sharingMutationKey },
-    select: (mutation) => mutation.state,
-  }).at(-1);
-  const shared =
-    networkSave?.status === "success" ? networkSave.variables === true : remoteControlEnabled;
-  if (!pending) return null;
-  const busy = saveName.isPending || sharing.isPending || finish.isPending;
-  const error = saveName.error ?? sharing.error ?? finish.error;
-  const failure = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{message(error)}</AlertDescription>
-    </Alert>
-  );
-  const shown = savedName ?? placeholder;
-  if (step === "name")
-    return (
-      <Onboarding
-        key={step}
-        back={{ label: "Back", onClick: device!.chooseAgain, disabled: busy }}
-        step={{ current: 1, total: 3 }}
-        title="Name this computer"
-        description="Phones and TVs show this name when you choose where to play."
-        data-tv-navigation-scope
-      >
-        <form
-          className="grid w-full gap-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!busy) saveName.mutate();
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor="host-name" className="sr-only">
-              Name
-            </FieldLabel>
-            <Input
-              id="host-name"
-              autoFocus
-              className="h-field text-(length:--text-title) md:text-(length:--text-title)"
-              autoComplete="off"
-              maxLength={60}
-              placeholder={shown}
-              value={name ?? savedName ?? ""}
-              onChange={(event) => setName(event.target.value)}
-              disabled={busy}
-            />
-          </Field>
-          {failure}
-          <Button type="submit" size="lg" className="justify-self-start" disabled={busy}>
-            Continue
-          </Button>
-        </form>
-      </Onboarding>
-    );
-  if (step === "share")
-    return (
-      <Onboarding
-        key={step}
-        back={{ label: "Back", onClick: () => setStep("name"), disabled: busy }}
-        step={{ current: 2, total: 3 }}
-        title="Share it on your network?"
-        description={
-          <>
-            <p>
-              Phones, TVs, browsers and other computers on your network can then pair with {shown},
-              play on it and join as speakers. Only devices you pair get in.
-            </p>
-            <p>
-              Not sharing keeps Couch to this computer. Change it later in Settings, under Devices &
-              network.
-            </p>
-          </>
-        }
-        data-tv-navigation-scope
-      >
-        {failure}
-        <div className="flex flex-wrap gap-2">
-          <Button autoFocus size="lg" disabled={busy} onClick={() => sharing.mutate(true)}>
-            Share
-          </Button>
-          <Button size="lg" variant="ghost" disabled={busy} onClick={() => sharing.mutate(false)}>
-            Keep it to this computer
-          </Button>
-        </div>
-      </Onboarding>
-    );
-  if (step === "network")
-    return (
-      <Onboarding
-        key={step}
-        back={{ label: "Back", onClick: () => setStep("name"), disabled: busy }}
-        step={{ current: 2, total: 3 }}
-        title="How do devices connect?"
-        description={<p>Change any of these later in Settings, under Devices & network.</p>}
-        wide
-        data-tv-navigation-scope
-      >
-        {credentials && (
-          <div className="grid gap-10">
-            <Suspense fallback={null}>
-              <NetworkSettings
-                credentials={credentials}
-                connected={connected}
-                urls={host?.urls ?? [credentials.origin]}
-                remoteControlEnabled={remoteControlEnabled}
-                managedLan={details?.lanError !== undefined}
-                lanError={details?.lanError}
-                device={scope.device}
-                couch={scope.couch}
-                host
-                administrator
-              />
-            </Suspense>
-          </div>
-        )}
-        {failure}
-        <Button
-          size="lg"
-          className="justify-self-start"
-          disabled={busy || networkSave?.status === "pending"}
-          onClick={() => (shared ? setStep("join") : finish.mutate())}
-        >
-          {shared ? "Continue" : "Done"}
-        </Button>
-      </Onboarding>
-    );
-  // The window's own loopback origin stays first until the LAN address arrives over IPC.
-  const url = host?.urls.find((value) => new URL(value).hostname !== "127.0.0.1");
-  return (
-    <Onboarding
-      key={step}
-      back={{
-        label: "Back",
-        onClick: () => setStep(device?.advanced ? "network" : "share"),
-        disabled: busy,
-      }}
-      step={{ current: 3, total: 3 }}
-      title="Pair your phone or TV"
-      object={url && credentials ? <SetupQr url={url} credentials={credentials} /> : undefined}
-      description={
-        url ? (
-          <>
-            <p>
-              On a phone, scan the code. On a TV or another computer, open{" "}
-              <span className="whitespace-nowrap text-foreground">{url}</span> and enter the code.
-            </p>
-            <p>
-              The browser will warn that the connection isn't private, because Couch makes its own
-              certificate. Continue only for this address.
-            </p>
-          </>
-        ) : (
-          <p role="status">Looking for this computer's network address…</p>
-        )
-      }
-      data-tv-navigation-scope
-    >
-      {failure}
-      <div className="grid justify-items-start gap-3">
-        <Button autoFocus size="lg" disabled={busy} onClick={() => finish.mutate()}>
-          Done
-        </Button>
-        <p className="text-meta text-muted-foreground">
-          Pair more devices later in Settings, under Devices & network.
-        </p>
-      </div>
-    </Onboarding>
   );
 }

@@ -1,0 +1,57 @@
+import type { ClientSessionState } from "./session";
+import type { Action, PlaybackSummary } from "../../shared/protocol";
+import { heldOutOf } from "../../shared/live-input";
+
+// What a device that just joined is offered, without React: what plays in the house, or a device to play with.
+
+type State = Pick<ClientSessionState, "playbacks" | "devices" | "liveSources">;
+const isSounding = ({ running, status }: PlaybackSummary) =>
+  !!running && (status === "playing" || status === "loading");
+const plays = (playback: PlaybackSummary, id: string) =>
+  playback.outputs.some((output) => output.deviceId === id);
+
+/** The Playback that `here` may join: with several, the one on the most devices. A channel in mpv can't be joined. */
+export function playsInTheHouse(state: State, here: string) {
+  const isOwnShare = (playback: PlaybackSummary) => {
+    const source = state.liveSources?.find((item) => item.id === playback.liveSourceId);
+    return !!source && heldOutOf(source) === here;
+  };
+  return (state.playbacks ?? [])
+    .filter(
+      (playback) =>
+        isSounding(playback) &&
+        !playback.private &&
+        !playback.hostOnly &&
+        !plays(playback, here) &&
+        !isOwnShare(playback),
+    )
+    .toSorted((a, b) => b.outputs.length - a.outputs.length)[0];
+}
+
+/** The device to play something with: a TV that shares its speakers, else the first that does, while nothing sounds there. */
+export function playsAlong(state: State, here: string) {
+  const free = (state.devices ?? []).filter(
+    (device) =>
+      device.id !== here &&
+      device.online &&
+      device.sharing?.audio &&
+      !state.playbacks?.some((playback) => isSounding(playback) && plays(playback, device.id)),
+  );
+  return free.find((device) => device.tv) ?? free[0];
+}
+
+/** A device joins with the picture too: a station has none, but a video played next shows there. */
+export const playOnToo = (
+  device: { id: string; volume: number },
+  playback?: PlaybackSummary,
+  picture = true,
+): Action =>
+  playback?.mode === "live" && playback.liveSourceId
+    ? { type: "playLive", sourceId: playback.liveSourceId, deviceId: device.id }
+    : {
+        type: "output",
+        deviceId: device.id,
+        ...(playback ? { playbackId: playback.id } : {}),
+        ...(picture ? { picture } : {}),
+        level: device.volume || 50,
+      };

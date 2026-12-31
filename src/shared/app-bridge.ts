@@ -53,8 +53,11 @@ export type CouchApp = {
   tvPresentation: boolean;
   /** Reads, or saves, this computer's name; null until it has one. Older apps lack it. */
   deviceName?(name?: string): Promise<string | null>;
-  /** Reads, or saves, what this computer shares with every Couch it joins. Older apps lack it. */
-  deviceSharing?(sharing?: DeviceSharing): Promise<DeviceSharing>;
+  /**
+   * Reads, or saves, what this computer shares with every Couch it joins. `chosen` is false while nobody chose. Older
+   * apps lack it.
+   */
+  deviceSharing?(sharing?: DeviceSharing): Promise<DeviceSharing & { chosen?: false }>;
   errorReporting?(enabled?: boolean): Promise<boolean>;
   /** Capture starts only in this app's own window. Older apps lack these methods. */
   captureSources?(): Promise<CaptureSource[]>;

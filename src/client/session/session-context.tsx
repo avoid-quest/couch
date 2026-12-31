@@ -38,6 +38,7 @@ import {
   deviceId,
   loadLocalDeviceName,
   saveLocalDeviceName,
+  shareOncePaired,
   useLocalDeviceName,
 } from "./device-id";
 import { apiSend } from "../api/client";
@@ -491,6 +492,7 @@ export function SessionGate({
     } catch {
       /* Pairing still works for this tab. */
     }
+    void shareOncePaired().catch((reason) => setError(errorText(reason)));
     setCredentials(value);
   }, []);
 

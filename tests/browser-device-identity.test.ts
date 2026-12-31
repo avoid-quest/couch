@@ -61,3 +61,39 @@ test("the Couch app shares one choice from Main with every Couch it joins", () =
   assert.equal(values.get("couch.device-sharing"), JSON.stringify({ audio: true, video: true }));
   await assert.rejects(identity.saveLocalDeviceSharing({ audio: true, video: true, extra: true }));
 `));
+
+test("pairing shares a device's speakers and screen, unless somebody chose before", () =>
+  check(`
+  import assert from "node:assert/strict";
+  const both = { audio: true, video: true }, none = { audio: false, video: false };
+  const pair = async (name, saved, couchApp) => {
+    const values = new Map(saved ? [["couch.device-sharing", JSON.stringify(saved)]] : []);
+    globalThis.window = Object.assign(new EventTarget(), { couchApp });
+    globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+    // The app's bridge is read once per page.
+    const identity = await import("./src/client/session/device-id.ts?" + name);
+    assert.deepEqual(identity.localDeviceSharing(), saved ?? none);
+    await identity.shareOncePaired();
+    return identity.localDeviceSharing();
+  };
+  assert.deepEqual(await pair("new"), both);
+  assert.deepEqual(await pair("chose off", none), none);
+  assert.deepEqual(await pair("chose sound", { audio: true, video: false }), { audio: true, video: false });
+`));
+
+for (const [name, reply, expected] of [
+  ["nobody chose", { audio: false, video: false, chosen: false }, true],
+  ["somebody chose off", { audio: false, video: false }, false],
+] as const)
+  test(`the Couch app's pairing asks Main whether ${name}`, () =>
+    check(`
+  import assert from "node:assert/strict";
+  let saved = ${JSON.stringify(reply)};
+  globalThis.window = Object.assign(new EventTarget(), { couchApp: { deviceSharing: async sharing => saved = sharing ?? saved } });
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  const identity = await import("./src/client/session/device-id.ts");
+  await identity.loadLocalDeviceSharing();
+  assert.deepEqual(identity.localDeviceSharing(), { audio: false, video: false });
+  await identity.shareOncePaired();
+  assert.deepEqual(identity.localDeviceSharing(), { audio: ${expected}, video: ${expected} });
+`));

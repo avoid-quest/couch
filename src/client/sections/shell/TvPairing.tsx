@@ -7,6 +7,7 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Spinner } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 import { useSessionGate } from "@/session/session-context";
+import { useJoin } from "./PairForm";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { defaultDeviceName } from "../../../shared/devices";
 
@@ -32,7 +33,8 @@ export const groupedCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3
  * request's secret, pairs by itself. A request lasts ten minutes; an expired one gives way to a new code.
  */
 export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterCode: () => void }) {
-  const { pairingOrigin, savePairing, details } = useSessionGate();
+  const { pairingOrigin, details } = useSessionGate();
+  const join = useJoin();
   const titleId = useId();
   const request = useQuery({
     queryKey: ["tv-pairing", pairingOrigin],
@@ -59,7 +61,7 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
   });
   useEffect(() => {
     const { token, installationId } = poll.data ?? {};
-    if (token && installationId) savePairing({ origin: pairingOrigin, token, installationId });
+    if (token && installationId) join({ origin: pairingOrigin, token, installationId });
   }, [poll.data]);
   useEffect(() => {
     if (poll.error instanceof ApiError && poll.error.status === 404) void request.refetch();
