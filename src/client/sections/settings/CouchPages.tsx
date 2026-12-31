@@ -41,6 +41,7 @@ export function DevicesPage({
           urls={urls}
           identity={identity}
           remoteControlEnabled={remoteControlEnabled}
+          lanError={details?.lanError}
           administratorClaimed={state?.administratorClaimed !== false}
           hostName={scope.couch}
           online={

@@ -91,8 +91,12 @@ export function NetworkSettings({
       <SettingsSection>
         <SwitchRow
           label="Share on network"
-          description={`Phones, TVs and other computers can open ${couch}${remoteControlEnabled && open ? ` at ${open.host}` : ""}.`}
-          problem={<NotSaved save={sharing} />}
+          description={
+            remoteControlEnabled && open
+              ? `Phones, TVs and other computers can open ${couch} at ${open.host}.`
+              : `Lets phones, TVs and other computers open ${couch}.`
+          }
+          problem={sharing.error ? <NotSaved save={sharing} /> : <Problem error={lanError} />}
           checked={sharing.isPending ? sharing.variables : remoteControlEnabled}
           disabled={!connected || sharing.isPending}
           onCheckedChange={changeSharing}
@@ -105,10 +109,9 @@ export function NetworkSettings({
               label="Network address"
               htmlFor="origin-domain"
               description={
-                lanError ||
-                (originDomain.data?.suggested
+                originDomain.data?.suggested
                   ? `Using ${couch}'s name on your network. Enter another address to customize it.`
-                  : `A DNS name for ${couch}, like couch.home.${open?.port ? ` If port 80 is taken, add :${open.port}.` : ""}`)
+                  : `A DNS name for ${couch}, like couch.home.${open?.port ? ` If port 80 is taken, add :${open.port}.` : ""}`
               }
               problem={
                 saveDomain.error ? (

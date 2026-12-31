@@ -56,6 +56,7 @@ export function DevicesSettings({
   urls,
   identity,
   remoteControlEnabled,
+  lanError,
   administratorClaimed,
   hostName = "Couch",
   online = new Set(),
@@ -69,6 +70,8 @@ export function DevicesSettings({
   urls: string[];
   identity: DeviceIdentity;
   remoteControlEnabled: boolean;
+  /** Why the network can't be used. */
+  lanError?: string | null;
   administratorClaimed: boolean;
   hostName?: string;
   /** Devices connected now, from the session state. */
@@ -165,9 +168,11 @@ export function DevicesSettings({
               <Plus aria-hidden="true" />
               Pair a device
             </Button>
-            {!remoteControlEnabled ? (
-              <p className="text-meta text-muted-foreground">
-                First turn on Share on network in{" "}
+            {!remoteControlEnabled || !pairUrl ? (
+              <p className="text-meta text-pretty text-muted-foreground">
+                {!remoteControlEnabled
+                  ? "First turn on Share on network, in"
+                  : `${lanError ?? "This Couch has no address on your network yet."} More in`}{" "}
                 <Link
                   to={settingsPages.network.path}
                   className="text-foreground underline underline-offset-4"
