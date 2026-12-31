@@ -443,6 +443,180 @@ for (const isTv of [true, false])
       }
     });
 
+const visitorId = "v".repeat(43),
+  guestId = "g".repeat(43);
+/** The house with two more people, who have done nothing yet. */
+async function party() {
+  const tokens: string[] = [];
+  const f = await fixture((store) => {
+    tokens.push(store.pair(guestId, "Guest"), store.pair(visitorId, "Visitor"));
+  });
+  const [guest, visitor] = [
+    await f.connect(tokens[0]!, guestId, "&audio=1&video=1"),
+    await f.connect(tokens[1]!, visitorId),
+  ];
+  return { ...f, guest, visitor };
+}
+/** Whether a page still shows what it did, once it has heard what else plays. */
+const staysOn = async (page: { state: SessionState }, id: string | null, heard: string) => {
+  await until(() => !!page.state.playbacks?.some((item) => item.title === heard));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(page.state.currentEntryId, id);
+};
+
+for (const over of ["is stopped", "goes offline for a moment"])
+  test(`a pick that ${over} is over for good: what plays there next isn't shown again`, async () => {
+    const f = await fixture();
+    try {
+      await f.play(f.speaker, "film", speakerId);
+      await f.play(f.phone, "own", phoneId);
+      await f.phone.command({ type: "selectPlayback", playbackId: f.speaker.state.playback! });
+      await until(() => f.phone.state.currentEntryId === "film");
+      let speaker = f.speaker;
+      if (over === "is stopped") await f.speaker.command({ type: "stop" });
+      else speaker.socket.close();
+      await until(() => f.phone.state.currentEntryId === "own");
+      if (over !== "is stopped")
+        speaker = await f.connect(f.speakerToken, speakerId, "&audio=1&video=1");
+      await f.play(speaker, "next", speakerId);
+      await staysOn(f.phone, "own", "next");
+    } finally {
+      await f.close();
+    }
+  });
+
+test("a page that had just opened and stops what the house hears doesn't go back to it later", async () => {
+  const f = await party();
+  try {
+    await f.play(f.host, "film", hostId);
+    await until(() => f.guest.state.currentEntryId === "film");
+    await f.guest.command({ type: "stop" });
+    await f.play(f.phone, "sent", guestId);
+    await until(() => f.guest.state.currentEntryId === "sent");
+    await f.play(f.host, "next", hostId);
+    await staysOn(f.guest, "sent", "next");
+  } finally {
+    await f.close();
+  }
+});
+
+for (const [how, go] of [
+  [
+    "joins the party",
+    (f: Awaited<ReturnType<typeof party>>, playbackId: string) =>
+      f.guest.command({ type: "output", playbackId, deviceId: guestId, level: 40 }),
+  ],
+  [
+    "is unpaired",
+    (f: Awaited<ReturnType<typeof party>>) =>
+      f.rest(`/api/devices/${guestId}`, undefined, hostToken),
+  ],
+] as const)
+  test(`nobody's Queue goes to a stopped list whose last Device ${how}`, async () => {
+    const f = await party();
+    try {
+      await f.play(f.guest, "stopped", guestId);
+      await f.guest.command({ type: "enqueue", entry: f.entry("left") });
+      await f.guest.command({ type: "stop" });
+      await f.play(f.phone, "music", speakerId);
+      await until(() => f.speaker.state.currentEntryId === "music");
+      await go(f, f.speaker.state.playback!);
+      await f.visitor.command({ type: "enqueue", entry: f.entry("mine") });
+      await until(() => f.speaker.state.queue.map((entry) => entry.id).join() === "music,mine");
+    } finally {
+      await f.close();
+    }
+  });
+
+test("a phone that comes back after its Stop is the same phone: nothing of what others play, in any window", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "own", phoneId);
+    await until(() => f.phone.state.currentEntryId === "own");
+    const own = f.phone.state.playback;
+    await f.phone.command({ type: "stop" });
+    await f.play(f.host, "film", hostId);
+    const second = await f.tab("second");
+    assert.equal(second.state.currentEntryId, null);
+    // It's locked as what it stopped ends.
+    second.socket.close();
+    f.phone.socket.close();
+    await until(() => !f.host.state.playbacks?.some((item) => item.id === own), 12_000);
+    for (const back of [await f.reconnect(), await f.reconnect(), await f.tab("third")])
+      await staysOn(back, null, "film");
+  } finally {
+    await f.close();
+  }
+});
+
+test("who only queues stays with the list they added to, whatever starts meanwhile", async () => {
+  const f = await party();
+  try {
+    await f.play(f.phone, "music", speakerId);
+    await until(() => f.visitor.state.currentEntryId === "music");
+    await f.visitor.command({ type: "enqueue", entry: f.entry("one") });
+    await f.play(f.host, "couch", hostId);
+    await staysOn(f.visitor, "music", "couch");
+    await f.visitor.command({ type: "enqueue", entry: f.entry("two") });
+    await until(() => f.speaker.state.queue.map((entry) => entry.id).join() === "music,one,two");
+  } finally {
+    await f.close();
+  }
+});
+
+test("who queued on the house's list goes on with it once it's stopped, not with their own stopped one", async () => {
+  const f = await party();
+  try {
+    await f.play(f.host, "house", hostId);
+    await f.play(f.guest, "own", guestId);
+    await f.guest.command({ type: "stop" });
+    await f.guest.command({ type: "enqueue", entry: f.entry("one") });
+    await until(() => f.guest.state.currentEntryId === "house");
+    await f.host.command({ type: "stop" });
+    await until(() => f.guest.state.currentEntryId === null);
+    await f.guest.command({ type: "enqueue", entry: f.entry("two") });
+    await until(() => f.host.state.queue.map((entry) => entry.id).join() === "house,one,two");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Device goes back to its own film that waits, once what it had picked is stopped", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "film", speakerId);
+    const film = f.speaker.state.playback!;
+    await f.play(f.host, "other", hostId);
+    await f.speaker.command({ type: "selectPlayback", playbackId: f.host.state.playback! });
+    const off = { deviceId: speakerId, level: 0, picture: false };
+    await f.phone.command({ type: "output", playbackId: film, ...off });
+    assert.equal(f.speaker.state.currentEntryId, "other");
+    await f.host.command({ type: "stop" });
+    await until(() => f.speaker.state.playback === film);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a pick stays with what was picked when one of its Devices starts something else", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.host, "music", hostId);
+    await f.host.command({ type: "output", deviceId: speakerId, picture: false, level: 40 });
+    await until(() => f.host.state.outputs?.length === 2);
+    await f.phone.command({ type: "selectPlayback", playbackId: f.host.state.playback! });
+    const music = f.host.state.playback;
+    await until(() => f.phone.state.playback === music);
+    const [page, id] =
+      f.phone.state.controlling === hostId ? [f.host, hostId] : [f.speaker, speakerId];
+    await f.play(page, "other", id);
+    await staysOn(f.phone, "music", "other");
+    assert.equal(f.phone.state.playback, music);
+  } finally {
+    await f.close();
+  }
+});
+
 test("a Device that left a group goes on showing it, until something is played on that Device", async () => {
   const f = await fixture();
   try {
@@ -860,7 +1034,6 @@ test("an idle Device queues on what somebody plays on a speaker they chose, whic
 for (const when of ["while its Undo stands", "later", "and the place it chose is off"] as const)
   test(`a Device that stopped its own queues on what the house hears, ${when}`, async () => {
     let guestToken = "";
-    const guestId = "g".repeat(43);
     const f = await fixture((store) => {
       guestToken = store.pair(guestId, "Guest");
     });

@@ -74,28 +74,32 @@ Playback at a time.
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
   Remote's Play goes to its TV.
-- **Where Queue goes**: to what the window shows, if that plays. Only when it shows
-  nothing that plays, to what the house hears (the Couch computer's Playback, else
-  one waiting for a Device, else the newest running one that isn't on somebody's own
-  Device alone), else to what was just stopped there, else to a new Up next on the
-  Couch computer. The window then looks at the list it added to. A Device whose Play
-  goes to a place it chose elsewhere, a TV and an open Remote queue on what they look
-  at, or start one where their Play goes.
-- Each controller looks at the Playback its selected Device serves. What its own
-  Device plays comes first, whoever played it there, unless a person at the
-  controller picked another that still plays. After a Stop it stays with what was
-  stopped, empty, for its Undo; once that is gone it is on its own Device, or
-  where its Play goes. It never goes on to what others play: that is under
-  Playing now. What waits for a Device stays with the windows that had it or added
-  to it, and any TV can go on with it; a share that waits asks only there and on
-  the Device that shares it. Who
-  leaves a Live, or is removed from it, is on its own Device. Only a controller that never had a Device, as a page that just
-  opened, looks at the Couch computer's Playback, else one waiting for a Device,
-  else the newest running one, of those it may control; a TV never does. Remote
-  and its Up next select the TV only while open: leaving them or disconnecting
-  restores the previous Playback when it still runs and may be controlled, else
-  its own. A restart restores queues without outputs; Resume of the item a queue
-  stopped at goes on with that queue.
+- **Where Queue goes** (`queued`): to what the window shows, if that plays. Only when
+  it shows nothing that plays, to what the house hears (the Couch computer's
+  Playback, else one waiting for a Device, else the newest running one that isn't on
+  somebody's own Device alone), else to what was stopped there, else to a list that
+  was stopped and has no Device left, else to a new Up next on the Couch computer.
+  The window then looks at the list it added to. A Device whose Play goes to a place
+  it chose elsewhere, a TV and an open Remote queue on what they look at, or start
+  one where their Play goes.
+- **What a window looks at** (`lookedAt`): `views` keeps two Playbacks for each
+  Device, what it _had_ (it plays there or did last) and what a person there
+  _picked_ (chose, started elsewhere or added to). The pick goes first while it
+  plays on a Device that's online, or waits for one while nothing plays here. Once
+  it's over it's over for good, whatever plays there next. Then comes what plays on
+  the Device, whoever played it there, then what it had: stopped and empty for its
+  Undo, playing where it moved, or waiting. Without any of it a window shows
+  nothing, and what others play is under Playing now. Who leaves a Live, or is
+  removed from it, no longer has it.
+- A Device that has played, picked and stopped nothing since Core runs, as a phone
+  that just opened Couch, has no such entry. It looks at where its Play goes, else at
+  what the house hears; a TV doesn't do the latter. A connection that breaks off or a
+  second window changes nothing: they are the same Device.
+- Any TV can go on with what waits. A share that waits asks only on the Device that
+  shares it and where it was; AirPlay asks on all.
+- Remote and its Up next look at their TV only while open; what the Device looks at
+  stays as it is underneath. A restart restores queues without outputs; Resume of the
+  item a queue stopped at goes on with that queue.
 - A listener's ordinary Play on its own Device leaves the Live, as Play on does.
 - **Play on** isolates the Devices it names, each with picture, sound or both, in
   one Playback; it's refused, changing nothing, unless every one of them allows
