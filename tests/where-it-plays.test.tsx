@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ContextType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
@@ -16,6 +16,8 @@ mock.module("@avoid.quest/ui", () => ({
   },
 }));
 const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
+const { PlaysOnLine } = await import("../src/client/sections/shell/PlaysOnLine");
+const { ShellContext } = await import("../src/client/sections/shell/shell-context");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
 const { loadDeviceId } = await import("../src/client/session/device-id");
@@ -151,4 +153,32 @@ test("with shared requests off, a waiting source opens only in the window that p
   expect(mount("p:here:1")).toBe(true);
   expect(mount("p:here:1", "p:here:1")).toBe(false);
   expect(mount("p:here:2", "p:here:1")).toBe(true);
+});
+
+test("a Playback without a device keeps the way to another that plays", () => {
+  const film = { id: "film", title: "Film", status: "paused", running: false, outputs: [] };
+  const song = {
+    id: "song",
+    title: "Song",
+    status: "playing",
+    running: true,
+    outputs: [{ deviceId: "tv", picture: false, sound: true }],
+  };
+  const pickers = (playbacks: object[]) => {
+    sheets.length = 0;
+    const gate = {
+      state: { playback: "film", outputs: [], devices, playbacks },
+      connected: true,
+    } as unknown as SessionGateValue;
+    renderToStaticMarkup(
+      <ShellContext.Provider value={{} as ContextType<typeof ShellContext>}>
+        <SessionGateContext.Provider value={gate}>
+          <PlaysOnLine at={null} />
+        </SessionGateContext.Provider>
+      </ShellContext.Provider>,
+    );
+    return sheets.length;
+  };
+  expect(pickers([film, song])).toBe(1);
+  expect(pickers([film])).toBe(0);
 });
