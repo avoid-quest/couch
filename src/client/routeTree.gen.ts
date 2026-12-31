@@ -23,6 +23,7 @@ import { Route as RemoteRouteImport } from './routes/remote'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WhereItPlaysRouteImport } from './routes/where-it-plays'
 import { Route as DiscoverIndexRouteImport } from './routes/discover/index'
 import { Route as DiscoverSplatRouteImport } from './routes/discover/$'
@@ -112,6 +113,11 @@ const SearchRoute = SearchRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WhereItPlaysRoute = WhereItPlaysRouteImport.update({
@@ -234,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/welcome': typeof WelcomeRoute
   '/where-it-plays': typeof WhereItPlaysRoute
   '/discover/$': typeof DiscoverSplatRoute
   '/pair/tv': typeof PairTvRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/remote': typeof RemoteRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
+  '/welcome': typeof WelcomeRoute
   '/where-it-plays': typeof WhereItPlaysRoute
   '/discover/$': typeof DiscoverSplatRoute
   '/pair/tv': typeof PairTvRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/welcome': typeof WelcomeRoute
   '/where-it-plays': typeof WhereItPlaysRoute
   '/discover/$': typeof DiscoverSplatRoute
   '/pair/tv': typeof PairTvRoute
@@ -342,6 +351,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/settings'
+    | '/welcome'
     | '/where-it-plays'
     | '/discover/$'
     | '/pair/tv'
@@ -377,6 +387,7 @@ export interface FileRouteTypes {
     | '/remote'
     | '/saved'
     | '/search'
+    | '/welcome'
     | '/where-it-plays'
     | '/discover/$'
     | '/pair/tv'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/settings'
+    | '/welcome'
     | '/where-it-plays'
     | '/discover/$'
     | '/pair/tv'
@@ -448,6 +460,7 @@ export interface RootRouteChildren {
   SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRouteWithChildren
+  WelcomeRoute: typeof WelcomeRoute
   WhereItPlaysRoute: typeof WhereItPlaysRoute
   DiscoverSplatRoute: typeof DiscoverSplatRoute
   PairTvRoute: typeof PairTvRoute
@@ -552,6 +565,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/where-it-plays': {
@@ -774,6 +794,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRouteWithChildren,
+  WelcomeRoute: WelcomeRoute,
   WhereItPlaysRoute: WhereItPlaysRoute,
   DiscoverSplatRoute: DiscoverSplatRoute,
   PairTvRoute: PairTvRoute,

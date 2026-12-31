@@ -110,6 +110,9 @@ const receiverWords: Partial<Record<ReceiverState, string>> = {
   stalled: "Stalled",
   relayed: "Through Couch",
 };
+/** What a receiver's row says of it: nothing while it plays. */
+export const receiverStatus = ({ error, state }: Pick<Output, "error" | "state">) =>
+  error ? `Can't play: ${error}` : ((state && receiverWords[state]) ?? "");
 const control = (reason: Reason | false | undefined): Control =>
   reason ? { enabled: false, reason } : { enabled: true };
 
@@ -229,17 +232,15 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       (current && offline) ||
       sharing ||
       (hostOnly && lock) ||
-      (current?.error
-        ? `Can't play: ${current.error}`
-        : (current?.state && receiverWords[current.state]) ||
-          locked ||
-          (soundOn && device.muted
-            ? "Muted"
-            : busy
-              ? busy.status === "paused"
-                ? "Paused"
-                : `Playing ${busy.title ?? "something else"}`
-              : ""));
+      (current && receiverStatus(current)) ||
+      locked ||
+      (soundOn && device.muted
+        ? "Muted"
+        : busy
+          ? busy.status === "paused"
+            ? "Paused"
+            : `Playing ${busy.title ?? "something else"}`
+          : "");
     return {
       device,
       output: current,

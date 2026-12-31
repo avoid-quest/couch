@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
-import { lanHttpQuery, originDomainQuery, sharingMutationKey } from "@/api/settings";
+import { lanHttpQuery, originDomainQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input, Switch } from "@avoid.quest/ui";
@@ -55,7 +55,6 @@ export function NetworkSettings({
   const port = urls[0] && new URL(urls[0]).port;
   // The server bumps the devices revision, which refreshes remoteControlEnabled.
   const sharing = useMutation({
-    mutationKey: sharingMutationKey,
     mutationFn: (enabled: boolean) => apiSend(credentials, "/api/settings/sharing", { enabled }),
   });
   const saveHttp = useMutation({

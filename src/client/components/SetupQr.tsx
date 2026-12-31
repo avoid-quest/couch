@@ -9,8 +9,11 @@ import { groupedCode } from "@/sections/shell/TvPairing";
 export function SetupQr({
   url,
   credentials,
+  address = false,
 }: {
   url: string;
+  /** Says the address too, for a page that doesn't. */
+  address?: boolean;
   credentials: { origin: string; token: string };
 }) {
   const pairing = useQuery(pairingCodeQuery(credentials));
@@ -49,13 +52,26 @@ export function SetupQr({
           className="size-[min(56vw,15rem)]"
         />
       </div>
-      <figcaption
-        data-pairing-code
-        aria-label={`Code ${code.split("").join(" ")}`}
-        className="font-display text-5xl font-semibold whitespace-pre tabular-nums"
-      >
-        {groupedCode(code)}
-      </figcaption>
+      {address ? (
+        <figcaption className="max-w-80 text-center text-meta text-muted-foreground">
+          or open <span className="text-foreground">{url}</span> and enter{" "}
+          <span
+            data-pairing-code
+            aria-label={`Code ${code.split("").join(" ")}`}
+            className="whitespace-pre text-foreground tabular-nums"
+          >
+            {groupedCode(code)}
+          </span>
+        </figcaption>
+      ) : (
+        <figcaption
+          data-pairing-code
+          aria-label={`Code ${code.split("").join(" ")}`}
+          className="font-display text-5xl font-semibold whitespace-pre tabular-nums"
+        >
+          {groupedCode(code)}
+        </figcaption>
+      )}
     </figure>
   );
 }

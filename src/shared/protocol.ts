@@ -177,6 +177,8 @@ export type DeviceSummary = {
   online: boolean;
   updates?: boolean;
   tv?: boolean;
+  // The Couch computer.
+  host?: true;
   sharing?: DeviceSharing;
   volume: number;
   muted: boolean;

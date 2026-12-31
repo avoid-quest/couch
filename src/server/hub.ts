@@ -3662,6 +3662,7 @@ export async function createHub(options: HubOptions) {
         online: !!newest(device.id),
         updates: !!updateSocket(device.id),
         tv: store.deviceTv(device.id),
+        ...(device.role === "host" ? { host: true as const } : {}),
         sharing: sharingOf(device.id),
         ...soundOf(device.id),
       })),

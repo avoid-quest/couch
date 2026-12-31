@@ -60,11 +60,12 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 
 ## Connect a phone
 
-1. On the playback computer choose **Host on this computer**, turn on **Share on
-   network** in **Settings → Devices & network**, then choose **Pair a device**.
-2. On the phone, scan the code or open the address shown. Continue past the
-   browser's "not private" warning, name the device and enter the six-digit
-   code. The first device you pair becomes the admin.
+1. The playback computer shows a QR code the first time Couch opens. Later, choose
+   **Pair a device** in **Settings → Devices & network**, with **Share on
+   network** on.
+2. On the phone, scan the code, or open the address shown and enter the six-digit
+   code. Continue past the browser's "not private" warning. The first device you
+   pair becomes the admin.
 3. To pair a TV, open Couch on it and scan its QR code with an admin phone (or
    open the address it shows), check the code matches and choose **Pair**.
 

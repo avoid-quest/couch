@@ -8,7 +8,12 @@ never resolves private playback URLs or becomes another playback authority.
 
 ## Modes
 
-Chosen on first run or in **Settings → This device** (`operating-mode.json`):
+A computer that never chose hosts its own Couch, puts it on the network and shows
+its QR code (`src/client/session/first-choice.ts`,
+`src/client/sections/shell/FirstRun.tsx`). One that chose before, as after Forget
+or **Use this computer**, goes on the network only when somebody presses **Share
+on network**. Changed there or in **Settings → This device**
+(`operating-mode.json`):
 
 - **Full** (`"local"`): Main starts Core in an Electron `utilityProcess` and the
   window loads Core's UI from `http://localhost:<port>`.
@@ -33,11 +38,16 @@ localhost page only), the interface size and TV presentation.
   writes recheck the role after reading the body. When a device turns off the
   sharing or HTTP its own request uses, Core replies first (`afterResponse` in
   `src/server/http.ts`).
-- A client Device opts in separately to sharing its screen and its speakers;
-  both start off. The choice belongs to the device (`<data>/device-sharing.json`
-  in the app, origin storage in a browser), and Core accepts changes only from
-  that device's own connection. Core rechecks consent after resolving a source
-  and before an mpv fallback. Sharing never grants update or restart rights.
+- A client Device consents separately to sharing its screen and its speakers. Its
+  page turns both on as it pairs, unless somebody chose before
+  (`shareOncePaired`, `src/client/session/device-id.ts`), and shows the switch on
+  the page that follows (`/welcome`). A Device that never said so shares nothing,
+  as one paired before that. The choice belongs to the device
+  (`<data>/device-sharing.json` in the app, origin storage in a browser). In the
+  app a pairing shares with that Couch alone until somebody chooses, which then
+  holds for all. Core accepts changes only from that device's own connection. Core
+  rechecks consent after resolving a source and before an mpv fallback. Sharing
+  never grants update or restart rights.
   A window sees a Playback's title only while its Device may control that Playback.
 
 ## LAN and certificates

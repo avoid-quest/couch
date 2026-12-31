@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
-import { authorityFixture, until } from "./hub-authority.fixture";
+import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 test(
   "code-authorized re-pair replaces the token without inheriting administrator authority",
@@ -127,3 +127,34 @@ test(
     );
   },
 );
+
+test("a TV that shares from its own pairing on answers the admin's Remote at once", async (t) => {
+  const f = await authorityFixture(t);
+  t.after(() => f.close());
+  const admin = await f.connect(f.devices[0]);
+  const id = "n".repeat(43);
+  const asked = (await (
+    await f.api("/api/pair/tv", undefined, { id, name: "Bedroom TV" })
+  ).json()) as { code: string; secret: string };
+  assert.equal((await f.api(`/api/pair/tv/${asked.code}`, f.devices[0]!.token, {})).status, 200);
+  const { token } = (await (await f.api("/api/pair/tv/poll", undefined, asked)).json()) as {
+    token: string;
+  };
+  const control = () => admin.command({ type: "control", deviceId: id });
+  // The approval alone grants nothing: only the TV's own page may say so.
+  const tv = await f.connect({ id, token }, "&tv=1");
+  assert.equal((await control()).ok, false);
+  await tv.command({ type: "sharing", sharing: { audio: true, video: true } });
+  resultOk(await control());
+  resultOk(await admin.command({ type: "navigate", key: "down", deviceId: id }));
+  await until(() => tv.messages.some((message) => message.type === "navigation"));
+  // Pages know which device is the Couch computer.
+  const host = await f.connect(f.host);
+  assert.deepEqual(
+    host.state.devices?.filter((device) => device.host).map((device) => device.id),
+    [host.id],
+  );
+  // Its page can take it back.
+  await tv.command({ type: "sharing", sharing: { audio: false, video: false } });
+  assert.equal((await control()).ok, false);
+});

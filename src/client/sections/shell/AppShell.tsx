@@ -28,9 +28,8 @@ import type { HistorySelection } from "../../../shared/viewing";
 import { DigitalClock } from "@/components/DigitalClock";
 import { CouchMark } from "@/components/CouchMark";
 import { playOnQuery } from "@/components/PlayOn";
+import { FirstRun, useFirstRun } from "@/sections/shell/FirstRun";
 import {
-  LocalSharingPrompt,
-  useLocalSetupPending,
   usePlaybackDevice,
   useRememberCouchName,
   useShellReady,
@@ -46,7 +45,12 @@ import { readSearchState, searchLocation, type SearchRouteState } from "@/search
 import type { SearchScope } from "@/search-palette";
 import { createId } from "@/session/session";
 import { knownConnections } from "@/session/connection";
-import { browsePaths, pathForSection, sectionForPath } from "../../../shared/page-paths";
+import {
+  browsePaths,
+  pathForSection,
+  sectionForPath,
+  welcomePath,
+} from "../../../shared/page-paths";
 import {
   settingsPageForPath,
   settingsPagePath,
@@ -70,7 +74,7 @@ import { dismiss, waitingForTap } from "@/toasts";
 import { deviceName, offline, TRY_AGAIN } from "@/copy";
 import { ShellContext } from "./shell-context";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
-import { PairForm } from "./PairForm";
+import { PairForm, usePairing } from "./PairForm";
 import { TvPairing } from "./TvPairing";
 import { Onboarding } from "./Onboarding";
 import { StatusLine } from "./StatusLine";
@@ -110,6 +114,7 @@ function useShellValue() {
     setError,
     videoQualityPreference,
     playerTarget,
+    tvPresentation,
   } = useSessionGate();
   const router = useRouter();
   const detailNavigation = useDetailNavigation();
@@ -236,7 +241,9 @@ function useShellValue() {
       !picked &&
       current.settled &&
       (newlySelected || explicitlyStarted) &&
-      section !== "Now"
+      section !== "Now" &&
+      // A device's first page says where it plays, and opens the picture at a press. A TV shows it.
+      (tvPresentation || location.pathname !== welcomePath)
     ) {
       const from = router.latestLocation.href;
       // Changing the page is one long piece of work, and the browser is just reading what is to be heard: that goes first.
@@ -492,9 +499,11 @@ function MediaSessionBridge() {
   return null;
 }
 
-// A browser that needs a gesture before it plays sound asks for one on its own screen (#644).
+// A browser that needs a gesture before it plays sound asks for one on its own screen (#644). A device's first page asks itself.
 function useTapToHear() {
+  const isWelcome = useLocation({ select: ({ pathname }) => pathname === welcomePath });
   useEffect(() => {
+    if (isWelcome) return;
     const unsubscribe = onBlocked((blocked) => {
       if (blocked) waitingForTap(hear);
       else dismiss("tap-to-hear");
@@ -503,7 +512,7 @@ function useTapToHear() {
       unsubscribe();
       dismiss("tap-to-hear");
     };
-  }, []);
+  }, [isWelcome]);
 }
 
 const isOffline = (status: string) => status === "server-unavailable" || status === "reconnecting";
@@ -579,6 +588,7 @@ function PairingPage({ status }: { status: ReactNode }) {
     connected,
   } = useSessionGate();
   const { statusLabel } = useShell();
+  const pairing = usePairing();
   const [typing, setTyping] = useState(false);
   const device = usePlaybackDevice();
   const origin = credentials?.origin ?? device?.address ?? location.origin;
@@ -648,14 +658,16 @@ function PairingPage({ status }: { status: ReactNode }) {
     <Onboarding
       title={`Pair with ${details?.name ?? new URL(origin).host}`}
       description={
-        <>
-          On {name}, choose Pair a device, then enter the code it shows.{couch}
-        </>
+        pairing.isByItself ? undefined : (
+          <>
+            On {name}, choose Pair a device, then enter the code it shows.{couch}
+          </>
+        )
       }
     >
       {status}
       {lost}
-      <PairForm />
+      {pairing.isByItself ? <StatusLine busy>Pairing…</StatusLine> : <PairForm pairing={pairing} />}
       {tvPresentation && (
         <Button
           variant="ghost"
@@ -691,7 +703,7 @@ function ShellChrome({ children }: PropsWithChildren) {
   useNativeWindowTitle(nativeHost, state, connected, details?.name);
   const { section, statusLabel, active, current } = shell;
   useTrayStatus(statusLabel);
-  const setupPending = useLocalSetupPending(credentials);
+  const setupPending = useFirstRun(credentials);
   useEffect(() => {
     if (!tvPresentation) return;
     const onHome = () => shell.changeSection("Home");
@@ -720,6 +732,8 @@ function ShellChrome({ children }: PropsWithChildren) {
   });
   // Home's top item is what plays, with its own transport, whenever something does.
   const onPlayer = paired && playerVisible;
+  // A device's first page stands alone, as pairing does.
+  const isWelcome = paired && pathname === welcomePath;
   useIdleCursor(tvPresentation && !onPlayer);
   const installationName = state?.installationName ?? details?.name;
   const tvName = useTvName();
@@ -731,7 +745,7 @@ function ShellChrome({ children }: PropsWithChildren) {
     !remoteVisible;
   // The footer holds the now-playing bar and the phone tab bar; its height is --bottom-bar.
   const footer = useRef<HTMLDivElement>(null);
-  useBottomBar(footer, paired && !setupPending && !onPlayer, nowPlaying);
+  useBottomBar(footer, paired && !setupPending && !onPlayer && !isWelcome, nowPlaying);
   const header = useRef<HTMLElement>(null);
   useTopBar(header, paired && !setupPending);
 
@@ -744,10 +758,10 @@ function ShellChrome({ children }: PropsWithChildren) {
     </>
   );
 
-  if (setupPending)
+  if (credentials && setupPending)
     return (
       <div className="app-shell drag-region flex flex-col bg-background">
-        <LocalSharingPrompt credentials={credentials} />
+        <FirstRun credentials={credentials} />
       </div>
     );
 
@@ -784,7 +798,7 @@ function ShellChrome({ children }: PropsWithChildren) {
           {paired && (
             <header
               ref={header}
-              hidden={onPlayer}
+              hidden={onPlayer || isWelcome}
               className="app-header drag-region @container/header sticky top-0 z-30 shrink-0 bg-background motion-safe:transition-colors motion-safe:duration-200"
             >
               <div className="app-header-controls drag-region window-controls-inset grid min-h-16 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
@@ -859,7 +873,10 @@ function ShellChrome({ children }: PropsWithChildren) {
                 {/* Cached routes appear immediately; the player fades in without freezing the page for snapshots. The page is its own layer,
                   so a Stage's room lies under its content and over the shell's black. */}
                 <div
-                  className={cn("isolate min-w-0 flex-1", !onPlayer && "px-(--gutter) pt-8 pb-12")}
+                  className={cn(
+                    "isolate min-w-0 flex-1",
+                    isWelcome ? "flex flex-col" : !onPlayer && "px-(--gutter) pt-8 pb-12",
+                  )}
                 >
                   {children}
                 </div>
@@ -871,7 +888,10 @@ function ShellChrome({ children }: PropsWithChildren) {
           {paired && (
             <div
               ref={footer}
-              className={cn("app-footer fixed inset-x-0 bottom-0 z-20", onPlayer && "hidden")}
+              className={cn(
+                "app-footer fixed inset-x-0 bottom-0 z-20",
+                (onPlayer || isWelcome) && "hidden",
+              )}
             >
               {nowPlaying && state && (
                 <NowPlayingBar

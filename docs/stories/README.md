@@ -27,7 +27,7 @@ before the work starts.
 
 | Story | Status |
 | --- | --- |
-| [Join a Couch](join-a-couch.md) | preview |
+| [Join a Couch](join-a-couch.md) | wip |
 | [Movie night](movie-night.md) | preview |
 | [Everyone adds to Up next](everyone-adds-to-up-next.md) | preview |
 | [Find and play anything](find-and-play-anything.md) | wip |
@@ -42,8 +42,8 @@ before the work starts.
 | [A friend AirPlays their music in](airplay-music-in.md) | preview |
 | [The gig in your ears](the-gig-in-your-ears.md) | preview |
 | [Pick my language at a talk](my-language-at-a-talk.md) | idea |
-| [Host on my computer, control from anything](host-and-control-from-anything.md) | preview |
-| [Turn a computer into the TV](turn-a-computer-into-the-tv.md) | preview |
+| [Host on my computer, control from anything](host-and-control-from-anything.md) | wip |
+| [Turn a computer into the TV](turn-a-computer-into-the-tv.md) | wip |
 | [Keep everything up to date](keep-everything-up-to-date.md) | preview |
 | [Make it ours](make-it-ours.md) | wip |
 | [Look after the Couch](look-after-the-couch.md) | preview |

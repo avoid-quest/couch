@@ -20,7 +20,7 @@ import {
 import { desktopNavigation, loadCouch } from "./navigation";
 import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { connect as connectTls } from "node:tls";
@@ -141,13 +141,15 @@ if (primary) setDesktopReporting(errorReporting);
 
 // Full mode ("local") runs Core here; Client mode ("remote") shows another Couch.
 // pins: each Couch's certificate key (SHA-256 of its SPKI) by hostname.
-type Choice = AppMode & { pins?: Record<string, string>; tvPresentation?: boolean };
+type Choice = AppMode & { tvPresentation?: boolean };
 const modePath = join(dataDir, "operating-mode.json");
 let choice: Choice = {
   mode: null,
   address: null,
   targets: [],
   localSetupComplete: false,
+  // A lost or damaged file beside a Couch's data isn't a computer that never chose (first-choice.ts).
+  ...(existsSync(join(dataDir, "couch.sqlite")) && { pins: {} }),
   ...readJson(modePath),
 };
 const tv = appliance || choice.tvPresentation === true;
@@ -818,7 +820,7 @@ const sharingPath = join(dataDir, "device-sharing.json");
 handle("device-sharing", (_event, sharing) => {
   if (sharing === undefined) {
     const saved: unknown = readJson(sharingPath);
-    return isDeviceSharing(saved) ? saved : defaultDeviceSharing;
+    return isDeviceSharing(saved) ? saved : { ...defaultDeviceSharing, chosen: false };
   }
   if (!isDeviceSharing(sharing)) throw new Error("Choose which outputs to share.");
   write(sharingPath, JSON.stringify(sharing));

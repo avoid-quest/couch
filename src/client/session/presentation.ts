@@ -28,3 +28,12 @@ export const isAndroid = () =>
   /Android/i.test(navigator.userAgent) || navigator.platform === "Linux armv81";
 /** Whether a finger is what people point with here (`touch:` in index.css). */
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;
+/** What people call this device: "this phone". Android draws the line between phones and tablets at 600 px too. */
+export const deviceKind = () =>
+  tv
+    ? "TV"
+    : !isTouch()
+      ? "computer"
+      : Math.min(screen.width, screen.height) < 600
+        ? "phone"
+        : "tablet";
