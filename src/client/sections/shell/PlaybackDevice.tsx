@@ -12,6 +12,7 @@ import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { forgetConnection } from "@/session/connection";
 import { loadLocalDeviceName } from "@/session/device-id";
+import { firstChoice } from "@/session/first-choice";
 import { couchApp, type AppMode } from "@/session/native-context";
 import { TRY_AGAIN } from "@/copy";
 import { Onboarding } from "./Onboarding";
@@ -28,6 +29,8 @@ type Device = Choice & {
   forget: (address: string) => Promise<boolean>;
   completeLocalSetup: () => Promise<void>;
   chooseAgain: () => void;
+  /** This page chose to host, on a computer that never chose: its Couch goes on the network by itself. */
+  isNew: boolean;
 };
 const Context = createContext<Device | null>(null);
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -42,17 +45,14 @@ export function useShellReady(usable = true) {
   }, [usable]);
 }
 
-/** A computer that never chose hosts its own Couch, whose first page also leads to another one. */
-async function firstChoice(app: NonNullable<typeof couchApp>) {
-  const choice = await app.mode();
-  const isNew = !choice.mode && !choice.targets.length && !choice.localSetupComplete;
-  return (isNew && (await app.choose("local", null, false))) || choice;
-}
+// Asked once per page: a second answer would find the choice the first one made, and no new computer.
+let first: ReturnType<typeof firstChoice> | undefined;
 
 // The app window shows this computer's Couch (Full mode) or another Couch's own
 // page (Client mode). Switching reloads the window, so the page never outlives its mode.
 export function NativeModeGate({ children }: PropsWithChildren) {
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [isNew, setIsNew] = useState(false);
   const [pending, setPending] = useState(!!couchApp);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -61,9 +61,11 @@ export function NativeModeGate({ children }: PropsWithChildren) {
     let disposed = false;
     // The name loads beside the mode; a couch.sqlite failure must not keep the app from starting.
     void loadLocalDeviceName().catch(() => {});
-    void firstChoice(couchApp)
+    void (first ??= firstChoice(couchApp))
       .then((value) => {
-        if (!disposed) setChoice(value);
+        if (disposed) return;
+        setChoice(value.choice);
+        setIsNew(value.isNew);
       })
       .catch((reason) => {
         if (!disposed) setError(message(reason));
@@ -151,6 +153,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
     completeLocalSetup: async () => setChoice(await app.completeLocalSetup()),
     // From first run: Main keeps This computer until another choice.
     chooseAgain: () => setChoice({ ...choice, mode: null }),
+    isNew,
   };
   return (
     <Context.Provider value={device}>

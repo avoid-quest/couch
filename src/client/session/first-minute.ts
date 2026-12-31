@@ -28,7 +28,10 @@ export function playsInTheHouse(state: State, here: string) {
     .toSorted((a, b) => b.outputs.length - a.outputs.length)[0];
 }
 
-/** The device to play something with: a TV that shares its speakers, else the first that does, while nothing sounds there. */
+/**
+ * The device to play something with: a TV that shares its speakers, else the Couch computer, while nothing sounds
+ * there. Never somebody else's phone.
+ */
 export function playsAlong(state: State, here: string) {
   const free = (state.devices ?? []).filter(
     (device) =>
@@ -37,7 +40,7 @@ export function playsAlong(state: State, here: string) {
       device.sharing?.audio &&
       !state.playbacks?.some((playback) => isSounding(playback) && plays(playback, device.id)),
   );
-  return free.find((device) => device.tv) ?? free[0];
+  return free.find((device) => device.tv) ?? free.find((device) => device.host);
 }
 
 /** A device joins with the picture too: a station has none, but a video played next shows there. */

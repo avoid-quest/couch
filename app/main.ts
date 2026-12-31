@@ -141,7 +141,7 @@ if (primary) setDesktopReporting(errorReporting);
 
 // Full mode ("local") runs Core here; Client mode ("remote") shows another Couch.
 // pins: each Couch's certificate key (SHA-256 of its SPKI) by hostname.
-type Choice = AppMode & { pins?: Record<string, string>; tvPresentation?: boolean };
+type Choice = AppMode & { tvPresentation?: boolean };
 const modePath = join(dataDir, "operating-mode.json");
 let choice: Choice = {
   mode: null,

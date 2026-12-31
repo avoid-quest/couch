@@ -22,6 +22,8 @@ export type AppMode = {
   address: string | null;
   targets: string[];
   localSetupComplete: boolean;
+  /** Each other Couch's certificate key, by hostname; absent until this computer reached or forgot one. */
+  pins?: Record<string, string>;
 };
 /** The longest label the desktop app's tray takes from a page. */
 export const trayLabelLength = 200;

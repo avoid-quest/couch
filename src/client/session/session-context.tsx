@@ -22,7 +22,7 @@ import { wakeTvRest } from "../tv-rest";
 import { couchApp, isNativeHost } from "./native-context";
 import { isTvPresentation } from "./presentation";
 import { forgetConnection } from "./connection";
-import { pairingCodeFromHash } from "./pairing-link";
+import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
 import { createQueries, outdate } from "./queries";
 import { useSession, type Credentials } from "./session";
 import { useInterfaceSize } from "../interface-size";
@@ -155,7 +155,7 @@ export function SessionGate({
   const [hostAttempt, setHostAttempt] = useState(0);
   const [booting, setBooting] = useState(localHost);
   const [error, setError] = useState<string | null>(null);
-  const [linkedPairingCode] = useState(() =>
+  const [linkedPairingCode, setLinkedPairingCode] = useState(() =>
     nativeHost ? "" : pairingCodeFromHash(location.hash),
   );
   const videoQualityPreference = useVideoQualityPreference();
@@ -209,6 +209,7 @@ export function SessionGate({
     liveSharing,
     localLiveSourceId,
   } = useSession(credentials, handleNavigation);
+  useEffect(() => setLinkedPairingCode((code) => linkedCodeAfter(code, status)), [status]);
   const screenWakeLock = useScreenWakeLock(
     !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId()),
   );

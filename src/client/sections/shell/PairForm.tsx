@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -54,20 +54,21 @@ export function useJoin() {
   const { savePairing } = useSessionGate();
   const navigate = useNavigate();
   return (credentials: Required<Credentials>) => {
-    if (location.pathname !== "/pair/tv") void navigate({ to: welcomePath, replace: true });
-    savePairing(credentials);
+    const save = () => savePairing(credentials);
+    if (location.pathname === "/pair/tv") return save();
+    // The page first, or Home would show for a moment.
+    void navigate({ to: welcomePath, replace: true }).then(save, save);
   };
 }
-
-// A link's code pairs once: a device removed later asks again, rather than join by itself.
-let isLinkUsed = false;
 
 /** Pairing with a code: by itself with the one a scanned link carries, else as the form asks. */
 export function usePairing() {
   const { pairingOrigin, linkedPairingCode, setError, details } = useSessionGate();
   const join = useJoin();
   const [code, setCode] = useState(linkedPairingCode);
-  const [isLinked] = useState(() => !!linkedPairingCode && !isLinkUsed);
+  // Until the link's code failed: then the form stays, however it is edited.
+  const [isByItself, setIsByItself] = useState(!!linkedPairingCode);
+  const isStarted = useRef(false);
   const { mutate, reset, isPending, error } = useMutation({
     mutationFn: () => requestPairing(pairingOrigin, code.trim(), details?.name),
   });
@@ -76,12 +77,15 @@ export function usePairing() {
     setError(null);
     mutate(undefined, { onSuccess: join });
   };
+  // Once it knows which Couch this is, for which the shell remounts too and would lose the answer.
+  const isKnown = !!details?.installationId;
   useEffect(() => {
-    if (!isLinked || isLinkUsed) return;
-    isLinkUsed = true;
-    pair();
-  }, []);
-  return { code, setCode, pair, reset, isPending, error, isByItself: isLinked && !error };
+    if (!isByItself || !isKnown || isStarted.current) return;
+    isStarted.current = true;
+    setError(null);
+    mutate(undefined, { onSuccess: join, onError: () => setIsByItself(false) });
+  }, [isKnown]);
+  return { code, setCode, pair, reset, isPending, error, isByItself };
 }
 
 export function PairForm({

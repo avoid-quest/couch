@@ -71,6 +71,10 @@ const readSharing = (): DeviceSharing => {
     return defaultDeviceSharing;
   }
 };
+// In the app, a pairing's own share while nobody chose: kept by the Couch it was made with, in its origin's storage, so
+// that the ones paired before stay as they are.
+const pairedKey = "couch.shares-from-pairing";
+const shared: DeviceSharing = { audio: true, video: true };
 let sharing = couchApp?.deviceSharing ? defaultDeviceSharing : readSharing();
 
 /** The SDK and Couch use the same storage, including when browser storage is unavailable. */
@@ -106,8 +110,8 @@ const announceSharing = (next: DeviceSharing) => {
 /** Reads the Couch app's choice; older apps without the bridge keep browser storage. */
 export async function loadLocalDeviceSharing() {
   if (!couchApp?.deviceSharing) return;
-  const { audio, video } = await couchApp.deviceSharing();
-  announceSharing({ audio, video });
+  const { audio, video, chosen } = await couchApp.deviceSharing();
+  announceSharing(chosen === false && read(pairedKey) ? shared : { audio, video });
 }
 
 export const localDeviceSharing = () => sharing;
@@ -119,10 +123,11 @@ export async function saveLocalDeviceSharing(value: DeviceSharing) {
 }
 /** From its pairing on, a device shares its speakers and screen, unless somebody chose otherwise here before. */
 export async function shareOncePaired() {
-  const isChosen = couchApp?.deviceSharing
-    ? (await couchApp.deviceSharing()).chosen !== false
-    : read(sharingKey) !== null;
-  if (!isChosen) await saveLocalDeviceSharing({ audio: true, video: true });
+  if (couchApp?.deviceSharing) {
+    if ((await couchApp.deviceSharing()).chosen !== false) return;
+    write(pairedKey, "1");
+    announceSharing(shared);
+  } else if (read(sharingKey) === null) await saveLocalDeviceSharing(shared);
 }
 
 export const subscribeDeviceIdentity = (listener: () => void) => {

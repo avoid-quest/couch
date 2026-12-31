@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { playOnToo, playsAlong, playsInTheHouse } from "../src/client/session/first-minute";
+import { firstChoice } from "../src/client/session/first-choice";
+import { linkedCodeAfter } from "../src/client/session/pairing-link";
+import type { AppMode } from "../src/shared/app-bridge";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 
 const here = "here";
@@ -52,18 +55,19 @@ test("a new device is offered what plays on the most devices, of what it may joi
   expect(playsInTheHouse({ playbacks: [shared], liveSources: [share] }, here)).toBeUndefined();
 });
 
-test("with nothing playing, a TV plays along, else the first device that shares and is free", () => {
+test("with nothing playing, a TV plays along, else the Couch computer, never somebody else's phone", () => {
   const devices = [
     device(here),
     device("off", { online: false }),
     device("private", { sharing: { audio: false, video: true } }),
-    device("speaker"),
+    device("phone"),
+    device("computer", { host: true }),
     device("tv", { tv: true }),
   ];
   expect(playsAlong({ devices }, here)?.id).toBe("tv");
   const busy = playback("private", ["tv"], { private: true });
-  expect(playsAlong({ devices, playbacks: [busy] }, here)?.id).toBe("speaker");
-  expect(playsAlong({ devices: devices.slice(0, 3) }, here)).toBeUndefined();
+  expect(playsAlong({ devices, playbacks: [busy] }, here)?.id).toBe("computer");
+  expect(playsAlong({ devices: devices.slice(0, 4) }, here)).toBeUndefined();
 });
 
 test("joining names its Playback, and is heard even from a device turned down to nothing", () => {
@@ -78,3 +82,50 @@ test("joining names its Playback, and is heard even from a device turned down to
     playOnToo(device(here), playback("live", ["a"], { mode: "live", liveSourceId: "input" })),
   ).toEqual({ type: "playLive", sourceId: "input", deviceId: here });
 });
+
+test("a link's code is gone once a saved pairing connects, and stays for one that is refused", () => {
+  const during = (...statuses: Parameters<typeof linkedCodeAfter>[1][]) =>
+    statuses.reduce(linkedCodeAfter, "123456");
+  // Scanned again while paired: removed or forgotten later, this device must not pair by itself.
+  expect(during("connecting", "syncing", "connected", "pairing-required")).toBe("");
+  // Removed before: scanning is how it comes back, also after the Couch was away.
+  expect(during("connecting", "reconnecting", "pairing-required")).toBe("123456");
+});
+
+const computer = (saved: Partial<AppMode>) => {
+  const asked: string[] = [];
+  const mode: AppMode = {
+    mode: null,
+    address: null,
+    targets: [],
+    localSetupComplete: false,
+    ...saved,
+  };
+  return {
+    asked,
+    choice: firstChoice({
+      mode: async () => mode,
+      choose: async (next) => {
+        asked.push(next);
+        return { ...mode, mode: next };
+      },
+    }),
+  };
+};
+
+test("a computer that never chose hosts its own Couch by itself", async () => {
+  const { asked, choice } = computer({});
+  expect(await choice).toMatchObject({ choice: { mode: "local" }, isNew: true });
+  expect(asked).toEqual(["local"]);
+});
+
+for (const [name, saved] of [
+  ["forgot the Couch it had joined", { pins: {} }],
+  ["left another Couch with Use this computer", { mode: "local", pins: { couch: "key" } }],
+  ["stopped at the old question whether to share", { mode: "local" }],
+] satisfies [string, Partial<AppMode>][])
+  test(`a computer that ${name} isn't new, so nothing goes on the network by itself`, async () => {
+    const { asked, choice } = computer(saved);
+    expect(await choice).toMatchObject({ choice: { mode: saved.mode ?? null }, isNew: false });
+    expect(asked).toEqual([]);
+  });

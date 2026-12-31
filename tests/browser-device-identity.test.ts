@@ -81,19 +81,31 @@ test("pairing shares a device's speakers and screen, unless somebody chose befor
   assert.deepEqual(await pair("chose sound", { audio: true, video: false }), { audio: true, video: false });
 `));
 
-for (const [name, reply, expected] of [
-  ["nobody chose", { audio: false, video: false, chosen: false }, true],
-  ["somebody chose off", { audio: false, video: false }, false],
-] as const)
-  test(`the Couch app's pairing asks Main whether ${name}`, () =>
-    check(`
+test("the Couch app's pairing shares with that Couch alone, until somebody chooses for all", () =>
+  check(`
   import assert from "node:assert/strict";
-  let saved = ${JSON.stringify(reply)};
-  globalThis.window = Object.assign(new EventTarget(), { couchApp: { deviceSharing: async sharing => saved = sharing ?? saved } });
-  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-  const identity = await import("./src/client/session/device-id.ts");
-  await identity.loadLocalDeviceSharing();
-  assert.deepEqual(identity.localDeviceSharing(), { audio: false, video: false });
-  await identity.shareOncePaired();
-  assert.deepEqual(identity.localDeviceSharing(), { audio: ${expected}, video: ${expected} });
+  const both = { audio: true, video: true }, none = { audio: false, video: false };
+  let main = { ...none, chosen: false };
+  const origins = new Map();
+  // Each Couch's page has its own origin and storage; Main keeps one choice.
+  const page = async (couch, visit) => {
+    const values = origins.get(couch) ?? new Map();
+    origins.set(couch, values);
+    globalThis.window = Object.assign(new EventTarget(), { couchApp: { deviceSharing: async sharing => main = sharing ?? main } });
+    globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+    const identity = await import("./src/client/session/device-id.ts?" + couch + visit);
+    await identity.loadLocalDeviceSharing();
+    return identity;
+  };
+  await page("paired before", 1);
+  const paired = await page("new", 1);
+  await paired.shareOncePaired();
+  assert.deepEqual(paired.localDeviceSharing(), both);
+  assert.deepEqual((await page("new", 2)).localDeviceSharing(), both);
+  assert.deepEqual((await page("paired before", 2)).localDeviceSharing(), none);
+  // Switched off there, it is off everywhere, and stays so through the next pairing.
+  await (await page("new", 3)).saveLocalDeviceSharing(none);
+  const next = await page("next", 1);
+  await next.shareOncePaired();
+  for (const identity of [next, await page("new", 4)]) assert.deepEqual(identity.localDeviceSharing(), none);
 `));

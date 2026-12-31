@@ -2,10 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SetupQr } from "@/components/SetupQr";
 import { apiSend } from "@/api/client";
-import { TRY_AGAIN } from "@/copy";
 import { deviceId, saveLocalDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
 import { errorText, useSessionGate } from "@/session/session-context";
@@ -19,24 +18,49 @@ export function useFirstRun(credentials: Credentials | null) {
   return !!credentials && device?.mode === "local" && !device.localSetupComplete;
 }
 
+// How often a Couch that couldn't go on the network tries again, as Main does for one it can't reach.
+const againMs = 5_000;
+// One after another, so a try still on its way never undoes Only this computer.
+const scope = { id: "first-run" };
+
 /**
- * The computer or TV that runs Couch, the first time: it's on the network and shows its code at once, and says so when
- * a phone arrives. Whatever that phone plays here opens Couch too.
+ * The computer or TV that runs Couch, the first time: it shows its code, and says so when a phone arrives. Whatever that
+ * phone plays here opens Couch too. A new computer goes on the network by itself; one that chose before is asked.
  */
 export function FirstRun({ credentials }: { credentials: Credentials }) {
   const device = usePlaybackDevice()!;
   const { host, state, details, connected, remoteControlEnabled } = useSessionGate();
+  const saveShared = (enabled: boolean) =>
+    apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
   const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
+  // Kept through the next try, so the page doesn't flicker.
+  const [shareError, setShareError] = useState<Error | null>(null);
   const share = useMutation({
-    mutationFn: async (enabled: boolean) => {
-      await apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
-      if (!enabled) await device.completeLocalSetup();
+    scope,
+    mutationFn: () => saveShared(true),
+    onSuccess: () => setShareError(null),
+    onError: setShareError,
+  });
+  // Both leave the network first: only this page put Couch on it.
+  const leave = useMutation({
+    scope,
+    mutationFn: async (then: () => void | Promise<void>) => {
+      await saveShared(false);
+      await then();
     },
   });
+  const busy = finish.isPending || leave.isPending;
   const isShared = details?.remoteControlEnabled;
   useEffect(() => {
-    if (connected && isShared === false && share.isIdle) share.mutate(true);
+    if (device.isNew && connected && isShared === false && share.isIdle && leave.isIdle)
+      share.mutate();
   }, [connected, isShared]);
+  // Without a network it waits for one.
+  useEffect(() => {
+    if (!share.isError || busy) return;
+    const again = setTimeout(() => share.mutate(), againMs);
+    return () => clearTimeout(again);
+  }, [share.isError, share.submittedAt, busy]);
   // Phones and TVs show its name from the start; saving another one is the field's.
   const isUnnamed = state?.installationName === UNNAMED_COUCH;
   const name = useMutation({ mutationFn: saveLocalDeviceName });
@@ -51,18 +75,10 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   useEffect(() => {
     if (isPlayingHere && finish.isIdle) finish.mutate();
   }, [isPlayingHere]);
-  const busy = finish.isPending || share.isPending;
-  const error = name.error ?? finish.error ?? share.error;
+  const error = name.error ?? finish.error ?? leave.error ?? shareError;
   const failure = error && (
     <Alert variant="destructive">
       <AlertDescription>{errorText(error)}</AlertDescription>
-      {share.error && (
-        <AlertAction>
-          <Button variant="ghost" size="sm" onClick={() => share.mutate(share.variables ?? true)}>
-            {TRY_AGAIN}
-          </Button>
-        </AlertAction>
-      )}
     </Alert>
   );
   if (joined)
@@ -91,10 +107,42 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         </Button>
       </Onboarding>
     );
+  const others = (
+    <div className="-ml-3.5 flex flex-wrap gap-2">
+      <Small disabled={busy} onClick={() => leave.mutate(device.completeLocalSetup)}>
+        Only this computer
+      </Small>
+      <Small disabled={busy} onClick={() => leave.mutate(device.chooseAgain)}>
+        Join another Couch
+      </Small>
+    </div>
+  );
   // The window's own loopback origin stays first until the LAN address arrives over IPC.
   const url =
     remoteControlEnabled &&
     host?.urls.find((value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname));
+  if (!device.isNew && isShared === false && share.isIdle)
+    return (
+      <Onboarding
+        key="share"
+        title="Share on your network?"
+        description="Everyone on this Wi-Fi can then join with their phone. No app, no account."
+        data-tv-navigation-scope
+      >
+        {failure}
+        <Button
+          autoFocus
+          size="lg"
+          data-page-first
+          className="justify-self-start"
+          disabled={busy}
+          onClick={() => share.mutate()}
+        >
+          Share on network
+        </Button>
+        {others}
+      </Onboarding>
+    );
   return (
     <Onboarding
       key="scan"
@@ -103,7 +151,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
       object={
         url ? (
           <SetupQr url={url} credentials={credentials} address />
-        ) : (
+        ) : error ? undefined : (
           <p role="status" className="max-w-60 text-body text-muted-foreground">
             Looking for this computer's network address…
           </p>
@@ -121,14 +169,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
           certificate.
         </p>
       )}
-      <div className="-ml-3.5 flex flex-wrap gap-2">
-        <Small disabled={busy} onClick={() => share.mutate(false)}>
-          Only this computer
-        </Small>
-        <Small disabled={busy} onClick={device.chooseAgain}>
-          Join another Couch
-        </Small>
-      </div>
+      {others}
     </Onboarding>
   );
 }
