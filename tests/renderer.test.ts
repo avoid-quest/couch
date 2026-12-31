@@ -344,6 +344,24 @@ test("a seek that the player has yet to follow is where Core hears that it is", 
   expect(last()?.position).toBe(40);
 });
 
+// Kit pauses and plays again around a seek, and what has ended by then would start over.
+test("a seek to the end stops just short of it, so it ends there and never starts over", () => {
+  load();
+  says(plays);
+  asked = [];
+  for (const position of [60, 59, 0]) tell({ type: "seek", position });
+  expect(asked.filter((what) => what.startsWith("seek"))).toEqual([
+    "seek 59.8",
+    "seek 59",
+    "seek 0",
+  ]);
+  // The rest of quick presses comes once it is over. From there one can go back.
+  says({ status: "ended" });
+  asked = [];
+  for (const position of [60, 20]) tell({ type: "seek", position });
+  expect(asked).toEqual(["seek 20"]);
+});
+
 // Core sends a group's seek only to the shared sound, whose clock takes the picture there.
 test("a paused picture that its group takes back to the start says the start", () => {
   load({ follow: follow(), paused: true, startPosition: 183 });

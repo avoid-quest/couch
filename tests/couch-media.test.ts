@@ -178,3 +178,22 @@ test("while it plays, the time moves in steps no screen could show finer, and ho
   ]);
   expect(read(30.1, "paused")).toBeCloseTo(30.1);
 });
+
+test("A seek key goes to Core at once, and those that follow it closely go as one", async () => {
+  const { media, seeks } = harness();
+  const press = () => {
+    media.seekKey();
+    media.currentTime += 10;
+  };
+  press();
+  expect(seeks()).toEqual([40]);
+  press();
+  press();
+  expect(media.currentTime).toBe(60);
+  expect(seeks()).toEqual([40]);
+  await Bun.sleep(450);
+  expect(seeks()).toEqual([40, 60]);
+  // The next press stands alone again.
+  press();
+  expect(seeks()).toEqual([40, 60, 70]);
+});

@@ -89,7 +89,7 @@ test("the focus stays where somebody took it meanwhile, and a pointer's is left 
 function shelf(names: string[]) {
   let changed = () => {};
   let frame = () => {};
-  const page = { isConnected: true };
+  const page = { isConnected: true, querySelector: (): Tile | null => null };
   const listeners = new Map<string, () => void>();
   const tiles: Tile[] = [];
   class Tile {
@@ -148,7 +148,8 @@ function shelf(names: string[]) {
     frame();
   };
   const take = (name: string) => void tiles.find((tile) => tile.name === name)!.focus();
-  return { focused: () => document.activeElement.name, leave, page, press, take };
+  const tile = (name: string) => new Tile(name);
+  return { focused: () => document.activeElement.name, leave, page, press, take, tile };
 }
 
 test("a station that starts and leaves its shelf hands the focus to the one in its place", () => {
@@ -171,6 +172,16 @@ test("a page's own rule for the focus goes before the neighbour", () => {
   // As the bar's (NowPlayingBar.tsx): only a focus that is lost goes to the page's first control.
   leave("Stop", () => focused() === "body" && take("Resume"));
   expect(focused()).toBe("Resume");
+  stop();
+});
+
+test("what can't play leaves the player with the focus: its picture takes it, not Stop beside it", () => {
+  const { focused, leave, page, press, tile } = shelf(["Back", "Play Sprite", "Stop"]);
+  page.querySelector = () => tile("picture");
+  const stop = keepFocus();
+  press("Play Sprite");
+  leave("Play Sprite");
+  expect(focused()).toBe("picture");
   stop();
 });
 

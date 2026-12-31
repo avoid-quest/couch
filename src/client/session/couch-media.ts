@@ -35,6 +35,9 @@ export type CouchMediaSource = {
 
 type Run = (action: Action) => Promise<boolean>;
 
+// Longer than a held key's repeat, and than a remote pressed as fast as one can.
+const SEEK_KEYS_MS = 400;
+
 // The adapter tells a new anchor by identity, so each of Core's clocks maps to one object.
 const clocks = new WeakMap<PlaybackClock, RemoteMediaClock>();
 const remoteClock = (clock: PlaybackClock) => {
@@ -83,6 +86,7 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
 export class CouchMedia extends RemoteMediaAdapter {
   #source: CouchMediaSource;
   #run: Run;
+  #seekKeys: ReturnType<typeof setTimeout> | undefined;
 
   constructor(source: CouchMediaSource, run: Run) {
     super(remoteSource(source), coreActions(source, run), {
@@ -98,6 +102,19 @@ export class CouchMedia extends RemoteMediaAdapter {
     this.#source = source;
     this.#run = run;
     this.update(remoteSource(source), coreActions(source, run));
+  }
+
+  /**
+   * Say it before each seek a key makes. The first goes to Core at once, and the ones that follow closely go as one: a
+   * seek restarts the sound of every device that plays along.
+   */
+  seekKey() {
+    if (this.#seekKeys !== undefined) this.scrub(true);
+    clearTimeout(this.#seekKeys);
+    this.#seekKeys = setTimeout(() => {
+      this.#seekKeys = undefined;
+      this.scrub(false);
+    }, SEEK_KEYS_MS);
   }
 
   /**
