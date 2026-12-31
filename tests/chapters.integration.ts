@@ -33,10 +33,10 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
   return {
     session,
     commands,
-    play: async (id: string) => {
+    play: async (id: string, duration?: number) => {
       session.command({
         type: "enqueue",
-        entry: { id, title: id, source: `web:https://www.youtube.com/watch?v=${id}` },
+        entry: { id, title: id, duration, source: `web:https://www.youtube.com/watch?v=${id}` },
         playNow: true,
       });
       await setImmediate();
@@ -58,8 +58,10 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
 }
 
 test("an item keeps its chapters through reports and another quality", async (t) => {
-  const f = fixture(t, () => chapters);
+  let resolved: MediaSource["chapters"] = chapters;
+  const f = fixture(t, () => resolved);
   await f.play("abcdefghijk");
+  resolved = undefined; // Only the first resolution has them: nothing gives them again.
   assert.deepEqual(f.session.state.player.chapters, chapters);
   f.report();
   assert.deepEqual(f.session.state.player.chapters, chapters);
@@ -92,6 +94,12 @@ test("an item starts before its chapters are there, and only it gets them", asyn
   answers[1]!(chapters);
   await setImmediate();
   assert.deepEqual(f.session.state.player.chapters, chapters);
+});
+
+test("a chapter past the item's end is left out", async (t) => {
+  const f = fixture(t, () => chapters);
+  await f.play("abcdefghijk", 90);
+  assert.deepEqual(f.session.state.player.chapters, [chapters[0]]);
 });
 
 test("an item whose chapters can't be read plays on", async (t) => {

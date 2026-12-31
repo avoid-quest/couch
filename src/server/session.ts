@@ -540,19 +540,21 @@ export function createSession(
   // They belong to the item: another quality or a renewed link keeps them.
   const takeChapters = (chapters: MediaSource["chapters"]) => {
     if (!chapters || state.player.chapters?.length) return;
-    if (typeof chapters !== "function") {
-      state.player = { ...state.player, chapters };
+    if (typeof chapters === "function") {
+      const { signal } = resolution!;
+      void chapters(signal).then(
+        (found) => {
+          if (!found.length || !admitted() || signal.aborted) return;
+          takeChapters(found);
+          broadcast();
+        },
+        () => {}, // It plays without them.
+      );
       return;
     }
-    const { signal } = resolution!;
-    void chapters(signal).then(
-      (found) => {
-        if (!found.length || !admitted() || signal.aborted) return;
-        state.player = { ...state.player, chapters: found };
-        broadcast();
-      },
-      () => {}, // It plays without them.
-    );
+    const entry = state.queue.find((item) => item.id === state.currentEntryId);
+    const end = entry?.duration || state.player.duration || Infinity;
+    state.player = { ...state.player, chapters: chapters.filter(({ startSec }) => startSec < end) };
   };
   // Prepared sources carry Core-only access and decoder metadata. Every load,
   // including recovery/handoff/reload, crosses the same renderer boundary.

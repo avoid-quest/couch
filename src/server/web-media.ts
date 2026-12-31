@@ -47,7 +47,7 @@ export type WebMediaSource = {
   audioOnly?: boolean;
   hls?: boolean;
   subtitles?: ExternalSubtitle[];
-  // Read apart where the site gives them on a page of their own: the picture never waits for them.
+  // Asked for once it loads where they take a request of their own: the picture never waits for them.
   chapters?: readonly Chapter[] | ((signal: AbortSignal) => Promise<readonly Chapter[]>);
   headers?: Record<string, string>;
   metadata?: WebMediaMetadata;

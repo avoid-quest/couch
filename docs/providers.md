@@ -60,9 +60,9 @@ radio sources keep LAN access.
 
 ## Chapters
 
-Kit gives an item's chapters with its media (a Twitch recording's games, a
-Mixcloud show's track list) or, for YouTube, in a request of their own, which
-Core sends once the video loads. They stay with the item through another quality
+Kit gives an item's chapters with its media where they cost no request (a
+Mixcloud show's track list), and apart from it otherwise (YouTube's, a Twitch
+recording's games): Core asks for those once the item loads. They stay with the item through another quality
 or a renewed link. An item plays without them when that fails.
 
 ## Previews
