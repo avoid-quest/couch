@@ -1,22 +1,16 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { PageHeader } from "@/components/PageHeader";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from "@avoid.quest/ui";
-import { useSessionGate } from "@/session/session-context";
+import { ArrowLeft } from "lucide-react";
+import { ButtonLink } from "@/components/ButtonLink";
 import { cn } from "@/lib/utils";
+import { useSessionGate } from "@/session/session-context";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
 import { SettingsNav } from "./SettingsNav";
-import { useSettingsScope } from "./settings-scope";
+import { pageLabel, useCanOpen, useCaretakers, useSettingsScope } from "./settings-scope";
 
 /**
- * Settings rail and page. The selected rail item names the page; below md there is no rail, so the page's owner leads into
- * its title, back to the `/settings` index. A source's own page names itself under Sources at every width.
+ * A page of Settings beside the list of all, under its name. Below md there is no list, so the page leads back to it.
+ * A source's own page leads back to Sources at every width.
  */
 export function SettingsLayout({
   section,
@@ -25,46 +19,35 @@ export function SettingsLayout({
   section: SettingsPage;
   children: ReactNode;
 }) {
-  const { tvPresentation } = useSessionGate();
-  const { host, couch } = useSettingsScope();
-  const page = settingsPages[section];
-  const source = section.startsWith("source-");
-  const owner = !host && page.owner === "device" ? "This device" : couch;
-  // Each crumb returns the focus to the entry that leads here.
-  const crumbs = [
-    {
-      label: owner,
-      to: "/settings",
-      focus: `[data-settings-page="${source ? "sources" : section}"]`,
-      className: "md:hidden",
-    },
-    ...(source
-      ? [
-          {
-            label: "Sources",
-            to: settingsPages.sources.path,
-            focus: `[data-settings-content] a[href="${page.path}"]`,
-            className: undefined,
-          },
-        ]
-      : []),
-  ];
+  const { tvPresentation, details } = useSessionGate();
+  const { known } = useSettingsScope();
+  const caretakers = useCaretakers();
+  const canOpen = useCanOpen()(section);
+  const isSource = section.startsWith("source-");
+  // The focus returns to the entry that leads here.
+  const back = isSource
+    ? {
+        label: settingsPages.sources.label,
+        to: settingsPages.sources.path,
+        focus: `[data-settings-content] a[href="${settingsPages[section].path}"]`,
+      }
+    : { label: "Settings", to: "/settings", focus: `[data-settings-page="${section}"]` };
   return (
     <section
       aria-label="Settings"
       data-page="Settings"
-      className="grid min-w-0 items-start gap-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-12"
+      className="grid min-w-0 items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12"
     >
       <SettingsNav active={section} />
       <div
         className="min-w-0 max-w-3xl"
         data-nav-content
         data-settings-content
-        data-tv-local-only={source ? "" : undefined}
+        data-tv-local-only={isSource ? "" : undefined}
         onKeyDown={(event) => {
           if (
             !tvPresentation ||
-            source ||
+            isSource ||
             event.defaultPrevented ||
             !["Escape", "BrowserBack"].includes(event.key)
           )
@@ -87,38 +70,33 @@ export function SettingsLayout({
           event.stopPropagation();
         }}
       >
-        <PageHeader
-          title={page.label}
-          hidden={source ? false : "md"}
-          className={source ? undefined : "md:mb-0"}
-          breadcrumb={
-            <Breadcrumb aria-label="Settings path" className={source ? undefined : "md:hidden"}>
-              <BreadcrumbList className="text-sm">
-                {/* Back (Esc, the TV's Back) goes up to the nearest crumb, which returns the focus to this page's entry. */}
-                {crumbs.map((crumb, index) => (
-                  <Fragment key={crumb.to}>
-                    {index > 0 && <BreadcrumbSeparator className={crumbs[index - 1]!.className} />}
-                    <BreadcrumbItem className={cn("min-w-0", crumb.className)}>
-                      <BreadcrumbLink
-                        className="block py-1 leading-6 [overflow-wrap:anywhere] touch:py-2.5"
-                        render={
-                          <Link
-                            data-back={index === crumbs.length - 1 || undefined}
-                            to={crumb.to}
-                            state={{ detailFocus: { selector: crumb.focus, index: 0 } }}
-                          />
-                        }
-                      >
-                        {crumb.label}
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                  </Fragment>
-                ))}
-              </BreadcrumbList>
-            </Breadcrumb>
-          }
-        />
-        <div className="flex min-w-0 flex-col gap-8">{children}</div>
+        <header className="mb-4 flex min-w-0 items-center gap-1">
+          <ButtonLink
+            variant="ghost"
+            size="icon"
+            data-back
+            aria-label={`Back to ${back.label}`}
+            className={cn("-ml-2 touch:-ml-3", !isSource && "md:hidden")}
+            render={
+              <Link to={back.to} state={{ detailFocus: { selector: back.focus, index: 0 } }} />
+            }
+          >
+            <ArrowLeft aria-hidden="true" />
+          </ButtonLink>
+          <h1 tabIndex={-1} className="min-w-0 text-page font-semibold break-words outline-none">
+            {pageLabel(section)}
+          </h1>
+        </header>
+        {canOpen ? (
+          <div className="flex min-w-0 flex-col gap-8">{children}</div>
+        ) : (
+          known &&
+          details && (
+            <p className="text-body text-muted-foreground">
+              {caretakers ?? "This Couch has nothing to set here."}
+            </p>
+          )
+        )}
       </div>
     </section>
   );

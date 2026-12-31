@@ -32,14 +32,13 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsSplatRouteImport } from './routes/settings/$'
 import { Route as SettingsDeviceRouteImport } from './routes/settings/device'
 import { Route as SettingsCouchDevicesRouteImport } from './routes/settings/couch/devices'
+import { Route as SettingsCouchNetworkRouteImport } from './routes/settings/couch/network'
 import { Route as SettingsCouchPlaybackRouteImport } from './routes/settings/couch/playback'
-import { Route as SettingsCouchSoundRouteImport } from './routes/settings/couch/sound'
 import { Route as SettingsCouchSourcesRouteImport } from './routes/settings/couch/sources'
 import { Route as SettingsCouchTvRouteImport } from './routes/settings/couch/tv'
 import { Route as SettingsCouchUpdatesRouteImport } from './routes/settings/couch/updates'
 import { Route as SettingsDeviceIndexRouteImport } from './routes/settings/device/index'
 import { Route as SettingsDeviceHomeRouteImport } from './routes/settings/device/home'
-import { Route as SettingsDeviceUpdatesRouteImport } from './routes/settings/device/updates'
 import { Route as SettingsCouchSourcesIndexRouteImport } from './routes/settings/couch/sources/index'
 import { Route as SettingsCouchSourcesLiveTvRouteImport } from './routes/settings/couch/sources/live-tv'
 import { Route as SettingsCouchSourcesRadioRouteImport } from './routes/settings/couch/sources/radio'
@@ -160,14 +159,14 @@ const SettingsCouchDevicesRoute = SettingsCouchDevicesRouteImport.update({
   path: '/couch/devices',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsCouchNetworkRoute = SettingsCouchNetworkRouteImport.update({
+  id: '/couch/network',
+  path: '/couch/network',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsCouchPlaybackRoute = SettingsCouchPlaybackRouteImport.update({
   id: '/couch/playback',
   path: '/couch/playback',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsCouchSoundRoute = SettingsCouchSoundRouteImport.update({
-  id: '/couch/sound',
-  path: '/couch/sound',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsCouchSourcesRoute = SettingsCouchSourcesRouteImport.update({
@@ -193,11 +192,6 @@ const SettingsDeviceIndexRoute = SettingsDeviceIndexRouteImport.update({
 const SettingsDeviceHomeRoute = SettingsDeviceHomeRouteImport.update({
   id: '/home',
   path: '/home',
-  getParentRoute: () => SettingsDeviceRoute,
-} as any)
-const SettingsDeviceUpdatesRoute = SettingsDeviceUpdatesRouteImport.update({
-  id: '/updates',
-  path: '/updates',
   getParentRoute: () => SettingsDeviceRoute,
 } as any)
 const SettingsCouchSourcesIndexRoute =
@@ -249,13 +243,12 @@ export interface FileRoutesByFullPath {
   '/discover/': typeof DiscoverIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/settings/couch/devices': typeof SettingsCouchDevicesRoute
+  '/settings/couch/network': typeof SettingsCouchNetworkRoute
   '/settings/couch/playback': typeof SettingsCouchPlaybackRoute
-  '/settings/couch/sound': typeof SettingsCouchSoundRoute
   '/settings/couch/sources': typeof SettingsCouchSourcesRouteWithChildren
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
   '/settings/device/home': typeof SettingsDeviceHomeRoute
-  '/settings/device/updates': typeof SettingsDeviceUpdatesRoute
   '/settings/device/': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -284,12 +277,11 @@ export interface FileRoutesByTo {
   '/discover': typeof DiscoverIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/settings/couch/devices': typeof SettingsCouchDevicesRoute
+  '/settings/couch/network': typeof SettingsCouchNetworkRoute
   '/settings/couch/playback': typeof SettingsCouchPlaybackRoute
-  '/settings/couch/sound': typeof SettingsCouchSoundRoute
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
   '/settings/device/home': typeof SettingsDeviceHomeRoute
-  '/settings/device/updates': typeof SettingsDeviceUpdatesRoute
   '/settings/device': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -321,13 +313,12 @@ export interface FileRoutesById {
   '/discover/': typeof DiscoverIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/settings/couch/devices': typeof SettingsCouchDevicesRoute
+  '/settings/couch/network': typeof SettingsCouchNetworkRoute
   '/settings/couch/playback': typeof SettingsCouchPlaybackRoute
-  '/settings/couch/sound': typeof SettingsCouchSoundRoute
   '/settings/couch/sources': typeof SettingsCouchSourcesRouteWithChildren
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
   '/settings/device/home': typeof SettingsDeviceHomeRoute
-  '/settings/device/updates': typeof SettingsDeviceUpdatesRoute
   '/settings/device/': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -360,13 +351,12 @@ export interface FileRouteTypes {
     | '/discover/'
     | '/settings/'
     | '/settings/couch/devices'
+    | '/settings/couch/network'
     | '/settings/couch/playback'
-    | '/settings/couch/sound'
     | '/settings/couch/sources'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
     | '/settings/device/home'
-    | '/settings/device/updates'
     | '/settings/device/'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -395,12 +385,11 @@ export interface FileRouteTypes {
     | '/discover'
     | '/settings'
     | '/settings/couch/devices'
+    | '/settings/couch/network'
     | '/settings/couch/playback'
-    | '/settings/couch/sound'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
     | '/settings/device/home'
-    | '/settings/device/updates'
     | '/settings/device'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -431,13 +420,12 @@ export interface FileRouteTypes {
     | '/discover/'
     | '/settings/'
     | '/settings/couch/devices'
+    | '/settings/couch/network'
     | '/settings/couch/playback'
-    | '/settings/couch/sound'
     | '/settings/couch/sources'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
     | '/settings/device/home'
-    | '/settings/device/updates'
     | '/settings/device/'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -630,18 +618,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsCouchDevicesRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/couch/network': {
+      id: '/settings/couch/network'
+      path: '/couch/network'
+      fullPath: '/settings/couch/network'
+      preLoaderRoute: typeof SettingsCouchNetworkRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/couch/playback': {
       id: '/settings/couch/playback'
       path: '/couch/playback'
       fullPath: '/settings/couch/playback'
       preLoaderRoute: typeof SettingsCouchPlaybackRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/couch/sound': {
-      id: '/settings/couch/sound'
-      path: '/couch/sound'
-      fullPath: '/settings/couch/sound'
-      preLoaderRoute: typeof SettingsCouchSoundRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/couch/sources': {
@@ -679,13 +667,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsDeviceHomeRouteImport
       parentRoute: typeof SettingsDeviceRoute
     }
-    '/settings/device/updates': {
-      id: '/settings/device/updates'
-      path: '/updates'
-      fullPath: '/settings/device/updates'
-      preLoaderRoute: typeof SettingsDeviceUpdatesRouteImport
-      parentRoute: typeof SettingsDeviceRoute
-    }
     '/settings/couch/sources/': {
       id: '/settings/couch/sources/'
       path: '/'
@@ -719,13 +700,11 @@ declare module '@tanstack/react-router' {
 
 interface SettingsDeviceRouteChildren {
   SettingsDeviceHomeRoute: typeof SettingsDeviceHomeRoute
-  SettingsDeviceUpdatesRoute: typeof SettingsDeviceUpdatesRoute
   SettingsDeviceIndexRoute: typeof SettingsDeviceIndexRoute
 }
 
 const SettingsDeviceRouteChildren: SettingsDeviceRouteChildren = {
   SettingsDeviceHomeRoute: SettingsDeviceHomeRoute,
-  SettingsDeviceUpdatesRoute: SettingsDeviceUpdatesRoute,
   SettingsDeviceIndexRoute: SettingsDeviceIndexRoute,
 }
 
@@ -756,8 +735,8 @@ interface SettingsRouteChildren {
   SettingsDeviceRoute: typeof SettingsDeviceRouteWithChildren
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsCouchDevicesRoute: typeof SettingsCouchDevicesRoute
+  SettingsCouchNetworkRoute: typeof SettingsCouchNetworkRoute
   SettingsCouchPlaybackRoute: typeof SettingsCouchPlaybackRoute
-  SettingsCouchSoundRoute: typeof SettingsCouchSoundRoute
   SettingsCouchSourcesRoute: typeof SettingsCouchSourcesRouteWithChildren
   SettingsCouchTvRoute: typeof SettingsCouchTvRoute
   SettingsCouchUpdatesRoute: typeof SettingsCouchUpdatesRoute
@@ -768,8 +747,8 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsDeviceRoute: SettingsDeviceRouteWithChildren,
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsCouchDevicesRoute: SettingsCouchDevicesRoute,
+  SettingsCouchNetworkRoute: SettingsCouchNetworkRoute,
   SettingsCouchPlaybackRoute: SettingsCouchPlaybackRoute,
-  SettingsCouchSoundRoute: SettingsCouchSoundRoute,
   SettingsCouchSourcesRoute: SettingsCouchSourcesRouteWithChildren,
   SettingsCouchTvRoute: SettingsCouchTvRoute,
   SettingsCouchUpdatesRoute: SettingsCouchUpdatesRoute,

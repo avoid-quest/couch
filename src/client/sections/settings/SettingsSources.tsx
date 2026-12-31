@@ -36,7 +36,10 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
   const { details } = useSessionGate();
   const available = connected && !!credentials;
   const empty = { origin: "", token: "" };
-  const iptv = useQuery({ ...iptvSourcesQuery(credentials ?? empty), enabled: available });
+  const iptv = useQuery({
+    ...iptvSourcesQuery(credentials ?? empty),
+    enabled: available && canManage,
+  });
   const radio = useQuery({
     ...radioSourcesQuery(credentials ?? empty),
     enabled: available && canManage,
@@ -47,7 +50,7 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
   });
   const { couch } = useSettingsScope();
   const radioSources = radio.data?.sources.filter((item) => item.id !== avoidRadioPlaylistId);
-  const queries = [iptv, ...(canManage ? [radio, streaming] : [])];
+  const queries = [iptv, radio, streaming];
   const failed = queries.filter((query) => query.isError);
   const status: Record<(typeof sourcePages)[number], string | undefined> = {
     iptv:
@@ -58,40 +61,41 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
             "channel",
           )}`
         : "Not set up"),
-    radio: !canManage
-      ? "Admin only"
-      : radioSources &&
-        (radioSources.length ? plural(radioSources.length, "playlist") : "Built in only"),
-    "streaming-community": !canManage ? "Admin only" : streaming.data?.origin,
+    radio:
+      radioSources &&
+      (radioSources.length ? plural(radioSources.length, "playlist") : "Built in only"),
+    "streaming-community": streaming.data?.origin,
   };
 
   return (
     <>
-      <SettingsSection aria-label="Sources">
-        {sourcePages.map((id) => (
-          <Link
-            key={id}
-            data-slot="field"
-            className="group text-muted-foreground hover:text-foreground"
-            to={settingsPages[`source-${id}` as SettingsPage].path}
-          >
-            <SettingsRow
-              label={settingsPages[`source-${id}` as SettingsPage].label}
-              description={status[id]}
-              className="grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_auto]"
+      {canManage && (
+        <SettingsSection aria-label="Sources">
+          {sourcePages.map((id) => (
+            <Link
+              key={id}
+              data-slot="field"
+              className="group text-muted-foreground hover:text-foreground"
+              to={settingsPages[`source-${id}` as SettingsPage].path}
             >
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </SettingsRow>
-          </Link>
-        ))}
-        {failed.length > 0 && (
-          <DidntLoad
-            title="Some of this didn't load"
-            error={failed[0]?.error}
-            onRetry={() => Promise.all(failed.map((query) => query.refetch()))}
-          />
-        )}
-      </SettingsSection>
+              <SettingsRow
+                label={settingsPages[`source-${id}` as SettingsPage].label}
+                description={status[id]}
+                className="grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_auto]"
+              >
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </SettingsRow>
+            </Link>
+          ))}
+          {failed.length > 0 && (
+            <DidntLoad
+              title="Some of this didn't load"
+              error={failed[0]?.error}
+              onRetry={() => Promise.all(failed.map((query) => query.refetch()))}
+            />
+          )}
+        </SettingsSection>
+      )}
       <AirPlaySettings
         availability={details?.airplay}
         credentials={credentials}

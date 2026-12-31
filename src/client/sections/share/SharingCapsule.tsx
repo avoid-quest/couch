@@ -332,11 +332,11 @@ function SharingPanel({
             <>
               A device playing through Couch couldn't connect directly. A relay can fix that, in{" "}
               <Link
-                to="/settings/couch/devices"
+                to="/settings/couch/network"
                 className="text-foreground underline underline-offset-4"
                 onClick={onClose}
               >
-                Devices &amp; network
+                Network
               </Link>
               .
             </>

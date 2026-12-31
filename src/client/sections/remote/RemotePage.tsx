@@ -159,7 +159,7 @@ export function RemotePage() {
               : !target.online
                 ? `${target.name} is off.`
                 : !allowed
-                  ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → General.`
+                  ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`
                   : !ready
                     ? "Selecting TV…"
                     : "Connected"}

@@ -27,5 +27,5 @@ offers **Try again**; it never switches on its own. The Couch's name in the
 header opens the choice of another Couch or **This computer**.
 
 Closing the window keeps Couch running (in the tray; minimized on Linux).
-**Quit Couch** in **Settings → This device**, the tray or the app menu stops the
+**Quit Couch** in **Settings → This computer**, the tray or the app menu stops the
 app and its Core; on Linux and Windows **Ctrl+Q** works too.

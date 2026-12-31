@@ -3,7 +3,6 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { ADMIN_ONLY } from "@/copy";
 import { apiSend } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";
 import {
@@ -52,55 +51,51 @@ export function StreamingCommunitySettings({
           Loading…
         </p>
       )}
-      {canManage ? (
-        <SettingsRow
-          label="Site address"
-          htmlFor="streamingcommunity-origin"
-          problem={
-            saving.error ? (
-              <Problem
-                id="streamingcommunity-origin-problem"
-                what="Couldn't save the address."
-                error={saving.error}
-              />
-            ) : (
-              <Problem what="The address didn't load." error={page.error} onRetry={page.refetch} />
-            )
-          }
-        >
-          <form className="flex w-full flex-wrap items-center gap-2" onSubmit={save}>
-            <Input
-              autoComplete="off"
-              className="min-w-0 flex-1"
-              disabled={!available || page.isFetching || pending}
-              id="streamingcommunity-origin"
-              maxLength={254}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder={streamingCommunityOrigin}
-              spellCheck={false}
-              type="url"
-              value={site}
-              aria-invalid={saving.isError}
-              aria-describedby={saving.isError ? "streamingcommunity-origin-problem" : undefined}
+      <SettingsRow
+        label="Site address"
+        htmlFor="streamingcommunity-origin"
+        problem={
+          saving.error ? (
+            <Problem
+              id="streamingcommunity-origin-problem"
+              what="Couldn't save the address."
+              error={saving.error}
             />
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={
-                !available ||
-                page.isFetching ||
-                pending ||
-                value === page.data?.origin ||
-                !validStreamingCommunityOrigin(value)
-              }
-            >
-              {pending ? "Saving…" : "Save"}
-            </Button>
-          </form>
-        </SettingsRow>
-      ) : (
-        <SettingsRow label="Site address" description={ADMIN_ONLY} />
-      )}
+          ) : (
+            <Problem what="The address didn't load." error={page.error} onRetry={page.refetch} />
+          )
+        }
+      >
+        <form className="flex w-full flex-wrap items-center gap-2" onSubmit={save}>
+          <Input
+            autoComplete="off"
+            className="min-w-0 flex-1"
+            disabled={!available || page.isFetching || pending}
+            id="streamingcommunity-origin"
+            maxLength={254}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder={streamingCommunityOrigin}
+            spellCheck={false}
+            type="url"
+            value={site}
+            aria-invalid={saving.isError}
+            aria-describedby={saving.isError ? "streamingcommunity-origin-problem" : undefined}
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={
+              !available ||
+              page.isFetching ||
+              pending ||
+              value === page.data?.origin ||
+              !validStreamingCommunityOrigin(value)
+            }
+          >
+            {pending ? "Saving…" : "Save"}
+          </Button>
+        </form>
+      </SettingsRow>
     </SettingsSection>
   );
 }

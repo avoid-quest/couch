@@ -6,7 +6,7 @@ import type { GuideSource } from "../../shared/iptv";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { Button, Input } from "@avoid.quest/ui";
-import { ADMIN_ONLY, deviceName } from "@/copy";
+import { deviceName } from "@/copy";
 import { notice } from "@/toasts";
 import { Confirm } from "@/components/Confirm";
 
@@ -46,7 +46,7 @@ function Options({
 }
 
 export function GuideSources({ request, sources, connected }: Props) {
-  const { identity, state, details } = useSessionGate();
+  const { state, details } = useSessionGate();
   const [editing, setEditing] = useState<GuideSource | null>(null);
   const [removing, setRemoving] = useState<GuideSource | null>(null);
   const [name, setName] = useState("");
@@ -56,7 +56,6 @@ export function GuideSources({ request, sources, connected }: Props) {
   const nameField = useRef<HTMLInputElement>(null);
   // Where the last error belongs: "form", or the id of the source it is about.
   const [error, setError] = useState<{ at: string; reason: unknown } | null>(null);
-  const administrator = identity?.authority === "host" || identity?.authority === "administrator";
 
   async function mutate(path: string, method: string, at: string, value?: unknown) {
     setBusy(true);
@@ -112,12 +111,6 @@ export function GuideSources({ request, sources, connected }: Props) {
     )
       edit(null);
   }
-  if (!administrator)
-    return (
-      <SettingsSection>
-        <SettingsRow label="Channel lists" description={ADMIN_ONLY} />
-      </SettingsSection>
-    );
   const disabled = busy || !connected;
   // Saved URLs never come back from Core, so Edit keeps them unless a new one is typed.
   const placeholder = editing ? "Leave blank to keep it" : "https://…";

@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
+import { devicesQuery } from "@/api/devices";
 import { deviceName } from "@/copy";
 import { deviceId, useLocalDeviceName } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
+import { lineStart } from "@/session/play-ways";
+import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { updatesPage } from "@/sections/updates/update-presentation";
 import { defaultDeviceName } from "../../../shared/devices";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
 
@@ -22,64 +25,46 @@ export function useSettingsScope() {
   return { device, couch, host, administrator, known: !!identity || localHost };
 }
 
-// Pages a non-admin can open but change nothing on; Devices & network, Playback and Sources each have a row anyone can use.
-const adminOnly: SettingsPage[] = ["sound", "display"];
-export type SettingsGroup = {
-  title: string;
-  subtitle: string;
-  /** The Couch's connection, shown as a dot. */ connected?: boolean;
-  pages: { id: SettingsPage; locked: boolean }[];
-};
+/** What a page is called, in the list, as its title and in the browser's: "This phone". */
+export const pageLabel = (page: SettingsPage) =>
+  page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
 
 /**
- * Settings' pages under their owners: This device, then the Couch by name with how it is connected. On the host they are
- * one Couch. Hardware pages need that hardware; a role locks pages, except Updates, which each viewer has once.
+ * Whether this device can use a page. What it may not change isn't shown to it: TV and sound, Network, the lists of
+ * channels and stations and the Couch's updates are an admin's. TV and sound needs a computer that has them.
  */
-export function useSettingsGroups(): SettingsGroup[] {
-  const { details, state, identity, status } = useSessionGate();
-  const { device, couch, host, administrator } = useSettingsScope();
-  const otherApps = state?.devices?.some(
-    (device) => device.updates && device.id !== identity?.device?.id,
-  );
-  const visible = (id: SettingsPage) =>
-    !id.startsWith("source-") &&
-    // Sound outputs and Bluetooth exist only where Couch controls the system's sound (Linux).
-    (id !== "sound" || !!details?.systemAudio) &&
-    (id !== "display" ||
-      !!(details?.tvPresentation || details?.tvModeChangeable || details?.tvAppliance)) &&
-    // An admin's Updates holds this app's own updater too, so it shows when any app can update.
-    (id !== "device-updates" || updatesPage(administrator) === id) &&
-    (id !== "updates" ||
-      (updatesPage(administrator) === id &&
-        (!!couchApp?.updates || !!details?.updates || !!otherApps)));
-  const pages = (owner?: "device" | "couch") =>
-    (Object.keys(settingsPages) as SettingsPage[])
-      .filter((id) => visible(id) && (!owner || settingsPages[id].owner === owner))
-      .map((id) => ({ id, locked: !administrator && adminOnly.includes(id) }));
-  if (host)
-    return [
-      {
-        title: couch,
-        subtitle:
-          details?.tvPresentation || details?.tvAppliance
-            ? "This TV runs it"
-            : "This computer runs it",
-        pages: pages(),
-      },
-    ];
-  const connection =
-    status === "connected"
-      ? "Connected"
-      : ["connecting", "syncing", "reconnecting"].includes(status)
-        ? "Reconnecting"
-        : "Offline";
-  return [
-    { title: "This device", subtitle: device, pages: pages("device") },
-    {
-      title: couch,
-      subtitle: administrator ? `${connection}, admin` : connection,
-      connected: status === "connected",
-      pages: pages("couch"),
-    },
-  ];
+export function useCanOpen() {
+  const { details } = useSessionGate();
+  const { administrator } = useSettingsScope();
+  return (page: SettingsPage) => {
+    if (page === "network" || page.startsWith("source-")) return administrator;
+    if (page === "tv")
+      return (
+        administrator &&
+        !!(
+          details?.systemAudio ||
+          details?.tvPresentation ||
+          details?.tvModeChangeable ||
+          details?.tvAppliance
+        )
+      );
+    if (page === "updates") return administrator || !!couchApp?.updates;
+    return true;
+  };
+}
+
+/** Who can change more than this device can: "Kitchen TV and Marta's phone". Nothing for an admin, or while unknown. */
+export function useCaretakers() {
+  const { credentials, connected } = useSessionGate();
+  const { administrator, known } = useSettingsScope();
+  const isAsking = known && !administrator && connected && !!credentials;
+  const devices = useQuery({
+    ...devicesQuery(credentials ?? { origin: "", token: "" }),
+    enabled: isAsking,
+  });
+  const names = (devices.data ?? [])
+    .filter((device) => device.role !== "controller")
+    .map((device) => device.name);
+  if (!isAsking || !names.length) return null;
+  return `${new Intl.ListFormat("en").format(names)} ${names.length > 1 ? "look" : "looks"} after this Couch. More settings are there.`;
 }

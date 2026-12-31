@@ -5,7 +5,6 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button, Switch } from "@avoid.quest/ui";
-import { ADMIN_ONLY } from "@/copy";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
 import { Confirm } from "@/components/Confirm";
 
@@ -23,21 +22,9 @@ export function AirPlaySettings({
   administrator: boolean;
   couch: string;
 }) {
-  if (!availability || availability === "unsupported") return null;
+  if (!availability || availability === "unsupported" || !administrator || !credentials)
+    return null;
   const description = `Play sound from an iPhone, iPad or Mac on this network through ${couch}. It appears in Home's Playing now while a device plays.`;
-  if (!administrator || !credentials)
-    return availability === "unavailable" ? (
-      <SettingsSection>
-        <SettingsRow
-          label="AirPlay"
-          description="The AirPlay receiver isn't available on this Couch."
-        />
-      </SettingsSection>
-    ) : (
-      <SettingsSection title="AirPlay" description={description}>
-        <SettingsRow label="Receive AirPlay" description={ADMIN_ONLY} />
-      </SettingsSection>
-    );
   return (
     <AirPlayControls credentials={credentials} connected={connected} description={description} />
   );

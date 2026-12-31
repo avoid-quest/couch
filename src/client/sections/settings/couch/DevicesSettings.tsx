@@ -151,17 +151,15 @@ export function DevicesSettings({
   return (
     <>
       <SettingsSection data-devices>
-        <SettingsRow
-          label="New device"
-          description={
-            !manager
-              ? "Only an admin can pair devices."
-              : !remoteControlEnabled
-                ? "Turn on Share on network below first."
+        {manager && (
+          <SettingsRow
+            label="New device"
+            description={
+              !remoteControlEnabled
+                ? "Turn on Share on network in Network first."
                 : `Show a code to scan or type on the new device.${host && !administratorClaimed && paired === false ? " The first device you pair becomes the admin." : ""}`
-          }
-        >
-          {manager && (
+            }
+          >
             <Button
               ref={pairingRef}
               data-page-first
@@ -171,8 +169,8 @@ export function DevicesSettings({
             >
               Pair a device
             </Button>
-          )}
-        </SettingsRow>
+          </SettingsRow>
+        )}
         {manager && (
           <PairingDialog
             credentials={credentials}
@@ -341,7 +339,7 @@ export function DevicesSettings({
           <SettingsRow
             label="Admin code"
             htmlFor="administrator-code"
-            description={`Shown on ${hostName} in Settings → Devices & network.`}
+            description={`Shown on ${hostName} in Settings → Devices.`}
             problem={
               <Problem
                 id="administrator-code-problem"

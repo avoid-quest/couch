@@ -5,7 +5,6 @@ import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
-import { updatesPage } from "@/sections/updates/update-presentation";
 import { trayLabelLength, type TrayAction, type TrayStatus } from "../../../shared/app-bridge";
 import { settingsPages } from "../../../shared/settings-pages";
 
@@ -47,10 +46,7 @@ export function useTrayStatus(connection: string) {
       void router.navigate({ to: settingsPages.devices.path, search: { pair: true } });
     else
       void router.navigate({
-        to:
-          action === "updates"
-            ? settingsPages[updatesPage(administrator) ?? "device"].path
-            : "/settings",
+        to: action === "updates" ? settingsPages.updates.path : "/settings",
       });
   });
   useEffect(() => couchApp?.onTrayAction?.(act), []);

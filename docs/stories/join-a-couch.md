@@ -14,4 +14,4 @@ too.
 - The browser may warn that the connection isn't private. Continue for this
   address only. The warning can come back later.
 - A phone paired with an older Couch keeps its speakers and screen as they were.
-  Turn them on in **Settings → General**, under **Let other devices use**.
+  Turn them on in **Settings → This phone**, under **Let other devices use**.

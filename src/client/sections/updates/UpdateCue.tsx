@@ -50,7 +50,7 @@ export function UpdateCue() {
       aria-label={label}
       title={label}
       data-update-cue
-      render={<Link to={canMaintain ? "/settings/couch/updates" : "/settings/device/updates"} />}
+      render={<Link to="/settings/couch/updates" />}
     >
       {busy ? (
         <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />

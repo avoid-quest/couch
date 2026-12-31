@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Navigate } from "@tanstack/react-router";
 import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button, Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
@@ -8,22 +7,17 @@ import { couchApp } from "@/session/native-context";
 import { errorText } from "@/error-text";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";
-import { updateBusy, updatesPage } from "@/sections/updates/update-presentation";
-import { settingsPagePath } from "../../../../shared/settings-pages";
+import { updateBusy } from "@/sections/updates/update-presentation";
 import { SettingsLayout } from "../SettingsLayout";
 import { useSettingsScope } from "../settings-scope";
 
 const preview = "Preview gets new features first. Switch back anytime.";
 
-/** Both Updates pages: the review of every app this viewer can update, then each one's channel. */
-function UpdatesContent({ section }: { section: "updates" | "device-updates" }) {
+/** Every app this viewer can update (an admin the Couch's, anyone else this one), then each one's channel. */
+function UpdatesContent() {
   const { targets, setChannel, busy, checking } = useUpdateCenter();
-  const { administrator, known } = useSettingsScope();
+  const { administrator } = useSettingsScope();
   const [error, setError] = useState<string | null>(null);
-  // An old address or a changed role opens the viewer's one Updates page.
-  const page = updatesPage(administrator);
-  if (known && page !== section)
-    return <Navigate to={settingsPagePath(page ?? "device")} replace />;
   const channels = targets.filter((target) => target.state);
   const local = targets.find((target) => target.local);
   const run = (action: () => Promise<unknown>) => {
@@ -79,18 +73,10 @@ function UpdatesContent({ section }: { section: "updates" | "device-updates" }) 
   );
 }
 
-export function DeviceUpdatesPage() {
-  return (
-    <SettingsLayout section="device-updates">
-      <UpdatesContent section="device-updates" />
-    </SettingsLayout>
-  );
-}
-
 export function UpdatesPage() {
   return (
     <SettingsLayout section="updates">
-      <UpdatesContent section="updates" />
+      <UpdatesContent />
     </SettingsLayout>
   );
 }

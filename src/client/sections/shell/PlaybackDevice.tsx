@@ -263,7 +263,7 @@ function DeviceForm() {
         )}
         <AnotherCouchForm
           className="border-b-0 pt-4 @2xl:grid-cols-1 [&_[data-slot=field-label]]:text-title [&_[data-slot=field-label]]:font-medium"
-          description="Join a Couch that runs on another computer; this one still plays. Its address is in that Couch's Settings, under Devices & network."
+          description="Join a Couch that runs on another computer; this one still plays. Its address is in that Couch's Settings, under Network."
           address={address}
           onAddressChange={(value) => {
             setAddress(value);
