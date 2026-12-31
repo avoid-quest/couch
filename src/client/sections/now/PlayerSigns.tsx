@@ -11,13 +11,8 @@ import {
   VolumeXIcon,
   type LucideIcon,
 } from "lucide-react";
-import {
-  SeekIndicator,
-  StatusAnnouncer,
-  StatusIndicator,
-  Time,
-  VolumeIndicator,
-} from "@videojs/react";
+import { SeekIndicator, StatusAnnouncer, StatusIndicator, VolumeIndicator } from "@videojs/react";
+import { PlayerTime } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { playbackSpeeds } from "../../../shared/playback-default";
 
@@ -56,7 +51,7 @@ export function PlayerSigns() {
                 {value ? (
                   `${direction === "backward" ? "−" : "+"}${value.replace("s", " s")}`
                 ) : (
-                  <Time.Value type="current" />
+                  <PlayerTime type="current" />
                 )}
               </div>
             );

@@ -31,14 +31,13 @@ function useDescription() {
 
 /** What Info says, beside artwork in place and over a picture. */
 export function InfoText() {
-  const { live } = usePlaying();
   const { byline } = usePlayerCopy();
   const { text, isLoading } = useDescription();
   return (
     <>
-      {byline && !live && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
+      {byline && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
       <Description text={text} />
-      {!text && !live && (
+      {!text && (
         <p role="status" className="text-sm text-muted-foreground">
           {isLoading ? "Loading…" : "No description."}
         </p>

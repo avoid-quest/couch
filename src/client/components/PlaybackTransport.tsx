@@ -266,7 +266,7 @@ export function PlaybackTimeline({
         className="flex justify-between gap-4 text-sm tabular-nums text-muted-foreground"
       >
         <span className="min-w-0 truncate">
-          <Time.Value type="current" className="text-foreground" />
+          <PlayerTime type="current" className="text-foreground" />
           {chapter && (
             <span data-current-chapter className="ml-3">
               {chapter.title}
@@ -276,13 +276,35 @@ export function PlaybackTimeline({
         <span className="shrink-0">
           {!live && length ? (
             <>
-              <Time.Value type="remaining" negativeSign="−" />
+              <PlayerTime type="remaining" />
               <span data-end-time>, ends {formatEndTime(remaining)}</span>
             </>
           ) : null}
         </span>
       </div>
     </div>
+  );
+}
+
+/** Video.js's clock in the way Couch writes a time everywhere, "0:07"; it pads the minutes to the length's own. */
+export function PlayerTime({
+  type,
+  className,
+}: {
+  type: "current" | "remaining";
+  className?: string;
+}) {
+  return (
+    <Time.Value
+      type={type}
+      className={className}
+      render={(props, { seconds }) => (
+        <time {...props}>
+          {type === "remaining" && "−"}
+          {formatDuration(Math.abs(seconds))}
+        </time>
+      )}
+    />
   );
 }
 

@@ -55,7 +55,6 @@ export function PlayerPicture({
     artworkStage,
     osd,
     radio,
-    live,
   } = usePlaying();
   const {
     audioReady,
@@ -71,14 +70,12 @@ export function PlayerPicture({
   );
   // iPhone Safari fills the window with the Player but has no document fullscreen.
   const gesturesEnabled = !tvPresentation && !queueOpen && !panel;
-  const playerKeys = !live;
   // A TV has no other keys: its arrows and OK act on what fills the screen, beside artwork they move between controls.
-  const remoteKeys = playerKeys && tvPresentation && osd;
-  const arrowKeys = playerKeys && !tvPresentation;
-  const seekKeys = playerKeys && transportReady && seekable;
-  const volumeKeys = playerKeys && available && audioReady;
+  const remoteKeys = tvPresentation && osd;
+  const arrowKeys = !tvPresentation;
+  const seekKeys = transportReady && seekable;
+  const volumeKeys = available && audioReady;
   const hasSubtitles =
-    playerKeys &&
     transportReady &&
     playbackControls(state).programme &&
     !!player?.tracks?.some((track) => track.kind === "subtitle");
@@ -202,7 +199,7 @@ export function PlayerPicture({
       }}
     >
       {/* Every key goes through Video.js, which shows what it did; KeyboardShortcuts lists them. */}
-      <Hotkey keys="k" action="togglePaused" disabled={!playerKeys || !canTogglePaused} />
+      <Hotkey keys="k" action="togglePaused" disabled={!canTogglePaused} />
       <Hotkey keys="j" action="seekStep" value={-10} disabled={!seekKeys} />
       <Hotkey keys="l" action="seekStep" value={10} disabled={!seekKeys} />
       <Hotkey keys="0-9" action="seekToPercent" disabled={!seekKeys} />

@@ -5,7 +5,7 @@ import { stalls } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { playbackStatus } from "@/playback-status";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
-import { listeningLive, playbackControls } from "@/session/playback-controls";
+import { playbackControls } from "@/session/playback-controls";
 import { CantPlay } from "./CantPlay";
 import { usePlaying } from "./usePlaying";
 
@@ -31,8 +31,9 @@ export function PlayerStatus() {
   const broken = player?.status === "error" || player?.status === "unavailable";
   const upcoming = state?.queue[state.queue.findIndex((entry) => entry.id === current?.id) + 1];
   const canChange = playbackControls(state).programme;
-  if (!current || listeningLive(state) || status.quiet) return null;
-  if (broken && connected)
+  // The lost connection is said once, by Couch's line (NoticeLine).
+  if (!current || !connected || status.quiet) return null;
+  if (broken)
     return (
       <CantPlay
         why={status.detail}
@@ -57,7 +58,7 @@ export function PlayerStatus() {
         )}
       </CantPlay>
     );
-  if (osd && connected && stalls(player))
+  if (osd && stalls(player))
     return (
       <BufferingIndicator
         delay={stallShownAfter}
