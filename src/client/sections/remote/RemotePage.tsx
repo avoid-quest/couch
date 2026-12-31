@@ -10,6 +10,7 @@ import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
 import { hasUpNext } from "@/sections/now/UpNextButton";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { PageHeader } from "@/components/PageHeader";
 import {
   Button,
@@ -36,6 +37,7 @@ import { ButtonLink } from "@/components/ButtonLink";
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run, error, setError } = useSessionGate();
   const shell = useShell();
+  const { title, showHref, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   // With every TV off, the one seen last.
   const seen = useQuery({
@@ -137,9 +139,9 @@ export function RemotePage() {
                 >
                   {tv.name}
                   {!tv.online
-                    ? " · Off"
+                    ? ", Off"
                     : !(tv.sharing?.audio || tv.sharing?.video)
-                      ? " · Private"
+                      ? ", Private"
                       : ""}
                 </SelectItem>
               ))}
@@ -158,7 +160,7 @@ export function RemotePage() {
               : !target.online
                 ? `${target.name} is off.`
                 : !allowed
-                  ? `${target.name} is private. Enable its sharing to control it.`
+                  ? `${target.name} is private. On the TV, go to Settings, General and turn on Speakers or Screen.`
                   : !ready
                     ? "Selecting TV…"
                     : "Connected"}
@@ -184,10 +186,10 @@ export function RemotePage() {
                 <h2 className="truncate text-base font-medium">
                   {current ? (
                     <ContentLink
-                      href={queueItemLocation(current)}
+                      href={showHref ?? queueItemLocation(current)}
                       className="no-underline hover:underline"
                     >
-                      {current.title}
+                      {title}
                     </ContentLink>
                   ) : ready ? (
                     "Nothing playing"
@@ -197,6 +199,10 @@ export function RemotePage() {
                 </h2>
                 {current && !status.quiet && (
                   <p className="text-sm text-muted-foreground">{status.label}</p>
+                )}
+                {/* While it reconnects the detail counts down, which only a ticking clock can show. */}
+                {current && !status.busy && status.detail && (
+                  <p className="text-sm break-words text-muted-foreground">{status.detail}</p>
                 )}
               </div>
               <Button
@@ -213,11 +219,7 @@ export function RemotePage() {
               <MediaContext
                 creator={current.creator}
                 collection={current.collection}
-                radio={
-                  current.source.startsWith("radio:")
-                    ? { id: current.source.slice(6), title: current.title }
-                    : undefined
-                }
+                radio={station}
               />
             )}
             {state && credentials && (
