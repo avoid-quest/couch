@@ -387,6 +387,7 @@ for (const feature of [
   '#EXT-X-DEFINE:NAME="host",VALUE="127.0.0.1"\n#EXTINF:6,\nhttp://{$host}/private',
   '#EXT-X-CONTENT-STEERING:SERVER-URI="http://127.0.0.1/steering.json"',
   "#EXT-X-KEY:METHOD=AES-128,URI=http://127.0.0.1/key",
+  '#EXT-X-KEY:METHOD=AES-128,URI="a",URI="b"',
 ]) {
   test("public HLS rejects destinations introduced outside supported URI rewriting", async () => {
     const f = fixture();
@@ -461,10 +462,21 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
 
 test("a playlist of endless short lines is refused before each becomes a long signed link", async () => {
   const f = fixture();
-  f.manifest(source, `#EXTM3U\n${"a\n".repeat(300_000)}`);
+  f.manifest(source, `#EXTM3U\n${"a\n".repeat(1_000_001)}`);
   const media = await f.prepare();
   expect((await f.serve(media.source)).status).toBe(502);
   expect(f.relay.limit("playing", media.source)).toBeDefined();
+});
+
+test("a public playlist hides no address behind a line break that only players see", async () => {
+  for (const hidden of ["\r", "\0", "\u2028", "\u2029"]) {
+    const f = fixture();
+    f.manifest(source, `#EXTM3U\n#EXTINF:2,${hidden}http://192.168.1.1/x\n#EXTINF:2,\na.ts\n`);
+    expect((await f.serve((await f.prepare()).source)).status).toBe(502);
+  }
+  const f = fixture();
+  f.manifest(source, "#EXTM3U\r\n#EXTINF:2,\r\na.ts\r\n");
+  expect((await f.serve((await f.prepare()).source)).status).toBe(200);
 });
 
 test("a destination that can't be relayed, far into a playlist, breaks the answer off", async () => {

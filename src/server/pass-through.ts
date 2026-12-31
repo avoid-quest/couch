@@ -54,6 +54,8 @@ type Relay = {
   hlsMaxHeight?: number;
   renewal?: Media["renewal"];
   logged: Set<string>;
+  // Hears that a playlist's answer broke off, too late for an error status.
+  brokeOff?: () => void;
 };
 type Kind = "playlist" | "bytes";
 // One upstream read of a playlist, shared by every route of its Playback: Core's sound decoder and
@@ -616,11 +618,12 @@ export function createPassThrough(
     };
     const rewritten = (raw: string) => {
       const line = raw.trim();
+      // Players end a line at these too, and would read an address behind one that nobody checked.
+      if (relay.publicNetwork && /[\r\0\u2028\u2029]/.test(line))
+        throw new Error("This playlist contains an unsupported line break.");
       if (!line.startsWith("#")) return line ? to(line, master) : line;
-      if (
-        relay.publicNetwork &&
-        /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/g, ""))
-      )
+      // One URI a line, as HLS has it: thousands would each become a long link within one turn.
+      if (relay.publicNetwork && /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/, "")))
         throw new Error("This playlist contains an unsupported destination attribute.");
       return line.replace(
         /([:,]URI=)"([^"]+)"/g,
@@ -628,7 +631,8 @@ export function createPassThrough(
       );
     };
     // Each piece is made when the Device takes it: none waits in memory, and none is made once it has left.
-    // A later piece that can't be relayed breaks the answer off, so a player never takes it for whole.
+    // A later piece that can't be relayed breaks the answer off. hls.js then drops all of it; FFmpeg plays what came
+    // before, which was checked.
     let at = 0;
     const piece = () => {
       const part = lines.slice(at, (at += linesPerTurn));
@@ -640,7 +644,12 @@ export function createPassThrough(
       async pull(controller) {
         if (at >= lines.length) return controller.close();
         await playlistTurn();
-        controller.enqueue(piece());
+        try {
+          controller.enqueue(piece());
+        } catch (error) {
+          relay.brokeOff?.();
+          throw error;
+        }
       },
     });
     return new Response(body, {
@@ -833,7 +842,10 @@ export function createPassThrough(
       const range = request.headers.get("range");
       // The same Playback can have a loopback decoder and multiple browser origins.
       // Keep child links on the origin serving this request, not the last prepared Device.
-      const destination = { ...relay, target: { ...relay.target, origin: address.origin } };
+      const destination: Relay = {
+        ...relay,
+        target: { ...relay.target, origin: address.origin },
+      };
       if (kind === "playlist" && url === relay.source && relay.audioManifest) {
         try {
           return await rewrite(relay.audioManifest.text, relay.audioManifest.url, destination);
@@ -875,6 +887,7 @@ export function createPassThrough(
           headers: mediaHeaders(context?.headers ?? sentHeaders),
         });
       };
+      destination.brokeOff = () => diagnostic(502, undefined, true);
       // The last answer stands: a refusal is forgotten once the source answers again.
       const answered = (status: number) =>
         (relay.refused = status >= 400 && status <= 599 && status !== 416 ? status : undefined);

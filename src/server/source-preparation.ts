@@ -33,10 +33,10 @@ type AudioInput = {
   pictureStart?: number;
 };
 // These guard Core against a website that sends junk or never stops, not against long videos: YouTube's playlists
-// take about 1 MB and 1,400 lines an hour, 42 MB and 65,000 lines for 48 hours. Lines have their own limit, since
-// each costs Core far more than its bytes, and one is an address at most, which Node takes up to 16 kB of.
+// take about 1 MB an hour, 42 MB for 48, and 48 hours in dated segments of 2 s take 259,000 lines. Lines have their own
+// limit, since each costs Core far more than its bytes, and one is an address at most, which Node takes up to 16 kB of.
 export const playlistLimit = 128 * 1024 * 1024;
-const playlistLines = 200_000;
+const playlistLines = 1_000_000;
 const playlistLine = 64 * 1024;
 // Core's main thread also carries a concert's sound. Work on playlists goes on by a few milliseconds a turn, one turn
 // after another for everyone who asks: a 12-hour one has 10,000 addresses to check and sign, 0.2 s in all.
@@ -85,7 +85,9 @@ async function playlist(
     }
     return read;
   }
-  signal = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+  // Core's own relay may wait for a long playlist to arrive, up to its deadline of 30 s.
+  const relayed = /^http:\/\/(?:127\.0\.0\.1|\[::1\]):\d+\/api\/relay\//.test(url);
+  signal = AbortSignal.any([signal, AbortSignal.timeout(relayed ? 30_000 : 5000)]);
   signal.throwIfAborted();
   const response = await (
     source
