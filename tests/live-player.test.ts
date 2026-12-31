@@ -13,7 +13,7 @@ import { sendspinVolume } from "../src/shared/volume";
 // The SDK's protocol layer, as far as the Live player reaches it.
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
-  onStreamClear = () => {};
+  onStreamClear = (_fromUs?: number) => {};
   onSyncDelayChange = () => {};
   onVolumeUpdate = () => {};
   onAudioData = (_chunk: unknown) => {};
@@ -735,6 +735,25 @@ test("a room plays by its first readings, and slides to those of half a second w
     // What it now tells the worklet moved by those 10 ms, and it knows what to declare.
     expect(off()).toBeCloseTo(0, 0);
     expect(player.outputMs()).toBeWithin(49, 53);
+  } finally {
+    player.destroy();
+  }
+});
+
+test("a room whose next item is another one keeps the current one to its end", async () => {
+  const { player, core, unlock, send } = await room();
+  try {
+    core.runFrom(0);
+    const node = await unlock();
+    passes(readsMs);
+    send(600, 1140);
+    const before = [...node.frames];
+    expect(before).toHaveLength(9);
+    // What comes next would have played from 900 ms on.
+    core.onStreamClear(900_000);
+    expect(node.frames).toEqual(before.slice(0, 5));
+    send(900, 960);
+    expect(node.frames).toEqual(before.slice(0, 6));
   } finally {
     player.destroy();
   }

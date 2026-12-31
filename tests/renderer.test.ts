@@ -676,10 +676,18 @@ test("the next item doesn't go where the clock says that the last one was", () =
   at = 300;
   expect(clock?.()).toMatchObject({ position: 0 });
   shared = { position: 30, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 30 });
+  // The next one's sound has begun right behind this one's, which its picture still shows.
+  player.seek("playback", 30);
+  shared = { position: 0.1, speed: 1 };
+  expect(clock?.()).toBeNull();
+  at = 600;
+  expect(clock?.()).toMatchObject({ position: 0.1 });
+  shared = { position: 30, speed: 1 };
   // One whose sound starts elsewhere than it said is followed there all the same.
   load({ follow: follow(), playbackId: "other", startPosition: 60 });
   expect(clock?.()).toBeNull();
-  at = 2300;
+  at = 2600;
   expect(clock?.()).toMatchObject({ position: 30 });
   tell({ playbackId: "other", type: "stop" });
   shared = null;

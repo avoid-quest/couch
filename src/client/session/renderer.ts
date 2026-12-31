@@ -203,9 +203,10 @@ const clock = () => {
   followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
-  // The next item's sound is about to begin, and this picture would go back to its own beginning before Core stops it.
-  // After a seek to the start it does belong there.
-  dueAt = sample.position === 0 && sample.speed ? (dueAt ?? performance.now()) : undefined;
+  // The next item's sound is about to begin, or just has, and this picture would go back to its own beginning before Core
+  // stops it. After a seek to the start it does belong there.
+  const isDue = sample.position === 0 || (sample.position < 1 && player.time(CHANNEL) > 1);
+  dueAt = isDue && sample.speed ? (dueAt ?? performance.now()) : undefined;
   if (dueAt !== undefined && performance.now() - dueAt < 300) return null;
   return { ...sample, isAired: needsTimestamps(load) };
 };

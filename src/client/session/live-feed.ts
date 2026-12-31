@@ -176,7 +176,13 @@ export class LiveFeed {
     this.core.onStreamStart = (_format, update) => {
       if (!update) this.restart();
     };
-    this.core.onStreamClear = () => this.restart();
+    this.core.onStreamClear = (fromUs) => {
+      if (fromUs === undefined) return this.restart();
+      // What comes next isn't that any more. The current item's sound stays.
+      this.kept = this.kept.filter((chunk) => chunk.serverTimeUs < fromUs);
+      this.reset();
+      this.handOver();
+    };
     this.core.onStreamEnd = () => this.restart();
     this.core.onVolumeUpdate = () => this.report();
     this.core.onSyncDelayChange = () => {

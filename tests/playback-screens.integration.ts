@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
@@ -450,6 +451,70 @@ test(
     }
   },
 );
+
+// Its speakers may have its first seconds already, and would play them at the end.
+for (const [what, action, keeps] of [
+  ["forgotten as soon as it's taken out of Up next", { type: "remove", entryId: "two" }, false],
+  ["what Next plays", { type: "next" }, true],
+  ["forgotten at the end where the queue can't be saved", undefined, false],
+] as const)
+  test(`what a group has ready is ${what}`, { timeout: 20_000 }, async () => {
+    // 8 kHz, one byte a sample: 100 seconds.
+    const wav = Buffer.alloc(44 + 800_000, 128);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write("WAVEfmt ", 8);
+    for (const [at, value] of [16, 0x10001, 8000, 8000, 0x80001].entries())
+      wav.writeUInt32LE(value, 16 + at * 4);
+    wav.write("data", 36);
+    wav.writeUInt32LE(wav.length - 44, 40);
+    // Who reads the second one still.
+    const readers = new Set<object>();
+    const server = createServer((request, response) => {
+      response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length });
+      if (request.url === "/one.wav") return void response.end(wav);
+      response.write(wav.subarray(0, 100_000));
+      readers.add(response);
+      response.once("close", () => readers.delete(response));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo,
+      source = (id: string) => `http://127.0.0.1:${port}/${id}.wav`;
+    const f = await liveFixture({
+      media: { ffmpeg: process.env.COUCH_TEST_FFMPEG ?? "ffmpeg", recording: new Uint8Array() },
+    });
+    try {
+      const { tv, told, from, playbackId } = await joined(f, { source: source("one") });
+      await until(() => told(from).some((command) => command.type === "follow"));
+      tv.report({ playbackId, position: 12, duration: 100, seekable: true });
+      await until(() => tv.state.player.seekable);
+      const entry = { id: "two", title: "Two", source: source("two") };
+      await f.receiver.command({ type: "enqueue", entry });
+      await f.receiver.command({ type: "seek", playbackId, position: action ? 85 : 95 });
+      await until(() => readers.size === 1);
+      // Long enough for a place of the current one that Next has to save first.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const [reader] = readers;
+      assert.equal(readers.size, 1);
+      if (action)
+        await f.receiver.command(action.type === "next" ? { ...action, playbackId } : action);
+      else {
+        const db = new DatabaseSync(f.databasePath);
+        db.exec(
+          "CREATE TRIGGER full BEFORE UPDATE OF cursor ON playback BEGIN SELECT RAISE(ABORT, 'full'); END",
+        );
+        db.close();
+        await until(() => tv.state.player.status === "ended");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      assert.equal(readers.has(reader!), keeps);
+      assert.equal(tv.state.currentEntryId, keeps ? "two" : "film");
+    } finally {
+      await f.close();
+      server.closeAllConnections();
+      server.close();
+    }
+  });
 
 test("a screen that ran out of picture plays on from the group", { timeout: 20_000 }, async () => {
   const f = await liveFixture({ receiverQuery: "&audio=1" });

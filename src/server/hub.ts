@@ -555,6 +555,12 @@ export async function createHub(options: HubOptions) {
           sound: playback.outputs.some((output) => output.sound),
         }
       : playback.outputs[0]) ?? { picture: true, sound: true };
+  // Whose engine decides which formats it's resolved for: the window that plays it, or a group's first picture or room.
+  const decidingTab = (playback: Playback) =>
+    playback.renderer ??
+    newest(
+      (playback.outputs.find((output) => output.picture) ?? playback.outputs[0])?.deviceId ?? "",
+    );
   const coversOutput = (
     available: { picture: boolean; sound: boolean } | undefined,
     wanted: { picture: boolean; sound: boolean },
@@ -1285,6 +1291,8 @@ export async function createHub(options: HubOptions) {
       playback.unmapped =
         (player.timeline?.mapping === "unavailable" && player.playbackId) || undefined;
       observeSynced(playback);
+      // Nobody took what comes next, as where the queue can't be saved: its first seconds would play all the same.
+      if (player.status === "ended") forgetNext(playback);
       // Left alone and silent anyway, a Device goes on by itself: a group needs its lead to be heard again.
       if (player.status === "paused" && !grouped(playback)) return reconcile(playback);
       // Core's decoder for the clock alone failed, and the group plays on (scheduled-audio.ts):
@@ -1415,7 +1423,7 @@ export async function createHub(options: HubOptions) {
       return;
     }
     // Whatever changes the current item may change the next one's place: it's made ready again if it still comes.
-    if (playback.ahead) playback.ahead.next = undefined;
+    forgetNext(playback);
     playback.place = undefined;
     if (command.type === "load") playback.asked = undefined;
     playback.leaving?.end();
@@ -2843,12 +2851,6 @@ export async function createHub(options: HubOptions) {
         ? { ...prepared, metadata: { ...prepared.metadata, endless: true } }
         : prepared;
     };
-    // Whose engine decides which formats it's resolved for: the window that plays it, or a group's first picture or room.
-    const decidingTab = () =>
-      playback.renderer ??
-      newest(
-        (playback.outputs.find((output) => output.picture) ?? playback.outputs[0])?.deviceId ?? "",
-      );
     const prepareResolution = async (
       resolved: NonNullable<Playback["resolved"]>,
       tab: Socket<SocketData> | null | undefined,
@@ -2873,7 +2875,7 @@ export async function createHub(options: HubOptions) {
             playback.outputs.length
           ) {
             const output = { ...sourceOutput(playback) };
-            pending.tab = decidingTab();
+            pending.tab = decidingTab(playback);
             pending.generation = playback.generation;
             if (
               media.mpv ||
@@ -2957,7 +2959,7 @@ export async function createHub(options: HubOptions) {
           : {}),
         resolveSource: async (entry, playbackId, signal) => {
           // Solo resolves for the Device it moves to: its engine and origin choose formats and Pass-through.
-          const tab = playback.next ?? decidingTab();
+          const tab = playback.next ?? decidingTab(playback);
           const output = { ...sourceOutput(playback) };
           return prepareResolution(
             {
@@ -2971,7 +2973,7 @@ export async function createHub(options: HubOptions) {
           );
         },
         prepareRecoveredSource: async (media, playbackId, signal) => {
-          const tab = playback.next ?? decidingTab();
+          const tab = playback.next ?? decidingTab(playback);
           return prepareResolution(
             {
               playbackId,
@@ -2985,7 +2987,7 @@ export async function createHub(options: HubOptions) {
         },
         comesNext: (entry) => {
           if (!/^(web|https?):/.test(entry.source)) return;
-          const tab = decidingTab(),
+          const tab = decidingTab(playback),
             output = { ...sourceOutput(playback) },
             key = aheadKey(entry, tab, playback, output);
           if (playback.ahead?.key !== key) {
@@ -3004,15 +3006,9 @@ export async function createHub(options: HubOptions) {
             void prepareNext(entry, ahead, tab, output).catch(() => {});
         },
         takeNext: (entry) => {
-          const { ahead } = playback,
-            { media, pending, playbackId } = ahead?.next ?? {};
-          if (
-            !media ||
-            Date.now() >= ahead!.until ||
-            pending!.generation !== playback.generation ||
-            ahead!.key !== aheadKey(entry, decidingTab(), playback, sourceOutput(playback))
-          )
-            return;
+          const { media, pending, playbackId } = nextOf(playback, entry) ?? {};
+          // A group has had it open since then, and may play it already.
+          if (!media || (!playback.synced && Date.now() >= playback.ahead!.until)) return;
           playback.ahead = undefined;
           playback.pending = pending;
           // The group's clock turns at once, and the last picture would follow it.
@@ -3843,6 +3839,12 @@ export async function createHub(options: HubOptions) {
   };
   const broadcast = (devices?: string[]) => {
     if (closed) return;
+    // Once whoever changes something is through: Next moves the queue on before it takes what is ready.
+    queueMicrotask(() => {
+      for (const playback of all())
+        if (playback.synced && playback.ahead?.next?.media && !nextOf(playback))
+          forgetNext(playback);
+    });
     tell(devices ?? "all");
     if (pending === "all") return;
     for (const { data } of sockets) data.waits = true;
@@ -4387,6 +4389,21 @@ export async function createHub(options: HubOptions) {
     const { speed, subtitleLanguage } = stateOf(playback).preferences?.profile ?? {},
       vp9 = tab?.data.vp9 ?? true;
     return JSON.stringify([id, quality, vp9, subtitleLanguage, speed, picture, sound]);
+  };
+  // What its player has ready, if this entry still comes next, in the same quality and on the same Devices.
+  const nextOf = (playback: Playback, entry = playback.session.upNext) => {
+    const { ahead, generation } = playback;
+    return entry &&
+      ahead?.next?.media &&
+      ahead.next.pending.generation === generation &&
+      ahead.key === aheadKey(entry, decidingTab(playback), playback, sourceOutput(playback))
+      ? ahead.next
+      : undefined;
+  };
+  // A group's speakers may have its first seconds already, for when the current item ends.
+  const forgetNext = (playback: Playback) => {
+    if (playback.ahead?.next?.media) playback.synced?.send({ type: "next" });
+    if (playback.ahead) playback.ahead.next = undefined;
   };
   // Each resolution keeps its renewal where a later load can see whether it is dead (reusable).
   function resolveEntry(...args: Parameters<typeof resolveEntryOnce>) {
