@@ -49,7 +49,7 @@ function couch(
     now: () => time,
   });
   const look = async () => {
-    const answer = await newest.handle(new Request("http://couch.test/api/new")).json();
+    const answer = await (await newest.handle(new Request("http://couch.test/api/new"))).json();
     const { items, isReading } = answer as { items: ProviderItem[]; isReading: boolean };
     return {
       titles: items.map((item) => item.title),
@@ -309,4 +309,56 @@ test("with YouTube's feeds down a channel's Videos are read, and no other channe
   expect(lists).toEqual(urls.map((url) => `${url}/videos`));
   expect(new Set(feeds).size).toBe(1);
   providers.close();
+});
+
+/** What New reads of a page whose site answers `pages`. */
+async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]>) {
+  const read = async ({ url = "" }) => ({ item: { ...page, url }, items: pages[url] ?? [] });
+  const providers = createProviders({
+    databasePath: ":memory:",
+    browse: {
+      youtube: read,
+      twitch: read,
+      raiplay: read,
+      bandcamp: read,
+      soundcloud: read,
+      streamingcommunity: read,
+      movies123: read,
+      animesaturn: read,
+      animeunity: read,
+      mixcloud: read,
+      archives: read,
+      spotify: read,
+    },
+  });
+  const { items } = await providers.latest(page, new AbortController().signal);
+  providers.close();
+  return items;
+}
+
+test("a StreamingCommunity series' news are in its latest season, the same after its site moved", async () => {
+  const read = (origin: string) => {
+    const url = `${origin}/it/titles/42-show`;
+    const series = { ...channel("show"), provider: "streamingcommunity" as const, url };
+    const season = (number: number): ProviderItem => ({
+      ...series,
+      id: `season-${number}`,
+      kind: "collection",
+      title: `Season ${number}`,
+      url: `${url}/season-${number}`,
+    });
+    const episode = { ...undated("S02E01"), url: `${origin}/it/watch/42?e=201`, id: origin };
+    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: [episode] });
+  };
+  const before = await read("https://streamingcommunityz.rip");
+  expect(before.map(({ title }) => title)).toEqual(["S02E01"]);
+  const after = await read("https://streamingcommunity.example");
+  expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
+});
+
+test("a Twitch channel's recordings are new, not what it streams now", async () => {
+  const page = { ...channel("streamer"), provider: "twitch" as const };
+  const live = { ...track("live", 0), live: true };
+  const items = await latestOf(page, { [page.url]: [live, track("recording", 1)] });
+  expect(items.map(({ title }) => title)).toEqual(["recording"]);
 });

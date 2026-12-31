@@ -97,7 +97,9 @@ wrong clock still shows the right time.
     5 to 60 ms out where the two sides fit, or after half a second the best there
     is.
   - A chunk more than 5 ms later than the last two seconds' latest is hidden and
-    not waited for, unless one comes that late again within two seconds.
+    not waited for, unless one comes that late again within two seconds. Within
+    0.1 s it's still the same stall: a phone's page stands still twice as Chrome
+    collects its garbage.
   - What's repeated for longer than 40 ms is heard as such, so from there on it
     dies away over 120 ms. The sound comes back at the delay from before, with the
     last of what the stall held.
@@ -115,15 +117,23 @@ wrong clock still shows the right time.
 - Where the page starts Live's buffers itself (`live-sources.ts`), it starts the
   sound it has 24 ms before the last of it plays, in one buffer with what hides a
   stall, up to 48 ms ahead. So the sound goes on while a phone holds its page up.
+  For a second after a page with the shared ring (below) is seen again it plans
+  140 ms ahead, and the first three stalls aren't waited for: Chrome on Android may
+  then style the whole page anew, as at the first return after a load, when its own
+  settings for captions change. Couch's was held up one to three times in 0.6 s,
+  mostly for 30 to 130 ms.
   With less than 8 ms left, the sound it has goes out first: planning what hides a
   stall may take longer than that, and then it would be heard though its chunk is
   there. Buffers that have been played are filled again: collecting the garbage of
-  new ones holds a phone's page up. So the Worker hands each chunk over instead of a
-  copy, and the page lets go of it once it's planned. The next four sources are
+  new ones holds a phone's page up, and a message for each chunk leaves most of it. So
+  the page finds them in the ring that a worklet reads, too, and waits for the next with
+  `Atomics.waitAsync`. Where it may share no memory (iOS, a plain HTTP address), the
+  Worker hands each chunk over instead of a copy, and the page lets go of it once it's
+  planned. The next four sources are
   connected ahead: while Chrome's page deletes those it has collected, up to 22 ms
   on a phone, its sound takes in no new one. A page that falls behind plans
-  once for all the chunks that wait, or twice: it sends itself a message, which it
-  hears after theirs, or in Chrome after the first of them.
+  once for all the chunks that wait; with messages maybe twice, as it sends itself one,
+  which it hears after theirs, or in Chrome after the first of them.
 - Live's Opus is decoded with libopus, built for WebAssembly, in the player's
   Worker (`live-opus.ts`). It gives each packet's sound at once, and costs a phone
   less than the browser's own decoder. Where libopus can't load, the SDK decodes.
@@ -170,6 +180,11 @@ wrong clock still shows the right time.
   until the half second is read. An output that changes while it plays (Bluetooth)
   shows as five seconds more than 50 ms off, and it begins there by what it just
   read.
+- An **Earlier** counts for the output it was set on. No browser says which output
+  plays, so a page knows each by the latency it reports (`sendspin.ts`
+  `followOutput`): two within 50 ms share one, as a computer's own loudspeaker and
+  its jack do, and where the browser reports none there's one for all. An output
+  nobody set one for keeps the one in use, which is also the one Core gets.
 - A group's timeline plays samples one after another from a queue. The first
   chunk, and the first after the queue ran dry, starts exactly at its frame;
   what already passed is skipped, so lateness never shifts the timeline. While

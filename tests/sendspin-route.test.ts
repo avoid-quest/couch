@@ -30,6 +30,10 @@ class FixturePlayer {
   setRequiredLeadTimeMs(value: number) {
     this.leads.push(value);
   }
+  // Every player keeps this device's Earlier in the SDK's storage, whoever sets it.
+  setSyncDelay(value: number) {
+    stored.set("sendspin-static-delay-ms-v2", String(value));
+  }
   getCurrentServerTimeUs() {
     return serverNowUs;
   }
@@ -42,6 +46,10 @@ class FixtureLivePlayer extends FixturePlayer {
   silences = 0;
   outputMs() {
     return 27;
+  }
+  reported = 0;
+  reportedMs() {
+    return this.reported;
   }
   sampleArrival() {
     return this.arrival();
@@ -185,7 +193,7 @@ class FixtureCore {
   timeSyncInfo = { synced: false };
   handleBinaryMessage(_data: ArrayBuffer) {}
 }
-const { AudioScheduler } = await import("@sendspin/sendspin-js");
+const { AudioScheduler, SendspinCore } = await import("@sendspin/sendspin-js");
 mock.module("@sendspin/sendspin-js", () => ({
   SendspinPlayer: FixturePlayer,
   AudioScheduler: FixtureScheduler,
@@ -717,6 +725,146 @@ async function openPhone(live?: { codec: "pcm" }, play = listen) {
 }
 // Its latency, a callback and a block its render clock runs ahead, the player's batch, and the lateness that came back.
 const phoneNeed = (lateMs: number) => Math.ceil(228 + 1000 * (1152 / 48_000) + 15 + lateMs);
+
+test("an Earlier counts for the output it was set on, and comes back with it", async () => {
+  const earlier = () => Number(stored.get("sendspin-static-delay-ms-v2") ?? 0);
+  // One device in a group: what its outputs report while they play (ms), one report a second.
+  const open = async (isPhone: boolean) => {
+    if (isPhone) {
+      const { phone, context, second } = await openPhone();
+      const report = (ms: number) => {
+        context.outputLatency = ms / 1000;
+        second(5);
+      };
+      return { player: phone, report };
+    }
+    const tick = await sampling(async () => {
+      listen(true, false, credentials, "Fixture");
+      await settle();
+    });
+    const player = live();
+    const report = (ms: number) => {
+      player.reported = ms;
+      tick(1);
+    };
+    return { player, report };
+  };
+  for (const { isPhone, wired, headphones, other } of [
+    // Their reports wander, as Chrome's on Linux and one phone's do.
+    {
+      isPhone: false,
+      wired: [40, 40, 32, 24, 24, 24, 16, 24],
+      headphones: [208, 200, 208],
+      other: [120],
+    },
+    { isPhone: true, wired: [200, 208, 192, 208], headphones: [368, 352, 376], other: [40] },
+  ]) {
+    // Set before Couch kept one for each output.
+    stored.clear();
+    stored.set("sendspin-static-delay-ms-v2", "40");
+    let { player, report } = await open(isPhone);
+    const plays = (reports: number[]) => {
+      for (let i = 0; i < 12; i++) report(reports[i % reports.length]!);
+      return earlier();
+    };
+    // It isn't open yet.
+    expect(plays([0])).toBe(40);
+    expect(plays(wired)).toBe(40);
+    // Nobody set one for these yet.
+    expect(plays(headphones)).toBe(40);
+    player.setSyncDelay(180);
+    expect(plays(headphones)).toBe(180);
+    expect(plays(wired)).toBe(40);
+    expect(plays(other)).toBe(40);
+    expect(plays(headphones)).toBe(180);
+    // The next player knows them, too.
+    await leave();
+    ({ player, report } = await open(isPhone));
+    expect(plays(wired)).toBe(40);
+    player.setSyncDelay(0);
+    expect(plays(wired)).toBe(0);
+    // Set just as the output changes.
+    report(headphones[0]!);
+    player.setSyncDelay(90);
+    expect(plays(headphones)).toBe(90);
+    expect(plays(wired)).toBe(0);
+    // Set just before the page goes.
+    player.setSyncDelay(130);
+    await leave();
+    ({ player, report } = await open(isPhone));
+    expect(plays(wired)).toBe(130);
+    expect(plays(headphones)).toBe(90);
+    await leave();
+  }
+});
+
+test("a reading between two outputs keeps the one in use, and forgets neither", async () => {
+  stored.set("couch.earliers", "[[48,20],[120,70]]");
+  stored.set("sendspin-static-delay-ms-v2", "70");
+  const tick = await sampling(async () => {
+    listen(true, false, credentials, "Fixture");
+    await settle();
+  });
+  const plays = (ms: number) => {
+    live().reported = ms;
+    tick(6);
+    return stored.get("sendspin-static-delay-ms-v2");
+  };
+  expect(plays(90)).toBe("70");
+  expect(plays(40)).toBe("20");
+  expect(plays(90)).toBe("20");
+  live().setSyncDelay(30);
+  expect(plays(90)).toBe("30");
+  expect(plays(150)).toBe("70");
+});
+
+test("an Earlier stays where the browser tells nothing of its output, in Live, and where another tab is heard", async () => {
+  for (const [reported, format, isHeard] of [
+    [0, undefined, true],
+    [208, { codec: "pcm" } as const, true],
+    [208, undefined, false],
+  ] as const) {
+    stored.set("couch.earliers", "[[208,180],[24,40]]");
+    stored.set("sendspin-static-delay-ms-v2", "40");
+    const tick = await sampling(async () => {
+      listen(true, false, credentials, "Fixture", format);
+      await settle();
+      listen(isHeard, !isHeard, credentials, "Fixture", format);
+      await settle();
+    });
+    live().reported = reported;
+    tick(12);
+    expect(stored.get("sendspin-static-delay-ms-v2")).toBe("40");
+    expect(stored.get("couch.earliers")).toBe("[[208,180],[24,40]]");
+    await leave();
+  }
+});
+
+test("the SDK keeps a device's Earlier where Couch looks for it", () => {
+  const storage = {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: stored.set.bind(stored),
+  };
+  new SendspinCore({ url: "ws://localhost", storage }).setSyncDelay(40);
+  expect(stored.get("sendspin-static-delay-ms-v2")).toBe("40");
+});
+
+test("a room declares what it needs also when what it kept of its outputs is damaged", async () => {
+  for (const damaged of ["{", "{}", "[null]"]) {
+    stored.clear();
+    stored.set("couch.earliers", damaged);
+    stored.set("sendspin-static-delay-ms-v2", "70");
+    const tick = await sampling(async () => {
+      listen(true, false, credentials, "Fixture");
+      await settle();
+    });
+    live().reported = 24;
+    tick(6);
+    expect(live().buffers).toHaveLength(1);
+    expect(stored.get("sendspin-static-delay-ms-v2")).toBe("70");
+    await leave();
+  }
+});
 
 test("a player never starts from the output latency that the one before it stored", async () => {
   const phones = [

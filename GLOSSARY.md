@@ -28,6 +28,11 @@ differ from both the Publisher and the Receiver.
 Acquisition of ongoing picture or sound from the publishing device.
 _Avoid_: Capture for reading an existing media file or URL.
 
+**Group**:
+Several devices saved under a name, to play on them together with one choice. A
+device can join or leave what plays there without changing the group.
+_Avoid_: Zone
+
 **Direct playback**:
 An ordinary programme on one permitted destination, with its own playback state.
 

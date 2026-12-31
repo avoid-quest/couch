@@ -48,6 +48,10 @@ class FixtureCore {
   getSyncDelayMs() {
     return this.syncDelayMs;
   }
+  setSyncDelay(ms: number) {
+    this.syncDelayMs = ms;
+    this.onSyncDelayChange();
+  }
 }
 let cores: FixtureCore[] = [];
 mock.module("@sendspin/sendspin-js", () => ({
@@ -103,6 +107,7 @@ class FixtureWorker {
   onmessage = (_event: { data: FromFeed }) => {};
   onerror = (_event: { message: string }) => {};
   feed: Feed | undefined;
+  ring: LiveRing | undefined;
   constructor() {
     workers.push(this);
   }
@@ -112,6 +117,7 @@ class FixtureWorker {
   }
   postMessage(message: ToFeed) {
     if (unloadable) return;
+    if (message.type === "port") this.ring = message.ring;
     if (message.type === "start")
       this.feed = new LiveFeed(
         message.config,
@@ -213,8 +219,16 @@ class FixtureContext {
     return Promise.resolve();
   }
 }
+// What hears that the page is seen again.
+const seers = new Set<() => void>();
+const document = {
+  hidden: false,
+  visibilityState: "visible",
+  addEventListener: (_type: string, listener: () => void) => seers.add(listener),
+  removeEventListener: (_type: string, listener: () => void) => seers.delete(listener),
+};
 Object.assign(globalThis, {
-  document: { hidden: false },
+  document,
   AudioContext: FixtureContext,
   AudioWorkletNode: FixtureNode,
   MessageChannel: FixtureChannel,
@@ -605,7 +619,8 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
   }
 });
 
-test("where no worklet plays well the page starts Live's sound itself, and none before a tap allows it", async () => {
+// The buffers a page starts itself, by when.
+const startsOnPage = () => {
   const starts: number[] = [];
   class Source {
     connect() {}
@@ -621,7 +636,16 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     }),
   });
   Object.assign(globalThis, { AudioBufferSourceNode: Source });
-  const player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+  const end = () => {
+    Reflect.deleteProperty(globalThis, "AudioBufferSourceNode");
+    Reflect.deleteProperty(FixtureContext.prototype, "createBuffer");
+  };
+  return { starts, end };
+};
+
+test("where no worklet plays well the page starts Live's sound itself, and none before a tap allows it", async () => {
+  const { starts, end } = startsOnPage(),
+    player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
   try {
     // No worklet has to load.
     await player.unlock();
@@ -649,6 +673,8 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     held.forEach((hear) => hear());
     held = undefined;
     expect(starts).toHaveLength(2);
+    // Only a page with the shared ring hears that it's seen again.
+    expect(seers.size).toBe(0);
     // A stream that starts anew is heard once it has been listened to, not with what's left of the old one.
     cores[0]!.onStreamClear();
     starts.length = 0;
@@ -656,8 +682,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     expect(starts).toEqual([]);
   } finally {
     player.destroy();
-    Reflect.deleteProperty(globalThis, "AudioBufferSourceNode");
-    Reflect.deleteProperty(FixtureContext.prototype, "createBuffer");
+    end();
   }
 });
 
@@ -797,8 +822,7 @@ test("a new Sync delay, another output and a context that stopped move all the s
       return { ms: Math.round(all[0]!) + 0, chunks: all.length };
     };
     expect(off().ms).toBe(0);
-    core.syncDelayMs = 12;
-    core.onSyncDelayChange();
+    player.setSyncDelay(12);
     expect(off().ms).toBe(-12);
     expect(off().chunks).toBeGreaterThan(60);
     // All of it: what went to the worklet before is still here, too.
@@ -994,6 +1018,73 @@ const sharing = async (run: () => Promise<void>) => {
     Reflect.deleteProperty(globalThis, "crossOriginIsolated");
   }
 };
+
+test("a page that starts Live's sound itself finds it in the shared ring, with no message for a chunk", () =>
+  sharing(async () => {
+    const { starts, end } = startsOnPage(),
+      player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+    try {
+      await player.unlock();
+      const [context] = contexts as [FixtureContext],
+        [written, taken] = [0, 1].map((at) => () => workers.at(-1)!.ring!.state[at]!) as [
+          () => number,
+          () => number,
+        ],
+        comes = () => {
+          passes(5);
+          cores[0]!.onAudioData(sent(nowMs * 1000));
+        },
+        soon = () => new Promise((resolve) => setTimeout(resolve, 1)),
+        // Until the page has taken it all, however busy the computer is.
+        send = async (count: number) => {
+          for (let i = 0; i < count; i++) comes();
+          while (taken() !== written()) await soon();
+        };
+      held = [];
+      context.state = "suspended";
+      await send(60);
+      expect(starts).toEqual([]);
+      context.state = "running";
+      context.stateChanged();
+      for (let i = 0; i < 60; i++) await send(1);
+      expect(starts.length).toBeGreaterThan(20);
+      // All that waits is planned at once: what's there, and what hides the next one.
+      starts.length = 0;
+      await send(10);
+      expect(starts).toHaveLength(2);
+      // Seen again, it plans further ahead at once: it may be held up just after. Not as it's hidden.
+      document.visibilityState = "hidden";
+      seers.forEach((hear) => hear());
+      expect(starts).toHaveLength(2);
+      document.visibilityState = "visible";
+      seers.forEach((hear) => hear());
+      expect(starts).toHaveLength(3);
+      // Nor does it stay silent once the ring was full: 10 s, twice what it holds. It tells that it was.
+      player.sampleLoss(true);
+      await send(2000);
+      starts.length = 0;
+      for (let i = 0; i < 40; i++) await send(1);
+      expect(starts.length).toBeGreaterThan(5);
+      flush(cores[0]!);
+      expect(player.sampleLoss(true)).toBeGreaterThan(0);
+      expect(held).toEqual([]);
+      cores[0]!.onStreamClear();
+      starts.length = 0;
+      await send(8);
+      expect(starts).toEqual([]);
+      // Nobody takes anything once its context has closed.
+      context.state = "closed";
+      context.stateChanged();
+      comes();
+      for (let i = 0; i < 5; i++) await soon();
+      expect(taken()).not.toBe(written());
+      expect(seers.size).toBe(0);
+    } finally {
+      held = undefined;
+      player.destroy();
+      end();
+    }
+  }));
 
 test("a room gets all its sound again though the shared ring still holds what it got before", () =>
   sharing(async () => {
