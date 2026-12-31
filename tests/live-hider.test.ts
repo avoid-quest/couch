@@ -11,24 +11,24 @@ const quantum = 128;
 const note = (frame: number) =>
   0.3 * Math.sin((2 * Math.PI * 440 * frame) / 48_000) +
   0.2 * Math.sin((2 * Math.PI * 659 * frame) / 48_000);
-const chunkAt = (frame: number) => ({
+const chunkAt = (frame: number, length = chunkFrames) => ({
   frame,
   stampUs: 0,
   // The right side is the left one turned over, at half its level.
   channels: [1, -0.5].map((level) =>
-    Float32Array.from({ length: chunkFrames }, (_, i) => level * note(frame + i)),
+    Float32Array.from({ length }, (_, i) => level * note(frame + i)),
   ),
 });
 // When each chunk of a connection arrives, `lateMs` after its last frame was captured, and never before the one ahead.
-const arrivals = (count: number, lateMs: (index: number) => number) => {
+const arrivals = (count: number, lateMs: (index: number) => number, length = chunkFrames) => {
   let last = 0;
   return Array.from({ length: count }, (_, index) => {
-    last = Math.max(last, (index + 1) * chunkFrames + lateMs(index) * ms);
-    return { frame: index * chunkFrames, at: last };
+    last = Math.max(last, (index + 1) * length + lateMs(index) * ms);
+    return { frame: index * length, at: last, length };
   });
 };
 // Plays them on a clock that reads `ahead` frames more than the capture's. `delays` is in ms after the capture.
-function play(chunks: { frame: number; at: number }[], ahead = 0) {
+function play(chunks: { frame: number; at: number; length?: number }[], ahead = 0) {
   const hider = createLiveHider(),
     length = Math.floor((chunks.at(-1)!.frame + chunkFrames) / quantum) * quantum,
     sound = new Float32Array(length),
@@ -37,8 +37,10 @@ function play(chunks: { frame: number; at: number }[], ahead = 0) {
     stats = noStats(),
     queue = [...chunks];
   for (let now = 0; now < length; now += quantum) {
-    while (queue.length && queue[0]!.at <= now)
-      hider.push(chunkAt(queue.shift()!.frame), now + ahead);
+    while (queue.length && queue[0]!.at <= now) {
+      const { frame, length } = queue.shift()!;
+      hider.push(chunkAt(frame, length), now + ahead);
+    }
     hider.render(
       now + ahead,
       [sound, right].map((side) => side.subarray(now, now + quantum)),
@@ -119,11 +121,42 @@ test("a chunk that comes 25 ms late is hidden, and the delay it took goes again 
   expect(delayAt(8) - before).toBeWithin(-1, 2);
 });
 
-test("chunks that keep coming 30 ms late are waited for, not hidden again and again", () => {
-  const { sound, delayAt } = play(arrivals(3200, (index) => (index % 40 === 39 ? 30 : 0.3)));
+test("a page that stands still twice in a row, as it collects its garbage, isn't waited for", () => {
+  // For 40 ms, and 30 ms after that for 30 more.
+  const stands = [
+      [600, 40],
+      [614, 30],
+    ] as const,
+    lateMs = (index: number) =>
+      Math.max(
+        0.3,
+        ...stands.map(([from, late]) => (index < from ? 0 : late - (index - from) * 5)),
+      ),
+    { sound, stats, delayAt } = play(arrivals(2000, lateMs)),
+    before = delayAt(2.9);
   expect(silences(sound)).toEqual([]);
-  // 30 ms, 5 for the chunk itself and 5 to spare.
-  for (const second of [5, 10, 15]) expect(delayAt(second)).toBeWithin(38, 45);
+  expect(stats.lost).toBe(0);
+  // The delay it took goes again at once, as after one stall.
+  expect(delayAt(4.5) - before).toBeLessThan(15);
+  // Half a second later a third one tells that they keep coming.
+  const third = play(
+    arrivals(2000, (index) => Math.max(lateMs(index), index < 700 ? 0 : 30 - (index - 700) * 5)),
+  );
+  expect(third.delayAt(5) - before).toBeWithin(20, 40);
+});
+
+test("chunks that keep coming 30 ms late are waited for, not hidden again and again", () => {
+  for (const everyMs of [80, 200])
+    for (const chunkMs of [5, 10]) {
+      const every = everyMs / chunkMs,
+        { sound, delayAt } = play(
+          arrivals(16_000 / chunkMs, (i) => (i % every === every - 1 ? 30 : 0.3), chunkMs * ms),
+        );
+      expect(silences(sound)).toEqual([]);
+      // 30 ms, those of the chunk itself and 5 to spare.
+      for (const second of [5, 10, 15])
+        expect(delayAt(second)).toBeWithin(33 + chunkMs, 40 + chunkMs);
+    }
 });
 
 test("an output whose clock runs faster than the capture's plays a little slower, and repeats nothing", () => {
@@ -262,16 +295,17 @@ test("a second long stall within two seconds isn't waited for either", () => {
 
 test("air that always brings its sound in bursts is waited for, from the first sound on or once it begins", () => {
   // A Wi-Fi beacon comes each 102.4 ms, a phone that saves power listens to every other one or so.
-  for (const everyMs of [102.4, 150, 250])
+  for (const everyMs of [97, 102.4, 150, 250])
     for (const from of [0, 400]) {
       const lateMs = (index: number) => {
           const at = (index + 1) * 5;
           return index < from ? 0.3 : Math.ceil(at / everyMs) * everyMs - at + 0.3;
         },
-        { sound } = play(arrivals(1600, lateMs));
+        { sound, stats } = play(arrivals(1600, lateMs));
       expect(sound.findIndex((sample) => sample !== 0) / ms).toBeLessThan(700);
       // Three bursts teach it.
       expect(silences(sound.subarray((from * 5 + 4 * everyMs) * ms))).toEqual([]);
+      expect(stats.lost).toBeLessThan(5);
       expect(bend(sound)).toBeLessThan(2 * notesBend);
     }
 });
@@ -705,6 +739,9 @@ function playSources(
   graphMs = (_index: number) => 0,
   // The player as Firefox loads it, and then sources that take what a buffer holds as it's set.
   firefox?: typeof createLiveSources,
+  // The chunk before which the page is seen again. Only one with the shared ring is told, and that takes all that waits
+  // at once.
+  seenAgain = -1,
 ) {
   const context = {
     state: "running",
@@ -837,9 +874,15 @@ function playSources(
       plansMs = planMs(index);
       makesMs = makeMs(index);
       if (index === startsAnew) sources.reset();
+      if (index === seenAgain) sources.comesBack();
       const chunk = chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0));
       given.push(chunk);
+      const waiting = sources.length;
       sources.push(chunk);
+      // The shared ring uses no array again that one of them still has.
+      expect(sources.length).toBe(waiting + 1);
+      if (seenAgain >= 0 && chunks[index + 1] && chunks[index + 1]!.at <= context.now * 48_000)
+        continue;
       sources.planIfDue();
       const from = context.now * 48_000,
         to = from + graphMs(index) * ms;
@@ -968,6 +1011,60 @@ test("a page held up, as it takes a chunk or while it plans, goes on without a c
         expect(bend(sound)).toBeLessThan(0.04);
       }
 }, 20_000);
+
+// A page that's held up for so long as it takes these chunks, and seen again before one. As on a phone, 140 ms take it 5 ms
+// to plan.
+const held = (times: Record<number, number>, seenAgain: number) =>
+  playSources(
+    arrivals(1200, () => 0.3),
+    () => 0,
+    (at) => (times[at] ? [times[at]] : []),
+    undefined,
+    () => 0.04,
+    undefined,
+    undefined,
+    undefined,
+    seenAgain,
+  );
+
+test("a page that's seen again hides that it's held up for 130 ms just after, and plans as ever a second later", () => {
+  for (const index of [401, 406, 414]) {
+    const { sound, late, stats } = held({ [index]: 130, 610: 130 }, 400);
+    expect(late).toBe(0);
+    // Only the one that comes later is heard as silence.
+    expect(silences(sound.subarray(0, 3 * 48_000))).toEqual([]);
+    expect(silences(sound)).toHaveLength(1);
+    expect(stats.lost).toBe(2);
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
+
+test("what holds a page up again and again as it's seen again isn't waited for", () => {
+  // As a phone's did once.
+  const later = (seenAgain: number) => {
+    const { sound } = held({ 410: 130, 440: 130, 480: 290 }, seenAgain);
+    return delayOf(sound, 3.6 * 48_000) - delayOf(sound, 1.9 * 48_000);
+  };
+  expect(later(-1)).toBeGreaterThan(50);
+  expect(later(400)).toBeLessThan(20);
+});
+
+test("chunks that keep coming in bursts as the page is seen again are waited for after three", () => {
+  // 70 ms of sound at a time, for a second.
+  const { sound } = playSources(
+      arrivals(700, (at) => (at >= 400 && at < 600 ? (13 - ((at - 400) % 14)) * 5 : 0.3)),
+      () => 0,
+      undefined,
+      undefined,
+      () => 0.04,
+      undefined,
+      undefined,
+      undefined,
+      400,
+    ),
+    delays = Array.from({ length: 50 }, (_, at) => delayOf(sound, 2.5 * 48_000 + at * 480));
+  expect(Math.max(...delays) - Math.min(...delays)).toBeLessThan(15);
+});
 
 test("a page held up for longer than it had planned plays nothing its buffers held before", () => {
   // Chunks come up to 8 ms late, so what it starts is longer at one time and shorter at the next.

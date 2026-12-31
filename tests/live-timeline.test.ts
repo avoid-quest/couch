@@ -1,5 +1,11 @@
-import { createLiveRing, liveRingReader, liveRingWriter } from "../src/client/session/live-ring";
-import { expect, test } from "bun:test";
+import { createLiveHider } from "../src/client/session/live-hider";
+import {
+  createLiveRing,
+  liveRingReader,
+  liveRingWriter,
+  onLiveRing,
+} from "../src/client/session/live-ring";
+import { expect, spyOn, test } from "bun:test";
 import {
   createLiveTimeline,
   addStats,
@@ -161,6 +167,78 @@ const sharedRing = () => {
   Reflect.deleteProperty(globalThis, "crossOriginIsolated");
   return ring;
 };
+
+test("Live that stood still for longer than the shared ring holds goes on with the newest sound", () => {
+  const ring = sharedRing(),
+    write = liveRingWriter(ring),
+    hider = createLiveHider(),
+    reader = liveRingReader(ring, hider),
+    length = 240,
+    output = [new Float32Array(length), new Float32Array(length)];
+  let now = 0;
+  const plays = (chunks: number, isTaken: boolean) => {
+    for (let i = 0; i < chunks; i++) {
+      const channels = [new Float32Array(length).fill(0.5)];
+      write({ type: "chunk", chunk: { frame: now, stampUs: 0, channels }, offset: 0 });
+      now += length;
+      if (!isTaken) continue;
+      reader.take(now);
+      hider.render(now, output);
+    }
+  };
+  plays(400, true);
+  const usual = hider.delay(now);
+  // 10 s, twice what it holds.
+  plays(2000, false);
+  // As after any stop it plays a little faster until it's back.
+  plays(1000, true);
+  expect(hider.delay(now) - usual).toBeWithin(-96, 96);
+  expect(output[0]!.every((sample) => sample === 0.5)).toBe(true);
+});
+
+test("a page whose chunks come faster than it takes them still gets to do other work, and takes them all", async () => {
+  const ring = sharedRing(),
+    write = liveRingWriter(ring);
+  let takes = 0;
+  const end = onLiveRing(ring, () => {
+    if (++takes > 1000) return;
+    write({
+      type: "chunk",
+      chunk: { frame: takes * 120, stampUs: 0, channels: [new Float32Array(120)] },
+      offset: 0,
+    });
+  });
+  const other = () => new Promise((resolve) => setTimeout(resolve, 1));
+  await other();
+  expect(takes).toBeLessThan(1000);
+  // Nothing tells it of what came while it took the last.
+  while (takes < 5) await other();
+  end();
+});
+
+test("a page that fails at one chunk takes the next, until it ends", async () => {
+  const ring = sharedRing(),
+    write = liveRingWriter(ring),
+    failed = spyOn(globalThis, "reportError").mockImplementation(() => {});
+  let takes = 0;
+  const end = onLiveRing(ring, () => {
+      if (++takes === 1) throw new Error("once");
+    }),
+    told = async () => {
+      write({ type: "reset", epoch: takes });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+  try {
+    await told();
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(takes).toBe(2);
+    end();
+    await told();
+    expect(takes).toBe(2);
+  } finally {
+    failed.mockRestore();
+  }
+});
 
 test("sound the worklet got seconds before follows a clock that moved since, in messages and in the shared ring", async () => {
   type Port = { onmessage?: (event: { data: unknown }) => void; postMessage(): void };

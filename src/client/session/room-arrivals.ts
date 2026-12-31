@@ -83,6 +83,7 @@ export function sampleRoomArrival() {
 // start has passed on the render clock by then. That runs up to a callback and a block of 128 frames ahead of the
 // clock the player places it by. Undefined until the output tells its latency.
 const batchMs = 15;
+export const roomReportedMs = () => (context?.outputLatency || 0) * 1000;
 export function roomOutputMs(room: Player) {
   if (!context || context.outputLatency === 0) return undefined;
   const aheadSec = context.baseLatency + 128 / context.sampleRate;

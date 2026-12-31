@@ -13,6 +13,8 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import type {
+  Action,
+  DeviceGroup,
   PlaybackPreferences,
   ProfilePlaybackPreferences,
   QueueEntry,
@@ -40,6 +42,8 @@ type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   continueAt: number | null;
 };
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
+// Every state sent to every page carries them all, and a list to choose from is no help much longer than this.
+const maxGroups = 20;
 type SavedSound = { volume: number; muted: number } & Tone;
 const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow): HistoryItem => ({
   ...row,
@@ -47,12 +51,6 @@ const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow
   watched: !!row.watched && row.position < continueFrom,
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
-
-/** Whether two episodes are of one series: a season's page lies under its series'. */
-function isSameSeries(one: QueueEntry, other: QueueEntry) {
-  const [a, b] = [one, other].map(({ collection }) => collection && `${collection.url}/`);
-  return !!a && !!b && (a.startsWith(b) || b.startsWith(a));
-}
 
 function profileName(value: unknown) {
   if (typeof value !== "string") throw new ViewingError("Enter a watching profile name.");
@@ -88,6 +86,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     );
     CREATE INDEX IF NOT EXISTS viewing_history ON viewing_progress(profileId, lastPlayedAt DESC);
     CREATE INDEX IF NOT EXISTS shared_viewing_progress ON viewing_progress(mediaId, lastPlayedAt DESC);
+    CREATE TABLE IF NOT EXISTS continue_filled (id INTEGER PRIMARY KEY CHECK (id = 1));
     CREATE TABLE IF NOT EXISTS history_sources (mediaId TEXT PRIMARY KEY, entry TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS watching_preferences (profileId TEXT PRIMARY KEY, preferences TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS bluetooth_output (id INTEGER PRIMARY KEY CHECK (id = 1), address TEXT NOT NULL);
@@ -178,6 +177,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     INSERT OR IGNORE INTO installation_appearance VALUES (1, 1);
     CREATE TABLE IF NOT EXISTS device_sync_delay (id TEXT PRIMARY KEY, delay REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS device_plays_on (id TEXT PRIMARY KEY, playsOn TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS device_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, outputs TEXT NOT NULL);
   `);
 
   // Playbacks replace the one saved queue; it becomes the first Playback once (#644 ticket 9).
@@ -333,6 +333,29 @@ export function openStore(path: string, remoteControlEnabled = false) {
     if (!found) throw new ControllerError("This device is no longer paired.", 404);
     return found;
   };
+  /** An older Couch forgets a device without its groups, so one that isn't here any more is left out. */
+  const groups = (): DeviceGroup[] =>
+    db
+      .query<{ id: string; name: string; outputs: string }, []>(
+        "SELECT id, name, outputs FROM device_groups ORDER BY rowid",
+      )
+      .all()
+      .map(({ id, name, outputs }): DeviceGroup => ({ id, name, outputs: JSON.parse(outputs) }))
+      .map((group) => ({
+        ...group,
+        outputs: group.outputs.filter(({ deviceId }) => device(deviceId)),
+      }))
+      .filter(({ outputs }) => outputs.length > 1);
+  const writeGroup = ({ id, name, outputs }: DeviceGroup) =>
+    db
+      .query(
+        "INSERT INTO device_groups VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, outputs = excluded.outputs",
+      )
+      .run(id, name, JSON.stringify(outputs));
+  const removeGroup = (id: string) => db.query("DELETE FROM device_groups WHERE id = ?").run(id);
+  /** A Device that got another ID stays in its groups. */
+  const regroup = (from: string, to: string) =>
+    db.query("UPDATE device_groups SET outputs = replace(outputs, ?, ?)").run(from, to);
   db.exec(
     "CREATE TABLE IF NOT EXISTS installation_setup (id INTEGER PRIMARY KEY CHECK (id = 1), step TEXT NOT NULL)",
   );
@@ -356,6 +379,25 @@ export function openStore(path: string, remoteControlEnabled = false) {
         `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY lastPlayedAt DESC, rowid DESC LIMIT 1`,
       )
       .get(mediaId);
+  /** An episode whose turn came when the one before it was finished, `at` that time. */
+  const waitInContinue = (next: QueueEntry, at: number, profileId: string | null) => {
+    const mediaId = playbackMediaId(next);
+    if (!mediaId) return;
+    db.query(
+      `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
+    ).run(
+      latestProgress(mediaId)?.profileId ?? profileId ?? activeProfile().id,
+      mediaId,
+      next.title,
+      next.duration ?? null,
+      at,
+    );
+    db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
+      mediaId,
+      JSON.stringify(next),
+    );
+  };
   const activeProfile = () =>
     profileView(
       db
@@ -885,13 +927,32 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .all(continueFrom, limit)
         .map(({ at, ...row }) => ({ item: progressView(row), at }));
     },
-    /** A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. */
+    waitInContinue,
+    waitingEpisodes: () =>
+      db
+        .query<{ mediaId: string; continueAt: number }, []>(
+          "SELECT mediaId, continueAt FROM viewing_progress WHERE continueAt IS NOT NULL",
+        )
+        .all(),
+    /** Whether what was finished before Couch kept the next episode has it (continue.ts). */
+    isContinueFilled: () => !!db.query("SELECT 1 FROM continue_filled").get(),
+    saveContinueFilled() {
+      db.exec("INSERT OR IGNORE INTO continue_filled VALUES (1)");
+    },
+    /**
+     * A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. At 0 is
+     * what was finished, or taken out of Continue; what was left before Continue begins was skipped.
+     */
     playedSince(time: number, after: number) {
       return db
-        .query<{ row: number; mediaId: string; lastPlayedAt: number }, [number, number]>(
-          "SELECT rowid AS row, mediaId, lastPlayedAt FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500",
+        .query<
+          { row: number; mediaId: string; lastPlayedAt: number; isSkipped: number },
+          [number, number, number]
+        >(
+          `SELECT rowid AS row, mediaId, lastPlayedAt, position > 0 AND position < ? AS isSkipped
+          FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500`,
         )
-        .all(after, time);
+        .all(continueFrom, after, time);
     },
     historySource(mediaId: string): QueueEntry | null {
       const row = db
@@ -975,35 +1036,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             }),
           );
         }
-        // A series has one place in Continue: who goes on with an episode, or finishes one, leaves the others' turns behind.
-        const own = entry?.collection ? entry : next;
-        if (own && (item.watched || item.position >= continueFrom))
-          for (const { mediaId, entry: waiting } of db
-            .query<{ mediaId: string; entry: string }, []>(
-              "SELECT play.mediaId, source.entry FROM viewing_progress AS play JOIN history_sources AS source USING (mediaId) WHERE play.continueAt IS NOT NULL",
-            )
-            .all())
-            if (mediaId !== item.mediaId && isSameSeries(own, JSON.parse(waiting)))
-              db.query("UPDATE viewing_progress SET continueAt = NULL WHERE mediaId = ?").run(
-                mediaId,
-              );
-        const nextId = next && playbackMediaId(next);
-        if (next && nextId) {
-          db.query(
-            `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
-          ).run(
-            latestProgress(nextId)?.profileId ?? profileId,
-            nextId,
-            next.title,
-            next.duration ?? null,
-            item.lastPlayedAt,
-          );
-          db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
-            nextId,
-            JSON.stringify(next),
-          );
-        }
+        if (next && item.lastPlayedAt) waitInContinue(next, item.lastPlayedAt, profileId);
         if (!item.watched || !entry) return false;
         return markWatched(db, {
           ...entry,
@@ -1131,6 +1164,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "INSERT INTO device_plays_on VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET playsOn = excluded.playsOn",
         ).run(id, playsOn);
     },
+    groups,
+    saveGroup({ id, name, outputs }: Extract<Action, { type: "saveGroup" }>["group"]) {
+      const all = groups();
+      const before = all.find((group) => group.id === id);
+      const group = {
+        name: name === undefined ? before?.name : deviceName(name),
+        outputs: outputs ?? before?.outputs,
+      };
+      if (!group.name || !group.outputs)
+        throw new ControllerError("Somebody removed this group meanwhile.", 404);
+      if (outputs?.some(({ deviceId }) => !device(deviceId)))
+        throw new ControllerError("One of these devices was removed. Choose again.", 404);
+      if (!before && all.length >= maxGroups)
+        throw new ControllerError(`Couch holds ${maxGroups} groups. Remove one first.`);
+      writeGroup({ id, name: group.name, outputs: group.outputs });
+    },
+    removeGroup,
     /** Pairs the Device whose ID is `id`; code-authorized token replacement grants Controller access. */
     pair(id: unknown, name?: unknown) {
       if (!isDeviceId(id))
@@ -1164,7 +1214,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
     identify(token: string | null, id: unknown) {
       if (!isDeviceId(id)) return false;
       if (token === null) {
-        if (installation().deviceId === id || pairedDevice(id)) return false;
+        const before = installation().deviceId;
+        if (before === id || pairedDevice(id)) return false;
+        if (before) regroup(before, id);
         db.query("UPDATE installation SET deviceId = ? WHERE id = 1").run(id);
         installed = undefined;
         return true;
@@ -1172,6 +1224,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const current = deviceForToken(token);
       if (!current || current.id === id || device(id)) return false;
       writeDevices("UPDATE devices SET id = ? WHERE id = ?").run(id, current.id);
+      regroup(current.id, id);
       return true;
     },
     device,
@@ -1201,6 +1254,12 @@ export function openStore(path: string, remoteControlEnabled = false) {
     revokeDevice(id: string) {
       db.transaction(() => {
         requireDevice(id);
+        for (const group of groups()) {
+          const outputs = group.outputs.filter(({ deviceId }) => deviceId !== id);
+          if (outputs.length === group.outputs.length) continue;
+          if (outputs.length > 1) writeGroup({ ...group, outputs });
+          else removeGroup(group.id);
+        }
         writeDevices("DELETE FROM devices WHERE id = ?").run(id);
         db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
         db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);

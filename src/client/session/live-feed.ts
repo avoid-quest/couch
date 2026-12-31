@@ -64,6 +64,7 @@ export type FeedMessage =
   | { type: "connect" }
   // How far ahead of its time a group's sound has to leave, also as it starts.
   | { type: "need"; ms: number }
+  | { type: "delay"; ms: number }
   // The player's end of the port this feeds it through (the worklet's, or the page's own: live-sources.ts), and the
   // ring its chunks take instead where the page may share memory.
   | { type: "port"; port: MessagePort; ring?: LiveRing }
@@ -208,6 +209,8 @@ export class LiveFeed {
       case "need":
         this.core.setRequiredLeadTimeMs(message.ms);
         return this.core.setMinBufferMs(message.ms);
+      case "delay":
+        return this.core.setSyncDelay(message.ms);
       case "port":
         this.port = message.port;
         this.write = message.ring && liveRingWriter(message.ring);

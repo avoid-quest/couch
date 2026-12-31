@@ -29,3 +29,19 @@ export type MediaShape = "atom" | "playlist";
 
 export type CollectionLink = { title: string; url: string };
 export type MediaCollection = CollectionLink & { index?: number; parent?: CollectionLink };
+
+// StreamingCommunity names an episode "S01E01 · Episodio 1" (src/server/streamingcommunity.ts).
+export const episodeTitle = /^S(\d{1,3})E(\d{1,4})(?: · (.+))?$/;
+/** The name of an episode's series, which its own title leaves out; nothing for anything else. */
+export const episodeSeries = ({
+  title,
+  subtitle,
+  collection,
+}: {
+  title: string;
+  subtitle?: string;
+  collection?: MediaCollection;
+}) =>
+  episodeTitle.test(title)
+    ? (collection?.parent?.title ?? subtitle ?? collection?.title)
+    : undefined;
