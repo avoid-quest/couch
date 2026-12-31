@@ -103,6 +103,8 @@ Playback at a time.
 - A Device owns one volume and mute (`devices` table). The Playback's
   **Volume** scales the sounding devices the actor may control, so the loudest
   reaches the chosen level. On the Linux TV, volume and mute are the system's.
+  While a finger moves a volume (`moving`), only the speakers hear of it, the
+  Linux TV's excepted; the last one is saved and told to every window.
   A level v aims at gain v/100, alone or in a group: Core sends the official
   Sendspin player and mpv the number their own curves play at that gain
   (`src/shared/volume.ts`). The Sendspin player takes whole numbers, which cost

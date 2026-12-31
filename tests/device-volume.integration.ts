@@ -64,6 +64,11 @@ async function fixture() {
       get state() {
         return state!;
       },
+      close: () => {
+        const closed = new Promise((resolve) => socket.once("close", resolve));
+        socket.close();
+        return closed;
+      },
       command: (action: Action) =>
         new Promise<void>((resolve, reject) => {
           const requestId = String(++sequence);
@@ -90,6 +95,12 @@ async function fixture() {
   };
   return {
     devices: await start(),
+    tab: (index: number) => connect(identities[index]!),
+    remove: async (id: string) => {
+      const headers = { Authorization: `Bearer ${"h".repeat(64)}` };
+      const { ok } = await fetch(`${hub.origin}/api/devices/${id}`, { method: "DELETE", headers });
+      assert.ok(ok);
+    },
     queue: (id: string): Action => ({
       type: "enqueue",
       entry: { id, title: id, source: `${hub.origin}/api/health` },
@@ -336,6 +347,106 @@ test(
       assert.equal(a!.state.mixTrim, 100);
       await a!.command({ type: "volume", volume: 70 });
       assert.deepEqual(volumes(), [70, 40]);
+      // The same while a finger moves it: no page shows the devices at what they would play at without the trim.
+      await a!.command({ type: "allSpeakers", level: 50 });
+      await a!.command({ type: "volume", volume: 28, moving: true });
+      assert.deepEqual(volumes(), [28, 16]);
+      assert.equal(a!.state.mixTrim, 100);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "A volume that a finger still moves plays at once; the room hears of it, and it is saved, with the last one",
+  { timeout: 20_000 },
+  async () => {
+    const f = await fixture();
+    let [a, b, c, elsewhere] = f.devices;
+    const volumes = (page = elsewhere) =>
+      [a, b].map((device) => page!.state.devices?.find((item) => item.id === device!.id)?.volume);
+    const move = (volume: number, deviceId?: string) =>
+      a!.command({ type: "volume", volume, deviceId, moving: true });
+    const last = (volume: number, deviceId?: string) =>
+      a!.command({ type: "volume", volume, deviceId });
+    const shares = (audio: boolean) =>
+      b!.command({ type: "sharing", sharing: { audio, video: true } });
+    try {
+      await a!.command(f.queue("mix"));
+      // Its own output, which stays when it shares no more.
+      const playbackId = a!.state.playback!;
+      await b!.command({ type: "output", playbackId, deviceId: b!.id, level: 40 });
+      const aLevels = await f.speaker(0),
+        bLevels = await f.speaker(1);
+      const play = (...levels: number[]) =>
+        until(() =>
+          levels.every((level, i) => [aLevels, bLevels][i]!.at(-1) === sendspinVolume(level)),
+        );
+      await play(70, 40);
+      await move(60, b!.id);
+      await play(70, 60);
+      // Something else reaches every page meanwhile.
+      await elsewhere!.command({ type: "mute", muted: true });
+      assert.deepEqual([volumes(a), volumes()].flat(), [70, 40, 70, 40]);
+      await b!.command({ type: "mute", muted: true });
+      await b!.command({ type: "mute", muted: false });
+      await play(70, 60);
+      // Back where it began, its speaker is too.
+      await last(40, b!.id);
+      await play(70, 40);
+      // Both keep their proportion through a level too low to hold it, also when another tab of the device closes.
+      const tab = await f.tab(0);
+      for (const low of [1, 0]) {
+        await move(low);
+        if (low) await tab.close();
+        await move(35);
+        await play(35, 20);
+      }
+      await last(35);
+      await until(() => volumes().join() === "35,20");
+      // Its sound taken out, a Device keeps the volume from before.
+      await move(3, b!.id);
+      await a!.command({ type: "output", deviceId: b!.id, level: 0 });
+      await b!.command({ type: "output", playbackId, deviceId: b!.id, level: 20 });
+      await play(35, 20);
+      // One that the last volume no longer reaches goes back to what every page shows.
+      await move(7);
+      await play(7, 4);
+      await shares(false);
+      await last(7);
+      await play(7, 20);
+      await shares(true);
+      await move(35, b!.id);
+      await play(7, 35);
+      await shares(false);
+      await assert.rejects(last(35, b!.id), /not sharing/);
+      await play(7, 20);
+      assert.deepEqual(volumes(), [7, 20]);
+      await shares(true);
+      await last(35, a!.id);
+      // A page that closes in the middle counts as let go: at 0, too, the proportion is remembered.
+      await move(0);
+      await a!.close();
+      await until(() => volumes().join() === "0,0");
+      await b!.command({ type: "volume", volume: 70 });
+      await until(() => volumes().join() === "70,40");
+      a = await f.tab(0);
+      await move(7);
+      await play(7, 4);
+      await shares(false);
+      await a!.close();
+      await play(7, 40);
+      [a, b, c, elsewhere] = await f.restart();
+      assert.deepEqual(volumes(), [7, 40]);
+      // Only a Device's own drag ends with its removal, not Core: the one it was in, and the one it was moved by.
+      await c!.command({ type: "volume", volume: 5, moving: true });
+      await f.remove(c!.id);
+      await move(20, b!.id);
+      await f.remove(b!.id);
+      await a!.close();
+      await until(() => !elsewhere!.state.devices?.some(({ id }) => id === b!.id));
+      await elsewhere!.command({ type: "volume", volume: 30 });
     } finally {
       await f.close();
     }
