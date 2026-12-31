@@ -1,5 +1,5 @@
 import { fetchWithValidatedRedirectResult, parseHlsManifest } from "@avoid.quest/sources";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, hash, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
 import { GuideError } from "./iptv-feeds";
 import { serve, type Listener } from "./http";
@@ -358,15 +358,19 @@ export function createPassThrough(
     return relay?.playbackId === playbackId ? relay : undefined;
   };
   const reads = new Map<string, Read>();
-  const digest = (url: string) => createHmac("sha256", key).update(url).digest("base64url");
   // Per Playback: every link Core gave keeps working.
   const renewed = new Map<string, Renewed>();
   const renewedAddress = (playbackId: string, url: string) => {
     const known = renewed.get(playbackId);
     if (!known) return url;
-    for (let hops = 0; known.aliases.has(url) && hops < 64; hops++) url = known.aliases.get(url)!;
-    const place = known.places.get(digest(url));
-    return place ? place.list.urls[place.at]! : url;
+    // A place may lead to a list that ended, whose address another list renews: a key that both name.
+    for (let hops = 0; hops < 64; hops++) {
+      const place = known.places.get(hash("sha256", url, "base64url"));
+      const next = known.aliases.get(url) ?? place?.list.urls[place.at];
+      if (!next || next === url) break;
+      url = next;
+    }
+    return url;
   };
   const forget = () => {
     for (const [key, read] of reads)
@@ -518,12 +522,12 @@ export function createPassThrough(
           if (at % 250 === 0) await playlistTurn();
           finished.add(segment);
           if (!same) continue;
-          places.set(digest(segment), { list, at });
-          places.set(digest(to[at]!), { list, at });
+          places.set(hash("sha256", segment, "base64url"), { list, at });
         }
+        // A list that changed its length ends here: its places would name other pieces of a later one.
+        lists.delete(url);
         if (!same) continue;
         list.urls = to;
-        lists.delete(url);
         lists.set(address, list);
       }
       renewed.set(relay.playbackId, known);

@@ -65,6 +65,17 @@ type Read = (
 ) => Promise<Response>;
 type ManifestReads = Map<string, Promise<Playlist | null>> & { read?: Read };
 
+// Public media reaches Core's decoder only through Core's signed loopback relay, which checks every
+// upstream request itself; its playlists are read directly, as FFmpeg's proxy allows.
+export const coreRelay = (url: string) => {
+  const parsed = URL.parse(url);
+  return (
+    parsed?.protocol === "http:" &&
+    ["127.0.0.1", "[::1]"].includes(parsed.hostname) &&
+    parsed.pathname.startsWith("/api/relay/")
+  );
+};
+
 // Read only the manifest, never its media. Public-provider preparation uses the
 // same destination/redirect checks as the byte relay; private URL media retains
 // its existing LAN access. No signed URL or fetch result outlives this load.
@@ -86,8 +97,7 @@ async function playlist(
     return read;
   }
   // Core's own relay may wait for a long playlist to arrive, up to its deadline of 30 s.
-  const relayed = /^http:\/\/(?:127\.0\.0\.1|\[::1\]):\d+\/api\/relay\//.test(url);
-  signal = AbortSignal.any([signal, AbortSignal.timeout(relayed ? 30_000 : 5000)]);
+  signal = AbortSignal.any([signal, AbortSignal.timeout(coreRelay(url) ? 30_000 : 5000)]);
   signal.throwIfAborted();
   const response = await (
     source
