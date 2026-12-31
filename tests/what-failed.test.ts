@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { ApiError } from "../src/client/api/client";
-import { aboutAction, canRepeat, Unanswered, wasAnswered } from "../src/client/session/what-failed";
+import {
+  aboutAction,
+  canRepeat,
+  sameItem,
+  Unanswered,
+  wasAnswered,
+} from "../src/client/session/what-failed";
 import type { Action, QueueEntry, SessionState } from "../src/shared/protocol";
 
 const entry = (id: string): QueueEntry => ({ id, title: id, source: `https://example.com/${id}` });
@@ -46,6 +52,21 @@ test("Try again never reaches what plays by now instead of what was meant", () =
     expect(canRepeat(action, silent, state("another"))).toBe(false);
   }
   expect(canRepeat({ type: "stop", playbackId: "room" }, silent, state("another"))).toBe(true);
+});
+
+test("Try again on another device's Pause means its song, and goes once the next one plays there", () => {
+  const kitchen = (playing: string) =>
+    ({ ...state("a"), playbacks: [{ id: "kitchen", playing }] }) as unknown as SessionState;
+  for (const action of [
+    { type: "pause", playbackId: "kitchen", paused: true },
+    { type: "next", playbackId: "kitchen" },
+    { type: "stop", playbackId: "kitchen" },
+  ] satisfies Action[]) {
+    const again = sameItem(action, kitchen("song"));
+    expect(again).toEqual({ ...action, playbackId: "song" });
+    expect(canRepeat(again, refused, kitchen("song"))).toBe(true);
+    expect(canRepeat(again, refused, kitchen("next song"))).toBe(false);
+  }
 });
 
 test("a request without an answer may have happened, one Core refused didn't", () => {

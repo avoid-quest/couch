@@ -96,7 +96,7 @@ import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
-import { parsePlayOn, type PlayOutput } from "../shared/play-on";
+import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
 import {
   ControllerError,
   createDevices,
@@ -201,6 +201,7 @@ const LEAVING_MS = 5_000;
 // sendspin: this tab plays its Device's synced sound (#644 ticket 10), or follows its clock for a picture (ticket 11).
 type SocketData = {
   trusted: boolean;
+  tab: string | null;
   deviceId: string | null;
   vp9: boolean;
   edits: boolean;
@@ -3848,6 +3849,7 @@ export async function createHub(options: HubOptions) {
           // Shown 40 points high, beside its name.
           thumbnail: pickImage(current?.images, { width: 200 })?.url ?? current?.thumbnail,
           ...(mediaId ? { mediaId } : {}),
+          ...(state.player.playbackId ? { playing: state.player.playbackId } : {}),
           running: isRunning(playback) || undefined,
           status: state.player.status,
           outputs: outputViews.get(playback)!,
@@ -3949,6 +3951,7 @@ export async function createHub(options: HubOptions) {
                 title: undefined,
                 thumbnail: undefined,
                 mediaId: undefined,
+                playing: undefined,
                 liveSourceId: ownShares.has(summary.id) ? summary.liveSourceId : undefined,
                 private: true,
               }
@@ -4703,11 +4706,15 @@ export async function createHub(options: HubOptions) {
   };
 
   // null is the app window that runs this Couch.
-  const playbackActor = (deviceId: string | null): PlaybackActor | undefined => {
+  const playbackActor = (
+    deviceId: string | null,
+    named?: string | null,
+  ): PlaybackActor | undefined => {
+    const tab = named && /^[\w-]{1,64}$/.test(named) ? { tab: named } : {};
     if (deviceId === null)
-      return { deviceId: store.hostDevice()?.id ?? "host", name: store.installationName() };
+      return { deviceId: store.hostDevice()?.id ?? "host", name: store.installationName(), ...tab };
     const device = store.device(deviceId);
-    return device ? { deviceId: device.id, name: device.name } : undefined;
+    return device ? { deviceId: device.id, name: device.name, ...tab } : undefined;
   };
 
   // Catalog intake stays private to the hub. Callers do not reserve, normalize
@@ -5509,7 +5516,10 @@ export async function createHub(options: HubOptions) {
       } catch (error) {
         return cors(request, json({ error: (error as Error).message }, 400));
       }
-      const playedBy = playingOn(playbackActor(trusted ? null : caller.device!.id), on);
+      const playedBy = playingOn(
+        playbackActor(trusted ? null : caller.device!.id, request.headers.get(tabHeader)),
+        on,
+      );
       const currentIdentity = identity;
       const authorize = () => {
         const current = identity();
@@ -5671,6 +5681,7 @@ export async function createHub(options: HubOptions) {
         origin: request.headers.get("origin") ?? "",
         userAgent: request.headers.get("user-agent") ?? "",
         authorize,
+        tab: url.searchParams.get("tab"),
         window: Date.now(),
         count: 0,
         moment: opened++ % moments,
@@ -6077,7 +6088,10 @@ export async function createHub(options: HubOptions) {
               ? ("outputs" in action && action.outputs) ||
                 (action.deviceId ? [{ deviceId: action.deviceId }] : undefined)
               : undefined;
-          playedBy = playingOn(playbackActor(socket.data.deviceId), explicitPlayOn);
+          playedBy = playingOn(
+            playbackActor(socket.data.deviceId, socket.data.tab),
+            explicitPlayOn,
+          );
           const deviceId = deviceOf(socket);
           const authorize = socket.data.authorize;
           const guardedTarget = command.targetDeviceId;
@@ -6719,6 +6733,7 @@ export async function createHub(options: HubOptions) {
               inspections.get(action.entryId)?.abort();
               removed = stateOf(playback).queue.find((entry) => entry.id === action.entryId)?.title;
             }
+            const wasEmpty = action.type === "restoreRemoved" && !stateOf(playback).queue.length;
             if (action.type === "holdSpeed") {
               if (socket.data.speedHold?.playbackId !== action.playbackId) {
                 const previous = socket.data.speedHold;
@@ -6743,8 +6758,18 @@ export async function createHub(options: HubOptions) {
               action.type === "stop" ||
               ((action.type === "remove" || action.type === "clearUpNext") &&
                 !stateOf(playback).queue.length)
-            )
+            ) {
+              if (action.type !== "stop")
+                result = { ...result, removal: stateOf(playback).queueRemoval };
               restoreControllers(playback);
+            }
+            // The window that brings an emptied Up next back sees it again.
+            if (wasEmpty && lookedAt(deviceId) !== playback && !remoteControllers.has(deviceId)) {
+              const device = controlDevice(playback, deviceId);
+              if (device) targets.set(deviceId, device);
+              else targets.delete(deviceId);
+              broadcast();
+            }
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);
               if (device && !remoteControllers.has(deviceId)) targets.set(deviceId, device);

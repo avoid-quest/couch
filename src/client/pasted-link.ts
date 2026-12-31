@@ -6,7 +6,7 @@ import type { ApiCredentials } from "@/api/client";
 import { hasOnlySound } from "@/art-shape";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { dismiss, loading, notice } from "@/toasts";
+import { loading, notice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
 import { isMediaFileUrl } from "../shared/media";
@@ -204,7 +204,8 @@ export function useListCommand(run: ((action: Action) => Promise<boolean>) | und
     async (action: Action, list: { title?: string; count?: number }, name: string) => {
       if (!run) return false;
       if (action.type !== "enqueueProvider" || action.shape !== "playlist") return run(action);
-      const telling = setTimeout(() => loading(list.title ?? name), loadingDelay);
+      let isOver = () => {};
+      const telling = setTimeout(() => (isOver = loading(list.title ?? name)), loadingDelay);
       const ok = await run(action).finally(() => clearTimeout(telling));
       // The snapshot with the list's Autoplay can render just after the reply.
       const answered = latest.current;
@@ -218,7 +219,7 @@ export function useListCommand(run: ((action: Action) => Promise<boolean>) | und
           `Playing ${loaded.toLocaleString()} of ${listUnit(action.provider, shown)}`,
           "Some couldn't be read",
         );
-      dismiss("loading");
+      isOver();
       return ok;
     },
     [run],

@@ -44,11 +44,11 @@ export type Line = {
 const listeners = new Set<() => void>();
 let ids = 0;
 let passing: Line | undefined;
-/** A list that loads: it has no end of its own, and is back once a passing line is gone. */
-let waiting: Line | undefined;
+/** Lists that load: they have no end of their own, and are back once a passing line is gone. */
+let waiting: Line[] = [];
 /** Until somebody taps, this device is silent: nothing covers that, and nothing but the tap ends it. */
 let tap: Line | undefined;
-export const currentLine = () => tap ?? passing ?? waiting;
+export const currentLine = () => tap ?? passing ?? waiting.at(-1);
 const toBackground = () => hold("background", document.hidden);
 export const onLine = (listener: () => void) => {
   if (!listeners.size) document.addEventListener("visibilitychange", toBackground);
@@ -98,7 +98,7 @@ export function close() {
   pause();
   clearTimeout(end);
   if (passing) passing = undefined;
-  else waiting = undefined;
+  else waiting = waiting.slice(0, -1);
   tell();
 }
 export function dismiss(kind: Kind) {
@@ -106,7 +106,6 @@ export function dismiss(kind: Kind) {
     tap = undefined;
     hold("tap", false);
   }
-  if (waiting?.kind === kind) waiting = undefined;
   if (passing?.kind === kind) {
     pause();
     clearTimeout(end);
@@ -117,7 +116,8 @@ export function dismiss(kind: Kind) {
 export function dismissAll() {
   pause();
   clearTimeout(end);
-  passing = waiting = undefined;
+  passing = undefined;
+  waiting = [];
   dismiss("tap-to-hear");
   tell();
 }
@@ -194,10 +194,15 @@ export const playingOn = (name: string, deviceId: string) => {
   show({ kind: "playing-on", text: `Playing on ${name}` });
 };
 export const notice = (text: string, detail?: string) => show({ kind: "notice", text, detail });
-/** A press whose answer takes a while, such as a long list loading: it stays until `dismiss("loading")`. */
+/** A press whose answer takes a while, such as a long list loading: it stays until the function this returns. */
 export const loading = (title: string) => {
-  waiting = { id: ++ids, kind: "loading", text: "Loading…", detail: title };
+  const line: Line = { id: ++ids, kind: "loading", text: "Loading…", detail: title };
+  waiting = [...waiting, line];
   tell();
+  return () => {
+    waiting = waiting.filter((other) => other !== line);
+    tell();
+  };
 };
 /**
  * Once the last device stops watching, the capture still runs: say so once, with Stop sharing. Like every sharing

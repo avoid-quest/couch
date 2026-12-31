@@ -282,10 +282,10 @@ function moveFocus(key: string) {
           visible,
         )
       : undefined;
-  // Up with nothing above (the header's tabs, the top of the player's band) reaches the line's button.
+  // Up with nothing above (the header's tabs, the top of the player's band) reaches the line's button, else its Close.
   const notice =
     key === "ArrowUp" && !best
-      ? [...document.querySelectorAll<HTMLElement>("[data-notice-action]")].find(
+      ? [...document.querySelectorAll<HTMLElement>("[data-notice] button")].find(
           (element) => visible(element) && (!remoteNavigation || !element.closest(localOnly)),
         )
       : undefined;

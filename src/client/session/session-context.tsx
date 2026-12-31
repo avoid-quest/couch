@@ -31,7 +31,7 @@ import type { VideoQuality } from "../../shared/providers";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
 import { choosesHere, resumesSomewhere } from "./where-it-plays";
-import { applyUndo, queuedStands, undoPlan, undoStands } from "./undo";
+import { applyUndo, emptied, queuedStands, undoPlan, undoStands } from "./undo";
 import { undoMs } from "../../shared/undo";
 import { PlaybackClockContext } from "./playback-clock";
 import { SessionGateContext } from "./gate-context";
@@ -43,7 +43,7 @@ import {
   shareOncePaired,
   useLocalDeviceName,
 } from "./device-id";
-import { apiSend } from "../api/client";
+import { apiSend, thisTab } from "../api/client";
 import {
   dismiss,
   dismissAll,
@@ -53,7 +53,7 @@ import {
   type About,
   type UndoLimits,
 } from "../toasts";
-import { aboutAction, canRepeat, hadHappened, whatFailed } from "./what-failed";
+import { aboutAction, canRepeat, hadHappened, sameItem, whatFailed } from "./what-failed";
 
 const tokenKey = "couch.remote-token";
 const installationKey = "couch.remote-installation-id";
@@ -126,7 +126,12 @@ export type SessionGateValue = SessionBag & {
   booting: boolean;
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
   queue: <T>(title: string, work: () => Promise<T>) => Promise<T>;
-  offerUndo: (text: string, undo: () => Promise<void>, about?: About, limits?: UndoLimits) => void;
+  offerUndo: (
+    text: string,
+    undo: () => Promise<unknown>,
+    about?: About,
+    limits?: UndoLimits,
+  ) => void;
   // Pairing origin for a new remote, and the code from a scanned pairing link.
   pairingOrigin: string;
   linkedPairingCode: string;
@@ -364,7 +369,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   );
 
   const offerUndo = useCallback(
-    (text: string, undo: () => Promise<void>, about?: About, limits?: UndoLimits) => {
+    (text: string, undo: () => Promise<unknown>, about?: About, limits?: UndoLimits) => {
       const owner = currentCredentials.current;
       undoable(
         text,
@@ -410,7 +415,8 @@ export function SessionGate({ children }: PropsWithChildren) {
           if (!now || (before.playback && now.playback !== before.playback)) return [];
           return now.queue.filter(
             ({ id, addedBy }) =>
-              (!addedBy || addedBy.deviceId === deviceId()) &&
+              (!addedBy ||
+                (addedBy.deviceId === deviceId() && (addedBy.tab ?? thisTab) === thisTab)) &&
               !before.queue.some((entry) => entry.id === id),
           );
         };
@@ -462,6 +468,7 @@ export function SessionGate({ children }: PropsWithChildren) {
           : action;
       const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
       dismiss("failed");
+      let removal: SessionState["queueRemoval"];
       try {
         if (
           ((action.type === "enqueue" ||
@@ -481,7 +488,7 @@ export function SessionGate({ children }: PropsWithChildren) {
             attempt,
           );
         } else {
-          await command(pinned, targetDeviceId);
+          removal = await command(pinned, targetDeviceId);
           if (
             current() &&
             (((action.type === "enqueue" ||
@@ -515,7 +522,7 @@ export function SessionGate({ children }: PropsWithChildren) {
           const [plan] = undoable
             ? await untilFound(() => {
                 const after = readObservation();
-                const found = after && undoPlan(action, before, after);
+                const found = after && undoPlan(action, before, emptied(before, after, removal));
                 return found ? [found] : [];
               }, isLast)
             : [];
@@ -536,11 +543,12 @@ export function SessionGate({ children }: PropsWithChildren) {
         return current();
       } catch (reason) {
         if (isAgain && hadHappened(reason)) return current();
+        const again = sameItem(pinned, before);
         if (current() && attempt === commandAttempt.current)
           failed(whatFailed(action), reason, {
             about: aboutAction(pinned, before),
-            retry: canRepeat(pinned, reason, readObservation() ?? before)
-              ? () => void send(pinned, targetDeviceId, true)
+            retry: canRepeat(again, reason, readObservation() ?? before)
+              ? () => void send(again, targetDeviceId, true)
               : undefined,
           });
         return false;

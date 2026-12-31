@@ -18,7 +18,8 @@ import type { UpdateAction, UpdateState } from "./app-bridge";
 import type { DisplayAction, DisplayState } from "./display";
 export type { VideoQuality } from "./providers";
 
-export type PlaybackActor = { deviceId: string; name: string };
+// tab: the window that asked, of several one Device may have open.
+export type PlaybackActor = { deviceId: string; name: string; tab?: string };
 export type PlaybackCollection = MediaCollection;
 export type QueueEntry = {
   creator?: CollectionLink;
@@ -147,6 +148,8 @@ export type PlaybackSummary = {
   thumbnail?: string;
   // Its current item's place in history (HistoryItem.mediaId), which Continue leaves out while it plays.
   mediaId?: string;
+  // Its current item's player.playbackId, for a command that means that item and not what follows it.
+  playing?: string;
   running?: true;
   // This window may not control this Playback, so its title, artwork, item and source are left out.
   private?: true;
@@ -465,7 +468,14 @@ export type ServerMessage =
       watch: boolean;
       live?: LiveAudioSettings & { sourceId: string };
     }
-  | { type: "result"; requestId: string; ok: boolean; error?: string };
+  // removal: what emptied Up next, whose queueRemoval a window that went on to another Playback never sees.
+  | {
+      type: "result";
+      requestId: string;
+      ok: boolean;
+      error?: string;
+      removal?: SessionState["queueRemoval"];
+    };
 
 // A muted picture follows the Sendspin clock of its Playback's group (#644 ticket 11). pts: the
 // clock is the source's own timestamps (live), else the item's position.

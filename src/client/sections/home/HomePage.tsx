@@ -1,3 +1,4 @@
+import { Problem } from "@/components/Problem";
 import { wasAnswered } from "@/session/what-failed";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { DetailSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
@@ -712,7 +713,7 @@ export function HomePage() {
     recent: [history.error, history.refetch],
     later: [later.error, later.refetch],
     radio: [
-      !stations.length && (favorites.error || builtIn.error),
+      favorites.error || builtIn.error,
       () => Promise.all([favorites.refetch(), builtIn.refetch()]),
     ],
   };
@@ -721,12 +722,31 @@ export function HomePage() {
     return (
       !!error &&
       !!retry &&
+      !(id === "radio" && stations.length) &&
       !isHomePage(id) && <DidntLoadShelf title={homeRowLabels[id]} error={error} onRetry={retry} />
     );
   };
   const hasContent = (id: HomeRow["id"]) => lists[id] || failing(id) || pending(id);
+  // What it still has stays, and says under it that it may be old.
+  const kept = (id: HomeRow["id"]) => {
+    const [error, retry] = failures[id] ?? [];
+    return (
+      lists[id] && (
+        <>
+          {lists[id]}
+          <Problem
+            role="status"
+            what="This may be out of date."
+            error={error}
+            onRetry={retry}
+            className="text-muted-foreground"
+          />
+        </>
+      )
+    );
+  };
   const section = (id: HomeRow["id"]) =>
-    lists[id] ||
+    kept(id) ||
     failing(id) ||
     (!isHomePage(id) &&
       pending(id) &&

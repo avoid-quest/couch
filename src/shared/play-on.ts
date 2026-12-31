@@ -1,6 +1,9 @@
 /** A Device an explicit Play names, and what it plays there: without picture and sound, all it may. */
 export type PlayOutput = { deviceId: string; picture?: boolean; sound?: boolean };
 
+/** Which window a REST request comes from (PlaybackActor.tab). */
+export const tabHeader = "X-Couch-Tab";
+
 /** Core's answer to an entry that is in Up next by its own id. */
 export const ALREADY_QUEUED = "That's already in Up next.";
 

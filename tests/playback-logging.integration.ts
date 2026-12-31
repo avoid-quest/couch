@@ -118,7 +118,8 @@ async function fixture(t: TestContext, name = "Test TV") {
   t.after(async () => {
     for (const socket of sockets) socket.terminate();
     await hub.close();
-    rmSync(directory, { recursive: true, force: true });
+    // startHelpers may still be writing there.
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
   const tv = await connect(deviceId, token);
   return {
