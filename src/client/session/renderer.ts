@@ -152,8 +152,11 @@ const channel = (): Channel<Item> | undefined => {
   return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
 };
 const now = () => player.state.channels[CHANNEL];
-/** Where it is. hls.js knows how long an item is before it goes to its place, and the player says 0 until then. */
-const position = () => player.time(CHANNEL) || goesTo;
+/**
+ * Where it is. hls.js knows how long an item is before it goes to its place, and the player says 0 until then. A
+ * picture of shared sound goes where that sound's clock is, and Core sends it no seek.
+ */
+const position = () => player.time(CHANNEL) || (channel()?.source?.load.follow ? 0 : goesTo);
 const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
 /** The player has turned to what comes next: what Core has it play is over. */
 const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;

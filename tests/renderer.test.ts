@@ -343,6 +343,16 @@ test("a seek that the player has yet to follow is where Core hears that it is", 
   expect(last()?.position).toBe(40);
 });
 
+// Core sends a group's seek only to the shared sound, whose clock takes the picture there.
+test("a paused picture that its group takes back to the start says the start", () => {
+  load({ follow: follow(), paused: true, startPosition: 183 });
+  time = 183;
+  says({ duration: 660, paused: true, picture: true, status: "paused" });
+  expect(localMedia("playback")?.currentTime).toBe(183);
+  time = 0;
+  expect(localMedia("playback")?.currentTime).toBe(0);
+});
+
 test("Couch's own HLS goes to hls.js first, another site's to the browser", () => {
   load({ source: "https://couch.example/stream.m3u8" });
   expect(address()).toMatchObject({ hls: ["hls.js", "native"], startQuality: "highest" });
