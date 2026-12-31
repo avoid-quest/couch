@@ -325,6 +325,84 @@ test(
   },
 );
 
+// A second tab, or the page of a device whose network died: Core still has its last connection.
+test(
+  "a film goes on at its saved place in a page that opens before the last one told its place",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const tv = await f.connect(2, "&video=1&audio=1");
+      await tv.command({
+        type: "enqueue",
+        entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+        playNow: true,
+        deviceId: tv.id,
+      });
+      await until(() => !!tv.load());
+      const first = tv.load()!.playbackId;
+      tv.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+      await until(() => tv.state.player.status === "playing");
+      await tv.command({ type: "stop", playbackId: first });
+      await tv.command({ type: "play", entryId: "film" });
+      await until(() => tv.load()!.playbackId !== first);
+      const page = await f.connect(2, "&video=1&audio=1");
+      await until(() => !!page.load());
+      assert.equal(page.load()!.startPosition, 40);
+      assert.equal(page.state.player.position, 40);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+// Safari breaks off what loads as its page is left, and the page tells that as an error.
+for (const status of ["loading", "error"] as const)
+  for (const position of [40, 0])
+    test(
+      `a film whose page closes while it is ${status === "error" ? "broken off" : "loading"} opens again at ${position ? "its place" : "the start, where somebody took it"}`,
+      { timeout: 20_000 },
+      async () => {
+        const f = await liveFixture();
+        try {
+          const page = await f.connect(2, "&video=1&audio=1");
+          await page.command({
+            type: "enqueue",
+            entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+            playNow: true,
+            deviceId: page.id,
+          });
+          await until(() => !!page.load());
+          const first = page.load()!.playbackId;
+          page.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+          await until(() => page.state.player.status === "playing");
+          await page.command({ type: "stop", playbackId: first });
+          await page.command({ type: "play", entryId: "film" });
+          await until(() => page.load()!.playbackId !== first);
+          const { playbackId, startPosition } = page.load()!;
+          assert.equal(startPosition, 40);
+          const film = { playbackId, duration: 100, seekable: true };
+          page.report({ ...film, status: "loading", position: 40 });
+          await until(() => page.state.player.seekable);
+          if (position === 0) {
+            const sought = await page.command({ type: "seek", playbackId, position });
+            assert.ok(sought.ok, sought.error);
+          }
+          page.report({ ...film, status, position, error: status === "error" ? "Aborted" : null });
+          await page.ask();
+          page.socket.close();
+          await until(
+            () => !f.receiver.state.devices?.find((device) => device.id === page.id)?.online,
+          );
+          const back = await f.connect(2, "&video=1&audio=1");
+          await until(() => !!back.load());
+          assert.equal(back.load()!.startPosition, position);
+        } finally {
+          await f.close();
+        }
+      },
+    );
+
 test(
   "Play on a TV goes on on that TV, not on the Couch computer",
   { timeout: 20_000 },

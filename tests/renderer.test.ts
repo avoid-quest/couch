@@ -317,6 +317,42 @@ test("a paused load stays paused, and is loading until its media says what it is
   expect(last()?.status).toBe("paused");
 });
 
+// hls.js knows how long a film is before it goes to its place, and the player says 0 until then.
+test("a film that is still on its way to its place says that place, not the start", () => {
+  load({ paused: true, startPosition: 183 });
+  says({ duration: 660, status: "paused" });
+  expect(last()).toMatchObject({ position: 183, status: "paused" });
+  expect(localMedia("playback")?.currentTime).toBe(183);
+  time = 184;
+  says({ picture: true });
+  expect(last()?.position).toBe(184);
+  // Somebody goes back to the start.
+  tell({ type: "seek", position: 0 });
+  expect(last()?.position).toBe(0);
+  load({ playbackId: "next" });
+  says({ duration: 60 });
+  expect(last()?.position).toBe(0);
+});
+
+test("a seek that the player has yet to follow is where Core hears that it is", () => {
+  load({ paused: true, startPosition: 183 });
+  says({ duration: 660, status: "paused" });
+  tell({ type: "seek", position: 40 });
+  time = 0;
+  says({ picture: true });
+  expect(last()?.position).toBe(40);
+});
+
+// Core sends a group's seek only to the shared sound, whose clock takes the picture there.
+test("a paused picture that its group takes back to the start says the start", () => {
+  load({ follow: follow(), paused: true, startPosition: 183 });
+  time = 183;
+  says({ duration: 660, paused: true, picture: true, status: "paused" });
+  expect(localMedia("playback")?.currentTime).toBe(183);
+  time = 0;
+  expect(localMedia("playback")?.currentTime).toBe(0);
+});
+
 test("Couch's own HLS goes to hls.js first, another site's to the browser", () => {
   load({ source: "https://couch.example/stream.m3u8" });
   expect(address()).toMatchObject({ hls: ["hls.js", "native"], startQuality: "highest" });

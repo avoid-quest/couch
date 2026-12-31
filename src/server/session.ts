@@ -908,6 +908,8 @@ export function createSession(
           ...(isRadio(currentEntry) ? { radio: true } : {}),
           preferences: { ...preferences, ...state.preferences!.device },
         });
+        // Another page may open before this one tells where it is.
+        state.player = { ...state.player, position: loaded?.startPosition ?? 0 };
         state.playedBy = playedBy ? { ...playedBy } : undefined;
         broadcast();
       };
@@ -1311,23 +1313,18 @@ export function createSession(
     },
     // No output is online: the Playback pauses where it is and waits (#644 Offline). The wait
     // supersedes a Play its output never confirmed; only a later Play resumes it.
-    // brokeOff: its last word was an error of its own leaving, not of the item, which may not have come to its place yet.
-    // Nor has one that still loads: its place is where the load starts.
+    // brokeOff: its last word was an error of its own leaving, not of the item.
     wait(message: string, brokeOff = false) {
       const { status } = state.player;
       if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
         return;
       pendingPause = null;
       loadsPaused = false;
-      const opening = loaded?.playbackId === state.player.playbackId && !started();
-      const position =
-        state.player.position || ((brokeOff || opening) && loaded?.startPosition) || 0;
       state.player = {
         ...state.player,
         status: "paused",
         buffering: false,
         error: message,
-        position,
       };
       broadcast();
     },
