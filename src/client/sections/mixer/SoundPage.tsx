@@ -1,8 +1,18 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { ChevronRight } from "lucide-react";
 import { AudioSlider, Button, Slider } from "@avoid.quest/ui";
 import { CompressorControls } from "@/components/CompressorControls";
 import { DeviceIcon } from "@/components/DeviceIcon";
+import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
 import { cantMix, noTone, type Row } from "@/session/where-it-plays";
@@ -164,6 +174,37 @@ const Setting = ({
   </div>
 );
 
+// Only a slider's inner control answers a press, so it takes the full height; a finger that moves up or down scrolls.
+const settingSlider = "*:min-h-[inherit] *:touch-pan-y touch:min-h-11";
+
+/**
+ * A setting counts as its slider is let go. A finger that turns out to scroll, and Escape in the middle of a move, take
+ * the move back. The slider then starts anew: it would go on following that finger, and tell where it left.
+ */
+function useTakeBack(drop: () => void) {
+  const [times, setTimes] = useState(0);
+  const isMoving = useRef(false);
+  const takeBack = (event: SyntheticEvent) => {
+    event.stopPropagation();
+    isMoving.current = false;
+    drop();
+    setTimes((now) => now + 1);
+  };
+  return {
+    key: times,
+    on: {
+      onPointerDownCapture: () => void (isMoving.current = true),
+      onPointerUp: () => void (isMoving.current = false),
+      onPointerCancel: takeBack,
+      onKeyDownCapture: (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || !isMoving.current) return;
+        event.preventDefault();
+        takeBack(event);
+      },
+    },
+  };
+}
+
 // A speaker that sounds late plays this much earlier to line up with the others: Sendspin's static delay, to the
 // picture too where another device shows one. It applies only while the device plays in sync.
 function Earlier({
@@ -177,6 +218,7 @@ function Earlier({
 }) {
   const [draft, setDraft] = useState<number | null>(null);
   useEffect(() => setDraft(null), [delay, disabled]);
+  const back = useTakeBack(() => setDraft(null));
   const value = draft ?? delay;
   return (
     <Setting
@@ -185,6 +227,9 @@ function Earlier({
       help="For a speaker that sounds late, as over Bluetooth."
     >
       <Slider
+        key={back.key}
+        {...back.on}
+        className={settingSlider}
         aria-label="Earlier"
         aria-valuetext={`${value} milliseconds earlier`}
         value={value}
@@ -217,10 +262,13 @@ function BassAndTreble({
 }) {
   // Both, since each turn names both: the other one may just have been turned, too.
   const [draft, setDraft] = useState<Tone | null>(null);
+  const sent = useRef<Tone | null>(null);
+  const back = useTakeBack(() => setDraft(sent.current));
   const value = draft ?? tone;
   const turn = async (next: Tone) => {
-    setDraft(next);
+    setDraft((sent.current = next));
     await onTurn(next);
+    if (sent.current === next) sent.current = null;
     setDraft((now) => (now === next ? null : now));
   };
   return (
@@ -230,6 +278,8 @@ function BassAndTreble({
         return (
           <Setting key={band} label={label} value={signed(value[band])}>
             <AudioSlider
+              key={back.key}
+              {...back.on}
               aria-label={label}
               aria-valuetext={signed(value[band])}
               value={[value[band]]}
@@ -242,7 +292,10 @@ function BassAndTreble({
               resetValue={[0]}
               disabled={disabled || !!unavailable}
               // As large as Earlier's, over them.
-              className="data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-track]]:h-1!"
+              className={cn(
+                settingSlider,
+                "touch-pan-y data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-track]]:h-1!",
+              )}
               onValueChange={([next = 0]) => setDraft({ ...value, [band]: Math.round(next) })}
               onValueCommit={([next = 0]) => void turn({ ...value, [band]: Math.round(next) })}
             />
