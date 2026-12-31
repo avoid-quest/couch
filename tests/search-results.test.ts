@@ -18,6 +18,7 @@ import {
   readyGroups,
   topRank,
 } from "../src/client/sections/find/search-groups";
+import { isCalled } from "../src/client/sections/find/called";
 import { matchesHidden } from "../src/shared/hidden";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { searchWords } from "@avoid.quest/sources";
@@ -608,7 +609,7 @@ test("each rule of what leads holds against what the next ones would say", () =>
 test("the best match waits for the house's own lists, and not for a film site that hangs", () => {
   const song = { ...hit("SoundCloud", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
   const query = "nts 2";
-  for (const source of ["avoid radio", "Radio playlists"])
+  for (const source of ["avoid radio", "Radio playlists", "Live TV"])
     expect(bestMatch([song], { query, asking: [source], elapsed: 700 })).toBeUndefined();
   const hangs = { asking: ["StreamingCommunity"], elapsed: 700 };
   const band = spotifyArtist("Twin Peaks");
@@ -797,4 +798,20 @@ test("a saved station leads at once by the words of its name, before it could sh
   const waiting = { query: "nts 2", asking: ["Spotify", "avoid radio"], elapsed: 0 };
   expect(bestMatch([station], waiting)).toBe(station);
   expect(bestMatch([song, station], waiting)).toBe(station);
+});
+
+test("a TV channel of the house leads by the words of its name", () => {
+  const channel = {
+    ...hit("Live TV", "Rai 1 HD (1080p)"),
+    kind: "Stream",
+    live: true,
+  } as SearchHit;
+  expect(leadingHit([...recordedHits("rai 1"), channel], "rai 1")).toBe(channel);
+});
+
+test("only a setting's or a device's own name leads, not a word people look for it with", () => {
+  expect(isCalled("text size", ["Text size"])).toBe(true);
+  expect(isCalled("sleep", ["Keep the screen awake while playing"])).toBe(false);
+  expect(isCalled("screan", ["Screen"])).toBe(false);
+  expect(isCalled("kitchen", ["Kitchen speaker", "Kitchen "])).toBe(true);
 });

@@ -87,6 +87,7 @@ export function resultMeta(hit: SearchHit, group?: string) {
 export const hitSources = (hit: SearchHit) => [
   hit.url,
   ...(hit.radio ? stationSources(hit.radio) : []),
+  hit.channel && `iptv:${hit.channel.id}`,
 ];
 
 /**

@@ -6,6 +6,8 @@ import { Button } from "@avoid.quest/ui";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { type SearchHit, type SearchResultSummary } from "./SearchOnlineResults";
 import { MediaTile } from "@/components/MediaTile";
+import { useChannelLogo } from "@/sections/home/live-tv-channels";
+import type { GuideChannel } from "../../../shared/iptv";
 import { majorityShape, type ArtShape } from "@/art-shape";
 import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -13,6 +15,23 @@ import { RadioSlot } from "@/components/RadioSchedule";
 import { DurationBar } from "@/components/DurationBar";
 import { formatDuration } from "@/time-format";
 import { hitContext, hitMeta, hitSources, names, shapeOf } from "./search-hits";
+
+/** A hit's picture; a Live TV channel's is its logo. */
+export function HitArt({ hit, ...props }: { hit: SearchHit; className?: string }) {
+  if (hit.channel) return <ChannelLogo channel={hit.channel} {...props} />;
+  return (
+    <MediaArtwork
+      thumbnail={hit.thumbnail}
+      images={hit.images}
+      title={hit.title}
+      collection={!!hit.collection && hit.collection !== "Album"}
+      {...props}
+    />
+  );
+}
+const ChannelLogo = ({ channel, ...props }: { channel: GuideChannel; className?: string }) => (
+  <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} {...props} />
+);
 
 type Entry = [source: string, summary: SearchResultSummary];
 
@@ -166,16 +185,8 @@ export const HitList = memo(function HitList({
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
               shape={shape}
               own={shapeOf(hit)}
-              art={
-                track ? undefined : (
-                  <MediaArtwork
-                    thumbnail={hit.thumbnail}
-                    images={hit.images}
-                    title={hit.title}
-                    collection={!!hit.collection}
-                  />
-                )
-              }
+              artFit={hit.channel && "contain"}
+              art={track ? undefined : <HitArt hit={hit} />}
               primary={
                 play
                   ? { label: play.label, onClick: play.run!, disabled: play.disabled }
