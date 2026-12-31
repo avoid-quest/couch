@@ -68,6 +68,7 @@ import {
   sourceHomes,
 } from "./HomeSources";
 import { MediaRow } from "@/components/MediaRow";
+import { useRemovals } from "@/sections/saved/removals";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
@@ -167,6 +168,9 @@ export function HomePage() {
   const stationMenu = useStationMenu();
   const queueItem = (title: string, work: () => Promise<unknown>) =>
     void queued(title, work).catch((reason) => failed(`Couldn't queue ${title}.`, reason));
+  const removals = useRemovals(credentials);
+  const remove = (title: string, work: () => Promise<unknown>) =>
+    void work().catch((reason) => failed(`Couldn't remove ${title}.`, reason));
   const historyMenu = (item: HistoryItem, resumes: boolean): MenuAction[] => [
     resumes
       ? { label: "Details", run: () => details.open(itemLocation("history", item.mediaId)) }
@@ -200,6 +204,15 @@ export function HomePage() {
       disabled: !resumable(item) || !item.playable,
       playOn: (deviceId) => resume.mutate({ item, fromStart: item.position === 0, deviceId }),
     },
+    ...(resumes
+      ? [
+          {
+            label: "Remove from Continue",
+            disabled: !connected,
+            run: () => remove(item.title, () => removals.fromContinue(item)),
+          },
+        ]
+      : []),
   ];
   const savedMenu = (item: ForLaterItem): MenuAction[] => {
     const start = (deviceId?: string) =>
@@ -215,6 +228,11 @@ export function HomePage() {
       },
       { label: "Play on", disabled: !available, playOn: start },
       ...browserActions(item.url),
+      {
+        label: "Remove",
+        disabled: !connected,
+        run: () => remove(item.title, () => removals.fromLater(item)),
+      },
     ];
   };
 
