@@ -48,6 +48,10 @@ class FixtureCore {
   getSyncDelayMs() {
     return this.syncDelayMs;
   }
+  setSyncDelay(ms: number) {
+    this.syncDelayMs = ms;
+    this.onSyncDelayChange();
+  }
 }
 let cores: FixtureCore[] = [];
 mock.module("@sendspin/sendspin-js", () => ({
@@ -818,8 +822,7 @@ test("a new Sync delay, another output and a context that stopped move all the s
       return { ms: Math.round(all[0]!) + 0, chunks: all.length };
     };
     expect(off().ms).toBe(0);
-    core.syncDelayMs = 12;
-    core.onSyncDelayChange();
+    player.setSyncDelay(12);
     expect(off().ms).toBe(-12);
     expect(off().chunks).toBeGreaterThan(60);
     // All of it: what went to the worklet before is still here, too.

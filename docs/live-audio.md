@@ -180,6 +180,11 @@ wrong clock still shows the right time.
   until the half second is read. An output that changes while it plays (Bluetooth)
   shows as five seconds more than 50 ms off, and it begins there by what it just
   read.
+- An **Earlier** counts for the output it was set on. No browser says which output
+  plays, so a page knows each by the latency it reports (`sendspin.ts`
+  `followOutput`): two within 50 ms share one, as a computer's own loudspeaker and
+  its jack do, and where the browser reports none there's one for all. An output
+  nobody set one for keeps the one in use, which is also the one Core gets.
 - A group's timeline plays samples one after another from a queue. The first
   chunk, and the first after the queue ran dry, starts exactly at its frame;
   what already passed is skipped, so lateness never shifts the timeline. While
