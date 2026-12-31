@@ -11,7 +11,6 @@ import { MediaList, MediaRow } from "@/components/MediaRow";
 import { majorityShape, providerItemShape, type ArtShape } from "@/art-shape";
 import { usePlayOn } from "@/components/PlayOn";
 import { applyIdOrder, reorderedIds } from "@/lib/dnd";
-import { useOptionalSessionGate } from "@/session/session-context";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import type { Credentials } from "../../session/session";
 import { providerFavoritesQuery } from "@/api/providers";
@@ -19,7 +18,7 @@ import { radioFavoritesListQuery } from "@/api/radio";
 import { apiSend } from "@/api/client";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
-import { savedNotice } from "@/copy";
+import { useRemovals, type Favorite } from "./removals";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { collectionLabel, providerNames } from "@/sections/find/SearchOnlineResults";
 
@@ -28,7 +27,6 @@ export type SavedFavoriteActions = {
   onEnqueueRadio: (station: RadioStation, playNow: boolean, deviceId?: string) => Promise<boolean>;
   onOpenProvider: (item: ProviderItem) => void;
 };
-type Favorite = { kind: "provider"; item: ProviderItem } | { kind: "radio"; item: RadioStation };
 const title = (favorite: Favorite) =>
   favorite.kind === "provider" ? favorite.item.title : favorite.item.name;
 const shapeOf = (favorite: Favorite): ArtShape =>
@@ -85,10 +83,10 @@ export function SavedFavorites({
   }) {
   // The session invalidates ["providers"] and ["radio"] whenever any remote
   // changes favorites. Enqueue and play stay on the WebSocket session.
-  const session = useOptionalSessionGate();
   const details = useDetailNavigation();
   const queryClient = useQueryClient();
   const credentials = { origin, token };
+  const removals = useRemovals(credentials);
   const online = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
   const radio = useQuery({ ...radioFavoritesListQuery(credentials), enabled: connected });
   const loading = connected && (online.isPending || radio.isPending);
@@ -103,33 +101,7 @@ export function SavedFavorites({
       saveOrder(kind, order),
     onSettled: (_, __, { kind }) => queryClient.invalidateQueries({ queryKey: favoritesKey(kind) }),
   });
-  const remove = useMutation({
-    mutationFn: (favorite: Favorite) =>
-      apiSend(
-        credentials,
-        `/api/${store(favorite.kind)}/favorites/${encodeURIComponent(favorite.item.id)}`,
-        undefined,
-        "DELETE",
-      ),
-    onSuccess: async (_, favorite) => {
-      // Undo saves the item again, then puts its store back in the old order.
-      const order = favorites
-        .filter((item) => item.kind === favorite.kind)
-        .map((item) => item.item.id);
-      const text = savedNotice(title(favorite), false);
-      if (session)
-        session.offerUndo(text, async () => {
-          await apiSend(
-            credentials,
-            `/api/${store(favorite.kind)}/favorites`,
-            favorite.kind === "provider" ? { item: favorite.item } : { station: favorite.item },
-          );
-          await saveOrder(favorite.kind, order);
-          await queryClient.invalidateQueries({ queryKey: favoritesKey(favorite.kind) });
-        });
-      await queryClient.invalidateQueries({ queryKey: favoritesKey(favorite.kind) });
-    },
-  });
+  const remove = useMutation({ mutationFn: removals.fromFavorites });
   // Each store keeps its own persisted order; the merged list shows online
   // favorites first, then stations. A pending move renders its order.
   const order = (kind: Favorite["kind"]) =>

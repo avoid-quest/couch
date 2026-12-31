@@ -27,6 +27,7 @@ import {
 import { forLaterQuery } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
 import { useHomeVerb } from "@/sections/home/home-rows";
+import { useRemovals } from "@/sections/saved/removals";
 import { apiFetch } from "@/api/client";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
@@ -137,8 +138,10 @@ import { providerNames } from "../../../shared/providers";
 export const searchError = (reason: unknown) =>
   reason instanceof Error ? reason.message : "Didn't respond.";
 /**
- * One action at a time from a result list, for this connection: a reconnect or another Core ends what was started, and
- * a failure that outlives it isn't reported. `lifetime` is the connection's, unset while offline.
+ * Actions from a result list, for this connection: a reconnect or another Core ends what was started, and a failure
+ * that outlives it isn't reported. `action` runs one at a time; `start`, for Play, doesn't mind another running and
+ * only ignores a second press on what it's already starting (`target`). `lifetime` is the connection's, unset while
+ * offline.
  */
 export function useSearchAction(
   props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
@@ -152,19 +155,35 @@ export function useSearchAction(
     setBusy(false);
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
-  async function action(failure: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
-    if (busy || !props.connected || !lifetime.current || lifetime.current.signal.aborted) return;
-    const signal = lifetime.current.signal;
-    setBusy(true);
+  type Work = (signal: AbortSignal) => Promise<boolean | void>;
+  async function attempt(signal: AbortSignal, failure: string, work: Work) {
     try {
       await work(signal);
     } catch (reason) {
       if (!signal.aborted) failed(failure, reason);
-    } finally {
-      if (!signal.aborted) setBusy(false);
     }
   }
-  return { busy, lifetime, action };
+  const starting = useRef(new Set<string>());
+  /**
+   * `target` is the single item it plays, which a second press while it starts would play twice. A list has none: Core
+   * lets a newer Play replace one that still loads, so the last press counts.
+   */
+  async function start(target: string | undefined, failure: string, work: Work) {
+    const signal = lifetime.current?.signal;
+    if (!props.connected || !signal || signal.aborted) return;
+    if (target !== undefined && starting.current.has(target)) return;
+    if (target !== undefined) starting.current.add(target);
+    await attempt(signal, failure, work);
+    if (target !== undefined) starting.current.delete(target);
+  }
+  async function action(failure: string, work: Work) {
+    const signal = lifetime.current?.signal;
+    if (busy || !props.connected || !signal || signal.aborted) return;
+    setBusy(true);
+    await attempt(signal, failure, work);
+    if (!signal.aborted) setBusy(false);
+  }
+  return { busy, lifetime, action, start };
 }
 export function collectionLabel(item: ProviderItem): SearchHit["collection"] {
   if (item.kind === "media") return;
@@ -345,7 +364,8 @@ function OnlineResults(props: Props) {
   });
   const savedWeb = (item: ProviderItem) =>
     later.data?.items.find((entry) => entry.url === item.url);
-  const { busy, lifetime, action } = useSearchAction(props);
+  const { busy, lifetime, action, start } = useSearchAction(props);
+  const removals = useRemovals(props);
   // Only presentation state is retained locally. Query owns pages, requests,
   // errors and retries, so changing a query or connection retires its reads.
   const music = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(provider);
@@ -371,7 +391,7 @@ function OnlineResults(props: Props) {
     deviceId?: string,
     fromStart = false,
   ) {
-    void action(`Couldn't ${playNow ? "play" : "queue"} ${item.title}.`, async (signal) => {
+    const send = async (signal: AbortSignal) => {
       const ok = await props.onCommand?.({
         type: "enqueueProvider",
         provider: item.provider,
@@ -388,14 +408,18 @@ function OnlineResults(props: Props) {
       });
       if (ok && !signal.aborted) props.onEnqueued();
       return ok ?? false;
-    });
+    };
+    const single = item.kind === "media" ? `${item.url} ${deviceId ?? ""}` : undefined;
+    if (playNow) void start(single, `Couldn't play ${item.title}.`, send);
+    else void action(`Couldn't queue ${item.title}.`, send);
   }
   function save(item: ProviderItem, saved: boolean) {
     void action(`Couldn't ${saved ? "remove" : "save"} ${item.title}.`, async (signal) => {
       if (item.kind === "media") {
         const existing = savedWeb(item);
+        if (existing) return removals.fromLater(existing);
         let collection = item.collection;
-        if (!existing && collection?.index !== undefined) {
+        if (collection?.index !== undefined) {
           // AnimeUnity pages use displayed number ranges, which can combine several episodes. The item's own provider
           // refreshes it: Radio archives' Radio Alhara mixes are Mixcloud's.
           const episodePage = item.provider === "animeunity";
@@ -423,56 +447,39 @@ function OnlineResults(props: Props) {
             throw new Error("This collection changed. Refresh it before saving this item.");
           collection = current.collection;
         }
-        await readSearch(
-          props,
-          existing ? `/api/for-later/${encodeURIComponent(existing.id)}` : "/api/for-later",
-          signal,
-          {
-            method: existing ? "DELETE" : "POST",
-            ...(existing
-              ? {}
-              : {
-                  body: JSON.stringify({
-                    reference: {
-                      kind: "web",
-                      url: item.url,
-                      title: item.title,
-                      ...(collection
-                        ? {
-                            collection: {
-                              url: collection.url,
-                              ...(collection.index === undefined
-                                ? {}
-                                : { index: collection.index }),
-                            },
-                          }
-                        : {}),
-                      thumbnail: webThumbnail(item.thumbnail),
-                      duration:
-                        typeof item.duration === "number" &&
-                        Number.isFinite(item.duration) &&
-                        item.duration >= 0 &&
-                        item.duration <= 86400
-                          ? item.duration
-                          : undefined,
+        await readSearch(props, "/api/for-later", signal, {
+          method: "POST",
+          body: JSON.stringify({
+            reference: {
+              kind: "web",
+              url: item.url,
+              title: item.title,
+              ...(collection
+                ? {
+                    collection: {
+                      url: collection.url,
+                      ...(collection.index === undefined ? {} : { index: collection.index }),
                     },
-                  }),
-                }),
-          },
-        );
+                  }
+                : {}),
+              thumbnail: webThumbnail(item.thumbnail),
+              duration:
+                typeof item.duration === "number" &&
+                Number.isFinite(item.duration) &&
+                item.duration >= 0 &&
+                item.duration <= 86400
+                  ? item.duration
+                  : undefined,
+            },
+          }),
+        });
         if (!signal.aborted) await client.invalidateQueries({ queryKey: ["for-later"] });
       } else {
-        await readSearch(
-          props,
-          saved
-            ? `/api/providers/favorites/${encodeURIComponent(item.id)}`
-            : "/api/providers/favorites",
-          signal,
-          {
-            method: saved ? "DELETE" : "POST",
-            ...(saved ? {} : { body: JSON.stringify({ item }) }),
-          },
-        );
+        if (saved) return removals.fromFavorites({ kind: "provider", item });
+        await readSearch(props, "/api/providers/favorites", signal, {
+          method: "POST",
+          body: JSON.stringify({ item }),
+        });
         if (!signal.aborted)
           await client.invalidateQueries({ queryKey: ["providers", "favorites"] });
       }
@@ -516,7 +523,7 @@ function OnlineResults(props: Props) {
             ? [
                 {
                   label: "Play",
-                  disabled: !props.canPlay || busy || !props.onCommand,
+                  disabled: !props.canPlay || !props.onCommand,
                   run: () => play(item, true),
                 },
                 {

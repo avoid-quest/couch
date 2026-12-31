@@ -10,14 +10,14 @@ import { formatRuntime } from "@/time-format";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { savedShape } from "@/art-shape";
 import { savedSourceLabel } from "@/saved-source";
-import { playOnQuery, usePlayOn } from "@/components/PlayOn";
+import { usePlayOn } from "@/components/PlayOn";
 import { applyIdOrder, reorderedIds } from "@/lib/dnd";
 import { useOptionalSessionGate } from "@/session/session-context";
 import type { ForLaterItem } from "../../../shared/for-later";
-import { forLaterQuery } from "@/api/for-later";
+import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
-import { savedNotice } from "@/copy";
+import { useRemovals } from "./removals";
 
 type Mode = "play" | "append" | "remove";
 
@@ -57,6 +57,7 @@ export function ForLaterSection({
     onSettled: refresh,
   });
   const { play } = usePlayOn();
+  const removals = useRemovals(credentials);
   const action = useMutation({
     mutationFn: ({
       item,
@@ -67,37 +68,13 @@ export function ForLaterSection({
       mode: Mode;
       deviceId?: string;
     }) => {
-      const path = `/api/for-later/${encodeURIComponent(item.id)}`;
-      const send = (on?: string) =>
-        apiSend<{ undoToken?: string } | undefined>(
-          credentials,
-          mode === "remove" ? path : `${path}/load${playOnQuery(on)}`,
-          mode === "remove" ? undefined : { mode },
-          mode === "remove" ? "DELETE" : "POST",
-          30_000,
-        );
+      if (mode === "remove") return removals.fromLater(item);
+      const send = (on?: string) => loadForLater(credentials, item.id, mode, on);
       return mode === "play"
         ? play(send, deviceId)
         : mode === "append" && session
           ? session.queue(item.title, send)
           : send();
-    },
-    onSuccess: async (body, { item, mode }) => {
-      if (mode !== "remove") return;
-      const text = savedNotice(item.title, false);
-      const undoToken = body && body.undoToken;
-      if (undoToken && session)
-        session.offerUndo(text, async () => {
-          await apiSend(
-            credentials,
-            "/api/for-later/restore",
-            { token: undoToken },
-            "POST",
-            10_000,
-          );
-          await refresh();
-        });
-      await refresh();
     },
   });
   // A pending reorder renders its order so a move shows immediately.

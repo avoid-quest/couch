@@ -14,7 +14,7 @@ import { ApiError, apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { radioProgrammesQuery } from "@/api/radio";
 import { useStationSave } from "@/sections/home/on-air";
-import { removeFromContinue, undoProgressAction } from "@/api/progress";
+import { useRemovals } from "@/sections/saved/removals";
 import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
 import { PageHeader } from "@/components/PageHeader";
@@ -47,7 +47,7 @@ import {
   type ItemKind,
 } from "@/detail-navigation";
 import { reorderedIds } from "@/lib/dnd";
-import { deviceName, savedNotice } from "@/copy";
+import { deviceName } from "@/copy";
 
 type ItemDetails =
   | { kind: "history"; item: HistoryItem }
@@ -193,7 +193,7 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
   const detail = query.data;
   switch (detail.kind) {
     case "history":
-      return <HistoryDetails item={detail.item} refresh={() => void query.refetch()} />;
+      return <HistoryDetails item={detail.item} />;
     case "saved":
       return <SavedDetails item={detail.item} />;
     case "radio":
@@ -290,6 +290,7 @@ function useForLaterToggle(
   const shell = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
+  const removals = useRemovals(shell.credentials);
   const later = useQuery({ ...forLaterQuery(shell.credentials), enabled: connected });
   const saved = url ? later.data?.items.find((item) => item.url === url) : undefined;
   return {
@@ -297,21 +298,16 @@ function useForLaterToggle(
     disabled: !connected || !later.data || action.isPending,
     run: () =>
       action.mutate(async () => {
-        await (saved
-          ? apiSend(
-              shell.credentials,
-              `/api/for-later/${encodeURIComponent(saved.id)}`,
-              undefined,
-              "DELETE",
-            )
-          : apiSend(shell.credentials, "/api/for-later", { reference: reference() }));
+        if (saved) return removals.fromLater(saved);
+        await apiSend(shell.credentials, "/api/for-later", { reference: reference() });
         await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
       }),
   };
 }
 
-function HistoryDetails({ item, refresh }: { item: HistoryItem; refresh: () => void }) {
+function HistoryDetails({ item }: { item: HistoryItem }) {
   const shell = useShell();
+  const removals = useRemovals(shell.credentials);
   const session = useSessionGate();
   const action = useDetailAction();
   const { play } = usePlayOn();
@@ -332,19 +328,6 @@ function HistoryDetails({ item, refresh }: { item: HistoryItem; refresh: () => v
     }),
     action,
   );
-  const remove = async () => {
-    const result = await removeFromContinue(shell.credentials, item.mediaId);
-    refresh();
-    if (result.undoToken && result.expiresAt && result.expiresAt > Date.now())
-      session.offerUndo(
-        `Removed ${item.title} from Continue.`,
-        async () => {
-          await undoProgressAction(shell.credentials, result.undoToken!);
-          refresh();
-        },
-        result.expiresAt - Date.now(),
-      );
-  };
   const start = (on?: string) => shell.playHistory(item, { fromStart: item.position === 0, on });
   return (
     <>
@@ -400,7 +383,7 @@ function HistoryDetails({ item, refresh }: { item: HistoryItem; refresh: () => v
                 {
                   label: "Remove from Continue",
                   disabled: blocked,
-                  run: () => action.mutate(remove),
+                  run: () => action.mutate(() => removals.fromContinue(item)),
                 },
               ]
             : []),
@@ -417,7 +400,8 @@ function HistoryDetails({ item, refresh }: { item: HistoryItem; refresh: () => v
 
 function SavedDetails({ item }: { item: ForLaterItem }) {
   const shell = useShell();
-  const { connected, offerUndo, queue } = useSessionGate();
+  const { connected, queue } = useSessionGate();
+  const removals = useRemovals(shell.credentials);
   const navigation = useDetailNavigation();
   const client = useQueryClient();
   const action = useDetailAction();
@@ -428,24 +412,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const refresh = () =>
     client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   const remove = async () => {
-    const result = await apiSend<{ undoToken?: string }>(
-      shell.credentials,
-      `/api/for-later/${encodeURIComponent(item.id)}`,
-      undefined,
-      "DELETE",
-    );
-    if (result?.undoToken)
-      offerUndo(savedNotice(item.title, false), async () => {
-        await apiSend(
-          shell.credentials,
-          "/api/for-later/restore",
-          { token: result.undoToken },
-          "POST",
-          10_000,
-        );
-        await refresh();
-      });
-    await refresh();
+    await removals.fromLater(item);
     navigation.back("/saved");
   };
   const move = async (offset: number) => {
