@@ -1211,11 +1211,14 @@ export function createScheduledAudio(options: {
           current.clock!.push({ at: current.base + offset, offset });
         }
       }
-      // How much later than its capture the latest Live listener plays.
-      let latest = 0;
+      // How much later than its capture the latest Live listener plays, and one that finds its place itself would.
+      let latest = 0,
+        own = 0;
       for (const wire of arrived ? [arrived] : wires) {
         const list = current.queues[wire],
-          sent = current.sent[wire];
+          sent = current.sent[wire],
+          ownUs = current.live ? (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000 : 0;
+        own = Math.max(own, ownUs);
         // Each Live listener gets the same chunks, stamped later by its own step. Couch's own declares a
         // buffer of 0 and finds its place itself (ownPlaceMs). A player that hasn't reported its state has
         // no need yet. One whose state declares no buffer at all (another Sendspin player) needs at least
@@ -1233,7 +1236,7 @@ export function createScheduledAudio(options: {
             undeclared = session.getPlayerTiming().minBufferMs === 0;
           if (undeclared && available) {
             places.add(session);
-            later.set(session, (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000);
+            later.set(session, ownUs);
             continue;
           }
           const ms = current.live.leadMs(
@@ -1337,10 +1340,11 @@ export function createScheduledAudio(options: {
           current.pipes[wire]!.resume();
       }
       if (arrived) return;
-      // Waiting for the source: the speakers, Live listeners at their steps, have played everything they were sent.
+      // Waiting for the source: the speakers, Live listeners at their steps, have played everything they were sent. With
+      // no Live listener there it waits as long as for one: sound comes once it's captured, so the last is always over.
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&
-        now >= current.base + current.released + latest;
+        now >= current.base + current.released + (latest || own);
       const starving =
         (current.exit === undefined && drained) || soundClock(current, now).buffering;
       const status =

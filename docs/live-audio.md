@@ -208,7 +208,8 @@ wrong clock still shows the right time.
   moves it at once, one that fell 2 ms sooner each second. Listeners don't
   wait for each other. It hears
   nothing until the input-side time and its own need are known, so it moves
-  once. The Playback waits for audio until one listener plays. Core forgets
+  once. A Live plays with nobody there, too: it waits for audio only once
+  its input sends none. Core forgets
   it when it leaves, when its session ends or is replaced, or when the input
   restarts. When
   the capture restarts, the last input-side time stands in until the new
