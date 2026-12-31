@@ -42,11 +42,11 @@ export function IptvSettings({ credentials, connected, canManage }: SourceSettin
         />
       )}
       {credentials && connected && canManage && page.isPending && <SettingsRowsSkeleton />}
-      {credentials && (!canManage || page.data) && (
+      {credentials && page.data && (
         <GuideSources
           connected={connected && canManage}
           request={request}
-          sources={page.data?.sources ?? []}
+          sources={page.data.sources}
         />
       )}
     </div>

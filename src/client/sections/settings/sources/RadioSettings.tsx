@@ -6,7 +6,6 @@ import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/rad
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { Button, Input } from "@avoid.quest/ui";
-import { ADMIN_ONLY } from "@/copy";
 import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
@@ -83,12 +82,6 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
     });
   }
 
-  if (!canManage)
-    return (
-      <SettingsSection>
-        <SettingsRow label="Playlists" description={ADMIN_ONLY} />
-      </SettingsSection>
-    );
   return (
     <div className="flex min-w-0 flex-col gap-8" data-radio-settings>
       <SettingsSection aria-label="Radio playlists">

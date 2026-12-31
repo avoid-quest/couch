@@ -2,7 +2,7 @@
 
 Status: preview
 
-Paolo looks after the house's Couch. In **Settings → Devices & network** he sees
+Paolo looks after the house's Couch. In **Settings → Devices** he sees
 every paired device, uses **Make admin** on his partner's phone, and uses
 **Forget** on the phone his nephew lost, which loses access at once. Once no
 admin is left, the Couch computer shows **Make a device the admin**, and Paolo

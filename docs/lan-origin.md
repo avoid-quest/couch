@@ -1,6 +1,6 @@
 # LAN address
 
-**Settings → Devices & network → Share on network** opens Couch's LAN listener:
+**Settings → Network → Share on network** opens Couch's LAN listener:
 HTTPS with its own self-signed certificate on Couch's port (4100 unless
 `COUCH_PORT` changes it), with plain HTTP on the LAN redirected there unless
 **Allow HTTP connections** is on. Sharing off leaves only the loopback listener the local

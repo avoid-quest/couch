@@ -61,7 +61,7 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 ## Connect a phone
 
 1. The playback computer shows a QR code the first time Couch opens. Later, choose
-   **Pair a device** in **Settings → Devices & network**, with **Share on
+   **Pair a device** in **Settings → Devices**, with **Share on
    network** on.
 2. On the phone, scan the code, or open the address shown and enter the six-digit
    code. Continue past the browser's "not private" warning. The first device you
@@ -73,7 +73,7 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 
 Administrators manage the whole Couch from any paired device: devices, network
 sharing, the live relay, TV mode, sources, hardware and updates. Controllers
-browse and play. If no paired device is admin, **Settings → Devices & network**
+browse and play. If no paired device is admin, **Settings → Devices**
 on the host shows a one-use code under **Make a device the admin**.
 
 To recover admin access without the host's screen, quit Couch on the host, then
@@ -125,7 +125,7 @@ while it runs. `bun run package` builds installers into `.artifacts/app`; see
 
 ## Optional error reporting
 
-**Settings → This device → General → Send error reports** starts off. The desktop
+**Settings → This device → Send error reports** starts off. The desktop
 preference covers the app, its window and the Core it runs. Only this computer's
 own Couch page can turn it on; another Couch shown in the app can only turn it
 off. A browser keeps its own preference per Couch origin. Turning it off stops

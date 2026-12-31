@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DisplayPage } from "../../../sections/settings/CouchPages";
+import { TvAndSoundPage } from "../../../sections/settings/CouchPages";
 
-export const Route = createFileRoute("/settings/couch/tv")({ component: DisplayPage });
+export const Route = createFileRoute("/settings/couch/tv")({ component: TvAndSoundPage });

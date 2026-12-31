@@ -1,6 +1,6 @@
 # TV sound outputs
 
-On Linux, an admin chooses and tests outputs in **Settings → Sound**, through
+On Linux, an admin chooses and tests outputs in **Settings → TV and sound**, through
 `pactl` and `paplay`; on macOS and Windows use the system settings.
 
 - The desktop session needs PulseAudio or PipeWire's `pipewire-pulse`, plus

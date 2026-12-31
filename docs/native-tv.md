@@ -2,7 +2,7 @@
 
 ## TV mode on an existing desktop
 
-Choose **This computer**, then **Settings → TV → TV mode** (a paired admin can
+Choose **This computer**, then **Settings → TV and sound → TV mode** (a paired admin can
 do it from their device) and confirm **Restart Couch**. Turn on **Share on
 network** so phones can use **Remote**. The desktop keeps its normal login and
 updates. `COUCH_TV_PRESENTATION=1` forces TV mode for a launcher and locks the

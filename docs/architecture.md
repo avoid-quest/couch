@@ -12,7 +12,7 @@ A computer that never chose hosts its own Couch, puts it on the network and show
 its QR code (`src/client/session/first-choice.ts`,
 `src/client/sections/shell/FirstRun.tsx`). One that chose before, as after Forget
 or **Use this computer**, goes on the network only when somebody presses **Share
-on network**. Changed there or in **Settings → This device**
+on network**. Changed there or in **Settings → This computer**
 (`operating-mode.json`):
 
 - **Full** (`"local"`): Main starts Core in an Electron `utilityProcess` and the

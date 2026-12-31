@@ -50,8 +50,8 @@ export function ThisDevicePage() {
           <DeviceTextSize />
         ) : details?.tvPresentation ? (
           <SettingsRow label="Text size" description={`Shared by ${couch}.`}>
-            <ButtonLink variant="ghost" render={<Link to={settingsPages.display.path} />}>
-              Open TV
+            <ButtonLink variant="ghost" render={<Link to={settingsPages.tv.path} />}>
+              TV and sound
               <ChevronRight aria-hidden="true" />
             </ButtonLink>
           </SettingsRow>

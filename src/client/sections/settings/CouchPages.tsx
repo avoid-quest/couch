@@ -2,7 +2,6 @@ import { useMutation } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Switch } from "@avoid.quest/ui";
 import type { SourceKind } from "@/components/sourceTypes";
-import { ADMIN_ONLY } from "@/copy";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import type { SettingsPage } from "../../../shared/settings-pages";
@@ -19,9 +18,8 @@ import { StartupSettings } from "./couch/StartupSettings";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
 import { TvModeSettings } from "./couch/TvModeSettings";
 
-// The shared Couch's pages. Every paired device opens each one; rows say when only an
-// admin can change them, and the server enforces it. The Couch's name is its host's row in Devices
-// (or This device's Name on the host itself).
+// The Couch's own pages. SettingsLayout shows each only to a device that may change it, and the server enforces it. The
+// Couch's name is its host's row in Devices (or This device's Name on the host itself).
 
 export function DevicesPage({
   pairing,
@@ -54,6 +52,18 @@ export function DevicesPage({
           onPairingShown={onPairingShown}
         />
       )}
+    </SettingsLayout>
+  );
+}
+
+/** How the Couch reaches the network. */
+export function NetworkPage() {
+  const { credentials } = useShell();
+  const { connected, details, host, remoteControlEnabled } = useSessionGate();
+  const scope = useSettingsScope();
+  const urls = host?.urls ?? details?.urls ?? (credentials ? [credentials.origin] : []);
+  return (
+    <SettingsLayout section="network">
       {credentials && (
         <NetworkSettings
           credentials={credentials}
@@ -65,7 +75,6 @@ export function DevicesPage({
           device={scope.device}
           couch={scope.couch}
           host={scope.host}
-          administrator={scope.administrator}
         />
       )}
     </SettingsLayout>
@@ -95,19 +104,21 @@ export function PlaybackPage() {
             onCommand={command}
           />
         )}
-        <SettingsRow
-          label="Ask every device where a shared source plays"
-          htmlFor="ask-every-device"
-          description={`Off: only the device that pressed Play asks.${administrator ? "" : ` ${ADMIN_ONLY}`}`}
-        >
-          <Switch
-            size="sm"
-            id="ask-every-device"
-            checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
-            disabled={!administrator || !connected || chooser.isPending}
-            onCheckedChange={(enabled) => chooser.mutate(enabled)}
-          />
-        </SettingsRow>
+        {administrator && (
+          <SettingsRow
+            label="Ask every device where a shared source plays"
+            htmlFor="ask-every-device"
+            description="Off: only the device that pressed Play asks."
+          >
+            <Switch
+              size="sm"
+              id="ask-every-device"
+              checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
+              disabled={!connected || chooser.isPending}
+              onCheckedChange={(enabled) => chooser.mutate(enabled)}
+            />
+          </SettingsRow>
+        )}
       </SettingsSection>
     </SettingsLayout>
   );
@@ -130,91 +141,46 @@ export function SourcesPage({ section }: { section: SettingsPage }) {
   );
 }
 
-// The Couch's speakers, Bluetooth ones included. Reading them needs an admin too, so others see what each row does.
-export function SoundPage() {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const { couch, administrator } = useSettingsScope();
-  return (
-    <SettingsLayout section="sound">
-      {!administrator ? (
-        <>
-          <SettingsSection>
-            <SettingsRow
-              label="Output"
-              description={`The speakers ${couch} plays through. ${ADMIN_ONLY}`}
-            />
-          </SettingsSection>
-          <SettingsSection title="Test & delay">
-            <SettingsRow label="Audio delay" description={ADMIN_ONLY} />
-            <SettingsRow label="Test tone" description={ADMIN_ONLY} />
-          </SettingsSection>
-          <SettingsSection>
-            <SettingsRow
-              label="Bluetooth"
-              description={`Pair, connect or forget ${couch}'s Bluetooth speakers. ${ADMIN_ONLY}`}
-            />
-          </SettingsSection>
-        </>
-      ) : (
-        credentials && (
-          <>
-            <SoundSettings credentials={credentials} connected={connected} hostName={couch} />
-            <BluetoothSettings credentials={credentials} connected={connected} />
-          </>
-        )
-      )}
-    </SettingsLayout>
-  );
-}
-
-// The TV the Couch runs on: its mode, startup, screen and shared text size.
-export function DisplayPage() {
+/** The TV and the speakers of the computer that runs the Couch: what it plays through, its screen and its mode. */
+export function TvAndSoundPage() {
   const { credentials } = useShell();
   const { connected, details, state, tvPresentation } = useSessionGate();
-  const { couch, administrator } = useSettingsScope();
-  const appliance = details?.tvAppliance ?? details?.tvPresentation;
+  const { couch } = useSettingsScope();
+  const isAppliance = details?.tvAppliance ?? details?.tvPresentation;
+  const hasMode = details?.tvModeChangeable || details?.tvAppliance;
   return (
-    <SettingsLayout section="display">
-      {((credentials && (details?.tvModeChangeable || details?.tvAppliance)) || appliance) && (
+    <SettingsLayout section="tv">
+      {credentials && details?.systemAudio && (
+        <>
+          <SoundSettings credentials={credentials} connected={connected} hostName={couch} />
+          <BluetoothSettings credentials={credentials} connected={connected} />
+        </>
+      )}
+      {credentials && (hasMode || isAppliance) && (
         <SettingsSection>
-          {credentials && (details?.tvModeChangeable || details?.tvAppliance) && (
+          {hasMode && (
             <TvModeSettings
               key={String(details.tvPresentation)}
               credentials={credentials}
               connected={connected}
-              administrator={administrator}
               couch={couch}
               enabled={!!details.tvPresentation}
               locked={!!details.tvAppliance}
             />
           )}
-          {appliance &&
-            (administrator && credentials ? (
-              <StartupSettings credentials={credentials} connected={connected} />
-            ) : (
-              <SettingsRow label="Start on boot" description={ADMIN_ONLY} />
-            ))}
+          {isAppliance && <StartupSettings credentials={credentials} connected={connected} />}
         </SettingsSection>
       )}
-      {details?.tvPresentation && (
+      {credentials && details?.tvPresentation && (
         <>
-          {!administrator ? (
-            <SettingsSection>
-              <SettingsRow label="Screen" description={ADMIN_ONLY} />
-            </SettingsSection>
-          ) : (
-            credentials && (
-              <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
-            )
-          )}
+          <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
           {state?.appearance && (
             <SettingsSection>
               <TvInterfaceSize
                 appearance={state.appearance}
                 credentials={credentials}
                 connected={connected}
-                administrator={administrator}
+                administrator
                 native={tvPresentation}
               />
             </SettingsSection>

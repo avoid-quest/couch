@@ -1,6 +1,4 @@
 import type { SessionState } from "../../../shared/protocol";
-import type { SettingsPage } from "../../../shared/settings-pages";
-import { couchApp } from "../../session/native-context";
 import type { UpdateState } from "../../../shared/updates";
 import type { HelperUpdate } from "../../../shared/helper-updates";
 
@@ -24,9 +22,6 @@ export const updateStatuses: Record<UpdateState["status"], string> = {
 export const updateBusy = (state?: UpdateState) =>
   !!state && ["checking", "downloading", "installing"].includes(state.status);
 export const updateReady = (state?: UpdateState) => state?.status === "ready" && !!state.available;
-/** The one Updates page each viewer gets: an admin updates the Couch's apps, anyone else only this app; a browser has none. */
-export const updatesPage = (administrator: boolean): SettingsPage | null =>
-  administrator ? "updates" : couchApp?.updates ? "device-updates" : null;
 const activePlayback = (status: string) => ["loading", "playing", "paused"].includes(status);
 
 /** A server restart affects every playback, not only the one this viewer controls. */

@@ -57,7 +57,6 @@ import {
 import {
   settingsPageForPath,
   settingsPagePath,
-  settingsPages,
   type SettingsPage,
 } from "../../../shared/settings-pages";
 import { Button, ScrollArea } from "@avoid.quest/ui";
@@ -101,6 +100,7 @@ export type ShellValue = ReturnType<typeof useShellValue>;
 export { useShell } from "./shell-context";
 import { useShell } from "./shell-context";
 import { ButtonLink } from "@/components/ButtonLink";
+import { pageLabel } from "@/sections/settings/settings-scope";
 
 function useShellValue() {
   const {
@@ -160,7 +160,7 @@ function useShellValue() {
   useEffect(() => {
     if (nativeHost) return;
     document.title = settingsSection
-      ? `${settingsPages[settingsSection].label} · Settings · Couch`
+      ? `${pageLabel(settingsSection)} · Settings · Couch`
       : section === "Now" || section === "Home"
         ? "Couch"
         : `${section} · Couch`;
