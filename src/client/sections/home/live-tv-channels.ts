@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { wasAnswered } from "@/session/what-failed";
 import { apiSend } from "@/api/client";
 import { iptvLogoQuery } from "@/api/iptv";
 import { usePlayOn } from "@/components/PlayOn";
@@ -44,8 +45,11 @@ export function useChannelActions() {
         : queue(channel.name, () =>
             apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`),
           ),
-    onError: (reason, { channel, how }) =>
-      failed(`Couldn't ${how === "play" ? "play" : "queue"} ${channel.name}.`, reason),
+    onError: (reason, request) =>
+      failed(request.how === "play" ? "Couldn't play" : "Couldn't queue", reason, {
+        about: { title: request.channel.name },
+        retry: wasAnswered(reason) ? () => action.mutate(request) : undefined,
+      }),
   });
   const disabled = !available || action.isPending;
   return (channel: GuideChannel): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({

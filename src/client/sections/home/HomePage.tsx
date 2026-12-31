@@ -1,3 +1,4 @@
+import { wasAnswered } from "@/session/what-failed";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { DetailSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
@@ -25,7 +26,7 @@ import { continueQuery, historyQuery } from "@/api/progress";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import type { MenuAction } from "@/components/RowMenu";
-import { failed } from "@/toasts";
+import { failed, type About } from "@/toasts";
 import { QueuePanel, entryShape, knownLength } from "@/sections/now/QueuePanel";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/AppShell";
@@ -83,7 +84,7 @@ import type { PlayOutput } from "../../../shared/play-on";
 export type PlayHow = { on?: PlayOutput[]; placement?: "next" };
 /** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
-  item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId">,
+  item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId"> & About,
   options: {
     fromStart?: boolean;
     position?: number;
@@ -172,11 +173,18 @@ export function HomePage() {
     available && !resume.isPending && !!(item.playable || item.queueEntryId);
   // Each tile's menu holds its Details' verbs, and Details itself where the press plays.
   const stationMenu = useStationMenu();
-  const queueItem = (title: string, work: () => Promise<unknown>) =>
-    void queued(title, work).catch((reason) => failed(`Couldn't queue ${title}.`, reason));
+  const queueItem = (about: About, work: () => Promise<unknown>) =>
+    void queued(about.title, work).catch((reason) =>
+      failed("Couldn't queue", reason, {
+        about,
+        retry: wasAnswered(reason) ? () => queueItem(about, work) : undefined,
+      }),
+    );
   const removals = useRemovals(credentials);
-  const remove = (title: string, work: () => Promise<unknown>) =>
-    void work().catch((reason) => failed(`Couldn't remove ${title}.`, reason));
+  const remove = (about: About, work: () => Promise<unknown>) =>
+    void work().catch((reason) =>
+      failed("Couldn't remove", reason, { about, retry: () => remove(about, work) }),
+    );
   const historyMenu = (item: HistoryItem, resumes: boolean): MenuAction[] => [
     {
       label: item.position > 0 ? "Resume" : "Play",
@@ -204,7 +212,7 @@ export function HomePage() {
       label: placement ? "Play next" : "Queue",
       disabled: !connected,
       run: () =>
-        queueItem(item.title, () =>
+        queueItem(item, () =>
           apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
             profileId: state?.activeProfile.id,
             placement,
@@ -223,7 +231,7 @@ export function HomePage() {
           {
             label: "Remove from Continue",
             disabled: !connected,
-            run: () => remove(item.title, () => removals.fromContinue(item)),
+            run: () => remove(item, () => removals.fromContinue(item)),
           },
         ]
       : []),
@@ -231,14 +239,17 @@ export function HomePage() {
   const savedMenu = (item: ForLaterItem): MenuAction[] => {
     const start = (on?: PlayOutput[]) =>
       void play((on) => loadForLater(credentials, item.id, "play", on), on).catch((reason) =>
-        failed(`Couldn't play ${item.title}.`, reason),
+        failed("Couldn't play", reason, {
+          about: item,
+          retry: wasAnswered(reason) ? () => start(on) : undefined,
+        }),
       );
     return [
       { label: "Play", disabled: !available, run: () => start() },
       ...(["next", "append"] as const).map((mode) => ({
         label: mode === "next" ? "Play next" : "Queue",
         disabled: !connected,
-        run: () => queueItem(item.title, () => loadForLater(credentials, item.id, mode)),
+        run: () => queueItem(item, () => loadForLater(credentials, item.id, mode)),
       })),
       {
         label: "Play on",
@@ -250,7 +261,7 @@ export function HomePage() {
       {
         label: "Remove",
         disabled: !connected,
-        run: () => remove(item.title, () => removals.fromLater(item)),
+        run: () => remove(item, () => removals.fromLater(item)),
       },
     ];
   };

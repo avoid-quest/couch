@@ -1,3 +1,4 @@
+import { aboutStation } from "@/toasts";
 import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useLayoutEffect, useMemo } from "react";
@@ -87,6 +88,7 @@ function RadioResults(props: Props) {
       ...(on ? { outputs: on } : {}),
       ...(placement ? { placement } : {}),
     };
+    const about = aboutStation(station);
     const send = async () =>
       (await props.onCommand?.(
         station.sourceId
@@ -98,11 +100,12 @@ function RadioResults(props: Props) {
             },
       )) ?? false;
     if (playNow)
-      void start(`${station.id} ${playOnQuery(on)}`, `Couldn't play ${station.name}.`, send);
-    else void action(`Couldn't queue ${station.name}.`, send);
+      void start(`${station.id} ${playOnQuery(on)}`, { what: "Couldn't play", about }, send);
+    else void action({ what: "Couldn't queue", about }, send);
   }
   function save(station: RadioStation, saved: boolean) {
-    void action(`Couldn't ${saved ? "remove" : "save"} ${station.name}.`, async (signal) => {
+    const about = aboutStation(station);
+    void action({ what: saved ? "Couldn't remove" : "Couldn't save", about }, async (signal) => {
       if (saved) return removals.fromFavorites({ kind: "radio", item: station });
       await readSearch(props, "/api/radio/favorites", signal, {
         method: "POST",

@@ -3,8 +3,7 @@ import { ScreenShare } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
-import { dismiss, stillSharing } from "@/toasts";
+import { dismiss, failed, stillSharing } from "@/toasts";
 import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
@@ -26,7 +25,7 @@ export function ShareControl() {
   useEffect(() => {
     if (isSharing) askForShare();
   }, [isSharing]);
-  // The capture keeps running once nobody watches: one toast, each time the last viewer leaves, gone once a viewer
+  // The capture keeps running once nobody watches: one line, each time the last viewer leaves, gone once a viewer
   // returns or the share ends; its Stop stops only the share it spoke of.
   const watched = useRef(false);
   useEffect(() => {
@@ -107,7 +106,7 @@ export function ShareButton({
 }
 
 function useStop() {
-  const { endLive, setError } = useSessionGate();
+  const { endLive } = useSessionGate();
   const [pending, setPending] = useState(false);
   const run = async () => {
     if (pending) return;
@@ -115,7 +114,7 @@ function useStop() {
     try {
       await endLive();
     } catch (reason) {
-      setError(errorText(reason));
+      failed("Couldn't stop sharing", reason);
     } finally {
       setPending(false);
     }

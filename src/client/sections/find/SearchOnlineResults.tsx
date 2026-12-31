@@ -33,7 +33,7 @@ import { apiFetch } from "@/api/client";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
+import { failed, type About } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
 import { listsPlaying, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
 import type { HistoryItem } from "../../../shared/viewing";
@@ -155,12 +155,13 @@ export function useSearchAction(
     setBusy(false);
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
+  type Failure = { what: string; about: About };
   type Work = (signal: AbortSignal) => Promise<boolean | void>;
-  async function attempt(signal: AbortSignal, failure: string, work: Work) {
+  async function attempt(signal: AbortSignal, failure: Failure, work: Work, again: () => void) {
     try {
       await work(signal);
     } catch (reason) {
-      if (!signal.aborted) failed(failure, reason);
+      if (!signal.aborted) failed(failure.what, reason, { about: failure.about, retry: again });
     }
   }
   const starting = useRef(new Set<string>());
@@ -168,19 +169,19 @@ export function useSearchAction(
    * `target` is the single item it plays, which a second press while it starts would play twice. A list has none: Core
    * lets a newer Play replace one that still loads, so the last press counts.
    */
-  async function start(target: string | undefined, failure: string, work: Work) {
+  async function start(target: string | undefined, failure: Failure, work: Work) {
     const signal = lifetime.current?.signal;
     if (!props.connected || !signal || signal.aborted) return;
     if (target !== undefined && starting.current.has(target)) return;
     if (target !== undefined) starting.current.add(target);
-    await attempt(signal, failure, work);
+    await attempt(signal, failure, work, () => void start(target, failure, work));
     if (target !== undefined) starting.current.delete(target);
   }
-  async function action(failure: string, work: Work) {
+  async function action(failure: Failure, work: Work) {
     const signal = lifetime.current?.signal;
     if (busy || !props.connected || !signal || signal.aborted) return;
     setBusy(true);
-    await attempt(signal, failure, work);
+    await attempt(signal, failure, work, () => void action(failure, work));
     if (!signal.aborted) setBusy(false);
   }
   return { busy, lifetime, action, start };
@@ -410,80 +411,83 @@ function OnlineResults(props: Props) {
       return ok ?? false;
     };
     const single = item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
-    if (playNow) void start(single, `Couldn't play ${item.title}.`, send);
-    else void action(`Couldn't queue ${item.title}.`, send);
+    if (playNow) void start(single, { what: "Couldn't play", about: item }, send);
+    else void action({ what: "Couldn't queue", about: item }, send);
   }
   function save(item: ProviderItem, saved: boolean) {
-    void action(`Couldn't ${saved ? "remove" : "save"} ${item.title}.`, async (signal) => {
-      if (item.kind === "media") {
-        const existing = savedWeb(item);
-        if (existing) return removals.fromLater(existing);
-        let collection = item.collection;
-        if (collection?.index !== undefined) {
-          // AnimeUnity pages use displayed number ranges, which can combine several episodes. The item's own provider
-          // refreshes it: Radio archives' Radio Alhara mixes are Mixcloud's.
-          const episodePage = item.provider === "animeunity";
-          const fresh = await client.fetchQuery({
-            ...providerPageQuery(
-              props,
-              item.provider,
-              episodePage
-                ? { url: item.url }
-                : {
-                    url: collection.url,
-                    cursor: providerCollectionCursor(item.provider, collection),
-                  },
-            ),
-            staleTime: 0,
-          });
-          signal.throwIfAborted();
-          const current = fresh.items.find(
-            (candidate) =>
-              candidate.url === item.url &&
-              candidate.collection?.url === collection?.url &&
-              (episodePage || candidate.collection?.index === collection?.index),
-          );
-          if (!current)
-            throw new Error("This collection changed. Refresh it before saving this item.");
-          collection = current.collection;
-        }
-        await readSearch(props, "/api/for-later", signal, {
-          method: "POST",
-          body: JSON.stringify({
-            reference: {
-              kind: "web",
-              url: item.url,
-              title: item.title,
-              ...(collection
-                ? {
-                    collection: {
+    void action(
+      { what: saved ? "Couldn't remove" : "Couldn't save", about: item },
+      async (signal) => {
+        if (item.kind === "media") {
+          const existing = savedWeb(item);
+          if (existing) return removals.fromLater(existing);
+          let collection = item.collection;
+          if (collection?.index !== undefined) {
+            // AnimeUnity pages use displayed number ranges, which can combine several episodes. The item's own provider
+            // refreshes it: Radio archives' Radio Alhara mixes are Mixcloud's.
+            const episodePage = item.provider === "animeunity";
+            const fresh = await client.fetchQuery({
+              ...providerPageQuery(
+                props,
+                item.provider,
+                episodePage
+                  ? { url: item.url }
+                  : {
                       url: collection.url,
-                      ...(collection.index === undefined ? {} : { index: collection.index }),
+                      cursor: providerCollectionCursor(item.provider, collection),
                     },
-                  }
-                : {}),
-              thumbnail: webThumbnail(item.thumbnail),
-              duration:
-                typeof item.duration === "number" &&
-                Number.isFinite(item.duration) &&
-                item.duration >= 0 &&
-                item.duration <= 86400
-                  ? item.duration
-                  : undefined,
-            },
-          }),
-        });
-        if (!signal.aborted) await client.invalidateQueries({ queryKey: ["for-later"] });
-      } else {
-        if (saved) return removals.fromFavorites({ kind: "provider", item });
-        await readSearch(props, "/api/providers/favorites", signal, {
-          method: "POST",
-          body: JSON.stringify({ item }),
-        });
-        if (!signal.aborted)
-          await client.invalidateQueries({ queryKey: ["providers", "favorites"] });
-      }
-    });
+              ),
+              staleTime: 0,
+            });
+            signal.throwIfAborted();
+            const current = fresh.items.find(
+              (candidate) =>
+                candidate.url === item.url &&
+                candidate.collection?.url === collection?.url &&
+                (episodePage || candidate.collection?.index === collection?.index),
+            );
+            if (!current)
+              throw new Error("This collection changed. Refresh it before saving this item.");
+            collection = current.collection;
+          }
+          await readSearch(props, "/api/for-later", signal, {
+            method: "POST",
+            body: JSON.stringify({
+              reference: {
+                kind: "web",
+                url: item.url,
+                title: item.title,
+                ...(collection
+                  ? {
+                      collection: {
+                        url: collection.url,
+                        ...(collection.index === undefined ? {} : { index: collection.index }),
+                      },
+                    }
+                  : {}),
+                thumbnail: webThumbnail(item.thumbnail),
+                duration:
+                  typeof item.duration === "number" &&
+                  Number.isFinite(item.duration) &&
+                  item.duration >= 0 &&
+                  item.duration <= 86400
+                    ? item.duration
+                    : undefined,
+              },
+            }),
+          });
+          if (!signal.aborted) await client.invalidateQueries({ queryKey: ["for-later"] });
+        } else {
+          if (saved) return removals.fromFavorites({ kind: "provider", item });
+          await readSearch(props, "/api/providers/favorites", signal, {
+            method: "POST",
+            body: JSON.stringify({ item }),
+          });
+          if (!signal.aborted)
+            await client.invalidateQueries({ queryKey: ["providers", "favorites"] });
+        }
+      },
+    );
   }
   useLayoutEffect(() => {
     const hits: SearchHit[] = shown.slice(0, props.paged ? undefined : visible).map((item) => {
@@ -651,7 +655,7 @@ function OnlineResults(props: Props) {
         : undefined;
     const startItem = (fromStart = false, on?: PlayOutput[]) => {
       if (resume && props.onPlayHistory)
-        void action(`Couldn't play ${resume.title}.`, () =>
+        void action({ what: "Couldn't play", about: resume }, () =>
           playOn.play(
             (on) =>
               props.onPlayHistory!(resume, {
@@ -674,7 +678,7 @@ function OnlineResults(props: Props) {
       season && props.onCommand && !start && !afterPlaying
         ? (on?: PlayOutput[]) =>
             void action(
-              `Couldn't play ${season.title}.`,
+              { what: "Couldn't play", about: season },
               () =>
                 props.onCommand?.({
                   type: "enqueueProvider",
@@ -706,7 +710,13 @@ function OnlineResults(props: Props) {
       page?.items.some((item) => item.kind === "media")
         ? () =>
             void action(
-              `Couldn't ${playNow ? "play" : "queue"} ${page.title || selected?.title || providerNames[provider]}.`,
+              {
+                what: playNow ? "Couldn't play" : "Couldn't queue",
+                about: {
+                  title: page.title || selected?.title || providerNames[provider],
+                  thumbnail: page.thumbnail ?? selected?.thumbnail,
+                },
+              },
               () =>
                 props.onCommand?.({
                   type: "enqueueProvider",

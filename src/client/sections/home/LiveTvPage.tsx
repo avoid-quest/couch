@@ -4,7 +4,6 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { defaultStringifySearch, useLocation, useNavigate } from "@tanstack/react-router";
-import { offline } from "@/copy";
 import { iptvGuideQuery } from "@/api/iptv";
 import { providerPageSize } from "../../../shared/providers";
 import { BrowsePagination } from "@/components/BrowsePagination";
@@ -30,7 +29,7 @@ const allGroups = "\u0000";
 /** Every Live TV channel, which Home's Live TV heading opens: the guide's channels with what's on now and next, a page at a time. */
 export function LiveTvPage() {
   const { credentials } = useShell();
-  const { connected, state } = useSessionGate();
+  const { connected } = useSessionGate();
   const search: Record<string, unknown> = useLocation().search;
   const navigate = useNavigate();
   const filter = typeof search.filter === "string" ? search.filter.slice(0, 100) : "";
@@ -81,11 +80,6 @@ export function LiveTvPage() {
   return (
     <section data-page="Live TV" className="min-w-0 space-y-6">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
-      {!connected && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {offline(state?.installationName)}
-        </p>
-      )}
       {/* The filters wait for the guide, so an empty one never offers a choice. */}
       {none ? (
         <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />

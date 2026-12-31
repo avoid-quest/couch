@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { aboutStation } from "@/toasts";
 import { apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { removeFromContinue, undoProgressAction } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
-import { savedNotice } from "@/copy";
 import { useOptionalSessionGate } from "@/session/session-context";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { ProviderItem } from "../../../shared/providers";
@@ -36,11 +36,12 @@ export function useRemovals(credentials: ApiCredentials) {
       const left = expiresAt - Date.now();
       if (undoToken && left > 0)
         session?.offerUndo(
-          `Removed ${item.title} from Continue.`,
+          "Removed from Continue",
           async () => {
             await undoProgressAction(credentials, undoToken);
             await refresh();
           },
+          item,
           left,
         );
       await refresh();
@@ -55,10 +56,14 @@ export function useRemovals(credentials: ApiCredentials) {
         "DELETE",
       );
       if (removed.undoToken)
-        session?.offerUndo(savedNotice(item.title, false), async () => {
-          await apiSend(credentials, "/api/for-later/restore", { token: removed.undoToken });
-          await refresh();
-        });
+        session?.offerUndo(
+          "Removed from Saved",
+          async () => {
+            await apiSend(credentials, "/api/for-later/restore", { token: removed.undoToken });
+            await refresh();
+          },
+          item,
+        );
       await refresh();
     },
     async fromFavorites({ kind, item }: Favorite) {
@@ -74,7 +79,7 @@ export function useRemovals(credentials: ApiCredentials) {
       const kept = before.find(({ id }) => id === item.id) ?? item;
       await apiSend(credentials, `${path}/${encodeURIComponent(item.id)}`, undefined, "DELETE");
       session?.offerUndo(
-        savedNotice(kind === "provider" ? item.title : item.name, false),
+        "Removed from Saved",
         async () => {
           await apiSend(
             credentials,
@@ -100,6 +105,7 @@ export function useRemovals(credentials: ApiCredentials) {
             .catch(() => undefined);
           await refresh();
         },
+        kind === "provider" ? item : aboutStation(item),
       );
       await refresh();
     },

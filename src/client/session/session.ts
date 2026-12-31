@@ -1,5 +1,6 @@
 import { Hex } from "effect/encoding";
 import { forgetCoreAnswers } from "../api/client";
+import { errorText } from "../error-text";
 import { dismissPlaybackFeedback, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import {
@@ -43,6 +44,8 @@ import { coreNow, setCoreTime } from "../core-clock";
 import { isAndroid, isTvPresentation } from "./presentation";
 import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
+import { createRetry } from "./retry";
+import { Unanswered } from "./what-failed";
 import { reloadAppShell } from "../register-sw";
 import {
   heldOutOf,
@@ -108,7 +111,8 @@ export function useSession(
   const socketCredentials = useRef<Credentials | null>(null);
   const ready = useRef(false);
   const pending = useRef(new Map<string, Pending>());
-  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  // Only the effect that connects can try again.
+  const retryNow = useRef<() => void>(undefined);
   const live = useRef<LiveSession | null>(null);
   const sharing = useRef<ReturnType<typeof connectSharing> | null>(null);
   const [localLiveSourceId, setLocalLiveSourceId] = useState<string | null>(null);
@@ -132,7 +136,7 @@ export function useSession(
             ? undefined
             : setTimeout(() => {
                 pending.current.delete(requestId);
-                reject(new Error("Couch didn't answer. Look before you try again."));
+                reject(new Unanswered("Couch didn't answer. Look before you try again."));
               }, deadline);
         pending.current.set(requestId, { resolve, reject, timer });
         const message: ClientMessage = {
@@ -165,9 +169,8 @@ export function useSession(
     ready.current = false;
     let disposed = false;
     const controller = new AbortController();
-    let attempt = 0;
     let authenticate = !!credentials;
-    let retry: ReturnType<typeof setTimeout> | undefined;
+    const retry = createRetry(() => void connect());
     let handshake: ReturnType<typeof setTimeout> | undefined;
     let textInput: ReturnType<typeof connectRemoteText> | undefined;
     let player: ReturnType<typeof connectPlayer> | undefined;
@@ -229,13 +232,13 @@ export function useSession(
     const rejectPending = () => {
       for (const request of pending.current.values()) {
         clearTimeout(request.timer);
-        request.reject(new Error("The connection was lost. Try again."));
+        request.reject(new Unanswered("The connection was lost."));
       }
       pending.current.clear();
     };
 
     const retryLater = () => {
-      retry = setTimeout(() => void connect(), Math.min(500 * 2 ** attempt++, 8_000));
+      retry.later();
     };
     const pairingRequired = () => {
       authenticate = false;
@@ -252,11 +255,10 @@ export function useSession(
     };
     const connect = async () => {
       if (disposed) return;
-      clearTimeout(retry);
-      retry = undefined;
+      retry.clear();
       // The page may have moved to another network, farther from Core.
       forgetCoreAnswers();
-      if (authenticate) setStatus(attempt ? "reconnecting" : "connecting");
+      if (authenticate) setStatus(retry.isFirst ? "connecting" : "reconnecting");
       // A remembered pairing belongs to this origin. Advertised aliases are
       // address guidance, not permission to send a credential elsewhere.
       const origin = credentials?.origin ?? location.origin;
@@ -338,8 +340,8 @@ export function useSession(
       }
       if (!authenticate || !credentials) {
         setStatus("pairing-required");
-        attempt = 0;
-        retry = setTimeout(() => void connect(), 5_000);
+        retry.worked();
+        retry.later(5_000);
         return;
       }
       await loadLocalDeviceSharing().catch(() => {});
@@ -369,6 +371,18 @@ export function useSession(
         !disposed &&
         socket.current === connection &&
         sameCredentials(credentials, currentCredentials.current);
+      // Retire the socket now, not only on effect cleanup or replacement.
+      // Captured callbacks from a closed/revoked connection must stay stale.
+      const lose = () => {
+        socket.current = null;
+        socketCredentials.current = null;
+        clearTimeout(handshake);
+        stopPlayback();
+        ready.current = false;
+        observation.current = null;
+        setClock(emptyPlaybackClock);
+        rejectPending();
+      };
       handshake = setTimeout(() => connection.close(), 8_000);
 
       connection.onopen = () => {
@@ -406,7 +420,11 @@ export function useSession(
             upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
             uploadUrl,
             failed: (error) => {
-              if (isCurrent()) failed(error.message);
+              if (!isCurrent()) return;
+              // "Some devices can't get this. Share it again.": what happened, then what to do. A cause alone ended it.
+              const said = errorText(error);
+              const [, what, then] = /^(.+?)\.\s+(.+)$/s.exec(said) ?? [];
+              failed(what ?? "Sharing stopped", then ?? said);
             },
             published: (source) => {
               if (isCurrent()) {
@@ -463,7 +481,7 @@ export function useSession(
             notice(activity.text);
           baseline = true;
           clearTimeout(handshake);
-          attempt = 0;
+          retry.worked();
           ready.current = true;
           observation.current = whole;
           live.current?.observe(whole.liveSources ?? []);
@@ -499,8 +517,14 @@ export function useSession(
             silent: () => {
               loseLive();
               setStatus("reconnecting");
+              retry.silent(() => {
+                lose();
+                // On a dead network its own end may never come, and nobody waits for it.
+                connection.close();
+              });
             },
             back: () => {
+              retry.back();
               hearLive(hearsLive);
               setStatus("connected");
             },
@@ -592,16 +616,7 @@ export function useSession(
       connection.onerror = () => connection.close();
       connection.onclose = (event) => {
         if (!isCurrent()) return;
-        // Retire the socket now, not only on effect cleanup or replacement.
-        // Captured callbacks from a closed/revoked connection must stay stale.
-        socket.current = null;
-        socketCredentials.current = null;
-        clearTimeout(handshake);
-        stopPlayback();
-        ready.current = false;
-        observation.current = null;
-        setClock(emptyPlaybackClock);
-        rejectPending();
+        lose();
         if (event.code === 4001) {
           pairingRequired();
           return;
@@ -620,17 +635,17 @@ export function useSession(
         !authenticate ||
         !credentials ||
         !sameCredentials(credentials, currentCredentials.current) ||
-        retry === undefined ||
         document.visibilityState !== "visible"
       )
         return;
       if (event.type === "pageshow" && !(event as PageTransitionEvent).persisted) return;
-      void connect();
+      retry.waiting();
     };
     document.addEventListener("visibilitychange", wake);
     document.addEventListener("visibilitychange", readyLive);
     window.addEventListener("pageshow", wake);
     window.addEventListener("online", wake);
+    retryNow.current = retry.now;
     void connect();
     return () => {
       disposed = true;
@@ -641,7 +656,8 @@ export function useSession(
       window.removeEventListener("online", wake);
       controller.abort();
       ready.current = false;
-      clearTimeout(retry);
+      retry.clear();
+      retryNow.current = undefined;
       clearTimeout(handshake);
       rejectPending();
       stopPlayback();
@@ -650,7 +666,7 @@ export function useSession(
       socket.current = null;
       socketCredentials.current = null;
     };
-  }, [credentials?.origin, credentials?.token, credentials?.installationId, reconnectAttempt]);
+  }, [credentials?.origin, credentials?.token, credentials?.installationId]);
 
   const current = sameCredentials(owner, credentials);
   const snapshot = current ? state : null;
@@ -734,11 +750,8 @@ export function useSession(
     [credentials?.origin, credentials?.token, credentials?.installationId],
   );
 
-  const reconnect = useCallback(() => {
-    ready.current = false;
-    setStatus("reconnecting");
-    setReconnectAttempt((attempt) => attempt + 1);
-  }, []);
+  /** Tries now instead of later. What the page shows stays: it only waits for the same connection. */
+  const reconnect = useCallback(() => retryNow.current?.(), []);
 
   const startLive = useCallback(async (selection: LiveSelection) => {
     if (!ready.current || !sharing.current)

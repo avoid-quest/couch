@@ -1,3 +1,4 @@
+import { wasAnswered } from "@/session/what-failed";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
 import {
@@ -21,7 +22,7 @@ import {
   type RefObject,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, X, type LucideIcon } from "lucide-react";
+import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, type LucideIcon } from "lucide-react";
 import { providerShape, type ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
@@ -36,7 +37,6 @@ import {
   useShellReady,
 } from "@/sections/shell/PlaybackDevice";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
-import { errorText } from "@/error-text";
 import { useSessionGate } from "@/session/session-context";
 import { NowPlayingBar, PlaceBar, useBottomBar } from "./NowPlayingBar";
 import { PlayingNowButtons } from "./PlayingNow";
@@ -60,7 +60,7 @@ import {
   settingsPages,
   type SettingsPage,
 } from "../../../shared/settings-pages";
-import { Button, ScrollArea, Spinner } from "@avoid.quest/ui";
+import { Button, ScrollArea } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
 import { useIdleCursor } from "@/useIdleCursor";
 import { TvRest, useTvName } from "./TvRest";
@@ -71,14 +71,14 @@ import {
   useDetailNavigation,
 } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { Toaster } from "@/components/ui/sonner";
-import { dismiss, waitingForTap } from "@/toasts";
-import { deviceName, offline, TRY_AGAIN } from "@/copy";
+import { dismiss, failed, waitingForTap } from "@/toasts";
+import { deviceName } from "@/copy";
 import { ShellContext } from "./shell-context";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
 import { PairForm, usePairing } from "./PairForm";
 import { TvPairing } from "./TvPairing";
 import { Onboarding } from "./Onboarding";
+import { NoticeAlone, useLine } from "./NoticeLine";
 import { StatusLine } from "./StatusLine";
 import { UpdateCue } from "@/sections/updates/UpdateCue";
 import { ShareControl } from "@/sections/share/ShareControl";
@@ -86,7 +86,6 @@ import { useNativeWindowTitle } from "@/native-window-title";
 import { useTrayStatus } from "./tray-status";
 import { useMediaSession } from "@/session/media-session";
 import { whenIdle } from "@/session/parts";
-import { reloadAppShell } from "@/register-sw";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { deviceId, showsPicture } from "@/session/device-id";
 
@@ -113,7 +112,6 @@ function useShellValue() {
     connected,
     run,
     booting,
-    setError,
     videoQualityPreference,
     playerTarget,
     tvPresentation,
@@ -373,9 +371,8 @@ function useShellValue() {
   });
   const profileId = state?.activeProfile.id;
   const playHistory = useCallback<HistoryPlayback>(
-    async (item, options) => {
+    async function playHistory(item, options) {
       if (item.playable && credentials && profileId !== undefined) {
-        setError(null);
         try {
           await playProgress({
             mediaId: item.mediaId,
@@ -387,17 +384,20 @@ function useShellValue() {
           });
           return true;
         } catch (reason) {
-          setError(errorText(reason));
+          failed("Couldn't play", reason, {
+            about: item,
+            retry: wasAnswered(reason) ? () => void playHistory(item, options) : undefined,
+          });
           return false;
         }
       }
       // Only REST history plays carry Play on, so items that are only in the queue offer plain Play.
       if (item.queueEntryId)
         return run({ type: "play", entryId: item.queueEntryId, fromStart: options.fromStart });
-      setError("Can't play this anymore.");
+      failed("Can't play this anymore", undefined, { about: item });
       return Promise.resolve(false);
     },
-    [credentials, profileId, playProgress, run, setError],
+    [credentials, profileId, playProgress, run],
   );
 
   const player = state?.player;
@@ -482,7 +482,6 @@ class ShellErrorBoundary extends Component<PropsWithChildren, { error: Error | n
 export function AppShell() {
   const { state, run } = useSessionGate();
   const shell = useShellValue();
-  // Mount Sonner's listener before the bridge replays a pending audio-unlock notice.
   return (
     <ShellErrorBoundary>
       <DetailFocusRestoration />
@@ -520,13 +519,9 @@ function useTapToHear() {
   }, [isWelcome]);
 }
 
-const isOffline = (status: string) => status === "server-unavailable" || status === "reconnecting";
-
-// Connection and player state as one quiet line; red only for errors that need a decision. Offline is the header's
-// (HeaderOffline) while Couch reconnects on its own; the line stays for the app pointed at another Couch, which offers
-// to try again or use this computer.
-function ConnectionStatus({ paired }: { paired: boolean }) {
-  const { nativeHost, localHost, state, status, details, credentials, connected, reconnect } =
+// What the page can't do and why, under the header. The lost connection is the line's (NoticeLine).
+function ConnectionStatus() {
+  const { nativeHost, localHost, state, status, details, credentials, connected } =
     useSessionGate();
   const device = usePlaybackDevice();
   const remoteApp = nativeHost && !localHost;
@@ -535,36 +530,8 @@ function ConnectionStatus({ paired }: { paired: boolean }) {
       details?.name ??
       (remoteApp && device?.address ? device.address.replace(/^https?:\/\//i, "") : undefined),
   );
-  const recovery = remoteApp && (
-    <>
-      <Button variant="ghost" size="sm" onClick={reconnect}>
-        {TRY_AGAIN}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={() => void device?.choose("local")}>
-        Use this computer
-      </Button>
-    </>
-  );
   if (status === "connection-rejected")
     return <Problem error={`${name} doesn't open at this address. Use the address it shows.`} />;
-  if (status === "build-mismatch")
-    return (
-      <StatusLine
-        actions={
-          <Button variant="ghost" size="sm" onClick={() => void reloadAppShell()}>
-            {TRY_AGAIN}
-          </Button>
-        }
-      >
-        {name} was updated.
-      </StatusLine>
-    );
-  if (isOffline(status))
-    return paired && !remoteApp ? null : (
-      <StatusLine busy actions={recovery}>
-        {offline(name)}
-      </StatusLine>
-    );
   if (!credentials || status === "pairing-required") return null;
   if (!connected) return null;
   if (state?.player.status === "unavailable" && state.player.error)
@@ -615,14 +582,12 @@ function PairingPage({ status }: { status: ReactNode }) {
         {booting ? (
           <StatusLine busy>Starting…</StatusLine>
         ) : (
-          <>
-            <DidntLoad
-              first
-              title="Couch didn't start on this computer"
-              error="If it keeps failing, restart the computer."
-              onRetry={retryHost}
-            />
-          </>
+          <DidntLoad
+            first
+            title="Couch didn't start on this computer"
+            error="If it keeps failing, restart the computer."
+            onRetry={retryHost}
+          />
         )}
       </Onboarding>
     );
@@ -696,8 +661,6 @@ function ShellChrome({ children }: PropsWithChildren) {
     pairingRequired,
     connected,
     run,
-    error,
-    setError,
   } = useSessionGate();
   useNativeWindowTitle(nativeHost, state, connected, details?.name);
   const { section, statusLabel, active, current } = shell;
@@ -749,23 +712,19 @@ function ShellChrome({ children }: PropsWithChildren) {
     !nowPlaying && !playerVisible && !remoteVisible && (playsElsewhere || !!current);
   // The footer holds the now-playing bar and the phone tab bar; its height is --bottom-bar.
   const footer = useRef<HTMLDivElement>(null);
-  useBottomBar(footer, paired && !setupPending && !onPlayer && !isWelcome, nowPlaying);
+  const hasFooter = paired && !setupPending && !onPlayer && !isWelcome;
+  useBottomBar(footer, hasFooter, nowPlaying);
   const header = useRef<HTMLElement>(null);
   useTopBar(header, paired && !setupPending);
 
-  const status = (
-    <>
-      <ConnectionStatus paired={paired} />
-      {error && section !== "Remote" && (
-        <ErrorAlert error={error} onDismiss={() => setError(null)} />
-      )}
-    </>
-  );
+  const line = useLine();
+  const status = <ConnectionStatus />;
 
   if (credentials && setupPending)
     return (
       <div className="app-shell drag-region flex flex-col bg-background">
         <FirstRun credentials={credentials} />
+        <NoticeAlone line={line} at="top" />
       </div>
     );
 
@@ -854,7 +813,6 @@ function ShellChrome({ children }: PropsWithChildren) {
                 data-app-status
                 className="flex flex-wrap items-center gap-2 px-(--gutter) pb-3 empty:hidden"
               >
-                <HeaderOffline />
                 {!["updates", "device-updates"].includes(settingsPageForPath(pathname) ?? "") && (
                   <UpdateCue />
                 )}
@@ -866,11 +824,6 @@ function ShellChrome({ children }: PropsWithChildren) {
             </header>
           )}
           <AppPage>
-            {onPlayer && error && (
-              <div className="window-controls-inset fixed inset-x-0 top-0 z-40 bg-background px-(--gutter) py-3">
-                <ErrorAlert error={error} onDismiss={() => setError(null)} />
-              </div>
-            )}
             {!paired ? (
               <PairingPage status={status} />
             ) : (
@@ -905,8 +858,10 @@ function ShellChrome({ children }: PropsWithChildren) {
                 (onPlayer || isWelcome) && "hidden",
               )}
             >
+              {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
               {nowPlaying && state && (
                 <NowPlayingBar
+                  line={line}
                   state={state}
                   connected={connected}
                   run={run}
@@ -917,8 +872,8 @@ function ShellChrome({ children }: PropsWithChildren) {
               <SectionTabs bar className="hidden bg-background touch:flex tv:hidden" />
             </div>
           )}
-          {/* Inside the TV's navigation scope, so a remote reaches a toast's action (navigation.ts). */}
-          <Toaster tvPresentation={tvPresentation} />
+          {/* Inside the TV's navigation scope, so a remote reaches its button (navigation.ts). */}
+          {!hasFooter && <NoticeAlone line={line} at="top" />}
         </div>
       </main>
     </div>
@@ -941,23 +896,6 @@ function AppPage({ children }: PropsWithChildren) {
     <div className={className} {...found}>
       {children}
     </div>
-  );
-}
-
-/**
- * Offline, the header's status row says so: a Spinner and "Reconnecting…" (the Spinner alone on a phone).
- * Navigation and search keep their place; the hollow mark and the shell's status region say it too.
- */
-function HeaderOffline() {
-  const { nativeHost, localHost, status } = useSessionGate();
-  if (!isOffline(status) || (nativeHost && !localHost)) return null;
-  return (
-    <span className="mr-3 flex shrink-0 items-center gap-2 text-sm text-muted-foreground tv:text-base">
-      <Spinner role="presentation" aria-hidden="true" aria-label={undefined} className="size-3.5" />
-      <span aria-hidden="true" className="max-sm:hidden">
-        Reconnecting…
-      </span>
-    </span>
   );
 }
 
@@ -1015,16 +953,5 @@ function SectionTabs({ bar = false, className }: { bar?: boolean; className?: st
           </ButtonLink>
         ))}
     </nav>
-  );
-}
-
-function ErrorAlert({ error, onDismiss }: { error: string; onDismiss: () => void }) {
-  return (
-    <div className="flex items-center gap-2 rounded-lg bg-secondary/60 p-3">
-      <Problem className="flex-1 text-body" error={error} />
-      <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onDismiss}>
-        <X aria-hidden="true" />
-      </Button>
-    </div>
   );
 }

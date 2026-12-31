@@ -81,7 +81,7 @@
   --color-bar: var(--bar);
 }
 /* Couch's scales (Design → Tokens). Radius: what you press or type into is a capsule; a picture or a row inside a surface
-   has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl), a toast the largest (2xl). */
+   has a soft corner (sm, md); a surface that opens over the page has a larger one (lg, xl). */
 @theme {
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
@@ -133,7 +133,7 @@
   --secondary-hover: rgb(255 255 255 / 16%);
   /* A quiet button answers a pointer with its ink alone; one with a fill of its own writes it as `dark:bg-…` to keep it. */
   --ghost-hover: transparent;
-  /* Toasts' ground; the same colour as the bar's glass without a tone (@property --tone). */
+  /* The ground of what floats alone; the same colour as the bar's glass without a tone (@property --tone). */
   --bar: #1c1c1e;
   --muted: #171717;
   --muted-foreground: #bdbdbd;
@@ -195,8 +195,7 @@
   [data-slot="input-group"],
   [data-slot="select-trigger"],
   [data-slot="toggle"],
-  [data-slot="toggle-group-item"],
-  [data-sonner-toast] [data-button]
+  [data-slot="toggle-group-item"]
 ) {
   --radius: 9999px;
 }
@@ -318,8 +317,6 @@
     :focus-visible,
     :where([data-keyboard] .tv-presentation) :focus
   ),
-[data-sonner-toast]
-  [data-button]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
 :where([data-keyboard]) [role="menuitem"][data-strong]:focus,
 :is([role="slider"], [role="switch"], [role="checkbox"]):is(
   :focus-visible,
@@ -488,27 +485,9 @@
     opacity: 1;
   }
 }
-/* Toasts arrive like the other surfaces, over 200 ms, not sonner's 400 ms, so a leaving one has faded by the time sonner
-   unmounts it (200 ms). Sonner itself keeps them still with reduced motion. */
-[data-sonner-toaster] :is([data-sonner-toast], [data-sonner-toast] > *) {
-  transition-duration: 200ms;
-  transition-timing-function: var(--ease-out);
-}
-/* A toast hugs its words, its action beside them, at the toaster's right edge (the gutter), rather than a slab the
-   toaster's width. On phones, where sonner stretches both, the toaster spans the gutters and toasts still hug. */
-[data-sonner-toaster][data-x-position] {
-  width: var(--width);
-}
-@media (max-width: 600px) {
-  [data-sonner-toaster][data-x-position] {
-    width: auto;
-  }
-}
-[data-sonner-toaster][data-x-position] [data-sonner-toast] {
-  left: auto;
-  right: 0;
-  width: fit-content;
-  max-width: 100%;
+/* The connection is gone: what the bar controls rests until it is back. */
+.app-footer:has([data-notice-sign="offline"]) [data-bar-row] {
+  opacity: 0.4;
 }
 
 /* Desktop apps have no title bar (app/main.ts). As in t3code, headers drag the window
@@ -1249,18 +1228,18 @@ html:has([data-slot="popover-content"]) .player-next-up {
   grid-column: 2;
 }
 /* Live's status can be a full error sentence. Keep it out of the bar's intrinsic-width transport column. */
-[data-now-playing]:has(> [data-live-participation]) {
+[data-bar-row]:has(> [data-live-participation]) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 @media (width < 40rem) {
-  [data-now-playing]:has(> [data-live-participation]) {
+  [data-bar-row]:has(> [data-live-participation]) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  [data-now-playing]:has(> [data-live-participation]) > [data-live-participation] {
+  [data-bar-row]:has(> [data-live-participation]) > [data-live-participation] {
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  [data-now-playing]:has(> [data-live-participation]) > [data-bar-tools] {
+  [data-bar-row]:has(> [data-live-participation]) > [data-bar-tools] {
     grid-row: 1;
     grid-column: 2;
   }
@@ -1431,7 +1410,7 @@ html[data-cursor-hidden] * {
 :root {
   --object-shadow: 0 2rem 4rem -1rem rgb(0 0 0 / 72%), 0 0.5rem 1.25rem rgb(0 0 0 / 38%);
 }
-/* What floats over the page (the bar, toasts): a deep shadow under it and a 1px highlight along its top. */
+/* What floats over the page (the bar, Couch's line): a deep shadow under it and a 1px highlight along its top. */
 :root {
   --float-shadow: 0 1rem 2.5rem -0.75rem rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 9%);
 }

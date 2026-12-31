@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Problem } from "@/components/Problem";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
 import { coverAt } from "@/cover";
-import { offline } from "@/copy";
 import { cn } from "@/lib/utils";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { deviceId } from "@/session/device-id";
@@ -13,7 +11,6 @@ import { playOnToo } from "@/session/first-minute";
 import { useSessionGate } from "@/session/session-context";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { Onboarding } from "./Onboarding";
-import { StatusLine } from "./StatusLine";
 import { useShell } from "./shell-context";
 
 /** The page's one layout: what plays stands at the right, or under the title on a narrow screen, and lights the room. */
@@ -31,7 +28,6 @@ export function WelcomeStage({
   small?: boolean;
   children: ReactNode;
 }) {
-  const { state, connected, error } = useSessionGate();
   const { artwork } = useShownItem(playback);
   const light = useArtworkLight(coverAt(artwork.thumbnail, artwork.images, 16));
   const picture = playback ? (
@@ -49,9 +45,6 @@ export function WelcomeStage({
       objectBeside
       style={roomStyle(light)}
     >
-      {/* The page stands without the header, which says both elsewhere. */}
-      <Problem error={error} />
-      {state && !connected && <StatusLine busy>{offline(state.installationName)}</StatusLine>}
       {picture && !small && <div className="lg:hidden">{picture}</div>}
       {children}
     </Onboarding>

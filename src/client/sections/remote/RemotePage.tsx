@@ -1,4 +1,3 @@
-import { Problem } from "@/components/Problem";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
@@ -36,7 +35,7 @@ import type { RemoteTextField } from "../../../shared/remote";
 import { ButtonLink } from "@/components/ButtonLink";
 
 export function RemotePage() {
-  const { state, connected, tvPresentation, credentials, run, error, setError } = useSessionGate();
+  const { state, connected, tvPresentation, credentials, run } = useSessionGate();
   const shell = useShell();
   const { title, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
@@ -82,7 +81,6 @@ export function RemotePage() {
     tvPresentation,
     run,
   ]);
-  useEffect(() => () => setError(null), [setError]);
   const ready =
     connected &&
     allowed &&
@@ -123,7 +121,6 @@ export function RemotePage() {
             onValueChange={(value) => {
               if (!value) return;
               setBinding(null);
-              setError(null);
               setChosen(value);
             }}
             disabled={!connected}
@@ -167,7 +164,6 @@ export function RemotePage() {
                     ? "Selecting TV…"
                     : "Connected"}
         </p>
-        <Problem error={error} />
       </div>
       {target && (
         <>

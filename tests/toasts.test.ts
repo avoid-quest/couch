@@ -1,57 +1,80 @@
-import { expect, test } from "bun:test";
-import { toast, type ToastT } from "sonner";
-import { dismiss, isInToast, queued, waitingForTap } from "../src/client/toasts";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+import {
+  close,
+  currentLine,
+  dismiss,
+  dismissAll,
+  failed,
+  hold,
+  loading,
+  queued,
+  undoable,
+  waitingForTap,
+} from "../src/client/toasts";
 
-// sonner defers a dismissal's notice to a frame; there is no Toaster here to hear it.
-globalThis.requestAnimationFrame ??= (callback) => setTimeout(callback, 0) as unknown as number;
-globalThis.cancelAnimationFrame ??= (handle) => clearTimeout(handle);
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  dismissAll();
+  jest.useRealTimers();
+});
+const nothing = () => {};
 
-const press = (id: string | number) => {
-  const action = toast.getToasts().find((each) => each.id === id)?.action;
-  if (action && typeof action === "object" && "onClick" in action) action.onClick({} as never);
-};
-
-// Sonner keeps a leaving toast mounted for its exit, then removes whatever its id shows by then.
-test("once a kind's toast is leaving, its repeat takes a new id, so that exit can't take it away", () => {
-  toast.dismiss();
-  const leave = (id: string | number, how: "onAutoClose" | "onDismiss") => {
-    const each = toast.getToasts().find((each) => each.id === id) as ToastT | undefined;
-    each?.[how]?.(each);
-  };
-  const first = queued("Film", () => {});
-  leave(first, "onAutoClose");
-  const second = queued("Film", () => {});
-  expect(second).not.toBe(first);
-  leave(first, "onDismiss");
-  expect(queued("Show", () => {})).toBe(second);
-  press(second);
-  const third = queued("Film", () => {});
-  expect(third).not.toBe(second);
-  const sound = waitingForTap(() => {});
-  dismiss("tap-to-hear");
-  const again = waitingForTap(() => {});
-  expect(again).not.toBe(sound);
-  expect(
-    toast
-      .getToasts()
-      .filter((each) => each.id === third || each.id === again)
-      .map((each) => each.title),
-  ).toEqual(["Queued Film", "Sound is waiting for a tap"]);
+test("a new line replaces the last, and a list that loads is back once it is gone", () => {
+  loading("A list");
+  queued({ title: "Film" }, nothing);
+  undoable("Removed from Saved", nothing, { title: "Show" });
+  expect(currentLine()).toMatchObject({ text: "Removed from Saved", detail: "Show" });
+  jest.advanceTimersByTime(6_000);
+  expect(currentLine()?.kind).toBe("loading");
+  jest.advanceTimersByTime(60_000);
+  expect(currentLine()?.kind).toBe("loading");
+  dismiss("loading");
+  expect(currentLine()).toBeUndefined();
 });
 
-test("a press on a toast's button, or on its words, is told from one beside it", () => {
-  const real = globalThis.Element;
-  class Element {
-    constructor(private parents: string[]) {}
-    closest = (selector: string) => (this.parents.includes(selector) ? this : null);
-  }
-  globalThis.Element = Element as unknown as typeof real;
-  try {
-    expect(isInToast(new Element(["[data-sonner-toaster]"]) as unknown as EventTarget)).toBe(true);
-    expect(isInToast(new Element([]) as unknown as EventTarget)).toBe(false);
-    // The focus goes nowhere.
-    expect(isInToast(null)).toBe(false);
-  } finally {
-    globalThis.Element = real;
-  }
+test("nothing covers, replaces or closes Tap to hear: without the tap this device stays silent", () => {
+  waitingForTap(nothing);
+  failed("The sound didn't start.", new Error("audio context closed"));
+  loading("A list");
+  expect(currentLine()?.kind).toBe("tap-to-hear");
+  dismiss("loading");
+  close();
+  jest.advanceTimersByTime(60_000);
+  expect(currentLine()?.kind).toBe("tap-to-hear");
+  // What it hid has its whole time once somebody tapped, in Couch's words.
+  waitingForTap(nothing);
+  undoable("Hidden", nothing);
+  jest.advanceTimersByTime(60_000);
+  dismiss("tap-to-hear");
+  expect(currentLine()?.text).toBe("Hidden");
+  jest.advanceTimersByTime(6_000);
+  expect(currentLine()).toBeUndefined();
+  failed("The sound didn't start.", new Error("audio context closed"));
+  expect(currentLine()?.detail).toBeUndefined();
+});
+
+test("what failed stays longer, says why and offers to try again", () => {
+  let tries = 0;
+  failed("Couldn't save.", new TypeError("Failed to fetch"), { retry: () => tries++ });
+  expect(currentLine()).toMatchObject({ text: "Couldn't save", detail: "Couch didn't answer." });
+  jest.advanceTimersByTime(19_000);
+  currentLine()?.action?.run();
+  expect(tries).toBe(1);
+  jest.advanceTimersByTime(1_000);
+  expect(currentLine()).toBeUndefined();
+});
+
+test("a line stays while somebody points at it, for the rest of its time", () => {
+  undoable("Hidden", nothing);
+  jest.advanceTimersByTime(5_000);
+  hold("pointer", true);
+  jest.advanceTimersByTime(60_000);
+  expect(currentLine()?.text).toBe("Hidden");
+  hold("pointer", false);
+  jest.advanceTimersByTime(900);
+  expect(currentLine()?.text).toBe("Hidden");
+  jest.advanceTimersByTime(200);
+  expect(currentLine()).toBeUndefined();
 });

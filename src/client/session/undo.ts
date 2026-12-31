@@ -1,4 +1,5 @@
 import type { Action, SessionState } from "../../shared/protocol";
+import type { About } from "../toasts";
 
 type Resume = {
   entryId: string;
@@ -9,9 +10,10 @@ type Resume = {
 } | null;
 
 export type UndoPlan =
-  | { text: string; stoppedId: string; removed?: never }
+  | { text: string; about?: About; stoppedId: string; removed?: never }
   | {
       text: string;
+      about?: About;
       expectedCurrent: string | null;
       expectedQueueIds: string[];
       resume: Resume;
@@ -38,7 +40,11 @@ export function undoPlan(
   if (action.type === "stop") {
     const stoppedId = resume(before)?.playbackId;
     return stoppedId && (!action.playbackId || action.playbackId === stoppedId)
-      ? { text: "Stopped.", stoppedId }
+      ? {
+          text: "Stopped",
+          about: before.queue.find((entry) => entry.id === before.currentEntryId),
+          stoppedId,
+        }
       : null;
   }
   if (action.type === "remove") {
@@ -50,7 +56,8 @@ export function undoPlan(
     )
       return null;
     return {
-      text: `Removed ${before.queue[index]!.title}.`,
+      text: "Removed from Up next",
+      about: before.queue[index],
       expectedCurrent: before.currentEntryId === action.entryId ? null : before.currentEntryId,
       expectedQueueIds: after.queue.map((entry) => entry.id),
       resume: before.currentEntryId === action.entryId ? resume(before) : null,
@@ -67,7 +74,7 @@ export function undoPlan(
     if (!cleared.length || !after.queueRemoval || after.queueRemoval.entryId !== cleared[0])
       return null;
     return {
-      text: "Cleared Up next.",
+      text: "Cleared Up next",
       expectedCurrent: before.currentEntryId,
       expectedQueueIds: after.queue.map((entry) => entry.id),
       resume: null,

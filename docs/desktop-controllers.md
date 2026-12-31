@@ -22,8 +22,9 @@ the self-signed certificate.
 The Couch app runs in **This computer** (Full) or **Another Couch** (Client)
 mode. In Client mode the local Core stays stopped and the window loads the other
 Couch's own page, which pairs like a browser and pins its certificate, so no
-warning shows. If that Couch is unreachable, the app keeps trying and offers
-**Try again** or **Use this computer**; it never switches on its own.
+warning shows. If that Couch is unreachable, the app keeps trying, says so and
+offers **Try again**; it never switches on its own. The Couch's name in the
+header opens the choice of another Couch or **This computer**.
 
 Closing the window keeps Couch running (in the tray; minimized on Linux).
 **Quit Couch** in **Settings → This device**, the tray or the app menu stops the

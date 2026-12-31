@@ -1,3 +1,4 @@
+import { wasAnswered } from "@/session/what-failed";
 import { DidntLoad } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
 import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
@@ -48,7 +49,6 @@ import {
   type ItemKind,
 } from "@/detail-navigation";
 import { reorderedIds } from "@/lib/dnd";
-import { deviceName } from "@/copy";
 import type { PlayOutput } from "../../../shared/play-on";
 
 type ItemDetails =
@@ -214,11 +214,14 @@ function DetailLayout({
 
 // Core says why a verb failed; without its answer, Couch wasn't reached.
 function useDetailAction() {
-  const name = useSessionGate().state?.installationName;
-  return useMutation({
+  const action = useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),
-    onError: (error: Error) => failed(`Can't reach ${deviceName(name)}.`, error),
+    onError: (error: Error, run) =>
+      failed("That didn't work", error, {
+        retry: wasAnswered(error) ? () => action.mutate(run) : undefined,
+      }),
   });
+  return action;
 }
 
 function QueueDetails({ id }: { id: string }) {

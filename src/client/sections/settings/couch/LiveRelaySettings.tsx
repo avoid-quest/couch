@@ -60,7 +60,8 @@ export function LiveRelaySettings({
     },
     onSuccess: () =>
       notice(
-        `${host ? "This device" : device} reaches the relay. Try it from the device that listens too.`,
+        `${host ? "This device" : device} reaches the relay`,
+        "Try it from the device that listens too",
       ),
   });
   const save = useMutation({

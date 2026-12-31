@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MonitorSpeaker, Square, Users, X } from "lucide-react";
+import { failed } from "@/toasts";
 import { Level } from "@/components/Level";
 import {
   Button,
@@ -18,7 +19,6 @@ import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import { useDesktop } from "@/useDesktop";
 import { LiveListeners, LiveSettings } from "./LiveOperator";
 import { shareKindOf, viewerLine, type Viewer } from "./share";
@@ -86,7 +86,7 @@ export function SharingCapsule({
       <span role="status" aria-label={label} className="min-w-0 max-w-80 truncate">
         {liveTitle(sharing.source)}
       </span>
-      {/* An empty audience reads 0 here too, not only in its toast. */}
+      {/* An empty audience reads 0 here too, not only in its line. */}
       <span
         className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground tabular-nums"
         aria-label={`${viewers.length} ${sharing.source.intent === "live" ? "listening" : "watching"}`}
@@ -97,7 +97,7 @@ export function SharingCapsule({
     </button>
   );
   const panel = <SharingPanel sharing={sharing} viewers={viewers} onClose={() => setOpen(false)} />;
-  // Toasts' floating surface, without the bar's filter: the bar's glass is a page's one backdrop filter (design.md, Glass).
+  // The floating surface of Couch's line, without the bar's filter: the bar's glass is a page's one backdrop filter (design.md, Glass).
   return (
     <div
       data-live-sharing
@@ -170,7 +170,7 @@ function SharingPanel({
   viewers: Viewer[];
   onClose: () => void;
 }) {
-  const { state, connected, liveSharing, openMixer, setError } = useSessionGate();
+  const { state, connected, liveSharing, openMixer } = useSessionGate();
   // Read again on each render: quality and mute change the capture, not the session's state.
   const sharing = liveSharing.current() ?? shown;
   const [routes, setRoutes] = useState<Record<string, LiveRoute>>({});
@@ -292,13 +292,13 @@ function SharingPanel({
             onQuality={(quality) =>
               void liveSharing.setQuality(quality).then(
                 () => refresh((count) => count + 1),
-                (reason) => setError(errorText(reason)),
+                (reason) => failed("Couldn't change the picture", reason),
               )
             }
             onFrameRate={(rate) =>
               void liveSharing.setFrameRate(rate).then(
                 () => refresh((count) => count + 1),
-                (reason) => setError(errorText(reason)),
+                (reason) => failed("Couldn't change the picture", reason),
               )
             }
           />

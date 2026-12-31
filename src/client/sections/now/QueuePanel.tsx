@@ -364,7 +364,7 @@ export function QueuePanel({
                       >
                         Save as list
                       </DialogTrigger>
-                      {/* Up next's menu: Clear Up next, undone from its toast as Remove is. Its "…" goes with
+                      {/* Up next's menu: Clear Up next, undone from its line as Remove is. Its "…" goes with
                           the list, so the focus waits on the heading. */}
                       <RowOptions
                         title="Up next"

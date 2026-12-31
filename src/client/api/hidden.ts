@@ -7,7 +7,7 @@ import {
   type HiddenCandidate,
   type HiddenRule,
 } from "../../shared/hidden";
-import { failed, undoable } from "@/toasts";
+import { failed, undoable, type About } from "@/toasts";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
 
 // The session invalidates ["hidden"] whenever any device changes it.
@@ -38,7 +38,7 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
   const rules = useQuery({ ...query, enabled: connected, retry: false }).data?.rules ?? none;
   const isHidden = useCallback((item: HiddenCandidate) => matchesHidden(rules, item), [rules]);
   const hide = useCallback(
-    async (item: HiddenCandidate) => {
+    async function hide(item: HiddenCandidate & About): Promise<void> {
       const pending: HiddenRule = {
         id: `pending-${SecureRandom.uuidV4Unsafe()}`,
         kind: "item",
@@ -55,23 +55,26 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
           value: pending.value,
           label: pending.label,
         });
-        undoable(`Hid ${item.title}.`, () => {
+        const show = () => {
           client.setQueryData(
             query.queryKey,
             (current) =>
               current && { rules: current.rules.filter((other) => other.id !== rule.id) },
           );
           void removeHidden(credentials, rule.id)
-            .catch((reason) => failed(`Couldn't show ${item.title} again.`, reason))
+            .catch((reason) =>
+              failed("Couldn't show it again", reason, { about: item, retry: show }),
+            )
             .finally(() => client.invalidateQueries({ queryKey: query.queryKey }));
-        });
+        };
+        undoable("Hidden", show, item);
       } catch (reason) {
         // Offline the refetch below can't replace the guess, so it goes here.
         client.setQueryData(
           query.queryKey,
           (current) => current && { rules: current.rules.filter((rule) => rule.id !== pending.id) },
         );
-        failed(`Couldn't hide ${item.title}.`, reason);
+        failed("Couldn't hide it", reason, { about: item, retry: () => void hide(item) });
       } finally {
         await client.invalidateQueries({ queryKey: query.queryKey });
       }

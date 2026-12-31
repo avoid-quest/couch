@@ -56,7 +56,6 @@ test("an unsaved page adds only itself and cannot rename this browser", () =>
   values.set("couch.device-name", "Laptop");
   const planted = [{ origin: "http://evil.local:4100", name: "Kitchen" }, { origin: "http://two.local:4100", name: "Living room" }];
   location.hash = new URLSearchParams({ couches: JSON.stringify(planted), "device-name": "Renamed" }).toString();
-  await import("sonner");
   globalThis.document = { referrer: "http://evil.local:4100/" };
   const identity = await import("./src/client/session/device-id.ts");
   const connections = await import("./src/client/session/connection.ts");

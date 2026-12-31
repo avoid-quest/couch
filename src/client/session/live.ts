@@ -177,7 +177,7 @@ export function createLiveSession(options: {
             }),
           );
         } catch (cause) {
-          throw new Error("Couldn't change the picture. Try a lower quality.", { cause });
+          throw new Error("Try a lower quality.", { cause });
         }
       }));
   };

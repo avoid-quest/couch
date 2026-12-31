@@ -155,12 +155,21 @@ export function SavedPlaylists({
     const result = await write(listPath(target.id), { revision: target.revision }, "DELETE");
     if (!result) return;
     select(null);
-    const text = `Deleted ${target.name}.`;
     const undoToken = result.undoToken;
     if (undoToken && session)
-      session.offerUndo(text, async () => {
-        await apiSend(credentials, "/api/playlists/restore", { token: undoToken }, "POST", 30_000);
-      });
+      session.offerUndo(
+        "Deleted this list",
+        async () => {
+          await apiSend(
+            credentials,
+            "/api/playlists/restore",
+            { token: undoToken },
+            "POST",
+            30_000,
+          );
+        },
+        { title: target.name },
+      );
   };
   const full = playlists.length >= 100;
 

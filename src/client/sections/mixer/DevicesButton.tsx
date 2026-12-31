@@ -13,7 +13,7 @@ import {
 } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { MediaArtwork } from "@/components/MediaArtwork";
-import { Problem } from "@/components/Problem";
+import { NoticePlace } from "@/sections/shell/NoticeLine";
 import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
 import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
@@ -172,17 +172,19 @@ function Panel({
       >
         <SheetTitle className="sr-only">Devices</SheetTitle>
         <div className="grid w-full max-w-xl gap-2">
-          {isPlaying && (
-            <Playing
-              state={state}
-              connected={connected}
-              run={run}
-              place={place}
-              asksHere={!isRemote}
-            />
-          )}
-          {/* The page says it too, but this covers it. */}
-          <Problem error={gate?.error} className="px-1" />
+          {/* It covers the bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll. */}
+          <div className="sticky top-0 z-10 -mx-1 min-w-0 bg-background px-1 has-[>:only-child:empty]:hidden">
+            <NoticePlace />
+            {isPlaying && (
+              <Playing
+                state={state}
+                connected={connected}
+                run={run}
+                place={place}
+                asksHere={!isRemote}
+              />
+            )}
+          </div>
           {mixer(true)}
           {others}
         </div>
@@ -191,7 +193,7 @@ function Panel({
   );
 }
 
-/** What plays, over the mixer on a phone, which covers the bar: it stays while the devices scroll under it. */
+/** What plays, over the mixer on a phone, which covers the bar. */
 function Playing({
   state,
   connected,
@@ -201,10 +203,7 @@ function Playing({
 }: Pick<Props, "state" | "connected" | "run"> & { place: string; asksHere: boolean }) {
   const { title, artwork } = useWhatPlays();
   return (
-    <div
-      data-nav-row
-      className="sticky top-0 z-10 -mx-1 flex min-h-14 items-center gap-3 bg-background px-1 pt-3 pb-1"
-    >
+    <div data-nav-row className="flex min-h-14 items-center gap-3 pt-3 pb-1">
       <MediaArtwork
         {...artwork}
         className="aspect-square h-11 w-auto max-w-20 shrink-0 rounded-sm object-contain [&:is(img)]:aspect-auto"

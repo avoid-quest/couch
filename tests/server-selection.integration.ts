@@ -12,6 +12,7 @@ import type { Action, ServerMessage, SessionState } from "../src/shared/protocol
 import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
 import { applyUndo, undoPlan } from "../src/client/session/undo";
 import { stopsHere } from "../src/client/session/where-it-plays";
+import { hadHappened } from "../src/client/session/what-failed";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -1223,6 +1224,22 @@ test("naming a private Playback is refused and changes nothing", async () => {
       f.speaker.state.outputs?.map((output) => output.deviceId),
       [speakerId],
     );
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Play that happened, though nobody answered, is told from one that failed", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.host, "film", hostId);
+    const again = f.play(f.host, "film", hostId);
+    const refusal = await again.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    assert.ok(hadHappened(refusal), String(refusal));
+    assert.equal(hadHappened(new Error("This isn't playing anymore.")), false);
   } finally {
     await f.close();
   }

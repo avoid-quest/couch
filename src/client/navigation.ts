@@ -1,3 +1,4 @@
+import { isInNotice } from "./toasts";
 import { useEffect, useEffectEvent } from "react";
 import type { NavigationKey } from "../shared/protocol";
 import { isTvPresentation } from "./session/presentation";
@@ -15,7 +16,7 @@ export const openLayer =
 /** A slider: Video.js's element, or the input in a shared one's thumb. */
 export const sliders = '[role="slider"], input[type="range"]';
 const localOnly = "[data-tv-local-only], .tv-local-only";
-const toaster = "[data-sonner-toaster]";
+const lineAtTop = '[data-notice="top"]';
 const navigationRow = '[data-nav-row], [data-slot="field"]';
 let remoteNavigation = false;
 // The TV fader that OK handed the Up/Down keys to (#644 ticket 12).
@@ -42,12 +43,13 @@ const navigationScope = () =>
   lastVisible("[data-tv-navigation-scope]") ??
   document.querySelector<HTMLElement>(".watch-mode") ??
   document.body;
-// A toast's action is reached only by Up past the top (moveFocus), never in passing.
+// Couch's line (NoticeLine) is a stop above the bar; over the player's top it is reached only by Up past the top
+// (moveFocus), never in passing.
 const controlsIn = (scope: HTMLElement) =>
   [...scope.querySelectorAll<HTMLElement>(focusable)].filter(
     (element) =>
       visible(element) &&
-      !element.closest(toaster) &&
+      !element.closest(lineAtTop) &&
       (!remoteNavigation || !element.closest(localOnly)) &&
       !element.matches('[role="tablist"], [role="tabpanel"]') &&
       (element.tabIndex >= 0 || element.matches('[role="option"], [role^="menuitem"]')),
@@ -134,9 +136,13 @@ function moveFocus(key: string) {
   const scope = navigationScope();
   const controls = controlsIn(scope);
   const active = document.activeElement;
-  // Any arrow leaves a toast's action; sonner returns focus to where it came from.
-  if (active instanceof HTMLElement && active.closest(toaster)) {
-    active.blur();
+  // Any arrow leaves the line at the top, which returns the focus to where it came from; sideways lie its own buttons.
+  if (active instanceof HTMLElement && active.closest(lineAtTop)) {
+    const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+    const buttons = [...document.querySelectorAll<HTMLElement>(`${lineAtTop} button`)];
+    const beside = step ? buttons[buttons.indexOf(active) + step] : undefined;
+    if (beside) focus(beside);
+    else active.blur();
     return;
   }
   if (
@@ -176,7 +182,8 @@ function moveFocus(key: string) {
   const from = box(active);
   const horizontal = key === "ArrowLeft" || key === "ArrowRight";
   const own = active.closest(navigationRow);
-  const row = key === "ArrowRight" ? own : null;
+  const inBar = active.closest("[data-now-playing]");
+  const row = (key === "ArrowRight" && own) || (horizontal && inBar) || null;
   const destinations = row
     ? controls.filter((element) => row.contains(element))
     : !horizontal && content?.contains(active)
@@ -216,6 +223,10 @@ function moveFocus(key: string) {
       )
     );
   };
+  // The bar's own rows (Couch's line, the timeline, the controls) come before the page that scrolls under them; Left and
+  // Right stay in them.
+  const wait = (element: HTMLElement) =>
+    (last(element) ? 100_000 : 0) + (inBar && !inBar.contains(element) ? 50_000 : 0);
   const candidates = destinations
     .filter((element) => element !== active)
     .map((element) => {
@@ -232,7 +243,7 @@ function moveFocus(key: string) {
       const beside = horizontal
         ? to.bottom <= from.top || to.top >= from.bottom
         : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
-      return { element, forward, beside, score: forward + penalty + (last(element) ? 100_000 : 0) };
+      return { element, forward, beside, score: forward + penalty + wait(element) };
     })
     .filter((candidate) => candidate.forward > 1 && !candidate.beside)
     .sort((a, b) => a.score - b.score);
@@ -248,10 +259,7 @@ function moveFocus(key: string) {
           const sameColumn = content?.contains(active) && content.contains(candidate.element);
           return {
             row: unit,
-            edge:
-              Math.max(0, past(to)) +
-              (sameColumn ? 0 : sideways(to)) +
-              (last(candidate.element) ? 100_000 : 0),
+            edge: Math.max(0, past(to)) + (sameColumn ? 0 : sideways(to)) + wait(candidate.element),
           };
         })
       : [];
@@ -274,17 +282,14 @@ function moveFocus(key: string) {
           visible,
         )
       : undefined;
-  // Up with nothing above (the header's tabs, the top of the player's band) reaches the newest toast's action.
-  // Sonner keeps the toasts past the two it shows, and each one leaving, mounted but unseen.
-  const toast =
+  // Up with nothing above (the header's tabs, the top of the player's band) reaches the line's button.
+  const notice =
     key === "ArrowUp" && !best
-      ? [
-          ...scope.querySelectorAll<HTMLElement>(
-            `${toaster} [data-sonner-toast][data-visible="true"]:not([data-removed="true"]) [data-button]`,
-          ),
-        ].find((element) => visible(element) && (!remoteNavigation || !element.closest(localOnly)))
+      ? [...document.querySelectorAll<HTMLElement>("[data-notice-action]")].find(
+          (element) => visible(element) && (!remoteNavigation || !element.closest(localOnly)),
+        )
       : undefined;
-  focus(rail ?? tab ?? best?.element ?? toast);
+  focus(rail ?? tab ?? best?.element ?? notice);
 }
 
 /** Opens the menu of the item whose primary target this is (`data-item-menu`), as right-click does (RowMenu.tsx). */
@@ -537,9 +542,9 @@ export function useNavigation(onBack: () => void) {
       if (event.key === "Escape" || (isTvPresentation() && event.key === "BrowserBack")) {
         if (lastVisible(portals)) return;
         event.preventDefault();
-        // Back on a toast's action leaves it, as sonner returns focus to where it came from.
-        if (target?.closest(toaster)) {
-          target.blur();
+        // Back on the line leaves it, which returns the focus to where it came from.
+        if (isInNotice(target)) {
+          target?.blur();
           return;
         }
         const localBack = [

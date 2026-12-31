@@ -22,6 +22,7 @@ import { playbackDefault } from "../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../shared/video-quality";
 import type { WebMediaSource } from "./web-media";
 import { QUEUE_FULL, STORAGE_ERROR, PLAY_CANCELED } from "./messages";
+import { ALREADY_QUEUED } from "../shared/play-on";
 import type { PlaybackContinuation } from "./continuation";
 import * as Queue from "@avoid.quest/media/queue";
 import type { AudioQueueError } from "@avoid.quest/media";
@@ -111,7 +112,7 @@ const clockTolerance = 0.25;
 // How long before an item ends the next one is resolved. Sites take up to a second and a half.
 const aheadSeconds = 20;
 const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
-  DUPLICATE_ENTRY: "That's already in Up next.",
+  DUPLICATE_ENTRY: ALREADY_QUEUED,
   ENTRY_NOT_FOUND: "It's no longer in Up next.",
   QUEUE_FULL,
   UNDO_MISMATCH: "Up next changed meanwhile. Try again.",

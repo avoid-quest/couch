@@ -41,7 +41,11 @@ export function IdentifiedSection({
                   entry.heardIn.mediaId && available
                     ? (position) =>
                         void playHistory(
-                          { mediaId: entry.heardIn.mediaId!, playable: true },
+                          {
+                            mediaId: entry.heardIn.mediaId!,
+                            playable: true,
+                            title: entry.heardIn.title,
+                          },
                           { position },
                         )
                     : undefined
