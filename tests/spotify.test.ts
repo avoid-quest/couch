@@ -169,10 +169,12 @@ test("A Spotify track plays its YouTube upload, and nothing that is live or anot
   const { url, item } = await catalog(
     ["Global Warming (cover)", "Garage Singer", 85],
     ["Global Warming", "Pitbull"],
+    // Their own upload, but not the recording that the track is.
+    ["Global Warming", "Pitbull", 200],
     ["Pitbull - Global Warming ft. Sensato (Official Audio)", "Mr305", 86],
   ).match(track);
   expect(queries).toEqual(["Pitbull Sensato Global Warming"]);
-  expect(url).toBe("https://www.youtube.com/watch?v=video2");
+  expect(url).toBe("https://www.youtube.com/watch?v=video3");
   expect(item.url).toBe(track);
   await expect(
     catalog(["Global Warming", "Pitbull"], ["Pitbull - Global Wars", "Pitbull", 85]).match(track),
