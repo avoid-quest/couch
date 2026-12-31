@@ -824,7 +824,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         )
         .all(mediaId);
     },
-    sharedHistory(limit = 40, include: (mediaId: string) => boolean = () => true): HistoryItem[] {
+    sharedHistory(limit = 40, include: (item: HistoryItem) => boolean = () => true): HistoryItem[] {
       const items: HistoryItem[] = [];
       const maximum = Math.max(1, Math.min(100, Math.floor(limit) || 40));
       const statement = db.query<ProgressRow, []>(`SELECT ${progressColumns} FROM (
@@ -832,7 +832,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
         FROM viewing_progress WHERE lastPlayedAt IS NOT NULL
       ) WHERE latest = 1 ORDER BY lastPlayedAt DESC, mediaId`);
       for (const row of statement.iterate()) {
-        if (include(row.mediaId)) items.push(progressView(row));
+        const item = progressView(row);
+        if (include(item)) items.push(item);
         if (items.length === maximum) break;
       }
       return items;

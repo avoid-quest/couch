@@ -19,7 +19,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { usePlayOn } from "@/components/PlayOn";
-import { historyQuery } from "@/api/progress";
+import { continueQuery, historyQuery } from "@/api/progress";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import type { MenuAction } from "@/components/RowMenu";
@@ -132,6 +132,10 @@ export function HomePage() {
   const hasRow = (id: HomeRowId) => onHome.some((row) => row.id === id);
   const historyShown = hasRow("continue") || hasRow("recent");
   const history = useQuery({ ...historyQuery(credentials), enabled: connected && historyShown });
+  const continueHeld = useQuery({
+    ...continueQuery(credentials),
+    enabled: connected && hasRow("continue"),
+  });
   const later = useQuery({ ...forLaterQuery(credentials), enabled: connected && hasRow("later") });
   const {
     stations: allStations,
@@ -219,19 +223,12 @@ export function HomePage() {
   const upcoming = playbackControls(state).queue ? queue.slice(cursor + 1) : [];
 
   const past = history.data?.items ?? [];
-  // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
-  // the same known media is one programme, its latest; an item whose media isn't known stays itself.
+  const started = continueHeld.data?.items ?? [];
+  // One programme can be known by each form of its link (a share's ?si=, a moved catalogue).
   const identityOf = (url?: string) =>
     (url && mediaIdentity(providerMediaPage(url) ?? url)) || undefined;
   // An item whose media isn't known is kept apart from the others by its exact page.
   const keyOf = (url?: string) => identityOf(url) ?? url;
-  const started = past.filter(
-    (item, index) =>
-      item.position > 0 &&
-      !item.watched &&
-      (!identityOf(item.url) ||
-        past.findIndex((other) => identityOf(other.url) === identityOf(item.url)) === index),
-  );
   // What plays or waits paused in another Playback this window sees is that Playback's, not Continue's.
   const elsewhere = new Set(
     (state?.playbacks ?? [])
@@ -249,7 +246,7 @@ export function HomePage() {
     ? undefined
     : current && state.player.status !== "error"
       ? { kind: "playing" }
-      : hasRow("continue") && history.isPending
+      : hasRow("continue") && continueHeld.isPending
         ? undefined
         : hasRow("continue") && resumeLead
           ? { kind: "continue", item: resumeLead }
@@ -259,7 +256,8 @@ export function HomePage() {
               hasRow("radio") && firstOnAir
               ? { kind: "radio", station: firstOnAir, show: onAir(firstOnAir.id)! }
               : null;
-  const playingMedia = current && past.find((item) => item.queueEntryId === current.id)?.mediaId;
+  const playingMedia =
+    current && [...past, ...started].find((item) => item.queueEntryId === current.id)?.mediaId;
   // Play replaces the hero's verbs with its playing title. Hand over lost focus,
   // as page entry would, unless the user moved elsewhere while playback started.
   const leading = useRef(false);
@@ -287,11 +285,11 @@ export function HomePage() {
       document.querySelector<HTMLElement>("[data-home-hero] [data-page-first]")?.focus();
   }, [hero?.kind]);
   // Shelves keep the order Home opened with, less the item that led it then, so nothing moves under the focus: a station that starts playing stays where it is, marked Playing.
-  const historyReady = hero !== undefined && !history.isPending;
+  const continueReady = !hasRow("continue") || !continueHeld.isPending;
   const continued = useKeptOrder(
     unfinished,
     (item) => item.mediaId,
-    historyReady,
+    hero !== undefined && continueReady,
     hero?.kind === "continue" ? hero.item.mediaId : playingMedia,
   );
   // Played recently and For later leave out what Continue shows, or would if it weren't playing elsewhere.
@@ -303,7 +301,7 @@ export function HomePage() {
       (item) => !(item.position > 0 && !item.watched) && !continuing.has(keyOf(item.url)),
     ),
     (item) => item.mediaId,
-    historyReady,
+    hero !== undefined && continueReady && !history.isPending,
     playingMedia,
   );
   // One Radio shelf: your stations (played here lately, saved) first, then the rest on air (on-air.ts).
@@ -644,11 +642,13 @@ export function HomePage() {
     connected &&
     (id === "later"
       ? later.isPending
-      : id === "continue" || id === "recent"
-        ? history.isPending
-        : id === "radio"
-          ? onAirPending
-          : false);
+      : id === "continue"
+        ? continueHeld.isPending
+        : id === "recent"
+          ? history.isPending
+          : id === "radio"
+            ? onAirPending
+            : false);
   const section = (id: HomeRow["id"]) =>
     lists[id] ||
     (!isHomePage(id) &&
@@ -674,16 +674,21 @@ export function HomePage() {
     return all;
   }, []);
 
+  const continueFailed = hasRow("continue") && continueHeld.error;
   return (
     <section data-page="Home" aria-label="Home" className="grid gap-section">
       <PageHeader title="Home" hidden />
-      {historyShown && history.error && (
+      {(continueFailed || (hasRow("recent") && history.error)) && (
         <Alert variant="destructive">
           <AlertDescription>
-            {hasRow("continue") ? "Couldn't load Continue." : "Couldn't load Played recently."}
+            {continueFailed ? "Couldn't load Continue." : "Couldn't load Played recently."}
           </AlertDescription>
           <AlertAction>
-            <Button variant="ghost" size="sm" onClick={() => void history.refetch()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void Promise.all([continueHeld.refetch(), history.refetch()])}
+            >
               {TRY_AGAIN}
             </Button>
           </AlertAction>

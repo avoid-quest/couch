@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCatalog, type Viewing } from "../src/server/catalog";
-import { openStore } from "../src/server/store";
+import { playbackMediaId } from "../src/server/progress";
+import { openStore, type Store } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
+import type { HistoryItem } from "../src/shared/viewing";
 
 const mediaId = `media:${"a".repeat(64)}`;
 async function history(
@@ -32,6 +34,14 @@ async function history(
       images,
     },
   );
+  try {
+    return (await read(store))[0];
+  } finally {
+    store.close();
+  }
+}
+
+async function read(store: Store, query = "") {
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
     viewing: {
@@ -45,16 +55,12 @@ async function history(
       } as Viewing,
     },
   });
-  try {
-    const response = await catalog.handle(
-      new Request("http://couch.local/api/progress/history"),
-      false,
-    );
-    assert.equal(response.status, 200);
-    return (await response.json()).items[0];
-  } finally {
-    store.close();
-  }
+  const response = await catalog.handle(
+    new Request(`http://couch.local/api/progress/history${query}`),
+    false,
+  );
+  assert.equal(response.status, 200);
+  return (await response.json()).items;
 }
 
 test("history gives a cover in the sizes it was played with", async () => {
@@ -134,4 +140,47 @@ test("live and radio history cannot expose a finite provider identity", async ()
   const source = "web:https://www.youtube.com/watch?v=abcdefghijk";
   assert.equal((await history(source, undefined, true)).url, undefined);
   assert.equal((await history(source, "radio")).url, undefined);
+});
+
+test("a half-watched film stays in Continue however much was finished since", async () => {
+  const store = openStore(":memory:");
+  const play = (link: string, position: number, watched: boolean, lastPlayedAt: number) => {
+    const entry = { id: `entry-${lastPlayedAt}`, title: link, source: `web:${link}` };
+    store.saveProgress(
+      "household",
+      {
+        mediaId: playbackMediaId(entry)!,
+        title: entry.title,
+        position,
+        duration: 1000,
+        watched,
+        lastPlayedAt,
+      },
+      entry,
+    );
+  };
+  const film = "https://www.raiplay.it/video/2026/09/film.html";
+  // The same film under a shared link, finished later, and one left again later.
+  const finished = "https://www.youtube.com/watch?v=finished001";
+  const left = "https://www.youtube.com/watch?v=leftagain01";
+  play(film, 183, false, 1);
+  play(finished, 50, false, 2);
+  play(left, 60, false, 3);
+  for (let song = 0; song < 45; song++)
+    play(`https://artist.bandcamp.com/track/song-${song}`, 0, true, 10 + song);
+  play(`${finished}&si=share`, 0, true, 60);
+  play(`${left}&si=share`, 70, false, 61);
+  try {
+    const items = await read(store, "?unfinished");
+    assert.deepEqual(
+      items.map((item: HistoryItem) => [item.url, item.position]),
+      [
+        [left, 70],
+        [film, 183],
+      ],
+    );
+    assert.equal((await read(store)).length, 40);
+  } finally {
+    store.close();
+  }
 });

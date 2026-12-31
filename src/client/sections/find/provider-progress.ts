@@ -1,4 +1,5 @@
 import {
+  mediaIdentity,
   providerForUrl,
   publicProviderMediaUrl,
   type ProviderItem,
@@ -8,17 +9,7 @@ import { animeUnityPageUrl } from "../../../shared/animeunity";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "../../collection-target";
 
-/** Which provider media a public page plays, the same across its healed domains and slugs; undefined when that isn't known. */
-export function mediaIdentity(value: string) {
-  const publicUrl = publicProviderMediaUrl(value);
-  if (!publicUrl) return;
-  const url = new URL(publicUrl);
-  const title = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/);
-  // Healing changes SC's origin; locale/slug changes do not change its title/episode IDs.
-  return title
-    ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
-    : publicUrl;
-}
+export { mediaIdentity };
 
 export function progressFor(item: ProviderItem, history: HistoryItem[]) {
   const key = item.kind === "media" && !item.live ? mediaIdentity(item.url) : undefined;

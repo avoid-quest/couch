@@ -245,6 +245,18 @@ export function providerMediaPage(value: string): string | undefined {
   }
 }
 
+/** Which provider media a public page plays, the same across its healed domains and slugs; undefined when that isn't known. */
+export function mediaIdentity(value: string) {
+  const publicUrl = publicProviderMediaUrl(value);
+  if (!publicUrl) return;
+  const url = new URL(publicUrl);
+  const title = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/);
+  // Healing changes SC's origin; locale/slug changes do not change its title/episode IDs.
+  return title
+    ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
+    : publicUrl;
+}
+
 export const providerNames: Record<ProviderId, string> = {
   youtube: "YouTube",
   raiplay: "RaiPlay",
