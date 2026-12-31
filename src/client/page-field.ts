@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 /** What the header's field looks through on a page that holds a lot: it says so with a tag, and looks there first. */
 export type PageField = {
@@ -29,17 +29,34 @@ const subscribe = (listener: () => void) => {
 export const usePageField = () => useSyncExternalStore(subscribe, () => shown);
 
 /** The page's tag goes, and the field looks everywhere for what was typed, until another page shows. */
-export function searchEverywhere() {
+export function searchEverywhere(text = shown.page?.value) {
   const { page } = shown;
   if (!page) return;
-  set({ page, left: page.value });
+  set({ page, left: text });
   page.onChange("");
 }
 
 /** A page's own search, in the header's one field. */
 export function SearchHere(props: PageField) {
   const { label, value } = props;
-  useEffect(() => set({ ...shown, page: props }), [label, value]);
+  // What it does follows the page's other filters, which change without a new word.
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
+  useEffect(
+    () =>
+      set({
+        ...shown,
+        page: {
+          label,
+          value,
+          onChange: (next) => latest.current.onChange(next),
+          onEnter: () => latest.current.onEnter?.(),
+        },
+      }),
+    [label, value],
+  );
   useEffect(() => () => set({}), []);
   return null;
 }

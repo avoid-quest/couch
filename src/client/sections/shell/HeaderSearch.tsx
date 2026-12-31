@@ -115,13 +115,20 @@ export function HeaderSearch(props: { className?: string }) {
 
 /** The field on a page that holds a lot: it looks there. Its tag, or Backspace while it is empty, makes it look everywhere. */
 function HereSearch({
-  page: { label, value, onChange, onEnter },
+  page: { label, value: found, onChange, onEnter },
   className,
 }: {
   page: PageField;
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  // What the page looks for comes back by its address, a moment later: meanwhile the field keeps what is typed, and its caret.
+  const [typed, setTyped] = useState<string>();
+  const value = typed ?? found;
+  const change = (next: string) => {
+    if (typed !== undefined) setTyped(next);
+    onChange(next);
+  };
   return (
     <form
       role="search"
@@ -135,7 +142,11 @@ function HereSearch({
     >
       <InputGroup className="glass pr-0">
         <InputGroupAddon className="shrink-0 pl-1.5">
-          <SearchToken label={label} onRemove={searchEverywhere} />
+          <SearchToken
+            label={label}
+            isReached={isTvPresentation()}
+            onRemove={() => searchEverywhere()}
+          />
         </InputGroupAddon>
         <InputGroupInput
           ref={input}
@@ -148,38 +159,69 @@ function HereSearch({
           maxLength={200}
           className="h-full min-w-0 [&::-webkit-search-cancel-button]:hidden"
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onFocus={() => setTyped(found)}
+          onBlur={() => setTyped(undefined)}
+          // A link is no word of this page's: everywhere it plays.
+          onChange={({ target }) =>
+            isLink(target.value) ? searchEverywhere(target.value) : change(target.value)
+          }
           onKeyDown={(event) => {
-            if (event.key === "Backspace" && !value) {
+            const { selectionStart, form } = event.currentTarget;
+            // A remote's arrows leave the text at either end, for the tag and for Clear, and go on to the page.
+            const buttons = [...(form?.querySelectorAll("button") ?? [])];
+            const beside =
+              (event.key === "ArrowLeft" && selectionStart === 0 && buttons[0]) ||
+              (event.key === "ArrowRight" &&
+                value &&
+                selectionStart === value.length &&
+                buttons[1]);
+            if (isTvPresentation() && beside) {
+              event.preventDefault();
+              beside.focus();
+            } else if (event.key === "ArrowDown") {
+              const page = document.querySelector<HTMLElement>("[data-page]");
+              if (!page) return;
+              event.preventDefault();
+              focusPageControl(page);
+            } else if (event.key === "Backspace" && !value) {
               event.preventDefault();
               searchEverywhere();
             } else if (event.key === "Escape" && !isTvPresentation()) {
               event.preventDefault();
-              if (value) onChange("");
+              if (value) change("");
               else input.current?.blur();
             }
           }}
         />
-        {value && <ClearField onClear={() => (onChange(""), input.current?.focus())} />}
+        {value && <ClearField onClear={() => (change(""), input.current?.focus())} />}
       </InputGroup>
     </form>
   );
 }
 
 /** What the field is narrowed to. A press takes it away. */
-function SearchToken({ label, onRemove }: { label: string; onRemove: () => void }) {
+function SearchToken({
+  label,
+  isReached = false,
+  onRemove,
+}: {
+  label: string;
+  isReached?: boolean;
+  onRemove: () => void;
+}) {
   return (
     <button
       type="button"
-      tabIndex={-1}
+      // Backspace takes it away; a remote has none, and goes to it.
+      tabIndex={isReached ? 0 : -1}
       data-search-token
       aria-label={`Remove ${label}`}
       title={`Remove ${label}`}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onRemove}
-      className="h-8 min-w-8 max-w-32 shrink-0 cursor-pointer truncate rounded-sm bg-white/17 px-2.5 text-body text-white hover:bg-white/25"
+      className="relative h-8 max-w-32 min-w-11 shrink-0 cursor-pointer rounded-sm after:absolute after:-inset-1.5 bg-white/17 px-2.5 text-body text-white hover:bg-white/25"
     >
-      {label}
+      <span className="block truncate">{label}</span>
     </button>
   );
 }

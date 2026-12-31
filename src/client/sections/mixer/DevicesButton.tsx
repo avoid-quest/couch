@@ -1,21 +1,12 @@
 import { useContext, useRef, useState } from "react";
 import { X } from "lucide-react";
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from "@avoid.quest/ui";
+import { Button, SheetClose } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { NoticePlace } from "@/sections/shell/NoticeLine";
-import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
+import { Pane } from "@/components/Pane";
+import { PlaybackTransport } from "@/components/PlaybackTransport";
 import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
 import { adjust, sliders } from "@/navigation";
@@ -148,43 +139,21 @@ function Panel({
       <PlayingNow titled={false} />
     </div>
   );
-  if (tv || isDesktop)
-    return (
-      <Popover open={open} onOpenChange={onOpenChange}>
-        <PopoverTrigger render={trigger} />
-        {open && (
-          <PopoverContent
-            ref={panel}
-            {...toolPanel(button.current)}
-            aria-label="Devices"
-            initialFocus={initialFocus}
-            // As high as the room over the bar, or it would open beside the button instead.
-            className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
-          >
-            {mixer(tv || !isWide)}
-            {elsewhere && others}
-          </PopoverContent>
-        )}
-      </Popover>
-    );
+  const isOver = tv || isDesktop;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger render={trigger} />
-      <SheetContent
-        ref={panel}
-        side="bottom"
-        initialFocus={initialFocus}
-        showCloseButton={!isPlaying}
-        className={cn(
-          "mx-auto w-full max-w-xl gap-0 overflow-hidden rounded-t-lg px-(--gutter)",
-          !isPlaying && "pt-3",
-        )}
-      >
-        <SheetTitle className="sr-only">Devices</SheetTitle>
-        {/* It covers the bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll. */}
-        <div className="-mx-1 min-w-0 shrink-0 px-1 has-[>:only-child:empty]:hidden">
-          <NoticePlace />
-          {isPlaying && (
+    <Pane
+      ref={panel}
+      trigger={trigger}
+      anchor={button}
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Devices"
+      initialFocus={initialFocus}
+      // It covers a phone's bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll.
+      head={
+        isPlaying ? (
+          <>
+            <NoticePlace />
             <Playing
               state={state}
               connected={connected}
@@ -192,14 +161,16 @@ function Panel({
               place={place}
               asksHere={!isRemote}
             />
-          )}
-        </div>
-        <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain pb-8">
-          {open && mixer(true)}
-          {others}
-        </div>
-      </SheetContent>
-    </Sheet>
+          </>
+        ) : (
+          "own"
+        )
+      }
+    >
+      {!isOver && !isPlaying && <NoticePlace />}
+      {open && mixer(!isOver || tv || !isWide)}
+      {(!isOver || elsewhere) && others}
+    </Pane>
   );
 }
 

@@ -187,22 +187,15 @@ export function NowPlayingBar({
         <LiveBar state={state} connected={connected} run={run} onOpen={() => onOpen()} />
       ) : (
         <div data-bar-row>
-          {/* The title is the control, across the whole line, and the picture a pointer's target for it; the line under it keeps
-          its own links, so they sit outside the title's button. */}
-          <div className="flex min-w-0 items-center gap-4 max-sm:gap-3">
-            <button
-              data-bar-art
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
-              onClick={() => onOpen()}
-            >
+          {/* All of this side opens the player: the title's button lies over it, under the links of its second line. */}
+          <div className="relative -my-2 flex min-w-0 items-center gap-4 self-stretch max-sm:gap-3">
+            <span data-bar-art aria-hidden="true">
               <MediaArtwork {...artwork} />
-            </button>
+            </span>
             <div data-bar-title className="min-w-0 flex-1">
               <button
                 type="button"
-                className="block max-w-full cursor-pointer truncate text-left text-body"
+                className="block w-full cursor-pointer truncate text-left text-body after:absolute after:inset-0"
                 aria-label={`Open player: ${title}`}
                 title={title}
                 onClick={() => onOpen()}
@@ -220,7 +213,7 @@ export function NowPlayingBar({
                     creator={current.creator}
                     collection={current.collection}
                     radio={station}
-                    className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
+                    className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:relative [&_a]:z-1 [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
                   />
                 </span>
                 <span role="status" className="min-w-0 truncate empty:hidden" title={status}>

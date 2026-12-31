@@ -4,7 +4,7 @@ import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
 import { useDesktop } from "@/useDesktop";
-import { SharePanel } from "./SharePanel";
+import { Pane } from "@/components/Pane";
 import { shareTitle, viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
@@ -66,7 +66,6 @@ const useIsInHeader = () => {
  * can hide the button (a TV does by default), never what goes out.
  */
 export function ShareControl() {
-  const { tvPresentation } = useSessionGate();
   const shared = useSharing();
   const isInHeader = useIsInHeader();
   const { shown } = useShowShare();
@@ -76,11 +75,7 @@ export function ShareControl() {
       <Pill shared={shared} className="@max-[70rem]/header:[&_[data-share-title]]:sr-only" />
     ) : null;
   if (!shown || !mayShare()) return null;
-  return (
-    <ShareButton tv={tvPresentation} className="text-foreground touch:hidden tv:inline-flex">
-      Share
-    </ShareButton>
-  );
+  return <ShareButton className="text-foreground touch:hidden tv:inline-flex">Share</ShareButton>;
 }
 
 /** The same above the bar, on a phone. */
@@ -101,30 +96,28 @@ export function SharingInPlayer() {
 }
 
 function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) {
-  const { tvPresentation } = useSessionGate();
   const [share, askForShare] = usePart(loadShare);
   useEffect(askForShare, []);
-  return share ? <share.SharingPill {...props} tv={tvPresentation} /> : null;
+  return share ? <share.SharingPill {...props} /> : null;
 }
 
 /** Share: the header's, or Settings' while the header hides it. */
 export function ShareButton({
   className,
-  tv,
   variant = "ghost",
   children,
 }: {
   className?: string;
   variant?: ComponentProps<typeof Button>["variant"];
-  tv: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [share, askForShare] = usePart(loadShare);
   return (
-    <SharePanel
-      label="Share screen or sound"
-      tv={tv}
+    <Pane
+      data-tv-local-only
+      title="Share screen or sound"
+      head="own"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -143,6 +136,6 @@ export function ShareButton({
       }
     >
       {open && share && <share.StartShare onDone={() => setOpen(false)} />}
-    </SharePanel>
+    </Pane>
   );
 }

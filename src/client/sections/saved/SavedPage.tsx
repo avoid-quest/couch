@@ -258,7 +258,7 @@ function SavedList() {
             !failed.length && (
               <SavedEmpty
                 title={q ? `Nothing found for “${q}”` : title}
-                action={<Button onClick={searchEverywhere}>Search</Button>}
+                action={<Button onClick={() => searchEverywhere()}>Search</Button>}
               >
                 {q ? "Search looks everywhere else." : help}
               </SavedEmpty>

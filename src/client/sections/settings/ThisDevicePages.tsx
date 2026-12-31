@@ -55,9 +55,7 @@ export function ThisDevicePage() {
         {/* Hidden from the header (a TV's default), Share starts here. */}
         {canCapture && !share.shown && (
           <SettingsRow label="Share screen or sound">
-            <ShareButton variant="secondary" tv={tvPresentation}>
-              Share
-            </ShareButton>
+            <ShareButton variant="secondary">Share</ShareButton>
           </SettingsRow>
         )}
       </SettingsSection>

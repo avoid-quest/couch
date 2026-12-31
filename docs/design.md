@@ -39,9 +39,10 @@ one of those write `text-xs` for `text-meta` and `text-sm` for `text-body`.
 | Glass | `glass`: blurred, darkened enough that ink keeps 4.5:1 over white, a thin light rim. Never one in another. A TV, and who asks for less transparency, gets it plain |
 
 **Focus** is a white edge around what has it, thicker on a TV, where it also looks like what one points at. **Pointing**
-brightens a fill one step; a tile's picture grows by 3.5% inside a white edge.
+brightens a fill one step; a tile's picture is 3.5% larger inside a white edge. Only a pointer that moves is answered, never
+one a page scrolls under (`scrolling.ts`).
 
-**Motion** eases out: 150 ms for a control, 280 ms for a panel, 400 ms for a tile, 1.5 s for the light. Reduced motion
+**Motion** eases out: 150 ms for a control, 280 ms for a panel, 1.5 s for the light. Reduced motion
 stills all of it.
 
 ## The parts

@@ -27,40 +27,37 @@ export function LiveBar({
   const isFine = !error && (!word || word === listeningWords.listening);
   return (
     <div data-bar-row data-live>
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="shrink-0 cursor-pointer"
-        onClick={onOpen}
-      >
-        <LiveMark className="h-12 rounded-sm max-sm:h-10.5" />
-      </button>
-      <div data-bar-title className="min-w-0 flex-1">
-        <button
-          type="button"
-          className="block max-w-full cursor-pointer truncate text-left text-body"
-          title={title}
-          aria-label={`Open player: ${title}`}
-          onClick={onOpen}
-        >
-          {title}
-        </button>
-        <p className="flex min-w-0 text-meta text-soft">
-          {isFine && (
-            <>
-              <LiveClock startedAt={source.startedAt} />
-              {now && <span className="truncate whitespace-pre">, {now}</span>}
-            </>
-          )}
-          <span
-            role="status"
-            title={error || undefined}
-            className={isFine ? "sr-only" : "truncate"}
+      {/* All of this side opens its page, as the bar of anything else does. */}
+      <div className="relative -my-2 flex min-w-0 items-center gap-4 self-stretch max-sm:gap-3">
+        <span aria-hidden="true" className="shrink-0">
+          <LiveMark className="h-12 rounded-sm max-sm:h-10.5" />
+        </span>
+        <div data-bar-title className="min-w-0 flex-1">
+          <button
+            type="button"
+            className="block w-full cursor-pointer truncate text-left text-body after:absolute after:inset-0"
+            title={title}
+            aria-label={`Open player: ${title}`}
+            onClick={onOpen}
           >
-            {error || word}
-          </span>
-        </p>
+            {title}
+          </button>
+          <p className="flex min-w-0 text-meta text-soft">
+            {isFine && (
+              <>
+                <LiveClock startedAt={source.startedAt} />
+                {now && <span className="truncate whitespace-pre">, {now}</span>}
+              </>
+            )}
+            <span
+              role="status"
+              title={error || undefined}
+              className={isFine ? "sr-only" : "truncate"}
+            >
+              {error || word}
+            </span>
+          </p>
+        </div>
       </div>
       <div data-bar-tools>
         {/* On a phone it stands on the page. */}

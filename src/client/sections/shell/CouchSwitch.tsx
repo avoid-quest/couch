@@ -95,7 +95,7 @@ export function CouchSwitch({
           )}
           {/* A phone's header has no Share of its own. */}
           {!inline && !isDesktop && mayShare() && (
-            <ShareButton tv={false} className="w-full justify-start gap-3 text-foreground">
+            <ShareButton className="w-full justify-start gap-3 text-foreground">
               <ScreenShare aria-hidden="true" />
               Share screen or sound
             </ShareButton>

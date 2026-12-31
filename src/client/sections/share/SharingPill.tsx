@@ -5,18 +5,16 @@ import { cn } from "@/lib/utils";
 import { Preview } from "./Preview";
 import { RunningShare } from "./RunningShare";
 import type { Sharing } from "./ShareControl";
-import { SharePanel } from "./SharePanel";
+import { Pane } from "@/components/Pane";
 import { shareTitle } from "./share";
 
 /** What goes out while this device shares, how many receive it, and Stop. A press opens the rest. */
 export function SharingPill({
   shared,
-  tv,
   isWide = false,
   className,
 }: {
   shared: Sharing;
-  tv: boolean;
   isWide?: boolean;
   className?: string;
 }) {
@@ -31,9 +29,10 @@ export function SharingPill({
       data-tv-local-only
       className={cn("glass flex min-w-0 items-center", isWide && "w-full", className)}
     >
-      <SharePanel
-        label="Sharing"
-        tv={tv}
+      <Pane
+        data-tv-local-only
+        title="Sharing"
+        head="own"
         open={open}
         onOpenChange={setOpen}
         trigger={
@@ -62,7 +61,7 @@ export function SharingPill({
         }
       >
         {open && <RunningShare shared={shared} onClose={() => setOpen(false)} />}
-      </SharePanel>
+      </Pane>
       <Button
         variant="ghost"
         size="icon"
