@@ -127,7 +127,10 @@ picture.m3u8`;
 
 test("HLS comes before files, which YouTube sends hardly faster than they play, but not for sound alone", async () => {
   const text = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="low",NAME="Original",DEFAULT=YES,URI="low.m3u8"
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="Original",DEFAULT=YES,URI="original.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=80000,RESOLUTION=256x144,CODECS="vp09.00",AUDIO="low"
+144.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=3840x2160,CODECS="vp09.00",AUDIO="sound"
 2160.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,CODECS="vp09.00",AUDIO="sound"
@@ -140,6 +143,23 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const output = { sound: true, picture: false };
   const sound = await selectYouTubeMedia(delivery, { ...options, fetch, output });
   expect(sound.source).toBe(audio.url);
+
+  // YouTube can send a file's first byte and refuse what a player asks for: then the playlist's sound plays.
+  const refusing = Object.assign(
+    async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url) === master.url
+        ? new Response(text)
+        : new Headers(init?.headers).get("range") === "bytes=0-0"
+          ? new Response("x", { status: 206 })
+          : new Response(null, { status: 403 }),
+    { preconnect: () => {} },
+  );
+  const refused = await selectYouTubeMedia(delivery, { ...options, fetch: refusing, output });
+  expect(refused.source).toBe("https://manifest.googlevideo.com/original.m3u8");
+  expect(refused.hls).toBe(true);
+  // Its renewed link is a playlist again, though YouTube sends the file by then.
+  const renewed = await selectYouTubeMedia(delivery, { ...options, fetch, output, playlist: true });
+  expect(renewed.source).toBe(refused.source);
 });
 
 test("HLS gives a device with VP9 that picture, though H.264 of its size has more bits, and others H.264", async () => {
