@@ -20,6 +20,10 @@ let time = 0;
 let clock: (() => kit.ClockSample) | undefined;
 /** What the player was asked to do, and every channel it had. */
 let asked: string[] = [];
+/** What it loaded, what it is on, and what it has ready behind that, which it throws away with a pause. */
+let loaded: string[] = [];
+let on: string | undefined;
+let ahead: string | undefined;
 const quiet: Heard = {
   buffering: false,
   duration: undefined,
@@ -48,6 +52,12 @@ const player = {
   change(next: typeof mix | ((now: typeof mix) => typeof mix)) {
     mix = typeof next === "function" ? next(mix) : next;
     const { playback } = mix.channels;
+    const { queue, source } = playback ?? {},
+      item = queue ? queue.entries[queue.currentIndex!] : source;
+    if (item && item.id !== on && item.id !== ahead) loaded.push(item.id);
+    on = item?.id;
+    if (queue && queue.entries[1]!.id !== on) loaded.push((ahead = queue.entries[1]!.id));
+    else ahead = undefined;
     if (!playback) state = { ...state, channels: {} };
     else if (!state.channels.playback) says({});
     asked.push(playback ? "mix" : "none");
@@ -60,7 +70,12 @@ const player = {
     says({ paused: false });
     return Effect.void;
   },
-  pause: () => asked.push("pause"),
+  pause: () => {
+    asked.push("pause");
+    ahead = undefined;
+    // With a pause it turns to what was about to take over.
+    if (state.channels.playback?.next) says({ next: undefined, paused: true, status: "paused" });
+  },
   seek: (_channel: string, second: number) => {
     asked.push(`seek ${second}`);
     time = second;
@@ -273,21 +288,26 @@ test("a group's next picture plays though the browser has stopped the last one",
   expect(channel()?.source?.id).toBe("next");
 });
 
-test("Core hears that a group's next picture can't play, and the last one doesn't come back", () => {
-  const output = { picture: true, sound: false },
-    picture = { ...next, follow: follow(), output };
-  load({ follow: follow(), output });
-  says(plays);
-  renderer.play({ type: "next", load: picture });
-  const before = mix;
-  renderer.play({ ...picture, paused: true });
-  // What the player does while the last one still plays.
-  mix = before;
-  says({ refused: before.channels.playback!.queue!.entries[1] });
-  expect(channel()?.source?.id).toBe("next");
-  says({ error: new AudioPlaybackError({ message: "", recoverable: false }), status: "failed" });
-  expect(last()).toMatchObject({ playbackId: "next", status: "error" });
-});
+for (const [what, changes] of [
+  ["a group's next picture", { follow: follow(), output: { picture: true, sound: false } }],
+  ["the next song", {}],
+] as const)
+  test(`Core hears that ${what} can't play, and the last one doesn't come back`, () => {
+    load(changes);
+    says(plays);
+    renderer.play({ type: "next", load: { ...next, ...changes } });
+    const before = mix;
+    renderer.play({ ...next, ...changes });
+    // What the player does while the last one still plays.
+    mix = before;
+    says({ refused: before.channels.playback!.queue!.entries[1] });
+    expect(channel()?.source?.id).toBe("next");
+    says({
+      error: new AudioPlaybackError({ message: "", recoverable: false }),
+      status: "failed",
+    });
+    expect(last()).toMatchObject({ playbackId: "next", status: "error" });
+  });
 
 test("an item that breaks off before its end says where", () => {
   load();
@@ -325,13 +345,47 @@ test("another item than the one that was loaded ahead takes its place at once", 
   expect(channel()?.source?.id).toBe("other");
 });
 
-test("Next stops the current item at once, also where the next one is loaded", () => {
-  load();
-  says(plays);
-  renderer.play({ type: "next", load: next });
+test("Next plays what is loaded ahead without loading it again, and the current item goes on until then", async () => {
+  const press = (playbackId: string) => {
+    const soon = { ...next, playbackId };
+    load();
+    says(plays);
+    renderer.play({ type: "next", load: soon });
+    asked = [];
+    loaded = [];
+    renderer.play(soon);
+  };
+  press("soon");
+  expect([asked, loaded]).toEqual([["mix", "play"], []]);
+  // Core hears nothing of the current item under the next one's name.
+  time = 25;
+  says({ next: channel()!.source });
+  expect(last()).toMatchObject({
+    playbackId: "soon",
+    status: "loading",
+    position: 0,
+    duration: null,
+  });
+  // It has no data yet: then the current one falls silent, and Core hears of no pause.
+  const heard = reports.length;
+  await Bun.sleep(320);
+  expect([asked, channel()?.muted]).toEqual([["mix", "play", "mix"], true]);
+  says({ next: undefined, duration: 90 });
+  expect(channel()).toMatchObject({ fade: undefined, muted: false });
+  expect(reports.slice(heard)).toMatchObject([
+    { playbackId: "soon", status: "playing", duration: 90 },
+  ]);
+  // Who seeks before it is heard means the next one.
+  press("sought");
+  says({ next: channel()!.source });
   asked = [];
-  renderer.play(next);
+  renderer.play({ type: "seek", playbackId: "sought", position: 20 });
+  expect(asked).toEqual(["pause", "play", "seek 20"]);
+  // An iPhone may not let one song begin beside another.
+  Object.assign(globalThis, { GestureEvent: class {} });
+  press("iphone");
   expect(asked).toEqual(["pause", "mix", "play"]);
+  Reflect.deleteProperty(globalThis, "GestureEvent");
 });
 
 test("a command for another item changes nothing", () => {
