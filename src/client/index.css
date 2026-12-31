@@ -274,6 +274,14 @@ body.tv-presentation {
   width: 1.25rem;
   height: 1.25rem;
 }
+/* A sign stands clear of the word beside it, and the play sign, all of it ink, is a size smaller than a line drawing. */
+.group\/button {
+  gap: 0.625rem;
+}
+.group\/button[data-size="default"] > .lucide-play {
+  width: 1rem;
+  height: 1rem;
+}
 /* A wrong field has a white edge, and the line under it says what is wrong. Red is for the button that removes. */
 :is(
   [data-slot="input"],
