@@ -68,10 +68,11 @@ test("what plays starts a list or joins one, once, and what a device shares join
 
 test("an evening is saved whole, named by the day it began, and can be named afterwards", async () => {
   const song = (id: string) => ({ id, title: id, source: `web:https://soundcloud.com/a/${id}` });
+  const evening = [song("played"), song("playing"), song("waiting")];
   const playlists = createPlaylists({
     databasePath: ":memory:",
     onChange: () => {},
-    queue: () => [song("played"), song("playing"), song("waiting")],
+    queue: () => evening,
     upNext: () => [song("waiting")],
     loadQueue: () => {},
   });
@@ -91,9 +92,12 @@ test("an evening is saved whole, named by the day it began, and can be named aft
     "playing",
     "waiting",
   ]);
+  expect((await send("", {})).playlist.id, "a second press").toBe(playlist.id);
   // The party goes on past midnight.
+  evening.push(song("later"));
   setSystemTime(new Date(2027, 0, 1, 4, 30));
   expect((await send("", {})).playlist.name).toBe("31 December 2");
+  evening.push(song("tomorrow"));
   setSystemTime(new Date(2027, 0, 1, 12));
   expect((await send("", {})).playlist.name).toBe("1 January");
   const rename = { operation: "rename", revision: 1, name: "New Year" };

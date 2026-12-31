@@ -57,11 +57,14 @@ function playlistName(value: unknown) {
   return name;
 }
 
+// Made as Core starts: the first one takes 10 ms, and a concert's sound may be waiting by then.
+const eveningDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+eveningDay.format();
 /** What a list is called until somebody names it: the day its evening began, which goes on until five. */
 function eveningName(now: Date) {
   const began = new Date(now);
   began.setHours(began.getHours() - 5);
-  return began.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  return eveningDay.format(began);
 }
 
 async function body(request: Request) {
@@ -341,8 +344,15 @@ export function createPlaylists({
           if (source) authorize();
           const chosen =
             source || input.name !== undefined ? playlistName(resolution.name) : undefined;
-          const entries = capturePlaylistEntries(resolution.entries);
+          const entries = JSON.stringify(capturePlaylistEntries(resolution.entries));
           const row = db.transaction(() => {
+            // A second press on Save finds the evening as it was saved.
+            const same =
+              !chosen &&
+              db
+                .query<Row, [string]>(`SELECT ${columns} FROM saved_playlists WHERE entries = ?`)
+                .get(entries);
+            if (same) return same;
             if (
               db
                 .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
@@ -356,7 +366,7 @@ export function createPlaylists({
               name,
               revision: 1,
               updatedAt: Date.now(),
-              entries: JSON.stringify(entries),
+              entries,
               source: source ? JSON.stringify(source) : null,
             };
             db.query("INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)").run(
