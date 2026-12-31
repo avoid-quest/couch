@@ -17,10 +17,10 @@ import { isTvPresentation } from "@/session/presentation";
 import { useDesktop } from "@/useDesktop";
 
 /**
- * What a tool of the bar or the player opens: over its button, or from below on a phone, whose title and Close stay
- * while the rest scrolls. `trigger` is its Button; what a menu opens has none. It stands over `anchor`.
+ * Pane: glass that floats. It opens over its button (`trigger`, or `anchor` for what a menu opens), or from below on a
+ * phone, where its title and Close stay while the rest scrolls.
  */
-export function ToolPanel({
+export function Pane({
   trigger,
   anchor,
   open,
@@ -51,7 +51,7 @@ export function ToolPanel({
             aria-label={title}
             // As high as the room over the bar, or it would open beside the button instead.
             className={cn(
-              "max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3",
+              "max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3",
               className,
             )}
           >
@@ -67,19 +67,19 @@ export function ToolPanel({
         side="bottom"
         showCloseButton={false}
         {...content}
-        className="items-center gap-0 overflow-y-auto overscroll-contain rounded-t-lg bg-background px-(--gutter) pb-8"
+        className="mx-auto w-full max-w-xl gap-0 overflow-hidden rounded-t-lg"
       >
-        <div className="grid w-full max-w-xl gap-2">
-          <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between bg-background pt-2">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetClose
-              render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
-              aria-label="Close"
-              title="Close"
-            >
-              <X aria-hidden="true" />
-            </SheetClose>
-          </div>
+        <div className="flex min-h-14 shrink-0 items-center justify-between pt-2 pr-2 pl-(--gutter)">
+          <SheetTitle>{title}</SheetTitle>
+          <SheetClose
+            render={<Button variant="ghost" size="icon" />}
+            aria-label="Close"
+            title="Close"
+          >
+            <X aria-hidden="true" />
+          </SheetClose>
+        </div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-(--gutter) pb-8">
           {children}
         </div>
       </SheetContent>

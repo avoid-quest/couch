@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { Pause, Play } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
-import { ButtonLink } from "@/components/ButtonLink";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -50,7 +48,7 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
     (source && hits.find((hit) => hit.id === `live:${source.id}`)?.actions) ?? [];
   if (!playbacks.length && !shares.length) return null;
   return (
-    <section data-playing-now aria-label="Playing now" className="grid min-w-0 gap-1">
+    <section data-playing-now aria-label="Playing now" className="min-w-0">
       {titled && <ShelfHeading title="Playing now" />}
       <MediaList
         aria-label="Playing now"
@@ -122,6 +120,8 @@ function PlaybackRow({
           {!menu.length && !isLive && (
             <Button
               variant="ghost"
+              // A phone's line keeps the name: a press on it takes control, and the bar pauses.
+              className="max-sm:hidden"
               size="icon"
               aria-label={`${pause.label} ${title}`}
               title={pause.label}
@@ -181,111 +181,35 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
   );
 }
 
-const chip =
-  "h-11 shrink-0 gap-2 px-2 text-xs text-muted-foreground @min-[1400px]/header:min-w-0 @min-[1400px]/header:shrink";
-// Names stand only in a header that has the room; in pixels, since a rem grows with the window.
-const wide = "hidden @min-[1400px]/header:inline-flex",
-  narrow = "@min-[1400px]/header:hidden";
-
-/**
- * The same on every other page of a laptop or a TV, small, in the header: two by their devices' names where it is wide,
- * else one as its picture, and a press on the rest opens them all.
- */
-export function PlayingNowButtons() {
-  const { state, connected, localLiveSourceId } = useSessionGate();
-  const { selectPlayback } = useShell();
+/** What else plays in the house, in the header of every page but Home: one picture that opens the list. */
+export function PlayingNowButton() {
   const { playbacks, shares } = useElsewhere();
-  const nameOf = useShare();
-  const all = [
-    ...playbacks.map(({ playback, source }) => ({
-      id: playback.id,
-      title: source ? nameOf(source).title : (playback.title ?? ""),
-      thumbnail: playback.thumbnail,
-      sign: source && shareSign(source),
-      place: placeText(state, playback),
-      isShare: false,
-    })),
-    ...shares.map((source) => {
-      const { title, by } = nameOf(source);
-      return {
-        id: source.id,
-        title,
-        thumbnail: undefined,
-        sign: shareSign(source),
-        place: source.intent === "live" ? title : by || title,
-        isShare: true,
-      };
-    }),
-  ];
-  if (!all.length) return null;
-  // What this device shares needs the room, and its Stop must never leave the window.
-  if (localLiveSourceId) return <Rest count={all.length} />;
-  return (
-    <div role="group" aria-label="Playing now" className="flex shrink-0 gap-1">
-      {all.slice(0, 2).map((item, index) => {
-        const className = cn(chip, index > 0 && wide);
-        const face = (
-          <>
-            <MediaArtwork
-              thumbnail={item.thumbnail}
-              title={item.title}
-              sign={item.sign}
-              className="aspect-square h-7 w-auto shrink-0 rounded-sm"
-            />
-            <span className="hidden max-w-36 truncate @min-[1400px]/header:inline">
-              {item.place}
-            </span>
-          </>
-        );
-        // A share is joined or played on Home, where its other verbs are.
-        return item.isShare ? (
-          <ButtonLink
-            key={item.id}
-            variant="ghost"
-            className={className}
-            aria-label={`Playing now: ${item.title}, ${item.place}`}
-            title={item.title}
-            render={<Link to="/" />}
-          >
-            {face}
-          </ButtonLink>
-        ) : (
-          <Button
-            key={item.id}
-            variant="ghost"
-            className={className}
-            disabled={!connected}
-            aria-label={`Control ${item.title}, ${item.place}`}
-            title={item.title}
-            onClick={() => void selectPlayback(item.id)}
-          >
-            {face}
-          </Button>
-        );
-      })}
-      {all.length > 1 && <Rest count={all.length - 1} className={narrow} />}
-      {all.length > 2 && <Rest count={all.length - 2} className={wide} />}
-    </div>
-  );
-}
-
-/** What the header has no room for: a number that opens the whole list, until one of it is what this window controls. */
-function Rest({ count, className }: { count: number; className?: string }) {
   const { state } = useSessionGate();
   const [open, setOpen] = useState(false);
+  // One of it became what this window controls.
   useEffect(() => setOpen(false), [state?.playback]);
+  const count = playbacks.length + shares.length;
+  if (!count) return null;
+  const { playback, source = shares[0] } = playbacks[0] ?? {};
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" className={cn(chip, "tabular-nums", className)} />}
-        aria-label={`Playing now: ${count} more`}
+        render={<Button variant="ghost" className="shrink-0 px-2" />}
+        aria-label={`Playing now: ${count}`}
+        title="Playing now"
       >
-        + {count}
+        <MediaArtwork
+          thumbnail={playback?.thumbnail}
+          title={playback?.title ?? (source ? liveTitle(source) : "")}
+          sign={source && shareSign(source)}
+          className="h-7 w-11 rounded-sm"
+        />
+        {count > 1 && `+ ${count - 1}`}
       </PopoverTrigger>
       <PopoverContent
         align="end"
         aria-label="Playing now"
-        className="max-h-(--available-height) w-[min(26rem,calc(100vw-2rem))] gap-0 overflow-y-auto p-3"
+        className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto px-5 py-2.5"
       >
         <PlayingNow titled={false} />
       </PopoverContent>

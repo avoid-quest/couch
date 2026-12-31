@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 import { Button } from "@avoid.quest/ui";
-import { ListMusic } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
@@ -36,13 +35,11 @@ export function UpNextButton({
       <Button
         data-panel="queue"
         variant="ghost"
-        size="icon"
-        aria-label="Up next"
-        title="Up next"
+        className="px-2.5 text-foreground"
         disabled={empty}
         {...props}
       >
-        <ListMusic aria-hidden="true" />
+        Up next
       </Button>
     </span>
   );

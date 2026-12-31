@@ -13,7 +13,7 @@ Nothing here is scheduled.
 - **Coloured meters.** `LevelMeter` shows peaks and clipping in its own colours
   (`--meter-safe`, `--meter-warn`, `--meter-clip`). Couch limits colour outside
   artwork to danger red
-  ([design](../design.md#room-glass-and-stage)), and its own `Level` bars
+  ([design](../design.md#the-parts)), and its own `Level` bars
   (`src/client/components/Level.tsx`) use the current ink. Should coloured
   meters stay confined to expert audio panels (FX, live sound), with the
   monochrome `Level` and Video.js's `TimeSlider` on the living-room surfaces?

@@ -1,5 +1,3 @@
-import { ChevronUp } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
 import { LiveClock } from "@/components/LiveClock";
 import { ToolVolume } from "@/components/PlaybackTransport";
 import type { ClientSessionState } from "@/session/session";
@@ -28,7 +26,7 @@ export function LiveBar({
     now = source.metadata?.description;
   const isFine = !error && (!word || word === listeningWords.listening);
   return (
-    <div data-bar-row className="flex items-center gap-4 py-3 pr-4 pl-3 max-sm:gap-3 max-sm:p-2">
+    <div data-bar-row data-live>
       <button
         type="button"
         tabIndex={-1}
@@ -36,20 +34,19 @@ export function LiveBar({
         className="shrink-0 cursor-pointer"
         onClick={onOpen}
       >
-        <LiveMark className="h-14 rounded-md max-sm:h-12" />
+        <LiveMark className="h-12 rounded-sm max-sm:h-10.5" />
       </button>
-      <div data-bar-title className="grid min-w-0 flex-1 gap-1">
-        <Button
-          variant="link"
-          className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-sm leading-tight font-medium text-foreground touch:min-h-0"
+      <div data-bar-title className="min-w-0 flex-1">
+        <button
+          type="button"
+          className="block max-w-full cursor-pointer truncate text-left text-body"
+          title={title}
           aria-label={`Open player: ${title}`}
           onClick={onOpen}
         >
-          <span className="truncate" title={title}>
-            {title}
-          </span>
-        </Button>
-        <p className="flex min-w-0 text-meta text-muted-foreground">
+          {title}
+        </button>
+        <p className="flex min-w-0 text-meta text-soft">
           {isFine && (
             <>
               <LiveClock startedAt={source.startedAt} />
@@ -65,22 +62,12 @@ export function LiveBar({
           </span>
         </p>
       </div>
-      <div data-bar-tools className="-mr-2.5 flex shrink-0 items-center gap-1">
+      <div data-bar-tools>
         {/* On a phone it stands on the page. */}
         <div className="contents max-sm:hidden">
           <ToolVolume state={state} connected={connected} run={run} />
         </div>
         <ListenButton listening={listening} />
-        <Button
-          data-player-last
-          variant="ghost"
-          size="icon"
-          aria-label="Open player"
-          title="Open player"
-          onClick={onOpen}
-        >
-          <ChevronUp aria-hidden="true" />
-        </Button>
       </div>
     </div>
   );

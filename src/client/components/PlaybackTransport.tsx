@@ -28,9 +28,7 @@ type Props = {
   run: (action: Action) => Promise<boolean>;
 };
 
-// Fade the completed glyph: translucent fill and stroke would overlap into a bright contour.
-const transportInk =
-  "text-foreground active:text-foreground [&_svg]:opacity-80 motion-safe:[&_svg]:transition-opacity motion-safe:[&_svg]:duration-150 hover:[&_svg]:opacity-100 active:[&_svg]:opacity-60 focus-visible:[&_svg]:opacity-100 focus-visible:[&_svg]:duration-0";
+const transportInk = "text-foreground";
 
 /**
  * It loads, and one can pause and seek all the same: in a stall, after a seek, which a group's sound reports as loading
@@ -128,11 +126,14 @@ export function PlaybackTimeline({
   connected,
   pageFirst = false,
   compact = false,
+  labels = true,
   className,
   children,
 }: Omit<Props, "run"> & {
   pageFirst?: boolean;
   compact?: boolean;
+  /** The times under it, which change every second. */
+  labels?: boolean;
   className?: string;
   /** What stands over the track, placed along it. */
   children?: ReactNode;
@@ -184,30 +185,27 @@ export function PlaybackTimeline({
             play.focus();
           }}
         >
-          <TimeSlider.Track
-            data-slot="slider-track"
-            className="relative h-1 w-full rounded-md bg-muted"
-          >
+          <TimeSlider.Track data-slot="slider-track" className="relative w-full">
             {canSeek && (
               <TimeSlider.Buffer
                 data-slot="slider-buffered"
-                className="absolute inset-y-0 left-0 w-(--media-slider-buffer) rounded-md bg-foreground/35"
+                className="absolute inset-y-0 left-0 w-(--media-slider-buffer) bg-white/25"
               />
             )}
             <TimeSlider.Fill
               data-slot="slider-range"
-              className="absolute inset-y-0 left-0 w-(--media-slider-fill) rounded-md bg-primary"
+              className="absolute inset-y-0 left-0 w-(--media-slider-fill) bg-white"
             />
           </TimeSlider.Track>
           <TimeSlider.Thumb
             data-slot="slider-thumb"
             data-page-first={pageFirst || undefined}
-            className="absolute left-(--media-slider-fill) block size-3 -translate-x-1/2 rounded-md border border-ring bg-foreground ring-ring/30 after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 focus-visible:ring-2 focus-visible:outline-hidden"
+            className="absolute left-(--media-slider-fill) block -translate-x-1/2 after:absolute after:-inset-2 focus-visible:outline-hidden"
           />
           <TimeSlider.Preview
             data-timeline-preview
             aria-hidden="true"
-            className="bottom-[calc(50%+.5rem)] rounded-sm bg-background text-center text-meta tabular-nums"
+            className="bottom-[calc(50%+.5rem)] rounded-sm bg-solid text-center text-meta tabular-nums"
             render={(props, slider) => (
               <div {...props} hidden={disabled || (!slider.pointing && !slider.dragging)} />
             )}
@@ -261,27 +259,29 @@ export function PlaybackTimeline({
           </div>
         )}
       </div>
-      <div
-        data-time-labels
-        className="flex justify-between gap-4 text-sm tabular-nums text-muted-foreground"
-      >
-        <span className="min-w-0 truncate">
-          <PlayerTime type="current" className="text-foreground" />
-          {chapter && (
-            <span data-current-chapter className="ml-3">
-              {chapter.title}
-            </span>
-          )}
-        </span>
-        <span className="shrink-0">
-          {!live && length ? (
-            <>
-              <PlayerTime type="remaining" />
-              <span data-end-time>, ends {formatEndTime(remaining)}</span>
-            </>
-          ) : null}
-        </span>
-      </div>
+      {labels && (
+        <div
+          data-time-labels
+          className="flex justify-between gap-4 text-sm tabular-nums text-muted-foreground"
+        >
+          <span className="min-w-0 truncate">
+            <PlayerTime type="current" className="text-foreground" />
+            {chapter && (
+              <span data-current-chapter className="ml-3">
+                {chapter.title}
+              </span>
+            )}
+          </span>
+          <span className="shrink-0">
+            {!live && length ? (
+              <>
+                <PlayerTime type="remaining" />
+                <span data-end-time>, ends {formatEndTime(remaining)}</span>
+              </>
+            ) : null}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -604,7 +604,7 @@ export function ToolVolume({ state, connected, run }: Props) {
         connected={connected}
         run={run}
         showValue={false}
-        className="w-44 flex-none pr-3"
+        className="w-36 min-w-0 flex-none"
       />
     );
   return livePlayback(state) ? (

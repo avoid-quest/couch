@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { ToolPanel } from "@/components/ToolPanel";
+import { Pane } from "@/components/Pane";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
@@ -32,7 +32,7 @@ export function UpNextTool({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   button?: RefObject<HTMLButtonElement | null>;
-  finalFocus?: ComponentProps<typeof ToolPanel>["finalFocus"];
+  finalFocus?: ComponentProps<typeof Pane>["finalFocus"];
   className?: string;
 }) {
   const { credentials, available } = useShell();
@@ -49,7 +49,7 @@ export function UpNextTool({
   }, [List, isNeeded]);
   const titled = useDesktop() || isTvPresentation();
   return (
-    <ToolPanel
+    <Pane
       ref={panel}
       anchor={anchor}
       title="Up next"
@@ -87,6 +87,6 @@ export function UpNextTool({
       ) : (
         <MediaRowsSkeleton count={4} />
       )}
-    </ToolPanel>
+    </Pane>
   );
 }

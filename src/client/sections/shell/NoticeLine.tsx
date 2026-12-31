@@ -137,8 +137,7 @@ export function NoticePlace() {
   return <div ref={setPlace} />;
 }
 
-const surface =
-  "pointer-events-auto w-full max-w-xl rounded-[1.25rem] bg-bar shadow-(--float-shadow)";
+const surface = "glass pointer-events-auto w-full max-w-xl";
 // Below the player's own top row: Back, Identify song and Info stay in reach.
 const topPlace =
   "window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-2 pt-[max(.5rem,env(safe-area-inset-top))] sm:pt-4";
@@ -182,7 +181,7 @@ export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "i
 /** In the bar, in its own surface: one row above what plays. */
 export function NoticeLine({ line }: { line?: Shown }) {
   if (useIsUnder(line) || !line) return null;
-  return <LineRow key={line.id} line={line} className="border-b border-foreground/10 pr-2.5" />;
+  return <LineRow key={line.id} line={line} className="border-b" />;
 }
 
 /**
@@ -221,7 +220,7 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       data-tv-local-only={line.own ? "" : undefined}
       data-nav-row
       className={cn(
-        "flex min-w-0 items-center gap-3 py-1.5 pr-1.5 pl-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2",
+        "flex min-w-0 items-center gap-3.5 py-1 pr-2 pl-6.5 max-sm:pl-3.5 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2",
         className,
       )}
       // A TV's pointer is parked somewhere, not pointing.
@@ -242,15 +241,12 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       }}
     >
       <Sign line={line} />
-      <span className="flex min-w-0 flex-1 flex-col py-1 text-body sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
-        <span className="font-semibold">{line.text}</span>
+      <span className="flex min-w-0 flex-1 flex-col text-body sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
+        <span>{line.text}</span>
         {line.detail && (
           <span
             title={line.detail}
-            className={cn(
-              "min-w-0 text-meta text-muted-foreground",
-              line.sign ? "line-clamp-3" : "truncate",
-            )}
+            className={cn("min-w-0 text-soft", line.sign ? "line-clamp-3" : "truncate")}
           >
             {line.detail}
           </span>
@@ -289,18 +285,18 @@ function Sign({ line }: { line: Shown }) {
     const { title, thumbnail, images } = line.about;
     return (
       <span className="relative shrink-0">
-        <span className="block size-9 overflow-hidden rounded-md">
+        <span className="block h-7 w-10.5 overflow-hidden rounded-sm">
           <MediaArtwork
             title={title}
             thumbnail={thumbnail}
             images={images}
-            className="aspect-square object-cover"
+            className="size-full object-cover"
           />
         </span>
         {line.sign === "failed" && (
           <TriangleAlertIcon
             aria-hidden="true"
-            className="absolute -right-1.5 -bottom-1.5 size-4.5 rounded-md bg-bar p-0.5"
+            className="absolute -right-1.5 -bottom-1.5 size-4.5 rounded-sm bg-solid p-0.5"
           />
         )}
       </span>

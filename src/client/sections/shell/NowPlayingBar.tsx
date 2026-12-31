@@ -3,12 +3,10 @@ import { playbackStatus, statusLine } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import type { ClientSessionState } from "@/session/session";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ChevronUp } from "lucide-react";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import { UpNextTool } from "@/sections/now/UpNextTool";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
-import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
 import { focusPageControl } from "@/navigation";
@@ -118,9 +116,6 @@ export function returnLostFocus(router: AnyRouter) {
   });
 }
 
-const barPlace =
-  "px-[max(.5rem,calc(var(--gutter)-1rem))] pb-[max(.5rem,env(safe-area-inset-bottom))] max-sm:pb-1.5";
-
 /** While nothing plays, where Play goes stands alone, where the bar has its devices button. */
 export function PlaceBar({
   state,
@@ -132,7 +127,7 @@ export function PlaceBar({
   run: (action: Action) => Promise<boolean>;
 }) {
   return (
-    <div className={cn("pointer-events-none flex justify-end", barPlace)}>
+    <div className="pointer-events-none flex justify-end">
       <div className="glass pointer-events-auto">
         <DevicesButton state={state} connected={connected} run={run} />
       </div>
@@ -140,7 +135,7 @@ export function PlaceBar({
   );
 }
 
-/** What plays, one row above the page (and the phone tab bar): its artwork and title open the player. */
+/** Bar: what plays, floating over the page. Its picture and title open the player; its lower edge is the time. */
 export function NowPlayingBar({
   line,
   state,
@@ -173,128 +168,102 @@ export function NowPlayingBar({
   // The player's words, less the title shown right above them and the plain states the transport already shows.
   // The status line says where it reconnects.
   const status = statusLine(playbackStatus(state, connected));
-  // The band's zones, order and sizes: what plays, then Play/Pause, Stop and Next centred, then Volume, Devices, Up next,
-  // the Playback gear, then Open player in the slot where the band has fullscreen, each at its x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
-  // Devices and Open player so choosing devices stays one tap away while browsing.
+  // A phone keeps what one reaches for: what plays, where, and Pause. The rest is on the player, a press on the title away.
   const desktop = "max-sm:hidden";
-  // The bar is the player's band, minimized: a capsule of tinted glass floating over the page, its corners and its
-  // shadow saying it lies above whatever scrolls under it; its picture, title and controls are a mini-player's.
   return (
-    <div className={barPlace}>
-      <footer
-        data-now-playing
-        onFocusCapture={() => {
-          focusWithin.current = true;
-        }}
-        onBlurCapture={() => {
-          focusWithin.current = false;
-        }}
-        aria-label="Now playing"
-        className="glass"
-      >
-        <NoticeLine line={line} />
-        {livePlayback(state) ? (
-          <LiveBar state={state} connected={connected} run={run} onOpen={() => onOpen()} />
-        ) : (
-          <div
-            data-bar-row
-            className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 py-3 pr-4 pl-3 max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-x-0 max-sm:py-2 max-sm:pr-2 max-sm:pl-2"
-          >
-            <PlaybackTimeline
-              state={state}
-              connected={connected}
-              className="bar-timeline absolute inset-x-5 top-0 z-10 -translate-y-1/2 max-sm:inset-x-4 [&_[data-time-labels]]:hidden"
-            />
-            {/* Two lines beside the artwork at its own shape, as a mini-player's. The title is the control, across the whole
-          line, and the artwork a pointer target for it; the line under it keeps its own links, so they sit outside the
-          title's button. Those links drop their row height here and keep a 24px hit area that doesn't push the line apart. */}
-            <div className="relative flex min-w-0 items-center gap-4 max-sm:gap-3 max-sm:pr-4">
+    <footer
+      data-now-playing
+      onFocusCapture={() => {
+        focusWithin.current = true;
+      }}
+      onBlurCapture={() => {
+        focusWithin.current = false;
+      }}
+      aria-label="Now playing"
+      className="bar glass"
+    >
+      <NoticeLine line={line} />
+      {livePlayback(state) ? (
+        <LiveBar state={state} connected={connected} run={run} onOpen={() => onOpen()} />
+      ) : (
+        <div data-bar-row>
+          {/* The title is the control, across the whole line, and the picture a pointer's target for it; the line under it keeps
+          its own links, so they sit outside the title's button. */}
+          <div className="flex min-w-0 items-center gap-4 max-sm:gap-3">
+            <button
+              data-bar-art
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => onOpen()}
+            >
+              <MediaArtwork {...artwork} />
+            </button>
+            <div data-bar-title className="min-w-0 flex-1">
               <button
-                data-bar-art
                 type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                className="relative flex h-14 max-w-28 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-md shadow-[0_.375rem_1rem_rgb(0_0_0/45%)] bg-black/40 max-sm:h-12 max-sm:min-w-12 [&_img]:aspect-auto [&_img]:h-full [&_img]:w-auto [&_img]:max-w-28 [&>span]:aspect-square [&>span]:h-full [&>span]:w-auto"
+                className="block max-w-full cursor-pointer truncate text-left text-body"
+                aria-label={`Open player: ${title}`}
+                title={title}
                 onClick={() => onOpen()}
               >
-                <MediaArtwork {...artwork} />
+                {title}
               </button>
-              <div data-bar-title className="grid min-w-0 flex-1 gap-1">
-                <Button
-                  variant="link"
-                  className="h-auto min-h-0 w-full min-w-0 justify-start rounded-sm p-0 text-left text-sm leading-tight font-medium text-foreground touch:min-h-0"
-                  aria-label={`Open player: ${title}`}
-                  onClick={() => onOpen()}
-                >
-                  {/* Keep the collapsed bar compact; the player shows the whole title. */}
-                  <span className="truncate" title={title}>
-                    {title}
-                  </span>
-                </Button>
-                {/* On a phone the devices button is only a sign, so the line says where it plays, or what is wrong. */}
-                <div className="flex min-w-0 items-center gap-x-2 overflow-x-clip text-meta text-muted-foreground">
-                  <span className={cn("truncate sm:hidden", status && "hidden")}>
-                    {shownPlace(state).name}
-                  </span>
-                  <span className="contents max-sm:hidden">
-                    {current.liveSourceId && <span className="truncate">{current.subtitle}</span>}
-                    <MediaContext
-                      creator={current.creator}
-                      collection={current.collection}
-                      radio={station}
-                      className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
-                    />
-                  </span>
-                  <span role="status" className="min-w-0 truncate empty:hidden" title={status}>
-                    {status}
-                  </span>
-                </div>
+              {/* On a phone the devices button is only a sign, so the line says where it plays, or what is wrong. */}
+              <div className="flex min-w-0 items-center gap-x-2 overflow-x-clip text-meta text-soft">
+                <span className={cn("truncate sm:hidden", status && "hidden")}>
+                  {shownPlace(state).name}
+                </span>
+                <span className="contents max-sm:hidden">
+                  {current.liveSourceId && <span className="truncate">{current.subtitle}</span>}
+                  <MediaContext
+                    creator={current.creator}
+                    collection={current.collection}
+                    radio={station}
+                    className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
+                  />
+                </span>
+                <span role="status" className="min-w-0 truncate empty:hidden" title={status}>
+                  {status}
+                </span>
               </div>
             </div>
-            <PlaybackTransport
+          </div>
+          <PlaybackTransport
+            state={state}
+            connected={connected}
+            run={run}
+            moreClassName={desktop}
+          />
+          <div data-bar-tools>
+            <ToolVolume state={state} connected={connected} run={run} />
+            <DevicesButton state={state} connected={connected} run={run} />
+            <UpNextTool
               state={state}
               connected={connected}
               run={run}
-              moreClassName={desktop}
+              open={queue}
+              onOpenChange={setQueue}
+              className={desktop}
             />
-            <div
-              data-bar-tools
-              className="-mr-2.5 flex shrink-0 items-center justify-self-end gap-0.5 max-sm:gap-0"
-            >
-              <ToolVolume state={state} connected={connected} run={run} />
-              <DevicesButton state={state} connected={connected} run={run} />
-              <UpNextTool
-                state={state}
-                connected={connected}
-                run={run}
-                open={queue}
-                onOpenChange={setQueue}
-                className={desktop}
-              />
-              <PlaybackGear
-                state={state}
-                connected={connected}
-                run={run}
-                open={menu}
-                onOpenChange={setMenu}
-                detailsFocus={() => '[data-now-playing] button[aria-label="Options"]'}
-                className={desktop}
-              />
-              {/* A mini-player's expand arrow, as YouTube Music's: up, into the player, unlike fullscreen's corners. */}
-              <Button
-                data-player-last
-                variant="ghost"
-                size="icon"
-                aria-label="Open player"
-                title="Open player"
-                onClick={() => onOpen()}
-              >
-                <ChevronUp aria-hidden="true" />
-              </Button>
-            </div>
+            <PlaybackGear
+              state={state}
+              connected={connected}
+              run={run}
+              open={menu}
+              onOpenChange={setMenu}
+              detailsFocus={() => '[data-now-playing] button[aria-label="Options"]'}
+              className={desktop}
+            />
           </div>
-        )}
-      </footer>
-    </div>
+          <PlaybackTimeline
+            state={state}
+            connected={connected}
+            labels={false}
+            className="bar-timeline"
+          />
+        </div>
+      )}
+    </footer>
   );
 }

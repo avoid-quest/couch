@@ -8,11 +8,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { readCollectionSearch, collectionPagination } from "@/collection-pagination";
 import { collectionLocation, keepSection, useOwnSearch } from "@/detail-navigation";
 import { useHomeVerb } from "@/sections/home/home-rows";
+import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { RelatedCollection } from "@/components/RelatedCollection";
-import { Strip, FilterInput } from "@/components/ContentFilters";
+import { Strip } from "@/components/ContentFilters";
 import { Button } from "@avoid.quest/ui";
 import { BrowsePagination } from "@/components/BrowsePagination";
 import { MediaTile } from "@/components/MediaTile";
@@ -269,24 +270,22 @@ function CollectionPage({
       {emptyRoot && <EmptyRoot provider={provider} />}
       {!collection.single && !emptyRoot && (
         <>
-          {/* Filter waits for more than a glance holds: one season or eight tracks need none. */}
-          {(filterable ||
-            (provider === "twitch" && !url) ||
-            (provider === "movies123" && posterCatalogue)) && (
+          {/* It waits for more than a glance holds: one season or eight tracks need none. */}
+          {filterable && (
+            <SearchHere
+              label={paging.remote ? "This page" : collection.title}
+              value={search.filter}
+              onChange={(filter) =>
+                void navigate({
+                  href: locationFor({ page: 1, filter }),
+                  replace: true,
+                  resetScroll: false,
+                })
+              }
+            />
+          )}
+          {((provider === "twitch" && !url) || (provider === "movies123" && posterCatalogue)) && (
             <Strip label="Collection filters">
-              {filterable && (
-                <FilterInput
-                  label={paging.remote ? "Filter this page" : `Filter ${noun.toLocaleLowerCase()}`}
-                  value={search.filter}
-                  onChange={(filter) =>
-                    void navigate({
-                      href: locationFor({ page: 1, filter }),
-                      replace: true,
-                      resetScroll: false,
-                    })
-                  }
-                />
-              )}
               {provider === "twitch" && !url && (
                 <ButtonLink
                   variant="ghost"

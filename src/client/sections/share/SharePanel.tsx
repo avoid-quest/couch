@@ -41,7 +41,7 @@ export function SharePanel({
             sideOffset={10}
             collisionPadding={16}
             aria-label={label}
-            className="max-h-(--available-height) w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
+            className="max-h-(--available-height) w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
           >
             {children}
           </PopoverContent>
@@ -55,7 +55,7 @@ export function SharePanel({
         <SheetContent
           data-tv-local-only
           side="bottom"
-          className="items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pt-3 pb-8 [&_[data-share-head]]:pr-11"
+          className="items-center gap-0 overflow-y-auto rounded-t-lg px-(--gutter) pt-3 pb-8 [&_[data-share-head]]:pr-11"
         >
           <SheetTitle className="sr-only">{label}</SheetTitle>
           <div className="grid w-full max-w-xl">{children}</div>

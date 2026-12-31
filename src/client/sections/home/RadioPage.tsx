@@ -5,7 +5,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components
 import { Button } from "@avoid.quest/ui";
 import { useCallback, useState } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { Strip, FilterChoice, FilterInput } from "@/components/ContentFilters";
+import { Strip, FilterChoice } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { PageHeader } from "@/components/PageHeader";
@@ -13,6 +13,7 @@ import { NoPlaylists } from "@/components/NoPlaylists";
 import { HitList, SourceProblems } from "@/sections/find/Hits";
 import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
 import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
@@ -101,8 +102,19 @@ export function RadioPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Radio" className="min-w-0 space-y-6">
+    <section data-page="Radio" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
+      <SearchHere
+        label="Radio"
+        value={filter}
+        onChange={(filter) =>
+          void navigate({
+            href: radioBrowseLocation(source, 1, filter, genre),
+            replace: true,
+            resetScroll: false,
+          })
+        }
+      />
       <Strip label="Radio filters">
         <FilterChoice
           label="Source"
@@ -134,17 +146,6 @@ export function RadioPage() {
             ]}
           />
         )}
-        <FilterInput
-          label="Filter stations"
-          value={filter}
-          onChange={(filter) =>
-            void navigate({
-              href: radioBrowseLocation(source, 1, filter, genre),
-              replace: true,
-              resetScroll: false,
-            })
-          }
-        />
       </Strip>
       <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
         {!loading ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}` : ""}

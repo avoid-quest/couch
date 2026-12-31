@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ScreenShare } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
@@ -52,6 +51,9 @@ function useStillSharing(shared: Sharing | null) {
   }, [count, id]);
 }
 
+/** Whether this browser can take a picture or a sound to share. */
+export const mayShare = () => !!navigator.mediaDevices?.getUserMedia;
+
 /** On a phone what this device shares is a line above the bar; elsewhere it stands in the header. */
 const useIsInHeader = () => {
   const { tvPresentation } = useSessionGate();
@@ -73,13 +75,11 @@ export function ShareControl() {
     return isInHeader ? (
       <Pill shared={shared} className="@max-[70rem]/header:[&_[data-share-title]]:sr-only" />
     ) : null;
-  if (!shown || !navigator.mediaDevices?.getUserMedia) return null;
+  if (!shown || !mayShare()) return null;
   return (
-    <div className="app-header-share">
-      <ShareButton className="size-11 px-0" tv={tvPresentation}>
-        <ScreenShare aria-hidden="true" />
-      </ShareButton>
-    </div>
+    <ShareButton tv={tvPresentation} className="text-foreground touch:hidden tv:inline-flex">
+      Share
+    </ShareButton>
   );
 }
 
@@ -111,9 +111,11 @@ function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) 
 export function ShareButton({
   className,
   tv,
+  variant = "ghost",
   children,
 }: {
   className?: string;
+  variant?: ComponentProps<typeof Button>["variant"];
   tv: boolean;
   children: ReactNode;
 }) {
@@ -131,7 +133,7 @@ export function ShareButton({
       trigger={
         <Button
           data-tv-local-only
-          variant="secondary"
+          variant={variant}
           className={className}
           aria-label="Share screen or sound"
           title="Share screen or sound"

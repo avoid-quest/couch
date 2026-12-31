@@ -293,6 +293,9 @@ body.tv-presentation {
   width: 1rem;
   height: 1rem;
 }
+[data-slot="input-group"].glass {
+  background-color: var(--glass);
+}
 /* A wrong field has a white edge, and the line under it says what is wrong. Red is for the button that removes. */
 :is(
   [data-slot="input"],
@@ -697,8 +700,12 @@ body.tv-presentation {
 }
 
 /* Tabs: a few words in one glass, one of them chosen: the header's, a phone's, the strip's. */
+@layer components {
+  .tabs {
+    display: flex;
+  }
+}
 .tabs {
-  display: flex;
   height: var(--control-height);
   padding: 0.25rem;
   white-space: nowrap;
@@ -706,6 +713,8 @@ body.tv-presentation {
 .tabs :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]) {
   --radius: 0.4375rem;
   flex: none;
+  display: flex;
+  align-items: center;
   height: 100%;
   padding-inline: 1.125rem;
   border: 0;
@@ -881,113 +890,61 @@ body.tv-presentation {
   }
 }
 
-/* Primary controls never wrap. Names yield to search; Share stands beside search and takes its room while it runs.
-   Container units follow interface zoom as well as the window's available width. */
+/* Mark, tabs in the middle, field and Share. The tabs keep their words; the field gives way first. */
 .app-header-controls {
-  grid-template-columns: clamp(2.75rem, 14cqw, 12rem) auto minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.375rem;
+  padding: 1rem var(--gutter);
+}
+/* With large text the tabs leave the middle rather than the field its place. */
+@container header (width < 62rem) {
+  .app-header-controls {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
 }
 .app-header-couch {
-  grid-area: 1 / 1;
-}
-.app-header-nav {
-  grid-area: 1 / 2;
+  display: flex;
+  min-width: 0;
+  align-items: center;
 }
 .app-header-search {
-  grid-area: 1 / 3;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
-.app-header-tools {
-  grid-area: 1 / 4;
+.tv-presentation .app-header-controls {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
 }
 @media (max-width: 959px), (pointer: coarse) {
-  .app-header-controls {
-    grid-template-columns: clamp(2.75rem, 25cqw, 10rem) minmax(0, 1fr);
+  body:not(.tv-presentation) .app-header-controls {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.625rem;
+    padding-block: 0.625rem;
   }
-  .app-header-search {
-    grid-column: 2;
-  }
-  .app-header-tools {
-    display: none;
-  }
+  /* The open field has a phone's whole line. */
   body:not(.tv-presentation) .app-header-controls:has([data-search-open]) {
     grid-template-columns: minmax(0, 1fr);
   }
   body:not(.tv-presentation)
     .app-header-controls:has([data-search-open])
-    :is(.app-header-couch, .app-header-share) {
+    :is(.app-header-couch, .app-header-nav) {
     display: none;
-  }
-  body:not(.tv-presentation) .app-header-controls:has([data-search-open]) .app-header-search {
-    grid-column: 1;
   }
 }
-@media (max-width: 639px) {
-  body:not(.tv-presentation) .app-header-controls {
-    grid-template-columns: 2.75rem minmax(0, 1fr);
-    column-gap: 0.5rem;
-  }
-  body:not(.tv-presentation) .app-header-couch button {
-    width: 2.75rem;
-    margin-left: 0;
-    padding-inline: 0;
-  }
-  body:not(.tv-presentation) .app-header-couch button > span {
-    display: none;
-  }
-  body:not(.tv-presentation) .app-header-controls:has([data-search-filled]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  body:not(.tv-presentation)
-    .app-header-controls:has([data-search-filled])
-    :is(.app-header-couch, .app-header-share) {
-    display: none;
-  }
-  body:not(.tv-presentation) .app-header-controls:has([data-search-filled]) .app-header-search {
-    grid-column: 1;
-  }
-}
-/* A phone held sideways is wide but low: its sections stand in the header, as on a desktop, not in a bar of their own. */
+/* A phone held sideways is wide but low: its tabs stand in the header, not in a line of their own. */
 @media (min-width: 640px) and (max-height: 500px) {
-  .app-header-controls {
-    grid-template-columns: clamp(2.75rem, 18cqw, 12rem) auto minmax(0, 1fr);
-  }
-  .app-header-search {
-    grid-column: 3;
+  body:not(.tv-presentation) .app-header-controls:not(:has([data-search-open])) {
+    grid-template-columns: auto auto minmax(0, 1fr);
   }
   .app-shell .app-header-nav {
     display: flex;
   }
   .app-shell .app-footer > [data-app-nav] {
     display: none;
-  }
-  body:not(.tv-presentation) .app-header-controls:has([data-search-open]) .app-header-nav {
-    display: none;
-  }
-}
-.tv-presentation .app-header-controls {
-  grid-template-columns: clamp(2.75rem, 14cqw, 12rem) auto minmax(0, 1fr) auto;
-}
-.tv-presentation .app-header-couch {
-  display: flex;
-}
-.tv-presentation .app-header-search {
-  grid-column: 3;
-}
-.tv-presentation .app-header-tools {
-  display: flex;
-}
-@container header (width < 60rem) {
-  .tv-presentation .app-header-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  }
-  .tv-presentation .app-header-search {
-    grid-column: 2;
-  }
-  .tv-presentation .app-header-tools {
-    grid-column: 3;
-  }
-  .tv-presentation .app-header-nav {
-    grid-area: 2 / 1 / auto / -1;
-    justify-content: center;
   }
 }
 
@@ -1197,30 +1154,98 @@ html:has(body.tv-presentation),
 .player-timeline [data-slot="slider-track"] {
   background: rgb(255 255 255 / 25%);
 }
-/* The bar's timeline runs along its top edge between its corners: a rounded line whose played part glows a little,
-   that thickens and shows its handle under a pointer, with a hit area taller than the line, centred on it. */
+/* The foot of the app: Couch's line, the bar, a phone's tabs. */
+.app-footer {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: grid;
+  gap: 0.375rem;
+  width: min(72rem, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+.app-footer:not(:has(> :not([role]):not(.sr-only))) {
+  padding: 0;
+}
+.app-footer > [data-app-nav] {
+  height: 3.25rem;
+  padding: 0.3125rem;
+  font-size: min(var(--text-body), 4.4vw);
+}
+.app-footer > [data-app-nav] > a {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
+  text-align: center;
+}
+@media (max-width: 959px), (pointer: coarse) {
+  body:not(.tv-presentation) .app-footer {
+    width: calc(100% - 1rem);
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+/* Bar: picture and names, the transport in the middle, then how loud, where, and what follows. */
+[data-bar-row] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5625rem 0.625rem 0.6875rem 0.5625rem;
+}
+[data-bar-row][data-live] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+[data-bar-tools] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+}
+[data-bar-art] {
+  width: 4.75rem;
+  height: 3rem;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+[data-bar-art] > .media-artwork {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+@media (width < 40rem) {
+  [data-bar-row] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0;
+    padding-right: 0.375rem;
+  }
+  [data-bar-tools] {
+    order: 1;
+  }
+  [data-bar-row]:not([data-live]) > [role="group"] {
+    order: 2;
+  }
+  [data-bar-art] {
+    width: 3.75rem;
+    height: 2.625rem;
+  }
+}
+/* Its lower edge is the time, a line that thickens under a pointer. */
+.bar-timeline {
+  position: absolute;
+  inset: auto 0.875rem 0;
+  translate: 0 50%;
+}
 .bar-timeline [data-slot="slider"] {
-  padding-block: 0.5rem;
+  height: 1.25rem;
+  min-height: 0;
 }
 .bar-timeline [data-slot="slider-track"] {
-  border-radius: 999px;
-  background: rgb(255 255 255 / 18%);
-  overflow: visible;
-}
-.bar-timeline :is([data-slot="slider-range"], [data-slot="slider-buffered"]) {
-  border-radius: inherit;
-}
-.bar-timeline [data-slot="slider-range"] {
-  box-shadow: 0 0 0.5rem rgb(255 255 255 / 55%);
-}
-.bar-timeline:not(:hover, :focus-within) [data-slot="slider-thumb"] {
-  scale: 0;
-}
-:is(.player-timeline, .bar-timeline) [data-slot="slider-thumb"] {
-  @apply motion-safe:transition-[scale];
-}
-.player-video-controls .player-timeline:not(:hover, :focus-within) [data-slot="slider-thumb"] {
-  scale: 0;
+  height: 0.125rem;
 }
 .player-video-controls [data-timeline-preview] {
   background: var(--player-surface);

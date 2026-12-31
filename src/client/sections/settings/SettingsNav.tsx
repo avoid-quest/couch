@@ -10,7 +10,6 @@ import {
   Speaker,
   type LucideIcon,
 } from "lucide-react";
-import { SearchInput } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { focusPageControl } from "@/navigation";
 import { updateReady } from "@/sections/updates/update-presentation";
 import { deviceId } from "@/session/device-id";
+import { SearchHere } from "@/page-field";
+import { useDesktop } from "@/useDesktop";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
@@ -42,6 +43,7 @@ const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
 export function SettingsNav({ active, index = false }: { active?: SettingsPage; index?: boolean }) {
   const navigate = useNavigate();
   const { tvPresentation } = useSessionGate();
+  const isDesktop = useDesktop();
   const canOpen = useCanOpen();
   const caretakers = useCaretakers();
   const { targets } = useUpdateCenter();
@@ -64,23 +66,13 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
           : "hidden min-w-0 flex-col gap-4 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
       }
     >
-      {/* A remote can't type, and has every section before it. */}
-      {!tvPresentation && (
-        <SearchInput
-          aria-label="Search settings"
-          className="rounded-md"
-          placeholder="Search settings"
-          autoComplete="off"
+      {/* A remote can't type, and has every section before it. A phone's page of Settings has no list to show what it finds. */}
+      {!tvPresentation && (index || isDesktop) && (
+        <SearchHere
+          label="Settings"
           value={text}
-          onChange={(event) => setText(event.target.value)}
-          onClear={() => setText("")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && found[0]) show(found[0]);
-            if (event.key !== "Escape" || !text) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setText("");
-          }}
+          onChange={setText}
+          onEnter={() => found[0] && show(found[0])}
         />
       )}
       {text.trim() ? (

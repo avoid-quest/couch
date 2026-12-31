@@ -6,7 +6,7 @@ import { ButtonLink } from "@/components/ButtonLink";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import type { PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
-import { ToolPanel } from "@/components/ToolPanel";
+import { Pane } from "@/components/Pane";
 import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
 import { isAudioOnly } from "@/sections/now/player-presentation";
 import { useShell } from "@/sections/shell/shell-context";
@@ -62,7 +62,7 @@ export function PlaybackGear({
   // A station has nothing to choose: no button for it.
   if (!tracks && !seekable && !detailsFocus) return null;
   return (
-    <ToolPanel
+    <Pane
       anchor={gear}
       title="Options"
       open={open}
@@ -126,6 +126,6 @@ export function PlaybackGear({
           />
         </LoadBoundary>
       )}
-    </ToolPanel>
+    </Pane>
   );
 }

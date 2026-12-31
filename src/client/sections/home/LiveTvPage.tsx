@@ -14,8 +14,9 @@ import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@avoid.quest/ui";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { Strip, FilterInput } from "@/components/ContentFilters";
+import { Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
+import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideChannel } from "../../../shared/iptv";
@@ -78,32 +79,33 @@ export function LiveTvPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Live TV" className="min-w-0 space-y-6">
+    <section data-page="Live TV" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
       {/* The filters wait for the guide, so an empty one never offers a choice. */}
       {none ? (
         <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />
       ) : (
         guide.data && (
-          <Strip label="Live TV filters">
-            <FilterSelect
-              label="Group"
-              value={group || allGroups}
-              onChange={(value) => go({ page: 1, group: value === allGroups ? "" : value }, true)}
-              options={[
-                { value: allGroups, label: "All groups" },
-                ...[...new Set([...(guide.data?.groups ?? []), ...(group ? [group] : [])])].map(
-                  (name) => ({ value: name, label: name }),
-                ),
-              ]}
-            />
-            <FilterInput
-              label="Filter channels"
+          <>
+            <SearchHere
+              label="Live TV"
               value={filter}
-              maxLength={100}
               onChange={(filter) => go({ page: 1, filter }, true)}
             />
-          </Strip>
+            <Strip label="Live TV filters">
+              <FilterSelect
+                label="Group"
+                value={group || allGroups}
+                onChange={(value) => go({ page: 1, group: value === allGroups ? "" : value }, true)}
+                options={[
+                  { value: allGroups, label: "All groups" },
+                  ...[...new Set([...(guide.data?.groups ?? []), ...(group ? [group] : [])])].map(
+                    (name) => ({ value: name, label: name }),
+                  ),
+                ]}
+              />
+            </Strip>
+          </>
         )
       )}
       <p id="live-tv-channels" tabIndex={-1} role="status" className="sr-only">

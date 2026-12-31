@@ -59,14 +59,11 @@ export function MediaArtwork({
   // A host can refuse a browser its picture (RaiPlay's CDN refuses some phones) while Core reads it: a picture that
   // fails is read once through Core before its cover stands.
   const [viaCore, setViaCore] = useState<{ src: string; url: string }>();
-  let src = "";
-  try {
-    const url = new URL(thumbnail ?? "");
-    if (["https:", "http:", "blob:"].includes(url.protocol) && !url.username && !url.password)
-      src = url.href;
-  } catch {
-    /* Missing artwork sets the title in type. */
-  }
+  const url = thumbnail && URL.canParse(thumbnail) ? new URL(thumbnail) : null;
+  const src =
+    url && ["https:", "http:", "blob:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href
+      : "";
   // Artwork fades in once it has loaded, rather than popping in over its frame; art this page already showed (another
   // tab, a revisit) is there at once.
   const [loadedSrc, setLoadedSrc] = useState(() => (shown.has(src) ? src : ""));
@@ -204,13 +201,7 @@ export function MediaArtwork({
 // YouTube's 4:3 thumbnail sizes (default, hqdefault, sddefault and the numbered frames) letterbox its 16:9 frame.
 const letterboxed =
   /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[^/]+\/(?:hq|sd)?(?:default|[0-3])\.(?:jpg|webp)(?:\?|$)/;
-const href = (src: string | undefined) => {
-  try {
-    return new URL(src ?? "").href;
-  } catch {
-    return "";
-  }
-};
+const href = (src: string | undefined) => (src && URL.canParse(src) ? new URL(src).href : "");
 // The shapes that no source told, such as NTS's: the next time these covers have them from the start.
 const untoldKey = "couch.art-ratios";
 const readUntold = (): [string, number][] => {

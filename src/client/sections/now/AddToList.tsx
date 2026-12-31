@@ -4,7 +4,7 @@ import { Button, Input } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
 import { playlistQuery, playlistsQuery } from "@/api/playlists";
 import { Problem } from "@/components/Problem";
-import { ToolPanel } from "@/components/ToolPanel";
+import { Pane } from "@/components/Pane";
 import { useRemovals } from "@/sections/saved/removals";
 import { useOptionalSessionGate } from "@/session/session-context";
 import type { SavedPlaylist } from "../../../shared/playlists";
@@ -61,7 +61,7 @@ export function AddToList({
     },
   });
   return (
-    <ToolPanel
+    <Pane
       anchor={place}
       title="Add to a list"
       open={open}
@@ -112,6 +112,6 @@ export function AddToList({
         </Button>
       </form>
       <Problem className="pt-2" what="Couldn't add it." error={add.error ?? lists.error} />
-    </ToolPanel>
+    </Pane>
   );
 }

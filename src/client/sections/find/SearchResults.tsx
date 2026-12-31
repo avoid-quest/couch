@@ -167,10 +167,7 @@ export function SearchResults({
       }}
     >
       <h1 className="sr-only">Results for “{query}”</h1>
-      {/* On a phone or touch screen it stays under the header while the results scroll. */}
-      <div className="touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-mt-7 touch:mb-3 touch:bg-background touch:px-(--gutter) touch:py-2">
-        <SearchFilters scope={scope} onChange={onFilterChange} />
-      </div>
+      <SearchFilters scope={scope} onChange={onFilterChange} />
       <p role="status" className="sr-only">
         {!count && asking.length
           ? `Searching for “${query}”…`

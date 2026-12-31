@@ -100,19 +100,17 @@ function Panel({
   const trigger = (
     <Button
       ref={button}
-      variant="secondary"
-      className={cn(
-        "min-w-0",
-        !label && "max-w-52",
-        isSign && "max-sm:max-sm:bg-transparent max-sm:px-0 max-sm:[&_svg]:size-5",
-        className,
-      )}
+      variant={label ? "secondary" : "ghost"}
+      className={cn("min-w-0 text-foreground", !label && "max-w-52 px-2.5", className)}
       aria-label={`Devices: ${place}`}
       title={`Devices: ${place}`}
       onPointerEnter={Mixer.preload}
       onFocus={Mixer.preload}
     >
-      <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
+      <DeviceIcon
+        device={state.devices?.find((device) => device.id === id)}
+        className={cn(isSign && "sm:hidden")}
+      />
       <span className={cn("truncate", isSign && "max-sm:hidden")}>{label ?? place}</span>
     </Button>
   );
@@ -161,7 +159,7 @@ function Panel({
             aria-label="Devices"
             initialFocus={initialFocus}
             // As high as the room over the bar, or it would open beside the button instead.
-            className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
+            className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(27.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
           >
             {mixer(tv || !isWide)}
             {elsewhere && others}
@@ -178,25 +176,25 @@ function Panel({
         initialFocus={initialFocus}
         showCloseButton={!isPlaying}
         className={cn(
-          "items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pb-8",
+          "mx-auto w-full max-w-xl gap-0 overflow-hidden rounded-t-lg px-(--gutter)",
           !isPlaying && "pt-3",
         )}
       >
         <SheetTitle className="sr-only">Devices</SheetTitle>
-        <div className="grid w-full max-w-xl gap-2">
-          {/* It covers the bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll. */}
-          <div className="sticky top-0 z-10 -mx-1 min-w-0 bg-background px-1 has-[>:only-child:empty]:hidden">
-            <NoticePlace />
-            {isPlaying && (
-              <Playing
-                state={state}
-                connected={connected}
-                run={run}
-                place={place}
-                asksHere={!isRemote}
-              />
-            )}
-          </div>
+        {/* It covers the bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll. */}
+        <div className="-mx-1 min-w-0 shrink-0 px-1 has-[>:only-child:empty]:hidden">
+          <NoticePlace />
+          {isPlaying && (
+            <Playing
+              state={state}
+              connected={connected}
+              run={run}
+              place={place}
+              asksHere={!isRemote}
+            />
+          )}
+        </div>
+        <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain pb-8">
           {open && mixer(true)}
           {others}
         </div>
