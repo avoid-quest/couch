@@ -91,7 +91,8 @@ async function currentPlace(client: QueryClient, credentials: ApiCredentials, it
 
 const newOf = ({ provider }: Found) => {
   if (provider === "archives") return "new shows";
-  return ["youtube", "raiplay"].includes(provider) ? "new videos" : "new music";
+  if (provider === "streamingcommunity") return "new episodes";
+  return ["youtube", "twitch", "raiplay"].includes(provider) ? "new videos" : "new music";
 };
 
 async function send(

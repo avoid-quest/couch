@@ -178,12 +178,14 @@ channels, stations and what was watched: a film or video seen to the end after i
 was saved (`src/server/watched.ts`). One saved as it played, or once it was seen,
 stays in its place.
 
-**New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows
-and programmes, each read at most once an hour, four at a time, only while a Home
-is open; one that fails keeps its last answer. An item is new from the day its
-source gives (YouTube's feeds, SoundCloud, Mixcloud, Radio archives). Without one
-(Bandcamp, RaiPlay, and YouTube's Videos while its feeds are down) it is new from
-when Core first saw it, and a page's first read only remembers what is there. A
+**New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows,
+series and programmes, and from up to twelve that nobody saved but the house played at
+least three things of this month (`src/server/often-played.ts`, worked out from Played
+once an hour, so an hour adds twelve pages at most). Each is read at most once an hour,
+four at a time, only while a Home is open; one that fails keeps its last answer. An item
+is new from the day its source gives (YouTube's feeds, Twitch, SoundCloud, Mixcloud, Radio
+archives). Without one (Bandcamp, RaiPlay, StreamingCommunity, and YouTube's Videos while
+its feeds are down) it is new from when Core first saw it, and a page's first read only remembers what is there. A
 real date wins once it comes.
 
 ## Rendering

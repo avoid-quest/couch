@@ -24,6 +24,9 @@ export const publicPage = (entry: QueueEntry) =>
     ? providerMediaPage(pageOf(entry))
     : undefined;
 
+/** The page of a series or a programme, from its own or one of its seasons'. */
+export const seriesPage = (url: string) => url.replace(/\/(?:season-\d+|ContentSet-[^/]+)$/, "");
+
 /** What an episode is one of, the same in each of its seasons; nothing for a film, or where its source didn't say. */
 export function seriesOf(entry: QueueEntry) {
   if (!isEpisode(entry)) return;
@@ -31,7 +34,7 @@ export function seriesOf(entry: QueueEntry) {
   if (providerForUrl(pageOf(entry)) === "streamingcommunity")
     return /^(streamingcommunity:\d+):\d+$/.exec(mediaIdentity(pageOf(entry)) ?? "")?.[1];
   const { collection } = entry;
-  const url = (collection?.parent ?? collection)?.url;
-  // RaiPlay's collections hold films that have nothing to do with one another, and its seasons lie under their programme.
-  return url?.includes("/collezioni/") ? undefined : url?.replace(/\/ContentSet-[^/]+$/, "");
+  const page = collection?.parent ?? collection;
+  // RaiPlay's collections hold films that have nothing to do with one another.
+  return page && !page.url.includes("/collezioni/") ? seriesPage(page.url) : undefined;
 }

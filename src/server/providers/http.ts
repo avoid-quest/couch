@@ -1,7 +1,12 @@
 import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
 import { createHash } from "node:crypto";
-import type { ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
+import {
+  mediaIdentity,
+  type ProviderId,
+  type ProviderItem,
+  type ProviderPage,
+} from "../../shared/providers";
 import { publicFetch } from "../public-network";
 import { StatusError } from "../messages";
 
@@ -26,6 +31,13 @@ export const catalogueTransport: { fetch: typeof fetch } = { fetch: publicFetch 
 
 export const providerItemId = (provider: ProviderId, url: string) =>
   `${provider}-${createHash("sha256").update(url).digest("hex").slice(0, 32)}`;
+
+/**
+ * What New knows a page by, the same whether somebody saved it or the house only plays it often: StreamingCommunity's
+ * address moves, a title's number stays. Every other page keeps the ID it was saved with, and with it what New has seen.
+ */
+export const pageItemId = (provider: ProviderId, url: string) =>
+  providerItemId(provider, mediaIdentity(url) ?? url);
 
 /** The browsed target is independently saveable after a direct page load. */
 export function withProviderItem(
