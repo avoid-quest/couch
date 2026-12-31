@@ -117,6 +117,11 @@ wrong clock still shows the right time.
 - Where the page starts Live's buffers itself (`live-sources.ts`), it starts the
   sound it has 24 ms before the last of it plays, in one buffer with what hides a
   stall, up to 48 ms ahead. So the sound goes on while a phone holds its page up.
+  For a second after a page with the shared ring (below) is seen again it plans
+  140 ms ahead, and the first three stalls aren't waited for: Chrome on Android may
+  then style the whole page anew, as at the first return after a load, when its own
+  settings for captions change. Couch's was held up one to three times in 0.6 s,
+  mostly for 30 to 130 ms.
   With less than 8 ms left, the sound it has goes out first: planning what hides a
   stall may take longer than that, and then it would be heard though its chunk is
   there. Buffers that have been played are filled again: collecting the garbage of
