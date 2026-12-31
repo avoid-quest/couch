@@ -88,10 +88,14 @@ export function createForLater({
                   "SELECT id, entry, watched FROM for_later ORDER BY position, id",
                 )
                 .all()
-                .map(({ entry, watched }) => ({
-                  ...publicItem(JSON.parse(entry)),
-                  ...(watched ? { watched: true } : {}),
-                })),
+                .flatMap(({ entry, watched }) => {
+                  try {
+                    const item = publicItem(JSON.parse(entry));
+                    return [{ ...item, ...(watched ? { watched: true } : {}) }];
+                  } catch {
+                    return []; // One that can't be read doesn't hide the others.
+                  }
+                }),
               places: placesIn(db, "later"),
             });
           if (request.method !== "POST")
