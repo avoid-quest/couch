@@ -4,6 +4,8 @@ import type { PlaybackActor, PlaybackCollection } from "./protocol";
 
 /** The most Home's Continue shows: the item that leads Home, then its shelf of 12. */
 export const continueShown = 13;
+/** Where Continue begins, in seconds: what somebody left in its first minute was skipped, and starts again as well. */
+export const continueFrom = 60;
 export type HistorySelection = { collection: MediaCollection; quality?: VideoQuality };
 export type WatchingProfile = { id: string; name: string; personName?: string };
 type ViewingProgress = {

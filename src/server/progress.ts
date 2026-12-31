@@ -22,6 +22,8 @@ type ActiveProgress = {
   item: HistoryItem;
   entry: QueueEntry;
   observed: boolean;
+  /** Once it's finished: the episode after it. */
+  next?: QueueEntry;
   lastSaved: string;
   lastWrite: number;
   paused: boolean;
@@ -31,7 +33,13 @@ type ActiveProgress = {
 // Only player reports may change position. Commands merely request a checkpoint.
 // committed(final) runs after each durable write; final marks the end of a
 // viewing (stop or EOF) rather than a periodic checkpoint during playback.
-export function createProgress(store: Store, committed: (final: boolean) => void, now = Date.now) {
+// episodeAfter names the one that stands in Continue once this one is finished.
+export function createProgress(
+  store: Store,
+  committed: (final: boolean) => void,
+  now = Date.now,
+  episodeAfter: (finished: QueueEntry) => QueueEntry | undefined = () => undefined,
+) {
   let active: ActiveProgress | null = null;
   let pending: ActiveProgress[] = [];
   const snapshot = (progress: ActiveProgress) =>
@@ -43,7 +51,7 @@ export function createProgress(store: Store, committed: (final: boolean) => void
     )) {
       const value = snapshot(progress);
       if (value === progress.lastSaved) continue;
-      store.saveProgress(progress.profileId, progress.item, progress.entry);
+      store.saveProgress(progress.profileId, progress.item, progress.entry, progress.next);
       progress.lastWrite = now();
       progress.lastSaved = value;
       saved = true;
@@ -51,6 +59,11 @@ export function createProgress(store: Store, committed: (final: boolean) => void
     pending = pending.filter((progress) => snapshot(progress) !== progress.lastSaved);
     if (saved && notify) committed(final);
     return saved;
+  };
+  const watched = (progress: ActiveProgress) => {
+    progress.item.watched = true;
+    progress.item.position = 0;
+    progress.next = episodeAfter(progress.entry);
   };
   return {
     get mediaId() {
@@ -156,8 +169,7 @@ export function createProgress(store: Store, committed: (final: boolean) => void
       active.paused = paused;
       if (seekAcknowledged) active.seek = null;
       if (player.status === "ended") {
-        active.item.watched = true;
-        active.item.position = 0;
+        watched(active);
         flush(true, true);
         active = null;
       } else if (checkpoint) flush();
@@ -170,10 +182,8 @@ export function createProgress(store: Store, committed: (final: boolean) => void
           active.item.duration !== null &&
           active.item.duration >= 60 &&
           active.item.position / active.item.duration >= 0.9
-        ) {
-          active.item.watched = true;
-          active.item.position = 0;
-        }
+        )
+          watched(active);
         return flush(notify, true);
       };
       if (commit) {

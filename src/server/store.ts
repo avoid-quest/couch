@@ -16,10 +16,10 @@ import type {
   ProfilePlaybackPreferences,
   QueueEntry,
 } from "../shared/protocol";
-import type { HistoryItem, WatchingProfile } from "../shared/viewing";
+import { continueFrom, type HistoryItem, type WatchingProfile } from "../shared/viewing";
 import { defaultDeviceName, isDeviceId, UNNAMED_COUCH, type Device } from "../shared/devices";
 import { ControllerError, deviceName } from "./devices";
-import { ViewingError } from "./progress";
+import { playbackMediaId, ViewingError } from "./progress";
 import { isInterfaceSize, type InterfaceSize } from "../shared/appearance";
 import { CHANGED_ELSEWHERE } from "./messages";
 import type { PlaybackContinuation } from "./continuation";
@@ -36,12 +36,14 @@ import type { Tone } from "../shared/tone";
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   watched: number;
   playedBy: string | null;
+  continueAt: number | null;
 };
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
 type SavedSound = { volume: number; muted: number } & Tone;
-const progressView = ({ playedBy, ...row }: ProgressRow): HistoryItem => ({
+const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow): HistoryItem => ({
   ...row,
-  watched: !!row.watched,
+  // The row remembers that it was once finished; one started again since is unfinished again.
+  watched: !!row.watched && row.position < continueFrom,
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
 
@@ -103,6 +105,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
   ) {
     db.exec("ALTER TABLE viewing_progress ADD COLUMN playedBy TEXT");
   }
+  // When the episode before it was finished: from then on it stands in Continue, though nobody played it yet.
+  if (
+    !db
+      .query<{ name: string }, []>("PRAGMA table_info(viewing_progress)")
+      .all()
+      .some((column) => column.name === "continueAt")
+  )
+    db.exec("ALTER TABLE viewing_progress ADD COLUMN continueAt INTEGER");
   const profileView = ({
     id,
     name,
@@ -331,7 +341,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "SELECT recovery, expiresAt, consumed FROM controller_claims WHERE code_hash = ?",
       )
       .get(hash(code));
-  const progressColumns = "mediaId, title, position, duration, watched, lastPlayedAt, playedBy";
+  const progressColumns =
+    "mediaId, title, position, duration, watched, lastPlayedAt, playedBy, continueAt";
   const latestProgress = (mediaId: string) =>
     db
       .query<ProgressRow & { profileId: string }, [string]>(
@@ -850,18 +861,22 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }
       return items;
     },
-    /** What Continue holds: a position, and not watched, by its latest play. */
-    unfinishedHistory(limit: number): HistoryItem[] {
+    /**
+     * What Continue holds, latest first, each with when it came there: what was left after its first minute, by its latest
+     * play, and an episode whose turn it is.
+     */
+    unfinishedHistory(limit: number): { item: HistoryItem; at: number }[] {
       return db
-        .query<ProgressRow, [number]>(
-          `SELECT ${progressColumns} FROM viewing_progress AS play
-          WHERE position > 0 AND watched = 0 AND lastPlayedAt IS NOT NULL AND NOT EXISTS (
+        .query<ProgressRow & { at: number }, [number, number]>(
+          `SELECT ${progressColumns}, max(coalesce(lastPlayedAt, 0), coalesce(continueAt, 0)) AS at
+          FROM viewing_progress AS play
+          WHERE ((position >= ? AND lastPlayedAt IS NOT NULL) OR continueAt IS NOT NULL) AND NOT EXISTS (
             SELECT 1 FROM viewing_progress AS newer WHERE newer.mediaId = play.mediaId AND
               (newer.lastPlayedAt > play.lastPlayedAt OR (newer.lastPlayedAt = play.lastPlayedAt AND newer.rowid > play.rowid))
-          ) ORDER BY lastPlayedAt DESC, mediaId LIMIT ?`,
+          ) ORDER BY at DESC, mediaId LIMIT ?`,
         )
-        .all(limit)
-        .map(progressView);
+        .all(continueFrom, limit)
+        .map(({ at, ...row }) => ({ item: progressView(row), at }));
     },
     playedSince(time: number) {
       return db
@@ -905,12 +920,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
       );
       return true;
     },
-    saveProgress(profileId: string, item: HistoryItem, entry?: QueueEntry) {
+    /** `next` is the episode after one that was finished. */
+    saveProgress(profileId: string, item: HistoryItem, entry?: QueueEntry, next?: QueueEntry) {
       db.transaction(() => {
         db.query(`INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(profileId, mediaId) DO UPDATE SET
           title=excluded.title, position=excluded.position, duration=excluded.duration,
-          watched=(viewing_progress.watched OR excluded.watched), lastPlayedAt=excluded.lastPlayedAt, playedBy=excluded.playedBy`).run(
+          watched=(viewing_progress.watched OR excluded.watched), lastPlayedAt=excluded.lastPlayedAt, playedBy=excluded.playedBy,
+          continueAt=CASE WHEN excluded.watched THEN NULL ELSE viewing_progress.continueAt END`).run(
           profileId,
           item.mediaId,
           item.title,
@@ -950,6 +967,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
             }),
           );
         }
+        const nextId = next && playbackMediaId(next);
+        if (next && nextId) {
+          db.query(
+            `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
+          ).run(
+            latestProgress(nextId)?.profileId ?? profileId,
+            nextId,
+            next.title,
+            next.duration ?? null,
+            item.lastPlayedAt,
+          );
+          db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
+            nextId,
+            JSON.stringify(next),
+          );
+        }
       })();
     },
     editSharedProgress(
@@ -969,7 +1003,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           ).run(Number(changes.watched), profileId, mediaId);
         if (changes.clearResume)
           db.query(
-            "UPDATE viewing_progress SET position = 0 WHERE profileId = ? AND mediaId = ?",
+            "UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE profileId = ? AND mediaId = ?",
           ).run(profileId, mediaId);
       })();
     },
@@ -998,7 +1032,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           throw new ViewingError("It changed meanwhile, so Undo can't bring it back.", 409);
         db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(rows[0]!.mediaId);
         const restore = db.query(
-          `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy, continueAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         );
         for (const row of rows) {
           if (!db.query("SELECT 1 FROM watching_profiles WHERE id = ?").get(row.profileId))
@@ -1015,6 +1049,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             row.watched,
             row.lastPlayedAt,
             row.playedBy,
+            row.continueAt,
           );
         }
       }).immediate();

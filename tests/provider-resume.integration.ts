@@ -367,3 +367,127 @@ for (const [when, startsAt, reported] of [
       store.close();
     }
   });
+
+const series = "https://www.animeunity.so/anime/12-one-piece";
+const episode = (number: number): QueueEntry => ({
+  id: `episode-${number}`,
+  title: `Episode ${number}`,
+  source: `web:${series}/${number}`,
+  duration: 1500,
+  collection: { title: "One Piece", url: series, index: number - 1 },
+});
+/** A Couch that plays a series, with what its Continue holds. */
+function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
+  const store = openStore(":memory:");
+  store.saveProfilePreferences(store.activeProfile().id, {
+    audioLanguage: "",
+    subtitleLanguage: "",
+    subtitles: "auto",
+    speed: 1,
+    autoplay: false,
+  });
+  const session = createSession(
+    { ...store, ...store.playback("series") },
+    () => {},
+    () => {},
+    {
+      resolveSource: (item) => ({ source: item.source.slice(4) }),
+      resolveContinuation: async (entry) => ({ title: "One Piece", entries: entries(entry) }),
+    },
+  );
+  const viewing = Object.assign(session as unknown as Viewing, {
+    editProgress: (mediaId: string, changes: { clearResume?: boolean }) =>
+      store.editSharedProgress("household", mediaId, changes, { title: "" }),
+    restoreProgress: store.restoreSharedProgress,
+  });
+  const catalog = createCatalog({
+    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    viewing: { store, session: viewing },
+  });
+  const ask = async (path: string, body?: unknown) => {
+    const response = await catalog.handle(
+      new Request(`http://couch.local/api/progress/${path}`, {
+        method: body ? "POST" : "GET",
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      }),
+      false,
+    );
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  return {
+    session,
+    ask,
+    play: async (entry: QueueEntry, position: number, end: "ended" | "stop") => {
+      session.command({ type: "enqueue", entry, playNow: true });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const report = { ...session.state.player, duration: 1500, seekable: true };
+      session.observe({ ...report, status: "playing", position });
+      if (end === "ended") session.observe({ ...report, status: "ended", position: 1500 });
+      else session.command({ type: "stop" });
+    },
+    held: async () =>
+      (await ask("history?unfinished")).items.map(
+        ({ title, position }: { title: string; position: number }) => [title, position],
+      ),
+    close: () => {
+      session.close();
+      store.close();
+    },
+  };
+}
+const following = (after: QueueEntry) =>
+  [1, 2, 3, 4, 5].filter((number) => number > after.collection!.index! + 1).map(episode);
+
+for (const [how, position, end] of [
+  ["ended", 1400, "ended"],
+  ["was stopped in its credits", 1450, "stop"],
+] as const)
+  test(`the next episode stands in Continue once one ${how}`, async () => {
+    const couch = seriesCouch(following);
+    try {
+      await couch.play(episode(1), position, end);
+      assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
+      // Left in its first minute it still stands there, where somebody left it.
+      await couch.play(episode(2), 20, "stop");
+      assert.deepEqual(await couch.held(), [["Episode 2", 20]]);
+      // A series stands there once: the turn of episode 2 is over when somebody watches 4.
+      await couch.play(episode(4), 700, "stop");
+      assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    } finally {
+      couch.close();
+    }
+  });
+
+test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
+  const couch = seriesCouch(following);
+  try {
+    await couch.play(episode(1), 1400, "ended");
+    const next = encodeURIComponent(playbackMediaId(episode(2))!);
+    assert.equal((await couch.ask(next)).item.title, "Episode 2");
+    const { undoToken } = await couch.ask(next, { clearResume: true });
+    assert.deepEqual(await couch.held(), []);
+    await couch.ask("undo", { token: undoToken });
+    assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
+  } finally {
+    couch.close();
+  }
+});
+
+test("the next song of an album doesn't stand in Continue", async () => {
+  const album = { title: "Album", url: "https://artist.bandcamp.com/album/album", index: 0 };
+  const song = (name: string): QueueEntry => ({
+    id: name,
+    title: name,
+    source: `web:https://artist.bandcamp.com/track/${name}`,
+    collection: album,
+  });
+  const couch = seriesCouch(() => [song("two")]);
+  try {
+    await couch.play(song("one"), 1400, "ended");
+    assert.deepEqual(await couch.held(), []);
+  } finally {
+    couch.close();
+  }
+});

@@ -9,6 +9,7 @@ import {
 } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
 import {
+  continueFrom,
   continueShown,
   type HistoryItem,
   type HistorySelection,
@@ -151,10 +152,10 @@ export function createCatalog({ radio, viewing }: Services) {
   // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
   // only its latest play says whether it's unfinished.
   const unfinished = async (limit: number) => {
-    const items = viewing!.store.unfinishedHistory(limit);
-    const oldest = items.at(-1);
+    const held = viewing!.store.unfinishedHistory(limit);
+    const oldest = held.at(-1);
     if (!oldest) return [];
-    const plays = viewing!.store.playedSince(oldest.lastPlayedAt!);
+    const plays = viewing!.store.playedSince(oldest.at);
     const latest = new Map<string, number>();
     for (const [index, play] of plays.entries()) {
       // Core's first call works out every identity: about a millisecond's worth at a time, so Live's sound passes.
@@ -162,9 +163,21 @@ export function createCatalog({ radio, viewing }: Services) {
       const identity = identityOf(play.mediaId);
       if (identity) latest.set(identity, Math.max(play.lastPlayedAt, latest.get(identity) ?? 0));
     }
-    return items.filter((item) => {
+    // An episode whose turn it is gives way to one of its series that came to Continue later.
+    const lists = held.map(
+      ({ item }) => viewing!.store.historySource(item.mediaId)?.collection?.url,
+    );
+    const isOvertaken = (index: number) =>
+      lists.slice(0, index).some((list) => {
+        const own = lists[index];
+        return (
+          !!list && !!own && (`${list}/`.startsWith(`${own}/`) || `${own}/`.startsWith(`${list}/`))
+        );
+      });
+    return held.flatMap(({ item, at }, index) => {
       const identity = identityOf(item.mediaId);
-      return !identity || (latest.get(identity) ?? 0) <= item.lastPlayedAt!;
+      if (identity && (latest.get(identity) ?? 0) > at) return [];
+      return item.position < continueFrom && isOvertaken(index) ? [] : [item];
     });
   };
   // Everything ever played that can answer `query`: what has its words first, then what only nearly does, each latest
@@ -480,8 +493,7 @@ export function createCatalog({ radio, viewing }: Services) {
           if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
           if (request.method === "GET") {
             const item = viewing.store.sharedProgress(mediaId);
-            if (!item || item.lastPlayedAt === null)
-              throw new RequestError("It's no longer in Played.", 404);
+            if (!item) throw new RequestError("It's no longer in Played.", 404);
             return Response.json({ item: historyView(item) });
           }
           if (request.method === "DELETE") {
