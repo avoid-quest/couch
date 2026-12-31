@@ -4,7 +4,7 @@ import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Button, Input, Label } from "@avoid.quest/ui";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import { PlayOnMenu, playOnQuery, usePlayOn } from "@/components/PlayOn";
+import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
 import { PageHeader } from "@/components/PageHeader";
 import { SortableRow, useDndSensors } from "@/lib/dnd";
 import { ApiError, apiSend } from "@/api/client";
@@ -16,6 +16,7 @@ import { SavedEmpty, SavedError, SavedStatus } from "@/sections/saved/SavedStatu
 import type { PlaylistLoadMode, SavedPlaylist, SavedPlaylistSummary } from "../../shared/playlists";
 import { providerNames } from "../../shared/providers";
 import { Confirm } from "@/components/Confirm";
+import { playOnQuery } from "../../shared/play-on";
 
 const summary = (list: SavedPlaylistSummary) =>
   metaLine(
@@ -121,7 +122,10 @@ export function SavedPlaylists({
     deviceId?: string,
   ) => {
     const send = (on?: string) =>
-      write(`${listPath(target.id)}/load${playOnQuery(on)}`, { revision: target.revision, mode });
+      write(`${listPath(target.id)}/load${playOnQuery(on ? [{ deviceId: on }] : [])}`, {
+        revision: target.revision,
+        mode,
+      });
     await (mode === "play"
       ? play(async (on) => (await send(on)) ?? false, deviceId)
       : session

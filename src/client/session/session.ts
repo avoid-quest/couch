@@ -73,10 +73,10 @@ type Pending = {
 const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
   a?.origin === b?.origin && a?.token === b?.token && a?.installationId === b?.installationId;
 
-/** Play here is likely: this Device is the one it controls, or it shares its screen or speakers. */
+/** Play here is likely: its Play goes to this Device, or it shares its screen or speakers. */
 const mayPlayHere = (state: SessionState) => {
   const { audio, video } = localDeviceSharing();
-  return state.controlling === deviceId() || audio || video;
+  return state.playsOn?.deviceId === deviceId() || audio || video;
 };
 // Chromium plays YouTube's VP9; other engines get H.264.
 const playsVp9 = () => {

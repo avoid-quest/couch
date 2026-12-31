@@ -111,7 +111,7 @@ test("only a successful Play whose destination is the playing source's publisher
     ],
     liveSources: waiting(0).liveSources,
   } as unknown as ClientSessionState;
-  const before = { ...playing, controlling: "mac" } as ClientSessionState;
+  const before = { ...playing, playsOn: { deviceId: "mac" } } as ClientSessionState;
   const play = { type: "playLive", sourceId: "s" } as const;
   expect(choosesHere({ ...play, deviceId: "mac" }, playing, playing)).toBe(true);
   expect(choosesHere(play, before, playing)).toBe(true);
@@ -131,7 +131,11 @@ test("only a successful Play whose destination is the playing source's publisher
 test("with shared requests off, a waiting source opens only in the window that pressed Play, including Up next", () => {
   const state = waiting(0);
   expect(
-    choosesHere({ type: "playLive", sourceId: "s" }, { ...state, controlling: "mac" }, state),
+    choosesHere(
+      { type: "playLive", sourceId: "s" },
+      { ...state, playsOn: { deviceId: "mac" } },
+      state,
+    ),
   ).toBe(true);
   expect(choosesHere({ type: "play", entryId: "e" }, state, state)).toBe(true);
   expect(choosesHere({ type: "play", entryId: "different" }, state, state)).toBe(false);

@@ -16,7 +16,7 @@ export function useLiveSourceHits(query: string): SearchHit[] {
           ),
         )
         .map((source) => {
-          // Play on the publisher, or while controlling it, waits in Where it plays to choose receivers.
+          // Play on the publisher, or while Play goes to it, waits in Where it plays to choose receivers.
           const live = source.intent === "live";
           const publisher = live && heldOutOf(source) === deviceId();
           const disabled = !connected || publisher;

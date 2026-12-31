@@ -20,8 +20,8 @@ export function usePlayOn(sharingDeviceId?: string, liveAudio = false) {
   const state = session?.state;
   const here = deviceId();
   const target =
-    state?.controlling && state.controlling !== here
-      ? state.devices?.find((device) => device.id === state.controlling)
+    state?.playsOn && state.playsOn.deviceId !== here
+      ? state.devices?.find((device) => device.id === state.playsOn?.deviceId)
       : undefined;
   return {
     devices: playOnTargets(state, here).filter(
@@ -31,7 +31,7 @@ export function usePlayOn(sharingDeviceId?: string, liveAudio = false) {
     ),
     here,
     queueAllowed: playbackControls(state).queue,
-    /** A Play label that names the controlled Device when Play goes elsewhere: "Play on Studio". */
+    /** A Play label that names the Device when Play goes elsewhere: "Play on Studio". */
     on: (label: string) => (target ? `${label} on ${target.name}` : label),
     /** Plays, with Play on's Device passed to `work` for its request, then says where it plays. */
     play: async <T,>(work: (on?: string) => Promise<T>, id?: string) => {
@@ -41,9 +41,6 @@ export function usePlayOn(sharingDeviceId?: string, liveAudio = false) {
     },
   };
 }
-
-/** Play on for a REST play request: Core isolates that Device when it reserves the play. */
-export const playOnQuery = (on?: string) => (on ? `?on=${encodeURIComponent(on)}` : "");
 
 // sharingDeviceId: a shared source's publisher. It never plays its own capture: choosing it opens Where it plays.
 function Devices({

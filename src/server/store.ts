@@ -158,6 +158,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     CREATE TABLE IF NOT EXISTS installation_appearance (id INTEGER PRIMARY KEY CHECK (id = 1), scale REAL NOT NULL CHECK (scale IN (1, 1.15, 1.3)));
     INSERT OR IGNORE INTO installation_appearance VALUES (1, 1);
     CREATE TABLE IF NOT EXISTS device_sync_delay (id TEXT PRIMARY KEY, delay REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS device_plays_on (id TEXT PRIMARY KEY, playsOn TEXT NOT NULL);
   `);
 
   // Playbacks replace the one saved queue; it becomes the first Playback once (#644 ticket 9).
@@ -1063,6 +1064,21 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "INSERT INTO device_sync_delay VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET delay = excluded.delay",
       ).run(id, delay);
     },
+    // The Device each Device chose for its Play (PlaysOn).
+    playsOn: () =>
+      new Map(
+        db
+          .query<{ id: string; playsOn: string }, []>("SELECT id, playsOn FROM device_plays_on")
+          .all()
+          .map((row) => [row.id, row.playsOn]),
+      ),
+    savePlaysOn(id: string, playsOn: string | null) {
+      if (playsOn === null) db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
+      else
+        db.query(
+          "INSERT INTO device_plays_on VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET playsOn = excluded.playsOn",
+        ).run(id, playsOn);
+    },
     /** Pairs the Device whose ID is `id`; code-authorized token replacement grants Controller access. */
     pair(id: unknown, name?: unknown) {
       if (!isDeviceId(id))
@@ -1135,6 +1151,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         requireDevice(id);
         writeDevices("DELETE FROM devices WHERE id = ?").run(id);
         db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
+        db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
       }).immediate();
     },
     deviceForToken,

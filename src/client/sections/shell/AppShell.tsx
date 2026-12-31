@@ -27,8 +27,8 @@ import type { HistoryPlayback } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
 import { DigitalClock } from "@/components/DigitalClock";
 import { CouchMark } from "@/components/CouchMark";
-import { playOnQuery } from "@/components/PlayOn";
 import { FirstRun, useFirstRun } from "@/sections/shell/FirstRun";
+import { playOnQuery } from "../../../shared/play-on";
 import {
   usePlaybackDevice,
   useRememberCouchName,
@@ -358,7 +358,7 @@ function useShellValue() {
     }) =>
       apiSend(
         credentials!,
-        `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on)}`,
+        `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on ? [{ deviceId: on }] : [])}`,
         body,
         "POST",
         35_000,

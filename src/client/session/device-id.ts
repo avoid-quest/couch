@@ -216,8 +216,8 @@ export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undef
  * picture and sound are elsewhere. Its kind keeps it one toast when both the command and Play on announce it.
  */
 export function announcePlay(
-  state: Pick<SessionState, "devices" | "controlling"> | null | undefined,
-  target = state?.controlling,
+  state: Pick<SessionState, "devices" | "playsOn"> | null | undefined,
+  target = state?.playsOn?.deviceId,
 ) {
   const name = playingOn(state, target, deviceId());
   if (name && target) toasts.playingOn(name, target);

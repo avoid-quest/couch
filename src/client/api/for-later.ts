@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ForLaterItem } from "../../shared/for-later";
-import { playOnQuery } from "@/components/PlayOn";
+import { playOnQuery } from "../../shared/play-on";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
 
 export const forLaterQuery = (credentials: ApiCredentials) =>
@@ -20,7 +20,7 @@ export const loadForLater = (
 ) =>
   apiSend(
     credentials,
-    `/api/for-later/${encodeURIComponent(id)}/load${playOnQuery(on)}`,
+    `/api/for-later/${encodeURIComponent(id)}/load${playOnQuery(on ? [{ deviceId: on }] : [])}`,
     { mode },
     "POST",
     30_000,

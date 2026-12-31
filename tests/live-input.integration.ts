@@ -314,6 +314,7 @@ test(
       const other = await f.connect(2, "&audio=1");
       await f.publisher.command({ type: "output", deviceId: other.id, level: 50 });
       await f.publisher.command({ type: "allSpeakers", level: 35 });
+      await f.publisher.command({ type: "playsOn", deviceId: f.receiver.id });
       const playback = f.publisher.state.playback,
         outputs = f.publisher.state.outputs;
       assert.equal(
