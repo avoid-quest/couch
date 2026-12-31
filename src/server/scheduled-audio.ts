@@ -115,6 +115,9 @@ const reserveUs = 1_000_000;
 // With this much of a file decoded, a group starts at what its speakers need instead. FFmpeg gives nearly two seconds at
 // once from any source, those it read to know what it is.
 const aheadToStartUs = 2_000_000;
+// What comes next has its turn this long before its first sample, which its speakers have by then: a page throws away the
+// picture it has ready once the last one ends, up to 66 ms before that.
+const turnUs = 200_000;
 // What a speaker that hasn't declared its need counts with: the SDK's own buffer.
 const undeclaredMs = 250;
 // Chunks go out this far ahead of their play time, within each player's buffer_capacity: Sendspin prefers
@@ -1406,7 +1409,7 @@ export function createScheduledAudio(options: {
       // no Live listener there it waits as long as for one: sound comes once it's captured, so the last is always over.
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&
-        now >= current.base + current.released + (latest || own);
+        now + (current.followed ? turnUs : 0) >= current.base + current.released + (latest || own);
       const starving =
         (current.exit === undefined && drained) || soundClock(current, now).buffering;
       const status =
@@ -1574,7 +1577,6 @@ export function createScheduledAudio(options: {
           run.clock = [{ at: base, offset: 0 }];
           run.sent = last.sent;
           run.cursors = last.cursors;
-          state = { ...state, status: "playing" };
         }
         each((session) => session.sendMetadata(metadata()));
         report();

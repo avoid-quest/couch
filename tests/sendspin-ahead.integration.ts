@@ -1188,7 +1188,7 @@ test(
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
     const ended = states.findLast(({ status }) => status === "ended")!;
-    assert.ok(ended.position > 29.9);
+    assert.ok(ended.position > 29.7 && ended.position < 30);
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.ok(silence() < 80);
     for (const { frames, streams, codec } of [speaker, opus]) {

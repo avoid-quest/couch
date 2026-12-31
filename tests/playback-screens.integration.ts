@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -413,107 +413,135 @@ for (const action of [
     },
   );
 
-// The group's clock is the next item's from its turn on, and a picture still there would go back to its beginning.
-test(
-  "a group's last picture goes before the one of what was made ready comes",
-  { timeout: 20_000 },
-  async () => {
-    const asked: string[] = [];
-    const server = createServer((request, response) => {
-      asked.push(request.url!);
-      response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song");
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const { port } = server.address() as AddressInfo,
-      source = (id: string) => `http://127.0.0.1:${port}/${id}.mp3`;
-    const f = await liveFixture();
-    try {
-      const { tv, told, from, playbackId } = await joined(f, { source: source("one") });
-      await until(() => told(from).some((command) => command.type === "follow"));
+// A group that plays the first of some songs of 100 seconds, with its own FFmpeg.
+async function songs(t: TestContext) {
+  // 8 kHz, one byte a sample.
+  const wav = Buffer.alloc(44 + 800_000, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  for (const [at, value] of [16, 0x10001, 8000, 8000, 0x80001].entries())
+    wav.writeUInt32LE(value, 16 + at * 4);
+  wav.write("data", 36);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  const asked: string[] = [],
+    // Who still reads the one that never comes whole.
+    readers = new Set<object>();
+  const server = createServer((request, response) => {
+    asked.push(request.url!);
+    response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length });
+    if (request.url !== "/slow.wav") return void response.end(wav);
+    response.write(wav.subarray(0, 100_000));
+    readers.add(response);
+    response.once("close", () => readers.delete(response));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo,
+    source = (id: string) => `http://127.0.0.1:${port}/${id}.wav`;
+  const f = await liveFixture({
+    media: { ffmpeg: process.env.COUCH_TEST_FFMPEG ?? "ffmpeg", recording: new Uint8Array() },
+  });
+  t.after(async () => {
+    await f.close();
+    server.closeAllConnections();
+    server.close();
+  });
+  const group = await joined(f, { source: source("one") });
+  const { tv, told, from } = group;
+  await until(() => told(from).some((command) => command.type === "follow"));
+  const run = f.receiver.command;
+  return {
+    ...group,
+    databasePath: f.databasePath,
+    asked,
+    readers,
+    run,
+    add: (id: string) => run({ type: "enqueue", entry: { id, title: id, source: source(id) } }),
+    seek: async (position: number) => {
+      const { playbackId } = tv.state.player;
       tv.report({ playbackId, position: 12, duration: 100, seekable: true });
       await until(() => tv.state.player.seekable);
-      const entry = { id: "two", title: "Two", source: source("two") };
-      await f.receiver.command({ type: "enqueue", entry });
-      await f.receiver.command({ type: "seek", playbackId, position: 85 });
-      await until(() => asked.includes("/two.mp3"));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      const turn = tv.messages.length,
-        before = asked.length;
-      await f.receiver.command({ type: "next", playbackId });
-      await until(() => tv.load()!.source.includes("two"));
-      const types = told(turn).map((command) => command.type);
-      assert.deepEqual(types.slice(0, 2), ["stop", "load"]);
-      assert.equal(asked.length - before, 1, "only its picture is still looked for");
-    } finally {
-      await f.close();
-      server.closeAllConnections();
-      server.close();
-    }
+      await run({ type: "seek", playbackId: playbackId!, position });
+    },
+    // What its page has ready.
+    ready: async (id: string) => {
+      const next = () =>
+        told(from).findLast(
+          (command) => command.type === "next" && command.load.source.includes(id),
+        );
+      await until(() => !!next());
+      const command = next()!;
+      assert.ok(command.type === "next");
+      return command.load;
+    },
+  };
+}
+
+// The group's clock is the next item's from its turn on, and a picture still there would go back to its beginning.
+test(
+  "a group's next picture is ready before its turn, and the last one goes at once where it isn't",
+  { timeout: 20_000 },
+  async (t) => {
+    const { tv, told, asked, run, add, seek, ready } = await songs(t);
+    // What its page is told from now on until it has this one.
+    const turnTo = async (id: string, turn = tv.messages.length) => {
+      await until(() => tv.load()!.source.includes(id));
+      return told(turn).map((command) => command.type);
+    };
+    await add("two");
+    await seek(96);
+    const { playbackId, source, output, follow } = await ready("two");
+    assert.deepEqual(output, { picture: true, sound: false });
+    assert.equal(follow?.timeline?.generation, playbackId);
+    const { id: profileId } = tv.state.activeProfile;
+    await run({ type: "preferences", profileId, preferences: { subtitles: "off" } });
+    // Its FFmpeg has opened it by then, too.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const before = asked.length;
+    assert.equal((await turnTo("two"))[0], "load");
+    assert.deepEqual([tv.load()!.playbackId, tv.load()!.source], [playbackId, source]);
+    assert.equal(tv.load()!.preferences?.subtitles, "off");
+    assert.deepEqual(asked.slice(before), [], "nothing is looked for once more");
+    // Next doesn't wait for the end.
+    await add("three");
+    await seek(85);
+    await ready("three");
+    const next = turnTo("three");
+    await run({ type: "next", playbackId });
+    assert.deepEqual((await next).slice(0, 2), ["stop", "load"]);
   },
 );
 
 // Its speakers may have its first seconds already, and would play them at the end.
 for (const [what, action, keeps] of [
-  ["forgotten as soon as it's taken out of Up next", { type: "remove", entryId: "two" }, false],
+  ["forgotten as soon as it's taken out of Up next", { type: "remove", entryId: "slow" }, false],
   ["what Next plays", { type: "next" }, true],
   ["forgotten at the end where the queue can't be saved", undefined, false],
 ] as const)
-  test(`what a group has ready is ${what}`, { timeout: 20_000 }, async () => {
-    // 8 kHz, one byte a sample: 100 seconds.
-    const wav = Buffer.alloc(44 + 800_000, 128);
-    wav.write("RIFF", 0);
-    wav.writeUInt32LE(wav.length - 8, 4);
-    wav.write("WAVEfmt ", 8);
-    for (const [at, value] of [16, 0x10001, 8000, 8000, 0x80001].entries())
-      wav.writeUInt32LE(value, 16 + at * 4);
-    wav.write("data", 36);
-    wav.writeUInt32LE(wav.length - 44, 40);
-    // Who reads the second one still.
-    const readers = new Set<object>();
-    const server = createServer((request, response) => {
-      response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length });
-      if (request.url === "/one.wav") return void response.end(wav);
-      response.write(wav.subarray(0, 100_000));
-      readers.add(response);
-      response.once("close", () => readers.delete(response));
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const { port } = server.address() as AddressInfo,
-      source = (id: string) => `http://127.0.0.1:${port}/${id}.wav`;
-    const f = await liveFixture({
-      media: { ffmpeg: process.env.COUCH_TEST_FFMPEG ?? "ffmpeg", recording: new Uint8Array() },
-    });
-    try {
-      const { tv, told, from, playbackId } = await joined(f, { source: source("one") });
-      await until(() => told(from).some((command) => command.type === "follow"));
-      tv.report({ playbackId, position: 12, duration: 100, seekable: true });
-      await until(() => tv.state.player.seekable);
-      const entry = { id: "two", title: "Two", source: source("two") };
-      await f.receiver.command({ type: "enqueue", entry });
-      await f.receiver.command({ type: "seek", playbackId, position: action ? 85 : 95 });
-      await until(() => readers.size === 1);
-      // Long enough for a place of the current one that Next has to save first.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      const [reader] = readers;
-      assert.equal(readers.size, 1);
-      if (action)
-        await f.receiver.command(action.type === "next" ? { ...action, playbackId } : action);
-      else {
-        const db = new DatabaseSync(f.databasePath);
-        db.exec(
-          "CREATE TRIGGER full BEFORE UPDATE OF cursor ON playback BEGIN SELECT RAISE(ABORT, 'full'); END",
-        );
-        db.close();
-        await until(() => tv.state.player.status === "ended");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      assert.equal(readers.has(reader!), keeps);
-      assert.equal(tv.state.currentEntryId, keeps ? "two" : "film");
-    } finally {
-      await f.close();
-      server.closeAllConnections();
-      server.close();
+  test(`what a group has ready is ${what}`, { timeout: 20_000 }, async (t) => {
+    const { tv, readers, run, add, seek, ready, databasePath } = await songs(t);
+    await add("slow");
+    await seek(action ? 85 : 95);
+    const { playbackId } = await ready("slow");
+    // Long enough for a place of the current one that Next has to save first.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const [reader] = readers;
+    assert.equal(readers.size, 1);
+    if (action)
+      await run(
+        action.type === "next" ? { ...action, playbackId: tv.state.player.playbackId! } : action,
+      );
+    else {
+      const db = new DatabaseSync(databasePath);
+      db.exec(
+        "CREATE TRIGGER full BEFORE UPDATE OF cursor ON playback BEGIN SELECT RAISE(ABORT, 'full'); END",
+      );
+      db.close();
+      await until(() => tv.state.player.status === "ended");
     }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(readers.has(reader!), keeps);
+    assert.equal(tv.state.player.playbackId === playbackId, keeps);
   });
 
 test("a screen that ran out of picture plays on from the group", { timeout: 20_000 }, async () => {

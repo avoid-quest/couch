@@ -41,8 +41,11 @@ let sharedSpeed: number | undefined;
 /** The item that last followed a shared clock, and when another took its place, until the clock is where that one starts. */
 let followed: Load | undefined;
 let changedAt: number | undefined;
-/** Since when the clock has said that a sound is about to begin. */
+/** Since when the clock has said that a sound is about to begin, and where it led that item before. */
 let dueAt: number | undefined;
+let ledTo = 0;
+/** The picture that was loaded ahead. It starts once its sound runs: one that waits for that to begin starts late. */
+let ready: Load | undefined;
 /** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
 /** Where Core last sent it. */
@@ -200,14 +203,16 @@ const clock = () => {
     if (!isHere && performance.now() - changedAt < 2000) return null;
     changedAt = undefined;
   }
+  if (load === ready && sample.position < 0) return null;
+  const isBack = followed === load && ledTo > 1 && sample.position < 1;
   followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
   // The next item's sound is about to begin, or just has, and this picture would go back to its own beginning before Core
   // stops it. After a seek to the start it does belong there.
-  const isDue = sample.position === 0 || (sample.position < 1 && player.time(CHANNEL) > 1);
-  dueAt = isDue && sample.speed ? (dueAt ?? performance.now()) : undefined;
+  dueAt = isBack && sample.speed ? (dueAt ?? performance.now()) : undefined;
   if (dueAt !== undefined && performance.now() - dueAt < 300) return null;
+  ledTo = sample.position;
   return { ...sample, isAired: needsTimestamps(load) };
 };
 
@@ -242,8 +247,12 @@ const put = (next: Channel<Item> | null) => {
     if (isNext && !needsTimestamps(load)) changedAt = performance.now();
   }
   if (!load || waiting()?.id !== load.playbackId) change(null);
-  // It was loaded ahead, and what still plays stops at once all the same.
-  else if (!isOver()) player.pause(CHANNEL);
+  // It was loaded ahead. A picture stays to its end, and what else still plays stops at once all the same.
+  else if (load.follow) {
+    ready = load;
+    // The browser has stopped the last one, as in a page out of sight, and the next one would stand still with it.
+    if (now()?.status === "paused") change(null);
+  } else if (!isOver()) player.pause(CHANNEL);
   player.follow(CHANNEL, load?.follow ? clock : undefined);
   change(next);
   if (!load || load.follow) return;
@@ -257,7 +266,8 @@ const act = (command: PlaybackCommand) => {
   if (command.type === "next") {
     const { load } = command,
       item = channel()?.source;
-    if (!item || isOver()) return;
+    // A picture that nobody sees needn't be ready.
+    if (!item || isOver() || (load.follow && document.hidden)) return;
     const next = itemOf({ ...load, audioSource: isSilent(load) ? undefined : load.audioSource });
     change({ queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 } });
     return;
@@ -605,6 +615,14 @@ const describe = () => {
 /** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
+  // The next picture can't play, and the player went back to the last one. By itself it tells Core why.
+  if (ready && waiting()?.id === playbackId) {
+    const next = channelOf(ready);
+    return atOnce(() => {
+      change(null);
+      put(next);
+    });
+  }
   // It waits for Core's word: what comes next may have changed.
   if (isOver() && !now()?.paused) player.pause(CHANNEL);
   hush();
