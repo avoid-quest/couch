@@ -51,7 +51,7 @@ export default function RowMenuItems({
   const ways = waysOf(actions);
   const named = (labels: string[]) => actions.filter((action) => labels.includes(action.label));
   const play = named([...playVerbs, ...liveVerbs]),
-    keep = [...named(["Save", "Saved"]), ...named(["Details"])],
+    keep = [...named(["Save", "Remove from Saved"]), ...named(["Details"])],
     first = [...play, ...ways, ...keep];
   const item = (action: MenuAction) =>
     action.node ? (

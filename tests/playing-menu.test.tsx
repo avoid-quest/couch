@@ -37,7 +37,6 @@ void mock.module("../src/client/sections/now/usePlaying", () => ({
 void mock.module("../src/client/sections/now/usePlayerCopy", () => ({ usePlayerCopy: () => ({}) }));
 void mock.module("../src/client/sections/now/AddToList", () => ({ AddToList: () => null }));
 void mock.module("../src/client/sections/home/home-rows", () => ({ useHomeVerb: () => () => [] }));
-void mock.module("../src/client/sections/home/on-air", () => ({ useStationSave: () => {} }));
 void mock.module("../src/client/sections/saved/removals", () => ({ useRemovals: () => ({}) }));
 void mock.module("../src/client/components/MediaContext", () => ({ useRelatedMenu: () => [] }));
 void mock.module("../src/client/useDesktop", () => ({ useRoomForText: () => false }));
@@ -53,6 +52,7 @@ void mock.module("../src/client/api/client", () => ({
   apiSend: async (_: unknown, _path: string, body: unknown) => {
     sent.push(body);
     if (sent.length === 1) throw new TypeError("Load failed");
+    return { item: { id: "saved" }, isNew: true };
   },
 }));
 let said: { what: string; about?: { title?: string }; retry?: () => void } | undefined;

@@ -8,6 +8,7 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
 import { mediaCaption, metaLine } from "@/media-caption";
+import { useSave } from "@/sections/saved/save";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/shell-context";
 import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
@@ -42,6 +43,7 @@ const listLength = 4;
 export function UpNextRow() {
   const { credentials, available, current } = useShell();
   const { state, connected, run } = useSessionGate();
+  const save = useSave(credentials);
   const [isOpen, setIsOpen] = useState(false);
   const clockContext = useContext(PlaybackClockContext);
   const queue = state?.queue ?? [];
@@ -96,7 +98,7 @@ export function UpNextRow() {
                   )
             }
             verbs={{
-              credentials,
+              save,
               entry,
               index: cursor + 1 + index,
               queue,

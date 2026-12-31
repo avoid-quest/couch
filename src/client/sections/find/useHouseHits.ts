@@ -26,6 +26,7 @@ import { savedSourceLabel } from "@/saved-source";
 import { searchLocation } from "@/search-route";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useRemovals } from "@/sections/saved/removals";
+import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
@@ -195,7 +196,6 @@ export function useHistoryHits(items: HistoryItem[] | undefined) {
 
 export type HouseSearchCatalogs = SharedOnlineCatalogs & {
   radioFavorites: RadioStation[] | null;
-  radioFavoriteIds: Set<string> | null;
   radioSaveError: string;
 };
 
@@ -209,8 +209,7 @@ export function useHouseHits(query: string): {
   isReading: boolean;
   catalogs: HouseSearchCatalogs;
 } {
-  const { latest, api, state, connected, credentials, isHidden, hide, removals, canPlay } =
-    useActs();
+  const { latest, api, state, connected, credentials, isHidden, hide, canPlay } = useActs();
   const homeVerb = useHomeVerb();
   const asked = query.trim();
   const [settled] = useDebouncedValue(asked, { wait: pause });
@@ -231,49 +230,19 @@ export function useHouseHits(query: string): {
     lists = savedLists.data?.playlists,
     songs = identified.data?.items,
     played = history.data?.items;
-  const savedByUrl = useMemo(() => {
-    const map = new Map<string, ForLaterItem>();
-    for (const entry of later ?? []) {
-      if (entry.url) map.set(entry.url, entry);
-    }
-    return map;
-  }, [later]);
-  const favoriteIds = useMemo(
-    () => (savedPages.error || !kept ? null : new Set(kept.map((entry) => entry.id))),
-    [savedPages.error, kept],
-  );
   const radioFavorites = savedStations.error ? null : (stations ?? null);
-  const radioFavoriteIds = useMemo(
-    () => (radioFavorites ? new Set(radioFavorites.map((entry) => entry.id)) : null),
-    [radioFavorites],
-  );
   const radioSaveError = savedStations.error ? errorText(savedStations.error) : "";
-  const laterReady = !!savedItems.data;
+  const save = useSave(api, !!asked);
   const catalogs = useMemo<HouseSearchCatalogs>(
     () => ({
-      savedByUrl,
-      laterReady,
-      favoriteIds,
+      save,
       isHidden,
       hide,
       homeVerb,
-      removals,
       radioFavorites,
-      radioFavoriteIds,
       radioSaveError,
     }),
-    [
-      savedByUrl,
-      laterReady,
-      favoriteIds,
-      isHidden,
-      hide,
-      homeVerb,
-      removals,
-      radioFavorites,
-      radioFavoriteIds,
-      radioSaveError,
-    ],
+    [save, isHidden, hide, homeVerb, radioFavorites, radioSaveError],
   );
   const isReading =
     held.enabled &&
@@ -361,11 +330,12 @@ export function useHouseHits(query: string): {
               ),
           }),
           {
-            label: "Saved",
-            pressed: true,
+            label: "Remove from Saved",
             disabled: !connected,
             run: () =>
-              attempt("Couldn't remove", item, () => latest.current.removals.fromLater(item)),
+              attempt("Couldn't remove", item, () =>
+                latest.current.removals.fromSaved([{ kind: "later", item }], item),
+              ),
           },
           ...browserActions(item.url),
         ],
@@ -404,12 +374,11 @@ export function useHouseHits(query: string): {
               })
             : []),
           {
-            label: "Saved",
-            pressed: true,
+            label: "Remove from Saved",
             disabled: !connected,
             run: () =>
               attempt("Couldn't remove", item, () =>
-                latest.current.removals.fromFavorites({ kind: "provider", item }),
+                latest.current.removals.fromSaved([{ kind: "provider", item }], item),
               ),
           },
           ...(item.kind === "media" ? [] : homeVerb(item)),
@@ -444,12 +413,11 @@ export function useHouseHits(query: string): {
               void latest.current.shell.enqueueRadio(station, false, { placement }),
           }),
           {
-            label: "Saved",
-            pressed: true,
+            label: "Remove from Saved",
             disabled: !connected,
             run: () =>
               attempt("Couldn't remove", about, () =>
-                latest.current.removals.fromFavorites({ kind: "radio", item: station }),
+                latest.current.removals.fromSaved([{ kind: "radio", item: station }], about),
               ),
           },
           ...browserActions(station.homepage),

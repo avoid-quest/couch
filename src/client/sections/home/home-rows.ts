@@ -21,7 +21,7 @@ export const homeRowLabels = {
   continue: "Continue",
   new: "New",
   later: "Saved",
-  recent: "Played recently",
+  recent: "Played",
   upNext: "Up next",
   radio: "Live radio",
   "live-tv": "Live TV",

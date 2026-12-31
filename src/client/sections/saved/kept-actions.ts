@@ -160,7 +160,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       ...browserActions(pageOf(kept) ?? undefined),
       ...moves,
       {
-        label: kind === "played" ? "Remove from Played" : kind === "list" ? "Delete" : "Remove",
+        label: kind === "played" ? "Remove from Played" : "Remove from Saved",
         disabled: !connected,
         run: () => void removals.fromSaved([kept], about(kept)),
       },

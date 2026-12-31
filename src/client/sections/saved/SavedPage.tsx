@@ -35,7 +35,7 @@ const tabLabels = {
   all: "All",
   videos: "Films and videos",
   music: "Music",
-  channels: "Channels and artists",
+  channels: "Channels and stations",
   lists: "Lists",
   played: "Played",
   identified: "Identified songs",
@@ -157,7 +157,7 @@ function SavedList() {
           menu={actions
             .menu(kept, moves(kept))
             .map((action) =>
-              action.label.startsWith("Remove") || action.label === "Delete"
+              ["Remove from Saved", "Remove from Played"].includes(action.label)
                 ? { ...action, run: () => (removing(kept.key, start + offset), action.run?.()) }
                 : action,
             )}

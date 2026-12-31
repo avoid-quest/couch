@@ -200,9 +200,8 @@ export function useSearch({
     active,
     onCommand: run,
     favorites: catalogs.radioFavorites,
-    favoriteIds: catalogs.radioFavoriteIds,
+    save: catalogs.save,
     saveError: catalogs.radioSaveError,
-    removals: catalogs.removals,
     actions,
   });
   const remoteSummaries = useMemo<Record<string, SearchResultSummary>>(() => {

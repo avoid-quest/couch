@@ -81,7 +81,7 @@ function page(ids: string[]) {
         chosen.map((id) => ({ key: id, kind: "later", item: item(id) })),
         { title: `${chosen.length} items` },
       ),
-    removeOne: (id: string) => removals.fromLater(item(id)),
+    removeOne: (id: string) => removals.fromSaved([{ kind: "later", item: item(id) }], item(id)),
     /** Presses what the line offers, and waits for what comes of it. */
     press: async (label: string) => {
       const line = currentLine();

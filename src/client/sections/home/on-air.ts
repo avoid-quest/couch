@@ -1,16 +1,14 @@
 import { playbackStatus } from "@/playback-status";
 import { browserActions } from "@/original-page";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiSend } from "@/api/client";
+import { useQuery } from "@tanstack/react-query";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioSearchQuery } from "@/api/radio";
 import { useRadioBoundaryClock } from "@/radio-clock";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { aboutStation, failed } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { useRemovals } from "@/sections/saved/removals";
+import { useSave } from "@/sections/saved/save";
 import {
   isRadio,
   radioNow,
@@ -89,51 +87,16 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   };
 }
 
-/** Save and Saved for a station, its favourite toggled: radio Details' verb, and every station tile's. */
-export function useStationSave() {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const client = useQueryClient();
-  const removals = useRemovals(credentials);
-  // Read lazily per station tile, so track `data` explicitly when a shelf has no stations yet.
-  const favorites = useQuery({
-    ...radioFavoritesListQuery(credentials),
-    enabled: connected,
-    notifyOnChangeProps: ["data"],
-  });
-  const toggle = useMutation({
-    mutationFn: async ({ station, saved }: { station: RadioStation; saved: boolean }) => {
-      if (saved) return removals.fromFavorites({ kind: "radio", item: station });
-      await apiSend(credentials, "/api/radio/favorites", { station });
-      await client.invalidateQueries({ queryKey: radioFavoritesListQuery(credentials).queryKey });
-    },
-    onError: (error, { station, saved }) =>
-      failed("Couldn't save", error, {
-        about: aboutStation(station),
-        retry: () => toggle.mutate({ station, saved }),
-      }),
-  });
-  return (station: RadioStation) => {
-    const saved = !!favorites.data?.favorites.some((favorite) => favorite.id === station.id);
-    return {
-      saved,
-      disabled: !connected || !favorites.data || toggle.isPending,
-      run: () => toggle.mutate({ station, saved }),
-    };
-  };
-}
-
 /**
  * A station tile's menu, its Details' verbs and Details itself, since the tile's press plays. A station played from a link may be in no list, so its tile is where it can be saved.
  */
 export function useStationMenu() {
-  const { available, enqueueRadio } = useShell();
+  const { credentials, available, enqueueRadio } = useShell();
   const { connected } = useSessionGate();
   const details = useDetailNavigation();
   const { play } = usePlayOn();
-  const save = useStationSave();
+  const save = useSave(credentials);
   return (station: RadioStation): MenuAction[] => {
-    const favorite = save(station);
     return [
       { label: "Play", disabled: !available, run: () => void enqueueRadio(station, true) },
       { label: "Details", run: () => details.open(itemLocation("radio", station.id)) },
@@ -143,12 +106,7 @@ export function useStationMenu() {
         run: () => void enqueueRadio(station, false, { placement: "next" }),
       },
       { label: "Queue", disabled: !connected, run: () => void enqueueRadio(station, false) },
-      {
-        label: favorite.saved ? "Saved" : "Save",
-        pressed: favorite.saved,
-        disabled: favorite.disabled,
-        run: favorite.run,
-      },
+      save({ kind: "station", item: station }),
       ...browserActions(station.homepage),
       {
         label: "Play on",

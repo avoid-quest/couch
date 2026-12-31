@@ -150,7 +150,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                 }}
               />
               <Button variant="ghost" disabled={disabled} onClick={() => void deleteList(playlist)}>
-                Delete
+                Remove from Saved
               </Button>
             </>
           )

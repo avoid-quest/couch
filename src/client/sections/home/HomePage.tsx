@@ -12,7 +12,7 @@ import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
-import { FollowRow, LinkField, useNothingYet } from "./FirstVisit";
+import { ChannelsRow, LinkField, useNothingYet } from "./FirstVisit";
 import { useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
@@ -59,7 +59,7 @@ export function HomePage() {
   const { holds, ...continued } = useContinue(visible.some((row) => row.id === "continue"));
   const isFilled = useFilledRows(visible, continued);
   const nothingYet = useNothingYet();
-  // It stays the first visit until somebody comes back, so nothing goes from under a press on Follow.
+  // It stays the first visit until somebody comes back, so nothing goes from under a press on Save.
   const [isFirstVisit, setIsFirstVisit] = useState(false);
   if (
     !isFirstVisit &&
@@ -131,7 +131,7 @@ export function HomePage() {
           {shown.map((item) => (
             <Fragment key={item.id}>
               {row(item)}
-              {isFirstVisit && item.id === "radio" && <FollowRow />}
+              {isFirstVisit && item.id === "radio" && <ChannelsRow />}
               {isFirstVisit && item.id === "new" && <LinkField />}
             </Fragment>
           ))}
