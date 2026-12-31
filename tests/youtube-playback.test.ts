@@ -127,7 +127,10 @@ picture.m3u8`;
 
 test("HLS comes before files, which YouTube sends hardly faster than they play, but not for sound alone", async () => {
   const text = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="low",NAME="Original",DEFAULT=YES,URI="low.m3u8"
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="Original",DEFAULT=YES,URI="original.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=80000,RESOLUTION=256x144,CODECS="vp09.00",AUDIO="low"
+144.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=3840x2160,CODECS="vp09.00",AUDIO="sound"
 2160.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,CODECS="vp09.00",AUDIO="sound"

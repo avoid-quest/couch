@@ -103,10 +103,18 @@ export async function selectYouTubeMedia(
       allowExternalSubtitlesOnMaster: true,
     });
     if (parsed?.kind !== "master" || delivery.live) return media;
-    const original = (tracks: typeof parsed.renditions) =>
-      tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0];
+    const trackOf = (group: string | undefined) => {
+      const tracks = parsed.renditions.filter(
+        (r) => r.type === "AUDIO" && r.groupId === group && r.url,
+      );
+      return (
+        tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0]
+      );
+    };
     if (soundOnly) {
-      const track = original(parsed.renditions.filter((r) => r.type === "AUDIO" && r.url));
+      // YouTube has a low and a high group; the best picture goes with the high one.
+      const best = parsed.variants.toSorted((a, b) => b.bandwidth - a.bandwidth)[0];
+      const track = trackOf(best?.audioGroup);
       return track?.url
         ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
         : media;
@@ -136,10 +144,7 @@ export async function selectYouTubeMedia(
       throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
-    const tracks = parsed.renditions.filter(
-      (r) => r.type === "AUDIO" && r.groupId === group && r.url,
-    );
-    const track = original(tracks);
+    const track = trackOf(group);
     if (group && !track?.url)
       throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const video = mediaUrl(chosen.url);
