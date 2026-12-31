@@ -1,8 +1,8 @@
+import { DidntLoad } from "@/components/Problem";
 import { playbackStatus } from "@/playback-status";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { memo } from "react";
 import { Button } from "@avoid.quest/ui";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { type SearchHit, type SearchResultSummary } from "./SearchOnlineResults";
 import { MediaTile } from "@/components/MediaTile";
@@ -215,57 +215,39 @@ export const HitList = memo(function HitList({
   );
 });
 
-/** A page whose one source failed: one Alert with its reason and Try again; then source notes. */
+const silent = "It didn't answer.";
+
+/** A page whose one source failed says so in its place, with its reason and Try again; then source notes. */
 export function SourceProblems({ summaries }: { summaries: Entry[] }) {
   const failed = summaries.filter(([, summary]) => summary.error);
   const notes = summaries.filter(
     ([, summary]) => summary.warning && summary.warning !== summary.errorMessage,
   );
-  const messages = [
-    ...new Set(failed.map(([, summary]) => summary.errorMessage || "Didn't respond.")),
-  ];
+  const messages = [...new Set(failed.map(([, summary]) => summary.errorMessage || silent))];
   return (
     <>
       {failed.length > 0 && (
-        <Alert variant="destructive">
-          <AlertTitle>Couldn't load {names(failed.map(([source]) => source))}.</AlertTitle>
-          <AlertDescription>
-            {messages.length === 1 ? (
-              messages[0]
-            ) : (
-              <ul>
-                {failed.map(([source, summary]) => (
-                  <li key={source} className="break-words">
-                    {failed.length > 1 && `${source}: `}
-                    {summary.errorMessage || "Didn't respond."}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </AlertDescription>
-          <AlertAction>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => failed.forEach(([, summary]) => summary.retry?.())}
-            >
-              Try again
-            </Button>
-          </AlertAction>
-        </Alert>
+        <DidntLoad
+          first
+          title={`${names(failed.map(([source]) => source))} didn't load`}
+          error={
+            messages.length === 1
+              ? messages[0]
+              : failed
+                  .map(([source, summary]) => `${source}: ${summary.errorMessage || silent}`)
+                  .join(" ")
+          }
+          onRetry={() => failed.forEach(([, summary]) => summary.retry?.())}
+        />
       )}
       {notes.length > 0 && (
-        <Alert>
-          <AlertDescription>
-            <ul>
-              {notes.map(([source, summary]) => (
-                <li key={source}>
-                  {source}: {summary.warning}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
+        <ul className="grid gap-1 text-body text-muted-foreground">
+          {notes.map(([source, summary]) => (
+            <li key={source}>
+              {source}: {summary.warning}
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );

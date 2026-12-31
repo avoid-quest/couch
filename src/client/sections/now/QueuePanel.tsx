@@ -1,3 +1,4 @@
+import { Problem } from "@/components/Problem";
 import { playbackControls } from "@/session/playback-controls";
 import { metaLine } from "@/media-caption";
 import { useRelatedMenu } from "@/components/MediaContext";
@@ -21,7 +22,6 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { apiSend } from "@/api/client";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Button,
   Collapsible,
@@ -316,13 +316,7 @@ export function QueuePanel({
                 onChange={(event) => setListName(event.target.value)}
               />
             </div>
-            {keep.error && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {keep.error.message || "Couldn't save Up next."}
-                </AlertDescription>
-              </Alert>
-            )}
+            <Problem what="Couldn't save this list." error={keep.error} />
             <LayerActions>
               <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
               <Button
@@ -349,11 +343,7 @@ export function QueuePanel({
               </ul>
             </section>
           )}
-          {state?.queueError && (
-            <Alert variant="destructive">
-              <AlertDescription>{state.queueError}</AlertDescription>
-            </Alert>
-          )}
+          <Problem error={state?.queueError} />
           {upNext.length || autoplayUpcoming.length || autoplayFinding ? (
             <div className="grid gap-2">
               {/* The list's status line, with the verb that saves it. */}

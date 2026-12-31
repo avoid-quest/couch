@@ -1,9 +1,9 @@
 import { ClientAudioSettings } from "./AdvancedAudioSettings";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import { Problem } from "@/components/Problem";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, Switch } from "@avoid.quest/ui";
 import { SectionRowsSettings } from "./SectionRowsSettings";
 import { homeRowLabels, removeFromHome, useHomeRows } from "@/sections/home/home-rows";
@@ -71,6 +71,7 @@ export function ThisDevicePage() {
             label="Keep screen awake"
             htmlFor="keep-screen-awake"
             description={screenWakeLock.reason || "While playing here."}
+            problem={<Problem error={screenWakeLock.error} />}
           >
             <Switch
               size="sm"
@@ -89,6 +90,7 @@ export function ThisDevicePage() {
         <SettingsRow
           label="Online video quality"
           description="For video you start here, wherever it plays."
+          problem={<Problem error={videoQualityPreference.error} />}
         >
           <ChoiceGroup
             label="Online video quality"
@@ -105,16 +107,6 @@ export function ThisDevicePage() {
           </SettingsRow>
         )}
       </SettingsSection>
-      {videoQualityPreference.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{videoQualityPreference.error}</AlertDescription>
-        </Alert>
-      )}
-      {!nativeHost && screenWakeLock.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{screenWakeLock.error}</AlertDescription>
-        </Alert>
-      )}
       {/* The rate is a Live input's, which only the computer that runs the Couch can share. */}
       <ClientAudioSettings capture={localHost} />
       <CouchChoice

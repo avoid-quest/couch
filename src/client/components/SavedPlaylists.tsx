@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Button, Input, Label } from "@avoid.quest/ui";
+import { DidntLoad, Problem } from "@/components/Problem";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { usePlayOn } from "@/components/PlayOn";
 import { PlayButton } from "@/components/PlayButton";
@@ -14,7 +15,7 @@ import { playlistQuery, playlistsQuery } from "@/api/playlists";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { formatDuration } from "@/time-format";
 import { metaLine } from "@/media-caption";
-import { SavedEmpty, SavedError, SavedStatus } from "@/sections/saved/SavedStatus";
+import { SavedEmpty, SavedStatus } from "@/sections/saved/SavedStatus";
 import type { PlaylistLoadMode, SavedPlaylist, SavedPlaylistSummary } from "../../shared/playlists";
 import { providerNames } from "../../shared/providers";
 import { Confirm } from "@/components/Confirm";
@@ -188,14 +189,13 @@ export function SavedPlaylists({
           )}
           <SavedStatus connected={connected} loading={loading} />
           {loadError && (
-            <SavedError
-              message={loadError.message || "Couldn't load lists."}
-              onRetry={() => void list.refetch()}
-            />
+            <DidntLoad title="Your lists didn't load" error={loadError} onRetry={list.refetch} />
           )}
-          {connected && mutation.error && (
-            <SavedError message={mutation.error.message || "Couldn't save this list."} />
-          )}
+          <Problem
+            className="mb-4"
+            what="Couldn't save this list."
+            error={connected && mutation.error}
+          />
           {connected && !loading && !loadError && !playlists.length && (
             <SavedEmpty title="No lists yet" action={<Button onClick={onFind}>Search</Button>}>
               Queue a few items, then choose Save as list to play them together again.
@@ -280,14 +280,13 @@ export function SavedPlaylists({
           />
           <SavedStatus connected={connected} loading={loading} />
           {loadError && (
-            <SavedError
-              message={loadError.message || "Couldn't load this list."}
-              onRetry={() => void detail.refetch()}
-            />
+            <DidntLoad title="This list didn't load" error={loadError} onRetry={detail.refetch} />
           )}
-          {connected && mutation.error && (
-            <SavedError message={mutation.error.message || "Couldn't save this list."} />
-          )}
+          <Problem
+            className="mb-4"
+            what="Couldn't save this list."
+            error={connected && mutation.error}
+          />
           {playlist && !playlist.entries.length && (
             <SavedEmpty>This list is empty. Use Update from Up next to fill it.</SavedEmpty>
           )}

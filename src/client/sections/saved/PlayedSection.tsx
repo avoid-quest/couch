@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
+import { DidntLoad } from "@/components/Problem";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { hasOnlySound, historyShape, majorityShape } from "@/art-shape";
@@ -15,7 +16,7 @@ import { useShell } from "@/sections/shell/shell-context";
 import { failed } from "@/toasts";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { Credentials } from "../../session/session";
-import { SavedEmpty, SavedError, SavedStatus } from "./SavedStatus";
+import { SavedEmpty, SavedStatus } from "./SavedStatus";
 import type { PlayOutput } from "../../../shared/play-on";
 
 /** How far an item got, in the meta line's words: what's left where Play resumes it, else its length. */
@@ -58,10 +59,7 @@ export function PlayedSection({
     <section aria-label="Played">
       <SavedStatus connected={connected} loading={loading} />
       {connected && history.error && (
-        <SavedError
-          message={history.error.message || "Couldn't load Played."}
-          onRetry={() => void history.refetch()}
-        />
+        <DidntLoad title="Played didn't load" error={history.error} onRetry={history.refetch} />
       )}
       {connected && !loading && !history.error && !items.length && (
         <SavedEmpty

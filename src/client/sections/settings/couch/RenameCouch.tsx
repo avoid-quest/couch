@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Button,
   Dialog,
@@ -74,15 +74,15 @@ export function RenameCouch({
                 onChange={(event) => setDraft(event.target.value)}
                 required
                 disabled={rename.isPending}
+                aria-invalid={rename.isError}
+                aria-describedby={rename.isError ? "device-rename-problem" : undefined}
+              />
+              <Problem
+                id="device-rename-problem"
+                what="Couldn't save the name."
+                error={rename.error}
               />
             </Field>
-            {rename.error && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {rename.error.message || "Couldn't rename the device."}
-                </AlertDescription>
-              </Alert>
-            )}
             <LayerActions>
               <Button
                 type="button"

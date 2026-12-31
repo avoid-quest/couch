@@ -9,10 +9,10 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { checkLiveRelay } from "@/session/check-live-relay";
 import { notice } from "@/toasts";
 import type {
@@ -105,6 +105,15 @@ export function LiveRelaySettings({
       <SettingsRow
         label={`Run relay on ${couch}`}
         description={localStatus && <span role="status">{localStatus}</span>}
+        problem={
+          toggle.error ? (
+            <NotSaved save={toggle} />
+          ) : local.error ? (
+            <Problem what="This setting didn't load." error={local.error} onRetry={local.refetch} />
+          ) : (
+            <Problem error={local.data?.error} />
+          )
+        }
       >
         <Switch
           size="sm"
@@ -116,16 +125,12 @@ export function LiveRelaySettings({
           onCheckedChange={(enabled) => toggle.mutate(enabled)}
         />
       </SettingsRow>
-      {local.data?.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{local.data.error}</AlertDescription>
-        </Alert>
-      )}
       {local.data?.enabled && (
         <>
           <SettingsRow
             label="Check from this device"
             description={`Tests whether ${host ? "this device" : device} can reach the relay. Try it from the device that listens too.`}
+            problem={<Problem error={check.error} />}
           >
             <Button
               variant="outline"
@@ -136,18 +141,6 @@ export function LiveRelaySettings({
             </Button>
           </SettingsRow>
         </>
-      )}
-      {(local.error || toggle.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>{local.error?.message ?? toggle.error?.message}</AlertDescription>
-          {local.isError && (
-            <AlertAction>
-              <Button variant="outline" onClick={() => void local.refetch()}>
-                Try again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
       )}
       <Collapsible>
         <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
@@ -230,24 +223,12 @@ export function LiveRelaySettings({
                 Remove relay
               </Button>
             </div>
+            <Problem className="pt-3" what="Couldn't save the relay." error={save.error} />
+            {!local.data?.enabled && <Problem className="pt-3" error={check.error} />}
           </form>
         </CollapsibleContent>
       </Collapsible>
-      {(query.error || save.error || check.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {query.error?.message ?? save.error?.message ?? check.error?.message}
-            {check.error && ""}
-          </AlertDescription>
-          {query.isError && (
-            <AlertAction>
-              <Button variant="outline" disabled={!connected} onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
-      )}
+      <Problem what="The external relay didn't load." error={query.error} onRetry={query.refetch} />
     </SettingsSection>
   );
 }

@@ -1,10 +1,10 @@
+import { Problem } from "@/components/Problem";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideSource } from "../../shared/iptv";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, Input } from "@avoid.quest/ui";
 import { ADMIN_ONLY, deviceName } from "@/copy";
 import { notice } from "@/toasts";
@@ -54,16 +54,11 @@ export function GuideSources({ request, sources, connected }: Props) {
   const [guideUrl, setGuideUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  // Where the last error belongs: the form that submitted, or the source list.
-  const [error, setError] = useState<{ at: "form" | "list"; message: string } | null>(null);
+  // Where the last error belongs: "form", or the id of the source it is about.
+  const [error, setError] = useState<{ at: string; reason: unknown } | null>(null);
   const administrator = identity?.authority === "host" || identity?.authority === "administrator";
 
-  async function mutate(
-    path: string,
-    method: string,
-    value?: unknown,
-    at: "form" | "list" = "list",
-  ) {
+  async function mutate(path: string, method: string, at: string, value?: unknown) {
     setBusy(true);
     setError(null);
     try {
@@ -92,10 +87,7 @@ export function GuideSources({ request, sources, connected }: Props) {
       }
       return true;
     } catch (reason) {
-      setError({
-        at,
-        message: reason instanceof Error ? reason.message : "Couldn't save this list.",
-      });
+      setError({ at, reason });
       return false;
     } finally {
       setBusy(false);
@@ -112,12 +104,11 @@ export function GuideSources({ request, sources, connected }: Props) {
     event?.preventDefault();
     // null tells Core to remove the saved guide; a blank URL keeps it.
     if (
-      await mutate(
-        editing ? `sources/${editing.id}` : "sources",
-        "POST",
-        { name, playlistUrl, guideUrl: removeGuide ? null : guideUrl },
-        "form",
-      )
+      await mutate(editing ? `sources/${editing.id}` : "sources", "POST", "form", {
+        name,
+        playlistUrl,
+        guideUrl: removeGuide ? null : guideUrl,
+      })
     )
       edit(null);
   }
@@ -153,14 +144,14 @@ export function GuideSources({ request, sources, connected }: Props) {
                   count(source.programCount, "program"),
                   updated(source.updatedAt),
                 ].join(", ")}
-                {source.error && <span className="block text-destructive">{source.error}</span>}
               </>
             }
+            problem={<Problem error={error?.at === source.id ? error.reason : source.error} />}
           >
             <Button
               variant="outline"
               disabled={disabled}
-              onClick={() => void mutate(`sources/${source.id}/refresh`, "POST")}
+              onClick={() => void mutate(`sources/${source.id}/refresh`, "POST", source.id)}
             >
               {source.error ? "Try again" : "Refresh"}
             </Button>
@@ -173,11 +164,6 @@ export function GuideSources({ request, sources, connected }: Props) {
             />
           </SettingsRow>
         ))}
-        {error?.at === "list" && (
-          <Alert variant="destructive">
-            <AlertDescription>{error.message}</AlertDescription>
-          </Alert>
-        )}
       </SettingsSection>
       <form onSubmit={(event) => void save(event)}>
         <SettingsSection
@@ -229,11 +215,7 @@ export function GuideSources({ request, sources, connected }: Props) {
               placeholder={editing ? placeholder : "Optional"}
             />
           </SettingsRow>
-          {error?.at === "form" && (
-            <Alert variant="destructive">
-              <AlertDescription>{error.message}</AlertDescription>
-            </Alert>
-          )}
+          {error?.at === "form" && <Problem what="Couldn't save this list." error={error.reason} />}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={disabled}>
               {busy ? "Saving…" : editing ? "Save" : "Add"}
@@ -266,7 +248,7 @@ export function GuideSources({ request, sources, connected }: Props) {
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           setRemoving(null);
-          if (removing) void mutate(`sources/${removing.id}`, "DELETE");
+          if (removing) void mutate(`sources/${removing.id}`, "DELETE", removing.id);
         }}
       />
     </div>

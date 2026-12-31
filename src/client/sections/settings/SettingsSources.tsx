@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
+import { DidntLoad } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@avoid.quest/ui";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
 import { iptvSourcesQuery } from "@/api/iptv";
@@ -86,19 +85,11 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
           </Link>
         ))}
         {failed.length > 0 && (
-          <Alert variant="destructive">
-            <AlertDescription>Couldn't load sources.</AlertDescription>
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!available}
-                onClick={() => failed.forEach((query) => void query.refetch())}
-              >
-                Try again
-              </Button>
-            </AlertAction>
-          </Alert>
+          <DidntLoad
+            title="Some of this didn't load"
+            error={failed[0]?.error}
+            onRetry={() => Promise.all(failed.map((query) => query.refetch()))}
+          />
         )}
       </SettingsSection>
       <AirPlaySettings

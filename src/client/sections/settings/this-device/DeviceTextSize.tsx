@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { Problem } from "@/components/Problem";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { interfaceSizes, type InterfaceSize } from "../../../../shared/appearance";
 import { saveRemoteInterfaceSize, useRemoteInterfaceSize } from "../../../interface-size";
 
@@ -18,7 +18,13 @@ export function DeviceTextSize() {
     setUnsaved(!(await saveRemoteInterfaceSize(value)));
   return (
     <>
-      <SettingsRow label="Text size" description="Not video or subtitles.">
+      <SettingsRow
+        label="Text size"
+        description="Not video or subtitles."
+        problem={
+          <Problem error={unsaved && "It works for now, but this browser didn't keep it."} />
+        }
+      >
         <ChoiceGroup
           label="Text size on this device"
           value={String(size)}
@@ -26,11 +32,6 @@ export function DeviceTextSize() {
           onValueChange={(value) => void change(Number(value) as InterfaceSize)}
         />
       </SettingsRow>
-      {unsaved && (
-        <Alert>
-          <AlertDescription>It works for now, but this browser didn't keep it.</AlertDescription>
-        </Alert>
-      )}
     </>
   );
 }

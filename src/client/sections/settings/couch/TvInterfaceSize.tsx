@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import {
@@ -61,6 +61,9 @@ export function TvInterfaceSize({
               : "Try a size, then confirm within 20 seconds."
             : ADMIN_ONLY
         }
+        problem={
+          !previewing && <Problem what="Couldn't change the text size." error={mutation.error} />
+        }
       >
         {administrator ? (
           <>
@@ -83,6 +86,7 @@ export function TvInterfaceSize({
           role="status"
           label={previewOnly ? countdown : "Keep this size?"}
           description={previewOnly ? undefined : countdown}
+          problem={<Problem what="Couldn't save this size." error={mutation.error} />}
           data-tv-local-only={native ? "" : undefined}
         >
           {administrator && (
@@ -103,13 +107,6 @@ export function TvInterfaceSize({
             </>
           )}
         </SettingsRow>
-      )}
-      {mutation.error && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {mutation.error.message || "Couldn't change the TV text size."}
-          </AlertDescription>
-        </Alert>
       )}
     </>
   );

@@ -1,10 +1,10 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { displayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
 import type { DisplayState } from "../../../../shared/display";
 
@@ -20,17 +20,13 @@ export function DisplaySettings({
   const queryClient = useQueryClient();
   const display = useQuery({ ...displayQuery(credentials), enabled: connected });
   const changeMutation = useMutation({
-    mutationFn: ({ op, body }: { op: string; body: unknown }) =>
+    mutationFn: ({ op, ...body }: { op: string; output?: string; token?: string }) =>
       apiSend<DisplayState>(credentials, `/api/display/${op}`, body),
     onSuccess: (result) => queryClient.setQueryData(displayQuery(credentials).queryKey, result),
   });
   const state = connected ? display.data : undefined;
   const pending = changeMutation.isPending;
-  const error = changeMutation.error
-    ? changeMutation.error.message || "Couldn't change the screen."
-    : display.error
-      ? display.error.message || "The screens didn't load."
-      : null;
+  const problem = <Problem what="Couldn't change the screen." error={changeMutation.error} />;
   const expiresAt = state?.preview?.expiresAt;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -39,8 +35,8 @@ export function DisplaySettings({
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, [expiresAt]);
-  const change = (op: string, body: unknown) => {
-    if (connected && !pending) changeMutation.mutate({ op, body });
+  const change = (op: string, body: { output?: string; token?: string }) => {
+    if (connected && !pending) changeMutation.mutate({ op, ...body });
   };
 
   return (
@@ -64,6 +60,12 @@ export function DisplaySettings({
           ]
             .filter(Boolean)
             .join(", ")}
+          problem={
+            !state.preview &&
+            changeMutation.variables?.op === "preview" &&
+            changeMutation.variables.output === output.id &&
+            problem
+          }
         >
           <Button
             variant="outline"
@@ -82,6 +84,7 @@ export function DisplaySettings({
           role="status"
           label="Keep this screen?"
           description={`Reverting in ${Math.max(0, Math.ceil((state.preview.expiresAt - now) / 1_000))} s.`}
+          problem={problem}
         >
           <Button
             disabled={pending || !connected}
@@ -103,22 +106,12 @@ export function DisplaySettings({
           {state.notice}
         </p>
       )}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-          {display.error && !changeMutation.error && (
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!connected || pending}
-                onClick={() => void display.refetch()}
-              >
-                Try again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
+      {display.error && (
+        <DidntLoad
+          title="The screens didn't load"
+          error={display.error}
+          onRetry={display.refetch}
+        />
       )}
     </SettingsSection>
   );

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, Field, FieldLabel } from "@avoid.quest/ui";
+import { Problem } from "@/components/Problem";
 import {
   InputOTP,
   InputOTPGroup,
@@ -11,7 +11,6 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { suggestedDeviceName } from "@/session/connection";
 import type { Credentials } from "@/session/session";
@@ -134,11 +133,7 @@ export function PairForm({
           </InputOTPGroup>
         </InputOTP>
       </Field>
-      {error && (
-        <Alert id="pairing-error" variant="destructive">
-          <AlertDescription>{errorText(error)}</AlertDescription>
-        </Alert>
-      )}
+      <Problem id="pairing-error" error={error} />
       <Button type="submit" size="lg" className="w-full" disabled={isPending || code.length !== 6}>
         {isPending ? "Pairing…" : "Pair"}
       </Button>

@@ -1,3 +1,4 @@
+import { DidntLoad } from "@/components/Problem";
 import { DetailSkeleton, MediaRowsSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { browserActions } from "@/original-page";
@@ -33,8 +34,6 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
 import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
 import { collectionLinks } from "@/collection-target";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { TRY_AGAIN } from "@/copy";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import type { CollectionLink } from "../../../shared/media";
 import type { ProviderId } from "../../../shared/providers";
@@ -528,25 +527,17 @@ function MovedSource({
 }) {
   const { administrator } = useSettingsScope();
   return (
-    <Alert variant="destructive">
-      <AlertTitle>Couldn't load {name}.</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-      <AlertAction className="flex gap-2">
-        {administrator && (
-          <ButtonLink
-            data-page-first
-            variant="ghost"
-            size="sm"
-            render={<Link to="/settings/couch/sources/streaming-community" />}
-          >
-            Set site address
-          </ButtonLink>
-        )}
-        <Button variant="ghost" size="sm" onClick={() => retry?.()}>
-          {TRY_AGAIN}
-        </Button>
-      </AlertAction>
-    </Alert>
+    <DidntLoad title={`${name} didn't load`} error={message} onRetry={retry}>
+      {administrator && (
+        <ButtonLink
+          data-page-first
+          variant="secondary"
+          render={<Link to="/settings/couch/sources/streaming-community" />}
+        >
+          Set site address
+        </ButtonLink>
+      )}
+    </DidntLoad>
   );
 }
 

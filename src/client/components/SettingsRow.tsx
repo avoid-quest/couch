@@ -19,6 +19,7 @@ export function SettingsRow({
   label,
   htmlFor,
   description,
+  problem,
   children,
   className,
   ...props
@@ -26,6 +27,8 @@ export function SettingsRow({
   label: ReactNode;
   htmlFor?: string;
   description?: ReactNode;
+  /** What didn't work here (`Problem`): under the control, in the row. */
+  problem?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -53,6 +56,7 @@ export function SettingsRow({
           {children}
         </div>
       )}
+      {problem && <div className="min-w-0 empty:hidden @2xl:col-start-2">{problem}</div>}
     </Field>
   );
 }

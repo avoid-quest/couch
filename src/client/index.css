@@ -247,6 +247,14 @@
     border-color: rgb(255 255 255 / 45%);
   }
 }
+/* A wrong field has a white edge, and the line under it says what is wrong. Red is for the button that removes. */
+:is(
+  [data-slot="input"],
+  [data-slot="input-group"],
+  [data-slot="input-otp-slot"]
+)[aria-invalid="true"] {
+  --destructive: var(--foreground);
+}
 [data-slot="kbd"] {
   font-size: 0.625rem;
 }

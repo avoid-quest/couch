@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { Button, Input } from "@avoid.quest/ui";
+import { Problem } from "@/components/Problem";
 import { useSessionGate } from "@/session/session-context";
 import { errorText } from "@/error-text";
 import type { LiveMetadata, LiveSource } from "../../../shared/live-input";
@@ -81,11 +82,7 @@ export function LiveMetadataEditor({ source }: { source: LiveSource }) {
         disabled={!connected}
         readOnly={pending}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <Problem error={error} />
       <Button
         type="submit"
         variant="secondary"

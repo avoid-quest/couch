@@ -1,3 +1,4 @@
+import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useLayoutEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,6 @@ import { useRemovals } from "@/sections/saved/removals";
 import { createId } from "../../session/session";
 import {
   readSearch,
-  searchError,
   useSearchAction,
   type SearchPlaybackProps,
   type SearchHit,
@@ -68,8 +68,8 @@ function RadioResults(props: Props) {
     [kept.error, kept.data?.favorites],
   );
   const loading = props.connected && search.isPending;
-  const error = search.error ? searchError(search.error) : (search.data?.error ?? "");
-  const saveError = kept.error ? searchError(kept.error) : "";
+  const error = search.error ? errorText(search.error) : (search.data?.error ?? "");
+  const saveError = kept.error ? errorText(kept.error) : "";
 
   async function retry() {
     await client.invalidateQueries({

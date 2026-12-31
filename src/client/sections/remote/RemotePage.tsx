@@ -1,3 +1,4 @@
+import { Problem } from "@/components/Problem";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
@@ -166,11 +167,7 @@ export function RemotePage() {
                     ? "Selecting TV…"
                     : "Connected"}
         </p>
-        {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        <Problem error={error} />
       </div>
       {target && (
         <>

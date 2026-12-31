@@ -1,3 +1,4 @@
+import { DidntLoad } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
 import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
 import { metaLine } from "@/media-caption";
@@ -19,7 +20,6 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
 import { hasOnlySound } from "@/art-shape";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
 import { savedSourceLabel } from "@/saved-source";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -169,20 +169,15 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
       <>
         {gone ? (
           <ItemNotFound />
-        ) : connected && !query.error ? (
+        ) : query.error ? (
+          <ContentBreadcrumb />
+        ) : connected ? (
           <DetailSkeleton trail={<ContentBreadcrumb radio={kind === "radio"} />} />
         ) : (
           <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
         )}
         {query.error && !gone ? (
-          <Alert variant="destructive">
-            <AlertDescription>{query.error.message}</AlertDescription>
-            <AlertAction>
-              <Button variant="ghost" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            </AlertAction>
-          </Alert>
+          <DidntLoad page title="This didn't load" error={query.error} onRetry={query.refetch} />
         ) : (
           !connected && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -483,13 +478,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
             run: () => action.mutate(remove),
           },
         ]}
-      >
-        {action.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {action.error.message}
-          </p>
-        )}
-      </DetailLayout>
+      ></DetailLayout>
       <RelatedCollection
         collection={item.collection}
         creator={item.creator}

@@ -1,3 +1,4 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,6 @@ import {
 } from "@/api/settings";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Spinner } from "@avoid.quest/ui";
 import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
@@ -60,9 +60,7 @@ export function BluetoothSettings({
       ),
   });
   const pending = mutation.isPending;
-  const error = mutation.error
-    ? mutation.error.message || "Bluetooth didn't respond. Try again."
-    : bluetooth.error?.message;
+  const problem = <Problem what="Bluetooth couldn't do this." error={mutation.error} />;
   useEffect(
     () => () => {
       if (operation.current)
@@ -100,7 +98,7 @@ export function BluetoothSettings({
     <>
       <SettingsSection title="Bluetooth">
         {state?.adapter === "off" && (
-          <SettingsRow label="Off">
+          <SettingsRow label="Off" problem={problem}>
             <Button
               disabled={!connected || pending || active}
               onClick={() => change({ op: "power" })}
@@ -113,6 +111,7 @@ export function BluetoothSettings({
           <SettingsRow
             label="Add a device"
             description="Put your device in pairing mode, then Search."
+            problem={!mutation.variables?.device && problem}
           >
             <Button
               variant="outline"
@@ -125,17 +124,11 @@ export function BluetoothSettings({
             </Button>
           </SettingsRow>
         )}
-        {state?.adapter === "absent" && (
-          <Alert>
-            <AlertDescription>No Bluetooth adapter found.</AlertDescription>
-          </Alert>
-        )}
+        {state?.adapter === "absent" && <Problem error="This computer has no Bluetooth." />}
         {state?.adapter === "blocked" && (
-          <Alert>
-            <AlertDescription>Bluetooth is blocked. Turn off airplane mode.</AlertDescription>
-          </Alert>
+          <Problem error="Bluetooth is blocked. Turn off airplane mode." />
         )}
-        {!state && connected && !error && <SettingsRowsSkeleton />}
+        {!state && connected && !bluetooth.error && <SettingsRowsSkeleton />}
         {status && (
           <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
             {active && <Spinner />}
@@ -188,7 +181,12 @@ export function BluetoothSettings({
               .join(", ");
             const disabled = deviceDisabled || !device.available;
             return (
-              <SettingsRow key={device.address} label={device.name} description={label}>
+              <SettingsRow
+                key={device.address}
+                label={device.name}
+                description={label}
+                problem={mutation.variables?.device === device.address && problem}
+              >
                 <Button
                   variant="outline"
                   disabled={disabled}
@@ -217,22 +215,12 @@ export function BluetoothSettings({
               </SettingsRow>
             );
           })}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-            {bluetooth.error && !mutation.error && (
-              <AlertAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!connected || pending}
-                  onClick={() => void bluetooth.refetch()}
-                >
-                  Try again
-                </Button>
-              </AlertAction>
-            )}
-          </Alert>
+        {bluetooth.error && (
+          <DidntLoad
+            title="Bluetooth didn't load"
+            error={bluetooth.error}
+            onRetry={bluetooth.refetch}
+          />
         )}
       </SettingsSection>
       <Confirm

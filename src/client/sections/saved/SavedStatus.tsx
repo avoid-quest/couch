@@ -1,7 +1,6 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button, Spinner } from "@avoid.quest/ui";
+import { Spinner } from "@avoid.quest/ui";
 import {
   Empty,
   EmptyContent,
@@ -9,7 +8,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { offline, TRY_AGAIN } from "@/copy";
+import { offline } from "@/copy";
 import { useOptionalSessionGate } from "@/session/session-context";
 
 // The messages every Saved tab shows around its rows (docs/design.md "Messages").
@@ -23,22 +22,6 @@ export function SavedStatus({ connected, loading }: { connected: boolean; loadin
       {connected && <Spinner aria-hidden="true" role="presentation" />}
       {connected ? "Loading…" : offline(name)}
     </p>
-  );
-}
-
-/** A load or action error, with Try again when the page can retry. */
-export function SavedError({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <Alert variant="destructive" className="mb-4">
-      <AlertDescription>{message}</AlertDescription>
-      {onRetry && (
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            {TRY_AGAIN}
-          </Button>
-        </AlertAction>
-      )}
-    </Alert>
   );
 }
 

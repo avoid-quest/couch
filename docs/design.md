@@ -39,7 +39,7 @@ is scarce, their tabs stand in the header.
   `/api/artwork`), set dark enough that ink keeps 7:1, with a static grain.
   Search's results and a pasted list's page stand in the room too, lit by the
   top or focused item, neutral without artwork. Artwork colour is the only
-  colour besides danger's red. Video keeps black bars and no artwork light.
+  colour besides the red of a button that removes. Video keeps black bars and no artwork light.
 - **Glass** (`.bar-glass`): the now-playing bar is a capsule floating over the
   page, its backdrop blurred and tinted with the artwork's tone. Besides the
   player's Up next panel, it's the one backdrop filter on a page.
@@ -96,7 +96,8 @@ plays. New motion is `motion-safe:`; reduced motion stills everything.
 
 In `src/client/components`:
 
-- `PageHeader`, `ContentBreadcrumb`, `SettingsRow` / `SettingsSection`
+- `PageHeader`, `ContentBreadcrumb`, `SettingsRow` (its `problem` stands under the
+  control) / `SettingsSection`
 - `Stage`, `DetailHeader`, `Description`, `Onboarding`
 - `Shelf`, `MediaTile`, `MediaRow` / `MediaList`, `MediaArtwork` (`artShape`:
   2:3 posters, 16:9 videos, square music and stations, round channels),
@@ -121,8 +122,13 @@ In `src/client/components`:
 
 Messages: **toasts** (`src/client/toasts.ts`, a fixed set of kinds, at most one
 action, never taking focus) for errors, Undo and unexpected outcomes; routine
-actions stay quiet. **Alert** for a problem that is the page, **Empty** for empty
-states, **Dialog** for short tasks, **AlertDialog** for confirmations, **Popover**
+actions stay quiet. What failed says so in its own place, in white ink with a small
+sign, never red (`components/Problem.tsx`): **DidntLoad** where a row, a panel or a page
+should be, with Try again, while the rest stays; **Problem** under a field that is wrong,
+which keeps what was typed; **NotSaved** at the row of a setting that couldn't be saved.
+All of them say an error through `errorText`, so a browser's own words, an address or a code
+reach only the log. **CantPlay** is the player's: why, big, with Try again and the next
+item. **Empty** for empty states, **Dialog** for short tasks, **AlertDialog** for confirmations, **Popover**
 for panels over the picture, **Sheet** for longer panels on phones and the TV.
 Portalled surfaces share `z-50`; later portals cover earlier ones.
 

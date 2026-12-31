@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input } from "@avoid.quest/ui";
 import { addHidden, hiddenQuery, removeHidden } from "@/api/hidden";
 import { providerNames, type ProviderId } from "../../../../shared/providers";
@@ -36,10 +36,6 @@ export function HiddenSettings({
     onSettled: refresh,
   });
   const pending = add.isPending || remove.isPending;
-  const error =
-    add.error?.message ||
-    remove.error?.message ||
-    (rules.error ? "What's hidden didn't load." : "");
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -51,7 +47,11 @@ export function HiddenSettings({
       title="Hidden"
       description="Kept out of Search and source pages on every device. Hide an item from its menu, or a word in titles here."
     >
-      <SettingsRow label="Hide a word" htmlFor="hidden-word">
+      <SettingsRow
+        label="Hide a word"
+        htmlFor="hidden-word"
+        problem={<Problem id="hidden-word-problem" what="Couldn't hide this." error={add.error} />}
+      >
         <form className="flex w-full flex-wrap items-center gap-2" onSubmit={submit}>
           <Input
             id="hidden-word"
@@ -62,6 +62,8 @@ export function HiddenSettings({
             value={word}
             onChange={(event) => setWord(event.target.value)}
             disabled={!available || pending}
+            aria-invalid={add.isError}
+            aria-describedby={add.isError ? "hidden-word-problem" : undefined}
           />
           <Button type="submit" variant="outline" disabled={!available || pending || !word.trim()}>
             Add
@@ -69,7 +71,14 @@ export function HiddenSettings({
         </form>
       </SettingsRow>
       {rules.data?.rules.map((rule) => (
-        <SettingsRow key={rule.id} label={rule.label} description={kindOf(rule)}>
+        <SettingsRow
+          key={rule.id}
+          label={rule.label}
+          description={kindOf(rule)}
+          problem={
+            remove.variables === rule.id && <NotSaved what="Couldn't remove this." save={remove} />
+          }
+        >
           <Button
             variant="ghost"
             aria-label={`Remove ${rule.label}`}
@@ -80,22 +89,8 @@ export function HiddenSettings({
           </Button>
         </SettingsRow>
       ))}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-          {rules.error && (
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!available}
-                onClick={() => void rules.refetch()}
-              >
-                Try again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
+      {rules.error && (
+        <DidntLoad title="What's hidden didn't load" error={rules.error} onRetry={rules.refetch} />
       )}
     </SettingsSection>
   );

@@ -1,15 +1,15 @@
-import { Button } from "@avoid.quest/ui";
-import { TRY_AGAIN } from "@/copy";
+import { DidntLoad } from "@/components/Problem";
 
 /** In place of Couch on a first visit whose connection broke before this device had its id. */
 export function StartFailed() {
   return (
-    <main
-      role="alert"
-      className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
-    >
-      <p>Couch didn't load. Check that you're on the same Wi-Fi.</p>
-      <Button onClick={() => window.location.reload()}>{TRY_AGAIN}</Button>
+    <main className="grid min-h-dvh place-content-center p-6">
+      <DidntLoad
+        page
+        title="Couch didn't load"
+        error="Check that you're on the same Wi-Fi."
+        onRetry={() => window.location.reload()}
+      />
     </main>
   );
 }

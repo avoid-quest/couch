@@ -1,9 +1,10 @@
+import { DidntLoad } from "@/components/Problem";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { defaultStringifySearch, useLocation, useNavigate } from "@tanstack/react-router";
-import { offline, TRY_AGAIN } from "@/copy";
+import { offline } from "@/copy";
 import { iptvGuideQuery } from "@/api/iptv";
 import { providerPageSize } from "../../../shared/providers";
 import { BrowsePagination } from "@/components/BrowsePagination";
@@ -12,7 +13,6 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { FilterBar, FilterInput } from "@/components/ContentFilters";
@@ -20,7 +20,6 @@ import { FilterSelect } from "@/components/FilterSelect";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideChannel } from "../../../shared/iptv";
-import { searchError } from "@/sections/find/SearchOnlineResults";
 import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 
 type LiveTvSearch = { page?: number; filter?: string; group?: string };
@@ -117,14 +116,7 @@ export function LiveTvPage() {
         {guide.data && !updating ? `${total} ${total === 1 ? "channel" : "channels"}` : ""}
       </p>
       {guide.error && (
-        <Alert variant="destructive">
-          <AlertDescription>Couldn't load Live TV. {searchError(guide.error)}</AlertDescription>
-          <AlertAction>
-            <Button variant="ghost" size="sm" onClick={() => void guide.refetch()}>
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
+        <DidntLoad first title="Live TV didn't load" error={guide.error} onRetry={guide.refetch} />
       )}
       {guide.isLoading && <MediaRowsSkeleton compact shape="video" label="Loading channels…" />}
       {!!channels.length && (

@@ -1,3 +1,4 @@
+import { errorText } from "../error-text";
 import { queryOptions } from "@tanstack/react-query";
 import {
   avoidRadioPlaylistId,
@@ -112,9 +113,7 @@ export const radioSearchQuery = (
                 )
               ).stations;
             } catch (reason) {
-              failures.push(
-                `${playlist.name}: ${reason instanceof Error ? reason.message : "It didn't load."}`,
-              );
+              failures.push(`${playlist.name}: ${errorText(reason)}`);
             }
           }
         }),

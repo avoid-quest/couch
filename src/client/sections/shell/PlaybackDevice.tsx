@@ -7,14 +7,13 @@ import {
   type PropsWithChildren,
 } from "react";
 import { Button } from "@avoid.quest/ui";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { DidntLoad } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import { forgetConnection } from "@/session/connection";
 import { loadLocalDeviceName } from "@/session/device-id";
 import { firstChoice } from "@/session/first-choice";
 import { couchApp, type AppMode } from "@/session/native-context";
-import { TRY_AGAIN } from "@/copy";
 import { Onboarding } from "./Onboarding";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import { StatusLine } from "./StatusLine";
@@ -34,6 +33,9 @@ type Device = Choice & {
 };
 const Context = createContext<Device | null>(null);
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+/** What went wrong with the last choice. A question the app asks back comes as an error too, and isn't one. */
+const failureOf = ({ error }: Pick<Device, "error">) =>
+  error?.startsWith("confirmation-required:") ? null : error;
 export const usePlaybackDevice = () => useContext(Context);
 
 // Tells the app window that a usable screen committed: the mode chooser, or the shell
@@ -84,14 +86,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
       <main className="drag-region flex min-h-dvh flex-col bg-background">
         <Onboarding title="Couch">
           {error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-              <AlertAction>
-                <Button variant="ghost" size="sm" onClick={() => location.reload()}>
-                  {TRY_AGAIN}
-                </Button>
-              </AlertAction>
-            </Alert>
+            <DidntLoad title="Couch didn't start" error={error} onRetry={() => location.reload()} />
           ) : (
             <StatusLine busy>Loading…</StatusLine>
           )}
@@ -276,6 +271,7 @@ function DeviceForm() {
           }}
           onConnect={() => void selectRemote(address)}
           pending={device.pending}
+          error={forgetting ? null : failureOf(device)}
         >
           {confirm && (
             <div className="grid w-full gap-3">
@@ -304,11 +300,6 @@ function DeviceForm() {
         onForget={() => !!forgetting && device.forget(forgetting)}
         finalFocus={() => document.querySelector<HTMLElement>("[data-host-here]")}
       />
-      {device.error && !device.error.startsWith("confirmation-required:") && (
-        <Alert variant="destructive">
-          <AlertDescription>{device.error}</AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 }
@@ -356,8 +347,7 @@ export function AppCouchChoice({ installationName }: { installationName?: string
       }
     }
   };
-  const failure =
-    device.error && !device.error.startsWith("confirmation-required:") ? device.error : null;
+  const failure = failureOf(device);
   const nameOf = (target: string) =>
     (device.mode === "remote" && device.address === target && installationName) || names[target];
   const targets = [...new Set([...device.targets, ...(device.address ? [device.address] : [])])];
@@ -441,12 +431,8 @@ export function AppCouchChoice({ installationName }: { installationName?: string
           onAddressChange={setAddress}
           onConnect={() => void select("remote", address)}
           pending={device.pending}
+          error={dialog === "forget" ? null : failure}
         />
-        {failure && dialog !== "forget" && (
-          <Alert variant="destructive">
-            <AlertDescription>{failure}</AlertDescription>
-          </Alert>
-        )}
       </SettingsSection>
       <Confirm
         data-tv-local-only

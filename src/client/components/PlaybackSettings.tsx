@@ -1,10 +1,11 @@
+import { Problem } from "@/components/Problem";
+import { errorText } from "@/error-text";
 import { playbackControls } from "@/session/playback-controls";
 import type { PlaybackControls } from "../../shared/protocol";
 import { usePlaybackClock } from "@/session/playback-clock";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, ButtonGroup, Input, PopoverContent } from "@avoid.quest/ui";
 import { toolPanel } from "@/components/PlaybackTransport";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -87,8 +88,7 @@ function SubtitleUpload({
       if (result.ok !== true) throw new Error("Couldn't add subtitles.");
       if (!controller.signal.aborted) setNotice("Subtitles added.");
     } catch (reason) {
-      if (!controller.signal.aborted)
-        setError(reason instanceof Error ? reason.message : "Couldn't add subtitles.");
+      if (!controller.signal.aborted) setError(errorText(reason));
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -132,11 +132,7 @@ function SubtitleUpload({
           {notice}
         </p>
       )}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={error} />
     </div>
   );
 }
@@ -194,14 +190,12 @@ function usePlaybackCommands({
   entry,
   player,
   ready,
-  connected,
   credentials,
   preferences,
   profile,
   onCommand,
 }: PlaybackSettingsProps) {
   const [pending, setPending] = useState(false);
-  const [defaultError, setDefaultError] = useState<string | null>(null);
   const commandPending = useRef(false);
   const focusRequest = useRef<{ trigger: HTMLButtonElement; cancel: () => void } | null>(null);
   useEffect(() => {
@@ -226,7 +220,6 @@ function usePlaybackCommands({
     () => () => focusRequest.current?.cancel(),
     [entry?.id, profile.id, credentials.origin, credentials.token],
   );
-  useEffect(() => setDefaultError(null), [player.playbackId, profile.id, connected]);
   const disabled = !ready || pending;
   const run = async (action: Action) => {
     if (commandPending.current) return false;
@@ -271,18 +264,14 @@ function usePlaybackCommands({
           variant="ghost"
           className="-mx-2.5 justify-start text-muted-foreground"
           disabled={disabled}
-          onClick={async () => {
-            setDefaultError(null);
-            if (
-              player.playbackId &&
-              !(await run({
+          onClick={() => {
+            if (player.playbackId)
+              void run({
                 type: "savePlaybackDefault",
                 profileId: profile.id,
                 playbackId: player.playbackId,
                 setting,
-              }))
-            )
-              setDefaultError("Couldn't save this for next time.");
+              });
           }}
         >
           Save {label} as default
@@ -290,23 +279,14 @@ function usePlaybackCommands({
       )
     );
   };
-  const messages = (pending || defaultError || player.subtitleError) && (
+  const messages = (pending || player.subtitleError) && (
     <div className="grid gap-2 pt-2">
       {pending && (
         <p className="text-sm text-muted-foreground" role="status">
           Applying…
         </p>
       )}
-      {defaultError && (
-        <Alert variant="destructive">
-          <AlertDescription>{defaultError}</AlertDescription>
-        </Alert>
-      )}
-      {player.subtitleError && (
-        <Alert variant="destructive">
-          <AlertDescription>{player.subtitleError}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={player.subtitleError} />
     </div>
   );
   return { disabled, idle: disabled || !player.playbackId, command, saveDefault, messages };

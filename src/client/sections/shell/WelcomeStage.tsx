@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Problem } from "@/components/Problem";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/components/Stage";
@@ -50,11 +50,7 @@ export function WelcomeStage({
       style={roomStyle(light)}
     >
       {/* The page stands without the header, which says both elsewhere. */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={error} />
       {state && !connected && <StatusLine busy>{offline(state.installationName)}</StatusLine>}
       {picture && !small && <div className="lg:hidden">{picture}</div>}
       {children}

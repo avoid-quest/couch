@@ -1,8 +1,8 @@
 import { Button, Input, Spinner } from "@avoid.quest/ui";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { ADMIN_ONLY } from "@/copy";
 import { apiSend } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";
@@ -34,11 +34,6 @@ export function StreamingCommunitySettings({
   });
   const pending = saving.isPending;
   const value = site.trim().replace(/\/$/, "");
-  const error = saving.error
-    ? saving.error.message || "Couldn't save the site address."
-    : page.error
-      ? "The site address didn't load."
-      : null;
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -58,7 +53,21 @@ export function StreamingCommunitySettings({
         </p>
       )}
       {canManage ? (
-        <SettingsRow label="Site address" htmlFor="streamingcommunity-origin">
+        <SettingsRow
+          label="Site address"
+          htmlFor="streamingcommunity-origin"
+          problem={
+            saving.error ? (
+              <Problem
+                id="streamingcommunity-origin-problem"
+                what="Couldn't save the address."
+                error={saving.error}
+              />
+            ) : (
+              <Problem what="The address didn't load." error={page.error} onRetry={page.refetch} />
+            )
+          }
+        >
           <form className="flex w-full flex-wrap items-center gap-2" onSubmit={save}>
             <Input
               autoComplete="off"
@@ -71,6 +80,8 @@ export function StreamingCommunitySettings({
               spellCheck={false}
               type="url"
               value={site}
+              aria-invalid={saving.isError}
+              aria-describedby={saving.isError ? "streamingcommunity-origin-problem" : undefined}
             />
             <Button
               type="submit"
@@ -89,23 +100,6 @@ export function StreamingCommunitySettings({
         </SettingsRow>
       ) : (
         <SettingsRow label="Site address" description={ADMIN_ONLY} />
-      )}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-          {page.error && !saving.error && (
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!available}
-                onClick={() => void page.refetch()}
-              >
-                Try again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
       )}
     </SettingsSection>
   );

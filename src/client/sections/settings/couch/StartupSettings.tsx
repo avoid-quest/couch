@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { NotSaved, Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import {
   Button,
   Collapsible,
@@ -8,7 +8,6 @@ import {
   CollapsibleTrigger,
   Switch,
 } from "@avoid.quest/ui";
-import { TRY_AGAIN } from "@/copy";
 import { apiSend } from "@/api/client";
 import { startupQuery } from "@/api/settings";
 import type { StartupState } from "../../../../shared/startup";
@@ -27,11 +26,6 @@ export function StartupSettings({ credentials, connected }: Props) {
       queryClient.setQueryData(startupQuery(credentials).queryKey, result);
     },
   });
-  const error = saving.error
-    ? saving.error.message || "Couldn't save this."
-    : startup.error
-      ? "This setting didn't load."
-      : null;
   const fullscreen =
     state && (state.fullscreenAtLaunch ? "Opens fullscreen." : "Opens in a window.");
 
@@ -46,6 +40,17 @@ export function StartupSettings({ credentials, connected }: Props) {
             </span>{" "}
             {fullscreen}
           </>
+        }
+        problem={
+          saving.error ? (
+            <NotSaved save={saving} />
+          ) : (
+            <Problem
+              what="This setting didn't load."
+              error={startup.error}
+              onRetry={startup.refetch}
+            />
+          )
         }
       >
         <Switch
@@ -68,24 +73,6 @@ export function StartupSettings({ credentials, connected }: Props) {
           <code>sudo couch-session logs</code>, <code>sudo couch-session restart</code>.
         </CollapsibleContent>
       </Collapsible>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-          <AlertAction>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!connected}
-              onClick={() => {
-                saving.reset();
-                void startup.refetch();
-              }}
-            >
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
     </>
   );
 }

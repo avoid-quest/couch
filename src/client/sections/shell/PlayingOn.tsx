@@ -139,7 +139,7 @@ export function PlayingOn({
                     <span
                       className={cn(
                         "text-meta",
-                        output.error ? "text-destructive" : "text-muted-foreground",
+                        output.error ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {status}

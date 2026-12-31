@@ -10,7 +10,7 @@ import {
   Input,
   Switch,
 } from "@avoid.quest/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { NotSaved, Problem } from "@/components/Problem";
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,6 @@ import { playsAlong, playsInTheHouse, playStation } from "@/session/first-minute
 import { deviceKind, isTouch } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import type { RadioStation } from "../../../shared/radio";
 import { PlayingOn } from "./PlayingOn";
@@ -219,6 +218,8 @@ function OwnName() {
         autoComplete="off"
         maxLength={60}
         value={draft}
+        aria-invalid={save.isError}
+        aria-describedby={save.isError ? "own-name-problem" : undefined}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => submit()}
         onKeyDown={(event) => {
@@ -228,11 +229,7 @@ function OwnName() {
           setDraft(null);
         }}
       />
-      {save.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorText(save.error)}</AlertDescription>
-        </Alert>
-      )}
+      <Problem id="own-name-problem" what="Couldn't save the name." error={save.error} />
     </form>
   );
 }
@@ -255,11 +252,7 @@ function LetOthersPlay() {
             ? `So music and films can follow you to this ${deviceKind()}.`
             : `This ${deviceKind()} only controls. Nothing plays here unless you start it.`}
         </FieldDescription>
-        {save.error && (
-          <Alert variant="destructive">
-            <AlertDescription>{errorText(save.error)}</AlertDescription>
-          </Alert>
-        )}
+        <NotSaved save={save} />
       </FieldContent>
       <Switch
         id="let-others-play"

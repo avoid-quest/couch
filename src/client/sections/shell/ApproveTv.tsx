@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { Problem } from "@/components/Problem";
 import { ApiError, apiJson, apiSend } from "@/api/client";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, Spinner } from "@avoid.quest/ui";
 import {
   InputOTP,
@@ -72,11 +72,7 @@ export function ApproveTv() {
           </>
         }
       >
-        {pair.error && (
-          <Alert variant="destructive">
-            <AlertDescription>{pair.error.message}</AlertDescription>
-          </Alert>
-        )}
+        <Problem what="Couldn't pair the TV." error={pair.error} />
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <Button size="lg" data-page-first disabled={pair.isPending} onClick={() => pair.mutate()}>
             {pair.isPending ? "Pairing…" : "Pair"}
@@ -121,11 +117,7 @@ export function ApproveTv() {
           Finding the TV…
         </p>
       )}
-      {error && (
-        <Alert id="tv-code-error" variant="destructive">
-          <AlertDescription>{error.message}</AlertDescription>
-        </Alert>
-      )}
+      <Problem id="tv-code-error" error={error} />
       <Button variant="outline" className="justify-self-start" onClick={leave}>
         Cancel
       </Button>
