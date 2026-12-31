@@ -13,6 +13,8 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import type {
+  Action,
+  DeviceGroup,
   PlaybackPreferences,
   ProfilePlaybackPreferences,
   QueueEntry,
@@ -40,6 +42,8 @@ type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   continueAt: number | null;
 };
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
+// Every state sent to every page carries them all, and a list to choose from is no help much longer than this.
+const maxGroups = 20;
 type SavedSound = { volume: number; muted: number } & Tone;
 const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow): HistoryItem => ({
   ...row,
@@ -178,6 +182,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     INSERT OR IGNORE INTO installation_appearance VALUES (1, 1);
     CREATE TABLE IF NOT EXISTS device_sync_delay (id TEXT PRIMARY KEY, delay REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS device_plays_on (id TEXT PRIMARY KEY, playsOn TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS device_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, outputs TEXT NOT NULL);
   `);
 
   // Playbacks replace the one saved queue; it becomes the first Playback once (#644 ticket 9).
@@ -333,6 +338,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
     if (!found) throw new ControllerError("This device is no longer paired.", 404);
     return found;
   };
+  const groups = (): DeviceGroup[] =>
+    db
+      .query<{ id: string; name: string; outputs: string }, []>(
+        "SELECT id, name, outputs FROM device_groups ORDER BY rowid",
+      )
+      .all()
+      .map(({ id, name, outputs }) => ({ id, name, outputs: JSON.parse(outputs) }));
+  const writeGroup = ({ id, name, outputs }: DeviceGroup) =>
+    db
+      .query(
+        "INSERT INTO device_groups VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, outputs = excluded.outputs",
+      )
+      .run(id, name, JSON.stringify(outputs));
+  const removeGroup = (id: string) => db.query("DELETE FROM device_groups WHERE id = ?").run(id);
+  /** A Device that got another ID stays in its groups. */
+  const regroup = (from: string, to: string) =>
+    db.query("UPDATE device_groups SET outputs = replace(outputs, ?, ?)").run(from, to);
   db.exec(
     "CREATE TABLE IF NOT EXISTS installation_setup (id INTEGER PRIMARY KEY CHECK (id = 1), step TEXT NOT NULL)",
   );
@@ -1131,6 +1153,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "INSERT INTO device_plays_on VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET playsOn = excluded.playsOn",
         ).run(id, playsOn);
     },
+    groups,
+    saveGroup({ id, name, outputs }: Extract<Action, { type: "saveGroup" }>["group"]) {
+      const all = groups();
+      const before = all.find((group) => group.id === id);
+      const group = {
+        name: name === undefined ? before?.name : deviceName(name),
+        outputs: outputs ?? before?.outputs,
+      };
+      if (!group.name || !group.outputs)
+        throw new ControllerError("Somebody removed this group meanwhile.", 404);
+      if (outputs?.some(({ deviceId }) => !device(deviceId)))
+        throw new ControllerError("One of these devices was removed. Choose again.", 404);
+      if (!before && all.length >= maxGroups)
+        throw new ControllerError(`Couch holds ${maxGroups} groups. Remove one first.`);
+      writeGroup({ id, name: group.name, outputs: group.outputs });
+    },
+    removeGroup,
     /** Pairs the Device whose ID is `id`; code-authorized token replacement grants Controller access. */
     pair(id: unknown, name?: unknown) {
       if (!isDeviceId(id))
@@ -1164,7 +1203,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
     identify(token: string | null, id: unknown) {
       if (!isDeviceId(id)) return false;
       if (token === null) {
-        if (installation().deviceId === id || pairedDevice(id)) return false;
+        const before = installation().deviceId;
+        if (before === id || pairedDevice(id)) return false;
+        if (before) regroup(before, id);
         db.query("UPDATE installation SET deviceId = ? WHERE id = 1").run(id);
         installed = undefined;
         return true;
@@ -1172,6 +1213,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const current = deviceForToken(token);
       if (!current || current.id === id || device(id)) return false;
       writeDevices("UPDATE devices SET id = ? WHERE id = ?").run(id, current.id);
+      regroup(current.id, id);
       return true;
     },
     device,
@@ -1204,6 +1246,12 @@ export function openStore(path: string, remoteControlEnabled = false) {
         writeDevices("DELETE FROM devices WHERE id = ?").run(id);
         db.query("DELETE FROM device_sync_delay WHERE id = ?").run(id);
         db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
+        for (const group of groups()) {
+          const outputs = group.outputs.filter(({ deviceId }) => deviceId !== id);
+          if (outputs.length === group.outputs.length) continue;
+          if (outputs.length > 1) writeGroup({ ...group, outputs });
+          else removeGroup(group.id);
+        }
       }).immediate();
     },
     deviceForToken,
