@@ -291,6 +291,3 @@ export function viewerLine(
     status || (isRelayed && "Through the relay"),
   );
 }
-
-/** How a listener of a Live is doing: each hears it as soon as it can, so nobody is in sync. */
-export const listenerLine = (viewer: Viewer) => receiverStatus(viewer) || "Listening";

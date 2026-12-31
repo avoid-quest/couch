@@ -271,7 +271,7 @@ wrong clock still shows the right time.
     limit. Only the page's threads are real time: the app loads a page that ended again. The thread in the app's own
     process gets a better niceness instead, which needs no limit.
   Windows keeps its device period because WASAPI can glitch with mismatched sizes.
-- Mac native inputs with more than two channels offer **Input channels**: an
+- Mac native inputs with more than two channels offer **Channels**: an
   adjacent stereo pair or one channel as mono, selected with PortAudio's
   `PaMacCore_SetupChannelMap`. An unavailable selection fails; it never
   substitutes another input.

@@ -6349,9 +6349,10 @@ export async function createHub(options: HubOptions) {
               throw new ControllerError("That device stopped listening.", 409);
             // Sent before it leaves, while the listener still views this Playback, as Stop sharing's notice is.
             const remover = socket.data.deviceId ?? hostId();
+            const source = live.source(sourceId);
             playback.session.notice(
               { deviceId: remover, name: nameOf(remover) },
-              `${nameOf(remover)} removed this device from ${live.source(sourceId)?.name ?? "the live audio"}.`,
+              `${nameOf(remover)} removed this device from ${source ? liveTitle(source) : "the Live"}.`,
               "listener-removed",
               action.deviceId,
             );
