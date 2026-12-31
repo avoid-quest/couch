@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createSession } from "../src/server/session";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
+import { createContinue } from "../src/server/continue";
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
 import { ControllerError } from "../src/server/devices";
@@ -61,7 +62,11 @@ for (const source of [
       );
       const catalog = createCatalog({
         radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-        viewing: { store, session: session as unknown as Viewing },
+        viewing: {
+          store,
+          session: session as unknown as Viewing,
+          continuing: createContinue({ store }),
+        },
       });
       try {
         const response = await catalog.handle(
@@ -206,7 +211,11 @@ test("history selection validates context and preserves profile, authorization a
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: { store, session: session as unknown as Viewing },
+    viewing: {
+      store,
+      session: session as unknown as Viewing,
+      continuing: createContinue({ store }),
+    },
   });
   const request = (changes: Record<string, unknown>, authorize?: () => void) =>
     catalog.handle(
@@ -399,7 +408,11 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: { store, session: session as unknown as Viewing },
+    viewing: {
+      store,
+      session: session as unknown as Viewing,
+      continuing: createContinue({ store }),
+    },
   });
   const ask = async (path: string) => {
     const response = await catalog.handle(

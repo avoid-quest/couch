@@ -52,12 +52,6 @@ const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
 
-/** Whether two episodes are of one series: a season's page lies under its series'. */
-function isSameSeries(one: QueueEntry, other: QueueEntry) {
-  const [a, b] = [one, other].map(({ collection }) => collection && `${collection.url}/`);
-  return !!a && !!b && (a.startsWith(b) || b.startsWith(a));
-}
-
 function profileName(value: unknown) {
   if (typeof value !== "string") throw new ViewingError("Enter a watching profile name.");
   const name = value.trim();
@@ -92,6 +86,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     );
     CREATE INDEX IF NOT EXISTS viewing_history ON viewing_progress(profileId, lastPlayedAt DESC);
     CREATE INDEX IF NOT EXISTS shared_viewing_progress ON viewing_progress(mediaId, lastPlayedAt DESC);
+    CREATE TABLE IF NOT EXISTS continue_filled (id INTEGER PRIMARY KEY CHECK (id = 1));
     CREATE TABLE IF NOT EXISTS history_sources (mediaId TEXT PRIMARY KEY, entry TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS watching_preferences (profileId TEXT PRIMARY KEY, preferences TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS bluetooth_output (id INTEGER PRIMARY KEY CHECK (id = 1), address TEXT NOT NULL);
@@ -384,6 +379,25 @@ export function openStore(path: string, remoteControlEnabled = false) {
         `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY lastPlayedAt DESC, rowid DESC LIMIT 1`,
       )
       .get(mediaId);
+  /** An episode whose turn came when the one before it was finished, `at` that time. */
+  const waitInContinue = (next: QueueEntry, at: number, profileId: string | null) => {
+    const mediaId = playbackMediaId(next);
+    if (!mediaId) return;
+    db.query(
+      `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
+    ).run(
+      latestProgress(mediaId)?.profileId ?? profileId ?? activeProfile().id,
+      mediaId,
+      next.title,
+      next.duration ?? null,
+      at,
+    );
+    db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
+      mediaId,
+      JSON.stringify(next),
+    );
+  };
   const activeProfile = () =>
     profileView(
       db
@@ -913,13 +927,26 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .all(continueFrom, limit)
         .map(({ at, ...row }) => ({ item: progressView(row), at }));
     },
-    /** A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. */
+    waitInContinue,
+    /** Whether what was finished before Couch kept the next episode has it (continue.ts). */
+    isContinueFilled: () => !!db.query("SELECT 1 FROM continue_filled").get(),
+    saveContinueFilled() {
+      db.exec("INSERT OR IGNORE INTO continue_filled VALUES (1)");
+    },
+    /**
+     * A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. At 0 is
+     * what was finished, or taken out of Continue; what was left before Continue begins was skipped.
+     */
     playedSince(time: number, after: number) {
       return db
-        .query<{ row: number; mediaId: string; lastPlayedAt: number }, [number, number]>(
-          "SELECT rowid AS row, mediaId, lastPlayedAt FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500",
+        .query<
+          { row: number; mediaId: string; lastPlayedAt: number; isSkipped: number },
+          [number, number, number]
+        >(
+          `SELECT rowid AS row, mediaId, lastPlayedAt, position > 0 AND position < ? AS isSkipped
+          FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500`,
         )
-        .all(after, time);
+        .all(continueFrom, after, time);
     },
     historySource(mediaId: string): QueueEntry | null {
       const row = db
@@ -1003,35 +1030,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             }),
           );
         }
-        // A series has one place in Continue: who goes on with an episode, or finishes one, leaves the others' turns behind.
-        const own = entry?.collection ? entry : next;
-        if (own && (item.watched || item.position >= continueFrom))
-          for (const { mediaId, entry: waiting } of db
-            .query<{ mediaId: string; entry: string }, []>(
-              "SELECT play.mediaId, source.entry FROM viewing_progress AS play JOIN history_sources AS source USING (mediaId) WHERE play.continueAt IS NOT NULL",
-            )
-            .all())
-            if (mediaId !== item.mediaId && isSameSeries(own, JSON.parse(waiting)))
-              db.query("UPDATE viewing_progress SET continueAt = NULL WHERE mediaId = ?").run(
-                mediaId,
-              );
-        const nextId = next && playbackMediaId(next);
-        if (next && nextId) {
-          db.query(
-            `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
-          ).run(
-            latestProgress(nextId)?.profileId ?? profileId,
-            nextId,
-            next.title,
-            next.duration ?? null,
-            item.lastPlayedAt,
-          );
-          db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
-            nextId,
-            JSON.stringify(next),
-          );
-        }
+        if (next && item.lastPlayedAt) waitInContinue(next, item.lastPlayedAt, profileId);
         if (!item.watched || !entry) return false;
         return markWatched(db, {
           ...entry,

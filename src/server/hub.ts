@@ -74,7 +74,9 @@ import { createAirPlay } from "./airplay";
 import { AIRPLAY_PUBLISHER, heldOutOf, liveTitle, type LiveSource } from "../shared/live-input";
 import { serveLiveStun } from "./live-stun";
 import { createLiveStreams, type LiveRendition } from "./live-stream";
-import { createContinuationResolver } from "./continuation";
+import { createContinue } from "./continue";
+import { createContinuationResolver, nextEpisode } from "./continuation";
+import { seriesOf } from "./series";
 import { createRadio } from "./radio";
 import { freshRadioProgramme } from "../shared/radio";
 import { editOf, type SessionPart } from "../shared/session-parts";
@@ -3003,6 +3005,10 @@ export async function createHub(options: HubOptions) {
         ...saved,
         saveProgress(...progress) {
           const isWatched = store.saveProgress(...progress);
+          // One that was queued has no list of its own that says what follows it.
+          const [, item, entry, next] = progress;
+          if (item.watched && item.lastPlayedAt && entry && !next && seriesOf(entry))
+            void continuing.follow(entry, item.lastPlayedAt);
           // The session may be in the middle of a write that goes with it.
           if (isWatched) queueMicrotask(() => invalidate("for-later"));
           return isWatched;
@@ -4941,9 +4947,17 @@ export async function createHub(options: HubOptions) {
     cachedItem: providers.cachedItem,
     onChange: () => invalidate("progress"),
   });
+  const continuing = createContinue({
+    store,
+    nextEpisode: async (finished) => {
+      await streamingCommunityOrigin(finished.source.slice(4));
+      return nextEpisode(finished, shutdown.signal);
+    },
+    onChange: () => invalidate("progress"),
+  });
   const catalog = createCatalog({
     radio,
-    viewing: { store, session: viewing, refreshHistory: metadata.refreshHistory },
+    viewing: { store, session: viewing, continuing, refreshHistory: metadata.refreshHistory },
   });
   let pairWindow = Date.now();
   let wrongCodes = 0;
