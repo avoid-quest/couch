@@ -164,12 +164,17 @@ export function useSearchAction(
     }
   }
   const starting = useRef(new Set<string>());
-  async function start(target: string, failure: string, work: Work) {
+  /**
+   * `target` is the single item it plays, which a second press while it starts would play twice. A list has none: Core
+   * lets a newer Play replace one that still loads, so the last press counts.
+   */
+  async function start(target: string | undefined, failure: string, work: Work) {
     const signal = lifetime.current?.signal;
-    if (!props.connected || !signal || signal.aborted || starting.current.has(target)) return;
-    starting.current.add(target);
+    if (!props.connected || !signal || signal.aborted) return;
+    if (target !== undefined && starting.current.has(target)) return;
+    if (target !== undefined) starting.current.add(target);
     await attempt(signal, failure, work);
-    starting.current.delete(target);
+    if (target !== undefined) starting.current.delete(target);
   }
   async function action(failure: string, work: Work) {
     const signal = lifetime.current?.signal;
@@ -404,7 +409,8 @@ function OnlineResults(props: Props) {
       if (ok && !signal.aborted) props.onEnqueued();
       return ok ?? false;
     };
-    if (playNow) void start(`${item.url} ${deviceId ?? ""}`, `Couldn't play ${item.title}.`, send);
+    const single = item.kind === "media" ? `${item.url} ${deviceId ?? ""}` : undefined;
+    if (playNow) void start(single, `Couldn't play ${item.title}.`, send);
     else void action(`Couldn't queue ${item.title}.`, send);
   }
   function save(item: ProviderItem, saved: boolean) {

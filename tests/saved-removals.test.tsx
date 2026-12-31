@@ -21,6 +21,8 @@ const credentials = { origin: "http://couch", token: "test" };
 
 // Core's favorites: a station saved again leads the list, and an order that names one no longer saved is refused.
 let favorites: RadioStation[] = [];
+/** What someone else does right after the list is read. */
+let afterRead: (() => void) | undefined;
 const core = spyOn(globalThis, "fetch");
 afterEach(() => {
   core.mockReset();
@@ -42,7 +44,12 @@ function serve(ids: string[]) {
           { status: 400 },
         );
       favorites = order as RadioStation[];
-    } else return Response.json({ favorites });
+    } else {
+      const answer = Response.json({ favorites });
+      afterRead?.();
+      afterRead = undefined;
+      return answer;
+    }
     return Response.json({});
   }) as typeof fetch);
 }
@@ -98,4 +105,12 @@ test("Undo keeps what someone else did to the list meanwhile", async () => {
   expect(await removeAndUndo("a", change(["new", "b", "c"]))).toEqual(["new", "a", "b", "c"]);
   serve(["a", "b"]);
   expect(await removeAndUndo("b", change(["new"]))).toEqual(["b", "new"]);
+});
+
+test("Undo finds the place again when the list changes while it is put back", async () => {
+  serve(["a", "b", "c", "d"]);
+  afterRead = () => {
+    favorites = favorites.filter(({ id }) => id !== "d");
+  };
+  expect(await removeAndUndo("c")).toEqual(["a", "b", "c"]);
 });

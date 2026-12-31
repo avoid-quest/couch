@@ -82,13 +82,22 @@ export function useRemovals(credentials: ApiCredentials) {
             kind === "provider" ? { item: kept } : { station: kept },
           );
           // Someone may have changed the list since, so its place is found in the list as it is.
-          const { favorites } = await apiJson<{ favorites: Favorite["item"][] }>(credentials, path);
-          const order = backInPlace(
-            favorites.map(({ id }) => id),
-            before.map(({ id }) => id),
-            item.id,
-          );
-          if (order) await apiSend(credentials, `${path}/reorder`, { order });
+          const place = async () => {
+            const { favorites } = await apiJson<{ favorites: Favorite["item"][] }>(
+              credentials,
+              path,
+            );
+            const order = backInPlace(
+              favorites.map(({ id }) => id),
+              before.map(({ id }) => id),
+              item.id,
+            );
+            if (order) await apiSend(credentials, `${path}/reorder`, { order });
+          };
+          // Core refuses an order when the list changed after it was read. It is saved by then, so only its place is at stake.
+          await place()
+            .catch(place)
+            .catch(() => undefined);
           await refresh();
         },
       );
