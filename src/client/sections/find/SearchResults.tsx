@@ -17,7 +17,7 @@ import { majorityShape, type ArtShape } from "@/art-shape";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Shelf, ShelfHeading } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
-import { searchLocation, type SearchRouteState } from "@/search";
+import { houseSource, searchLocation, type SearchRouteState } from "@/search";
 import { hasScope, scopeLabels, type SearchScope } from "@/search-palette";
 import { useWide } from "@/useDesktop";
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
@@ -34,6 +34,8 @@ import { useSearch } from "./useSearch";
 const asShelf: readonly GroupId[] = ["albums", "films", "videos"];
 const rowLimit = 6,
   shelfLimit = 12;
+const groupSources = { shared: "Shared sources", house: houseSource };
+const isWholeSource = (source: string) => Object.values(groupSources).includes(source);
 // How many of the best match's songs stand beside it, as high as its picture.
 const songsBeside = 4;
 const limitOf = (id: GroupId) => (asShelf.includes(id) ? shelfLimit : rowLimit);
@@ -79,8 +81,8 @@ export function SearchResults({
     query,
     scope,
     active,
-    // A kind, or what is shared, shows whole on its own.
-    limit: kind || source === "Shared sources" ? undefined : limitOf,
+    // A kind, what is shared and what the house has show whole on their own.
+    limit: kind || isWholeSource(source) ? undefined : limitOf,
   });
   const isWide = useWide();
   const beside = isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [];
@@ -155,11 +157,11 @@ export function SearchResults({
         <Kind
           key={group.id}
           group={group}
-          isWhole={!!kind || source === "Shared sources"}
+          isWhole={!!kind || isWholeSource(source)}
           pageFirst={!best && index === 0}
           href={
-            group.id === "shared"
-              ? searchLocation({ query, source: "Shared sources" })
+            group.id === "shared" || group.id === "house"
+              ? searchLocation({ query, source: groupSources[group.id] })
               : searchLocation({ query, source, kind: group.id })
           }
         />

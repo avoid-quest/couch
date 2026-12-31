@@ -2,7 +2,7 @@ import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
 import { choiceTabIndex } from "@/components/ChoiceGroup";
 import { underlined } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
-import { canReturn, type SearchKind } from "@/search";
+import { canReturn, houseSource, type SearchKind } from "@/search";
 import { chipScopes, chooseScope, isChosen, type SearchScope } from "@/search-palette";
 import { sourceOrder } from "./search-groups";
 
@@ -40,7 +40,7 @@ export function SearchFilters({
         onChange={(source) => onChange({ kind: scope.kind, source })}
         options={[
           { value: everywhere, label: "All sources" },
-          ...sourceOrder
+          ...[houseSource, ...sourceOrder]
             .filter((source) => canReturn(source, scope.kind))
             .map((source) => ({ value: source, label: source })),
         ]}

@@ -18,6 +18,7 @@ import {
   readyGroups,
   topRank,
 } from "../src/client/sections/find/search-groups";
+import { matchesHidden } from "../src/shared/hidden";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { searchWords } from "@avoid.quest/sources";
 
@@ -215,7 +216,7 @@ test("a kind holds its best answers first, whoever they came from, and what show
   ];
   const search = { query: "khruangbin", scope: everything };
   const titles = (shown?: string[]) =>
-    groupHits(summariesOf(...hits), search, shown)
+    groupHits(summariesOf(...hits), search, [], shown)
       .groups.find(({ id }) => id === "albums")
       ?.hits.map(({ title }) => title);
   expect(titles()).toEqual(["Mordechai", "Ali", "Khruangbin covers"]);
@@ -635,4 +636,165 @@ test("what only the end of an address names is told apart", () => {
   // A video is itself in any list.
   const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
   expect(rows(video, `${video}&list=PLa&index=3`)).toBe(1);
+});
+
+test("what the house has comes first and once, and leads by its whole name", () => {
+  const url = "https://soundcloud.com/khruangbin/texas-sun";
+  const verb = (label: string) => ({ label, run: () => {} });
+  const online = {
+    ...hit("SoundCloud", "Texas Sun"),
+    kind: "Music",
+    url,
+    duration: 252,
+    actions: [verb("Play"), verb("Hide")],
+  } as SearchHit;
+  const own = { ...online, id: "played:1", held: true, actions: [verb("Resume")] } as SearchHit;
+  const other = { ...own, id: "played:2", title: "Jazz", url: `${url}-2` } as SearchHit;
+  const search = { query: "texas sun", scope: everything };
+  const { groups, loose } = groupHits(summariesOf(online), search, [own, other]);
+  const shown = groups.flatMap(({ id, hits }) => hits.map((each) => [id, each.id]));
+  expect(shown).toEqual([["house", "played:1"]]);
+  expect(loose).toEqual([]);
+  // It keeps its own verbs, and gains what only the source gives.
+  expect(groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Resume", "Hide"]);
+  // Nothing here answers, so the house shows none of it, even where nobody else does.
+  expect(
+    groupHits({}, { query: "blender", scope: everything }, [own], [], true).groups.flatMap(
+      ({ hits }) => hits,
+    ),
+  ).toEqual([]);
+  expect(leadingHit([online, own], "texas sun")).toBe(own);
+  // A chosen kind takes it in among the rest.
+  const ofKind = groupHits({}, { query: "texas sun", scope: { source: "All", kind: "songs" } }, [
+    own,
+  ]);
+  expect(ofKind.groups.find(({ id }) => id === "songs")?.hits).toHaveLength(1);
+});
+
+const playable = (id: string, title: string, url: string, more: Partial<SearchHit> = {}) =>
+  ({
+    ...hit("StreamingCommunity", title),
+    id,
+    url,
+    kind: "Video",
+    actions: [{ label: "Play", run: () => {} }],
+    ...more,
+  }) as SearchHit;
+const shownIds = (found: ReturnType<typeof groupHits>) =>
+  found.groups.flatMap(({ id, hits }) => hits.map((each) => `${id} ${each.id}`));
+
+test("each played episode is its own, and a played film or a saved station stands once", () => {
+  const site = "https://streamingcommunityz.tours/it";
+  const episodes = [1, 2].map((number) =>
+    playable(`played:${number}`, "The Bear", `${site}/watch/5669?e=90${number}`, { held: true }),
+  );
+  const film = playable("played:film", "The Bear", `${site}/watch/112`, { held: true });
+  const online = playable("sc:112", "The Bear", `${site}/titles/112-the-bear`);
+  const radio = { id: "nts-1", title: "NTS", url: "https://example.com/live" };
+  const station = playable("station:1", "The Bear FM", "", {
+    held: true,
+    kind: "Radio",
+    radio,
+    source: "Radio",
+  });
+  const same = playable("avoid:1", "The Bear FM", "", {
+    kind: "Radio",
+    radio,
+    source: "avoid radio",
+  });
+  const found = groupHits(summariesOf(online, same), { query: "the bear", scope: everything }, [
+    ...episodes,
+    film,
+    station,
+  ]);
+  expect(shownIds(found).toSorted()).toEqual([
+    "house played:1",
+    "house played:2",
+    "house played:film",
+    "house station:1",
+  ]);
+});
+
+test("a song Couch identified isn't a result of its own search, and never leads one", () => {
+  const identified = {
+    ...hit("", "Texas Sun"),
+    id: "identified:1",
+    kind: "Music",
+    held: true,
+    identified: true,
+    creator: { title: "Khruangbin", url: "" },
+  } as SearchHit;
+  const song = { ...hit("SoundCloud", "Texas Sun"), kind: "Music", duration: 252 } as SearchHit;
+  const search = (query: string) =>
+    groupHits(summariesOf(song), { query, scope: everything }, [identified]);
+  expect(shownIds(search("texas sun"))).toContain("house identified:1");
+  expect(shownIds(search("khruangbin texas sun"))).not.toContain("house identified:1");
+  expect(leadingHit([identified, song], "texas sun")).toBe(song);
+});
+
+test("what the house played leads by its name, before a film and an artist of that name", () => {
+  const own = playable("played:1", "Heat", "https://soundcloud.com/somebody/heat", {
+    held: true,
+    source: "SoundCloud",
+    kind: "Music",
+  });
+  const film = playable("sc:1", "Heat", "https://streamingcommunityz.tours/it/titles/7-heat");
+  expect(leadingHit([film, own], "heat")).toBe(own);
+  const station = playable("station:1", "NTS Radio | Channel 2", "", {
+    held: true,
+    source: "Radio",
+    kind: "Radio",
+    live: true,
+  });
+  const song = { ...hit("Spotify", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
+  expect(leadingHit([song, station], "nts 2")).toBe(station);
+  expect(bestMatch([own], { query: "heat", asking: ["Spotify"], elapsed: 0 })).toBe(own);
+});
+
+test("hiding a film reaches it at the address it was played from, and a word everything", () => {
+  const site = "https://streamingcommunityz.tours/it";
+  const rule = (kind: "item" | "word", value: string) => [
+    { id: "1", kind, value, label: "", createdAt: 0 },
+  ];
+  const played = {
+    provider: "streamingcommunity",
+    url: `${site}/watch/112`,
+    title: "Interstellar",
+  };
+  const hidden = `streamingcommunity:${site}/titles/112-interstellar`;
+  expect(matchesHidden(rule("item", hidden), played)).toBe(true);
+  expect(matchesHidden(rule("item", hidden), { ...played, url: `${site}/watch/113` })).toBe(false);
+  expect(matchesHidden(rule("word", "stellar"), played)).toBe(true);
+});
+
+test("a saved playlist takes only itself out of the others, and only its own verbs", () => {
+  const list = (id: string, more: Partial<SearchHit> = {}) =>
+    playable(id, "Jazz", `https://www.youtube.com/playlist?list=${id}`, {
+      source: "YouTube",
+      kind: "Channels",
+      collection: "List",
+      actions: [{ label: `Hide ${id}`, run: () => {} }],
+      ...more,
+    });
+  const saved = { ...list("PLa", { held: true, actions: [] }), id: "kept:PLa" };
+  const found = groupHits(
+    summariesOf(list("PLa"), list("PLb"), list("PLc")),
+    { query: "jazz", scope: everything },
+    [saved],
+  );
+  expect(shownIds(found)).toEqual(["house kept:PLa", "videos PLb", "videos PLc"]);
+  expect(found.groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Hide PLa"]);
+});
+
+test("a saved station leads at once by the words of its name, before it could show below", () => {
+  const station = playable("station:1", "NTS Radio | Channel 2", "", {
+    held: true,
+    source: "Radio",
+    kind: "Radio",
+    live: true,
+  });
+  const song = spotifySong("NTS 2", "A stranger");
+  const waiting = { query: "nts 2", asking: ["Spotify", "avoid radio"], elapsed: 0 };
+  expect(bestMatch([station], waiting)).toBe(station);
+  expect(bestMatch([song, station], waiting)).toBe(station);
 });
