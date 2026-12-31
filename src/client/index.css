@@ -1653,15 +1653,6 @@ html[data-cursor-hidden] * {
     margin-top: 1.75rem;
   }
 }
-/* Under Playing now it doesn't open the page: it keeps to its own place, and its room fades in as it fades out. */
-[data-page="Home"] > [data-playing-now] ~ .stage {
-  --top-bar: 0px;
-  --stage-h: calc(min(34vw, 62svh) - 6rem);
-  margin-top: 0;
-}
-[data-page="Home"] > [data-playing-now] ~ .stage > .room {
-  mask-image: linear-gradient(transparent, #000 30% 50%, transparent);
-}
 /* A pasted list stands in the room (PastedList.tsx): fixed behind the page under the header, so it
    stays the ground as the page scrolls, its light pooling behind the hero's artwork at the left. */
 .search-room {
@@ -1733,13 +1724,9 @@ html[data-stage-under-header] .app-header {
 [data-nav-rail] a[aria-current="page"] {
   font-weight: 600;
 }
-/* Until a row knows how tall it stands, what is below it loads out of sight, so that nothing moves that people see
+/* Until an added row knows how tall it stands, what is below it loads out of sight, so that nothing moves that people see
    (PageShelf.tsx). Not for long, as a site may not answer. */
-:is(
-    .home-shelves > :is([data-unsettled], [aria-busy="true"]),
-    .home-shelves:has(> :is([data-unsettled], [aria-busy="true"]))
-  )
-  ~ * {
+[data-page="Home"] > [data-unsettled] ~ * {
   visibility: hidden;
   animation: show-anyway 0s 4s forwards;
 }
@@ -1748,14 +1735,6 @@ html[data-stage-under-header] .app-header {
     visibility: visible;
   }
 }
-/* Personal shelves use one full-width rhythm, in the chosen Home order. */
-.home-shelves {
-  display: grid;
-  align-items: start;
-  gap: 2.5rem;
-  min-width: 0;
-}
-
 /* A missing poster keeps the same silhouette as its loaded neighbours in a mixed frame. */
 [data-tile-art][data-own="poster"] > span.media-artwork {
   width: min(100%, calc(var(--tile-art) * 2 / 3));
@@ -1763,43 +1742,41 @@ html[data-stage-under-header] .app-header {
   border-radius: var(--radius-md);
 }
 
-/* Home keeps its feature compact and its shelves in one full-width rhythm. */
 [data-page="Home"] {
   gap: 2.5rem;
 }
-.stage[data-stage="home"] {
-  --stage-h: min(24vw, 23rem);
-  --title-short: 3rem;
-  --title-medium: 2.75rem;
-  --title-long: 2.5rem;
-  --title-xlong: 2.25rem;
-  grid-template-columns: auto minmax(0, 1fr);
+/* Home's lead (Lead.tsx): the picture whole at the left, a wide one as a frame and any other at a frame's height, its title
+   and verbs beside it, then what follows it. A phone stacks them. */
+[data-home-lead] {
+  display: grid;
   align-items: center;
-  gap: 2.5rem;
+  gap: 1rem;
 }
-[data-stage="home"] .stage-picture {
-  grid-area: 1 / 1;
+[data-home-lead]:not([data-wide]) > [data-tile] {
+  width: 60%;
 }
-[data-stage="home"] .stage-object {
-  width: min(30vw, calc(12rem * var(--art-ratio)));
+/* It opens the page, so the focus on it brings the page back to its top. */
+[data-home-lead] :is(a, button) {
+  scroll-margin-top: 100vh;
 }
-[data-stage="home"] .stage-copy {
-  grid-area: 1 / 2;
-  max-width: 42rem;
-  gap: 0.875rem;
-}
-[data-stage="home"] .stage-copy > [data-nav-row]:last-child {
-  margin-top: 0.25rem;
-}
-[data-stage="home"] > .room {
-  --room-x: 20%;
+@media (min-width: 48rem) {
+  [data-home-lead] {
+    grid-template-columns: calc(15rem * var(--art-ratio)) minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+  [data-home-lead][data-wide] {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  [data-home-lead]:not([data-wide]) > [data-tile] {
+    width: 100%;
+  }
 }
 /* Whole pictures share a height; captions and progress share their visible edges. */
-.home-shelves [data-natural],
+[data-page="Home"] [data-natural],
 .home-radio-tile {
   --tile-art: clamp(8.5rem, 12.5vw, 11.5rem);
 }
-.home-shelves [data-natural][data-tile-shape="poster"] {
+[data-page="Home"] [data-natural][data-tile-shape="poster"] {
   --tile-art: clamp(11rem, 16vw, 15rem);
 }
 [data-natural] [data-tile-art] {
@@ -1808,49 +1785,6 @@ html[data-stage-under-header] .app-header {
 [data-natural] [data-tile-art][data-own="poster"] > span.media-artwork {
   width: 100%;
 }
-@media (max-width: 47.99rem) {
-  .stage[data-stage="home"] {
-    grid-template-columns: minmax(0, 1fr) 7.5rem;
-    gap: 0.75rem 1rem;
-    padding-top: calc(var(--top-bar, 4rem) + 1.25rem);
-    align-items: start;
-    --title-short: 1.75rem;
-    --title-medium: 1.625rem;
-    --title-long: 1.5rem;
-    --title-xlong: 1.375rem;
-  }
-  [data-stage="home"] .stage-picture {
-    grid-area: 1 / 2 / 3 / 3;
-    margin: 0;
-    padding: 0;
-  }
-  [data-stage="home"] .stage-object {
-    width: min(100%, calc(7.5rem * var(--art-ratio)));
-  }
-  [data-stage="home"] .stage-copy {
-    display: contents;
-  }
-  [data-stage="home"] .stage-copy > * {
-    grid-column: 1 / -1;
-  }
-  [data-stage="home"]:has(.stage-object) .stage-copy > :is(h2, [data-nav-row]:first-child) {
-    grid-column: 1;
-  }
-  [data-stage="home"] .stage-copy > :first-child {
-    grid-row: 1;
-  }
-  [data-stage="home"]:has(.stage-object) .home-hero-meta {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  [data-stage="home"] .home-hero-meta {
-    margin-top: -0.25rem;
-  }
-  [data-stage="home"] .stage-copy > [data-nav-row]:last-child {
-    margin-top: 0;
-  }
-}
-
 @media (pointer: coarse) {
   /* Keep a 44px hit target without painting a 44px disc over a small poster. */
   [data-tile-menu] {

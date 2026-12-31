@@ -44,7 +44,7 @@ is scarce, their tabs stand in the header.
 - **Glass** (`.bar-glass`): the now-playing bar is a capsule floating over the
   page, its backdrop blurred and tinted with the artwork's tone. Besides the
   player's Up next panel, it's the one backdrop filter on a page.
-- **Stage** (`components/Stage.tsx`): opens Home and every Details page
+- **Stage** (`components/Stage.tsx`): opens every Details page
   (`DetailHeader`), reaching under the header in its picture's room. The picture
   stands whole at the right as an **object** with a shadow, or as a **mark**
   (a logo on nothing) without one.
@@ -106,6 +106,10 @@ In `src/client/components`:
 - `ContentFilters`, `BrowsePagination`, `ContentLink`, `RowMenu`
 - `PlayButton`: Play wherever it stands as a word. Its main part says where it
   plays; its arrow holds every other way (`PlayWays`, which item menus use too)
+- `Lead` (`src/client/sections/home`): the first thing on Home, large and on plain
+  black: its picture opens its Details, its verbs stand under its title, and what
+  follows it stands beside it. Home's rows each load by themselves and keep their
+  height while they do (`RowPlace`)
 - `PlayingNow`: what else plays in the house and what somebody shares, a row on Home
   and small buttons in the header of every other page. What this window controls is
   the bar's, so it isn't among them

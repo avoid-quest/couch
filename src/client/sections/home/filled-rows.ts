@@ -1,0 +1,71 @@
+import { useQuery } from "@tanstack/react-query";
+import { forLaterQuery } from "@/api/for-later";
+import { iptvSourcesQuery } from "@/api/iptv";
+import { historyQuery } from "@/api/progress";
+import { providerFavoritesQuery } from "@/api/providers";
+import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
+import { useShell } from "@/sections/shell/shell-context";
+import { playbackControls } from "@/session/playback-controls";
+import { useSessionGate } from "@/session/session-context";
+import { pageSection } from "../../../shared/providers";
+import type { useContinue } from "./continue";
+import type { HomeRow } from "./home-rows";
+import { sourceHomes } from "./HomeSources";
+
+/** Whether each row has something to show; undefined while nobody knows. */
+export function useFilledRows(
+  shown: HomeRow[],
+  continued: Pick<ReturnType<typeof useContinue>, "items" | "isPending">,
+) {
+  const { credentials, recentRadio } = useShell();
+  const { state, connected } = useSessionGate();
+  const has = (...ids: HomeRow["id"][]) => connected && shown.some((row) => ids.includes(row.id));
+  const later = useQuery({
+    ...forLaterQuery(credentials),
+    enabled: has("later"),
+    select: ({ items }) => items.length > 0,
+  });
+  const recent = useQuery({
+    ...historyQuery(credentials),
+    enabled: has("recent"),
+    select: ({ items }) => items.length > 0,
+  });
+  const favorites = useQuery({
+    ...providerFavoritesQuery(credentials),
+    enabled: has(...sourceHomes),
+    select: ({ favorites }) =>
+      sourceHomes.filter((provider) =>
+        favorites.some((item) => item.provider === provider && !pageSection(item)),
+      ),
+  });
+  const channels = useQuery({
+    ...iptvSourcesQuery(credentials),
+    enabled: has("live-tv"),
+    select: ({ sources }) => sources.some((source) => source.channelCount),
+  });
+  const stations = { enabled: has("radio") };
+  const saved = useQuery({
+    ...radioFavoritesListQuery(credentials),
+    ...stations,
+    select: ({ favorites }) => favorites.length > 0,
+  });
+  const builtIn = useQuery({
+    ...radioSearchQuery(credentials, "avoid radio", ""),
+    ...stations,
+    select: ({ stations }) => stations.length > 0,
+  });
+  return (id: HomeRow["id"]): boolean | undefined => {
+    if (id === "continue") return continued.isPending ? undefined : continued.items.length > 0;
+    if (id === "later") return later.data;
+    if (id === "recent") return recent.data;
+    if (id === "live-tv") return channels.data;
+    if (id === "upNext") {
+      const next = state?.queue.at(-1)?.id;
+      return !!next && next !== state?.currentEntryId && playbackControls(state).queue;
+    }
+    if (id === "radio")
+      return recentRadio.length > 0 || saved.data || (saved.isPending ? undefined : builtIn.data);
+    const provider = sourceHomes.find((home) => home === id);
+    return provider ? favorites.data?.includes(provider) : true;
+  };
+}

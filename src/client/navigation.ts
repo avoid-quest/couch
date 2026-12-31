@@ -227,7 +227,7 @@ function moveFocus(key: string) {
   // Right stay in them.
   const wait = (element: HTMLElement) =>
     (last(element) ? 100_000 : 0) + (inBar && !inBar.contains(element) ? 50_000 : 0);
-  const candidates = destinations
+  const forwards = destinations
     .filter((element) => element !== active)
     .map((element) => {
       const to = box(element);
@@ -245,8 +245,11 @@ function moveFocus(key: string) {
         : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
       return { element, forward, beside, score: forward + penalty + wait(element) };
     })
-    .filter((candidate) => candidate.forward > 1 && !candidate.beside)
+    .filter((candidate) => candidate.forward > 1)
     .sort((a, b) => a.score - b.score);
+  const inLine = forwards.filter((candidate) => !candidate.beside);
+  // At the end of its line Right goes on to what stands beside it in the same row, level with it or not (Home's lead).
+  const candidates = row && !inLine.length ? forwards : inLine;
   // Up and Down from a row reach the nearest row or control first, so Home's shelves and their headings are walked
   // one by one, never skipped for a farther control that lines up. A row counts by its own box; ties keep the best
   // score. The header and the footer still come last: the page scrolls under the sticky header.

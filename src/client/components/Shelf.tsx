@@ -13,12 +13,15 @@ export function Shelf({
   title,
   label = title,
   href,
+  heading = true,
   loading = false,
   children,
 }: {
   title: string;
   label?: string;
   href?: string;
+  /** Without one it goes on with what stands above it (Home's lead). */
+  heading?: boolean;
   loading?: boolean;
   children: ReactNode;
 }) {
@@ -55,10 +58,10 @@ export function Shelf({
   };
   return (
     <section aria-label={title} aria-busy={loading || undefined} className="grid min-w-0 gap-2">
-      <div className="flex items-center justify-between gap-4">
-        <ShelfHeading title={title} href={href} loading={loading} />
+      <div className="flex items-center justify-between gap-4 empty:hidden">
+        {heading && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
-          <div className="flex gap-1 tv:hidden [@media(pointer:coarse)]:hidden">
+          <div className="ml-auto flex gap-1 tv:hidden [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
               size="icon-lg"

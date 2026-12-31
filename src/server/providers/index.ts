@@ -236,14 +236,11 @@ export function createProviders({
     })();
   }
   const cache = new Map<string, { page: ProviderPage; expires: number }>();
-  // Saved Twitch channels say whether they are live now, asked at most every 20 s and for at most 3 s; unanswered,
-  // they keep what they were saved with. Concurrent reads share one query, and a failure is kept for the 20 s too.
-  let live: {
-    key: string;
-    expires: number;
-    channels: Promise<Map<string, Pick<ProviderItem, "live" | "subtitle">>>;
-  } | null = null;
-  async function liveNow(items: ProviderItem[]) {
+  // Saved Twitch channels say whether they are live now. Twitch is asked at most every 20 s and nobody waits for it: the
+  // list says what it last answered, and what changed since comes as a change. Unanswered, they are as they were saved.
+  let asked: { key: string; expires: number } | null = null;
+  let channels: Awaited<ReturnType<typeof liveChannels>> = new Map();
+  function liveNow(items: ProviderItem[]) {
     const key = JSON.stringify(
       items
         .filter((item) => item.provider === "twitch" && item.kind === "channel")
@@ -251,17 +248,16 @@ export function createProviders({
         .sort(),
     );
     if (key === "[]") return items;
-    if (live?.key !== key || live.expires < Date.now()) {
-      live = {
-        key,
-        expires: Date.now() + 20_000,
-        channels: liveChannels(
-          items,
-          AbortSignal.any([AbortSignal.timeout(3_000), shutdown.signal]),
-        ).catch(() => new Map()),
-      };
+    if (asked?.key !== key || asked.expires < Date.now()) {
+      asked = { key, expires: Date.now() + 20_000 };
+      void liveChannels(items, AbortSignal.any([AbortSignal.timeout(3_000), shutdown.signal]))
+        .catch((): typeof channels => new Map())
+        .then((now) => {
+          if (closed || JSON.stringify([...now]) === JSON.stringify([...channels])) return;
+          channels = now;
+          onChange();
+        });
     }
-    const channels = await live.channels;
     return items.map((item) =>
       item.provider === "twitch" && channels.has(item.url)
         ? { ...item, ...channels.get(item.url) }
@@ -382,7 +378,7 @@ export function createProviders({
         if (pathname === "/api/providers/favorites") {
           if (request.method === "GET")
             return Response.json({
-              favorites: await liveNow(
+              favorites: liveNow(
                 db
                   .query<{ item: string }, []>(
                     "SELECT item FROM provider_favorites ORDER BY position, rowid",

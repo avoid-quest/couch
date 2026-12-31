@@ -112,7 +112,8 @@ export function Problem({
           <Button
             type="button"
             variant="link"
-            className="h-auto p-0 text-(length:--text-meta) touch:min-h-11"
+            // A finger's room lies over the line, so the line stays as high as its words and beside its sign.
+            className="relative h-auto p-0 text-(length:--text-meta) touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}

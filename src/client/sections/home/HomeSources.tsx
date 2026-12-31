@@ -1,8 +1,8 @@
 import { DidntLoad } from "@/components/Problem";
-import { MediaTilesSkeleton } from "@/components/LoadingMedia";
-import { type HTMLAttributes, useSyncExternalStore } from "react";
+import { memo, type HTMLAttributes, useSyncExternalStore } from "react";
 import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
-import { iptvGuideQuery } from "@/api/iptv";
+import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
+import { providerFavoritesQuery } from "@/api/providers";
 import { Button } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
 import { majorityShape, providerItemShape } from "@/art-shape";
@@ -18,7 +18,8 @@ import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideRow } from "../../../shared/iptv";
 import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
-import { useHomeVerb } from "./home-rows";
+import { homeRowLabels, useHomeVerb } from "./home-rows";
+import { RowPlace } from "./RowPlace";
 import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 import { ButtonLink } from "@/components/ButtonLink";
 
@@ -37,33 +38,47 @@ export const sourceHomes = [
 const searches: ProviderId[] = ["youtube", "bandcamp", "soundcloud"];
 
 /** The first channels of the Live TV guide; the heading opens every channel. A channel has no page, so its tile plays it. */
-export function LiveTvShelf() {
+export const LiveTvRow = memo(function LiveTvRow() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
+  const title = homeRowLabels["live-tv"];
+  const lists = useQuery({
+    ...iptvSourcesQuery(credentials),
+    enabled: connected,
+    select: ({ sources }) => sources.some((source) => source.channelCount),
+  });
   // The guide's first page, as Live TV's own page asks for it.
   const guide = useQuery({
     ...iptvGuideQuery(credentials, { offset: 0, group: "", q: "" }),
-    enabled: connected,
+    enabled: connected && !!lists.data,
     refetchInterval: 60_000,
   });
   const actions = useChannelActions();
-  if (guide.error && !guide.data)
-    return <DidntLoadShelf title="Live TV" error={guide.error} onRetry={guide.refetch} />;
-  if (guide.data && !guide.data.channels.length) return null;
+  const failed = [guide, lists].find((query) => query.error);
+  if (failed && failed.data === undefined)
+    return <DidntLoadShelf title={title} error={failed.error} onRetry={failed.refetch} />;
+  const channels = guide.data?.channels.slice(0, shelfLength) ?? [];
   return (
-    <Shelf loading={!guide.data} title="Live TV" href="/live-tv">
-      {!guide.data ? (
-        <MediaTilesSkeleton />
-      ) : (
-        guide.data.channels.slice(0, shelfLength).map((channel, index) => (
-          <li key={channel.id} className="shrink-0">
-            <ChannelTile first={index === 0} channel={channel} {...actions(channel)} />
-          </li>
-        ))
+    <RowPlace
+      id="live-tv"
+      title={title}
+      shape="video"
+      loading={lists.isPending || (!!lists.data && guide.isPending)}
+      error={failed?.error}
+      onRetry={failed?.refetch}
+    >
+      {!!channels.length && (
+        <Shelf title={title} href="/live-tv">
+          {channels.map((channel, index) => (
+            <li key={channel.id} className="shrink-0">
+              <ChannelTile first={index === 0} channel={channel} {...actions(channel)} />
+            </li>
+          ))}
+        </Shelf>
       )}
-    </Shelf>
+    </RowPlace>
   );
-}
+});
 
 function ChannelTile({
   channel,
@@ -100,48 +115,73 @@ function ChannelTile({
  * What's saved from a source, in Saved's order, live channels first and offline ones dimmed; each tile opens its page,
  * and the heading the source's own home. Nothing saved, no shelf: the Sources line opens the source.
  */
-export function SavedSourceShelf({
+export const SavedSourceRow = memo(function SavedSourceRow({
   provider,
-  items: saved,
+  saysWhatFailed,
 }: {
-  provider: ProviderId;
-  items: ProviderItem[];
+  provider: (typeof sourceHomes)[number];
+  saysWhatFailed: boolean;
 }) {
-  const { openProvider } = useShell();
+  const { credentials, openProvider } = useShell();
+  const { connected } = useSessionGate();
   const homeVerb = useHomeVerb();
+  const favorites = useQuery({
+    ...providerFavoritesQuery(credentials),
+    enabled: connected,
+    select: (saved) => saved.favorites.filter((item) => item.provider === provider),
+  });
   const name = providerNames[provider];
   // A section of a source's front page (RaiPlay's "In Diretta") is that page's, which the heading opens; Save no longer offers it.
-  const items = saved
+  const items = (favorites.data ?? [])
     .filter((item) => !pageSection(item))
     .sort((a, b) => Number(!!b.live) - Number(!!a.live));
-  if (!items.length) return null;
+  if (favorites.error && !favorites.data)
+    return (
+      saysWhatFailed && (
+        <DidntLoadShelf
+          title="Saved channels"
+          error={favorites.error}
+          onRetry={favorites.refetch}
+        />
+      )
+    );
   const shape = (item: ProviderItem) => providerItemShape(name, item);
   const frame = majorityShape(items.map(shape));
   return (
-    <Shelf title={name} href={collectionLocation({ provider, url: "" })}>
-      {items.map((item, index) => (
-        <li key={item.id} className="shrink-0">
-          <MediaTile
-            related={{ collection: item.collection, creator: item.creator }}
-            data-page-first={index === 0 || undefined}
-            shape={frame}
-            own={shape(item)}
-            dim={item.kind === "channel" && item.live === false}
-            title={item.title}
-            meta={metaLine(item.subtitle)}
-            thumbnail={item.thumbnail}
-            images={item.images}
-            source={item.url}
-            aria-label={`Open ${item.title}`}
-            menu={[...homeVerb(item), ...browserActions(item.url)]}
-            href={collectionLocation(item)}
-            onClick={() => openProvider(item)}
-          />
-        </li>
-      ))}
-    </Shelf>
+    <RowPlace
+      id={provider}
+      title={name}
+      loading={favorites.isPending}
+      error={saysWhatFailed && favorites.error}
+      onRetry={favorites.refetch}
+    >
+      {!!items.length && (
+        <Shelf title={name} href={collectionLocation({ provider, url: "" })}>
+          {items.map((item, index) => (
+            <li key={item.id} className="shrink-0">
+              <MediaTile
+                related={{ collection: item.collection, creator: item.creator }}
+                data-page-first={index === 0 || undefined}
+                shape={frame}
+                own={shape(item)}
+                dim={item.kind === "channel" && item.live === false}
+                title={item.title}
+                meta={metaLine(item.subtitle)}
+                thumbnail={item.thumbnail}
+                images={item.images}
+                source={item.url}
+                aria-label={`Open ${item.title}`}
+                menu={[...homeVerb(item), ...browserActions(item.url)]}
+                href={collectionLocation(item)}
+                onClick={() => openProvider(item)}
+              />
+            </li>
+          ))}
+        </Shelf>
+      )}
+    </RowPlace>
   );
-}
+});
 
 /**
  * The sources whose latest answer here was a failure (their home, a page or a search), by their catalogue queries'

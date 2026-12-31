@@ -96,6 +96,34 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
   providers.close();
 });
 
+test("saved channels don't wait for Twitch, and say who is live once it answers", async () => {
+  const twitch = Promise.withResolvers<Awaited<ReturnType<typeof liveTwitchChannels>>>();
+  let changed = Promise.withResolvers<void>();
+  const providers = createProviders({
+    databasePath: ":memory:",
+    liveChannels: () => twitch.promise,
+    onChange: () => changed.resolve(),
+  });
+  const read = async () => {
+    const answer = await providers.handle(new Request("http://couch/api/providers/favorites"));
+    return ((await answer.json()) as { favorites: ProviderItem[] }).favorites[0]?.live;
+  };
+  const item = { ...channel("someone"), live: false };
+  await providers.handle(
+    new Request("http://couch/api/providers/favorites", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item }),
+    }),
+  );
+  changed = Promise.withResolvers<void>();
+  expect(await read()).toBe(false);
+  twitch.resolve(new Map([[item.url, { live: true, subtitle: "Music" }]]));
+  await changed.promise;
+  expect(await read()).toBe(true);
+  providers.close();
+});
+
 test("Twitch clips and broadcasts with the same provider ID keep distinct saved page identities", () => {
   const media = {
     type: "media",
