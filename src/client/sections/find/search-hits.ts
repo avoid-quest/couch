@@ -50,20 +50,35 @@ export const hitContext = (hit: SearchHit) =>
       )
       .map((part) => (day.test(part) ? formatDay(part) : part)),
   );
-/**
- * One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then
- * where else it is. Among results of all sources (`mixed`) it says who it is by and where it is.
- */
-export const hitMeta = (hit: SearchHit, showCollection = true, mixed = false) =>
+/** One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then where else it is. */
+export const hitMeta = (hit: SearchHit, showCollection = true) =>
   metaLine(
-    mixed && hit.creator?.title,
     hitContext(hit),
     showCollection && collectionName(hit),
-    !hit.live && !hit.collection && hit.duration != null && formatRuntime(hit.duration),
-    mixed
-      ? names([hit.source, ...(hit.also ?? [])])
-      : !!hit.also?.length && `also on ${names(hit.also)}`,
+    lengthOf(hit),
+    !!hit.also?.length && `also on ${names(hit.also)}`,
   );
+const lengthOf = (hit: SearchHit) =>
+  !hit.live && !hit.collection && hit.duration != null && formatRuntime(hit.duration);
+
+/**
+ * A result's one line, among others of every source: what it is (unless its `group` says so), who it is by, its length,
+ * and where it is. That a song plays from elsewhere is its page's to say.
+ */
+export function resultMeta(hit: SearchHit, group?: string) {
+  const what = collectionName(hit);
+  const isSaid = group === "albums" && what?.toLowerCase() === "album";
+  return metaLine(
+    !!what && !isSaid && what[0]?.toUpperCase() + what.slice(1),
+    hit.creator?.title,
+    hitContext(hit)
+      .split(", ")
+      .filter((part) => !part.startsWith("plays from "))
+      .join(", "),
+    lengthOf(hit),
+    names([hit.source, ...(hit.also ?? [])]),
+  );
+}
 
 /** A hit's addresses, for the level while it plays: its page, or its station (by its source or its stream). */
 export const hitSources = (hit: SearchHit) => [
