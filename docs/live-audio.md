@@ -97,7 +97,9 @@ wrong clock still shows the right time.
     5 to 60 ms out where the two sides fit, or after half a second the best there
     is.
   - A chunk more than 5 ms later than the last two seconds' latest is hidden and
-    not waited for, unless one comes that late again within two seconds.
+    not waited for, unless one comes that late again within two seconds. Within
+    0.2 s it's still the same stall: a phone's page stands still twice as Chrome
+    collects its garbage.
   - What's repeated for longer than 40 ms is heard as such, so from there on it
     dies away over 120 ms. The sound comes back at the delay from before, with the
     last of what the stall held.

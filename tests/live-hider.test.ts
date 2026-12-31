@@ -11,24 +11,24 @@ const quantum = 128;
 const note = (frame: number) =>
   0.3 * Math.sin((2 * Math.PI * 440 * frame) / 48_000) +
   0.2 * Math.sin((2 * Math.PI * 659 * frame) / 48_000);
-const chunkAt = (frame: number) => ({
+const chunkAt = (frame: number, length = chunkFrames) => ({
   frame,
   stampUs: 0,
   // The right side is the left one turned over, at half its level.
   channels: [1, -0.5].map((level) =>
-    Float32Array.from({ length: chunkFrames }, (_, i) => level * note(frame + i)),
+    Float32Array.from({ length }, (_, i) => level * note(frame + i)),
   ),
 });
 // When each chunk of a connection arrives, `lateMs` after its last frame was captured, and never before the one ahead.
-const arrivals = (count: number, lateMs: (index: number) => number) => {
+const arrivals = (count: number, lateMs: (index: number) => number, length = chunkFrames) => {
   let last = 0;
   return Array.from({ length: count }, (_, index) => {
-    last = Math.max(last, (index + 1) * chunkFrames + lateMs(index) * ms);
-    return { frame: index * chunkFrames, at: last };
+    last = Math.max(last, (index + 1) * length + lateMs(index) * ms);
+    return { frame: index * length, at: last, length };
   });
 };
 // Plays them on a clock that reads `ahead` frames more than the capture's. `delays` is in ms after the capture.
-function play(chunks: { frame: number; at: number }[], ahead = 0) {
+function play(chunks: { frame: number; at: number; length?: number }[], ahead = 0) {
   const hider = createLiveHider(),
     length = Math.floor((chunks.at(-1)!.frame + chunkFrames) / quantum) * quantum,
     sound = new Float32Array(length),
@@ -37,8 +37,10 @@ function play(chunks: { frame: number; at: number }[], ahead = 0) {
     stats = noStats(),
     queue = [...chunks];
   for (let now = 0; now < length; now += quantum) {
-    while (queue.length && queue[0]!.at <= now)
-      hider.push(chunkAt(queue.shift()!.frame), now + ahead);
+    while (queue.length && queue[0]!.at <= now) {
+      const { frame, length } = queue.shift()!;
+      hider.push(chunkAt(frame, length), now + ahead);
+    }
     hider.render(
       now + ahead,
       [sound, right].map((side) => side.subarray(now, now + quantum)),
@@ -119,11 +121,42 @@ test("a chunk that comes 25 ms late is hidden, and the delay it took goes again 
   expect(delayAt(8) - before).toBeWithin(-1, 2);
 });
 
-test("chunks that keep coming 30 ms late are waited for, not hidden again and again", () => {
-  const { sound, delayAt } = play(arrivals(3200, (index) => (index % 40 === 39 ? 30 : 0.3)));
+test("a page that stands still twice in a row, as it collects its garbage, isn't waited for", () => {
+  // For 40 ms, and 0.1 s after that began for 30 more.
+  const stands = [
+      [600, 40],
+      [620, 30],
+    ] as const,
+    lateMs = (index: number) =>
+      Math.max(
+        0.3,
+        ...stands.map(([from, late]) => (index < from ? 0 : late - (index - from) * 5)),
+      ),
+    { sound, stats, delayAt } = play(arrivals(2000, lateMs)),
+    before = delayAt(2.9);
   expect(silences(sound)).toEqual([]);
-  // 30 ms, 5 for the chunk itself and 5 to spare.
-  for (const second of [5, 10, 15]) expect(delayAt(second)).toBeWithin(38, 45);
+  expect(stats.lost).toBe(0);
+  // The delay it took goes again at once, as after one stall.
+  expect(delayAt(4.5) - before).toBeLessThan(15);
+  // Half a second later a third one tells that they keep coming.
+  const third = play(
+    arrivals(2000, (index) => Math.max(lateMs(index), index < 700 ? 0 : 30 - (index - 700) * 5)),
+  );
+  expect(third.delayAt(5) - before).toBeWithin(20, 40);
+});
+
+test("chunks that keep coming 30 ms late are waited for, not hidden again and again", () => {
+  for (const everyMs of [100, 200])
+    for (const chunkMs of [5, 10]) {
+      const every = everyMs / chunkMs,
+        { sound, delayAt } = play(
+          arrivals(16_000 / chunkMs, (i) => (i % every === every - 1 ? 30 : 0.3), chunkMs * ms),
+        );
+      expect(silences(sound)).toEqual([]);
+      // 30 ms, those of the chunk itself and 5 to spare.
+      for (const second of [5, 10, 15])
+        expect(delayAt(second)).toBeWithin(33 + chunkMs, 40 + chunkMs);
+    }
 });
 
 test("an output whose clock runs faster than the capture's plays a little slower, and repeats nothing", () => {
