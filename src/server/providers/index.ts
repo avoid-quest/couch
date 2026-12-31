@@ -276,30 +276,21 @@ export function createProviders({
   const waiting: Array<() => void> = [];
   let active = 0;
   let closed = false;
-  // Counts distinct upstream work, including canceled work still settling. Past the limit a read waits in line, which
-  // it leaves when it is canceled.
-  function takeTurn(signal: AbortSignal) {
+  // Counts distinct upstream work, including canceled work still settling. Past the limit a read waits in line; one
+  // canceled there asks nobody when its turn comes, and passes it on.
+  function takeTurn() {
     if (active < maxReads) {
       active++;
       return Promise.resolve();
     }
     const turn = Promise.withResolvers<void>();
-    const start = () => {
-      signal.removeEventListener("abort", leave);
-      active++;
-      turn.resolve();
-    };
-    const leave = () => {
-      waiting.splice(waiting.indexOf(start), 1);
-      turn.reject(signal.reason);
-    };
-    waiting.push(start);
-    signal.addEventListener("abort", leave, { once: true });
+    waiting.push(turn.resolve);
     return turn.promise;
   }
   function endTurn() {
-    active--;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
   }
   const wrongMethod = (allow: string) =>
     Response.json({ error: "Method not allowed." }, { status: 405, headers: { Allow: allow } });
@@ -525,7 +516,7 @@ export function createProviders({
             });
             return page;
           };
-          const promise = takeTurn(signal)
+          const promise = takeTurn()
             .then(() => read().finally(endTurn))
             .finally(() => {
               if (pending.get(key)?.controller === controller) pending.delete(key);

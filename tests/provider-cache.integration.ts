@@ -161,7 +161,7 @@ test("more reads than Core makes at once wait their turn, and all answer", async
   }
 });
 
-test("a read canceled in line leaves it, and one canceled upstream keeps its place until it settles", async () => {
+test("a read canceled in line asks nobody, and one canceled upstream keeps its place until it settles", async () => {
   const { providers, started, finish } = slowCatalog();
   const first = new AbortController();
   const inLine = new AbortController();
