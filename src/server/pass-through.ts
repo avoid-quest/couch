@@ -39,6 +39,8 @@ type Relay = {
   audioCors?: boolean;
   audioManifest?: AudioManifest;
   createdAt: number;
+  // The address it gave the Device, its own or Core's.
+  given?: string;
   // Shared by every request on this route: one probe of the first segment decides them all.
   // origin: the probed segment's, the only one a web provider's segments may be read from directly.
   segments: { direct?: Promise<boolean>; origin?: string; answered?: boolean };
@@ -657,6 +659,14 @@ export function createPassThrough(
         return !!relayOf(playbackId, source!)?.segments.answered;
       });
     },
+    // Whether a page may read a load's sound for Web Audio: it was prepared for that, or all of it comes through Core.
+    readable(playbackId: string, { source, audioSource }: Pick<Media, "source" | "audioSource">) {
+      return (
+        [...relays.values()].some(
+          (relay) => relay.audioCors && relay.playbackId === playbackId && relay.given === source,
+        ) || !api.direct(playbackId, [source, audioSource])
+      );
+    },
     // Chooses Direct or Pass-through for each stream this Device will fetch, and says whether the source is HLS.
     async prepare<T extends Media>(
       playbackId: string,
@@ -732,7 +742,9 @@ export function createPassThrough(
       // Quality changes prepare a new transport before it becomes current.
       for (const [id, saved] of relays)
         if (!current(saved.playbackId) && Date.now() - saved.createdAt > 60_000) relays.delete(id);
-      if (source !== media.source || audioSource !== media.audioSource) relays.set(relay.id, relay);
+      relay.given = source;
+      if (audioCors || source !== media.source || audioSource !== media.audioSource)
+        relays.set(relay.id, relay);
       return {
         ...media,
         audioManifest: undefined,

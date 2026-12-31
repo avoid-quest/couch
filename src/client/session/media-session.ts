@@ -192,14 +192,17 @@ export function useMediaSession() {
         output.deviceId === deviceId() && (output.sound || (!!couchApp && output.picture)),
     );
   // An item this device hears by itself plays through the player's own element, which Chromium already shows; the
-  // compressor and FX, like synced sound, play it through Web Audio, and its graph keeps the element after it is turned off.
+  // compressor, FX, Bass and Treble, like synced sound, play it through Web Audio, and its graph keeps the element after
+  // they are turned off.
   const summary = state?.playbacks?.find((playback) => playback.id === state.playback);
   const { throughWebAudio } = useHere(playbackId);
+  const own = state?.devices?.find((device) => device.id === deviceId());
   const ownElement =
     !listening &&
     summary?.delivery === "direct" &&
     !state?.compressor?.enabled &&
     !fxActive(state?.fx) &&
+    !own?.tone &&
     !throughWebAudio &&
     !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.sound);
   const loading = player?.status === "loading";
@@ -207,7 +210,6 @@ export function useMediaSession() {
     playbackId && (here || (couchApp && !couchApp.tvPresentation))
       ? holdOf({ ownElement, playing: listening || playing, loading })
       : null;
-  const own = state?.devices?.find((device) => device.id === deviceId());
   const quiet = own && (!own.volume || own.muted);
   useEffect(() => holdNowPlaying(hold, quiet), [hold, quiet]);
   useEffect(() => () => holdNowPlaying(null, true), []);

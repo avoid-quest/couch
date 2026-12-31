@@ -64,6 +64,7 @@ let cacheSequence = 0;
 const keepsUndo = new Set<Action["type"]>([
   "volume",
   "mute",
+  "tone",
   "seek",
   "pause",
   "speed",

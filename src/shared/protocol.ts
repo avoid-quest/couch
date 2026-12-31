@@ -10,6 +10,7 @@ import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import type { FxSettings } from "./fx";
 import type { PlayOutput } from "./play-on";
+import type { Tone } from "./tone";
 import type { RemoteTextField } from "./remote";
 import type { Edit, SessionPart } from "./session-parts";
 import type { SetupStep } from "./setup";
@@ -107,6 +108,8 @@ export type PlayerState = {
   lasting?: boolean;
   /** Its decoder broke at this place, and would there again. */
   broken?: boolean;
+  /** Its browser plays this without Web Audio, so without the compressor, FX, Bass and Treble. */
+  cantMix?: boolean;
   tracks?: MediaTrack[];
   chapters?: Chapter[];
   speed?: number;
@@ -174,7 +177,8 @@ export type PlaybackControls = {
   subtitleDelay: boolean;
   leave: boolean;
 };
-// Every Device has one volume and mute; on the TV with system audio they are the system's.
+// Every Device has one volume and mute; on the TV with system audio they are the system's. tone: its Bass and Treble,
+// wherever it plays but in Live and in a share that comes straight from its sender.
 export type DeviceSummary = {
   id: string;
   name: string;
@@ -188,6 +192,7 @@ export type DeviceSummary = {
   quality?: VideoQuality;
   volume: number;
   muted: boolean;
+  tone?: Tone;
 };
 
 // Where this Device's Play goes: the Device it chose, else itself, else the Couch computer. While its Remote is open: that TV.
@@ -388,6 +393,7 @@ export type Action =
   // moving: a finger still moves it, so only its speakers hear of it. The last one goes without, also to take it back.
   | { type: "mute"; muted: boolean; deviceId?: string }
   | { type: "volume"; volume: number; deviceId?: string; moving?: true }
+  | ({ type: "tone"; deviceId: string } & Tone)
   | { type: "preferences"; profileId: string; preferences: Partial<ProfilePlaybackPreferences> }
   | {
       type: "savePlaybackDefault";
@@ -468,6 +474,7 @@ export type ServerMessage =
       listen: boolean;
       watch: boolean;
       live?: LiveAudioSettings & { sourceId: string };
+      tone?: Tone;
     }
   // removal: what emptied Up next, whose queueRemoval a window that went on to another Playback never sees.
   | {
@@ -521,6 +528,7 @@ export type PlaybackCommand =
       output?: { picture: boolean; sound: boolean };
       compressor?: CompressorSettings;
       fx?: FxSettings;
+      tone?: Tone;
     }
   // What comes after the current item, to have ready. It plays once its own load comes.
   | { type: "next"; load: Extract<PlaybackCommand, { type: "load" }> }
@@ -530,9 +538,11 @@ export type PlaybackCommand =
       follow: Follow | null;
       compressor?: CompressorSettings;
       fx?: FxSettings;
+      tone?: Tone;
     }
   | { type: "compressor"; playbackId: string; settings: CompressorSettings }
   | { type: "fx"; playbackId: string; settings: FxSettings }
+  | { type: "tone"; playbackId: string; tone?: Tone }
   | ({ type: "addSubtitle"; playbackId: string } & ExternalSubtitle)
   | { type: "pause"; playbackId: string; paused: boolean }
   | { type: "seek"; playbackId: string; position: number }

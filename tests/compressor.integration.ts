@@ -8,6 +8,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 
 test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",
@@ -107,6 +109,142 @@ test(
       assert.equal(restored.state.compressor?.threshold, -24);
       assert.equal(restored.state.compressor?.enabled, true);
     } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "what a page may not read is loaded once more through Core for Bass, whenever that is turned, and for the compressor",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    // It shares nothing with other sites, and takes its time for what is slow.
+    const asked: (string | undefined)[] = [];
+    const files = createServer(({ headers, url }, response) => {
+      // Core asks as the page would, to learn whether that may read it.
+      if (headers.origin) asked.push(url);
+      setTimeout(
+        () => response.writeHead(200, { "content-type": "audio/wav" }).end("RIFF"),
+        url?.startsWith("/slow") ? 500 : 0,
+      );
+    });
+    await new Promise<void>((resolve) => files.listen(0, "127.0.0.1", resolve));
+    const origin = `http://127.0.0.1:${(files.address() as AddressInfo).port}`;
+    try {
+      let client = f.publisher;
+      const other = f.receiver,
+        { id } = client;
+      const play = (name: string) =>
+        client.command({
+          type: "enqueue",
+          playNow: true,
+          deviceId: id,
+          entry: { id: name, title: name, source: `${origin}/${name}` },
+        });
+      const turn = (bass: number, treble: number, by = other) =>
+        by.command({ type: "tone", deviceId: id, bass, treble });
+      const loads = () =>
+        client.messages.flatMap((message) =>
+          message.type === "player" && message.command.type === "load" ? [message.command] : [],
+        );
+      const isReadable = () => !!client.load()?.source.includes("/api/relay/");
+      assert.equal((await turn(1, 0)).ok, false, "a Device that shares no sound keeps its own");
+      await client.command({ type: "sharing", sharing: { audio: true, video: true } });
+
+      await play("film");
+      await until(() => loads().length === 1);
+      const { playbackId } = client.load()!;
+      client.report({
+        status: "paused",
+        playbackId,
+        position: 12.5,
+        duration: 100,
+        seekable: true,
+      });
+      await until(() => client.state.player.status === "paused");
+      // Two steps of one turn: the second comes while the first is still being prepared.
+      await Promise.all([turn(1, 0), turn(3, 0)]);
+      await until(isReadable);
+      assert.equal(client.load()!.startPosition, 12.5);
+      await turn(3, 2);
+      await turn(0, 0);
+      assert.equal(loads().length, 2);
+      const tones = client.messages.flatMap((message) =>
+        message.type === "player" && message.command.type === "tone" ? [message.command.tone] : [],
+      );
+      assert.deepEqual(tones.slice(-2), [{ bass: 3, treble: 2 }, undefined]);
+
+      // Its speed changes while the first turn is being prepared.
+      await play("slow-one");
+      await until(() => client.load()?.source === `${origin}/slow-one`);
+      const slow = client.load()!.playbackId;
+      client.report({
+        status: "playing",
+        playbackId: slow,
+        position: 5,
+        duration: 100,
+        seekable: true,
+      });
+      await until(() => client.state.player.status === "playing");
+      asked.length = 0;
+      const turned = turn(3, 0);
+      await until(() => asked.includes("/slow-one"));
+      await client.command({ type: "speed", playbackId: slow, speed: 1.5 });
+      await turned;
+      await until(isReadable);
+      assert.equal(client.load()!.tone?.bass, 3);
+      assert.equal(client.load()!.preferences?.speed, 1.5);
+      await turn(0, 0);
+
+      // Turned while the item is still being prepared, and while the Device is away.
+      void play("slow");
+      await until(() => asked.includes("/slow"));
+      await turn(3, 0);
+      await until(() => client.load()?.playbackId !== playbackId && isReadable());
+      assert.equal(client.load()!.tone?.bass, 3);
+      await turn(0, 0);
+      await play("next");
+      await until(() => client.load()?.source === `${origin}/next`);
+      client.socket.close();
+      await until(() => !other.state.devices?.find((device) => device.id === id)?.online);
+      await turn(3, 0);
+      client = await f.connect(0, "&audio=1&video=1");
+      await until(isReadable);
+      assert.equal(client.load()!.tone?.bass, 3);
+
+      // The compressor, turned on while it's away, too.
+      await turn(0, 0);
+      await play("last");
+      await until(() => client.load()?.source === `${origin}/last`);
+      await other.command({ type: "selectPlayback", playbackId: client.state.playback! });
+      await until(() => !!other.state.player.playbackId);
+      client.socket.close();
+      await until(() => !other.state.devices?.find((device) => device.id === id)?.online);
+      const compressor = {
+        type: "compressor",
+        playbackId: other.state.player.playbackId!,
+        settings: { enabled: true },
+      } as const;
+      assert.equal((await other.command(compressor)).ok, true);
+      client = await f.connect(0, "&audio=1&video=1");
+      await until(() => !!client.load()?.compressor?.enabled && isReadable());
+
+      // Where a browser can't have them, nothing is held back for them.
+      await client.command({ type: "volume", deviceId: id, volume: 100 });
+      await turn(6, 0);
+      const level = () =>
+        client.messages.flatMap((message) =>
+          message.type === "player" && message.command.type === "volume"
+            ? [message.command.volume]
+            : [],
+        );
+      await until(() => Math.round(level().at(-1)!) === 50);
+      client.report({ status: "playing", playbackId: client.load()!.playbackId, cantMix: true });
+      await until(() => level().at(-1) === 100);
+      await until(() => client.state.player.cantMix === true);
+    } finally {
+      files.close();
       await f.close();
     }
   },

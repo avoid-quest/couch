@@ -11,6 +11,8 @@ import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import { median, steadyMs, windowSeconds } from "../../shared/live-need";
 import type { LivePlayer } from "./live-player";
+import { createTone } from "./tone";
+import type { Tone } from "../../shared/tone";
 import {
   limitMs,
   measureRoomArrivals,
@@ -206,6 +208,28 @@ const steadyClock = (scheduler: unknown, context: AudioContext) => {
     return nowMs / 1000 + Math.max(...looks.map(({ lead }) => lead));
   };
 };
+// This Device's Bass and Treble in a group, for the player that sounds or the next one.
+let tone: Tone | undefined;
+let setTone: ReturnType<typeof createTone> | undefined;
+const openTone = (
+  context: AudioContext,
+  gain: AudioNode,
+  output: AudioNode = context.destination,
+) => {
+  setTone = createTone(context, gain, output);
+  setTone(tone);
+};
+// The SDK's player has no place for it, and tells nobody of its nodes.
+const opened = new WeakSet<AudioContext>();
+const openRoomTone = (scheduler: unknown, context: AudioContext) => {
+  const { gainNode, streamDestination } = scheduler as {
+    gainNode?: AudioNode | null;
+    streamDestination?: AudioNode | null;
+  };
+  if (!gainNode || opened.has(context)) return;
+  opened.add(context);
+  openTone(context, gainNode, streamDestination ?? undefined);
+};
 // Whether the player is starting its chunks right now.
 let startsChunks = false;
 let batchWrapped = false;
@@ -216,6 +240,7 @@ const waitForClock = (sendspin: typeof Sendspin) => {
   const batch = scheduling.processAudioQueue;
   scheduling.processAudioQueue = function (...args) {
     const context = this.getAudioContext();
+    if (context) openRoomTone(this, context);
     if (AndroidAudioContext && latencyHint)
       Object.assign(this, { unreportedOutputLatencySec: untoldMs / 1000 });
     if (latencyHint && context?.state === "running" && !clockRuns(context))
@@ -329,7 +354,10 @@ export function listen(
   name: string,
   live?: LiveAudioSettings & { sourceId?: string },
   joins = false,
+  heardWith?: Tone,
 ) {
+  tone = heardWith;
+  setTone?.(tone);
   playRelaxed(!live && (on || watch));
   const next = JSON.stringify([
     credentials?.origin,
@@ -402,6 +430,7 @@ export function listen(
           stopped(reason);
           dispose(created);
         };
+        if (!live) created.onOutput = openTone;
       }
       lossy = [];
       bufferTimer = setInterval(
@@ -425,7 +454,7 @@ export function listen(
     reportBehind({ sound: false });
     failed("The sound didn't start.", reason);
     waitForTap(() => {
-      if (configuration === next) listen(on, watch, credentials, name, live);
+      if (configuration === next) listen(on, watch, credentials, name, live, false, tone);
     });
   }
   if (!hear) return;

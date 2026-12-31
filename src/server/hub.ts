@@ -142,6 +142,7 @@ import { UnavailableError } from "./media-errors";
 import type { DisplayAction, DisplayState } from "../shared/display";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { fxActive, type FxSettings } from "../shared/fx";
+import { heldBack, type Tone } from "../shared/tone";
 import { directUploadHeader } from "../shared/capture";
 
 type HubOptions = {
@@ -1166,7 +1167,11 @@ export async function createHub(options: HubOptions) {
   // Every Device has one volume and mute; on the TV with system audio they are the system's.
   const soundOf = (deviceId: string) =>
     systemAudio && deviceId === hostId()
-      ? { volume: common.systemAudio?.volume ?? 0, muted: !!common.systemAudio?.muted }
+      ? {
+          ...store.deviceSound(deviceId),
+          volume: common.systemAudio?.volume ?? 0,
+          muted: !!common.systemAudio?.muted,
+        }
       : store.deviceSound(deviceId);
   // Levels a finger still moves, and on which page: their speakers play them, and everything else knows the saved ones.
   // before: what a group's proportion comes from.
@@ -1199,15 +1204,24 @@ export async function createHub(options: HubOptions) {
         ? trimOf(playback, deviceId)
         : 100)) /
     100;
+  // The Bass and Treble a Device plays it with: none in Live, and none in a share that comes straight from its sender.
+  const toneIn = (playback: Playback, deviceId = playback.outputs[0]?.deviceId) =>
+    !deviceId || (sourceOf(playback) && (intentOf(playback) === "live" || !grouped(playback)))
+      ? undefined
+      : soundOf(deviceId).tone;
   // The Playback's trim attenuates sound without changing Device levels. On the TV the system volume does the rest.
-  const rendered = (playback: Playback, output: Output | undefined) =>
-    !output?.sound
-      ? 0
-      : Math.round(
-          ((systemAudio && output.deviceId === hostId() ? 100 : heard(output.deviceId)) *
-            trimOf(playback, output.deviceId)) /
-            100,
-        );
+  const rendered = (playback: Playback, output: Output | undefined) => {
+    if (!output?.sound) return 0;
+    const { deviceId } = output,
+      volume = systemAudio && deviceId === hostId() ? 100 : heard(deviceId);
+    // Only a page that plays it alone says so. A group's players and mpv have their own way to it.
+    const cantMix =
+      stateOf(playback).player.cantMix && !playback.synced && mpvPlayback !== playback;
+    return heldBack(
+      Math.round((volume * trimOf(playback, deviceId)) / 100),
+      cantMix ? undefined : toneIn(playback, deviceId),
+    );
+  };
   const levelOf = (playback: Playback) => rendered(playback, playback.outputs[0]);
   const deliveryOf = (playback: Playback) =>
     playbackDelivery({
@@ -1334,6 +1348,8 @@ export async function createHub(options: HubOptions) {
         command.type === "load"
           ? {
               ...command,
+              // The outputs may have been another Device's when this load was put together.
+              tone: toneIn(playback, hostId()),
               output: {
                 picture: !!playback.outputs[0]?.picture,
                 sound: !!playback.outputs[0]?.sound,
@@ -1360,6 +1376,7 @@ export async function createHub(options: HubOptions) {
           browserLoads.set(playback.renderer, transportLoad(load, command));
       }
       send(playback.renderer, playerCommand(command));
+      if (command.type === "load") void loadReadable(playback).catch(() => {});
     }
   };
   const transportLoad = <T extends Extract<PlaybackCommand, { type: "load" }>>(
@@ -1376,7 +1393,7 @@ export async function createHub(options: HubOptions) {
   const sendPlayer = (playback: Playback, command: PlaybackCommand) => {
     if (command.type === "next") {
       const { compressor, fx } = playback,
-        load = { ...command.load, compressor, fx };
+        load = { ...command.load, compressor, fx, tone: toneIn(playback) };
       if (playback.synced)
         playback.synced.send({
           type: "next",
@@ -1456,6 +1473,7 @@ export async function createHub(options: HubOptions) {
         ...command,
         compressor: sourceId ? undefined : playback.compressor,
         fx: sourceId ? undefined : playback.fx,
+        tone: toneIn(playback),
       };
     if (command.type === "stop" || (command.type === "load" && (!sourceId || grouped(playback))))
       live.closePlayback(playback.id);
@@ -1930,17 +1948,16 @@ export async function createHub(options: HubOptions) {
       compressor: entry.liveSourceId ? undefined : playback.compressor,
     };
   };
-  // The compressor and FX play a browser's sound through Web Audio, which needs CORS-readable bytes.
-  const webAudio = (playback: Playback) => playback.compressor.enabled || fxActive(playback.fx);
+  // The compressor, FX and a Device's Bass and Treble play a browser's sound through Web Audio, which needs CORS-readable
+  // bytes.
+  const webAudio = (playback: Playback, deviceId?: string) =>
+    playback.compressor.enabled || fxActive(playback.fx) || !!toneIn(playback, deviceId);
   const webAudioLoad = (load: Extract<PlaybackCommand, { type: "load" }> | undefined) =>
-    !!load?.compressor?.enabled || fxActive(load?.fx);
-  // A page may read what it already plays through Core. Loading that again would only interrupt it.
+    !!load?.compressor?.enabled || fxActive(load?.fx) || !!load?.tone;
+  // Loading again what a page may read already would only interrupt it.
   const needsReadable = (tab: Socket<SocketData>, playbackId: string) => {
     const load = browserLoads.get(tab);
-    return (
-      !webAudioLoad(load) &&
-      (!load || passThrough.direct(playbackId, [load.source, load.audioSource]))
-    );
+    return !load || !passThrough.readable(playbackId, load);
   };
   // Prepare CORS-readable bytes without changing Direct into a Sendspin group.
   const directMedia = async (
@@ -2001,6 +2018,34 @@ export async function createHub(options: HubOptions) {
     tab: Socket<SocketData>,
     playbackId: string,
   ) => (await directMedia(playback, tab, playbackId, true)).prepared;
+  // Web Audio may be asked for while a Device is away or its item is still being prepared, and the address is then one
+  // that its page may not read: it loads once more. Says whether it does.
+  const loadReadable = async (playback: Playback) => {
+    const tab = playback.renderer,
+      { playbackId } = stateOf(playback).player,
+      load = tab && browserLoads.get(tab);
+    // A change of speed makes it another load, of the same address.
+    const isLoaded = () => {
+      const now = browserLoads.get(tab!);
+      return now?.source === load!.source && now.audioSource === load!.audioSource;
+    };
+    const isNeeded = () =>
+      playback.renderer === tab &&
+      !playback.synced &&
+      mpvPlayback !== playback &&
+      !sourceOf(playback) &&
+      stateOf(playback).player.playbackId === playbackId &&
+      isLoaded() &&
+      webAudio(playback) &&
+      needsReadable(tab!, playbackId!);
+    if (!tab?.data.origin || load?.playbackId !== playbackId || !isNeeded()) return false;
+    const media = await compressionMedia(playback, tab, playbackId!);
+    // Its source may share itself with any page: then it was readable all along.
+    if (media.source === load!.source && media.audioSource === load!.audioSource) return false;
+    if (!isNeeded()) return false;
+    playback.session.reload(media);
+    return true;
+  };
   // A tab that fails on a web provider's address it read straight from the source (a link tied
   // to Core's address, a provider that refuses browsers) loads again through Core's relay, once
   // per transport. Household sources were direct before and keep their first error.
@@ -2227,6 +2272,7 @@ export async function createHub(options: HubOptions) {
       !!load.output?.sound &&
       sendspin.started(deviceOf(tab)) &&
       webAudioLoad(load) === webAudio(playback) &&
+      (!webAudio(playback) || !needsReadable(tab, load.playbackId)) &&
       (load.preferences?.speed ?? 1) === (player.speed ?? 1)
     );
   };
@@ -2579,6 +2625,7 @@ export async function createHub(options: HubOptions) {
             follow: null,
             compressor: playback.compressor,
             fx: playback.fx,
+            tone: toneIn(playback),
           });
           level(playback);
         }
@@ -2743,7 +2790,8 @@ export async function createHub(options: HubOptions) {
                 ? { origin: await passThrough.coreOrigin(), userAgent: "Couch", relay: true }
                 : null,
             signal,
-            webAudio(playback),
+            // Of the Device it moves to, not of the one that still plays it.
+            webAudio(playback, tab ? deviceOf(tab) : undefined),
           );
       // An endless stream's sound is the clock its pictures follow, so Core decodes it with no speaker too.
       const groupSound =
@@ -3540,6 +3588,19 @@ export async function createHub(options: HubOptions) {
         if (playback) level(playback);
       }
   };
+  // Kept wherever it plays, and heard at once: by itself here, in a group with what its page is told (flush).
+  const setTone = async (deviceId: string, tone: Tone, authorize: () => void, actor: string) => {
+    authorize();
+    requireOutput({ deviceId, picture: false, sound: true }, actor);
+    store.saveDeviceSound(deviceId, { tone });
+    broadcast([deviceId, actor]);
+    const playback = servedBy(deviceId);
+    if (!playback) return;
+    level(playback);
+    if ((await loadReadable(playback)) || playback.synced || sourceOf(playback)) return;
+    const { playbackId } = stateOf(playback).player;
+    if (playbackId) sendPlayer(playback, { type: "tone", playbackId, tone: toneIn(playback) });
+  };
   // Several Devices move together: the loudest reaches `volume`, the others keep their proportion.
   // In a Playback they move from what they play at, its trim included, and keep their proportion even from a trim at 0,
   // or from a Volume at 0: that remembers the levels it silenced, since the 0 it gives each Device holds no proportion.
@@ -4082,6 +4143,7 @@ export async function createHub(options: HubOptions) {
         listen,
         watch,
         ...(liveSettings ? { live: liveSettings } : {}),
+        tone: listen && serving ? toneIn(serving, deviceOf(socket)) : undefined,
       } satisfies ServerMessage);
       if (socket.data.sendspin !== instruction) {
         socket.data.sendspin = instruction;
@@ -6110,7 +6172,11 @@ export async function createHub(options: HubOptions) {
             }
             if (player.playbackId && player.duration !== null && playback.heard?.duration == null)
               playback.synced.duration(player.playbackId, player.duration);
-          } else if (playback && mpvPlayback !== playback) playback.session.observe(player);
+          } else if (playback && mpvPlayback !== playback) {
+            const { cantMix } = stateOf(playback).player;
+            playback.session.observe(player);
+            if (player.cantMix !== cantMix) level(playback);
+          }
           return;
         }
         let command;
@@ -6543,6 +6609,11 @@ export async function createHub(options: HubOptions) {
               else sendPlayer(target, { type: "fx", playbackId: action.playbackId, settings });
               broadcast();
             }
+          } else if (action.type === "tone") {
+            if (lockedByLive(deviceId, action.deviceId))
+              throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+            const { bass, treble } = action;
+            await setTone(action.deviceId, { bass, treble }, authorize, deviceId);
           } else if (action.type === "inSync") {
             const target = addressed(action.playbackId, deviceId);
             authorizePlayback(target, authorize, deviceId)();

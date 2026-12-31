@@ -13,6 +13,7 @@ import type {
   PlayerState,
 } from "../../shared/protocol";
 import { fxActive } from "../../shared/fx";
+import { toneBands } from "../../shared/tone";
 import { reportBehind } from "./behind";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { localDeviceName } from "./device-id";
@@ -82,11 +83,18 @@ const addressOf = (load: Load): ResolvedSource => ({
 });
 
 const effectsOf = (load: Load): Channel["effects"] => {
-  const { compressor, fx, liveSourceId } = load;
+  const { compressor, fx, liveSourceId, tone } = load;
   if (liveSourceId || isSilent(load)) return [];
   return [
     ...(compressor ? [{ ...compressor, id: "compressor", type: "nativeCompressor" as const }] : []),
     ...(fx && fxActive(fx) ? fx.effects : []),
+    ...(tone ? toneBands(tone) : []).map(({ type, ...band }) => ({
+      ...band,
+      id: type,
+      type: "nativeFilter" as const,
+      shape: type,
+      enabled: true,
+    })),
   ];
 };
 
@@ -100,8 +108,9 @@ const subtitleTrackOf = ({ preferences, subtitleTrack }: Load) => {
   return preferences?.subtitles === "off" ? undefined : preferences?.subtitleLanguage;
 };
 
-/** The compressor and FX play it through Web Audio, for which Core sends it again from an address that the page may read. */
-const needsWebAudio = ({ compressor, fx }: Load) => !!compressor?.enabled || fxActive(fx);
+/** These play it through Web Audio, for which Core sends it again from an address that the page may read. */
+const needsWebAudio = ({ compressor, fx, tone }: Load) =>
+  !!compressor?.enabled || fxActive(fx) || !!tone;
 
 const itemOf = (load: Load, stream?: MediaStream): Item => ({
   id: load.playbackId,
@@ -281,8 +290,8 @@ const act = (command: PlaybackCommand) => {
   const having = (changes: Partial<Load>): Item => ({ ...item, load: { ...load, ...changes } });
   switch (command.type) {
     case "follow": {
-      const { compressor = load.compressor, fx = load.fx, follow } = command;
-      const source = having({ compressor, fx, follow: follow ?? undefined });
+      const { compressor = load.compressor, fx = load.fx, tone, follow } = command;
+      const source = having({ compressor, fx, tone, follow: follow ?? undefined });
       const next = {
         source,
         muted: isSilent(source.load),
@@ -302,6 +311,11 @@ const act = (command: PlaybackCommand) => {
     case "compressor":
     case "fx": {
       const source = having({ [command.type]: command.settings });
+      change({ source, effects: effectsOf(source.load) });
+      break;
+    }
+    case "tone": {
+      const source = having({ tone: command.tone });
       change({ source, effects: effectsOf(source.load) });
       break;
     }
@@ -500,6 +514,7 @@ const state = (): PlayerState => {
     seekable: duration !== undefined,
     error: failure(),
     broken: (item && isBroken(item)) || undefined,
+    cantMix: now()?.without.includes("mixing") || undefined,
     speed: (follow && sharedSpeed) || speed,
     tracks: item && isKnown(item) ? tracksOf(item) : [],
     // Only sound that comes apart from its picture moves against it.
