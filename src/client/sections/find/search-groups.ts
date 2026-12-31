@@ -38,7 +38,8 @@ export const sourceOrder = [
   "AnimeSaturn",
   "AnimeUnity",
 ];
-const placeOf = (hit: SearchHit) => sourceOrder.indexOf(hit.source);
+const sourcePlace = new Map(sourceOrder.map((source, index) => [source, index]));
+const placeOf = (hit: SearchHit) => sourcePlace.get(hit.source) ?? -1;
 
 /** What the house shares now, and what it has, stand before the kinds. */
 export type GroupId = "shared" | "house" | ResultKind;
@@ -114,6 +115,24 @@ function withVerbs(own: MenuAction[], more: MenuAction[]) {
   const said = new Set([...own.map((action) => action.label), "Open", "Play", "Play all"]);
   return [...own, ...more.filter((action) => !said.has(action.label))];
 }
+// Reuse merged house hits across source answers so WeakMap caches and memoized result rows stay warm.
+const mergedHeldCache = new WeakMap<SearchHit, WeakMap<SearchHit, SearchHit>>();
+function mergeHeld(held: SearchHit, hit: SearchHit): SearchHit {
+  let bySource = mergedHeldCache.get(held);
+  const cached = bySource?.get(hit);
+  if (cached) return cached;
+  const merged: SearchHit = {
+    ...held,
+    duration: held.duration ?? hit.duration,
+    actions: withVerbs(held.actions, hit.actions),
+  };
+  if (!bySource) {
+    bySource = new WeakMap();
+    mergedHeldCache.set(held, bySource);
+  }
+  bySource.set(hit, merged);
+  return merged;
+}
 
 /**
  * One search's hits as the page and the palette both show them: each recording once, under its kind, and within a kind
@@ -130,41 +149,87 @@ export function groupHits(
 ): { groups: Group[]; loose: SearchHit[] } {
   const { match, credited } = searchRelevance(query, typing);
   const places = new Map(shown.map((id, index) => [id, index]));
-  // A page the house has is its own hit, which gains what only its source knows (its length, Hide, Add to Home).
-  const own = new Map(
-    house
-      .filter((hit) => [everySource, houseSource, hit.source].includes(scope.source))
+  const scores = new Map<SearchHit, number>();
+  const onlineSources: SearchHit[][] = [];
+  let hasOnline = false;
+  for (const source of sourceOrder) {
+    if (scope.source !== everySource && scope.source !== source) continue;
+    const hits = summaries[source]?.hits;
+    if (hits?.length) {
+      hasOnline = true;
+      onlineSources.push(hits);
+    }
+  }
+  const ownHits: SearchHit[] = [];
+  const online: SearchHit[][] = [];
+  if (hasOnline) {
+    // A page the house has is its own hit, which gains what only its source knows (its length, Hide, Add to Home).
+    const own = new Map<string, SearchHit>();
+    for (const hit of house) {
+      if (
+        scope.source !== everySource &&
+        scope.source !== houseSource &&
+        scope.source !== hit.source
+      )
+        continue;
       // Its own search would only lead back to it.
-      .filter((hit) => !hit.identified || !credited(hit))
-      .map((hit) => [identityOf(hit), hit]),
-  );
-  const online = sourceOrder.map((source) =>
-    scope.source !== everySource && scope.source !== source
-      ? []
-      : (summaries[source]?.hits ?? []).filter((hit) => {
-          const identity = identityOf(hit),
-            held = own.get(identity);
-          if (!held) return true;
-          own.set(identity, {
-            ...held,
-            duration: held.duration ?? hit.duration,
-            actions: withVerbs(held.actions, hit.actions),
-          });
-          return false;
-        }),
-  );
-  const ranked = [[...own.values()], ...online].flatMap((hits) => {
+      if (hit.identified && credited(hit)) continue;
+      own.set(identityOf(hit), hit);
+    }
+    for (const hits of onlineSources) {
+      const kept: SearchHit[] = [];
+      for (const hit of hits) {
+        const identity = identityOf(hit);
+        const held = own.get(identity);
+        if (!held) {
+          kept.push(hit);
+          continue;
+        }
+        own.set(identity, mergeHeld(held, hit));
+      }
+      if (kept.length) online.push(kept);
+    }
+    for (const hit of own.values()) {
+      if (!isOfKind(hit, scope.kind)) continue;
+      const raw = match(hit);
+      // House hits that miss a word and aren't already shown are dropped at the end and never appear in loose.
+      if (raw === 0 && !places.has(hit.id)) continue;
+      scores.set(hit, raw);
+      ownHits.push(hit);
+    }
+  } else {
+    const own = new Map<string, SearchHit>();
+    for (const hit of house) {
+      if (
+        scope.source !== everySource &&
+        scope.source !== houseSource &&
+        scope.source !== hit.source
+      )
+        continue;
+      if (hit.identified && credited(hit)) continue;
+      if (!isOfKind(hit, scope.kind)) continue;
+      const raw = match(hit);
+      if (raw === 0 && !places.has(hit.id)) continue;
+      scores.set(hit, raw);
+      own.set(identityOf(hit), hit);
+    }
+    for (const hit of own.values()) ownHits.push(hit);
+  }
+  const ranked = [ownHits, ...online].flatMap((hits) => {
     const counts = new Map<string, number>();
-    return hits
-      .filter((hit) => isOfKind(hit, scope.kind))
-      .map((hit) => {
-        // Anybody can give a playlist the name of an artist, so it follows what is theirs.
-        const strength = isPlaylist(hit) ? Math.min(1, match(hit)) : match(hit);
-        const equals = `${groupOf(hit)} ${strength}`,
-          nth = counts.get(equals) ?? 0;
-        counts.set(equals, nth + 1);
-        return { hit, nth, strength, place: places.get(hit.id) ?? Infinity };
-      });
+    const list: { hit: SearchHit; nth: number; strength: number; place: number }[] = [];
+    for (const hit of hits) {
+      if (!hit.held && !isOfKind(hit, scope.kind)) continue;
+      const raw = scores.get(hit) ?? match(hit);
+      scores.set(hit, raw);
+      // Anybody can give a playlist the name of an artist, so it follows what is theirs.
+      const strength = isPlaylist(hit) ? Math.min(1, raw) : raw;
+      const equals = `${groupOf(hit)} ${strength}`,
+        nth = counts.get(equals) ?? 0;
+      counts.set(equals, nth + 1);
+      list.push({ hit, nth, strength, place: places.get(hit.id) ?? Infinity });
+    }
+    return list;
   });
   ranked.sort(
     (a, b) =>
@@ -183,7 +248,8 @@ export function groupHits(
     // Every name one letter away is somebody's channel.
     return isOffline(hit) ? 1 : named / 10;
   };
-  const isClose = (hit: SearchHit) => places.has(hit.id) || match(hit) >= enough(hit);
+  const isClose = (hit: SearchHit) =>
+    places.has(hit.id) || (scores.get(hit) ?? match(hit)) >= enough(hit);
   const isAnswer = answering(found, isClose, answered);
   // What the house has and doesn't answer is no result at all.
   const answers = found.filter((hit) => (hit.held ? isClose(hit) : isAnswer(hit)));
@@ -206,11 +272,11 @@ export function groupHits(
  * and both lead a video. After all of these comes whatever else
  * answers, also with a word mistyped.
  */
-export function topRank(query: string, typing = false) {
-  const { strength, credited, match } = searchRelevance(query, typing);
+function rankWith(relevance: ReturnType<typeof searchRelevance>, query: string) {
+  const { strength, credited, match } = relevance;
   const typed = query.trim().toLocaleLowerCase();
   return (hit: SearchHit) => {
-    const words = credited(hit) ? 4 : strength(hit.title);
+    const words = credited(hit) ? 4 : strength(hit);
     if (words < 2 || (hit.live && words !== 3)) return hit.live || isPlaylist(hit) ? 0 : match(hit);
     if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
     if (isPlaylist(hit)) return words * 4 - 1;
@@ -218,6 +284,10 @@ export function topRank(query: string, typing = false) {
     if (hit.source === "Radio archives" && !hit.collection) return words * 4;
     return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
   };
+}
+
+export function topRank(query: string, typing = false) {
+  return rankWith(searchRelevance(query, typing), query);
 }
 
 // Couch's own list, or one the house added.
@@ -257,44 +327,63 @@ type Rule = {
 };
 function leading(found: readonly SearchHit[], query: string, typing: boolean) {
   const hits = found.filter((hit) => !hit.identified);
-  const { credited, strength, isNearly } = searchRelevance(query, typing);
-  const rank = topRank(query, typing);
-  const works = hits.filter(isWork).map((hit) => ({
-    hit,
-    title: wordsOf(hit).title.join(" "),
-    by: wordsOf(hit).artist.join(" "),
-  }));
-  const isKnown = (artist: SearchHit) => {
-    const name = wordsOf(artist).title.join(" ");
-    return works.filter(({ hit, by }) => by === name && hit.source === artist.source).length > 1;
-  };
+  if (!hits.length) return undefined;
+  const relevance = searchRelevance(query, typing);
+  const { credited, strength, isNearly } = relevance;
+  const rank = rankWith(relevance, query);
+  const sourceCounts = new Map<string, number>();
+  const placeInSource = new Map<SearchHit, number>();
+  const workCountBySourceArtist = new Map<string, number>();
+  const worksByTitleArtist = new Map<string, SearchHit[]>();
+  for (const hit of hits) {
+    const index = sourceCounts.get(hit.source) ?? 0;
+    placeInSource.set(hit, index);
+    sourceCounts.set(hit.source, index + 1);
+    if (!isWork(hit)) continue;
+    const { titleText, artistText } = wordsOf(hit);
+    const sourceArtist = `${hit.source}\0${artistText}`;
+    workCountBySourceArtist.set(sourceArtist, (workCountBySourceArtist.get(sourceArtist) ?? 0) + 1);
+    if (artistText) {
+      const titleArtist = `${titleText}\0${artistText}`;
+      const list = worksByTitleArtist.get(titleArtist);
+      if (list) list.push(hit);
+      else worksByTitleArtist.set(titleArtist, [hit]);
+    }
+  }
+  const isKnown = (artist: SearchHit) =>
+    (workCountBySourceArtist.get(`${artist.source}\0${wordsOf(artist).titleText}`) ?? 0) > 1;
   /** How many sources have the same title by the same artist, and the best place among its own that one gives it. */
   const agreement = (hit: SearchHit) => {
-    const title = wordsOf(hit).title.join(" "),
-      by = wordsOf(hit).artist.join(" ");
-    const same = by ? works.filter((work) => work.title === title && work.by === by) : [];
-    const copies = [hit, ...same.map((work) => work.hit)];
-    return {
-      sources: new Set(copies.flatMap((copy) => [copy.source, ...(copy.also ?? [])])).size,
-      place: Math.min(
-        ...copies.map((copy) => hits.filter((other) => other.source === copy.source).indexOf(copy)),
-      ),
-    };
+    const { titleText, artistText } = wordsOf(hit);
+    const same = artistText ? worksByTitleArtist.get(`${titleText}\0${artistText}`) : undefined;
+    const seenSources = new Set<string>([hit.source]);
+    if (hit.also) for (const source of hit.also) seenSources.add(source);
+    let place = placeInSource.get(hit) ?? -1;
+    if (same) {
+      for (const copy of same) {
+        seenSources.add(copy.source);
+        if (copy.also) for (const source of copy.also) seenSources.add(source);
+        const copyPlace = placeInSource.get(copy) ?? -1;
+        if (copyPlace < place) place = copyPlace;
+      }
+    }
+    return { sources: seenSources.size, place };
   };
-  const isNamed = (hit: SearchHit) => strength(hit.title) === 3;
+  const isNamed = (hit: SearchHit) => strength(hit) === 3;
   const rules: Rule[] = [
     { fits: credited, isCertain: true, isRanked: true },
     { fits: (hit) => !!hit.held && isNamed(hit), isCertain: true },
-    { fits: (hit) => isOwnStation(hit) && strength(hit.title) >= 2, isCertain: true },
+    { fits: (hit) => isOwnStation(hit) && strength(hit) >= 2, isCertain: true },
     { fits: (hit) => isArtist(hit) && isNamed(hit) && isKnown(hit), isCertain: true },
     { fits: (hit) => isFilmOrShow(hit) && isNamed(hit), isCertain: true },
-    { fits: (hit) => isArtist(hit) && isNearly(hit.title) && isKnown(hit) },
+    { fits: (hit) => isArtist(hit) && isNearly(hit) && isKnown(hit) },
     { fits: (hit) => isRecording(hit) && isNamed(hit) },
     { fits: (hit) => rank(hit) > 0, isRanked: true },
   ];
   for (const { fits, isCertain = false, isRanked } of rules) {
-    const [first] = hits
-      .filter(fits)
+    const matched = hits.filter(fits);
+    if (!matched.length) continue;
+    const [first] = matched
       .map((hit) => ({ hit, rank: isRanked ? rank(hit) : 0, ...agreement(hit) }))
       .toSorted(
         (a, b) =>
@@ -330,15 +419,16 @@ const isDecided = (asking: readonly string[], elapsed: number, isCertain = false
   elapsed >= atLast ||
   (elapsed >= most &&
     asking.every((source) => !canOutrank(source) || (isCertain && hasFilms(source))));
-/** Which of these times has passed since `key` began. */
-function useElapsed(key: string) {
+/** Which of these times has passed since `key` began, stopping once every source has answered. */
+function useElapsed(key: string, active: boolean) {
   const [passed, setPassed] = useState({ key: "", time: 0 });
   useEffect(() => {
+    if (!active) return;
     const timers = [most, nearlyAll, atLast].map((time) =>
       setTimeout(() => setPassed({ key, time }), time),
     );
     return () => timers.forEach(clearTimeout);
-  }, [key]);
+  }, [key, active]);
   return passed.key === key ? passed.time : 0;
 }
 
@@ -423,6 +513,9 @@ type Shown = {
   isHeld?: boolean;
 };
 
+const unlimited = () => Infinity;
+const emptyLoose: SearchHit[] = [];
+
 /**
  * One search as it is shown (`groupHits`, `readyGroups`, `leadingHit`): grouped once per update, and what shows keeps its
  * place while later answers go behind it, the best match too. `limit` is how
@@ -439,7 +532,7 @@ export function useSearchGroups({
   asking,
   frozen = false,
   carried = false,
-  limit = () => Infinity,
+  limit = unlimited,
 }: {
   summaries: Record<string, SearchResultSummary>;
   /** What the house has, whether it answers or not. */
@@ -456,10 +549,13 @@ export function useSearchGroups({
   limit?: (group: GroupId) => number;
 }) {
   const key = JSON.stringify([query, scope.kind, scope.source]);
-  const elapsed = useElapsed(JSON.stringify([asked, scope.kind, scope.source]));
+  const isAnswered = !asking.length;
+  const elapsed = useElapsed(
+    JSON.stringify([asked, scope.kind, scope.source]),
+    !!asked && !isAnswered,
+  );
   const held = useRef<Shown>({ key, ids: [], groups: [] });
   const before = held.current.key === key ? held.current : undefined;
-  const isAnswered = !asking.length;
   // Once every source has answered, asking one again takes nothing away that shows.
   const [answeredKey, setAnsweredKey] = useState("");
   if (isAnswered && answeredKey !== key) setAnsweredKey(key);
@@ -468,42 +564,46 @@ export function useSearchGroups({
     () => groupHits(summaries, { query, scope, typing }, house, before?.ids, answered),
     [summaries, house, key, typing, answered],
   );
-  const all = groups.flatMap((group) => group.hits);
   const waited = carried ? atLast : elapsed;
-  const seen = new Set(before?.ids);
-  // What the house has stands at the head already, unless it leads at once by its name.
-  const candidates = all.filter((hit) => !hit.held || !seen.has(hit.id));
-  const best = bestMatch(candidates, {
-    query,
-    typing,
-    before,
-    asking,
-    elapsed: waited,
-    frozen,
-  });
-  const settled = before?.groups ?? [];
-  const ready = readyGroups(
-    groups,
-    asking,
-    waited,
-    settled.map((group) => group.id),
-    !!best || waited >= nearlyAll || isDecided(asking, waited, true),
-  )
-    // A row that already shows stays when a slow Couch makes it the best match at last, so nothing moves up.
-    .map((group) => ({
-      ...group,
-      hits: group.hits.filter((hit) => hit !== best || seen.has(hit.id)),
-    }))
-    .filter((group) => group.hits.length)
-    .map((group) => {
-      const place = settled.findIndex((other) => other.id === group.id);
-      // The last one can still grow.
-      const isFixed = place >= 0 && place < settled.length - 1;
-      return {
-        ...group,
-        room: isFixed ? settled[place]?.room : Math.min(group.hits.length, limit(group.id)),
-      };
+  const askingKey = asking.join("\0");
+  const { best, ready, count } = useMemo(() => {
+    const all = groups.flatMap((group) => group.hits);
+    const seen = new Set(before?.ids);
+    // What the house has stands at the head already, unless it leads at once by its name.
+    const candidates = all.filter((hit) => !hit.held || !seen.has(hit.id));
+    const nextBest = bestMatch(candidates, {
+      query,
+      typing,
+      before,
+      asking,
+      elapsed: waited,
+      frozen,
     });
+    const settled = before?.groups ?? [];
+    const nextReady = readyGroups(
+      groups,
+      asking,
+      waited,
+      settled.map((group) => group.id),
+      !!nextBest || waited >= nearlyAll || isDecided(asking, waited, true),
+    )
+      // A row that already shows stays when a slow Couch makes it the best match at last, so nothing moves up.
+      .map((group) => ({
+        ...group,
+        hits: group.hits.filter((hit) => hit !== nextBest || seen.has(hit.id)),
+      }))
+      .filter((group) => group.hits.length)
+      .map((group) => {
+        const place = settled.findIndex((other) => other.id === group.id);
+        // The last one can still grow.
+        const isFixed = place >= 0 && place < settled.length - 1;
+        return {
+          ...group,
+          room: isFixed ? settled[place]?.room : Math.min(group.hits.length, limit(group.id)),
+        };
+      });
+    return { best: nextBest, ready: nextReady, count: all.length };
+  }, [groups, key, typing, askingKey, waited, frozen, limit]);
   const isHeld = !carried || isDecided(asking, elapsed);
   useLayoutEffect(() => {
     held.current = {
@@ -515,7 +615,7 @@ export function useSearchGroups({
       best,
       isHeld,
     };
-  });
+  }, [key, isHeld, ready, best, limit]);
   return {
     best,
     /** Its room is kept. */
@@ -523,8 +623,8 @@ export function useSearchGroups({
     /** Nothing more comes, so what stands after the results stays where it is. */
     isComplete: answered,
     groups: ready,
-    count: all.length,
-    loose: answered ? loose : [],
+    count,
+    loose: answered ? loose : emptyLoose,
   };
 }
 

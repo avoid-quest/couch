@@ -284,7 +284,12 @@ export function findSettings(
       [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex((within) =>
         begin(typed, wordsIn(within), nearly),
       );
-    return all.filter((setting) => place(setting) >= 0).toSorted((a, b) => place(a) - place(b));
+    const ranked: { setting: Setting; rank: number }[] = [];
+    for (const setting of all) {
+      const rank = place(setting);
+      if (rank >= 0) ranked.push({ setting, rank });
+    }
+    return ranked.toSorted((a, b) => a.rank - b.rank).map(({ setting }) => setting);
   };
   const found = search(false);
   // With a letter wrong only where nothing is right.

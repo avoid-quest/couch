@@ -1,6 +1,11 @@
 import { DidntLoad } from "@/components/Problem";
-import { memo, type HTMLAttributes, useSyncExternalStore } from "react";
-import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import { memo, type HTMLAttributes, useCallback, useSyncExternalStore } from "react";
+import {
+  notifyManager,
+  type QueryCacheNotifyEvent,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { Button } from "@avoid.quest/ui";
@@ -187,17 +192,35 @@ export const SavedSourceRow = memo(function SavedSourceRow({
   );
 });
 
+function affectsFailingSources(event: QueryCacheNotifyEvent): boolean {
+  const [root, kind] = event.query.queryKey;
+  if (root !== "search" || (kind !== "provider-page" && kind !== "providers")) return false;
+  if (event.type === "removed") return true;
+  if (event.type === "added") {
+    return event.query.state.dataUpdatedAt > 0 || event.query.state.errorUpdatedAt > 0;
+  }
+  if (event.type === "updated") {
+    const action = event.action.type;
+    return action === "success" || action === "error" || action === "setState";
+  }
+  return false;
+}
+
 /**
  * The sources whose latest answer here was a failure (their home, a page or a search), by their catalogue queries'
  * state, so the Sources line can say so before it is opened again.
  */
 function useFailingSources() {
   const client = useQueryClient();
-  const read = () => {
+  const read = useCallback(() => {
     const latest = new Map<string, { at: number; failed: boolean }>();
-    for (const query of client.getQueryCache().findAll({ queryKey: ["search"] })) {
-      const [, kind, provider] = query.queryKey as [string, string, string];
-      if ((kind !== "provider-page" && kind !== "providers") || typeof provider !== "string")
+    for (const query of client.getQueryCache().getAll()) {
+      const [root, kind, provider] = query.queryKey;
+      if (
+        root !== "search" ||
+        (kind !== "provider-page" && kind !== "providers") ||
+        typeof provider !== "string"
+      )
         continue;
       const { dataUpdatedAt, errorUpdatedAt, status } = query.state;
       const at = Math.max(dataUpdatedAt, errorUpdatedAt);
@@ -209,13 +232,19 @@ function useFailingSources() {
       .map(([provider]) => provider)
       .sort()
       .join(" ");
-  };
+  }, [client]);
   // Batched as useQuery's own subscriptions are, so a query Home creates while it renders doesn't update this line mid-render.
-  const failing = useSyncExternalStore(
-    (listener) => client.getQueryCache().subscribe(notifyManager.batchCalls(listener)),
-    read,
-    read,
+  // Only source query completions/removals can change which sources are failing, so ignore observer chatter while typing.
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const batched = notifyManager.batchCalls(listener);
+      return client.getQueryCache().subscribe((event) => {
+        if (affectsFailingSources(event)) batched();
+      });
+    },
+    [client],
   );
+  const failing = useSyncExternalStore(subscribe, read, read);
   return (provider: ProviderId) => failing.split(" ").includes(provider);
 }
 

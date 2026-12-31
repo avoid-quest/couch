@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type ReactNode } from "react";
+import { memo, useRef, type PointerEvent, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
@@ -15,6 +15,7 @@ import { useSearch } from "@/sections/find/useSearch";
 
 // The palette is a glance at the results: the first of each kind.
 const perKind = 3;
+const paletteLimit = () => perKind;
 
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = [
@@ -49,7 +50,7 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     scope,
     typing: true,
     frozen: moved,
-    limit: () => perKind,
+    limit: paletteLimit,
   });
   const groups = search.groups.map((group) => ({
     ...group,
@@ -69,7 +70,6 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     things: search.things,
     asking: search.asking,
     failed: search.summaries.filter(([, summary]) => summary.error),
-    sources: search.sources,
   };
 }
 
@@ -186,7 +186,7 @@ function useRowHold(onMenu: () => void) {
  * for a film, series or list); its menu (→, "…" on a touch screen, right-click or a long press) opens under it. The top
  * row is a size larger.
  */
-export function HitRow({
+export const HitRow = memo(function HitRow({
   hit,
   large = false,
   menu,
@@ -196,10 +196,11 @@ export function HitRow({
   hit: SearchHit;
   large?: boolean;
   menu: boolean;
-  onMenu: () => void;
+  onMenu: (id: string) => void;
   onRun: (run: () => void) => void;
 }) {
-  const { className, ...hold } = useRowHold(onMenu);
+  const toggle = () => onMenu(hit.id);
+  const { className, ...hold } = useRowHold(toggle);
   const menuable = rowMenu(hit).length > 0;
   // With its main verb unavailable, a row with a menu stays selectable, dimmed, for the menu's Queue.
   const unavailable = hit.primary.disabled;
@@ -226,14 +227,14 @@ export function HitRow({
             {resultMeta(hit)}
           </span>
         </span>
-        {menuable && <MoreButton label={hit.title} onPress={onMenu} />}
+        {menuable && <MoreButton label={hit.title} onPress={toggle} />}
       </CommandItem>
       {menu && (
         <MenuRows hit={hit} onRun={onRun} indent={large ? "pl-[4.75rem]" : "pl-[3.875rem]"} />
       )}
     </>
   );
-}
+});
 
 /**
  * The TV's top row: the closest match as a hero, its main verb selected first, then Queue and "…" on one line that

@@ -109,58 +109,84 @@ export function isYouTubePlaylistUrl(value: string): boolean {
   }
 }
 
+const providerDomains: readonly (readonly [ProviderId, readonly string[]])[] = [
+  ["youtube", ["youtube.com", "youtu.be"]],
+  ["twitch", ["twitch.tv"]],
+  ["raiplay", ["raiplay.it"]],
+  ["bandcamp", ["bandcamp.com"]],
+  ["soundcloud", ["soundcloud.com"]],
+  ["spotify", ["open.spotify.com"]],
+];
+// Host classification is pure and search checks hundreds of URLs across a handful of domains.
+const hostProviderCache = new Map<string, ProviderId | undefined>();
+const maxHostProviderCache = 512;
+
+function providerForHost(hostname: string): ProviderId | undefined {
+  if (hostProviderCache.has(hostname)) return hostProviderCache.get(hostname);
+  let found: ProviderId | undefined;
+  if (isStreamingCommunityHost(hostname)) found = "streamingcommunity";
+  else if (isMovies123Host(hostname)) found = "movies123";
+  else if (isAnimeSaturnHost(hostname)) found = "animesaturn";
+  else if (isAnimeUnityHost(hostname)) found = "animeunity";
+  else if (isMixcloudHost(hostname)) found = "mixcloud";
+  else if (isArchiveHost(hostname)) found = "archives";
+  else {
+    for (const [provider, domains] of providerDomains) {
+      if (domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))) {
+        found = provider;
+        break;
+      }
+    }
+  }
+  if (hostProviderCache.size >= maxHostProviderCache) hostProviderCache.clear();
+  hostProviderCache.set(hostname, found);
+  return found;
+}
+
+function providerForParsedUrl(url: URL): ProviderId | undefined {
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password)
+    return;
+  return providerForHost(url.hostname);
+}
+
 export function providerForUrl(value: string): ProviderId | undefined {
+  if (!value) return;
   try {
-    const url = new URL(value);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
-    if (isStreamingCommunityHost(url.hostname)) return "streamingcommunity";
-    if (isMovies123Host(url.hostname)) return "movies123";
-    if (isAnimeSaturnHost(url.hostname)) return "animesaturn";
-    if (isAnimeUnityHost(url.hostname)) return "animeunity";
-    if (isMixcloudHost(url.hostname)) return "mixcloud";
-    if (isArchiveHost(url.hostname)) return "archives";
-    const domains: Partial<Record<ProviderId, string[]>> = {
-      youtube: ["youtube.com", "youtu.be"],
-      twitch: ["twitch.tv"],
-      raiplay: ["raiplay.it"],
-      bandcamp: ["bandcamp.com"],
-      soundcloud: ["soundcloud.com"],
-      spotify: ["open.spotify.com"],
-    };
-    return (Object.keys(domains) as ProviderId[]).find((provider) =>
-      domains[provider]!.some(
-        (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`),
-      ),
-    );
+    return providerForParsedUrl(new URL(value));
   } catch {
     return;
   }
 }
 
-/** Public playable page only: never a direct stream, signed link or arbitrary provider path. */
-export function publicProviderMediaUrl(value: string): string | undefined {
+function publicProviderMedia(
+  value: string,
+): { provider: ProviderId; url: string; parsed?: URL } | undefined {
   if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {
     const url = new URL(value),
-      provider = providerForUrl(value);
+      provider = providerForParsedUrl(url);
     if (!provider || url.port || url.hash) return;
     const path = url.pathname.replace(/\/$/, "");
     if (provider === "mixcloud" || provider === "archives") {
       const link = provider === "mixcloud" ? mixcloudLink(value) : archiveLink(value);
-      return link?.shape === "atom" ? link.url : undefined;
+      return link?.shape === "atom" ? { provider, url: link.url } : undefined;
     }
     if (provider === "animesaturn") {
       const page = animeSaturnPageUrl(value);
-      return page && !page.pathname.startsWith("/anime/") ? page.href : undefined;
+      return page && !page.pathname.startsWith("/anime/")
+        ? { provider, url: page.href }
+        : undefined;
     }
     if (provider === "animeunity") {
       const page = animeUnityPageUrl(value);
-      return page && /^\/anime\/[^/]+\/\d+$/.test(page.pathname) ? page.href : undefined;
+      return page && /^\/anime\/[^/]+\/\d+$/.test(page.pathname)
+        ? { provider, url: page.href }
+        : undefined;
     }
     if (provider === "movies123") {
       const page = movies123PageUrl(value);
       return page && (page.pathname.startsWith("/movie/") || page.searchParams.has("episode"))
-        ? page.href
+        ? { provider, url: page.href }
         : undefined;
     }
     if (
@@ -168,7 +194,7 @@ export function publicProviderMediaUrl(value: string): string | undefined {
       /^\/(?:[a-z]{2}\/)?(?:titles\/\d+(?:-[\w-]+)?|watch\/\d+)$/.test(path) &&
       (!url.search || (/^\?e=\d+$/.test(url.search) && /\/watch\/\d+$/.test(path)))
     )
-      return url.href;
+      return { provider, url: url.href, parsed: url };
     if (provider === "youtube") {
       if (
         ![
@@ -190,11 +216,11 @@ export function publicProviderMediaUrl(value: string): string | undefined {
       const publicQuery =
         !short && path === "/watch" ? /^\?v=[A-Za-z0-9_-]{11}$/.test(url.search) : !url.search;
       if (id && /^[A-Za-z0-9_-]{11}$/.test(id) && publicQuery)
-        return `https://www.youtube.com/watch?v=${id}`;
+        return { provider, url: `https://www.youtube.com/watch?v=${id}` };
     }
     if (provider === "spotify") {
       const link = spotifyLink(value);
-      return link?.kind === "track" ? link.url : undefined;
+      return link?.kind === "track" ? { provider, url: link.url } : undefined;
     }
     if (url.search) return;
     if (
@@ -204,28 +230,33 @@ export function publicProviderMediaUrl(value: string): string | undefined {
       !/^\/(?:search|discover|you|stations|charts|library)\//i.test(path) &&
       !soundCloudTabs.test(path)
     )
-      return `https://soundcloud.com${path}`;
+      return { provider, url: `https://soundcloud.com${path}` };
     if (
       provider === "raiplay" &&
       ["raiplay.it", "www.raiplay.it"].includes(url.hostname) &&
       /^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(path)
     )
-      return `https://www.raiplay.it${path.replace(/\.json$/, ".html")}`;
+      return { provider, url: `https://www.raiplay.it${path.replace(/\.json$/, ".html")}` };
     if (
       provider === "bandcamp" &&
       /^[a-z0-9-]+\.bandcamp\.com$/.test(url.hostname) &&
       /^\/track\/[a-z0-9-]+$/.test(path)
     )
-      return `https://${url.hostname}${path}`;
+      return { provider, url: `https://${url.hostname}${path}` };
     if (
       provider === "twitch" &&
       ["twitch.tv", "www.twitch.tv"].includes(url.hostname) &&
       /^\/videos\/\d+$/.test(path)
     )
-      return `https://www.twitch.tv${path}`;
+      return { provider, url: `https://www.twitch.tv${path}` };
   } catch {
     /* Optional public metadata. */
   }
+}
+
+/** Public playable page only: never a direct stream, signed link or arbitrary provider path. */
+export function publicProviderMediaUrl(value: string): string | undefined {
+  return publicProviderMedia(value)?.url;
 }
 
 /**
@@ -247,16 +278,29 @@ export function providerMediaPage(value: string): string | undefined {
   }
 }
 
+const mediaIdentityCache = new Map<string, string | undefined>();
+const maxMediaIdentityCache = 2000;
+
 /** Which provider media a public page plays, the same across its healed domains and slugs; undefined when that isn't known. */
 export function mediaIdentity(value: string) {
-  const publicUrl = publicProviderMediaUrl(value);
-  if (!publicUrl) return;
-  const url = new URL(publicUrl);
-  const title = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/);
-  // Healing changes SC's origin; locale/slug changes do not change its title/episode IDs.
-  return title
-    ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
-    : publicUrl;
+  if (mediaIdentityCache.has(value)) return mediaIdentityCache.get(value);
+  const media = publicProviderMedia(value);
+  let identity: string | undefined;
+  if (media) {
+    if (media.provider === "streamingcommunity") {
+      const url = media.parsed ?? new URL(media.url);
+      const title = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/);
+      // Healing changes SC's origin; locale/slug changes do not change its title/episode IDs.
+      identity = title
+        ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
+        : media.url;
+    } else {
+      identity = media.url;
+    }
+  }
+  if (mediaIdentityCache.size >= maxMediaIdentityCache) mediaIdentityCache.clear();
+  mediaIdentityCache.set(value, identity);
+  return identity;
 }
 
 export const providerNames: Record<ProviderId, string> = {
