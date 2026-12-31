@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { answering, foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
 import { completeScope } from "../src/client/search-palette";
 import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
-import { scopedHits, topRank } from "../src/client/sections/find/search-hits";
+import { leadingHit, scopedHits, topRank } from "../src/client/sections/find/search-hits";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { searchWords } from "@avoid.quest/sources";
 
@@ -312,4 +312,35 @@ test("a playlist somebody named like the search leads neither a radio episode no
   }
   // An artist's album of that name isn't a stranger's playlist.
   expect(rank(spotify("album"))).toBeGreaterThan(rank(episode));
+});
+
+test("the same hits lead with the same one whoever answered first, and never with a channel that isn't live", () => {
+  const rank = topRank("khruangbin");
+  const channel = {
+    ...hit("Twitch", "Khruangbin"),
+    kind: "Channels",
+    collection: "Channel",
+    live: false,
+  } as SearchHit;
+  const artist = {
+    ...hit("Spotify", "Khruangbin"),
+    kind: "Music",
+    collection: "List",
+    url: "https://open.spotify.com/artist/2mVVjNmdjXZZDvhgQWiakk",
+  } as SearchHit;
+  const album = {
+    ...hit("Bandcamp", "Khruangbin"),
+    kind: "Music",
+    collection: "Album",
+  } as SearchHit;
+  const live = { ...channel, live: true } as SearchHit;
+  const leads = (...hits: SearchHit[]) => [
+    leadingHit(hits, rank),
+    leadingHit(hits.toReversed(), rank),
+  ];
+  expect(leads(channel, artist)).toEqual([artist, artist]);
+  expect(leads(live, artist)).toEqual([artist, artist]);
+  expect(leads(artist, album)).toEqual([album, album]);
+  // Alone, the channel still leads.
+  expect(leads(channel)).toEqual([channel, channel]);
 });
