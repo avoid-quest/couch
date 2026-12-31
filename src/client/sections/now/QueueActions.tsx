@@ -33,7 +33,8 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
         "POST",
         20_000,
       ),
-    onError: (error) => failed(`Couldn't save ${props?.entry.title}.`, error),
+    onError: (error) =>
+      failed("Couldn't save", error, { about: props?.entry, retry: () => save.mutate() }),
   });
   if (!props || !playbackControls(session?.state).queue) return [];
   const { entry, index, queue, connected, run, firstUpcomingIndex, lastUpcomingIndex } = props;

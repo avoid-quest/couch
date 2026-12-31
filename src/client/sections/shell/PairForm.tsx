@@ -63,7 +63,7 @@ export function useJoin() {
 
 /** Pairing with a code: by itself with the one a scanned link carries, else as the form asks. */
 export function usePairing() {
-  const { pairingOrigin, linkedPairingCode, setError, details } = useSessionGate();
+  const { pairingOrigin, linkedPairingCode, details } = useSessionGate();
   const join = useJoin();
   const [code, setCode] = useState(linkedPairingCode);
   // Until the link's code failed: then the form stays, however it is edited.
@@ -74,7 +74,6 @@ export function usePairing() {
   });
   // The shell remounts per connection, so a pairing that outlives its form never applies.
   const pair = () => {
-    setError(null);
     mutate(undefined, { onSuccess: join });
   };
   // Once it knows which Couch this is, for which the shell remounts too and would lose the answer.
@@ -82,7 +81,6 @@ export function usePairing() {
   useEffect(() => {
     if (!isByItself || !isKnown || isStarted.current) return;
     isStarted.current = true;
-    setError(null);
     mutate(undefined, { onSuccess: join, onError: () => setIsByItself(false) });
   }, [isKnown]);
   return { code, setCode, pair, reset, isPending, error, isByItself };

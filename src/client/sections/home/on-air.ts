@@ -7,7 +7,7 @@ import { useRadioBoundaryClock } from "@/radio-clock";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { failed } from "@/toasts";
+import { aboutStation, failed } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { useRemovals } from "@/sections/saved/removals";
@@ -100,7 +100,10 @@ export function useStationSave() {
       await client.invalidateQueries({ queryKey: radioFavoritesListQuery(credentials).queryKey });
     },
     onError: (error, { station, saved }) =>
-      failed(`Couldn't ${saved ? "remove" : "save"} ${station.name}.`, error),
+      failed(saved ? "Couldn't remove" : "Couldn't save", error, {
+        about: aboutStation(station),
+        retry: () => toggle.mutate({ station, saved }),
+      }),
   });
   return (station: RadioStation) => {
     const saved = !!favorites.data?.favorites.some((favorite) => favorite.id === station.id);

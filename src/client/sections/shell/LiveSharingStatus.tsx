@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Radio, Square } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
+import { failed } from "@/toasts";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import { sharedWhat } from "@/sections/share/share";
 
 /** In the player's top band, local capture stays visible and stoppable; the header has its capsule (sections/share). */
 export function LiveSharingStatus({ className }: { className?: string }) {
-  const { state, endLive, localLiveSourceId, setError } = useSessionGate();
+  const { state, endLive, localLiveSourceId } = useSessionGate();
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const source = state?.liveSources?.find((item) => item.id === localLiveSourceId);
@@ -27,7 +27,7 @@ export function LiveSharingStatus({ className }: { className?: string }) {
           await endLive();
           setOpen(false);
         } catch (reason) {
-          setError(errorText(reason));
+          failed("Couldn't stop sharing", reason);
         } finally {
           setPending(false);
         }

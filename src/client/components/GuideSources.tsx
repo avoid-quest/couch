@@ -79,10 +79,10 @@ export function GuideSources({ request, sources, connected }: Props) {
           channels = `${count} channel${count === 1 ? "" : "s"}`;
         notice(
           !skipped.duplicates
-            ? `Skipped ${channels} needing custom headers or DRM.`
+            ? `Left out ${channels}, protected in a way Couch can't play`
             : !skipped.headers
-              ? `Skipped ${channels} with a repeated tvg-id.`
-              : `Skipped ${channels}: custom headers, DRM or a repeated tvg-id.`,
+              ? `Left out ${channels} that came twice`
+              : `Left out ${channels}, protected or listed twice`,
         );
       }
       return true;

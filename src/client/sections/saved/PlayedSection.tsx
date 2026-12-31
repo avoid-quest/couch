@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
+import { wasAnswered } from "@/session/what-failed";
 import { DidntLoad } from "@/components/Problem";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -27,6 +28,26 @@ const progress = (item: HistoryItem) =>
       ? `${formatDuration(Math.max(0, item.duration - item.position))} left`
       : formatDuration(item.duration);
 
+/** Queues what was played, last or next. Try again puts it where the first press would have. */
+export function useQueuePlayed(credentials: Credentials) {
+  const session = useOptionalSessionGate();
+  return function queue(item: HistoryItem, placement?: "next") {
+    void session
+      ?.queue(item.title, () =>
+        apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+          profileId: session.state?.activeProfile.id,
+          placement,
+        }),
+      )
+      .catch((reason) =>
+        failed("Couldn't queue", reason, {
+          about: item,
+          retry: wasAnswered(reason) ? () => queue(item, placement) : undefined,
+        }),
+      );
+  };
+}
+
 /**
  * History, newest first, as Saved's other tabs: one meta line and a "…". Each row opens its History Details, which also
  * holds Play from the start and Remove from Continue with Undo.
@@ -46,15 +67,7 @@ export function PlayedSection({
   const items = connected ? (history.data?.items ?? []) : [];
   const loading = connected && history.isPending;
   const shape = majorityShape(items.map(historyShape));
-  const queue = (item: HistoryItem, placement?: "next") =>
-    void session
-      ?.queue(item.title, () =>
-        apiSend({ origin, token }, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-          profileId: session.state?.activeProfile.id,
-          placement,
-        }),
-      )
-      .catch((reason) => failed(`Couldn't queue ${item.title}.`, reason));
+  const queue = useQueuePlayed({ origin, token });
   return (
     <section aria-label="Played">
       <SavedStatus connected={connected} loading={loading} />

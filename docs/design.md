@@ -16,7 +16,7 @@ is scarce, their tabs stand in the header.
   classes on each one.
 - **Flat.** Pages, rows, tiles and menus have no Cards or bordered panels: open
   typography, whitespace and divided rows. A tile is a picture and a caption.
-  Only what floats casts a shadow: the now-playing bar, toasts, an object on the
+  Only what floats casts a shadow: the now-playing bar, Couch's line, an object on the
   Stage, Up next over the picture.
 - **Show only what people need.** No filler copy, no headers or labels that
   repeat the screen, nothing said twice (the bar holds the transport, so nothing
@@ -121,9 +121,15 @@ In `src/client/components`:
   `PlaybackThumbnail`, `ToolVolume`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface
 
-Messages: **toasts** (`src/client/toasts.ts`, a fixed set of kinds, at most one
-action, never taking focus) for errors, Undo and unexpected outcomes; routine
-actions stay quiet. What failed says so in its own place, in white ink with a small
+Messages: **one line** (`src/client/toasts.ts`, drawn by `NoticeLine`) for what one can't
+see, for Undo and for what failed: the picture of what it is about, what happened, its title
+second and cut, one button and Close. A new one replaces the last. It stays 6 seconds, 20 for
+what failed, and what waits (Tap to hear, a list that loads) stays and comes back. It never takes the focus; a remote's
+Up past the top reaches its button. It is a row of the bar, above what plays. Where nothing
+plays it stands alone in the bar's place, or at the top of the player and the first screens,
+and above an open Dialog or Sheet; the mixer's Sheet, which covers a phone's bar, has its row. The lost connection is the same line, before
+anything else: Reconnecting…, then what one can check, while the bar rests. Routine actions stay
+quiet. What failed says so in its own place, in white ink with a small
 sign, never red (`components/Problem.tsx`): **DidntLoad** where a row, a panel or a page
 should be, with Try again, while the rest stays; **Problem** under a field that is wrong,
 which keeps what was typed; **NotSaved** at the row of a setting that couldn't be saved.

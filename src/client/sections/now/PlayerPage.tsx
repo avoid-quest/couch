@@ -75,7 +75,7 @@ import { useHomeVerb } from "@/sections/home/home-rows";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
 import { openLayer } from "@/navigation";
-import { isInToast } from "@/toasts";
+import { isInNotice } from "@/toasts";
 
 const feedback =
   "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
@@ -158,7 +158,7 @@ export function PlayerPage({
     )?.focus();
   }, [setQueueOpen]);
   const band = useRef<HTMLDivElement>(null);
-  // Up next opened over a video (index.css) and toasts (sonner.tsx) start below the top band, so it publishes its height.
+  // Up next opened over a video (index.css) starts below the top band, so it publishes its height.
   const topBand = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const root = document.documentElement.style;
@@ -303,7 +303,7 @@ export function PlayerPage({
   }, [tvPresentation, current?.id, transportReady, location.state.__TSR_key]);
   const retry =
     state?.radioRetry?.retryAt != null && player?.status === "loading" ? state.radioRetry : null;
-  // The controls stay up on a toast's action, which Back returns to them, or while one of their Popovers, Sheets or menus
+  // The controls stay up on the line's button, which Back returns to them, or while one of their Popovers, Sheets or menus
   // is open (Volume, Devices, Stop), as YouTube's stay up under an open menu; off the TV also while the keyboard is in
   // them. On the TV they hide wherever focus is, and the next key brings them back on Pause.
   const idle = () => {
@@ -314,7 +314,7 @@ export function PlayerPage({
       opened ||
       (!tvPresentation &&
         root.current?.querySelector(":focus-visible:not([data-player-surface])")) ||
-      isInToast(document.activeElement)
+      isInNotice(document.activeElement)
     )
       return;
     // Hidden bands are inert; their focus goes to the picture rather than to the page.
@@ -370,8 +370,8 @@ export function PlayerPage({
         )
           return;
         if (document.querySelector(openLayer)) return;
-        // Back on a toast's action only leaves it (navigation.ts).
-        if (isInToast(event.target)) return;
+        // Back on the line's button only leaves it (navigation.ts).
+        if (isInNotice(event.target)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (panel) setPanelState(null);
@@ -768,10 +768,10 @@ export function PlayerPage({
       aria-label="Player"
       onPointerMove={wake}
       onFocus={wake}
-      // A press on a toast takes the focus from the picture. The controls would push the toast away from under the finger,
+      // A press on the line takes the focus from the picture. The controls would push it away from under the finger,
       // and "Tap to hear" would hear nothing.
       onBlur={(event) => {
-        if (!isInToast(event.relatedTarget)) wake();
+        if (!isInNotice(event.relatedTarget)) wake();
       }}
     >
       {/* Video keeps black letterbox bars in every view. Artwork stands in its room. */}

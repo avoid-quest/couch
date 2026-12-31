@@ -6,7 +6,7 @@ import type { ApiCredentials } from "@/api/client";
 import { hasOnlySound } from "@/art-shape";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { dismiss, notice, pendingNotice } from "@/toasts";
+import { dismiss, loading, notice } from "@/toasts";
 import type { Action, VideoQuality } from "../shared/protocol";
 import { onStationSite } from "../shared/archives";
 import { isMediaFileUrl } from "../shared/media";
@@ -204,12 +204,8 @@ export function useListCommand(run: ((action: Action) => Promise<boolean>) | und
     async (action: Action, list: { title?: string; count?: number }, name: string) => {
       if (!run) return false;
       if (action.type !== "enqueueProvider" || action.shape !== "playlist") return run(action);
-      let showedLoading = false;
-      const loading = setTimeout(() => {
-        showedLoading = true;
-        pendingNotice(`Loading ${list.title ?? name}…`);
-      }, loadingDelay);
-      const ok = await run(action).finally(() => clearTimeout(loading));
+      const telling = setTimeout(() => loading(list.title ?? name), loadingDelay);
+      const ok = await run(action).finally(() => clearTimeout(telling));
       // The snapshot with the list's Autoplay can render just after the reply.
       const answered = latest.current;
       for (let tries = 0; ok && latest.current === answered && tries < 10; tries++)
@@ -219,10 +215,10 @@ export function useListCommand(run: ((action: Action) => Promise<boolean>) | und
       const shown = list.count !== undefined && Math.min(list.count, queueLimit);
       if (ok && action.playNow && loaded && shown && loaded < shown)
         notice(
-          `Playing ${loaded.toLocaleString()} of ${listUnit(action.provider, shown)}, some couldn't be read`,
+          `Playing ${loaded.toLocaleString()} of ${listUnit(action.provider, shown)}`,
+          "Some couldn't be read",
         );
-      // A notice from something else stays when this answered before its own showed.
-      else if (showedLoading) dismiss("notice");
+      dismiss("loading");
       return ok;
     },
     [run],

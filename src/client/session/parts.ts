@@ -44,7 +44,7 @@ export function usePart<T>(load: () => Promise<T>) {
   const [loaded, setLoaded] = useState<T>();
   const ask = () =>
     void load().then(setLoaded, (error: Error) => {
-      failed(error.message, error);
+      failed("Couldn't open this", error, { retry: ask });
     });
   return [loaded, ask] as const;
 }

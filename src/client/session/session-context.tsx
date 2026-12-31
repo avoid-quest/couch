@@ -42,8 +42,8 @@ import {
   useLocalDeviceName,
 } from "./device-id";
 import { apiSend } from "../api/client";
-import { errorText } from "../error-text";
-import { dismissAll, dismissUndo, queued, undoable } from "../toasts";
+import { dismiss, dismissAll, dismissUndo, failed, queued, undoable, type About } from "../toasts";
+import { aboutAction, canRepeat, hadHappened, whatFailed } from "./what-failed";
 
 const tokenKey = "couch.remote-token";
 const installationKey = "couch.remote-installation-id";
@@ -104,11 +104,9 @@ export type SessionGateValue = SessionBag & {
   host: ConnectionInfo | null;
   retryHost: () => void;
   booting: boolean;
-  error: string | null;
-  setError: (error: string | null) => void;
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
   queue: <T>(title: string, work: () => Promise<T>) => Promise<T>;
-  offerUndo: (text: string, undo: () => Promise<void>, duration?: number) => void;
+  offerUndo: (text: string, undo: () => Promise<void>, about?: About, lasts?: number) => void;
   // Pairing origin for a new remote, and the code from a scanned pairing link.
   pairingOrigin: string;
   linkedPairingCode: string;
@@ -152,7 +150,6 @@ export function SessionGate({
   const [host, setHost] = useState<ConnectionInfo | null>(null);
   const [hostAttempt, setHostAttempt] = useState(0);
   const [booting, setBooting] = useState(localHost);
-  const [error, setError] = useState<string | null>(null);
   const [linkedPairingCode, setLinkedPairingCode] = useState(() =>
     nativeHost ? "" : pairingCodeFromHash(location.hash),
   );
@@ -217,12 +214,12 @@ export function SessionGate({
     if (!connected || !credentials || !ownName) return;
     // The host's name is this app's installation name: reread it after an administrator renames it.
     // Elsewhere an unnamed device adopts its pairing name; a named one gives the Couch its name.
-    if (localHost) void loadLocalDeviceName().catch((reason) => setError(errorText(reason)));
-    else if (!localName)
-      void saveLocalDeviceName(ownName).catch((reason) => setError(errorText(reason)));
+    const unsaved = (reason: unknown) => failed("Couldn't save this device's name", reason);
+    if (localHost) void loadLocalDeviceName().catch(unsaved);
+    else if (!localName) void saveLocalDeviceName(ownName).catch(unsaved);
     else if (localName !== ownName)
       void apiSend(credentials, `/api/devices/${deviceId()}/name`, { name: localName }).catch(
-        (reason) => setError(errorText(reason)),
+        unsaved,
       );
   }, [connected, credentials, ownName, localName, localHost]);
   // A cache belongs to one authenticated connection/authority, never to storage.
@@ -301,10 +298,9 @@ export function SessionGate({
         if (disposed) return;
         setHost(info);
         setCredentials({ origin: info.origin, token: info.token });
-        setError(null);
       })
       .catch((reason) => {
-        if (!disposed) setError(errorText(reason));
+        if (!disposed) failed("Couch didn't start", reason);
       })
       .finally(() => {
         if (!disposed) setBooting(false);
@@ -332,20 +328,23 @@ export function SessionGate({
     [state?.playback],
   );
 
-  const offerUndo = useCallback((text: string, undo: () => Promise<void>, duration?: number) => {
-    const owner = currentCredentials.current;
-    undoable(
-      text,
-      () => {
-        if (!owner || owner !== currentCredentials.current) return;
-        setError(null);
-        undo().catch((reason) => {
-          if (owner === currentCredentials.current) setError(errorText(reason));
-        });
-      },
-      duration,
-    );
-  }, []);
+  const offerUndo = useCallback(
+    (text: string, undo: () => Promise<void>, about?: About, lasts?: number) => {
+      const owner = currentCredentials.current;
+      undoable(
+        text,
+        () => {
+          if (!owner || owner !== currentCredentials.current) return;
+          undo().catch((reason) => {
+            if (owner === currentCredentials.current) failed("Couldn't undo", reason, { about });
+          });
+        },
+        about,
+        lasts,
+      );
+    },
+    [],
+  );
 
   // Confirm the requesting action, including REST callers, under its original connection and target.
   const queue = useCallback(
@@ -370,7 +369,12 @@ export function SessionGate({
         after.controlling === before.controlling
       ) {
         const label = typeof title === "function" ? title() : title;
-        queued(label, () => upNext(targetDeviceId));
+        const added = after.queue.filter(
+          ({ id }) => !before.queue.some((entry) => entry.id === id),
+        );
+        queued(added.length === 1 ? added[0] : label ? { title: label } : undefined, () =>
+          upNext(targetDeviceId),
+        );
       }
       return result;
     },
@@ -383,15 +387,27 @@ export function SessionGate({
   }, [readObservation]);
 
   const run = useCallback(
-    async (action: Action, targetDeviceId?: string) => {
+    async function send(
+      action: Action,
+      targetDeviceId?: string,
+      isAgain = false,
+    ): Promise<boolean> {
       const owner = currentCredentials.current;
       const current = () => owner === currentCredentials.current;
       const started = performance.now();
       const before = readObservation();
       const keeps = keepsUndo.has(action.type);
+      // Stop and its Undo mean the same item, also when another controller advances the queue meanwhile.
+      const pinned: Action =
+        action.type === "stop"
+          ? {
+              type: "stop",
+              playbackId: action.playbackId ?? before?.player.playbackId ?? undefined,
+            }
+          : action;
       if (!keeps) dismissUndo();
       const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
-      setError(null);
+      dismiss("failed");
       try {
         if (
           ((action.type === "enqueue" ||
@@ -424,13 +440,7 @@ export function SessionGate({
             targetDeviceId,
           );
         } else {
-          // Bind Stop and its Undo to the same item if another controller advances the queue.
-          const stoppedId =
-            action.type === "stop" && (action.playbackId ?? before?.player.playbackId);
-          await command(
-            stoppedId ? { type: "stop", playbackId: stoppedId } : action,
-            targetDeviceId,
-          );
+          await command(pinned, targetDeviceId);
           if (
             current() &&
             (((action.type === "enqueue" ||
@@ -478,13 +488,21 @@ export function SessionGate({
               confirmed.text,
               () =>
                 applyUndo(confirmed, (action) => command(action, targetDeviceId), readObservation),
+              confirmed.about,
               remaining,
             );
           }
         }
         return current();
       } catch (reason) {
-        if (current() && attempt === commandAttempt.current) setError(errorText(reason));
+        if (isAgain && hadHappened(reason)) return current();
+        if (current() && attempt === commandAttempt.current)
+          failed(whatFailed(action), reason, {
+            about: aboutAction(pinned, before),
+            retry: canRepeat(pinned, reason, readObservation() ?? before)
+              ? () => void send(pinned, targetDeviceId, true)
+              : undefined,
+          });
         return false;
       }
     },
@@ -498,7 +516,7 @@ export function SessionGate({
     } catch {
       /* Pairing still works for this tab. */
     }
-    void shareOncePaired().catch((reason) => setError(errorText(reason)));
+    void shareOncePaired().catch((reason) => failed("Others can't play here yet", reason));
     setCredentials(value);
   }, []);
 
@@ -512,7 +530,6 @@ export function SessionGate({
     }
     forgetConnection(location.origin);
     setCredentials(null);
-    setError(null);
   }, []);
 
   const retryHost = useCallback(() => setHostAttempt((attempt) => attempt + 1), []);
@@ -528,8 +545,6 @@ export function SessionGate({
       host,
       retryHost,
       booting,
-      error,
-      setError,
       command,
       state,
       status,
@@ -567,7 +582,6 @@ export function SessionGate({
       host,
       retryHost,
       booting,
-      error,
       command,
       state,
       status,

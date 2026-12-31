@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@avoid.quest/ui";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { deviceName, offline } from "@/copy";
+import { deviceName } from "@/copy";
 import { SetupQr } from "./SetupQr";
 import { notice } from "@/toasts";
 import { LayerHeader } from "@/components/Layer";
@@ -128,9 +128,7 @@ export function PairingDialog({
           </div>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            {connected
-              ? `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`
-              : offline(name)}
+            {connected && `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
           </p>
         )}
       </DialogContent>

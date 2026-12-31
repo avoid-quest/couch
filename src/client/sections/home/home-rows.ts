@@ -44,20 +44,27 @@ const storageKey = "couch.home-rows";
 export const useHomeRows = () => useSectionRows(storageKey, defaultHomeRows);
 
 /** Changes one added section, with an Undo that puts back only that section: what changed since stays. */
-function changeSection(id: string, text: string, change: (others: HomeRow[]) => HomeRow[]) {
+function changeSection(
+  id: string,
+  text: string,
+  name: string,
+  change: (others: HomeRow[]) => HomeRow[],
+) {
   const read = () => readSectionRows(storageKey, defaultHomeRows);
   const others = () => read().filter((row) => row.id !== id);
   const before = read();
   const at = before.findIndex((row) => row.id === id);
   saveSectionRows(storageKey, change(others()));
-  undoable(text, () =>
-    saveSectionRows(storageKey, at < 0 ? others() : others().toSpliced(at, 0, before[at]!)),
+  undoable(
+    text,
+    () => saveSectionRows(storageKey, at < 0 ? others() : others().toSpliced(at, 0, before[at]!)),
+    { title: name },
   );
 }
 
 /** Gives a page's list a section of its own, right after Continue, where it is seen; one hidden there comes back the same way. */
 export const addToHome = (id: HomePageId, name: string) =>
-  changeSection(id, `Added ${name} to Home.`, (others) =>
+  changeSection(id, "Added to Home", name, (others) =>
     others.toSpliced(others.findIndex((row) => row.id === "continue") + 1, 0, {
       id,
       name,
@@ -65,7 +72,7 @@ export const addToHome = (id: HomePageId, name: string) =>
     }),
   );
 export const removeFromHome = (id: string, name: string) =>
-  changeSection(id, `Removed ${name} from Home.`, (others) => others);
+  changeSection(id, "Removed from Home", name, (others) => others);
 
 /**
  * A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. A part of the page

@@ -394,7 +394,8 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
               ? `Updated ${initial.items.length} devices`
               : "Media tools updated";
         notice(
-          initial.helpers === "skipped" ? `${message}. Media tools weren’t checked.` : message,
+          message,
+          initial.helpers === "skipped" ? "The media tools weren't checked" : undefined,
         );
       }
     } finally {
@@ -406,7 +407,7 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   useEffect(() => {
     if (runner.current) return;
     if (!batchActive(batch)) {
-      // Earlier builds retained completed results indefinitely. Retire them quietly, without repeating a toast.
+      // Earlier builds retained completed results indefinitely. Retire them quietly, without saying it again.
       if (
         batch &&
         batch.helpers !== "failed" &&

@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentProps } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { failed } from "@/toasts";
 import { Problem } from "@/components/Problem";
 import { apiSend } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
@@ -21,7 +22,6 @@ import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import { isTouch } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import {
   nativeInputBufferFrames,
   nativeInputBufferOptions,
@@ -209,7 +209,7 @@ export function LiveSettings({
   sharing: LiveSharing;
   onCaptureChange?: () => void;
 }) {
-  const { liveSharing, setError } = useSessionGate();
+  const { liveSharing } = useSessionGate();
   const live = useLiveAudioSettings();
   const { settings, save } = live;
   const nativeBuffer = useNativeInputBufferPreference();
@@ -239,7 +239,7 @@ export function LiveSettings({
                   bufferFrames: nativeInputBufferFrames(value as NativeInputBufferPreference),
                 })
                 .then(onCaptureChange)
-                .catch((reason) => setError(errorText(reason)))
+                .catch((reason) => failed("Couldn't change the sound", reason))
                 .finally(() => setRestarting(false));
             }}
           />
@@ -263,7 +263,7 @@ export function LiveSettings({
               void liveSharing
                 .setCaptureInput({ op: "channels", channelMap: nativeInputChannelMap(value) })
                 .then(onCaptureChange)
-                .catch((reason) => setError(errorText(reason)))
+                .catch((reason) => failed("Couldn't change the sound", reason))
                 .finally(() => setRestarting(false));
             }}
           />

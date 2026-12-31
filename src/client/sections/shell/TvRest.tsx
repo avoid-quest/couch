@@ -118,12 +118,12 @@ export function TvRest({ playing }: { playing: boolean }) {
     };
   }, [resting]);
   if (!resting) return null;
-  // Over everything left open: panels portal to the body, and sonner's toasts sit at z-index 999999999.
+  // Over everything left open: panels and Couch's line portal to the body.
   return createPortal(
     <section
       ref={screen}
       aria-label="Resting"
-      className="fixed inset-0 z-[1000000000] grid place-items-center bg-background"
+      className="fixed inset-0 z-70 grid place-items-center bg-background"
     >
       <div className="grid justify-items-center gap-6">
         <CouchMark connected={connected} className="size-14" />

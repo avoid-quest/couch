@@ -187,8 +187,8 @@ export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undef
   !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.picture);
 
 /**
- * One "Playing on {name}" toast when a play this window started lands on another Device: its
- * picture and sound are elsewhere. Its kind keeps it one toast when both the command and Play on announce it.
+ * One "Playing on {name}" line when a play this window started lands on another Device: its
+ * picture and sound are elsewhere. Its kind keeps it one line when both the command and Play on announce it.
  */
 export function announcePlay(state: ClientSessionState | null | undefined, on?: PlayOutput[]) {
   const here = deviceId(),

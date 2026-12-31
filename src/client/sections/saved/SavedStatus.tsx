@@ -1,6 +1,5 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Spinner } from "@avoid.quest/ui";
 import {
   Empty,
   EmptyContent,
@@ -8,21 +7,12 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { offline } from "@/copy";
-import { useOptionalSessionGate } from "@/session/session-context";
 
 // The messages every Saved tab shows around its rows (docs/design.md "Messages").
 
-/** Status line while offline or loading. */
+/** Its rows' places while it loads. */
 export function SavedStatus({ connected, loading }: { connected: boolean; loading: boolean }) {
-  const name = useOptionalSessionGate()?.state?.installationName;
-  if (connected) return loading ? <MediaRowsSkeleton /> : null;
-  return (
-    <p role="status" className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
-      {connected && <Spinner aria-hidden="true" role="presentation" />}
-      {connected ? "Loading…" : offline(name)}
-    </p>
-  );
+  return connected && loading ? <MediaRowsSkeleton /> : null;
 }
 
 /** An empty tab: what goes here and the next step. */

@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
+import { failed } from "@/toasts";
 import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
 import { updatesPage } from "@/sections/updates/update-presentation";
@@ -21,7 +21,7 @@ const sharingLabel = (what: string, where: string[]) => {
 
 /** The desktop app's tray (app/tray.ts): this Couch and its connection, this window's sharing, and pages it opens. */
 export function useTrayStatus(connection: string) {
-  const { state, localLiveSourceId, remoteControlEnabled, endLive, setError } = useSessionGate();
+  const { state, localLiveSourceId, remoteControlEnabled, endLive } = useSessionGate();
   const { couch, administrator } = useSettingsScope();
   const router = useRouter();
   const source = state?.liveSources?.find((item) => item.id === localLiveSourceId);
@@ -40,7 +40,7 @@ export function useTrayStatus(connection: string) {
   }, [key]);
   const act = useEffectEvent((action: TrayAction) => {
     if (action === "stop-sharing") {
-      endLive().catch((reason) => setError(errorText(reason)));
+      endLive().catch((reason) => failed("Couldn't stop sharing", reason));
       return;
     }
     if (action === "pair")

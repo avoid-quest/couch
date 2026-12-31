@@ -27,6 +27,7 @@ import { couchApp } from "@/session/native-context";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
 import { useSessionGate } from "@/session/session-context";
 import { errorText } from "@/error-text";
+import { failed } from "@/toasts";
 import { loadLive, prepare } from "@/session/parts";
 import { useDesktop } from "@/useDesktop";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveOperator";
@@ -138,7 +139,6 @@ function ShareForm({ onDone }: { onDone: () => void }) {
     liveSharing,
     run,
     command,
-    setError: report,
   } = useSessionGate();
   const navigate = useNavigate();
   // The browser's picker must open within the click on Share, so what opens it is there by then.
@@ -318,7 +318,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
           playing = await run({ type: "playLive", sourceId: started.id, deviceId: device.id });
         else
           await command({ type: "playLive", sourceId: started.id, deviceId: device.id }).catch(
-            (reason) => report(errorText(reason)),
+            (reason) => failed(`Couldn't play on ${device.name}`, reason),
           );
       }
     } catch (reason) {

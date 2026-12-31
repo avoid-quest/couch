@@ -1,71 +1,122 @@
-import { toast, type ExternalToast } from "sonner";
-import { ApiError } from "./api/client";
+import type { CoverSizes } from "../shared/media";
+import { errorText } from "./error-text";
 
-// Every toast Couch shows, by kind (docs/design.md, Messages). Each kind fixes its duration and its one action,
-// and shows one toast: a repeat updates the one showing. Only this module and the Toaster import sonner.
-const brief = 4_000,
-  long = 6_000;
+// What Couch says when something happened that one can't see, can be undone, or failed (docs/design.md, Messages): one
+// line at a time, a new one replacing the last. NoticeLine draws it in the bar, or alone where there is none.
+const brief = 6_000,
+  // What failed waits longer: somebody has to read it and decide.
+  decision = 20_000;
 
-type Kind = "failed" | "undo" | "queued" | "playing-on" | "notice" | "tap-to-hear" | "sharing";
-/** The Toaster shows the newest two; older ones stay mounted, hidden. */
-export const visibleToasts = 2;
-// Sonner updates a toast in place, so a repeat keeps its toast's id only while that toast shows: one leaving (timed
-// out, dismissed, swiped or acted on) would take the repeat away with it, and one hidden behind newer toasts would
-// keep it hidden. Otherwise the repeat takes the next id, and the old toast goes.
-const shown = new Map<Kind, { id: string; seq: number; leaving: boolean }>();
+type Kind =
+  | "failed"
+  | "undo"
+  | "queued"
+  | "playing-on"
+  | "notice"
+  | "loading"
+  | "tap-to-hear"
+  | "sharing";
+/** What a line is about: its title comes second and cut, its picture in front. */
+export type About = {
+  title: string;
+  thumbnail?: string;
+  images?: CoverSizes;
+};
+/** A station has a name and a logo where other things have a title and a picture. */
+export const aboutStation = ({ name, logoUrl }: { name: string; logoUrl?: string }): About => ({
+  title: name,
+  thumbnail: logoUrl,
+});
+export type Line = {
+  id: number;
+  kind: Kind;
+  /** What happened: "Removed from Continue". */
+  text: string;
+  /** Its title; of what failed, why. */
+  detail?: string;
+  about?: About;
+  action?: { label: string; run: () => void };
+};
+
+const listeners = new Set<() => void>();
 let ids = 0;
-let playingOnDevice: string | undefined;
-const showing = (entry: { seq: number }) =>
-  [...shown.values()].filter((other) => !other.leaving && other.seq > entry.seq).length <
-  visibleToasts;
-function show(
-  kind: Kind,
-  text: string,
-  {
-    action,
-    ...options
-  }: Omit<ExternalToast, "id" | "action"> & { action?: { label: string; onClick: () => void } },
-  as: typeof toast.error = toast,
-) {
-  const last = shown.get(kind),
-    current =
-      last && !last.leaving && showing(last)
-        ? last
-        : { id: `${kind}-${++ids}`, seq: ids, leaving: false };
-  if (last && last !== current && !last.leaving) {
-    last.leaving = true;
-    toast.dismiss(last.id);
-  }
-  shown.set(kind, current);
-  const leave = () => {
-    current.leaving = true;
+let passing: Line | undefined;
+/** A list that loads: it has no end of its own, and is back once a passing line is gone. */
+let waiting: Line | undefined;
+/** Until somebody taps, this device is silent: nothing covers that, and nothing but the tap ends it. */
+let tap: Line | undefined;
+export const currentLine = () => tap ?? passing ?? waiting;
+const toBackground = () => hold("background", document.hidden);
+export const onLine = (listener: () => void) => {
+  if (!listeners.size) document.addEventListener("visibilitychange", toBackground);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) document.removeEventListener("visibilitychange", toBackground);
   };
-  return as(text, {
-    ...options,
-    id: current.id,
-    onAutoClose: leave,
-    onDismiss: leave,
-    action: action && {
-      label: action.label,
-      onClick: () => {
-        leave();
-        action.onClick();
-      },
-    },
-  });
+};
+const tell = () => listeners.forEach((listener) => listener());
+
+// Nothing leaves while somebody points at it, is on its button, has the page in the background, or can't see it for the tap.
+const holds = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let left = 0;
+let startedAt = 0;
+const resume = () => {
+  startedAt = performance.now();
+  timer = setTimeout(close, left);
+};
+const pause = () => {
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  timer = undefined;
+  left -= performance.now() - startedAt;
+};
+export function hold(reason: "pointer" | "focus" | "background" | "tap", on: boolean) {
+  if (on) holds.add(reason);
+  else holds.delete(reason);
+  if (holds.size) pause();
+  else if (passing && timer === undefined) resume();
+}
+
+function show(line: Omit<Line, "id">, lasts = brief) {
+  pause();
+  passing = { ...line, id: ++ids };
+  left = lasts;
+  if (!holds.size) resume();
+  tell();
+}
+/** Takes the line away. */
+export function close() {
+  pause();
+  if (passing) passing = undefined;
+  else waiting = undefined;
+  tell();
 }
 export function dismiss(kind: Kind) {
-  const current = shown.get(kind);
-  if (current) {
-    current.leaving = true;
-    toast.dismiss(current.id);
+  if (tap?.kind === kind) {
+    tap = undefined;
+    hold("tap", false);
   }
+  if (waiting?.kind === kind) waiting = undefined;
+  if (passing?.kind === kind) {
+    pause();
+    passing = undefined;
+  }
+  tell();
+}
+export function dismissAll() {
+  pause();
+  passing = waiting = undefined;
+  dismiss("tap-to-hear");
+  tell();
 }
 
-/** Whether this is a toast, or in one. */
-export const isInToast = (target: EventTarget | null) =>
-  target instanceof Element && !!target.closest("[data-sonner-toaster]");
+/** Whether this is the line, or in it. */
+export const isInNotice = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest("[data-notice]");
 
+let playingOnDevice: string | undefined;
 /** Feedback and actions for the previous item or controlled device no longer apply. */
 export function dismissPlaybackFeedback(controlling?: string) {
   dismiss("queued");
@@ -73,48 +124,79 @@ export function dismissPlaybackFeedback(controlling?: string) {
   // A command can finish before its snapshot. Its destination confirmation is still current there.
   if (playingOnDevice !== controlling) dismiss("playing-on");
 }
-export function dismissAll() {
-  for (const kind of shown.keys()) dismiss(kind);
-}
 
-/** "Couldn't X." Core's own sentence wins when it sent one; anything else (the network, a timeout) shows `text` and logs the detail. */
-export function failed(text: string, reason?: unknown) {
-  const said = reason instanceof ApiError && typeof reason.body.error === "string";
-  if (reason !== undefined && !said) console.warn(text, reason);
-  return show("failed", said ? reason.message : text, { duration: long }, toast.error);
-}
-
-// Each Undo offer retires the last, so it takes a new id.
-export const dismissUndo = () => dismiss("undo");
-export const undoable = (text: string, undo: () => void, duration = long) => {
-  dismissUndo();
-  return show("undo", text, { duration, action: { label: "Undo", onClick: undo } });
+// Couch's sentences end like one. A library's cause ("audio context closed") doesn't, and helps nobody here.
+const sentence = (why: string) => {
+  if (/[.!?]$/.test(why)) return why;
+  console.warn(why);
+  return undefined;
 };
+/** "Couldn't save", then why in plain words, and Try again wherever the action can simply be repeated. */
+export const failed = (
+  text: string,
+  reason?: unknown,
+  { about, retry }: { about?: About; retry?: () => void } = {},
+) =>
+  show(
+    {
+      kind: "failed",
+      text: text.replace(/\.$/, ""),
+      detail: reason === undefined ? about?.title : sentence(errorText(reason)),
+      about,
+      action: retry && { label: "Try again", run: retry },
+    },
+    decision,
+  );
 
-export const queued = (title: string | undefined, upNext: () => void) =>
-  show("queued", title ? `Queued ${title}` : "Queued", {
-    duration: brief,
-    action: { label: "Up next", onClick: upNext },
+export const dismissUndo = () => dismiss("undo");
+export const undoable = (text: string, undo: () => void, about?: About, lasts?: number) =>
+  show(
+    {
+      kind: "undo",
+      text,
+      detail: about?.title,
+      about,
+      action: { label: "Undo", run: undo },
+    },
+    lasts,
+  );
+
+export const queued = (about: About | undefined, upNext: () => void) =>
+  show({
+    kind: "queued",
+    text: "Added to Up next",
+    detail: about?.title,
+    about,
+    action: { label: "Up next", run: upNext },
   });
 export const playingOn = (name: string, deviceId: string) => {
   playingOnDevice = deviceId;
-  return show("playing-on", `Playing on ${name}`, { duration: brief });
+  show({ kind: "playing-on", text: `Playing on ${name}` });
 };
-export const notice = (text: string) => show("notice", text, { duration: long });
-/** A press whose answer takes a while, such as a long list loading: it shows until a notice replaces it or it's dismissed. */
-export const pendingNotice = (text: string) => show("notice", text, { duration: Infinity });
+export const notice = (text: string, detail?: string) => show({ kind: "notice", text, detail });
+/** A press whose answer takes a while, such as a long list loading: it stays until `dismiss("loading")`. */
+export const loading = (title: string) => {
+  waiting = { id: ++ids, kind: "loading", text: "Loading…", detail: title };
+  tell();
+};
 /**
  * Once the last device stops watching, the capture still runs: say so once, with Stop sharing. Like every sharing
- * control it stays this device's own; sonner takes no data attributes, so navigation.ts reads its class instead.
+ * control it stays this device's own (NoticeLine).
  */
 export const stillSharing = (title: string, stop: () => void, live = false) =>
-  show("sharing", `Still sharing ${title}, ${live ? "with no listeners" : "on no screens"}`, {
-    duration: long,
-    className: "tv-local-only",
-    action: { label: "Stop sharing", onClick: stop },
+  show({
+    kind: "sharing",
+    text: live ? "Still sharing, nobody listens" : "Still sharing, on no screens",
+    detail: title,
+    action: { label: "Stop sharing", run: stop },
   });
-export const waitingForTap = (hear: () => void) =>
-  show("tap-to-hear", "Sound is waiting for a tap", {
-    duration: Infinity,
-    action: { label: "Tap to hear", onClick: hear },
-  });
+export const waitingForTap = (hear: () => void) => {
+  tap = {
+    id: ++ids,
+    kind: "tap-to-hear",
+    text: "Sound is waiting for a tap",
+    action: { label: "Tap to hear", run: hear },
+  };
+  hold("tap", true);
+  tell();
+};

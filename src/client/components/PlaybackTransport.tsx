@@ -550,13 +550,15 @@ export function PlaybackVolume({
 /**
  * Where the band's and the now-playing bar's panels open (Volume, Devices, the gear's menu): above the whole row,
  * clear of its timeline, and ending at the tools' right edge (the gutter, as Up next does) whichever tool opened them,
- * so they line up as one family. Elsewhere a panel just sits above its trigger. Read as the panel opens.
+ * so they line up as one family. Elsewhere a panel just sits above its trigger. The row is what the panel follows: with
+ * Couch's line in it the bar is higher.
  */
 export function toolPanel(trigger: HTMLElement | null): {
   side: "top";
   align: "end";
   sideOffset?: number;
   alignOffset?: number;
+  anchor?: { getBoundingClientRect: () => DOMRect; contextElement: HTMLElement };
 } {
   const tools = trigger?.closest<HTMLElement>("[data-player-tools], [data-bar-tools]"),
     row = tools?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
@@ -567,7 +569,14 @@ export function toolPanel(trigger: HTMLElement | null): {
   return {
     side: "top",
     align: "end",
-    sideOffset: at.top - row.getBoundingClientRect().top + 8,
+    anchor: {
+      contextElement: row,
+      getBoundingClientRect: () => {
+        const { x, width } = trigger.getBoundingClientRect();
+        return new DOMRect(x, row.getBoundingClientRect().top, width, 0);
+      },
+    },
+    sideOffset: 8,
     alignOffset: at.right - group.right - parseFloat(getComputedStyle(tools).marginRight),
   };
 }

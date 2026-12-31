@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { toast } from "sonner";
 import {
   addToHome,
   defaultHomeRows,
@@ -7,6 +6,7 @@ import {
   type HomeRow,
 } from "../src/client/sections/home/home-rows";
 import { readSectionRows } from "../src/client/sections/section-rows";
+import { currentLine } from "../src/client/toasts";
 const saved = (value: unknown) => ({ getItem: () => JSON.stringify(value) });
 const readHomeRows = (storage: ReturnType<typeof saved>) =>
   readSectionRows("couch.home-rows", defaultHomeRows, storage);
@@ -44,7 +44,7 @@ test("invalid preferences recover defaults and duplicate or obsolete sections ca
   expect(rows).toHaveLength(defaultHomeRows.length);
 });
 
-// Home as this device keeps it, and the toast's Undo; sonner defers a dismissal to a frame.
+// Home as this device keeps it, and the line's Undo.
 const store = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -52,12 +52,8 @@ Object.assign(globalThis, {
     setItem: (key: string, value: string) => void store.set(key, value),
   },
   window: { dispatchEvent: () => true },
-  requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
 });
-const undo = () => {
-  const action = toast.getToasts().at(-1)?.action;
-  if (action && typeof action === "object" && "onClick" in action) action.onClick({} as never);
-};
+const undo = () => currentLine()?.action?.run();
 const home = () => readSectionRows("couch.home-rows", defaultHomeRows);
 const change = (rows: HomeRow[]) => store.set("couch.home-rows", JSON.stringify(rows));
 const afterContinue = defaultHomeRows.slice(1).map((row) => row.id);
