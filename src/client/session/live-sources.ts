@@ -12,8 +12,10 @@ const longest = 160 * block;
 // It plans anew once less than this is left of the chunks it has: a phone's page may take 20 ms to get to it. With each
 // chunk it would be busy with little else.
 const enough = 24 * block;
-// It plans this far ahead, as long as a phone holds its page up.
+// It plans this far ahead, as long as a phone holds its page up. Just after the page is seen again that's up to 130 ms, on
+// top of the wait for the next chunk and of the plan's own time.
 const reach = 48 * block;
+const reachBack = 140 * block;
 // The step from one plan to the next has settled after this long.
 const settles = 2 * block;
 // Firefox takes what a buffer holds as it's set, where the standard says as its source starts.
@@ -125,7 +127,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
   // up, and further while none comes.
   const planAnew = () => {
     clearTimeout(timer);
-    const earliest = changeable();
+    const earliest = changeable(),
+      furthest = earliest + (hider.isBack(earliest) ? reachBack : reach);
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
@@ -137,9 +140,9 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
       }
       // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
       // goes out first.
-      plan(from, known - earliest < enough / 3 ? 0 : earliest + reach, true);
+      plan(from, known - earliest < enough / 3 ? 0 : furthest, true);
     }
-    plan(Math.max(end, earliest), earliest + reach);
+    plan(Math.max(end, earliest), furthest);
     // Again before little is left of what's there, or else of what hides the next chunk.
     if (hider.isQuiet || context.state !== "running") return;
     const until = known - earliest > enough ? known : end;
@@ -161,6 +164,11 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
     // Once for all that came. They can wait while enough of the sound before them is planned.
     planIfDue() {
       if (came.length && (known - changeable() <= enough || hider.isFar(end))) planAnew();
+    },
+    // The page is seen again.
+    comesBack() {
+      hider.comesBack(changeable());
+      planAnew();
     },
     reset() {
       clearTimeout(timer);

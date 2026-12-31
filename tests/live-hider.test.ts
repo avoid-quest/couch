@@ -739,6 +739,9 @@ function playSources(
   graphMs = (_index: number) => 0,
   // The player as Firefox loads it, and then sources that take what a buffer holds as it's set.
   firefox?: typeof createLiveSources,
+  // The chunk before which the page is seen again. Only one with the shared ring is told, and that takes all that waits
+  // at once.
+  seenAgain = -1,
 ) {
   const context = {
     state: "running",
@@ -871,12 +874,15 @@ function playSources(
       plansMs = planMs(index);
       makesMs = makeMs(index);
       if (index === startsAnew) sources.reset();
+      if (index === seenAgain) sources.comesBack();
       const chunk = chunkAt(index < startsAnew ? frame : frame - (chunks[startsAnew]?.frame ?? 0));
       given.push(chunk);
       const waiting = sources.length;
       sources.push(chunk);
       // The shared ring uses no array again that one of them still has.
       expect(sources.length).toBe(waiting + 1);
+      if (seenAgain >= 0 && chunks[index + 1] && chunks[index + 1]!.at <= context.now * 48_000)
+        continue;
       sources.planIfDue();
       const from = context.now * 48_000,
         to = from + graphMs(index) * ms;
@@ -1005,6 +1011,60 @@ test("a page held up, as it takes a chunk or while it plans, goes on without a c
         expect(bend(sound)).toBeLessThan(0.04);
       }
 }, 20_000);
+
+// A page that's held up for so long as it takes these chunks, and seen again before one. As on a phone, 140 ms take it 5 ms
+// to plan.
+const held = (times: Record<number, number>, seenAgain: number) =>
+  playSources(
+    arrivals(1200, () => 0.3),
+    () => 0,
+    (at) => (times[at] ? [times[at]] : []),
+    undefined,
+    () => 0.04,
+    undefined,
+    undefined,
+    undefined,
+    seenAgain,
+  );
+
+test("a page that's seen again hides that it's held up for 130 ms just after, and plans as ever a second later", () => {
+  for (const index of [401, 406, 414]) {
+    const { sound, late, stats } = held({ [index]: 130, 610: 130 }, 400);
+    expect(late).toBe(0);
+    // Only the one that comes later is heard as silence.
+    expect(silences(sound.subarray(0, 3 * 48_000))).toEqual([]);
+    expect(silences(sound)).toHaveLength(1);
+    expect(stats.lost).toBe(2);
+    expect(bend(sound)).toBeLessThan(0.04);
+  }
+});
+
+test("what holds a page up again and again as it's seen again isn't waited for", () => {
+  // As a phone's did once.
+  const later = (seenAgain: number) => {
+    const { sound } = held({ 410: 130, 440: 130, 480: 290 }, seenAgain);
+    return delayOf(sound, 3.6 * 48_000) - delayOf(sound, 1.9 * 48_000);
+  };
+  expect(later(-1)).toBeGreaterThan(50);
+  expect(later(400)).toBeLessThan(20);
+});
+
+test("chunks that keep coming in bursts as the page is seen again are waited for after three", () => {
+  // 70 ms of sound at a time, for a second.
+  const { sound } = playSources(
+      arrivals(700, (at) => (at >= 400 && at < 600 ? (13 - ((at - 400) % 14)) * 5 : 0.3)),
+      () => 0,
+      undefined,
+      undefined,
+      () => 0.04,
+      undefined,
+      undefined,
+      undefined,
+      400,
+    ),
+    delays = Array.from({ length: 50 }, (_, at) => delayOf(sound, 2.5 * 48_000 + at * 480));
+  expect(Math.max(...delays) - Math.min(...delays)).toBeLessThan(15);
+});
 
 test("a page held up for longer than it had planned plays nothing its buffers held before", () => {
   // Chunks come up to 8 ms late, so what it starts is longer at one time and shorter at the next.

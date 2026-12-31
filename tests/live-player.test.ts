@@ -215,8 +215,16 @@ class FixtureContext {
     return Promise.resolve();
   }
 }
+// What hears that the page is seen again.
+const seers = new Set<() => void>();
+const document = {
+  hidden: false,
+  visibilityState: "visible",
+  addEventListener: (_type: string, listener: () => void) => seers.add(listener),
+  removeEventListener: (_type: string, listener: () => void) => seers.delete(listener),
+};
 Object.assign(globalThis, {
-  document: { hidden: false },
+  document,
   AudioContext: FixtureContext,
   AudioWorkletNode: FixtureNode,
   MessageChannel: FixtureChannel,
@@ -661,6 +669,8 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     held.forEach((hear) => hear());
     held = undefined;
     expect(starts).toHaveLength(2);
+    // Only a page with the shared ring hears that it's seen again.
+    expect(seers.size).toBe(0);
     // A stream that starts anew is heard once it has been listened to, not with what's left of the old one.
     cores[0]!.onStreamClear();
     starts.length = 0;
@@ -1039,6 +1049,13 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       starts.length = 0;
       await send(10);
       expect(starts).toHaveLength(2);
+      // Seen again, it plans further ahead at once: it may be held up just after. Not as it's hidden.
+      document.visibilityState = "hidden";
+      seers.forEach((hear) => hear());
+      expect(starts).toHaveLength(2);
+      document.visibilityState = "visible";
+      seers.forEach((hear) => hear());
+      expect(starts).toHaveLength(3);
       // Nor does it stay silent once the ring was full: 10 s, twice what it holds. It tells that it was.
       player.sampleLoss(true);
       await send(2000);
@@ -1058,6 +1075,7 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       comes();
       for (let i = 0; i < 5; i++) await soon();
       expect(taken()).not.toBe(written());
+      expect(seers.size).toBe(0);
     } finally {
       held = undefined;
       player.destroy();

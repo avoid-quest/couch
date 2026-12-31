@@ -106,6 +106,11 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, r
   const atEnd = (end: () => void) =>
     context.addEventListener("statechange", () => context.state === "closed" && end());
   if (ring) {
+    // Not where chunks come as messages: there it may plan more than once for those that waited, and with longer plans it
+    // would stay behind.
+    const seen = () => document.visibilityState === "visible" && sources.comesBack();
+    document.addEventListener("visibilitychange", seen);
+    atEnd(() => document.removeEventListener("visibilitychange", seen));
     const reader = liveRingReader(ring, sources);
     return atEnd(
       onLiveRing(ring, () => {
