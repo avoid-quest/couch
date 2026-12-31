@@ -3,6 +3,7 @@ import { ChevronDownIcon, ChevronUpIcon, Maximize, Minimize } from "lucide-react
 import { Button } from "@avoid.quest/ui";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
+import { RadioProgress } from "@/components/RadioSchedule";
 import { cn } from "@/lib/utils";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/NowPlayingBar";
@@ -45,8 +46,18 @@ export function PlayerBand({
   setPanel: (open: boolean) => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
-  const { state, connected, run, tvPresentation, playerTarget, artworkStage, osd, live } =
-    usePlaying();
+  const {
+    state,
+    connected,
+    run,
+    tvPresentation,
+    playerTarget,
+    artworkStage,
+    osd,
+    live,
+    show,
+    player,
+  } = usePlaying();
   const band = useRef<HTMLDivElement>(null);
   useBottomBar(band, shown);
   // Back returns the TV and a keyboard to the gear they opened Details from; a pointer's Back returns to the picture.
@@ -90,6 +101,8 @@ export function PlayerBand({
             {tvPresentation && osd && <SoughtFrame />}
           </PlaybackTimeline>
         )}
+        {/* On air there is nothing to seek: how far the show got stands in the timeline's place. */}
+        {!player?.seekable && <RadioProgress show={show} className="h-6 max-w-none" />}
         {peek && <PeekKeys queueOpen={queueOpen} />}
         <div
           hidden={peek}

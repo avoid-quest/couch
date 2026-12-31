@@ -1109,7 +1109,20 @@ html:has([data-slot="popover-content"]) .player-next-up {
   margin-inline: -0.75rem;
   padding-inline: 0.75rem;
 }
+/* A long day scrolls by itself, no taller than the room. */
+.player-day {
+  max-height: 100cqh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-md);
+  outline-offset: -2px;
+}
 @media (max-width: 959px), (max-aspect-ratio: 5/4) {
+  .player-day {
+    max-height: none;
+  }
   [data-beside] .player-main {
     display: block;
     container-type: inline-size;
@@ -1122,7 +1135,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   [data-beside] .player-summary {
     container-type: normal;
     grid-template-columns: 8rem minmax(0, 1fr);
-    align-items: end;
+    align-items: start;
     height: auto;
     padding-bottom: 1.25rem;
     --title-short: 1.75rem;

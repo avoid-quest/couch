@@ -13,10 +13,10 @@ import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
-import { canIdentify } from "../../../shared/identified-song";
-import { AlbumSongs } from "./AlbumSongs";
+import { radioNext } from "../../../shared/radio";
 import { NextUp } from "./NextUp";
 import { PlayerBand } from "./PlayerBand";
+import { PlayerBeside } from "./PlayerBeside";
 import { PlayerInfo } from "./PlayerInfo";
 import { PlayerPicture } from "./PlayerPicture";
 import { PlayerStatus } from "./PlayerStatus";
@@ -27,6 +27,8 @@ import { useControlsShown } from "./useControlsShown";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlayerInfo } from "./usePlayerInfo";
 import { usePlayerKeys, wayOnButton } from "./usePlayerKeys";
+import { IdentifyButton, useHeardHere } from "./StationDay";
+import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
 // From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.
@@ -63,6 +65,7 @@ export function PlayerPage({
     osd,
     sharing,
     album,
+    canIdentify,
   } = usePlaying();
   const location = useLocation();
   const root = useRef<HTMLElement>(null);
@@ -210,6 +213,10 @@ export function PlayerPage({
   const pictureUnmapped =
     useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
+  // Beside artwork stands what belongs to it, once there is any.
+  const { guide } = usePlayerCopy();
+  const songs = useHeardHere(artworkStage && canIdentify);
+  const hasBeside = artworkStage && (!!album || songs.length > 0 || !!radioNext(guide));
   // An explicitly opened queue remains available after playback stops.
   if (!current && !queueOpen && !playerTarget) return null;
 
@@ -217,25 +224,16 @@ export function PlayerPage({
   const queueOrigin = queueOpen
     ? `calc(100% - ${(queueTrigger.current?.offsetWidth ?? 0) / 2 - (toolPanel(queueTrigger.current).alignOffset ?? 0)}px) 100%`
     : undefined;
-  const identifySong = current && player?.playbackId && canIdentify(current) && (
-    <IdentifySong
-      key={JSON.stringify([
-        credentials.origin,
-        credentials.token,
-        state?.playback,
-        player.playbackId,
-        current.id,
-        current.source,
-      ])}
-      credentials={credentials}
-      playbackId={player.playbackId}
-      connected={connected}
-      controls={identifyControls}
-    />
-  );
+  const identifyKey = JSON.stringify([
+    credentials.origin,
+    credentials.token,
+    state?.playback,
+    player?.playbackId,
+    current?.id,
+    current?.source,
+  ]);
+  const heardFrom = canIdentify ? player?.playbackId : undefined;
 
-  // What belongs to it stands beside its artwork.
-  const beside = album && <AlbumSongs key={album.url} album={album} />;
   return (
     <section
       ref={root}
@@ -250,7 +248,7 @@ export function PlayerPage({
       data-info={info.info || undefined}
       data-queue-open={queueOpen || undefined}
       data-player-idle={!current || undefined}
-      data-beside={!!beside || undefined}
+      data-beside={hasBeside || undefined}
       aria-label="Player"
       onPointerMove={() => wake(true)}
       onFocus={(event) =>
@@ -277,9 +275,15 @@ export function PlayerPage({
         fullscreen={fullscreen}
       />
       {osd && <PlayerStatus />}
-      {osd && identifySong && (
+      {osd && heardFrom && (
         <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
-          {identifySong}
+          <IdentifySong
+            key={identifyKey}
+            credentials={credentials}
+            playbackId={heardFrom}
+            connected={connected}
+            controls={identifyControls}
+          />
         </div>
       )}
       {pictureUnmapped && (
@@ -304,9 +308,15 @@ export function PlayerPage({
       <div className={cn("player-workspace", playerTarget && "max-sm:top-22!")}>
         <div className="player-main">
           {current && artworkStage && (
-            <PlayerSummary info={info.info} infoRegion={info.region} identifySong={identifySong} />
+            <PlayerSummary info={info.info} infoRegion={info.region}>
+              {heardFrom && <IdentifyButton key={identifyKey} playbackId={heardFrom} />}
+            </PlayerSummary>
           )}
-          {beside && <div className="player-beside">{beside}</div>}
+          {hasBeside && (
+            <div className="player-beside">
+              <PlayerBeside songs={songs} guide={guide} />
+            </div>
+          )}
         </div>
         {/* Up next is summoned from its button: over a picture, and over the room beside artwork, a panel at the right above
           the band, as Netflix's episodes panel; on phones it takes the artwork's place. It closes from its heading row,

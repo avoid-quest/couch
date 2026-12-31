@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { cn } from "@/lib/utils";
 import { formatDuration, formatRuntime } from "@/time-format";
 import { Progress } from "@avoid.quest/ui";
 
@@ -68,13 +69,20 @@ export function ProgressLine({
   position,
   duration,
   label = `${formatRuntime(Math.max(0, duration - position))} left`,
+  className,
 }: {
   position: number;
   duration: number;
   label?: string;
+  className?: string;
 }) {
   return (
-    <div className="flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground tabular-nums">
+    <div
+      className={cn(
+        "flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground tabular-nums",
+        className,
+      )}
+    >
       <Progress
         className="flex-1 **:data-[slot=progress-track]:h-0.5 **:data-[slot=progress-track]:rounded-none **:data-[slot=progress-track]:bg-foreground/25"
         value={Math.min(100, Math.max(0, (position / duration) * 100))}

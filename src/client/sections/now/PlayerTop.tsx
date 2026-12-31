@@ -29,7 +29,7 @@ export function PlayerTop({
   info: boolean;
   infoToggle: RefObject<HTMLButtonElement | null>;
   onInfo: (byPointer: boolean) => void;
-  /** Where Identify song puts its button. */
+  /** Where Identify song puts its button over a picture. */
   identifyControls: (element: HTMLDivElement | null) => void;
 }) {
   const shell = useShell();
@@ -111,7 +111,6 @@ export function PlayerTop({
 
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <SharingInPlayer />
-            <div ref={identifyControls} className="empty:hidden" />
             {current && artworkStage && infoButton}
           </div>
         </div>

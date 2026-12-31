@@ -1,15 +1,12 @@
-import { errorText } from "@/error-text";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Problem } from "@/components/Problem";
-import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import type { ApiCredentials } from "@/api/client";
 import { IdentifiedSongItem } from "./IdentifiedSongItem";
+import { useIdentifySong } from "./useIdentifySong";
 import { Button, Spinner } from "@avoid.quest/ui";
-import type { IdentifiedSong } from "../../shared/identified-song";
 
+/** Over a picture: a sign among its controls, and what it found in place. */
 export function IdentifySong({
   credentials,
   playbackId,
@@ -21,78 +18,8 @@ export function IdentifySong({
   connected: boolean;
   controls: HTMLElement | null;
 }) {
-  const request = useRef<AbortController | null>(null);
-  const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<IdentifiedSong | null>(null);
-  const client = useQueryClient();
-  const [error, setError] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
-  const cancelControl = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
-
-  useLayoutEffect(() => {
-    if (pending || !restoreFocus.current) return;
-    restoreFocus.current = false;
-    trigger.current?.focus();
-  }, [pending]);
-
-  // The player keys this component to the Couch, item and playback. Leaving it stops the request.
-  useEffect(
-    () => () => {
-      request.current?.abort();
-      request.current = null;
-    },
-    [],
-  );
-  useEffect(() => {
-    if (connected) return;
-    request.current?.abort();
-    request.current = null;
-    setPending(false);
-    setResult(null);
-    setError("");
-  }, [connected]);
-
-  async function identify() {
-    if (!connected || request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setPending(true);
-    setResult(null);
-    setError("");
-    try {
-      const found = await identifySong(credentials, playbackId, controller.signal);
-      if (request.current === controller && !controller.signal.aborted) {
-        setResult(found);
-        void client.invalidateQueries({ queryKey: identifiedSongsQuery(credentials).queryKey });
-      }
-    } catch (reason) {
-      if (request.current !== controller || controller.signal.aborted) return;
-      if (reason instanceof Error && reason.name === "TimeoutError")
-        setError("That took too long. Try again.");
-      else setError(errorText(reason));
-    } finally {
-      if (request.current === controller) {
-        restoreFocus.current = document.activeElement === cancelControl.current;
-        request.current = null;
-        setPending(false);
-      }
-    }
-  }
-
-  function cancel() {
-    request.current?.abort();
-    request.current = null;
-    restoreFocus.current = true;
-    setPending(false);
-  }
-
-  function clearResult() {
-    setResult(null);
-    setError("");
-    trigger.current?.focus();
-  }
-
+  const { identify, cancel, clear, pending, result, error, trigger, cancelControl } =
+    useIdentifySong({ credentials, playbackId, connected });
   return (
     <>
       {controls &&
@@ -149,13 +76,13 @@ export function IdentifySong({
                 size="icon-sm"
                 aria-label="Clear result"
                 title="Clear result"
-                onClick={clearResult}
+                onClick={clear}
               >
                 <X aria-hidden="true" />
               </Button>
             )}
           </div>
-          {result?.track && <IdentifiedSongItem entry={result} onDismiss={clearResult} />}
+          {result?.track && <IdentifiedSongItem entry={result} onDismiss={clear} />}
         </div>
       )}
     </>

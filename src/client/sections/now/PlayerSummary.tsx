@@ -3,11 +3,9 @@ import { Music2 } from "lucide-react";
 import { Description } from "@/components/DetailHeader";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { placeText } from "@/components/place";
-import { RadioNext, RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
+import { RadioStationLine } from "@/components/RadioSchedule";
 import { titleFit, titleLength } from "@/components/Stage";
-import { useRadioClock } from "@/radio-clock";
 import { deviceId } from "@/session/device-id";
-import { radioNext, type RadioGuide } from "../../../shared/radio";
 import { PlayerEndTime } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
 import { usePlayerCopy } from "./usePlayerCopy";
@@ -17,14 +15,15 @@ import { usePlaying } from "./usePlaying";
 export function PlayerSummary({
   info,
   infoRegion,
-  identifySong,
+  children,
 }: {
   info: boolean;
   infoRegion: RefObject<HTMLDivElement | null>;
-  identifySong: ReactNode;
+  /** What one can do with it here. */
+  children: ReactNode;
 }) {
   const { state, current, player, show, title, artwork, radio, live, separate } = usePlaying();
-  const { byline, context, linkedTitle, stationTags, guide } = usePlayerCopy();
+  const { byline, context, linkedTitle, stationTags } = usePlayerCopy();
   // The artwork stands at its own shape (docs/design.md, Room).
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
@@ -77,7 +76,7 @@ export function PlayerSummary({
         {copyContext}
         {place && <p className="text-sm font-medium sm:hidden">{place}</p>}
         {separateWindow && <p className="text-sm text-muted-foreground">In a separate window</p>}
-        {identifySong}
+        {children}
         <div
           ref={infoRegion}
           id="player-info"
@@ -85,13 +84,7 @@ export function PlayerSummary({
           className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
         >
           {byline && !live && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
-          {radio && (
-            <>
-              <RadioProgress show={show} />
-              <Description text={show?.description} />
-              <PlayerNextProgramme guide={guide} />
-            </>
-          )}
+          {radio && <Description text={show?.description} />}
           {!radio && (
             <PlayerEndTime state={state} className="text-sm text-muted-foreground tabular-nums" />
           )}
@@ -105,10 +98,4 @@ export function PlayerSummary({
       </div>
     </div>
   );
-}
-
-// The station's next show by the guide's own clock, so a broadcast boundary moves it on without re-rendering the player.
-function PlayerNextProgramme({ guide }: { guide?: RadioGuide }) {
-  const now = useRadioClock(guide ? [guide] : []);
-  return <RadioNext show={radioNext(guide, now)} className="mt-2" />;
 }

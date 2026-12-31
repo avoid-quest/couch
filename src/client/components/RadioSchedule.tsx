@@ -4,24 +4,32 @@ import { ProgressLine } from "./DurationBar";
 import { useRadioClock } from "@/radio-clock";
 import { MediaArtwork } from "./MediaArtwork";
 import { metaLine } from "@/media-caption";
+import { isToday } from "@/time-format";
 import { cn } from "@/lib/utils";
 
 /** Couch's clock (time-format.ts): local hours and minutes, with the weekday only when it isn't today. */
 const radioTime = (at: number, now = Date.now()) =>
   new Date(at).toLocaleString([], {
-    ...(new Date(at).toDateString() === new Date(now).toDateString() ? {} : { weekday: "short" }),
+    ...(isToday(at, now) ? {} : { weekday: "short" }),
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   });
 
 /** A broadcast's progress as the Stage's progress line, with what's left and its local window; never a seek control. */
-export function RadioProgress({ show }: { show?: RadioProgrammeDetails | null }) {
+export function RadioProgress({
+  show,
+  className,
+}: {
+  show?: RadioProgrammeDetails | null;
+  className?: string;
+}) {
   const now = useRadioClock([], show);
   if (show?.start === undefined || show.end === undefined || now < show.start || now >= show.end)
     return null;
   return (
     <ProgressLine
+      className={className}
       position={(now - show.start) / 1000}
       duration={(show.end - show.start) / 1000}
       label={`${Math.ceil((show.end - now) / 60_000)} min left, ${radioTime(show.start, now)}–${radioTime(show.end, now)}`}
