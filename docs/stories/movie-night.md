@@ -3,7 +3,8 @@
 Status: preview
 
 On Friday, four friends on the sofa search for a series on their phones, open
-it and choose **Play on** the TV. Giorgio uses **Remote** to pause for pizza and
+it and choose the TV with the arrow beside **Play**, which then says **Play on
+Living room TV** for the next one too. Giorgio uses **Remote** to pause for pizza and
 **Type on TV** to search for the next one. A week later Home's **Continue** row,
 or the series' **Resume**, picks up at the next episode.
 

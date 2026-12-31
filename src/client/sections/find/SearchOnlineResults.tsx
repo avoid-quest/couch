@@ -102,7 +102,7 @@ export type SearchCollection = {
   duration?: number | null;
   fromStart?: () => void;
   playAll?: () => void;
-  playOn?: (deviceId: string) => void;
+  playOn?: (on: PlayOutput[]) => void;
   playNext?: () => void;
   queueAll?: () => void;
   save?: () => void;
@@ -135,6 +135,7 @@ export type SearchPlaybackProps = {
 };
 export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 export const searchError = (reason: unknown) =>
   reason instanceof Error ? reason.message : "Didn't respond.";
 /**
@@ -235,7 +236,7 @@ type Props = SearchPlaybackProps & {
   context?: MediaCollection;
   onPlayHistory?: (
     item: HistoryItem,
-    options: { fromStart?: boolean; on?: string },
+    options: { fromStart?: boolean; on?: PlayOutput[] },
   ) => Promise<boolean>;
 };
 export function SearchOnlineResults(props: Props) {
@@ -388,7 +389,7 @@ function OnlineResults(props: Props) {
     item: ProviderItem,
     playNow: boolean,
     placement?: "next",
-    deviceId?: string,
+    on?: PlayOutput[],
     fromStart = false,
   ) {
     const send = async (signal: AbortSignal) => {
@@ -404,12 +405,12 @@ function OnlineResults(props: Props) {
         playNow,
         ...(fromStart ? { fromStart } : {}),
         ...(placement ? { placement } : {}),
-        ...(deviceId ? { deviceId } : {}),
+        ...(on ? { outputs: on } : {}),
       });
       if (ok && !signal.aborted) props.onEnqueued();
       return ok ?? false;
     };
-    const single = item.kind === "media" ? `${item.url} ${deviceId ?? ""}` : undefined;
+    const single = item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
     if (playNow) void start(single, `Couldn't play ${item.title}.`, send);
     else void action(`Couldn't queue ${item.title}.`, send);
   }
@@ -529,7 +530,8 @@ function OnlineResults(props: Props) {
                 {
                   label: "Play on",
                   disabled: !props.canPlay || busy || !props.onCommand,
-                  playOn: (deviceId: string) => play(item, true, undefined, deviceId),
+                  soundOnly: music,
+                  playOn: (on: PlayOutput[]) => play(item, true, undefined, on),
                 },
                 {
                   label: "Play next",
@@ -551,6 +553,17 @@ function OnlineResults(props: Props) {
                         label: "Play all",
                         disabled: !props.canPlay || busy || !props.onCommand,
                         run: () => play(item, true),
+                      },
+                      {
+                        label: "Play on",
+                        disabled: !props.canPlay || busy || !props.onCommand,
+                        soundOnly: music,
+                        playOn: (on: PlayOutput[]) => play(item, true, undefined, on),
+                      },
+                      {
+                        label: "Play next",
+                        disabled: busy || !props.onCommand,
+                        run: () => play(item, false, "next"),
                       },
                       {
                         label: "Queue all",
@@ -637,7 +650,7 @@ function OnlineResults(props: Props) {
         (start.collection.index != null && start.collection.index !== resume.collection?.index))
         ? { collection: start.collection, ...(!music ? { quality: props.quality } : {}) }
         : undefined;
-    const startItem = (fromStart = false, deviceId?: string) => {
+    const startItem = (fromStart = false, on?: PlayOutput[]) => {
       if (resume && props.onPlayHistory)
         void action(`Couldn't play ${resume.title}.`, () =>
           playOn.play(
@@ -647,10 +660,10 @@ function OnlineResults(props: Props) {
                 on,
                 ...(resumeSelection ? { selection: resumeSelection } : {}),
               }),
-            deviceId,
+            on,
           ),
         );
-      else if (start) play(start, true, undefined, deviceId, fromStart);
+      else if (start) play(start, true, undefined, on, fromStart);
     };
     const selectedSaved =
       !!selected &&
@@ -660,7 +673,7 @@ function OnlineResults(props: Props) {
     // Without the season's episodes yet, Play plays the season from its first.
     const playSeason =
       season && props.onCommand && !start && !afterPlaying
-        ? (deviceId?: string) =>
+        ? (on?: PlayOutput[]) =>
             void action(
               `Couldn't play ${season.title}.`,
               () =>
@@ -672,7 +685,7 @@ function OnlineResults(props: Props) {
                   ...(season.collection ? { collection: season.collection } : {}),
                   playNow: true,
                   quality: props.quality,
-                  ...(deviceId ? { deviceId } : {}),
+                  ...(on ? { outputs: on } : {}),
                 }) ?? Promise.resolve(false),
             )
         : undefined;
@@ -687,7 +700,7 @@ function OnlineResults(props: Props) {
             : playSeason
               ? episodeLabel({ title: "", collection: { ...season!, index: 0 } })
               : undefined;
-    const list = (playNow: boolean, deviceId?: string) =>
+    const list = (playNow: boolean, on?: PlayOutput[]) =>
       props.onCommand &&
       props.url &&
       linkPlays(linkTarget(props.url)) &&
@@ -707,7 +720,7 @@ function OnlineResults(props: Props) {
                   ...(selected?.collection ? { collection: selected.collection } : {}),
                   playNow,
                   quality: props.quality,
-                  ...(deviceId ? { deviceId } : {}),
+                  ...(on ? { outputs: on } : {}),
                 }) ?? Promise.resolve(false),
             )
         : undefined;
@@ -756,11 +769,9 @@ function OnlineResults(props: Props) {
                       : list(true),
               playOn:
                 start || resume
-                  ? (deviceId) => startItem(false, deviceId)
+                  ? (on) => startItem(false, on)
                   : (playSeason ??
-                    (!afterPlaying && list(true)
-                      ? (deviceId) => list(true, deviceId)?.()
-                      : undefined)),
+                    (!afterPlaying && list(true) ? (on) => list(true, on)?.() : undefined)),
               queueAll:
                 selected?.kind === "media" && props.onCommand
                   ? () => play(selected, false)

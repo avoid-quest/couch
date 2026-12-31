@@ -496,7 +496,8 @@ function CollectionHeader({
           disabled,
         }
       }
-      fromStart={c.fromStart && { label: "From start", run: c.fromStart, disabled }}
+      fromStart={c.fromStart && { run: c.fromStart, disabled }}
+      next={c.playNext && { run: c.playNext, disabled: c.disabled }}
       queue={
         c.queueAll && {
           label: c.single ? "Queue" : "Queue all",
@@ -505,11 +506,10 @@ function CollectionHeader({
         }
       }
       save={c.save && { saved: !!c.saved, run: c.save, disabled: c.disabled || c.saveDisabled }}
-      playOn={c.playOn && { run: c.playOn, disabled }}
+      playOn={c.playOn && { run: c.playOn, disabled, soundOnly: shape === "square" }}
       more={[
         ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }, within) : []),
         ...browserActions(c.url),
-        ...(c.playNext ? [{ label: "Play next", disabled: c.disabled, run: c.playNext }] : []),
       ]}
     />
   );

@@ -290,6 +290,13 @@
   background: var(--foreground);
   color: var(--background);
 }
+/* A row's tick turns with it. */
+:where([data-keyboard])
+  [role="menuitemcheckbox"]:is(:focus-visible, :where(.tv-presentation) :focus) {
+  --primary: var(--background);
+  --primary-foreground: var(--foreground);
+  --input: var(--background);
+}
 [data-slot="input"]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   color-scheme: light;
 }
@@ -305,6 +312,7 @@
   ),
 [data-sonner-toast]
   [data-button]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
+:where([data-keyboard]) [role="menuitem"][data-strong]:focus,
 :is([role="slider"], [role="switch"], [role="checkbox"]):is(
   :focus-visible,
   :where([data-keyboard] .tv-presentation) :focus

@@ -54,8 +54,10 @@ export function useLiveSourceHits(query: string): SearchHit[] {
                 disabled: !connected,
                 sharingDeviceId: heldOutOf(source),
                 liveAudio: live,
-                playOn: (deviceId) => {
-                  void run({ type: "playLive", sourceId: source.id, deviceId });
+                // A capture starts on one Device; others join it in Where it plays.
+                oneDevice: true,
+                playOn: ([output]) => {
+                  void run({ type: "playLive", sourceId: source.id, deviceId: output!.deviceId });
                 },
               },
               ...(live

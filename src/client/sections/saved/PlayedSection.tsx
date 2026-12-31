@@ -16,6 +16,7 @@ import { failed } from "@/toasts";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { Credentials } from "../../session/session";
 import { SavedEmpty, SavedError, SavedStatus } from "./SavedStatus";
+import type { PlayOutput } from "../../../shared/play-on";
 
 /** How far an item got, in the meta line's words: what's left where Play resumes it, else its length. */
 const progress = (item: HistoryItem) =>
@@ -27,7 +28,7 @@ const progress = (item: HistoryItem) =>
 
 /**
  * History, newest first, as Saved's other tabs: one meta line and a "…". Each row opens its History Details, which also
- * holds From start and Remove from Continue with Undo.
+ * holds Play from the start and Remove from Continue with Undo.
  */
 export function PlayedSection({
   origin,
@@ -44,11 +45,12 @@ export function PlayedSection({
   const items = connected ? (history.data?.items ?? []) : [];
   const loading = connected && history.isPending;
   const shape = majorityShape(items.map(historyShape));
-  const queue = (item: HistoryItem) =>
+  const queue = (item: HistoryItem, placement?: "next") =>
     void session
       ?.queue(item.title, () =>
         apiSend({ origin, token }, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
           profileId: session.state?.activeProfile.id,
+          placement,
         }),
       )
       .catch((reason) => failed(`Couldn't queue ${item.title}.`, reason));
@@ -74,7 +76,7 @@ export function PlayedSection({
           {items.map((item) => {
             const href = itemLocation("history", item.mediaId);
             const playable = connected && shell.available && !!(item.playable || item.queueEntryId);
-            const start = (on?: string) =>
+            const start = (on?: PlayOutput[]) =>
               shell.playHistory(item, { fromStart: item.position === 0, on });
             const caption = historyCaption(item);
             return (
@@ -104,7 +106,13 @@ export function PlayedSection({
                   {
                     label: "Play on",
                     disabled: !playable || !item.playable,
-                    playOn: (deviceId) => void play(start, deviceId),
+                    soundOnly: historyShape(item) === "square",
+                    playOn: (on) => void play(start, on),
+                  },
+                  {
+                    label: "Play next",
+                    disabled: !connected || !session,
+                    run: () => queue(item, "next"),
                   },
                   { label: "Queue", disabled: !connected || !session, run: () => queue(item) },
                   ...browserActions(item.url),

@@ -74,7 +74,7 @@ export function HitTile({
       onClick={() => primary.run()}
       menu={[
         ...(play && hit.primary.label !== "Play" ? [hit.primary] : []),
-        ...hit.actions.filter((action) => action.label !== primary.label),
+        ...hit.actions.filter(({ label }) => label.startsWith("Play") || label !== primary.label),
       ]}
     />
   );
@@ -178,22 +178,18 @@ export const HitList = memo(function HitList({
                     }
               }
               // A press that plays keeps the hit's own destination (a station's page) in the menu as Open.
-              menu={
-                play || hit.primary.label === "Play"
+              menu={[
+                ...(play && hit.primary.label !== "Play"
                   ? [
-                      ...(play && hit.primary.label !== "Play"
-                        ? [
-                            {
-                              label: hit.primary.label,
-                              disabled: hit.primary.disabled,
-                              run: hit.primary.run,
-                            },
-                          ]
-                        : []),
-                      ...hit.actions.filter((action) => action.label !== "Play"),
+                      {
+                        label: hit.primary.label,
+                        disabled: hit.primary.disabled,
+                        run: hit.primary.run,
+                      },
                     ]
-                  : hit.actions
-              }
+                  : []),
+                ...hit.actions,
+              ]}
             >
               {hit.radio?.next && (
                 <RadioSlot

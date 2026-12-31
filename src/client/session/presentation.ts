@@ -37,3 +37,5 @@ export const deviceKind = () =>
       : Math.min(screen.width, screen.height) < 600
         ? "phone"
         : "tablet";
+/** This Device in a sentence: "Play goes to this phone". */
+export const thisDevice = () => `this ${deviceKind()}`;

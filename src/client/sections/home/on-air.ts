@@ -113,8 +113,7 @@ export function useStationSave() {
 }
 
 /**
- * A station tile's menu, its Details' verbs: Details itself (the tile's press plays), Queue, Save or Saved, and Play
- * on. A station played from a link may be in no list, so its tile is where it can be saved.
+ * A station tile's menu, its Details' verbs and Details itself, since the tile's press plays. A station played from a link may be in no list, so its tile is where it can be saved.
  */
 export function useStationMenu() {
   const { available, enqueueRadio } = useShell();
@@ -125,7 +124,13 @@ export function useStationMenu() {
   return (station: RadioStation): MenuAction[] => {
     const favorite = save(station);
     return [
+      { label: "Play", disabled: !available, run: () => void enqueueRadio(station, true) },
       { label: "Details", run: () => details.open(itemLocation("radio", station.id)) },
+      {
+        label: "Play next",
+        disabled: !connected,
+        run: () => void enqueueRadio(station, false, { placement: "next" }),
+      },
       { label: "Queue", disabled: !connected, run: () => void enqueueRadio(station, false) },
       {
         label: favorite.saved ? "Saved" : "Save",
@@ -137,7 +142,8 @@ export function useStationMenu() {
       {
         label: "Play on",
         disabled: !available,
-        playOn: (deviceId) => void play((on) => enqueueRadio(station, true, on), deviceId),
+        soundOnly: true,
+        playOn: (on) => void play((on) => enqueueRadio(station, true, { on }), on),
       },
     ];
   };

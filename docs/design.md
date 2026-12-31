@@ -102,6 +102,8 @@ In `src/client/components`:
   2:3 posters, 16:9 videos, square music and stations, round channels),
   `mediaCaption`, `metaLine`
 - `ContentFilters`, `BrowsePagination`, `ContentLink`, `RowMenu`
+- `PlayButton`: Play wherever it stands as a word. Its main part says where it
+  plays; its arrow holds every other way (`PlayWays`, which item menus use too)
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),
   `PlaybackThumbnail`, `VolumeButton`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface
@@ -118,7 +120,7 @@ Portalled surfaces share `z-50`; later portals cover earlier ones.
 Sentence case, short: say what happened and what to do next. Parts of a line
 join with commas (`metaLine`), never middle dots. Shared strings live in
 `src/client/copy.ts`. Verbs are the same everywhere: Play, Pause, Stop, Next,
-Play next, Queue, Save, Open, Resume, From start, Remove, Hide. Couch's own words:
+Play next, Queue, Save, Open, Resume, Play from the start, Remove, Hide. Couch's own words:
 Where it plays, Move here, Play on {name}, Remote, Share on network, Up next (the
 list), Queue (the verb), admin. Words for people follow
 [voice](product/voice.md).

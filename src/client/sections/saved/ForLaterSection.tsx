@@ -18,8 +18,9 @@ import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
 import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
 import { useRemovals } from "./removals";
+import type { PlayOutput } from "../../../shared/play-on";
 
-type Mode = "play" | "append" | "remove";
+type Mode = "play" | "append" | "next" | "remove";
 
 export function ForLaterSection({
   origin,
@@ -59,22 +60,10 @@ export function ForLaterSection({
   const { play } = usePlayOn();
   const removals = useRemovals(credentials);
   const action = useMutation({
-    mutationFn: ({
-      item,
-      mode,
-      deviceId,
-    }: {
-      item: ForLaterItem;
-      mode: Mode;
-      deviceId?: string;
-    }) => {
+    mutationFn: ({ item, mode, on }: { item: ForLaterItem; mode: Mode; on?: PlayOutput[] }) => {
       if (mode === "remove") return removals.fromLater(item);
-      const send = (on?: string) => loadForLater(credentials, item.id, mode, on);
-      return mode === "play"
-        ? play(send, deviceId)
-        : mode === "append" && session
-          ? session.queue(item.title, send)
-          : send();
+      const send = (on?: PlayOutput[]) => loadForLater(credentials, item.id, mode, on);
+      return mode === "play" ? play(send, on) : session ? session.queue(item.title, send) : send();
     },
   });
   // A pending reorder renders its order so a move shows immediately.
@@ -96,10 +85,10 @@ export function ForLaterSection({
     list,
     () => section.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? heading.current,
   );
-  const act = (item: ForLaterItem, mode: Mode, index: number, deviceId?: string) => {
+  const act = (item: ForLaterItem, mode: Mode, index: number, on?: PlayOutput[]) => {
     if (!connected || pending) return;
     if (mode === "remove") removing(item.id, index);
-    action.mutate({ item, mode, deviceId });
+    action.mutate({ item, mode, on });
   };
   // Move up and Move down, as the ordered ids the server persists.
   const order = (index: number, offset: number) =>
@@ -179,7 +168,13 @@ export function ForLaterSection({
                     {
                       label: "Play on",
                       disabled: !connected || !canPlay || pending,
-                      playOn: (deviceId) => act(item, "play", index, deviceId),
+                      soundOnly: savedShape(item) === "square",
+                      playOn: (on) => act(item, "play", index, on),
+                    },
+                    {
+                      label: "Play next",
+                      disabled: !connected || pending,
+                      run: () => act(item, "next", index),
                     },
                     {
                       label: "Queue",

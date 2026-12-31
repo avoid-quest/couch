@@ -381,16 +381,6 @@ export function playOnTargets(state: State, here: string) {
   return online.length > 1 ? online : [];
 }
 
-/** The device "Playing on {name}" names after a play this window started: the target, unless it is this device. */
-export const playingOn = (
-  state: Pick<ClientSessionState, "devices"> | null | undefined,
-  target: string | undefined,
-  here: string,
-) =>
-  target && target !== here
-    ? state?.devices?.find((device) => device.id === target)?.name
-    : undefined;
-
 /**
  * A row's level (Level.tsx): none unless its sound is in the playback; moving while the playback sounds (`sounding`)
  * and this device's sound comes out (online, not muted, and its speaker playing), else flat.

@@ -25,6 +25,7 @@ type Options = {
     intent: number | undefined,
     authorize: () => void,
     playedBy?: PlaybackActor,
+    placement?: "next",
   ) => void;
 };
 type Row = { id: string; entry: string };
@@ -272,7 +273,7 @@ export function createForLater({
             return new Response(null, { status: 405, headers: { Allow: "POST" } });
           const mode = await settingField(request, "mode");
           authorize();
-          if (mode !== "play" && mode !== "append")
+          if (mode !== "play" && mode !== "append" && mode !== "next")
             throw new ControllerError("Choose Play or Add to Up next.");
           const entry = get(id);
           await prepare(entry);
@@ -284,6 +285,7 @@ export function createForLater({
             mode === "play" ? reservePlay(playedBy) : undefined,
             authorize,
             playedBy,
+            mode === "next" ? "next" : undefined,
           );
           return Response.json({ ok: true });
         }

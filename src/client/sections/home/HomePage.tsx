@@ -7,7 +7,7 @@ import { usePlaybackClock } from "@/session/playback-clock";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Stage, StageTitle } from "@/components/Stage";
@@ -18,7 +18,9 @@ import { Shelf } from "@/components/Shelf";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { usePlayOn } from "@/components/PlayOn";
+import { FROM_START, usePlayOn, waysOf } from "@/components/PlayOn";
+import { PlayButton } from "@/components/PlayButton";
+import { verbRow } from "@/components/DetailHeader";
 import { continueQuery, historyQuery } from "@/api/progress";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
@@ -79,11 +81,19 @@ import {
   type ProviderId,
 } from "../../../shared/providers";
 import type { CoverSizes } from "../../../shared/media";
+import type { PlayOutput } from "../../../shared/play-on";
 
+/** How an item plays or queues: on the Devices Play on names, or next in Up next. */
+export type PlayHow = { on?: PlayOutput[]; placement?: "next" };
 /** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
   item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId">,
-  options: { fromStart?: boolean; position?: number; on?: string; selection?: HistorySelection },
+  options: {
+    fromStart?: boolean;
+    position?: number;
+    on?: PlayOutput[];
+    selection?: HistorySelection;
+  },
 ) => Promise<boolean>;
 
 // A shelf scrolls, so it holds more than fits; a board's list holds its first few. Their headings open the rest.
@@ -155,16 +165,16 @@ export function HomePage() {
     mutationFn: ({
       item,
       fromStart,
-      deviceId,
+      on,
     }: {
       item: HistoryItem;
       fromStart: boolean;
-      deviceId?: string;
-    }) => play((on) => shell.playHistory(item, { fromStart, on }), deviceId),
+      on?: PlayOutput[];
+    }) => play((on) => shell.playHistory(item, { fromStart, on }), on),
   });
   const resumable = (item: HistoryItem) =>
     available && !resume.isPending && !!(item.playable || item.queueEntryId);
-  // Each tile's menu holds its Details' verbs: Details itself where the press plays, else the press's own verb.
+  // Each tile's menu holds its Details' verbs, and Details itself where the press plays.
   const stationMenu = useStationMenu();
   const queueItem = (title: string, work: () => Promise<unknown>) =>
     void queued(title, work).catch((reason) => failed(`Couldn't queue ${title}.`, reason));
@@ -172,37 +182,45 @@ export function HomePage() {
   const remove = (title: string, work: () => Promise<unknown>) =>
     void work().catch((reason) => failed(`Couldn't remove ${title}.`, reason));
   const historyMenu = (item: HistoryItem, resumes: boolean): MenuAction[] => [
-    resumes
-      ? { label: "Details", run: () => details.open(itemLocation("history", item.mediaId)) }
-      : {
-          label: item.position > 0 ? "Resume" : "Play",
-          disabled: !resumable(item),
-          run: () => resume.mutate({ item, fromStart: item.position === 0 }),
-        },
+    {
+      label: item.position > 0 ? "Resume" : "Play",
+      disabled: !resumable(item),
+      run: () => resume.mutate({ item, fromStart: item.position === 0 }),
+    },
+    ...(resumes
+      ? [
+          {
+            label: "Details",
+            run: () => details.open(itemLocation("history", item.mediaId)),
+          },
+        ]
+      : []),
     ...(item.position > 0
       ? [
           {
-            label: "From start",
+            label: FROM_START,
             disabled: !resumable(item),
             run: () => resume.mutate({ item, fromStart: true }),
           },
         ]
       : []),
-    {
-      label: "Queue",
+    ...([undefined, "next"] as const).map((placement) => ({
+      label: placement ? "Play next" : "Queue",
       disabled: !connected,
       run: () =>
         queueItem(item.title, () =>
           apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
             profileId: state?.activeProfile.id,
+            placement,
           }),
         ),
-    },
+    })),
     ...browserActions(item.url),
     {
       label: "Play on",
       disabled: !resumable(item) || !item.playable,
-      playOn: (deviceId) => resume.mutate({ item, fromStart: item.position === 0, deviceId }),
+      soundOnly: historyShape(item) === "square",
+      playOn: (on) => resume.mutate({ item, fromStart: item.position === 0, on }),
     },
     ...(resumes
       ? [
@@ -215,18 +233,23 @@ export function HomePage() {
       : []),
   ];
   const savedMenu = (item: ForLaterItem): MenuAction[] => {
-    const start = (deviceId?: string) =>
-      void play((on) => loadForLater(credentials, item.id, "play", on), deviceId).catch((reason) =>
+    const start = (on?: PlayOutput[]) =>
+      void play((on) => loadForLater(credentials, item.id, "play", on), on).catch((reason) =>
         failed(`Couldn't play ${item.title}.`, reason),
       );
     return [
       { label: "Play", disabled: !available, run: () => start() },
-      {
-        label: "Queue",
+      ...(["next", "append"] as const).map((mode) => ({
+        label: mode === "next" ? "Play next" : "Queue",
         disabled: !connected,
-        run: () => queueItem(item.title, () => loadForLater(credentials, item.id, "append")),
+        run: () => queueItem(item.title, () => loadForLater(credentials, item.id, mode)),
+      })),
+      {
+        label: "Play on",
+        disabled: !available,
+        soundOnly: savedShape(item) === "square",
+        playOn: start,
       },
-      { label: "Play on", disabled: !available, playOn: start },
       ...browserActions(item.url),
       {
         label: "Remove",
@@ -300,6 +323,16 @@ export function HomePage() {
       if (!ok) leading.current = false;
     });
   };
+  // Its Play button's other ways take the hero's verbs away as its main part does.
+  const fromHero = (actions: MenuAction[]) =>
+    waysOf(actions).map(({ playOn, run, ...action }): MenuAction => {
+      const leads = !!playOn || action.label === FROM_START;
+      return {
+        ...action,
+        playOn: playOn && ((on) => ((leading.current = true), playOn(on))),
+        run: run && (() => ((leading.current = leads), run())),
+      };
+    });
   useEffect(() => {
     if (hero?.kind !== "playing" || !leading.current) return;
     leading.current = false;
@@ -455,25 +488,14 @@ export function HomePage() {
         ) : undefined
       }
     >
-      <Button
-        data-page-first
-        size="lg"
-        aria-label={on(`Resume ${hero.item.title}`)}
+      <PlayButton
+        pageFirst
+        title={hero.item.title}
+        label="Resume"
         disabled={!resumable(hero.item)}
-        onClick={() => playHero(hero.item, false)}
-      >
-        <Play aria-hidden="true" />
-        {on("Resume")}
-      </Button>
-      <Button
-        variant="ghost"
-        size="lg"
-        className="max-md:hidden"
-        disabled={!resumable(hero.item)}
-        onClick={() => playHero(hero.item, true)}
-      >
-        From start
-      </Button>
+        onPlay={() => playHero(hero.item, false)}
+        actions={fromHero(historyMenu(hero.item, true))}
+      />
       {/* Resume's playback destination lacks the history actions, so Continue keeps a Details stop. */}
       <Button
         variant="ghost"
@@ -500,16 +522,14 @@ export function HomePage() {
       meta={metaLine(...radioShowLabels(hero.show), radioHost(hero.show))}
       progress={<RadioProgress show={hero.show} />}
     >
-      <Button
-        data-page-first
-        size="lg"
-        aria-label={on(`Play ${hero.station.name}`)}
+      <PlayButton
+        pageFirst
+        title={hero.station.name}
+        label="Play"
         disabled={!available}
-        onClick={() => playRadioHero(hero.station)}
-      >
-        <Play aria-hidden="true" />
-        {on("Play")}
-      </Button>
+        onPlay={() => playRadioHero(hero.station)}
+        actions={fromHero(stationMenu(hero.station))}
+      />
     </HomeHero>
   ) : null;
 
@@ -1028,10 +1048,7 @@ function HomeHero({
       )}
       {progress}
       {children && (
-        <div
-          data-nav-row
-          className="mt-2 flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>[data-page-first]]:flex-1"
-        >
+        <div data-nav-row className={`mt-2 w-full ${verbRow}`}>
           {children}
         </div>
       )}

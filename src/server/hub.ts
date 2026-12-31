@@ -4107,13 +4107,14 @@ export async function createHub(options: HubOptions) {
       store.restoreSharedProgress(removed, expected);
       invalidate("progress");
     },
-    loadQueue: (entries, mode, authorize, playedBy) => {
+    loadQueue: (entries, mode, authorize, playedBy, placement) => {
       const playback = mediaPlayback(playedBy, mode === "play");
       playback.session.loadQueue(
         entries,
         mode,
         authorizePlayback(playback, authorize, playedBy?.deviceId ?? hostId()),
         playedBy,
+        placement,
       );
     },
     playHistory: (mediaId, startAt, authorize, playedBy, selection) => {
@@ -4310,10 +4311,10 @@ export async function createHub(options: HubOptions) {
       const playback = mediaPlayback(playedBy, mode === "play");
       playback.session.loadQueue(
         entries,
-        mode,
+        mode === "next" ? "append" : mode,
         authorizePlayback(playback, authorize ?? (() => {}), playedBy?.deviceId ?? hostId()),
         playedBy,
-        undefined,
+        mode === "next" ? "next" : undefined,
         title,
       );
     },
@@ -4405,7 +4406,7 @@ export async function createHub(options: HubOptions) {
           playback.session.command({ type: "stop" });
       }
     },
-    enqueue: (channel, playNow, authorize, playedBy) => {
+    enqueue: (channel, playNow, authorize, playedBy, placement) => {
       const playback = mediaPlayback(playedBy, !!playNow);
       const permitted = authorizePlayback(playback, authorize, playedBy?.deviceId ?? hostId());
       const existing = stateOf(playback).queue.find(
@@ -4430,6 +4431,7 @@ export async function createHub(options: HubOptions) {
               station: { id: channel.id, name: channel.name },
             },
             playNow,
+            ...(placement ? { placement } : {}),
           },
           permitted,
           playedBy,
@@ -4463,12 +4465,17 @@ export async function createHub(options: HubOptions) {
       if (entry.source.startsWith("radio:")) radio.getPlayable(entry.source.slice(6));
     },
     reservePlay: (playedBy) => own(playedBy).session.reservePlay(),
-    enqueue: (entry, intent, authorize, playedBy) => {
+    enqueue: (entry, intent, authorize, playedBy, placement) => {
       const playback = mediaPlayback(playedBy, intent !== undefined),
         permitted = authorizePlayback(playback, authorize, playedBy?.deviceId ?? hostId());
       if (intent !== undefined)
         playback.session.playNewEntries([entry], { intent, authorize: permitted, playedBy });
-      else playback.session.command({ type: "enqueue", entry }, permitted, playedBy);
+      else
+        playback.session.command(
+          { type: "enqueue", entry, ...(placement ? { placement } : {}) },
+          permitted,
+          playedBy,
+        );
     },
   });
   // Ends everything a Device's token authorized: its connections, audio, publications and outputs.

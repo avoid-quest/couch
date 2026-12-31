@@ -442,7 +442,14 @@ export function SessionGate({
               action.playNow) ||
               (action.type === "playLive" && action.playNow !== false))
           )
-            announcePlay(readObservation(), action.deviceId);
+            announcePlay(
+              readObservation(),
+              "outputs" in action && action.outputs
+                ? action.outputs
+                : action.deviceId
+                  ? [{ deviceId: action.deviceId }]
+                  : undefined,
+            );
           // A TV resumes on itself.
           if (current() && !tvPresentation && resumesSomewhere(action, before))
             announcePlay(readObservation());
