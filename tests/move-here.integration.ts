@@ -376,3 +376,54 @@ test(
     }
   },
 );
+
+for (const fails of [false, true])
+  test(
+    `Play pressed again while the film opens ${fails ? "fails" : "starts"} with the first`,
+    { timeout: 20_000 },
+    async () => {
+      const f = await liveFixture(),
+        film = await filmServer();
+      try {
+        const { tv, playbackId } = await switchedOff(f, { source: film.source, secure: true });
+        const answer = film.hold(),
+          asked = film.asked(),
+          before = tv.messages.length;
+        const press = (paused = false) => f.receiver.command({ type: "pause", playbackId, paused });
+        const first = press();
+        await until(() => film.asked() > asked);
+        await press(true);
+        let answered = false;
+        const second = press().finally(() => {
+          answered = true;
+        });
+        // An answer of its own would be here within a few others.
+        for (let answers = 0; answers < 5; answers++) await f.receiver.ask();
+        assert.equal(answered, false);
+        if (fails) {
+          tv.socket.close();
+          await until(
+            () => !f.receiver.state.devices?.find((device) => device.id === tv.id)?.online,
+          );
+        }
+        answer();
+        const results = await Promise.all([first, second]);
+        assert.deepEqual(
+          results.map(({ ok }) => ok),
+          [!fails, !fails],
+        );
+        if (fails) {
+          assert.ok(results[0].error);
+          assert.equal(results[1].error, results[0].error);
+          await until(() => f.receiver.state.player.error === "Waiting for a Device.");
+        } else {
+          await until(() => tv.load()?.playbackId !== playbackId);
+          assert.equal(tv.load()!.paused, false);
+          assert.equal(loadsSince(tv, before), 1);
+        }
+      } finally {
+        film.close();
+        await f.close();
+      }
+    },
+  );

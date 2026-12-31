@@ -526,8 +526,10 @@ export async function createHub(options: HubOptions) {
     // inSync: its live inputs play buffered in its Sendspin group when they span Devices (docs/adr/0001).
     // bufferFailure: the buffered stream its relayed receivers waited for failed during this item.
     // silenced: the levels its Volume last brought to 0, so raising it again restores their proportion.
+    // resuming: a Play that brings it to a Device again, whose outcome another Play meanwhile shares.
     generation?: number;
     moving?: symbol;
+    resuming?: Promise<void>;
     inSync?: boolean;
     bufferFailure?: { playbackId: string; error: string };
     silenced?: Map<string, number>;
@@ -3069,11 +3071,14 @@ export async function createHub(options: HubOptions) {
     };
     free();
     try {
-      await sendTo(playback, outputFor(deviceId, actor), free, actor, true);
+      playback.resuming = sendTo(playback, outputFor(deviceId, actor), free, actor, true);
+      await playback.resuming;
     } catch (error) {
       // It waits as before, so a Device that joins later doesn't start it for a Play that failed.
       if (!playback.outputs.length) playback.session.wait(waitingForDevice);
       throw error;
+    } finally {
+      playback.resuming = undefined;
     }
     if (!tv) return;
     selectDevice(actor, actor);
@@ -6403,7 +6408,10 @@ export async function createHub(options: HubOptions) {
               !sourceOf(playback)
             )
               await resume(playback, permitted, deviceId);
-            else await playback.session.command(action, permitted, playedBy);
+            else {
+              await playback.session.command(action, permitted, playedBy);
+              if (action.type === "pause" && !action.paused) await playback.resuming;
+            }
             if (action.type === "stop") restoreControllers(playback);
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);
