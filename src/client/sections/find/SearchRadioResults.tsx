@@ -164,7 +164,7 @@ function RadioResults(props: Props) {
             }
           : {
               label: "Play",
-              disabled: !props.canPlay || busy || !props.onCommand,
+              disabled: !props.canPlay || !props.onCommand,
               run: () => play(station, true),
             },
         actions: [
@@ -175,7 +175,7 @@ function RadioResults(props: Props) {
               ]),
           {
             label: "Play",
-            disabled: !props.canPlay || busy || !props.onCommand,
+            disabled: !props.canPlay || !props.onCommand,
             run: () => play(station, true),
           },
           {

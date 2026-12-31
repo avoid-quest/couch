@@ -502,7 +502,7 @@ function OnlineResults(props: Props) {
             ? [
                 {
                   label: "Play",
-                  disabled: !props.canPlay || busy || !props.onCommand,
+                  disabled: !props.canPlay || !props.onCommand,
                   run: () => play(item, true),
                 },
                 {
