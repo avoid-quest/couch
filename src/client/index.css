@@ -1187,36 +1187,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
     display: none;
   }
 }
-/* Wrap Live's connection and error status within the screen beside the tools. */
-.player-control-row:has(> [data-live-participation]) {
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.player-control-row > [data-live-participation] {
-  grid-column: 1;
-  justify-self: start;
-  gap: 0.5rem;
-}
-.player-control-row:has(> [data-live-participation]) > [data-player-tools] {
-  grid-column: 2;
-}
-/* Live's status can be a full error sentence. Keep it out of the bar's intrinsic-width transport column. */
-[data-bar-row]:has(> [data-live-participation]) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-}
-@media (width < 40rem) {
-  [data-bar-row]:has(> [data-live-participation]) {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  [data-bar-row]:has(> [data-live-participation]) > [data-live-participation] {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-  [data-bar-row]:has(> [data-live-participation]) > [data-bar-tools] {
-    grid-row: 1;
-    grid-column: 2;
-  }
-}
 @media (max-height: 500px) {
   [data-artwork-stage] .player-workspace {
     inset-block: 3.5rem calc(var(--bottom-bar, 10rem) + 0.5rem);

@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Action, PlaybackControls, ReceiverState } from "../src/shared/protocol";
+import type { Action, PlaybackControls } from "../src/shared/protocol";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { VolumeMove } from "../src/client/session/move-volume";
@@ -83,8 +83,11 @@ mock.module("../src/client/session/now-playing", () => ({
   loseLive() {},
   playAgain() {},
 }));
-const { PlaybackTransport, PlaybackVolume, LiveParticipation } =
+const { PlaybackTransport, PlaybackVolume } =
   await import("../src/client/components/PlaybackTransport");
+const { ListenButton } = await import("../src/client/sections/live/ListenButton");
+const { listeningNow, listeningWords, useListening } =
+  await import("../src/client/sections/live/useListening");
 const { StopButton } = await import("../src/client/components/StopButton");
 const { PlayButton } = await import("@videojs/react");
 const { KeyboardShortcuts } = await import("../src/client/sections/shell/KeyboardShortcuts");
@@ -274,7 +277,9 @@ test("Join always targets this listener even while its browser controls a TV", a
     outputs: [],
   };
   sent.length = 0;
-  const tree = read(() => LiveParticipation({ state, connected: true, run }));
+  const tree = read(() =>
+    ListenButton({ listening: useListening({ state, connected: true, run }) }),
+  );
   expect(buttons(tree)[0]!.props.disabled).toBe(false);
   await buttons(tree)[0]!.props.onClick!();
   expect(sent).toEqual([{ type: "playLive", sourceId: "source", deviceId: here }]);
@@ -286,18 +291,41 @@ test("Join always targets this listener even while its browser controls a TV", a
   expect(sent.at(-1)).toEqual({ type: "playLive", sourceId: "source", deviceId: here });
 });
 
-test("a listener reads Listening only once its own player has sound, though the Live plays", () => {
-  const word = (receiver: ReceiverState) => {
-    state = {
-      ...fixture(),
-      player: { ...fixture().player, status: "playing", buffering: false },
-      outputs: [{ deviceId: here, picture: false, sound: true, state: receiver }],
-    };
-    const tree = read(() => LiveParticipation({ state, connected: true, run }));
-    return elements(tree).find((item) => item.props.role === "status")!.props.children;
-  };
-  expect(word("joining")).toBe("Waiting for audio…");
-  expect(word("playing")).toBe("Listening");
+test("a listener is listening only once its own player has sound, though the Live plays", () => {
+  const now = (change: Partial<Parameters<typeof listeningNow>[0]> = {}) =>
+    listeningNow({
+      player: { status: "playing" },
+      receiver: "playing",
+      connected: true,
+      isBlocked: false,
+      ...change,
+    });
+  expect(now()).toBe("listening");
+  expect(now({ receiver: "joining" })).toBe("joining");
+  // Joining it can't be held back yet; then the browser waits for a touch, whatever the player reports.
+  expect(now({ receiver: "joining", isBlocked: true })).toBe("joining");
+  expect(now({ isBlocked: true })).toBe("waiting");
+  expect(now({ player: { status: "playing", buffering: true } })).toBe("waiting");
+  expect(now({ player: { status: "loading" } })).toBe("waiting");
+  expect(now({ connected: false, receiver: "joining" })).toBe("reconnecting");
+  // The page and the bar say that, and not what Core says of the Live.
+  state = fixture();
+  state.outputs = [{ deviceId: here, picture: false, sound: true, state: "joining" }];
+  let word = "";
+  read(() => {
+    word = useListening({ state, connected: true, run }).word;
+  });
+  expect(word).toBe(listeningWords.joining);
+});
+
+test("Leave leaves only what this device listens to", async () => {
+  state = fixture();
+  sent.length = 0;
+  const tree = read(() =>
+    ListenButton({ listening: useListening({ state, connected: true, run }) }),
+  );
+  await buttons(tree)[0]!.props.onClick!();
+  expect(sent).toEqual([{ type: "leave", playbackId: "load-generation" }]);
 });
 
 test("audience volume and mute read and change only its own device; Remote can name an authorized output", async () => {

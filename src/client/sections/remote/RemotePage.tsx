@@ -218,12 +218,7 @@ export function RemotePage() {
             )}
             {state && credentials && (
               <CouchPlayer state={state} run={send}>
-                <PlaybackTransport
-                  state={state}
-                  connected={ready}
-                  run={send}
-                  participation={false}
-                />
+                <PlaybackTransport state={state} connected={ready} run={send} asksHere={false} />
                 {current && <PlaybackTimeline state={state} connected={ready} />}
               </CouchPlayer>
             )}
