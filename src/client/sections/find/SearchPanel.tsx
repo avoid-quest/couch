@@ -263,6 +263,8 @@ export function SearchPanel(props: Props) {
     sources: [],
   });
   const expandedSources = expanded.key === resultsKey ? expanded.sources : [];
+  const expand = (source: string) =>
+    setExpanded({ key: resultsKey, sources: [...expandedSources, source] });
   const shelves = order
     .filter(inScope)
     .map((source) => ({
@@ -414,15 +416,7 @@ export function SearchPanel(props: Props) {
                   ))}
                 {!expandedSources.includes(shelf.source) && shelf.hits.length > 12 && (
                   <li className="shrink-0 self-center">
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        setExpanded({
-                          key: resultsKey,
-                          sources: [...expandedSources, shelf.source],
-                        })
-                      }
-                    >
+                    <Button variant="ghost" onClick={() => expand(shelf.source)}>
                       {shelf.hits.length - 12} more
                     </Button>
                   </li>
@@ -430,7 +424,7 @@ export function SearchPanel(props: Props) {
               </Shelf>
             );
           })}
-          <MoreResults summaries={shown} />
+          <MoreResults summaries={shown} onMore={expand} />
           {/* A scope from the field that holds nothing says so, with the way back to everything the query found. */}
           {props.connected && !asking.length && !scoped.length && found.length > 0 && (
             <Empty role="status">
@@ -664,7 +658,14 @@ function SearchSkeleton() {
   );
 }
 
-function MoreResults({ summaries }: { summaries: Entry[] }) {
+/** What each source has beyond what it sent; its shelf opens whole (`onMore`), so what comes shows. */
+function MoreResults({
+  summaries,
+  onMore,
+}: {
+  summaries: Entry[];
+  onMore: (source: string) => void;
+}) {
   const more = summaries.filter(([, summary]) => summary.more);
   return more.length ? (
     <div className="flex flex-wrap gap-2">
@@ -674,7 +675,10 @@ function MoreResults({ summaries }: { summaries: Entry[] }) {
           variant="outline"
           className="h-auto min-h-8 max-w-full whitespace-normal"
           disabled={summary.moreDisabled}
-          onClick={summary.more}
+          onClick={() => {
+            onMore(source);
+            summary.more!();
+          }}
         >
           More from {source}
         </Button>
