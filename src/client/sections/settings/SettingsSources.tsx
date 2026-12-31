@@ -102,6 +102,7 @@ function SourceLink({
   return (
     <Link
       data-slot="field"
+      data-setting={settingsPages[page].label}
       className="flex min-h-16 items-center gap-6 border-b border-border/60 py-3"
       to={settingsPages[page].path}
     >

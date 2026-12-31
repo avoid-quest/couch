@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { ButtonLink } from "@/components/ButtonLink";
@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
 import { SettingsNav } from "./SettingsNav";
+import { useFoundSetting } from "./found-setting";
 import { pageLabel, useCanOpen, useCaretakers, useSettingsScope } from "./settings-scope";
 
 /**
@@ -23,6 +24,8 @@ export function SettingsLayout({
   const { known } = useSettingsScope();
   const caretakers = useCaretakers();
   const canOpen = useCanOpen()(section);
+  const content = useRef<HTMLDivElement>(null);
+  useFoundSetting(content);
   const isSource = section.startsWith("source-");
   // The focus returns to the entry that leads here.
   const back = isSource
@@ -40,6 +43,7 @@ export function SettingsLayout({
     >
       <SettingsNav active={section} />
       <div
+        ref={content}
         className="min-w-0 max-w-3xl"
         data-nav-content
         data-settings-content
