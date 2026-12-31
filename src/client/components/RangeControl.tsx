@@ -1,42 +1,61 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Slider } from "@avoid.quest/ui";
+import { SessionGateContext } from "@/session/gate-context";
+import type { VolumeMove } from "@/session/move-volume";
 import { isTvPresentation } from "@/session/presentation";
 
-/** A level from 0 to `max` that asks as it is let go. A remote moves it 5 per press (Volume sets its own). */
+/**
+ * A volume from 0 to `max`. It plays while a finger or a mouse moves it, and counts as it is let go; Escape, or a finger
+ * that the system takes away, takes it back. A remote moves it 5 per press (Volume sets its own).
+ */
 export function RangeControl({
   label,
   value,
   max,
   disabled,
-  onCommit,
+  playback,
+  begin,
   keyboardStep = isTvPresentation() ? 5 : 1,
 }: {
   label: string;
   value: number;
   max: number;
   disabled: boolean;
-  onCommit: (value: number) => Promise<boolean>;
+  /** Whose Volume it is where that is everything one playback plays on; a device's own names its device. */
+  playback?: string | null;
+  begin: () => VolumeMove;
   keyboardStep?: number;
 }) {
+  const gate = useContext(SessionGateContext);
   const [draft, setDraft] = useState<number | null>(null);
   // A focused keyboard edit keeps its target; command acceptance is not a player observation.
   const keyboard = useRef(false);
   const revision = useRef(0);
   const canceled = useRef(false);
   const pointer = useRef<number | null>(null);
+  const move = useRef<VolumeMove | null>(null);
+  // What Core says, which the slider doesn't show while it moves.
+  const saved = useRef(value);
+  saved.current = value;
   const cancel = () => {
+    // Without a device it is for what this window controls, by now maybe another playback: that one keeps its own.
+    const now = playback === undefined ? null : gate?.readObservation();
+    move.current?.cancel(now && now.playback !== playback ? now.player.volume : saved.current);
+    move.current = null;
     canceled.current = true;
     pointer.current = null;
     keyboard.current = false;
     revision.current++;
     setDraft(null);
   };
-  useEffect(
-    () => () => {
-      revision.current++;
-    },
-    [],
-  );
+  // A slider or a page that goes away in the middle never tells the last one, so it takes the move back.
+  useEffect(() => {
+    window.addEventListener("pagehide", cancel);
+    return () => {
+      window.removeEventListener("pagehide", cancel);
+      cancel();
+    };
+  }, [playback]);
   useEffect(() => {
     if (disabled) cancel();
   }, [disabled]);
@@ -44,7 +63,9 @@ export function RangeControl({
   const commit = (next: number) => {
     if (disabled || canceled.current) return;
     const committed = ++revision.current;
-    void onCommit(Math.max(0, Math.min(max, next))).then(
+    const { end } = move.current ?? begin();
+    move.current = null;
+    void end(Math.max(0, Math.min(max, next))).then(
       (accepted) => {
         if (committed === revision.current && (!accepted || !keyboard.current)) setDraft(null);
       },
@@ -63,8 +84,11 @@ export function RangeControl({
       max={Math.max(1, max)}
       value={current}
       disabled={disabled}
-      onValueChange={(next) => {
-        if (!canceled.current) setDraft(next);
+      onValueChange={(next, { reason }) => {
+        if (canceled.current) return;
+        setDraft(next);
+        // Not where it is only pressed: a finger there may be about to scroll.
+        if (reason === "drag") (move.current ??= begin()).to(next);
       }}
       onValueCommitted={commit}
       onKeyDownCapture={(event) => {

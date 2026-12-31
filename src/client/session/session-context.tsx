@@ -113,7 +113,7 @@ function dispatchTvRoute(key: "home" | "info") {
   dispatch(3);
 }
 
-type SessionBag = Omit<ReturnType<typeof useSession>, "clock" | "readObservation">;
+type SessionBag = Omit<ReturnType<typeof useSession>, "clock">;
 
 export type SessionGateValue = SessionBag & {
   queryClient: QueryClient;
@@ -452,6 +452,12 @@ export function SessionGate({ children }: PropsWithChildren) {
 
   const run = useCallback(
     async function send(asked: Action, targetDeviceId?: string, isAgain = false): Promise<boolean> {
+      // A step of a volume that still moves: the last one says what there is to say.
+      if (asked.type === "volume" && asked.moving)
+        return command(asked, targetDeviceId).then(
+          () => true,
+          () => false,
+        );
       const { quality: usual, own } = qualities.current;
       const action = forItsScreen(asked, { usual, own }, readObservation(), deviceId());
       const owner = currentCredentials.current;
@@ -595,6 +601,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       retryHost,
       booting,
       command,
+      readObservation,
       state,
       status,
       details,
@@ -632,6 +639,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       retryHost,
       booting,
       command,
+      readObservation,
       state,
       status,
       details,

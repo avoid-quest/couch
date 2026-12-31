@@ -309,13 +309,13 @@ export const soundActions = (row: Row, action: Action): Action[] =>
     : [action];
 
 /**
- * What a row's slider sends. At 0 the device is only silent: its sound stays in, so the slider stays, as it does for the
- * volume of all. Its Sound sign takes the sound out (Core's level of 0).
+ * What a row's slider ends with. At 0 the device is only silent: its sound stays in, so the slider stays, as it does for
+ * the volume of all. Its Sound sign takes the sound out (Core's level of 0).
  */
-export const volumeActions = (row: Row, volume: number): Action[] =>
+export const volumeAction = ({ device }: Row, volume: number): Action =>
   volume
-    ? soundActions(row, { type: "output", deviceId: row.device.id, level: volume })
-    : [{ type: "volume", deviceId: row.device.id, volume }];
+    ? { type: "output", deviceId: device.id, level: volume }
+    : { type: "volume", deviceId: device.id, volume };
 
 /** The summary's counts and the filters they become, in the order the summary says them. */
 export type Filter = "picture" | "sound" | "sync" | "behind" | "error" | "offline";
