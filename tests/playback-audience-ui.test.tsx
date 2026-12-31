@@ -291,6 +291,40 @@ test("Join always targets this listener even while its browser controls a TV", a
   expect(sent.at(-1)).toEqual({ type: "playLive", sourceId: "source", deviceId: here });
 });
 
+test("Join is heard on a muted device, from the bar, the page and Search, and only once it is in", async () => {
+  const muted = fixture();
+  muted.devices![0]!.muted = true;
+  state = {
+    ...muted,
+    player: { ...muted.player, playbackId: null },
+    controls: { ...audience, leave: false },
+    outputs: [],
+  };
+  const joined: Action[] = [
+    { type: "playLive", sourceId: "source", deviceId: here },
+    { type: "mute", deviceId: here, muted: false },
+  ];
+  const press = async (answer: typeof run) => {
+    sent.length = 0;
+    const tree = read(() =>
+      ListenButton({ listening: useListening({ state, connected: true, run: answer }) }),
+    );
+    await buttons(tree)[0]!.props.onClick!();
+    return [...sent];
+  };
+  expect(await press(run)).toEqual(joined);
+  // Refused, its own Mute stays as it was.
+  expect(await press(async (action) => !sent.push(action))).toEqual(joined.slice(0, 1));
+  sent.length = 0;
+  let hits: ReturnType<typeof useLiveSourceHits> = [];
+  read(() => {
+    hits = useLiveSourceHits("");
+  });
+  hits[0]!.primary.run();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(sent).toEqual(joined);
+});
+
 test("a listener is listening only once its own player has sound, though the Live plays", () => {
   const now = (change: Partial<Parameters<typeof listeningNow>[0]> = {}) =>
     listeningNow({

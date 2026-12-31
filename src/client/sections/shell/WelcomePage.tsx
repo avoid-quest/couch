@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { useOnAir } from "@/sections/home/on-air";
 import { LivePage } from "@/sections/live/LivePage";
+import { joinHere } from "@/sections/share/share";
 import { listeningWords } from "@/sections/live/useListening";
 import {
   deviceId,
@@ -86,10 +87,8 @@ function Joined() {
 }
 
 function JoinLive({ source }: { source: LiveSource }) {
-  const { connected, run } = useSessionGate();
-  const join = useMutation({
-    mutationFn: () => run({ type: "playLive", sourceId: source.id, deviceId: deviceId() }),
-  });
+  const { state, connected, run } = useSessionGate();
+  const join = useMutation({ mutationFn: () => joinHere(run, state, source) });
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">

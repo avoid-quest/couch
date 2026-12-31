@@ -270,6 +270,36 @@ test("a private viewer locks only its own switch, also after the last other one 
   expect(playbacks.get("tv")?.id).toBe("left");
 });
 
+test("before anybody plays a share, only a device that can take it is offered it", () => {
+  const speaker = device("speaker", { sharing: { audio: true, video: false } });
+  const screen = device("screen", { sharing: { audio: false, video: true } });
+  const offered = (audio: boolean, video: boolean) => {
+    const source: LiveSource = {
+      id: "s",
+      deviceId: "here",
+      name: "here · Screen",
+      kind: video ? "screen" : "microphone",
+      audio,
+      video,
+    };
+    const state = {
+      devices: [device("here"), speaker, screen],
+      queue: [],
+      liveSources: [source],
+      playbacks: [],
+    } as unknown as ClientSessionState;
+    return Object.fromEntries(
+      shareRows(state, source, "here").rows.map((row) => [
+        row.device.id,
+        row.plays.enabled || row.status,
+      ]),
+    );
+  };
+  expect(offered(false, true)).toEqual({ speaker: "Private", screen: true });
+  expect(offered(true, false)).toEqual({ speaker: true, screen: "Private" });
+  expect(offered(true, true)).toEqual({ speaker: true, screen: true });
+});
+
 test("a share is named by what was picked, not by what was asked for", () => {
   const picked = (displaySurface?: string) =>
     shareTitle({

@@ -1,5 +1,6 @@
 import { AppWindow, Cable, Monitor, Volume2, type LucideIcon } from "lucide-react";
 import { metaLine } from "@/media-caption";
+import { deviceId } from "@/session/device-id";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
 import type { ClientSessionState } from "@/session/session";
@@ -137,8 +138,11 @@ export const shareTargets = (state: ClientSessionState | null | undefined, here:
   );
 
 /** Whether a device lets others play this there: one that keeps its screen to itself still takes a picture's sound. */
-export const takesShare = ({ sharing }: DeviceSummary, kind: ShareKind, sound: boolean) =>
-  kind.pictures ? !!sharing?.video || (!!sharing?.audio && sound) : !!sharing?.audio;
+export const takesShare = (
+  { sharing }: DeviceSummary,
+  kind: Pick<ShareKind, "pictures">,
+  sound: boolean,
+) => (kind.pictures ? !!sharing?.video || (!!sharing?.audio && sound) : !!sharing?.audio);
 
 /** What plays on a device now, for whoever would take it over. */
 export const playsThere = (state: ClientSessionState | null | undefined, id: string) =>
@@ -154,6 +158,20 @@ export const playThere = (
   { type: "playLive", sourceId: source.id, deviceId: id },
   ...(muted && source.audio ? [{ type: "mute", deviceId: id, muted: false } as const] : []),
 ];
+
+/** Joins a Live on this device, heard: whoever presses Join wants to hear it. Whether Core let it in. */
+export async function joinHere(
+  run: (action: Action) => Promise<boolean>,
+  state: Pick<ClientSessionState, "devices"> | null,
+  source: LiveSource,
+) {
+  const id = deviceId();
+  const isMuted = !!state?.devices?.find((device) => device.id === id)?.muted;
+  const [join, ...unmute] = playThere({ id, muted: isMuted }, source);
+  if (!(await run(join))) return false;
+  for (const action of unmute) await run(action);
+  return true;
+}
 
 /**
  * Where a share plays unless somebody chooses: where Play goes, else a picture on a TV. Never where something plays
@@ -233,6 +251,7 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
     all.find((item) => !item.private) ??
     all[0];
   const { rows, inSync } = pick(main);
+  const sent: Pick<ShareKind, "pictures"> = { pictures: source.video ? "screen" : undefined };
   return {
     main,
     // Who may not control a private one can't change how it plays either.
@@ -246,7 +265,9 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
         const playback = own ?? main;
         if (playback) playbacks.set(id, playback);
         if (own && own !== main) return pick(own).rows.find((item) => item.device.id === id) ?? row;
-        if (own || !main?.private || !row.plays.enabled) return row;
+        // Without a Playback the rules can't know what the share sends, so a speaker would be offered a silent screen.
+        const isClosed = main ? main.private : !takesShare(row.device, sent, source.audio);
+        if (own || !isClosed || !row.plays.enabled) return row;
         return {
           ...row,
           status: "Private",

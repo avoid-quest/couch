@@ -2,6 +2,7 @@ import { deviceId } from "@/session/device-id";
 import { useMemo } from "react";
 import { shareSign } from "@/components/share-sign";
 import { metaLine } from "@/media-caption";
+import { joinHere } from "@/sections/share/share";
 import { useSessionGate } from "@/session/session-context";
 import type { SearchHit } from "./SearchOnlineResults";
 import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
@@ -15,6 +16,7 @@ export function useLiveSourceHits(query: string): SearchHit[] {
       : state?.devices?.find((device) => device.id === source.deviceId)?.name;
   // Devices change often, their names seldom: the results stay the same objects meanwhile.
   const owners = state?.liveSources?.map(ownerOf).join();
+  const isMuted = state?.devices?.find((device) => device.id === deviceId())?.muted;
   return useMemo(
     () =>
       (state?.liveSources ?? [])
@@ -30,11 +32,9 @@ export function useLiveSourceHits(query: string): SearchHit[] {
           const disabled = !connected || publisher;
           const primary = publisher ? "Sharing" : live ? "Join" : "Play";
           const play = () => {
-            void run({
-              type: "playLive",
-              sourceId: source.id,
-              ...(live ? { deviceId: deviceId() } : {}),
-            });
+            void (live
+              ? joinHere(run, state, source)
+              : run({ type: "playLive", sourceId: source.id }));
           };
           return {
             id: `live:${source.id}`,
@@ -90,6 +90,6 @@ export function useLiveSourceHits(query: string): SearchHit[] {
             ],
           };
         }),
-    [state?.liveSources, owners, connected, run, query],
+    [state?.liveSources, owners, isMuted, connected, run, query],
   );
 }
