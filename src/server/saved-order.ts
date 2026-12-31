@@ -83,11 +83,15 @@ function mergeLists(db: Database) {
 }
 
 /** Couch's database with the lists of saved things in it. */
-export function openSaved(databasePath: string) {
-  const db = openDatabase(databasePath, { timeout: 2_000 });
+export function openSaved(databasePath: string, timeout = 2_000) {
+  const db = openDatabase(databasePath, { timeout });
   db.transaction(() => {
     for (const { table, columns } of Object.values(lists))
       db.exec(`CREATE TABLE IF NOT EXISTS ${table} (${columns})`);
+    // Whether a film was seen to the end since it was saved: 0 is not yet, 1 is watched, and NULL is for what somebody
+    // saved as it played or after it was seen. They liked it, so it stays where it is.
+    if (!columnsOf(db, "for_later").includes("watched"))
+      db.exec("ALTER TABLE for_later ADD COLUMN watched INTEGER DEFAULT 0");
     if (!columnsOf(db, "saved_playlists").includes("source"))
       db.exec("ALTER TABLE saved_playlists ADD COLUMN source TEXT");
     // The one order began with the lists' places in it.

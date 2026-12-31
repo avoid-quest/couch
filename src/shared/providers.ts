@@ -303,6 +303,15 @@ export function mediaIdentity(value: string) {
   return identity;
 }
 
+/** The sources that have only sound. */
+export const musicProviders: ReadonlySet<ProviderId> = new Set([
+  "bandcamp",
+  "soundcloud",
+  "mixcloud",
+  "archives",
+  "spotify",
+]);
+
 export const providerNames: Record<ProviderId, string> = {
   youtube: "YouTube",
   raiplay: "RaiPlay",

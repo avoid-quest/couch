@@ -4,7 +4,7 @@
  * list takes its majority shape, so its tiles line up, and an item of another shape is contained in that frame.
  */
 import type { ForLaterItem } from "../shared/for-later";
-import type { ProviderItem } from "../shared/providers";
+import { musicProviders, providerNames, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
 import { savedSourceLabel } from "./saved-source";
 
@@ -20,7 +20,7 @@ export const artAspect = {
 
 // The catalogues' films and series come as posters; their episodes are frames from the episode.
 const catalogues = new Set(["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"]);
-const music = new Set(["Bandcamp", "SoundCloud", "Mixcloud", "Radio archives", "Spotify"]);
+const music = new Set([...musicProviders].map((provider) => providerNames[provider]));
 
 /** Whether a source has only sound, whatever its picture's shape; `source` as in artShape. */
 export const hasOnlySound = (source: string | undefined) =>

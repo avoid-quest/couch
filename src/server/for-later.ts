@@ -7,6 +7,7 @@ import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
 import { capturePlaylistEntries } from "./playlists";
 import { PLAY_CANCELED } from "./messages";
+import { playbackMediaId } from "./progress";
 
 type Options = {
   databasePath: string;
@@ -19,6 +20,8 @@ type Options = {
     QueueEntry,
     "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
   >;
+  /** Whether it plays now or was seen to the end: who saves it then wants to keep it, not to see it once. */
+  isLiked?: (mediaId: string) => boolean;
   reservePlay: (playedBy?: PlaybackActor) => number;
   prepare: (entry: QueueEntry) => Promise<void>;
   enqueue: (
@@ -39,6 +42,7 @@ export function createForLater({
   databasePath,
   onChange,
   lookup,
+  isLiked = () => false,
   prepare,
   reservePlay,
   enqueue,
@@ -80,9 +84,14 @@ export function createForLater({
           if (request.method === "GET")
             return Response.json({
               items: db
-                .query<Row, []>("SELECT id, entry FROM for_later ORDER BY position, id")
+                .query<Row & { watched: number | null }, []>(
+                  "SELECT id, entry, watched FROM for_later ORDER BY position, id",
+                )
                 .all()
-                .map((row) => publicItem(JSON.parse(row.entry))),
+                .map(({ entry, watched }) => ({
+                  ...publicItem(JSON.parse(entry)),
+                  ...(watched ? { watched: true } : {}),
+                })),
               places: placesIn(db, "later"),
             });
           if (request.method !== "POST")
@@ -177,6 +186,7 @@ export function createForLater({
             entry = capturePlaylistEntries([{ ...found, id: SecureRandom.uuidV4Unsafe() }])[0]!;
           }
           authorize();
+          const mediaId = playbackMediaId(entry);
           const result = db.transaction(() => {
             const existing = db
               .query<Row, [string]>("SELECT id, entry FROM for_later WHERE source = ?")
@@ -188,8 +198,15 @@ export function createForLater({
             )
               throw new ControllerError("Saved is full (500). Remove something first.");
             db.query(
-              "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, ?)",
-            ).run(entry.id, entry.source, JSON.stringify(entry), Date.now(), topPlace(db));
+              "INSERT INTO for_later (id, source, entry, savedAt, position, watched) VALUES (?, ?, ?, ?, ?, ?)",
+            ).run(
+              entry.id,
+              entry.source,
+              JSON.stringify(entry),
+              Date.now(),
+              topPlace(db),
+              mediaId && isLiked(mediaId) ? null : 0,
+            );
             return { item: publicItem(entry), changed: true };
           })();
           if (result.changed) onChange();

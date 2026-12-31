@@ -160,7 +160,9 @@ so that an older Couch can still write its lists. What is saved goes on top. A m
 which neighbour it goes past, not a whole order, so two people who move things at
 once each keep theirs; the rows it passes take each other's positions, so what is
 out for Undo keeps its own. Home's Saved row reads the same order, without
-channels and stations.
+channels, stations and what was watched: a film or video seen to the end after it
+was saved (`src/server/watched.ts`). One saved as it played, or once it was seen,
+stays in its place.
 
 **New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows
 and programmes, each read at most once an hour, four at a time, only while a Home

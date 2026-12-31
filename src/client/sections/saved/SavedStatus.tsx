@@ -55,7 +55,7 @@ export function useRemovalFocus(
     const target = removed.current;
     if (!target || !ready || ids.includes(target.id)) return;
     removed.current = null;
-    const rows = list.current?.children;
+    const rows = list.current?.querySelectorAll("li");
     (
       rows?.[Math.min(target.index, rows.length - 1)]?.querySelector<HTMLElement>(
         "a[href], button:not(:disabled)",
