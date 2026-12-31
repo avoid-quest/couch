@@ -85,6 +85,7 @@ mock.module("../src/client/session/now-playing", () => ({
 }));
 const { PlaybackTransport, PlaybackVolume, LiveParticipation } =
   await import("../src/client/components/PlaybackTransport");
+const { StopButton } = await import("../src/client/components/StopButton");
 const { PlayButton } = await import("@videojs/react");
 const { KeyboardShortcuts } = await import("../src/client/sections/shell/KeyboardShortcuts");
 const { useMediaSession } = await import("../src/client/session/media-session");
@@ -175,7 +176,7 @@ type Props = {
   onCommit?: (value: number) => unknown;
   [key: string]: unknown;
 };
-const elements = (node: ReactNode): { type: unknown; props: Props }[] =>
+const elements = (node: ReactNode): { type: unknown; key: string | null; props: Props }[] =>
   Array.isArray(node)
     ? node.flatMap(elements)
     : isValidElement<Props>(node)
@@ -222,6 +223,25 @@ test("Play/Pause can pause a started programme while it buffers", async () => {
       expect(transport).toHaveBeenCalledTimes(1);
     }
   }
+});
+
+test("Stop's question is about what is in view: something else there closes it", () => {
+  const stopIn = (playback: string) => {
+    const outputs = [here, "tv"].map((deviceId) => ({ deviceId, picture: false, sound: true }));
+    state = {
+      ...fixture(),
+      controls: undefined,
+      playback,
+      playbacks: [],
+      liveSources: [],
+      outputs,
+    };
+    return elements(PlaybackTransport({ state, connected: true, run })).find(
+      (element) => element.type === StopButton,
+    )!;
+  };
+  expect(stopIn("film").props.here).not.toBeNull();
+  expect(stopIn("film").key).not.toBe(stopIn("music").key);
 });
 
 test("player seek keys remain available during buffering and wait during initial loading", () => {
