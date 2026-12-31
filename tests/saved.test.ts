@@ -138,20 +138,21 @@ test("two people who move things at once each keep theirs", () => {
   expect(moved([film, song], up, keptId)).toBeUndefined();
 });
 
-test("a channel that is saved again keeps its place", async () => {
+test("a channel that is saved again keeps its place, and Core says that it was there", async () => {
   const providers = createProviders({ databasePath: ":memory:" });
   const save = async (name: string) => {
     const url = `https://www.youtube.com/@${name}`;
     const item = { provider: "youtube", kind: "channel", title: name, url };
-    await providers.handle(
+    const answer = await providers.handle(
       new Request("http://couch/api/providers/favorites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item }),
       }),
     );
+    return ((await answer.json()) as { isNew: boolean }).isNew;
   };
-  for (const name of ["kexp", "npr", "kexp"]) await save(name);
+  expect([await save("kexp"), await save("npr"), await save("kexp")]).toEqual([true, true, false]);
   const answer = await providers.handle(new Request("http://couch/api/providers/favorites"));
   const { favorites } = (await answer.json()) as { favorites: ProviderItem[] };
   expect(favorites.map(({ title }) => title)).toEqual(["npr", "kexp"]);

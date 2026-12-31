@@ -15,8 +15,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { radioProgrammesQuery } from "@/api/radio";
-import { useStationSave } from "@/sections/home/on-air";
 import { useRemovals } from "@/sections/saved/removals";
+import { useSave } from "@/sections/saved/save";
 import { useSaved } from "@/sections/saved/useKept";
 import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
@@ -30,7 +30,7 @@ import { RelatedRadio } from "@/components/RelatedRadio";
 import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
-import type { ForLaterItem, ForLaterReference } from "../../../shared/for-later";
+import type { ForLaterItem } from "../../../shared/for-later";
 import type { HistoryItem } from "../../../shared/viewing";
 import {
   isRadio,
@@ -229,11 +229,7 @@ function QueueDetails({ id }: { id: string }) {
   const { state, run } = useSessionGate();
   const action = useDetailAction();
   const item = state?.queue.find((entry) => entry.id === id);
-  const save = useForLaterToggle(
-    item?.source.startsWith("web:") ? item.source.slice(4) : undefined,
-    () => ({ kind: "queue", id }),
-    action,
-  );
+  const save = useSave(shell.credentials);
   if (!item)
     return state ? (
       <ItemNotFound />
@@ -262,7 +258,7 @@ function QueueDetails({ id }: { id: string }) {
           disabled: !shell.available || action.isPending,
           run: () => action.mutate(() => run({ type: "play", entryId: item.id })),
         }}
-        save={save}
+        save={save({ kind: "queued", item })}
         more={browserActions(queuePageUrl(item))}
       />
       {radio ? (
@@ -281,30 +277,6 @@ function QueueDetails({ id }: { id: string }) {
   );
 }
 
-/** Save and Saved for an item kept in For later, matched by its page URL; without one, Save only adds it. */
-function useForLaterToggle(
-  url: string | undefined,
-  reference: () => ForLaterReference,
-  action: ReturnType<typeof useDetailAction>,
-) {
-  const shell = useShell();
-  const { connected } = useSessionGate();
-  const client = useQueryClient();
-  const removals = useRemovals(shell.credentials);
-  const later = useQuery({ ...forLaterQuery(shell.credentials), enabled: connected });
-  const saved = url ? later.data?.items.find((item) => item.url === url) : undefined;
-  return {
-    saved: !!saved,
-    disabled: !connected || !later.data || action.isPending,
-    run: () =>
-      action.mutate(async () => {
-        if (saved) return removals.fromLater(saved);
-        await apiSend(shell.credentials, "/api/for-later", { reference: reference() });
-        await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
-      }),
-  };
-}
-
 function HistoryDetails({ item }: { item: HistoryItem }) {
   const shell = useShell();
   const removals = useRemovals(shell.credentials);
@@ -313,21 +285,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
   const { play } = usePlayOn();
   const blocked = !session.connected || action.isPending;
   const playable = shell.available && !!(item.playable || item.queueEntryId);
-  // A provider page can be kept in For later; its saved copy plays the same page.
-  const save = useForLaterToggle(
-    item.url,
-    () => ({
-      kind: "web",
-      url: item.url!,
-      title: item.title,
-      ...(/^https?:/.test(item.thumbnail ?? "") ? { thumbnail: item.thumbnail } : {}),
-      ...(item.duration != null && item.duration <= 86_400 ? { duration: item.duration } : {}),
-      ...(item.collection
-        ? { collection: { url: item.collection.url, index: item.collection.index } }
-        : {}),
-    }),
-    action,
-  );
+  const save = useSave(shell.credentials);
   const start = (on?: PlayOutput[]) =>
     shell.playHistory(item, { fromStart: item.position === 0, on });
   const queue = (placement?: "next") =>
@@ -368,7 +326,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         }
         next={{ disabled: blocked, run: () => queue("next") }}
         queue={{ label: "Queue", disabled: blocked, run: () => queue() }}
-        save={item.url ? save : undefined}
+        save={item.url ? save({ kind: "played", item }) : undefined}
         playOn={{
           disabled: blocked || !playable || !item.playable,
           soundOnly: hasOnlySound(item.sourceLabel),
@@ -408,7 +366,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const kept = saved.find((other) => other.kind === "later" && other.item.id === item.id);
   const [up, down] = ([-1, 1] as const).map((by) => kept && move(kept, by));
   const remove = async () => {
-    if (await removals.fromLater(item)) navigation.back("/saved");
+    if (await removals.fromSaved([{ kind: "later", item }], item)) navigation.back("/saved");
   };
   const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
     const send = () => loadForLater(shell.credentials, item.id, mode, on);
@@ -460,7 +418,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
             run: () => down && action.mutate(down),
           },
           {
-            label: "Remove",
+            label: "Remove from Saved",
             disabled: !connected || action.isPending,
             run: () => action.mutate(remove),
           },
@@ -485,7 +443,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
     enabled: connected && !!item.sourceId,
     refetchInterval: 60_000,
   });
-  const save = useStationSave()(item);
+  const save = useSave(shell.credentials);
   const now = useRadioClock(Object.values(programmes.data ?? {}));
   const guide = programmes.data?.[item.id];
   const programme = connected ? radioNow(guide, item.id, now) : null;
@@ -543,7 +501,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
           disabled: !connected || action.isPending,
           run: () => action.mutate(() => shell.enqueueRadio(item, false)),
         }}
-        save={{ ...save, disabled: save.disabled || action.isPending }}
+        save={save({ kind: "station", item })}
         playOn={{
           disabled: !connected || !shell.available || action.isPending,
           soundOnly: true,

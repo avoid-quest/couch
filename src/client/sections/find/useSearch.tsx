@@ -195,14 +195,12 @@ export function useSearch({
     wantDirectory: wantedNow.has("Radio directory"),
     origin,
     token,
-    connected,
     canPlay: shell.available,
     active,
     onCommand: run,
     favorites: catalogs.radioFavorites,
-    favoriteIds: catalogs.radioFavoriteIds,
+    save: catalogs.save,
     saveError: catalogs.radioSaveError,
-    removals: catalogs.removals,
     actions,
   });
   const remoteSummaries = useMemo<Record<string, SearchResultSummary>>(() => {

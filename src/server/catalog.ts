@@ -494,7 +494,7 @@ export function createCatalog({ radio, viewing }: Services) {
           if (request.method !== "POST") return methodNotAllowed("GET, POST");
           const input = await body(request);
           authorize();
-          return Response.json({ station: radio.saveFavorite(input.station) });
+          return Response.json(radio.saveFavorite(input.station));
         }
         const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/.exec(pathname);
         if (favorite) {

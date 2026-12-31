@@ -2,14 +2,16 @@ import { useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
-import { playlistsQuery } from "@/api/playlists";
+import { playlistQuery, playlistsQuery } from "@/api/playlists";
 import { Problem } from "@/components/Problem";
 import { ToolPanel } from "@/components/ToolPanel";
-import { notice } from "@/toasts";
+import { useRemovals } from "@/sections/saved/removals";
+import { useOptionalSessionGate } from "@/session/session-context";
+import type { SavedPlaylist } from "../../../shared/playlists";
 import type { QueueEntry } from "../../../shared/protocol";
 import { usePlaying } from "./usePlaying";
 
-type Target = { path: string; name: string; body: object };
+type Target = { path: string; name: string; body: object; isNew?: boolean };
 
 /** Which list an item joins: one of the house's, or a new one that starts with it. */
 export function AddToList({
@@ -25,15 +27,36 @@ export function AddToList({
   const { credentials, connected } = usePlaying();
   const open = !!entry;
   const client = useQueryClient();
+  const session = useOptionalSessionGate();
+  const removals = useRemovals(credentials);
   const [name, setName] = useState("");
   const lists = useQuery({ ...playlistsQuery(credentials), enabled: open && connected });
   const add = useMutation({
     mutationFn: ({ path, body }: Target) =>
-      apiSend(credentials, path, { ...body, entryId: entry?.id }, "POST", 20_000),
-    onSuccess: async (_, target) => {
+      apiSend<{ playlist: SavedPlaylist }>(
+        credentials,
+        path,
+        { ...body, entryId: entry?.id },
+        "POST",
+        20_000,
+      ),
+    onSuccess: async ({ playlist: { id, revision, entries } }, { name, isNew }) => {
       onClose();
       setName("");
-      notice(`Added to ${target.name}`, entry?.title);
+      const undo = async () => {
+        if (isNew) return removals.takeBack({ kind: "list", id, revision });
+        // Whatever else somebody changed in it since stays.
+        const { playlist } = await client.fetchQuery({
+          ...playlistQuery(credentials, id),
+          staleTime: 0,
+        });
+        await apiSend(credentials, `/api/playlists/${encodeURIComponent(id)}`, {
+          revision: playlist.revision,
+          operation: "remove",
+          entryId: entries.at(-1)?.id,
+        });
+      };
+      session?.offerUndo(`Added to ${name}`, undo, entry ?? undefined);
       await client.invalidateQueries({ queryKey: ["playlists"] });
     },
   });
@@ -73,7 +96,8 @@ export function AddToList({
         onSubmit={(event) => {
           event.preventDefault();
           const list = name.trim();
-          if (list) add.mutate({ path: "/api/playlists", name: list, body: { name: list } });
+          if (list)
+            add.mutate({ path: "/api/playlists", name: list, body: { name: list }, isNew: true });
         }}
       >
         <Input

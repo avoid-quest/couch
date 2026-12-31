@@ -557,11 +557,12 @@ export function createRadio({
       let favorite = station(value);
       const current = listed(favorite.id);
       if (current) favorite = station(JSON.parse(current.station));
+      const isNew = !db.query("SELECT 1 FROM radio_favorites WHERE id = ?").get(favorite.id);
       db.query(
         "INSERT INTO radio_favorites (id, station, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET station = excluded.station",
       ).run(favorite.id, JSON.stringify(favorite), topPlace(db));
       onChange();
-      return favorite;
+      return { station: favorite, isNew };
     },
     removeFavorite(id: string) {
       assertOpen();

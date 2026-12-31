@@ -1,19 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { aboutStation, failed, type About } from "@/toasts";
-import { apiSend, type ApiCredentials } from "@/api/client";
+import { failed, type About } from "@/toasts";
+import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
-import type { ForLaterItem } from "../../../shared/for-later";
-import type { ProviderItem } from "../../../shared/providers";
-import type { RadioStation } from "../../../shared/radio";
 import { savedDomains, type SavedKind } from "../../../shared/saved";
 import { savedUndoMs } from "../../../shared/undo";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { KeptItem } from "./kept";
 
-export type Favorite =
-  | { kind: "provider"; item: ProviderItem }
-  | { kind: "radio"; item: RadioStation };
 /** What Core knows it by; a list goes as it was seen. */
 type Removed = { kind: SavedKind; id: string; revision?: number };
 
@@ -21,7 +15,7 @@ const said = {
   later: "Removed from Saved",
   provider: "Removed from Saved",
   radio: "Removed from Saved",
-  list: "Deleted this list",
+  list: "Removed from Saved",
   played: "Removed from Played",
   continue: "Removed from Continue",
 } as const satisfies Record<SavedKind, string>;
@@ -73,7 +67,7 @@ export function useRemovals(credentials: ApiCredentials) {
         );
         return true;
       } catch (reason) {
-        failed(only === "list" ? "Couldn't delete" : "Couldn't remove", reason, {
+        failed("Couldn't remove", reason, {
           about,
           retry: () => void send(),
         });
@@ -84,9 +78,17 @@ export function useRemovals(credentials: ApiCredentials) {
   };
   return {
     fromContinue: (item: HistoryItem) => remove([{ kind: "continue", id: item.mediaId }], item),
-    fromLater: (item: ForLaterItem) => remove([{ kind: "later", id: item.id }], item),
-    fromFavorites: ({ kind, item }: Favorite) =>
-      remove([{ kind, id: item.id }], kind === "radio" ? aboutStation(item) : item),
     fromSaved: (all: KeptItem[], about: About) => remove(all.map(removedOf), about),
+    /** Undoes a Save. Asked again it does no harm: what is gone is gone. A list somebody changed since stays. */
+    takeBack: async (item: Removed) => {
+      const isGone = (reason: unknown) =>
+        item.kind !== "list" && reason instanceof ApiError && reason.status === 404;
+      await apiSend(credentials, "/api/saved/remove", { items: [item], token: createId() }).catch(
+        (reason) => {
+          if (!isGone(reason)) throw reason;
+        },
+      );
+      await client.invalidateQueries({ queryKey: [savedDomains[item.kind]] });
+    },
   };
 }

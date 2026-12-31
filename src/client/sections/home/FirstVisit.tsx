@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Check, Plus } from "lucide-react";
 import { Button, Input } from "@avoid.quest/ui";
-import { apiSend } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
@@ -11,12 +10,11 @@ import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { Shelf } from "@/components/Shelf";
-import { useRemovals } from "@/sections/saved/removals";
+import { useSave } from "@/sections/saved/save";
 import { searchLocation } from "@/search-route";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
 import type { ProviderItem } from "../../../shared/providers";
 
 // Each publishes every week, so New has something soon: one for each source that says when, and for different tastes.
@@ -103,10 +101,10 @@ export function useNothingYet() {
   return !recentRadio.length && counts.every(({ data }) => data === 0);
 }
 
-/** Channels to follow while nobody saved anything: a press saves one, and its newest stands in New. */
-export function FollowRow() {
+/** Channels to begin with while nobody saved anything: a press saves one, and its newest stands in New. */
+export function ChannelsRow() {
   return (
-    <Shelf title="Follow channels">
+    <Shelf title="Channels">
       {channels.map((channel) => (
         <li key={channel.url} className="flex shrink-0">
           <Channel channel={channel} />
@@ -118,32 +116,16 @@ export function FollowRow() {
 
 function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
   const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const client = useQueryClient();
-  const removals = useRemovals(credentials);
-  const favorites = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
-  const saved = favorites.data?.favorites.find((item) => item.url === channel.url);
-  const follow = useMutation({
-    mutationFn: async () => {
-      if (saved) return removals.fromFavorites({ kind: "provider", item: saved });
-      await apiSend(credentials, "/api/providers/favorites", { item: channel });
-      await client.invalidateQueries({ queryKey: ["providers"] });
-    },
-    onError: (error) =>
-      failed("Couldn't follow", error, {
-        about: channel,
-        retry: () => follow.mutate(),
-      }),
-  });
+  const { saved, disabled, run } = useSave(credentials)({ kind: "found", item: channel });
   const Sign = saved ? Check : Plus;
   return (
     <Button
       variant="ghost"
       data-media-tile
-      aria-pressed={!!saved}
-      aria-label={`Follow ${channel.title}`}
+      aria-pressed={saved}
+      aria-label={`Save ${channel.title}`}
       className="grid h-auto w-36 content-start justify-stretch gap-2 rounded-md p-0 text-left whitespace-normal aria-pressed:bg-transparent"
-      onClick={() => connected && !follow.isPending && follow.mutate()}
+      onClick={() => !disabled && run()}
     >
       <span data-tile-art className="block aspect-square overflow-hidden rounded-full">
         <MediaArtwork
@@ -161,7 +143,7 @@ function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
         }
       >
         <Sign aria-hidden="true" className="size-4" />
-        {saved ? "Following" : "Follow"}
+        {saved ? "Saved" : "Save"}
       </span>
     </Button>
   );

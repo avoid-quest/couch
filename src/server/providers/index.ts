@@ -2,7 +2,7 @@ import { Predicate } from "effect";
 import { takeRows, type Take } from "../saved";
 import { openSaved, placesIn, topPlace } from "../saved-order";
 import {
-  pageSection,
+  publishes,
   providerForUrl,
   type BrowseRequest,
   type ProviderId,
@@ -393,15 +393,8 @@ export function createProviders({
       };
     },
     cachedItem,
-    /** The saved pages that publish: a channel, an artist, a show or a programme, not an album or a playlist. */
-    publishers: () =>
-      favorites().filter(
-        (item) =>
-          (["youtube", "bandcamp"].includes(item.provider) && item.kind === "channel") ||
-          (["soundcloud", "mixcloud", "archives"].includes(item.provider) &&
-            item.kind !== "media") ||
-          (item.provider === "raiplay" && item.kind === "collection" && !pageSection(item)),
-      ),
+    /** The saved pages New reads. */
+    publishers: () => favorites().filter(publishes),
     /** What a saved page published last. */
     async latest({ provider, url }: ProviderItem, signal: AbortSignal): Promise<Latest> {
       const page = (url: string) => browse[provider]({ url }, withDeadline(signal, newestTime));
@@ -444,8 +437,9 @@ export function createProviders({
           if (!Predicate.isObject(body)) throw new ProviderError("Send a JSON object.", 400);
           const item = savedItem(body.item);
           if (closed) throw new ProviderError("The provider catalog is closing.", 503);
+          const isNew = !db.query("SELECT 1 FROM provider_favorites WHERE id = ?").get(item.id);
           if (
-            !db.query("SELECT 1 FROM provider_favorites WHERE id = ?").get(item.id) &&
+            isNew &&
             db
               .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM provider_favorites")
               .get()!.count >= 500
@@ -455,7 +449,7 @@ export function createProviders({
             "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
           ).run(item.id, JSON.stringify(item), topPlace(db));
           onChange();
-          return Response.json({ item });
+          return Response.json({ item, isNew });
         }
         const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(pathname);
         if (favorite) {

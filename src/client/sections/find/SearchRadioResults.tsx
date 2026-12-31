@@ -2,12 +2,7 @@ import { aboutStation } from "@/toasts";
 import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import {
   avoidRadioPlaylistId,
@@ -20,11 +15,10 @@ import {
 } from "../../../shared/radio";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioSearchQuery } from "@/api/radio";
 import { useRadioBoundaryClock } from "@/radio-clock";
-import { useRemovals } from "@/sections/saved/removals";
+import { useSave, type Save } from "@/sections/saved/save";
 import { createId } from "../../session/session";
 import type { Action } from "../../../shared/protocol";
 import {
-  readSearch,
   useSearchAction,
   type SearchPlaybackProps,
   type SearchHit,
@@ -38,26 +32,24 @@ const emptyStations: RadioStation[] = [];
 
 type RadioActs = {
   play: (station: RadioStation, playNow: boolean, on?: PlayOutput[], placement?: "next") => void;
-  save: (station: RadioStation, saved: boolean) => void;
   open: (href: string) => void;
 };
 
-function createRadioCommands({
-  client,
-  credentials,
-  removals,
+function createRadioPlay({
   onCommand,
   start,
   action,
 }: {
-  client: QueryClient;
-  credentials: Pick<SearchPlaybackProps, "origin" | "token">;
-  removals: ReturnType<typeof useRemovals>;
   onCommand?: (action: Action) => Promise<boolean>;
   start: ReturnType<typeof useSearchAction>["start"];
   action: ReturnType<typeof useSearchAction>["action"];
 }) {
-  function play(station: RadioStation, playNow: boolean, on?: PlayOutput[], placement?: "next") {
+  return function play(
+    station: RadioStation,
+    playNow: boolean,
+    on?: PlayOutput[],
+    placement?: "next",
+  ) {
     const how = {
       playNow,
       ...(on ? { outputs: on } : {}),
@@ -77,19 +69,7 @@ function createRadioCommands({
     if (playNow)
       void start(`${station.id} ${playOnQuery(on)}`, { what: "Couldn't play", about }, send);
     else void action({ what: "Couldn't queue", about }, send);
-  }
-  function save(station: RadioStation, saved: boolean) {
-    const about = aboutStation(station);
-    void action({ what: saved ? "Couldn't remove" : "Couldn't save", about }, async (signal) => {
-      if (saved) return removals.fromFavorites({ kind: "radio", item: station });
-      await readSearch(credentials, "/api/radio/favorites", signal, {
-        method: "POST",
-        body: JSON.stringify({ station }),
-      });
-      if (!signal.aborted) await client.invalidateQueries({ queryKey: ["radio", "favorites"] });
-    });
-  }
-  return { play, save };
+  };
 }
 
 function filterRadioStations({
@@ -126,7 +106,7 @@ function filterRadioStations({
 
 function buildRadioHits({
   results,
-  favoriteIds,
+  save,
   programmes,
   now,
   title,
@@ -134,11 +114,10 @@ function buildRadioHits({
   canPlay,
   hasCommand,
   busy,
-  connected,
   acts,
 }: {
   results: RadioStation[];
-  favoriteIds: Set<string> | null;
+  save: Save;
   programmes: Record<string, RadioGuide> | undefined;
   now: number;
   title: RadioSource;
@@ -146,12 +125,10 @@ function buildRadioHits({
   canPlay: boolean;
   hasCommand: boolean;
   busy: boolean;
-  connected: boolean;
   acts: { current: RadioActs };
 }): SearchHit[] {
   if (!results.length) return emptyHits;
   return results.map((station) => {
-    const saved = !!favoriteIds?.has(station.id);
     const value = programmes?.[station.id];
     const programme = radioNow(value, station.id, now);
     const next = radioNext(value, now);
@@ -227,12 +204,7 @@ function buildRadioHits({
           run: () => acts.current.play(station, false),
         },
         ...browserActions(station.homepage),
-        {
-          label: saved ? "Saved" : "Save",
-          pressed: saved,
-          disabled: !connected || busy || favoriteIds === null,
-          run: () => acts.current.save(station, saved),
-        },
+        save({ kind: "station", item: station }),
       ],
     };
   });
@@ -244,12 +216,11 @@ function useRadioSearchSource({
   enabled,
   carried,
   credentials,
-  connected,
   canPlay,
   hasCommand,
   busy,
   favorites,
-  favoriteIds,
+  save,
   saveError,
   programmes,
   now,
@@ -260,12 +231,11 @@ function useRadioSearchSource({
   enabled: boolean;
   carried: boolean;
   credentials: Pick<SearchPlaybackProps, "origin" | "token">;
-  connected: boolean;
   canPlay: boolean;
   hasCommand: boolean;
   busy: boolean;
   favorites: RadioStation[] | null;
-  favoriteIds: Set<string> | null;
+  save: Save;
   saveError: string;
   programmes: Record<string, RadioGuide> | undefined;
   now: number;
@@ -300,7 +270,7 @@ function useRadioSearchSource({
     () =>
       buildRadioHits({
         results,
-        favoriteIds,
+        save,
         programmes,
         now,
         title: source,
@@ -308,10 +278,9 @@ function useRadioSearchSource({
         canPlay,
         hasCommand,
         busy,
-        connected,
         acts,
       }),
-    [results, favoriteIds, programmes, now, source, canPlay, hasCommand, busy, connected],
+    [results, save, programmes, now, source, canPlay, hasCommand, busy],
   );
   const retryRef = useRef(async () => {});
   useLayoutEffect(() => {
@@ -354,14 +323,12 @@ export function useRadioSearchSources({
   wantDirectory,
   origin,
   token,
-  connected,
   canPlay,
   active,
   onCommand,
   favorites,
-  favoriteIds,
+  save,
   saveError,
-  removals,
   actions,
 }: {
   query: string;
@@ -372,17 +339,14 @@ export function useRadioSearchSources({
   wantDirectory: boolean;
   origin: string;
   token: string;
-  connected: boolean;
   canPlay: boolean;
   active: boolean;
   onCommand?: (action: Action) => Promise<boolean>;
   favorites: RadioStation[] | null;
-  favoriteIds: Set<string> | null;
+  save: Save;
   saveError: string;
-  removals: ReturnType<typeof useRemovals>;
   actions: ReturnType<typeof useSearchAction>;
 }): Partial<Record<RadioSource, SearchResultSummary>> {
-  const client = useQueryClient();
   const navigation = useDetailNavigation();
   const credentials = useMemo(() => ({ origin, token }), [origin, token]);
   const programmes = useQuery({
@@ -392,28 +356,24 @@ export function useRadioSearchSources({
   });
   const guides = useMemo(() => Object.values(programmes.data ?? {}), [programmes.data]);
   const now = useRadioBoundaryClock(guides);
-  const { play, save } = createRadioCommands({
-    client,
-    credentials,
-    removals,
+  const play = createRadioPlay({
     onCommand,
     start: actions.start,
     action: actions.action,
   });
-  const acts = useRef<RadioActs>({ play, save, open: navigation.open });
+  const acts = useRef<RadioActs>({ play, open: navigation.open });
   useLayoutEffect(() => {
-    acts.current = { play, save, open: navigation.open };
+    acts.current = { play, open: navigation.open };
   });
   const shared = {
     query,
     carried,
     credentials,
-    connected,
     canPlay,
     hasCommand: !!onCommand,
     busy: actions.busy,
     favorites,
-    favoriteIds,
+    save,
     saveError,
     programmes: programmes.data,
     now,
@@ -462,7 +422,7 @@ function RadioResults(props: Props) {
   const client = useQueryClient();
   const navigation = useDetailNavigation();
   const { busy, action, start } = useSearchAction(props);
-  const removals = useRemovals(props);
+  const save = useSave(props);
   const title = props.source;
   const directory = title === "Radio directory",
     avoid = title === "avoid radio";
@@ -488,10 +448,6 @@ function RadioResults(props: Props) {
     () => (kept.error ? null : (kept.data?.favorites ?? null)),
     [kept.error, kept.data?.favorites],
   );
-  const favoriteIds = useMemo(
-    () => (favorites ? new Set(favorites.map((item) => item.id)) : null),
-    [favorites],
-  );
   const loading = props.connected && search.isPending;
   const error = search.error ? errorText(search.error) : (search.data?.error ?? "");
   const saveError = kept.error ? errorText(kept.error) : "";
@@ -506,17 +462,14 @@ function RadioResults(props: Props) {
       .fetchQuery({ ...radioSearchQuery(props, title, props.query, avoid), staleTime: 0 })
       .catch(() => {});
   }
-  const { play, save } = createRadioCommands({
-    client,
-    credentials: props,
-    removals,
+  const play = createRadioPlay({
     onCommand: props.onCommand,
     start,
     action,
   });
-  const acts = useRef<RadioActs>({ play, save, open: navigation.open });
+  const acts = useRef<RadioActs>({ play, open: navigation.open });
   useLayoutEffect(() => {
-    acts.current = { play, save, open: navigation.open };
+    acts.current = { play, open: navigation.open };
   });
   const results = useMemo(
     () =>
@@ -536,7 +489,7 @@ function RadioResults(props: Props) {
     () =>
       buildRadioHits({
         results,
-        favoriteIds,
+        save,
         programmes: programmes.data,
         now,
         title,
@@ -544,21 +497,9 @@ function RadioResults(props: Props) {
         canPlay: props.canPlay,
         hasCommand,
         busy,
-        connected: props.connected,
         acts,
       }),
-    [
-      results,
-      favoriteIds,
-      programmes.data,
-      now,
-      title,
-      props.browse,
-      props.canPlay,
-      hasCommand,
-      busy,
-      props.connected,
-    ],
+    [results, save, programmes.data, now, title, props.browse, props.canPlay, hasCommand, busy],
   );
   useLayoutEffect(() => {
     props.onResults?.(title, {

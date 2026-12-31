@@ -210,7 +210,10 @@ export function createForLater({
             return { item: publicItem(entry), changed: true };
           })();
           if (result.changed) onChange();
-          return Response.json({ item: result.item }, { status: result.changed ? 201 : 200 });
+          return Response.json(
+            { item: result.item, isNew: result.changed },
+            { status: result.changed ? 201 : 200 },
+          );
         }
         const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path);
         if (!match) throw new ControllerError("For later endpoint not found.", 404);

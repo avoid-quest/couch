@@ -40,7 +40,7 @@ function SaveToggle({
       size="icon-lg"
       aria-label="Save"
       aria-pressed={saved}
-      title={saved ? "Saved" : "Save"}
+      title={saved ? "Remove from Saved" : "Save"}
       {...props}
     >
       <Bookmark aria-hidden="true" className={cn(saved && "fill-current")} />

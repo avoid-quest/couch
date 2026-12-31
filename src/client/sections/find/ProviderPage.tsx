@@ -504,7 +504,7 @@ function CollectionHeader({
           disabled: c.disabled,
         }
       }
-      save={c.save && { saved: !!c.saved, run: c.save, disabled: c.disabled || c.saveDisabled }}
+      save={c.save && { ...c.save, disabled: c.disabled || c.save.disabled }}
       playOn={c.playOn && { run: c.playOn, disabled, soundOnly: hasOnlySound(c.source) }}
       more={[
         ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }, within) : []),

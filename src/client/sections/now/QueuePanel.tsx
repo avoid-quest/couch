@@ -42,6 +42,7 @@ import type { Action, QueueEntry } from "../../../shared/protocol";
 import type { Credentials } from "../../session/session";
 import { deviceId } from "@/session/device-id";
 import { formatEndTime } from "@/time-format";
+import { useSave } from "@/sections/saved/save";
 import { useQueueActions, type QueueActionsProps } from "./QueueActions";
 import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
@@ -156,16 +157,17 @@ export function QueuePanel({
       if (!ok) setDropped(undefined);
     });
   };
+  const save = useSave(credentials);
   const verbs = useMemo(
     () => ({
-      credentials,
+      save,
       queue,
       connected,
       run,
       firstUpcomingIndex: cursorIndex + 1,
       lastUpcomingIndex: queue.length - 1,
     }),
-    [credentials, queue, connected, run, cursorIndex],
+    [save, queue, connected, run, cursorIndex],
   );
   const current = currentIndex >= 0 ? queue[currentIndex] : null;
   const signOf = (entry: QueueEntry) => {
