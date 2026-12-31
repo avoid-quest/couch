@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
 import { Spinner } from "@avoid.quest/ui";
-import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
@@ -47,10 +46,7 @@ export function UpdateCue() {
   return (
     <ButtonLink
       variant="ghost"
-      className={cn(
-        "touch:size-11 touch:p-0 tv:w-auto tv:px-3.5",
-        failed && !ready && !busy && "text-destructive",
-      )}
+      className="touch:size-11 touch:p-0 tv:w-auto tv:px-3.5"
       aria-label={label}
       title={label}
       data-update-cue

@@ -1,5 +1,5 @@
 import { listeningLive, livePlayback } from "@/session/playback-controls";
-import { playbackStatus } from "@/playback-status";
+import { playbackStatus, statusLine } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import type { ClientSessionState } from "@/session/session";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -170,8 +170,7 @@ export function NowPlayingBar({
   if (!current) return null;
   // The player's words, less the title shown right above them and the plain states the transport already shows.
   // The status line says where it reconnects.
-  const { label, quiet } = playbackStatus(state, connected);
-  const status = quiet || listeningLive(state) ? "" : label;
+  const status = listeningLive(state) ? "" : statusLine(playbackStatus(state, connected));
   // The band's zones, order and sizes: what plays, then Play/Pause, Stop and Next centred, then Volume, Devices, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
   // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,

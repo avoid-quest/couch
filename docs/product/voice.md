@@ -54,6 +54,23 @@ Protocols, codecs, clocks and buffer sizes belong in the docs a curious reader
 reaches second (architecture, live-inputs, specs), never in a headline. Say
 "fast" or "a few seconds behind"; link to how.
 
+## When something happened or failed
+
+- **What happened first**, the title after it: "Removed from Continue", then "M83, full performance". Never a sentence
+  with a whole title in it.
+- **Why in plain words, then a way on**: "Couch didn't answer", **Try again**. No address, no code, no "Request failed".
+  What only we need to know goes to the log.
+- **Silence is fine.** What one can see needs no words.
+- **A button says what it does**: **Remove**, not OK.
+
+| Say | Avoid |
+| --- | --- |
+| "Something else is playing now." | "Playback changed." |
+| "Kitchen doesn't let others play there." | "is not sharing its outputs" |
+| "These speakers are gone." | "The output is unavailable." |
+| "The website refused to send this." | "HTTP 403", "stream", "provider" |
+| "It's too late to undo this." | "Undo expired." |
+
 ## Checks before publishing
 
 1. Does every capability sentence have a row in [claims](claims.md)?

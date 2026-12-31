@@ -2,13 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Problem } from "@/components/Problem";
 import { SetupQr } from "@/components/SetupQr";
 import { apiSend } from "@/api/client";
 import { deviceId, saveLocalDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
 import { usePlaybackDevice } from "./PlaybackDevice";
@@ -77,11 +76,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     if (isPlayingHere && finish.isIdle) finish.mutate();
   }, [isPlayingHere]);
   const error = name.error ?? finish.error ?? leave.error ?? shareError;
-  const failure = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{errorText(error)}</AlertDescription>
-    </Alert>
-  );
+  const failure = <Problem error={error} />;
   if (joined)
     return (
       <Onboarding

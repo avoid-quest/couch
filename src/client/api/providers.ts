@@ -1,3 +1,4 @@
+import { errorText } from "../error-text";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import type { BrowseRequest, ProviderId, ProviderItem, ProviderPage } from "../../shared/providers";
 import { apiFetch, apiJson, type ApiCredentials } from "./client";
@@ -38,10 +39,7 @@ export const providerPageQuery = (
         signal.throwIfAborted();
         return {
           ...page,
-          warning:
-            error instanceof Error
-              ? error.message
-              : "This season didn't load. Open it to try again.",
+          warning: errorText(error),
         };
       }
     },

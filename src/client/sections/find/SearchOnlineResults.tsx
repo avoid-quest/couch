@@ -1,3 +1,4 @@
+import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -136,8 +137,6 @@ export type SearchPlaybackProps = {
 export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-export const searchError = (reason: unknown) =>
-  reason instanceof Error ? reason.message : "Didn't respond.";
 /**
  * Actions from a result list, for this connection: a reconnect or another Core ends what was started, and a failure
  * that outlives it isn't reported. `action` runs one at a time; `start`, for Play, doesn't mind another running and
@@ -323,7 +322,7 @@ function OnlineResults(props: Props) {
   const fetching = props.connected && (props.paged ? single.isFetching : browse.isFetching);
   const loading = fetching && !page;
   const failure = props.paged ? single.error : browse.error;
-  const error = failure ? searchError(failure) : "";
+  const error = failure ? errorText(failure) : "";
   const [visible, setVisible] = useState(() => Math.max(60, page?.items.length ?? 0));
   const kept = useQuery({
     ...providerFavoritesQuery(props),

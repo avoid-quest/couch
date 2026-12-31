@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Button, Input } from "@avoid.quest/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Confirm } from "@/components/Confirm";
 
@@ -11,6 +11,7 @@ export function AnotherCouchForm({
   onAddressChange,
   onConnect,
   pending = false,
+  error,
   className,
   children,
 }: {
@@ -19,6 +20,7 @@ export function AnotherCouchForm({
   onAddressChange: (address: string) => void;
   onConnect: () => void;
   pending?: boolean;
+  error?: string | null;
   className?: string;
   children?: ReactNode;
 }) {
@@ -28,6 +30,7 @@ export function AnotherCouchForm({
       htmlFor="another-couch-address"
       description={description}
       className={className}
+      problem={<Problem id="another-couch-problem" error={error} />}
     >
       <form
         className="flex w-full flex-wrap items-center gap-2"
@@ -46,6 +49,8 @@ export function AnotherCouchForm({
           spellCheck={false}
           required
           disabled={pending}
+          aria-invalid={!!error}
+          aria-describedby={error ? "another-couch-problem" : undefined}
         />
         {children ?? (
           <Button type="submit" variant="outline" disabled={pending || !address.trim()}>
@@ -88,11 +93,7 @@ export function ForgetCouchDialog({
         if (await onForget()) onClose();
       }}
     >
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem what="Couldn't forget it." error={error} />
     </Confirm>
   );
 }

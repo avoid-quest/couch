@@ -1,3 +1,4 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { browserActions } from "@/original-page";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, type CSSProperties, type ReactNode } from "react";
@@ -16,7 +17,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import type { ForLaterItem } from "../../../shared/for-later";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { apiSend } from "@/api/client";
-import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
+import { SavedEmpty, SavedStatus, useRemovalFocus } from "./SavedStatus";
 import { useRemovals } from "./removals";
 import type { PlayOutput } from "../../../shared/play-on";
 
@@ -95,11 +96,6 @@ export function ForLaterSection({
     reorderedIds(items, (item) => item.id, items[index]!.id, items[index + offset]?.id ?? "")?.map(
       (item) => item.id,
     );
-  const failure = action.error
-    ? action.error.message || "Couldn't use this item."
-    : reorder.error
-      ? reorder.error.message || "Couldn't save the order."
-      : "";
 
   return (
     <section ref={section} aria-labelledby="for-later-title">
@@ -113,12 +109,13 @@ export function ForLaterSection({
       </h2>
       <SavedStatus connected={connected} loading={loading} />
       {connected && loadError && (
-        <SavedError
-          message={loadError.message || "Couldn't load For later."}
-          onRetry={() => void refetch()}
-        />
+        <DidntLoad title="For later didn't load" error={loadError} onRetry={refetch} />
       )}
-      {connected && failure && <SavedError message={failure} />}
+      <Problem
+        className="mb-4"
+        what={action.error ? "Couldn't do this." : "Couldn't save the order."}
+        error={connected && (action.error ?? reorder.error)}
+      />
       {connected && !loading && !loadError && !items.length && (
         <SavedEmpty
           title="Nothing saved for later"

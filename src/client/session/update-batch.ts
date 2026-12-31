@@ -1,3 +1,4 @@
+import { errorText } from "../error-text";
 import { isUpdateVersion, type UpdateState } from "../../shared/updates";
 
 export type UpdateBatch = {
@@ -19,7 +20,6 @@ export type UpdateBatch = {
 
 export const batchLifetime = 30 * 60 * 1_000;
 export const restartTimeout = 5 * 60 * 1_000;
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const rank = (id: string) => (id === "app" ? 2 : id === "host" ? 1 : 0);
 
 export function createUpdateBatch(
@@ -195,8 +195,8 @@ export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions
   } catch (error) {
     if (actions.signal.aborted) return;
     const failed = active
-      ? itemState(active, { status: "failed", error: message(error) })
-      : { ...batch, helpers: "failed" as const, helperError: message(error) };
+      ? itemState(active, { status: "failed", error: errorText(error) })
+      : { ...batch, helpers: "failed" as const, helperError: errorText(error) };
     // Never continue after a failed checkpoint, even if storage stopped working mid-batch.
     try {
       actions.save(failed);

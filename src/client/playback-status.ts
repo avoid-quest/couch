@@ -74,6 +74,15 @@ export function playbackStatus(
   };
 }
 
+/** A reason in two: what happened, then what to do about it. */
+export function whyParts(why: string): [what: string, then?: string] {
+  const [, what, then] = /^(.+?[.!?])\s+(.+)$/s.exec(why) ?? [];
+  return [(what ?? why).replace(/\.$/, ""), then];
+}
+/** One line of it, as the bar's second: what the transport can't show, and of what can't play why. */
+export const statusLine = ({ label, detail, quiet }: ReturnType<typeof playbackStatus>) =>
+  quiet ? "" : label.startsWith("Can't play") && detail ? whyParts(detail)[0] : label;
+
 /**
  * Whether sound is coming out of the looked-at Playback, which moves the level (Level.tsx): only while it plays. Paused,
  * buffering, loading or offline, it lies flat. It says what the player reports, not how loud the sound is.

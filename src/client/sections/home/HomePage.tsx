@@ -9,7 +9,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Stage, StageTitle } from "@/components/Stage";
 import { MediaTile } from "@/components/MediaTile";
 import { hasOnlySound, historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
@@ -34,7 +33,6 @@ import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { returnLostFocus } from "@/sections/shell/NowPlayingBar";
-import { TRY_AGAIN } from "@/copy";
 import { formatDuration, formatRuntime, formatEndTime } from "@/time-format";
 import {
   avoidRadioPlaylistId,
@@ -61,7 +59,13 @@ import {
 } from "./home-rows";
 import { PageShelf } from "./PageShelf";
 import { Board, BoardArt, BoardList } from "./HomeBoard";
-import { Failed, LiveTvShelf, SavedSourceShelf, SourcesLine, sourceHomes } from "./HomeSources";
+import {
+  DidntLoadShelf,
+  LiveTvShelf,
+  SavedSourceShelf,
+  SourcesLine,
+  sourceHomes,
+} from "./HomeSources";
 import { MediaRow } from "@/components/MediaRow";
 import { useRemovals } from "@/sections/saved/removals";
 import { iptvSourcesQuery } from "@/api/iptv";
@@ -652,14 +656,18 @@ export function HomePage() {
     "live-tv": iptv.data?.sources.some((source) => source.channelCount) ? (
       <LiveTvShelf />
     ) : iptv.error && !iptv.data ? (
-      <Failed what="Live TV" retry={() => void iptv.refetch()} />
+      <DidntLoadShelf title="Live TV" error={iptv.error} onRetry={iptv.refetch} />
     ) : null,
     // Saved channels fail once, where the first source shelf would be.
     ...Object.fromEntries(
       sourceHomes.map((provider) => [
         provider,
         provider === shownHomes[0] && sourceFavorites.error && !sourceFavorites.data ? (
-          <Failed what="saved channels" retry={() => void sourceFavorites.refetch()} />
+          <DidntLoadShelf
+            title="Saved channels"
+            error={sourceFavorites.error}
+            onRetry={sourceFavorites.refetch}
+          />
         ) : (
           <SavedSourceShelf provider={provider} items={saved(provider)} />
         ),
@@ -687,8 +695,28 @@ export function HomePage() {
           : id === "radio"
             ? onAirPending
             : false);
+  // A row that didn't load says so in its place; what it still has from before stays.
+  const failures: Partial<Record<HomeRow["id"], [error: unknown, retry: () => unknown]>> = {
+    continue: [continueHeld.error, continueHeld.refetch],
+    recent: [history.error, history.refetch],
+    later: [later.error, later.refetch],
+    radio: [
+      !stations.length && (favorites.error || builtIn.error),
+      () => Promise.all([favorites.refetch(), builtIn.refetch()]),
+    ],
+  };
+  const failing = (id: HomeRow["id"]) => {
+    const [error, retry] = failures[id] ?? [];
+    return (
+      !!error &&
+      !!retry &&
+      !isHomePage(id) && <DidntLoadShelf title={homeRowLabels[id]} error={error} onRetry={retry} />
+    );
+  };
+  const hasContent = (id: HomeRow["id"]) => lists[id] || failing(id) || pending(id);
   const section = (id: HomeRow["id"]) =>
     lists[id] ||
+    failing(id) ||
     (!isHomePage(id) &&
       pending(id) &&
       (id === "upNext" ? (
@@ -712,50 +740,9 @@ export function HomePage() {
     return all;
   }, []);
 
-  const continueFailed = hasRow("continue") && continueHeld.error;
   return (
     <section data-page="Home" aria-label="Home" className="grid gap-section">
       <PageHeader title="Home" hidden />
-      {(continueFailed || (hasRow("recent") && history.error)) && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {continueFailed ? "Couldn't load Continue." : "Couldn't load Played recently."}
-          </AlertDescription>
-          <AlertAction>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void Promise.all([continueHeld.refetch(), history.refetch()])}
-            >
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
-      {hasRow("later") && later.error && (
-        <Alert variant="destructive">
-          <AlertDescription>Couldn't load For later.</AlertDescription>
-          <AlertAction>
-            <Button variant="ghost" size="sm" onClick={() => void later.refetch()}>
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
-      {hasRow("radio") && !stations.length && (favorites.error || builtIn.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>Couldn't load Radio.</AlertDescription>
-          <AlertAction>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void Promise.all([favorites.refetch(), builtIn.refetch()])}
-            >
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
 
       <PlayingNow />
       {hero === undefined && <DetailSkeleton home />}
@@ -763,7 +750,7 @@ export function HomePage() {
       {hero !== undefined &&
         groups.map((group) =>
           groupKind(group[0]!) === "shelves" ? (
-            group.some((id) => lists[id] || pending(id)) && (
+            group.some(hasContent) && (
               // Named by its last row, as Add to Home adds above it: the other shelves stay as they are.
               <div className="home-shelves" key={group.at(-1)}>
                 {group.map((id) => (
@@ -772,7 +759,7 @@ export function HomePage() {
               </div>
             )
           ) : groupKind(group[0]!) === "board" ? (
-            group.some((id) => lists[id] || pending(id)) && (
+            group.some(hasContent) && (
               <Board key={group.join(" ")}>
                 {group.map((id) => (
                   <Fragment key={id}>{section(id)}</Fragment>

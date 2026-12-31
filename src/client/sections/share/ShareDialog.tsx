@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
+import { Problem } from "@/components/Problem";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import {
   Button,
   Dialog,
@@ -330,28 +330,24 @@ function ShareForm({ onDone }: { onDone: () => void }) {
   };
 
   const access = blocked?.kind === kind.id && (
-    <Alert>
-      <AlertDescription>
-        {kind.pictures ? "Couch can't see your screens and windows. " : ""}
-        {blocked.text}
-      </AlertDescription>
+    <Problem
+      error={`${kind.pictures ? "Couch can't see your screens and windows. " : ""}${blocked.text}`}
+    >
       {couchApp?.openCaptureSettings && (
-        <AlertAction>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              void couchApp
-                ?.openCaptureSettings?.(kind.capture)
-                .catch((reason) => setError(errorText(reason)))
-            }
-          >
-            Open System Settings
-          </Button>
-        </AlertAction>
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto p-0 text-(length:--text-meta) touch:min-h-11"
+          onClick={() =>
+            void couchApp
+              ?.openCaptureSettings?.(kind.capture)
+              .catch((reason) => setError(errorText(reason)))
+          }
+        >
+          Open System Settings
+        </Button>
       )}
-    </Alert>
+    </Problem>
   );
 
   return (
@@ -516,11 +512,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
           />
         </Row>
       )}
-      {!!inputChannels && (nativeBuffer.error || nativeChannels.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>{nativeBuffer.error || nativeChannels.error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={!!inputChannels && (nativeBuffer.error || nativeChannels.error)} />
       {devices.length > 0 && (
         <Row label="Play on">
           <ToggleGroup
@@ -581,18 +573,11 @@ function ShareForm({ onDone }: { onDone: () => void }) {
         </>
       )}
       {elsewhere && (
-        <Alert>
-          <AlertDescription>
-            This device is already sharing {elsewhere.name} from another window. Stop sharing there
-            first.
-          </AlertDescription>
-        </Alert>
+        <Problem
+          error={`This device already shares ${elsewhere.name} from another window. Stop that first.`}
+        />
       )}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={error} />
       {/* On a phone the Sheet's Close cancels, and Start sharing takes the thumb's whole reach. */}
       <div className="flex justify-end gap-2 pt-2">
         <Button

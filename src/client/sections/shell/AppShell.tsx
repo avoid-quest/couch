@@ -1,3 +1,4 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
 import {
   defaultStringifySearch,
@@ -60,7 +61,6 @@ import {
   type SettingsPage,
 } from "../../../shared/settings-pages";
 import { Button, ScrollArea, Spinner } from "@avoid.quest/ui";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { apiSend } from "@/api/client";
 import { useIdleCursor } from "@/useIdleCursor";
 import { TvRest, useTvName } from "./TvRest";
@@ -468,14 +468,12 @@ class ShellErrorBoundary extends Component<PropsWithChildren, { error: Error | n
     if (!this.state.error) return this.props.children;
     return (
       <main id="main" className="px-(--gutter) py-6">
-        <Alert variant="destructive">
-          <AlertDescription>{this.state.error.message}</AlertDescription>
-          <AlertAction>
-            <Button variant="ghost" size="sm" onClick={() => this.setState({ error: null })}>
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
+        <DidntLoad
+          page
+          title="This page didn't load"
+          error={this.state.error}
+          onRetry={() => this.setState({ error: null })}
+        />
       </main>
     );
   }
@@ -548,13 +546,7 @@ function ConnectionStatus({ paired }: { paired: boolean }) {
     </>
   );
   if (status === "connection-rejected")
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          {name} doesn't open at this address. Use the address it shows.
-        </AlertDescription>
-      </Alert>
-    );
+    return <Problem error={`${name} doesn't open at this address. Use the address it shows.`} />;
   if (status === "build-mismatch")
     return (
       <StatusLine
@@ -624,12 +616,12 @@ function PairingPage({ status }: { status: ReactNode }) {
           <StatusLine busy>Starting…</StatusLine>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              Couldn't start Couch on this computer. If it keeps failing, restart this computer.
-            </p>
-            <Button className="justify-self-start" onClick={retryHost}>
-              {TRY_AGAIN}
-            </Button>
+            <DidntLoad
+              first
+              title="Couch didn't start on this computer"
+              error="If it keeps failing, restart the computer."
+              onRetry={retryHost}
+            />
           </>
         )}
       </Onboarding>
@@ -640,13 +632,13 @@ function PairingPage({ status }: { status: ReactNode }) {
     credentials.installationId !== details.installationId;
   const name = deviceName(details?.name);
   const lost = credentials && (
-    <Alert variant="destructive">
-      <AlertDescription>
-        {replaced
+    <Problem
+      error={
+        replaced
           ? "A different Couch is at this address. Pair again."
-          : "This device was removed. Pair again."}
-      </AlertDescription>
-    </Alert>
+          : "This device was removed. Pair again."
+      }
+    />
   );
   // A TV shows a code a phone approves; typing the host's code with a remote stays one press away.
   if (tvPresentation && !typing)
@@ -1028,13 +1020,11 @@ function SectionTabs({ bar = false, className }: { bar?: boolean; className?: st
 
 function ErrorAlert({ error, onDismiss }: { error: string; onDismiss: () => void }) {
   return (
-    <Alert variant="destructive">
-      <AlertDescription>{error}</AlertDescription>
-      <AlertAction>
-        <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={onDismiss}>
-          <X aria-hidden="true" />
-        </Button>
-      </AlertAction>
-    </Alert>
+    <div className="flex items-center gap-2 rounded-lg bg-secondary/60 p-3">
+      <Problem className="flex-1 text-body" error={error} />
+      <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onDismiss}>
+        <X aria-hidden="true" />
+      </Button>
+    </div>
   );
 }

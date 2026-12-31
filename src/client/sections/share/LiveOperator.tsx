@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentProps } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { apiSend } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
@@ -16,7 +17,6 @@ import {
   SelectValue,
 } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import { isTouch } from "@/session/presentation";
@@ -47,7 +47,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
               role={viewer.error ? "alert" : undefined}
               className={cn(
                 "text-meta [overflow-wrap:anywhere]",
-                viewer.error ? "text-destructive" : "text-muted-foreground",
+                viewer.error ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {viewerLine(viewer, undefined)}
@@ -121,26 +121,14 @@ function LiveSettingsStatus({ live }: { live: ReturnType<typeof useLiveAudioSett
   const { query, save, connected } = live;
   if (query.error || save.error)
     return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          {query.error ? "Couldn't load audio settings. " : "Couldn't save audio settings. "}
-          {errorText(query.error ?? save.error)}
-        </AlertDescription>
-        <AlertAction>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!connected || query.isFetching || save.isPending}
-            onClick={() => {
-              if (query.error) void query.refetch();
-              else if (save.variables) save.mutate(save.variables);
-            }}
-          >
-            Try again
-          </Button>
-        </AlertAction>
-      </Alert>
+      <Problem
+        what={query.error ? "These settings didn't load." : "Couldn't save this."}
+        error={query.error ?? save.error}
+        onRetry={() => {
+          if (query.error) return query.refetch();
+          if (save.variables && !save.isPending) save.mutate(save.variables);
+        }}
+      />
     );
   return (
     <p role="status" className="text-meta text-muted-foreground empty:hidden">
@@ -284,11 +272,7 @@ export function LiveSettings({
       <p role="status" className="text-meta text-muted-foreground empty:hidden">
         {restarting ? "Restarting audio input…" : ""}
       </p>
-      {(nativeBuffer.error || nativeChannels.error) && (
-        <Alert variant="destructive">
-          <AlertDescription>{nativeBuffer.error || nativeChannels.error}</AlertDescription>
-        </Alert>
-      )}
+      <Problem error={nativeBuffer.error || nativeChannels.error} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <label htmlFor="live-codec">Codec</label>
         <Select

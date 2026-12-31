@@ -1,3 +1,4 @@
+import { Problem } from "@/components/Problem";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import { useEffect, useRef, useState } from "react";
@@ -399,7 +400,6 @@ export function LiveParticipation({
   className,
 }: Props & { pageFirst?: boolean; className?: string }) {
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
   const busy = useRef(false);
   const controls = playbackControls(state);
   const playback = state.playbacks?.find((item) => item.id === state.playback);
@@ -428,21 +428,14 @@ export function LiveParticipation({
           if (busy.current || (receiving && !state.player.playbackId)) return;
           busy.current = true;
           setPending(true);
-          setFailed(false);
-          try {
-            setFailed(
-              !(await run(
-                receiving
-                  ? { type: "leave", playbackId: state.player.playbackId! }
-                  : { type: "playLive", sourceId: source.id, deviceId: deviceId() },
-              )),
-            );
-          } catch {
-            setFailed(true);
-          } finally {
-            busy.current = false;
-            setPending(false);
-          }
+          // `run` says why it failed.
+          await run(
+            receiving
+              ? { type: "leave", playbackId: state.player.playbackId! }
+              : { type: "playLive", sourceId: source.id, deviceId: deviceId() },
+          );
+          busy.current = false;
+          setPending(false);
         }}
       >
         {pending ? (receiving ? "Leaving…" : "Joining…") : label}
@@ -466,16 +459,7 @@ export function LiveParticipation({
                 : "Waiting for audio…"
             : ""}
       </span>
-      {error && (
-        <p role="alert" className="min-w-0 text-sm text-destructive [overflow-wrap:anywhere]">
-          {error}
-        </p>
-      )}
-      {failed && (
-        <p role="alert" className="min-w-0 text-sm text-destructive [overflow-wrap:anywhere]">
-          Couldn't {receiving ? "leave" : "join"}. Try again.
-        </p>
-      )}
+      <Problem error={error} />
     </div>
   );
 }

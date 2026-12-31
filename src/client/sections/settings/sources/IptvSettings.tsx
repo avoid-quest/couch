@@ -1,10 +1,8 @@
+import { DidntLoad } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@avoid.quest/ui";
 import { GuideSources, type GuideRequest } from "@/components/GuideSources";
-import { TRY_AGAIN } from "@/copy";
 import { iptvRequest, iptvSourcesQuery } from "@/api/iptv";
 import type { SourceSettingsProps } from "@/components/sourceTypes";
 
@@ -37,19 +35,11 @@ export function IptvSettings({ credentials, connected, canManage }: SourceSettin
   return (
     <div className="flex min-w-0 flex-col gap-8" data-tv-local-only>
       {page.error && (
-        <Alert variant="destructive">
-          <AlertDescription>Couldn't load Live TV sources.</AlertDescription>
-          <AlertAction>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!connected}
-              onClick={() => void page.refetch()}
-            >
-              {TRY_AGAIN}
-            </Button>
-          </AlertAction>
-        </Alert>
+        <DidntLoad
+          title="Your channel lists didn't load"
+          error={page.error}
+          onRetry={page.refetch}
+        />
       )}
       {credentials && connected && canManage && page.isPending && <SettingsRowsSkeleton />}
       {credentials && (!canManage || page.data) && (

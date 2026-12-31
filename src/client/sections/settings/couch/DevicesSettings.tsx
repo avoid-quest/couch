@@ -1,20 +1,20 @@
+import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiSend, type ApiCredentials } from "@/api/client";
+import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
 import { claimCodeQuery, devicesQuery } from "@/api/devices";
 import { PairingDialog } from "@/components/PairingDialog";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input } from "@avoid.quest/ui";
-import { TRY_AGAIN } from "@/copy";
 import { formatSeen } from "@/time-format";
 import { Laptop, MonitorSmartphone, Smartphone, Tv } from "lucide-react";
 import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
 import { cn } from "@/lib/utils";
 import { isTouch } from "@/session/presentation";
+import { isToldAt } from "./device-change";
 import { RenameCouch } from "./RenameCouch";
 import { Confirm } from "@/components/Confirm";
 
@@ -111,18 +111,26 @@ export function DevicesSettings({
           ? apiSend(credentials, `/api/devices/${target.id}/role`, {
               role: target.role === "administrator" ? "controller" : "administrator",
             })
-          : apiSend(credentials, `/api/devices/${target.id}`, undefined, "DELETE"));
+          : apiSend(credentials, `/api/devices/${target.id}`, undefined, "DELETE").catch(
+              (error) => {
+                // Already gone, from the try before: what is left still has to go.
+                if (!(error instanceof ApiError && error.status === 404)) throw error;
+              },
+            ));
     },
     onSettled: refreshDevices,
   });
-  const message = (error: Error | null, fallback: string) =>
-    error ? error.message || fallback : null;
+  const stale = staleDuplicates(devices.data ?? [], online, selfId);
+  const idsOf = (list: Device[]) => list.map(({ id }) => id);
+  const problem = (row: Device[]) =>
+    isToldAt(idsOf(row), idsOf(deviceChange.variables?.targets ?? []), idsOf(stale)) && (
+      <NotSaved save={deviceChange} />
+    );
   const pending = deviceChange.isPending;
   const act = (targets: Device[], action: "role" | "remove") => {
     if (!pending && targets.length) deviceChange.mutate({ targets, action });
   };
   const isOnline = (device: Device) => online.has(device.id);
-  const stale = staleDuplicates(devices.data ?? [], online, selfId);
   const kind = (device: Device) =>
     tvs.has(device.id) || (device.role === "host" && hostTv)
       ? ("tv" as const)
@@ -198,14 +206,11 @@ export function DevicesSettings({
         {devices.isPending ? (
           <SettingsRowsSkeleton />
         ) : devices.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>Couldn't load devices.</AlertDescription>
-            <AlertAction>
-              <Button variant="outline" size="sm" onClick={() => void devices.refetch()}>
-                {TRY_AGAIN}
-              </Button>
-            </AlertAction>
-          </Alert>
+          <DidntLoad
+            title="The devices didn't load"
+            error={devices.error}
+            onRetry={devices.refetch}
+          />
         ) : !devices.data.length ? (
           <Empty className="py-0">
             <EmptyHeader>
@@ -245,6 +250,7 @@ export function DevicesSettings({
                         .filter(Boolean)
                         .join(", ")
                 }
+                problem={problem([device])}
               >
                 {!host && manager && device.role === "host" && (
                   <RenameCouch
@@ -285,6 +291,7 @@ export function DevicesSettings({
               <SettingsRow
                 label="Older duplicates"
                 description={`${stale.length} offline devices share a name with a newer one.`}
+                problem={problem(stale)}
               >
                 <Button variant="outline" disabled={pending} onClick={() => setRemoving(stale)}>
                   Forget all
@@ -292,13 +299,6 @@ export function DevicesSettings({
               </SettingsRow>
             )}
           </>
-        )}
-        {deviceChange.error && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {message(deviceChange.error, "Couldn't update the device. Try again.")}
-            </AlertDescription>
-          </Alert>
         )}
       </SettingsSection>
       {host && remoteControlEnabled && !administratorClaimed && paired && (
@@ -311,19 +311,11 @@ export function DevicesSettings({
             {setupCode.isPending ? (
               <SettingsRowsSkeleton />
             ) : setupCode.isError || !setupCode.data || !pairUrl ? (
-              <Alert variant="destructive">
-                <AlertDescription>Couldn't load the admin code.</AlertDescription>
-                <AlertAction>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!connected || setupCode.isFetching}
-                    onClick={() => void setupCode.refetch()}
-                  >
-                    Try again
-                  </Button>
-                </AlertAction>
-              </Alert>
+              <DidntLoad
+                title="The admin code didn't load"
+                error={setupCode.error}
+                onRetry={setupCode.refetch}
+              />
             ) : (
               <>
                 <p
@@ -350,6 +342,13 @@ export function DevicesSettings({
             label="Admin code"
             htmlFor="administrator-code"
             description={`Shown on ${hostName} in Settings → Devices & network.`}
+            problem={
+              <Problem
+                id="administrator-code-problem"
+                what="Couldn't make you admin."
+                error={claiming.error}
+              />
+            }
           >
             <form className="flex w-full flex-wrap items-center gap-2" onSubmit={claim}>
               <Input
@@ -361,6 +360,8 @@ export function DevicesSettings({
                 maxLength={256}
                 required
                 disabled={claiming.isPending}
+                aria-invalid={claiming.isError}
+                aria-describedby={claiming.isError ? "administrator-code-problem" : undefined}
               />
               <Button
                 type="submit"
@@ -370,13 +371,6 @@ export function DevicesSettings({
               </Button>
             </form>
           </SettingsRow>
-          {claiming.error && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {message(claiming.error, "Couldn't make you admin. Check the code.")}
-              </AlertDescription>
-            </Alert>
-          )}
         </SettingsSection>
       )}
       <Confirm

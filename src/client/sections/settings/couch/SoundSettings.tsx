@@ -1,12 +1,11 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { soundQuery, soundView, type SoundView } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Select, SelectItem, SelectTrigger, SelectValue, Spinner } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
-import { TRY_AGAIN } from "@/copy";
 import { DelayControl } from "@/components/DelayControl";
 import type { SoundState } from "../../../../shared/sound";
 
@@ -31,11 +30,11 @@ export function SoundSettings({
   });
   const state = connected ? (sound.data ?? null) : null;
   const pending = mutation.isPending;
-  const error = mutation.error
-    ? mutation.error.message || "Couldn't change the speakers."
-    : sound.error
-      ? sound.error.message || `${hostName}'s speakers didn't load.`
-      : null;
+  const problem = (...paths: string[]) =>
+    mutation.variables &&
+    paths.includes(mutation.variables.path) && (
+      <Problem what="Couldn't change this." error={mutation.error} />
+    );
   const change = (path: string, body: unknown) =>
     connected && !pending
       ? mutation.mutateAsync({ path, body }).then(
@@ -60,8 +59,24 @@ export function SoundSettings({
   return (
     <>
       <SettingsSection>
-        {(state || !error) && (
-          <SettingsRow label="Output" description={playing || undefined}>
+        {(state || !sound.error) && (
+          <SettingsRow
+            label="Output"
+            description={playing || undefined}
+            problem={
+              mutation.error ? (
+                problem("output", "profile")
+              ) : (
+                <Problem
+                  error={
+                    state?.routing?.error ||
+                    (unavailableSelected &&
+                      "These speakers are gone. Connect them again or choose others.")
+                  }
+                />
+              )
+            }
+          >
             {state ? (
               state.choices.length ? (
                 <Select
@@ -118,35 +133,12 @@ export function SoundSettings({
             )}
           </SettingsRow>
         )}
-        {unavailableSelected && (
-          <Alert>
-            <AlertDescription>
-              These speakers are gone. Connect them again or choose others.
-            </AlertDescription>
-          </Alert>
-        )}
-        {state?.routing?.error && (
-          <Alert>
-            <AlertDescription>{state.routing.error}</AlertDescription>
-          </Alert>
-        )}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!connected || pending}
-                onClick={() => {
-                  mutation.reset();
-                  void sound.refetch();
-                }}
-              >
-                {TRY_AGAIN}
-              </Button>
-            </AlertAction>
-          </Alert>
+        {sound.error && (
+          <DidntLoad
+            title={`${hostName}'s speakers didn't load`}
+            error={sound.error}
+            onRetry={sound.refetch}
+          />
         )}
       </SettingsSection>
       {state && (
@@ -156,6 +148,7 @@ export function SoundSettings({
               label="Audio delay"
               htmlFor="sound-audio-delay"
               description="Positive values play sound later."
+              problem={problem("delay")}
             >
               <DelayControl
                 id="sound-audio-delay"
@@ -178,6 +171,7 @@ export function SoundSettings({
                     : state.test?.message || "Plays a 3-second left/right tone."}
               </span>
             }
+            problem={problem("test", "stop")}
           >
             {active && <Spinner aria-hidden="true" />}
             {/* Keep the output's button mounted and focusable during requests as Test becomes Stop and back. */}

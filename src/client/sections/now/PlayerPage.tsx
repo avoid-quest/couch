@@ -1,3 +1,4 @@
+import { CantPlay } from "./CantPlay";
 import { searchLocation } from "@/search";
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
@@ -677,53 +678,57 @@ export function PlayerPage({
     : undefined;
   // Over a picture the status is the picture's (a spinner centred on it, as YouTube's and Apple's HIG; a problem as a
   // short centred line with its one remedy); beside artwork it follows the title. Plain loading says nothing else.
-  const remedy =
-    connected && player?.status === "unavailable" && state?.playback ? (
-      <DevicesButton
-        state={state}
-        connected={connected}
-        run={run}
-        label="Choose device"
-        className="pointer-events-auto"
-      />
-    ) : player?.status === "error" &&
-      !player.lasting &&
-      current &&
-      playbackControls(state).programme ? (
-      <Button
-        variant="secondary"
-        className="pointer-events-auto"
+  const broken = player?.status === "error" || player?.status === "unavailable";
+  const upcoming = state?.queue[state.queue.findIndex((entry) => entry.id === current?.id) + 1];
+  const canChange = playbackControls(state).programme;
+  const statusView =
+    !current || listeningLive(state) || status.quiet ? null : broken && connected ? (
+      <CantPlay
+        why={status.detail}
+        osd={!!osd}
         disabled={!connected}
-        onClick={() => void run({ type: "play", entryId: current.id })}
+        onRetry={
+          player.status === "error" && !player.lasting && canChange
+            ? () => void run({ type: "play", entryId: current.id })
+            : undefined
+        }
+        next={canChange ? upcoming : undefined}
+        onNext={(entry) => void run({ type: "play", entryId: entry.id })}
       >
-        Try again
-      </Button>
-    ) : null;
-  const statusView = current && !listeningLive(state) && !status.quiet && (
-    <div data-player-status className={osd ? "player-status" : "flex items-start gap-2 text-sm"}>
-      {status.busy && (
-        <Spinner
-          className={osd ? "size-8" : "mt-0.5 shrink-0"}
-          role="presentation"
-          aria-hidden="true"
-        />
-      )}
-      <div className={cn("min-w-0", osd && status.busy && !status.detail && "sr-only")}>
-        <p role="status" className="font-medium">
-          {status.label}
-        </p>
-        {status.detail && (
-          <p
-            aria-live={player?.status === "loading" && state?.radioRetry ? "off" : "polite"}
-            className="max-w-prose break-words text-muted-foreground"
-          >
-            {status.detail}
-          </p>
+        {player.status === "unavailable" && state?.playback && (
+          <DevicesButton
+            state={state}
+            connected={connected}
+            run={run}
+            label="Choose device"
+            className="pointer-events-auto"
+          />
         )}
+      </CantPlay>
+    ) : (
+      <div data-player-status className={osd ? "player-status" : "flex items-start gap-2 text-sm"}>
+        {status.busy && (
+          <Spinner
+            className={osd ? "size-8" : "mt-0.5 shrink-0"}
+            role="presentation"
+            aria-hidden="true"
+          />
+        )}
+        <div className={cn("min-w-0", osd && status.busy && !status.detail && "sr-only")}>
+          <p role="status" className="font-medium">
+            {status.label}
+          </p>
+          {status.detail && (
+            <p
+              aria-live={player?.status === "loading" && state?.radioRetry ? "off" : "polite"}
+              className="max-w-prose break-words text-muted-foreground"
+            >
+              {status.detail}
+            </p>
+          )}
+        </div>
       </div>
-      {remedy}
-    </div>
-  );
+    );
 
   const identifySong = current && player?.playbackId && canIdentify(current) && (
     <IdentifySong

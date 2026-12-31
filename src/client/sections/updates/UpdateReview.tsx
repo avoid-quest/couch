@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { Problem } from "@/components/Problem";
 import { ApiError } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
 import {
@@ -68,7 +69,7 @@ function MediaTools() {
       <span
         className={cn(
           "flex min-w-0 items-center gap-2 break-words text-sm",
-          problem && !skipped ? "text-destructive" : "text-muted-foreground",
+          problem && !skipped ? "text-foreground" : "text-muted-foreground",
         )}
       >
         {checking && <Spinner />}
@@ -179,9 +180,9 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                       <span className="block">{automaticUpdateStatus(state)}</span>
                     </>
                   )}
-                  {problem && <span className="mt-1 block text-destructive">{problem}</span>}
                 </>
               }
+              problem={<Problem error={problem} />}
             >
               {selectable && (
                 <Checkbox
@@ -223,7 +224,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
             <div key={item.id} className="text-sm">
               <span>{item.name}</span>
               <span className="ml-3 text-muted-foreground">{batchStatuses[item.status]}</span>
-              {item.error && <p className="break-words text-destructive">{item.error}</p>}
+              <Problem className="mt-1" error={item.error} />
             </div>
           ))}
         {includesTools && <MediaTools />}
@@ -249,11 +250,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
         data-nav-footer
         className="sticky bottom-[var(--bottom-bar,0px)] in-[.electron]:bottom-0 z-10 -mt-3 space-y-3 bg-background py-3"
       >
-        {error && (
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        <Problem error={error} />
         {confirmation ? (
           <p role="alert" className="text-sm">
             Updating stops what plays and what is shared on these apps.

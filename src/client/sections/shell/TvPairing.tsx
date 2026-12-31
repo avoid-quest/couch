@@ -1,11 +1,10 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DidntLoad } from "@/components/Problem";
 import { Qr } from "@/components/Qr";
 import { ApiError } from "@/api/client";
 import { CouchMark } from "@/components/CouchMark";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Spinner } from "@avoid.quest/ui";
-import { TRY_AGAIN } from "@/copy";
 import { useSessionGate } from "@/session/session-context";
 import { useJoin } from "./PairForm";
 import { deviceId, localDeviceName } from "@/session/device-id";
@@ -104,14 +103,7 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
         )}
         {status}
         {request.isError && !request.isFetching && (
-          <Alert variant="destructive">
-            <AlertDescription>{request.error.message}</AlertDescription>
-            <AlertAction>
-              <Button variant="ghost" size="sm" onClick={() => void request.refetch()}>
-                {TRY_AGAIN}
-              </Button>
-            </AlertAction>
-          </Alert>
+          <DidntLoad title="The code didn't load" error={request.error} onRetry={request.refetch} />
         )}
         <Button variant="ghost" className="-ml-3" onClick={onEnterCode}>
           Enter a code instead

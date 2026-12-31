@@ -254,7 +254,7 @@ function SharingPanel({
                 <span
                   className={cn(
                     "text-meta",
-                    viewer.error ? "text-destructive" : "text-muted-foreground",
+                    viewer.error ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {viewerLine(viewer, routes[viewer.device.id])}

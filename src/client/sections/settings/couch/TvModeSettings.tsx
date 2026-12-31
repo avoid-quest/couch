@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { Confirm } from "@/components/Confirm";
@@ -60,11 +60,7 @@ export function TvModeSettings({
           if (requested !== null) saving.mutate(requested);
         }}
       >
-        {saving.error && (
-          <Alert variant="destructive">
-            <AlertDescription>{saving.error.message}</AlertDescription>
-          </Alert>
-        )}
+        <Problem what="Couldn't change TV mode." error={saving.error} />
       </Confirm>
     </>
   );

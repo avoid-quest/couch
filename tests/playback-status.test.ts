@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
-import { playbackStatus } from "../src/client/playback-status";
+import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { playbackControls } from "../src/shared/playback-policy";
 
 const state = (status: ClientSessionState["player"]["status"], extra: object = {}) =>
@@ -103,4 +103,16 @@ test("an unseekable live stream or station pauses and resumes, as anything with 
     expect(playbackCapabilities(state("playing", { queue }), true).pausable).toBe(true);
     expect(playbackCapabilities(state("paused", { queue }), true).pausable).toBe(true);
   }
+});
+
+test("the bar's one line says why something can't play, not only that", () => {
+  const line = (error: string) =>
+    statusLine(playbackStatus({ player: { status: "error", error } } as never, true));
+  expect(line("This is copy-protected, so Couch can't play it.")).toBe(
+    "This is copy-protected, so Couch can't play it",
+  );
+  expect(line("The website refused to send this. Try again.")).toBe(
+    "The website refused to send this",
+  );
+  expect(statusLine(playbackStatus({ player: { status: "playing" } } as never, true))).toBe("");
 });

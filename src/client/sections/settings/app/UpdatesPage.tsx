@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate } from "@tanstack/react-router";
+import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button, Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
@@ -70,11 +71,7 @@ function UpdatesContent({ section }: { section: "updates" | "device-updates" }) 
           </SettingsRow>
         </SettingsSection>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <Problem error={error} />
       {!targets.length && administrator && (
         <p className="text-sm text-muted-foreground">Waiting for a Couch app to connect…</p>
       )}

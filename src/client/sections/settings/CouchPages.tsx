@@ -75,7 +75,7 @@ export function DevicesPage({
 // Playback preferences belong to the active watching profile; any paired device changes them.
 export function PlaybackPage() {
   const { credentials } = useShell();
-  const { connected, state, run } = useSessionGate();
+  const { connected, state, run, command } = useSessionGate();
   const { administrator } = useSettingsScope();
   const profile = state?.activeProfile;
   const preferences = state?.preferences;
@@ -92,7 +92,7 @@ export function PlaybackPage() {
             profile={profile}
             preferences={preferences}
             connected={connected}
-            onCommand={run}
+            onCommand={command}
           />
         )}
         <SettingsRow

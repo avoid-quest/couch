@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { NotSaved } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Switch } from "@avoid.quest/ui";
 import { useSessionGate } from "@/session/session-context";
@@ -20,6 +21,7 @@ export function ErrorReportingSetting() {
           ? "To turn on error reports, choose This computer under Connection first."
           : "Share error messages, stack traces, Couch version, system details, performance timings and startup logs with Sentry in Germany. Error text can contain private details. Sentry sees the sending IP address."
       }
+      problem={<NotSaved save={saving} />}
     >
       <Switch
         size="sm"
@@ -28,7 +30,6 @@ export function ErrorReportingSetting() {
         onCheckedChange={(value) => saving.mutate(value)}
         disabled={saving.isPending || locked}
       />
-      {saving.error && <span role="alert">{saving.error.message}</span>}
     </SettingsRow>
   );
 }

@@ -44,7 +44,6 @@ export function CompressorControls({
   const [open, setOpen] = useState(false),
     [pending, setPending] = useState(false);
   const [draft, setDraft] = useState<Partial<Record<CompressorParameter, string>>>({});
-  const [error, setError] = useState<string | null>(null);
   const value = (name: CompressorParameter) => draft[name] ?? String(settings[name]);
   const valid = (name: CompressorParameter) =>
     value(name).trim() !== "" &&
@@ -57,16 +56,9 @@ export function CompressorControls({
   const disabled = !!unavailable || pending;
   const save = async (patch: Partial<CompressorSettings>, applied = false) => {
     setPending(true);
-    setError(null);
-    try {
-      if (await run({ type: "compressor", playbackId, settings: patch })) {
-        if (applied) setDraft({});
-      } else setError("Couldn't change it. Try again.");
-    } catch {
-      setError("Couldn't change it. Try again.");
-    } finally {
-      setPending(false);
-    }
+    // `run` says why it failed.
+    if ((await run({ type: "compressor", playbackId, settings: patch })) && applied) setDraft({});
+    setPending(false);
   };
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="px-1">
@@ -179,11 +171,6 @@ export function CompressorControls({
           </Button>
         </div>
       </CollapsibleContent>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
     </Collapsible>
   );
 }

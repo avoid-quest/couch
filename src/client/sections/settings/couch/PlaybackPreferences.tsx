@@ -1,9 +1,9 @@
+import { NotSaved } from "@/components/Problem";
 import { playbackControls } from "@/session/playback-controls";
 import type { PlaybackControls } from "../../../../shared/protocol";
 import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectItem, SelectTrigger, SelectValue, Switch } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
 import type { WatchingProfile } from "../../../../shared/viewing";
@@ -34,14 +34,13 @@ export function PlaybackPreferences({
   profile: WatchingProfile;
   preferences: Preferences;
   connected: boolean;
-  onCommand: (action: Action) => Promise<boolean>;
+  /** Fails with why, which the row says. */
+  onCommand: (action: Action) => Promise<void>;
 }) {
   const controls = playbackControls({ controls: rights });
   const save = useMutation({
-    mutationFn: async (patch: Partial<ProfilePlaybackPreferences>) => {
-      if (!(await onCommand({ type: "preferences", profileId: profile.id, preferences: patch })))
-        throw new Error("Couldn't save this.");
-    },
+    mutationFn: (patch: Partial<ProfilePlaybackPreferences>) =>
+      onCommand({ type: "preferences", profileId: profile.id, preferences: patch }),
   });
   // Show the pending choice until the session snapshot carries it.
   const values = { ...preferences.profile, ...(save.isPending ? save.variables : {}) };
@@ -49,14 +48,18 @@ export function PlaybackPreferences({
   const apply = (patch: Partial<ProfilePlaybackPreferences>) => {
     if (!disabled) save.mutate(patch);
   };
+  // One choice is saved at a time, so what failed belongs to the row that sent it.
+  const problem = (key: keyof ProfilePlaybackPreferences) =>
+    save.variables && key in save.variables && <NotSaved save={save} />;
 
   const language = (
     label: string,
     value: string,
     choices: { value: string; label: string }[],
+    key: keyof ProfilePlaybackPreferences,
     pick: (choice: string) => Partial<ProfilePlaybackPreferences>,
   ) => (
-    <SettingsRow label={label}>
+    <SettingsRow label={label} problem={problem(key)}>
       <ChoiceGroup
         label={label}
         value={value}
@@ -97,6 +100,7 @@ export function PlaybackPreferences({
           label="Autoplay"
           htmlFor="playback-autoplay"
           description="Continue the current series, album or playlist after your queued items."
+          problem={problem("autoplay")}
         >
           <Switch
             size="sm"
@@ -112,6 +116,7 @@ export function PlaybackPreferences({
           "Audio language",
           values.audioLanguage || original,
           [{ value: original, label: "Original" }, ...languages],
+          "audioLanguage",
           (choice) => ({ audioLanguage: choice === original ? "" : choice }),
         )}
       {/* Subtitles is one row: Off, or the language to show them in. Without a language none show. */}
@@ -120,13 +125,14 @@ export function PlaybackPreferences({
           "Subtitles",
           values.subtitles === "off" ? "off" : values.subtitleLanguage || "off",
           [{ value: "off", label: "Off" }, ...languages],
+          "subtitles",
           (choice) =>
             choice === "off"
               ? { subtitles: "off" }
               : { subtitles: "auto", subtitleLanguage: choice },
         )}
       {controls.speed && (
-        <SettingsRow label="Speed">
+        <SettingsRow label="Speed" problem={problem("speed")}>
           <ChoiceGroup
             label="Speed"
             value={String(values.speed)}
@@ -135,11 +141,6 @@ export function PlaybackPreferences({
             onValueChange={(value) => apply({ speed: Number(value) })}
           />
         </SettingsRow>
-      )}
-      {save.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{save.error.message}</AlertDescription>
-        </Alert>
       )}
     </>
   );

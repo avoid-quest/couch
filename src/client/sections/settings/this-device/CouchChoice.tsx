@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Button } from "@avoid.quest/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
 import type { Credentials } from "@/session/session";
@@ -117,12 +116,8 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
               setAddressError("");
             }}
             onConnect={() => choose(address)}
+            error={addressError}
           />
-        )}
-        {addressError && (
-          <Alert variant="destructive">
-            <AlertDescription>{addressError}</AlertDescription>
-          </Alert>
         )}
       </SettingsSection>
       <ForgetCouchDialog

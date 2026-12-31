@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, Input } from "@avoid.quest/ui";
 import { deviceId, saveLocalDeviceName, useLocalDeviceName } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -28,6 +28,13 @@ export function DeviceNameSettings() {
             ? "Also this Couch's name on every device."
             : "Used with every Couch this device joins."
         }
+        problem={
+          <Problem
+            id="local-device-name-problem"
+            what="Couldn't save the name."
+            error={saving.error}
+          />
+        }
       >
         <form className="flex w-full flex-wrap items-center gap-2" onSubmit={save}>
           <Input
@@ -40,6 +47,8 @@ export function DeviceNameSettings() {
             maxLength={60}
             required
             disabled={saving.isPending}
+            aria-invalid={saving.isError}
+            aria-describedby={saving.isError ? "local-device-name-problem" : undefined}
           />
           <Button
             type="submit"
@@ -50,11 +59,6 @@ export function DeviceNameSettings() {
           </Button>
         </form>
       </SettingsRow>
-      {saving.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{saving.error.message || "Couldn't save the name."}</AlertDescription>
-        </Alert>
-      )}
     </>
   );
 }

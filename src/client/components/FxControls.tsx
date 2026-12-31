@@ -34,8 +34,7 @@ const numberField = (config: object, key: string) => {
 
 type FxSaveListener = {
   playbackId: string;
-  onStart: () => void;
-  onDone: (save: FxSave, saved: boolean) => void;
+  onDone: (save: FxSave) => void;
 };
 
 // One save queue survives panel close/reopen so an in-flight drag cannot overtake a newer edit.
@@ -44,14 +43,8 @@ let activeFxListener: FxSaveListener | null = null;
 const sharedFxSaves = createFxSaves(async (save) => {
   const send = lastFxRun;
   if (!send) return;
-  activeFxListener?.onStart();
-  let saved = false;
-  try {
-    saved = await send({ type: "fx", ...save });
-  } catch {
-    saved = false;
-  }
-  activeFxListener?.onDone(save, saved);
+  await send({ type: "fx", ...save });
+  activeFxListener?.onDone(save);
 });
 
 export function FxControls({
@@ -69,17 +62,14 @@ export function FxControls({
   const [open, setOpen] = useState(false);
   // What this person changed and Core hasn't confirmed yet, for the item it was changed on.
   const [draft, setDraft] = useState<FxSave | null>(null);
-  const [error, setError] = useState<string | null>(null);
   // Before any edit on a new item: what waits for the previous one is dropped.
   useLayoutEffect(() => {
     lastFxRun = run;
     const listener: FxSaveListener = {
       playbackId,
-      onStart: () => setError(null),
-      onDone: (save, saved) => {
-        if (!saved && save.playbackId === playbackId) setError("Couldn't update FX. Try again.");
-        setDraft((current) => (current?.settings === save.settings ? null : current));
-      },
+      // `run` says why one failed.
+      onDone: (save) =>
+        setDraft((current) => (current?.settings === save.settings ? null : current)),
     };
     activeFxListener = listener;
     sharedFxSaves.target(playbackId);
@@ -239,11 +229,6 @@ export function FxControls({
           </Select>
         </div>
       </CollapsibleContent>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
     </Collapsible>
   );
 }

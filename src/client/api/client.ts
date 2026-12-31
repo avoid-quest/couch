@@ -1,5 +1,7 @@
 // Playback commands remain on the session WebSocket. Query owns server reads;
 // SessionGate owns and retires its QueryClient when connection/authority changes.
+import { UNEXPLAINED } from "../error-text";
+
 export type ApiCredentials = { origin: string; token: string };
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
@@ -49,7 +51,7 @@ export async function apiFetch(
     const body = await response.json().catch(() => ({}));
     // The address and the code are for the log: a person reads what Core says, or that it said nothing.
     if (!body.error) console.warn(`${path} answered ${response.status}`);
-    throw new ApiError(body.error ?? "Couch couldn't finish this.", response.status, body);
+    throw new ApiError(body.error ?? UNEXPLAINED, response.status, body);
   }
   return response;
 }

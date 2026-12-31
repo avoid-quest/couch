@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { DidntLoad } from "@/components/Problem";
 import type { ApiCredentials } from "@/api/client";
 import { identifiedSongsQuery } from "@/api/identified-songs";
 import { IdentifiedSongItem } from "@/components/IdentifiedSongItem";
 import { useShell } from "@/sections/shell/shell-context";
-import { SavedEmpty, SavedError, SavedStatus } from "./SavedStatus";
+import { SavedEmpty, SavedStatus } from "./SavedStatus";
 
 export function IdentifiedSection({
   credentials,
@@ -21,7 +22,9 @@ export function IdentifiedSection({
   return (
     <section aria-label="Identified songs">
       <SavedStatus connected={connected} loading={connected && isPending} />
-      {connected && error && <SavedError message={error.message} onRetry={() => void refetch()} />}
+      {connected && error && (
+        <DidntLoad title="Your identified songs didn't load" error={error} onRetry={refetch} />
+      )}
       {connected && !isPending && !error && !items.length && (
         <SavedEmpty title="No identified songs yet">
           Choose Identify song while something plays. Completed lookups appear here automatically.

@@ -1,10 +1,10 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/radio";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { apiFetch } from "@/api/client";
@@ -17,6 +17,9 @@ const updated = (at: number | null) =>
   at
     ? `updated ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
     : "Not imported yet";
+
+const playlistPath = ({ id }: RadioPlaylist) => `playlists/${encodeURIComponent(id)}`;
+const refreshPath = (playlist: RadioPlaylist) => `${playlistPath(playlist)}/refresh`;
 
 export function RadioSettings({ credentials, connected, canManage }: SourceSettingsProps) {
   const queryClient = useQueryClient();
@@ -66,11 +69,10 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
   };
   const sources = page.data?.sources ?? [];
   const builtIn = sources.find((source) => source.id === avoidRadioPlaylistId);
-  const error = mutation.error
-    ? mutation.error.message || "Couldn't save this list."
-    : page.error
-      ? "Your radio lists didn't load."
-      : null;
+  const problem = (path: string) =>
+    mutation.variables?.path === path && (
+      <Problem what="Couldn't save this list." error={mutation.error} />
+    );
 
   function add(event: FormEvent) {
     event.preventDefault();
@@ -105,9 +107,9 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
                 ]
                   .filter(Boolean)
                   .join(", ")}
-                {builtIn?.error && <span className="block text-destructive">{builtIn.error}</span>}
               </>
             }
+            problem={problem("avoid?refresh=true") || <Problem error={builtIn?.error} />}
           >
             <Button
               variant="outline"
@@ -138,19 +140,24 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
                       ? `${source.stationCount} ${source.stationCount === 1 ? "station" : "stations"}, ${updated(source.updatedAt)}`
                       : updated(null)}
                   </span>
-                  {source.error && (
-                    <span className="block text-destructive">
-                      {source.error}
-                      {source.updatedAt && " Showing the last stations."}
-                    </span>
-                  )}
                 </>
+              }
+              problem={
+                (mutation.error && problem(refreshPath(source))) ||
+                (mutation.error && problem(playlistPath(source))) || (
+                  <Problem
+                    error={
+                      source.error &&
+                      `${source.error}${source.updatedAt ? " Showing the last stations." : ""}`
+                    }
+                  />
+                )
               }
             >
               <Button
                 variant="outline"
                 disabled={!canWrite}
-                onClick={() => update(`playlists/${encodeURIComponent(source.id)}/refresh`, "POST")}
+                onClick={() => update(refreshPath(source), "POST")}
               >
                 Update stations
               </Button>
@@ -161,22 +168,12 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
               />
             </SettingsRow>
           ))}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-            {page.error && !mutation.error && (
-              <AlertAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!available}
-                  onClick={() => void page.refetch()}
-                >
-                  Try again
-                </Button>
-              </AlertAction>
-            )}
-          </Alert>
+        {page.error && (
+          <DidntLoad
+            title="Your radio lists didn't load"
+            error={page.error}
+            onRetry={page.refetch}
+          />
         )}
       </SettingsSection>
       <form onSubmit={add}>
@@ -229,6 +226,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
             <Button type="submit" disabled={!canWrite || !name.trim() || !url.trim()}>
               {mutation.isPending && mutation.variables?.body ? "Adding…" : "Add"}
             </Button>
+            {problem("playlists") && <div className="pt-3">{problem("playlists")}</div>}
           </div>
         </SettingsSection>
       </form>
@@ -242,7 +240,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           setRemoving(null);
-          if (removing) update(`playlists/${encodeURIComponent(removing.id)}`, "DELETE");
+          if (removing) update(playlistPath(removing), "DELETE");
         }}
       />
     </div>

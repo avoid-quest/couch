@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button, Input, Switch } from "@avoid.quest/ui";
 import { ADMIN_ONLY } from "@/copy";
 import { LiveRelaySettings } from "./LiveRelaySettings";
@@ -72,8 +72,6 @@ export function NetworkSettings({
       setDomainDraft(null);
     },
   });
-  const message = (error: Error | null, fallback: string) =>
-    error ? error.message || fallback : null;
   const locked = (description: string) =>
     administrator ? description : `${description} ${ADMIN_ONLY}`;
   const secureUrl = urls.find((url) => url.startsWith("https:"));
@@ -100,6 +98,7 @@ export function NetworkSettings({
           description={locked(
             "Phones, browsers and other computers on your network can pair and play.",
           )}
+          problem={<NotSaved save={sharing} />}
         >
           <Switch
             size="sm"
@@ -115,6 +114,17 @@ export function NetworkSettings({
             description={locked(
               "HTTPS is always available. Allow unencrypted HTTP for devices that cannot use HTTPS, only on a trusted network. Turning this off disconnects HTTP devices.",
             )}
+            problem={
+              saveHttp.error ? (
+                <NotSaved save={saveHttp} />
+              ) : (
+                <Problem
+                  what="This setting didn't load."
+                  error={lanHttp.error}
+                  onRetry={lanHttp.refetch}
+                />
+              )
+            }
           >
             <Switch
               size="sm"
@@ -142,6 +152,21 @@ export function NetworkSettings({
                   ? `Using ${couch}'s name on your network. Enter another address to customize it.`
                   : `A DNS name for ${couch}, like couch.home.${port ? ` If port 80 is taken, add :${port}.` : ""}`)
               }
+              problem={
+                saveDomain.error ? (
+                  <Problem
+                    id="origin-domain-problem"
+                    what="Couldn't save the address."
+                    error={saveDomain.error}
+                  />
+                ) : (
+                  <Problem
+                    what="The address didn't load."
+                    error={originDomain.error}
+                    onRetry={originDomain.refetch}
+                  />
+                )
+              }
             >
               <form className="flex w-full flex-wrap items-center gap-2" onSubmit={submitDomain}>
                 <Input
@@ -154,6 +179,8 @@ export function NetworkSettings({
                   value={domain}
                   onChange={(event) => setDomainDraft(event.target.value)}
                   disabled={!connected || saveDomain.isPending || originDomain.isPending}
+                  aria-invalid={saveDomain.isError}
+                  aria-describedby={saveDomain.isError ? "origin-domain-problem" : undefined}
                 />
                 <Button
                   type="submit"
@@ -172,53 +199,6 @@ export function NetworkSettings({
           ) : (
             <SettingsRow label="Network address" description={ADMIN_ONLY} />
           ))}
-        {managedLan && (saveHttp.error || lanHttp.error) && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {message(saveHttp.error, "Couldn't save HTTP connections.") ??
-                message(lanHttp.error, "This setting didn't load.")}
-            </AlertDescription>
-            {lanHttp.error && (
-              <AlertAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!connected}
-                  onClick={() => void lanHttp.refetch()}
-                >
-                  Try again
-                </Button>
-              </AlertAction>
-            )}
-          </Alert>
-        )}
-        {sharing.error && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {message(sharing.error, "Couldn't change Share on network.")}
-            </AlertDescription>
-          </Alert>
-        )}
-        {(saveDomain.error || originDomain.error) && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {message(saveDomain.error, "Couldn't save the address.") ??
-                message(originDomain.error, "The address didn't load.")}
-            </AlertDescription>
-            {originDomain.error && !saveDomain.error && (
-              <AlertAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!connected}
-                  onClick={() => void originDomain.refetch()}
-                >
-                  Try again
-                </Button>
-              </AlertAction>
-            )}
-          </Alert>
-        )}
       </SettingsSection>
       {administrator ? (
         <LiveRelaySettings

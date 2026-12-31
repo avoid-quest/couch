@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { DidntLoad } from "@/components/Problem";
 import { pairingCodeQuery } from "@/api/devices";
 import { Qr } from "@/components/Qr";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button, Spinner } from "@avoid.quest/ui";
-import { TRY_AGAIN } from "@/copy";
+import { Spinner } from "@avoid.quest/ui";
 import { groupedCode } from "@/sections/shell/TvPairing";
 
 export function SetupQr({
@@ -22,16 +21,7 @@ export function SetupQr({
   const link = new URL(url);
   link.hash = code ? `pair=${code}` : "";
   if (error)
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>Couldn't load the code.</AlertDescription>
-        <AlertAction>
-          <Button variant="ghost" size="sm" onClick={() => void pairing.refetch()}>
-            {TRY_AGAIN}
-          </Button>
-        </AlertAction>
-      </Alert>
-    );
+    return <DidntLoad title="The code didn't load" error={error} onRetry={pairing.refetch} />;
   if (!code)
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">

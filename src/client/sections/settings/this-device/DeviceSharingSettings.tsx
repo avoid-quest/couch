@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
+import { NotSaved } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@avoid.quest/ui";
 import {
   localDeviceSharing,
@@ -31,7 +31,12 @@ export function DeviceSharingSettings() {
   return (
     <SettingsSection title="Let other devices use" data-tv-local-only>
       {choices.map(({ capability, label, description }) => (
-        <SettingsRow key={capability} label={label} description={description}>
+        <SettingsRow
+          key={capability}
+          label={label}
+          description={description}
+          problem={saving.variables?.capability === capability && <NotSaved save={saving} />}
+        >
           <Switch
             size="sm"
             aria-label={`Let other devices use ${label.toLowerCase()}`}
@@ -41,11 +46,6 @@ export function DeviceSharingSettings() {
           />
         </SettingsRow>
       ))}
-      {saving.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{saving.error.message}</AlertDescription>
-        </Alert>
-      )}
     </SettingsSection>
   );
 }

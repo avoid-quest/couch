@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { TriangleAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   Button,
   Popover,
@@ -13,6 +13,7 @@ import {
 } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { MediaArtwork } from "@/components/MediaArtwork";
+import { Problem } from "@/components/Problem";
 import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
 import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
@@ -181,12 +182,7 @@ function Panel({
             />
           )}
           {/* The page says it too, but this covers it. */}
-          {gate?.error && (
-            <p role="alert" className="flex items-start gap-1 px-1 text-meta">
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              {gate.error}
-            </p>
-          )}
+          <Problem error={gate?.error} className="px-1" />
           {mixer(true)}
           {others}
         </div>

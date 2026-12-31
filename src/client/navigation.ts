@@ -16,7 +16,7 @@ export const openLayer =
 export const sliders = '[role="slider"], input[type="range"]';
 const localOnly = "[data-tv-local-only], .tv-local-only";
 const toaster = "[data-sonner-toaster]";
-const navigationRow = '[data-nav-row], [data-slot="field"], [data-slot="alert"]';
+const navigationRow = '[data-nav-row], [data-slot="field"]';
 let remoteNavigation = false;
 // The TV fader that OK handed the Up/Down keys to (#644 ticket 12).
 let adjusting: HTMLElement | null = null;

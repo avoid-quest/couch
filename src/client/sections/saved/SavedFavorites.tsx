@@ -1,3 +1,4 @@
+import { DidntLoad, Problem } from "@/components/Problem";
 import { mediaSubtitle } from "@/components/MediaContext";
 import { browserActions } from "@/original-page";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { apiSend } from "@/api/client";
 import { useHomeVerb } from "@/sections/home/home-rows";
-import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedStatus";
+import { SavedEmpty, SavedStatus, useRemovalFocus } from "./SavedStatus";
 import { useRemovals, type Favorite } from "./removals";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { collectionLabel, providerNames } from "@/sections/find/SearchOnlineResults";
@@ -119,17 +120,7 @@ export function SavedFavorites({
     : [];
   // The list takes its majority shape (art-shape.ts); an item of another shape is contained in it.
   const shape = majorityShape(favorites.map(shapeOf));
-  const loadError = connected
-    ? [online.error, radio.error]
-        .filter((error) => error !== null)
-        .map((error) => error.message)
-        .join(" ")
-    : "";
-  const failure = remove.error
-    ? remove.error.message || "Couldn't remove this."
-    : reorder.error
-      ? reorder.error.message || "Couldn't save the order."
-      : "";
+  const loadError = connected && (online.error ?? radio.error);
   // Play and Queue run on the session, which reports its own errors.
   const [enqueueing, setEnqueueing] = useState(false);
   const pending = enqueueing || remove.isPending;
@@ -280,15 +271,17 @@ export function SavedFavorites({
       </h2>
       <SavedStatus connected={connected} loading={loading} />
       {loadError && (
-        <SavedError
-          message={loadError}
-          onRetry={() => {
-            void online.refetch();
-            void radio.refetch();
-          }}
+        <DidntLoad
+          title={online.error && radio.error ? "Saved didn't load" : "Some of Saved didn't load"}
+          error={loadError}
+          onRetry={() => Promise.all([online.refetch(), radio.refetch()])}
         />
       )}
-      {connected && failure && <SavedError message={failure} />}
+      <Problem
+        className="mb-4"
+        what={remove.error ? "Couldn't remove this." : "Couldn't save the order."}
+        error={connected && (remove.error ?? reorder.error)}
+      />
       {connected && !loading && !loadError && !favorites.length && (
         <SavedEmpty
           title="No saved channels or stations"

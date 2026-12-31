@@ -1,8 +1,8 @@
+import { DidntLoad } from "@/components/Problem";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { type HTMLAttributes, useSyncExternalStore } from "react";
 import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { iptvGuideQuery } from "@/api/iptv";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
 import { majorityShape, providerItemShape } from "@/art-shape";
@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { providerNames } from "@/sections/find/SearchOnlineResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { TRY_AGAIN } from "@/copy";
 import type { GuideRow } from "../../../shared/iptv";
 import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
 import { useHomeVerb } from "./home-rows";
@@ -49,7 +48,7 @@ export function LiveTvShelf() {
   });
   const actions = useChannelActions();
   if (guide.error && !guide.data)
-    return <Failed what="Live TV" retry={() => void guide.refetch()} />;
+    return <DidntLoadShelf title="Live TV" error={guide.error} onRetry={guide.refetch} />;
   if (guide.data && !guide.data.channels.length) return null;
   return (
     <Shelf loading={!guide.data} title="Live TV" href="/live-tv">
@@ -267,17 +266,20 @@ function SourceChip({
   );
 }
 
-export function Failed({ what, retry }: { what: string; retry?: () => void }) {
+/** A shelf that didn't load keeps its place, under its own heading. */
+export function DidntLoadShelf({
+  title,
+  error,
+  onRetry,
+}: {
+  title: string;
+  error: unknown;
+  onRetry: () => unknown;
+}) {
   return (
-    <Alert variant="destructive">
-      <AlertDescription>Couldn't load {what}.</AlertDescription>
-      {retry && (
-        <AlertAction>
-          <Button data-page-first variant="ghost" size="sm" onClick={retry}>
-            {TRY_AGAIN}
-          </Button>
-        </AlertAction>
-      )}
-    </Alert>
+    <section aria-label={title} className="grid min-w-0 gap-stack">
+      <ShelfHeading title={title} />
+      <DidntLoad first title={`${title} didn't load`} error={error} onRetry={onRetry} />
+    </section>
   );
 }

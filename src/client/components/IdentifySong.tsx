@@ -1,7 +1,9 @@
+import { errorText } from "@/error-text";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Problem } from "@/components/Problem";
 import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import type { ApiCredentials } from "@/api/client";
 import { IdentifiedSongItem } from "./IdentifiedSongItem";
@@ -68,10 +70,7 @@ export function IdentifySong({
       if (request.current !== controller || controller.signal.aborted) return;
       if (reason instanceof Error && reason.name === "TimeoutError")
         setError("That took too long. Try again.");
-      else
-        setError(
-          reason instanceof Error ? reason.message : "Couldn't identify the song. Try again.",
-        );
+      else setError(errorText(reason));
     } finally {
       if (request.current === controller) {
         restoreFocus.current = document.activeElement === cancelControl.current;
@@ -142,11 +141,7 @@ export function IdentifySong({
                     ? `${result.track.title}${result.track.artist ? `, ${result.track.artist}` : ""}`
                     : "No song identified. Try another moment.")}
               </div>
-              {error && (
-                <p role="alert" className="text-destructive">
-                  {error}
-                </p>
-              )}
+              <Problem error={error} />
             </div>
             {(error || (result && !result.track)) && (
               <Button
