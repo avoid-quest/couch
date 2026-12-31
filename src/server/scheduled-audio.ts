@@ -469,7 +469,8 @@ export function createScheduledAudio(options: {
         early = run?.joins === undefined && run?.base !== undefined ? run.base - serverNowUs() : 0,
         isDue = state.status === "loading" && early > 0,
         // Ended, it still plays until what comes next has its turn: a page told to stop would drop the picture it has ready.
-        isPlaying = state.status === "playing" || isDue || !!run?.followed;
+        isPlaying =
+          state.status === "playing" || isDue || (state.status === "ended" && !!run?.followed);
       return {
         track_progress: Math.round((position() - (isDue ? (early / 1e6) * speed : 0)) * 1000),
         track_duration: Math.round((state.duration ?? 0) * 1000),
