@@ -50,8 +50,8 @@ send H.264, or can't reach the Couch computer, encodes once per receiver instead
 ## Relay
 
 Direct playback uses LAN STUN on Couch's port over UDP, and optionally TURN when
-the network blocks direct connections. In **Settings → Network → Live
-playback relay**, **Run relay on {name}** starts the bundled relay
+the network blocks direct connections. In **Settings → Network → Relay**,
+**Run relay on {name}** starts the bundled relay
 (`native/live-relay`) on the hosting computer once **Share on network** has a LAN
 address. It relays only within the selected
 private IPv4 subnet, gets fresh credentials each run (only paired devices receive

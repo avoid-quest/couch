@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Input, Switch } from "@avoid.quest/ui";
+import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { Button, Input } from "@avoid.quest/ui";
+import { Advanced } from "../Advanced";
 import { LiveRelaySettings } from "./LiveRelaySettings";
 import { Confirm } from "@/components/Confirm";
 
@@ -49,7 +50,7 @@ export function NetworkSettings({
   const [confirm, setConfirm] = useState<"sharing" | "http" | null>(null);
   const savedDomain = originDomain.data?.domain || originDomain.data?.suggested || "";
   const domain = domainDraft ?? savedDomain;
-  const port = urls[0] && new URL(urls[0]).port;
+  const open = urls[0] ? new URL(urls[0]) : null;
   // The server bumps the devices revision, which refreshes remoteControlEnabled.
   const sharing = useMutation({
     mutationFn: (enabled: boolean) => apiSend(credentials, "/api/settings/sharing", { enabled }),
@@ -88,107 +89,99 @@ export function NetworkSettings({
   return (
     <>
       <SettingsSection>
-        <SettingsRow
+        <SwitchRow
           label="Share on network"
-          description="Phones, browsers and other computers on your network can pair and play."
+          description={`Phones, TVs and other computers can open ${couch}${remoteControlEnabled && open ? ` at ${open.host}` : ""}.`}
           problem={<NotSaved save={sharing} />}
-        >
-          <Switch
-            size="sm"
-            aria-label="Share on network"
-            checked={sharing.isPending ? sharing.variables : remoteControlEnabled}
-            disabled={!connected || sharing.isPending}
-            onCheckedChange={changeSharing}
-          />
-        </SettingsRow>
+          checked={sharing.isPending ? sharing.variables : remoteControlEnabled}
+          disabled={!connected || sharing.isPending}
+          onCheckedChange={changeSharing}
+        />
+      </SettingsSection>
+      <Advanced>
         {managedLan && (
-          <SettingsRow
-            label="Allow HTTP connections"
-            description="HTTPS is always available. Allow unencrypted HTTP for devices that cannot use HTTPS, only on a trusted network. Turning this off disconnects HTTP devices."
-            problem={
-              saveHttp.error ? (
-                <NotSaved save={saveHttp} />
-              ) : (
-                <Problem
-                  what="This setting didn't load."
-                  error={lanHttp.error}
-                  onRetry={lanHttp.refetch}
+          <SettingsSection>
+            <SettingsRow
+              label="Network address"
+              htmlFor="origin-domain"
+              description={
+                lanError ||
+                (originDomain.data?.suggested
+                  ? `Using ${couch}'s name on your network. Enter another address to customize it.`
+                  : `A DNS name for ${couch}, like couch.home.${open?.port ? ` If port 80 is taken, add :${open.port}.` : ""}`)
+              }
+              problem={
+                saveDomain.error ? (
+                  <Problem
+                    id="origin-domain-problem"
+                    what="Couldn't save the address."
+                    error={saveDomain.error}
+                  />
+                ) : (
+                  <Problem
+                    what="The address didn't load."
+                    error={originDomain.error}
+                    onRetry={originDomain.refetch}
+                  />
+                )
+              }
+            >
+              <form className="flex w-full flex-wrap items-center gap-2" onSubmit={submitDomain}>
+                <Input
+                  id="origin-domain"
+                  className="min-w-0 flex-1"
+                  placeholder="couch.home"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={domain}
+                  onChange={(event) => setDomainDraft(event.target.value)}
+                  disabled={!connected || saveDomain.isPending || originDomain.isPending}
+                  aria-invalid={saveDomain.isError}
+                  aria-describedby={saveDomain.isError ? "origin-domain-problem" : undefined}
                 />
-              )
-            }
-          >
-            <Switch
-              size="sm"
-              aria-label="Allow HTTP connections"
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={
+                    !connected ||
+                    saveDomain.isPending ||
+                    originDomain.isPending ||
+                    domain.trim() === savedDomain
+                  }
+                >
+                  {saveDomain.isPending ? "Saving…" : "Save"}
+                </Button>
+              </form>
+            </SettingsRow>
+            <SwitchRow
+              label="Allow HTTP connections"
+              description="For a device that can't use HTTPS, and only on a network you trust: HTTP isn't encrypted."
+              problem={
+                saveHttp.error ? (
+                  <NotSaved save={saveHttp} />
+                ) : (
+                  <Problem
+                    what="This setting didn't load."
+                    error={lanHttp.error}
+                    onRetry={lanHttp.refetch}
+                  />
+                )
+              }
               checked={saveHttp.isPending ? saveHttp.variables : (lanHttp.data?.enabled ?? false)}
               disabled={!connected || lanHttp.isPending || lanHttp.isError || saveHttp.isPending}
               onCheckedChange={changeHttp}
             />
-          </SettingsRow>
+          </SettingsSection>
         )}
-        {managedLan && (
-          <SettingsRow
-            label="Network address"
-            htmlFor="origin-domain"
-            description={
-              lanError ||
-              (originDomain.data?.suggested
-                ? `Using ${couch}'s name on your network. Enter another address to customize it.`
-                : `A DNS name for ${couch}, like couch.home.${port ? ` If port 80 is taken, add :${port}.` : ""}`)
-            }
-            problem={
-              saveDomain.error ? (
-                <Problem
-                  id="origin-domain-problem"
-                  what="Couldn't save the address."
-                  error={saveDomain.error}
-                />
-              ) : (
-                <Problem
-                  what="The address didn't load."
-                  error={originDomain.error}
-                  onRetry={originDomain.refetch}
-                />
-              )
-            }
-          >
-            <form className="flex w-full flex-wrap items-center gap-2" onSubmit={submitDomain}>
-              <Input
-                id="origin-domain"
-                className="min-w-0 flex-1"
-                placeholder="couch.home"
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                value={domain}
-                onChange={(event) => setDomainDraft(event.target.value)}
-                disabled={!connected || saveDomain.isPending || originDomain.isPending}
-                aria-invalid={saveDomain.isError}
-                aria-describedby={saveDomain.isError ? "origin-domain-problem" : undefined}
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={
-                  !connected ||
-                  saveDomain.isPending ||
-                  originDomain.isPending ||
-                  domain.trim() === savedDomain
-                }
-              >
-                {saveDomain.isPending ? "Saving…" : "Save"}
-              </Button>
-            </form>
-          </SettingsRow>
-        )}
-      </SettingsSection>
-      <LiveRelaySettings
-        credentials={credentials}
-        connected={connected}
-        device={device}
-        couch={couch}
-        host={host}
-      />
+        <LiveRelaySettings
+          credentials={credentials}
+          connected={connected}
+          device={device}
+          couch={couch}
+          host={host}
+        />
+      </Advanced>
       <Confirm
         open={!!confirm}
         title={confirm === "http" ? "Turn off HTTP connections?" : "Turn off Share on network?"}

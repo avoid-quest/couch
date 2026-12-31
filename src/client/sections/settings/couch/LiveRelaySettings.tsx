@@ -4,7 +4,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   Input,
-  Switch,
 } from "@avoid.quest/ui";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -12,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { checkLiveRelay } from "@/session/check-live-relay";
 import { notice } from "@/toasts";
 import type {
@@ -100,10 +99,10 @@ export function LiveRelaySettings({
             : undefined;
   return (
     <SettingsSection
-      title="Live playback relay"
-      description="Helps devices connect to a shared screen or sound. Changes apply when sharing starts again."
+      title="Relay"
+      description="For devices that can't reach a shared screen or sound directly. It applies from the next share."
     >
-      <SettingsRow
+      <SwitchRow
         label={`Run relay on ${couch}`}
         description={localStatus && <span role="status">{localStatus}</span>}
         problem={
@@ -115,17 +114,12 @@ export function LiveRelaySettings({
             <Problem error={local.data?.error} />
           )
         }
-      >
-        <Switch
-          size="sm"
-          aria-label={`Run relay on ${couch}`}
-          checked={toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)}
-          disabled={
-            !connected || local.isPending || local.isError || toggle.isPending || check.isPending
-          }
-          onCheckedChange={(enabled) => toggle.mutate(enabled)}
-        />
-      </SettingsRow>
+        checked={toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)}
+        disabled={
+          !connected || local.isPending || local.isError || toggle.isPending || check.isPending
+        }
+        onCheckedChange={(enabled) => toggle.mutate(enabled)}
+      />
       {local.data?.enabled && (
         <>
           <SettingsRow
@@ -134,7 +128,7 @@ export function LiveRelaySettings({
             problem={<Problem error={check.error} />}
           >
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={!connected || !local.data.relay || check.isPending}
               onClick={() => check.mutate(local.data!.relay!)}
             >
@@ -206,7 +200,7 @@ export function LiveRelaySettings({
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={busy || !!draft || !query.data?.relay || local.data?.enabled}
                 onClick={() => check.mutate(query.data!.relay!)}
               >
