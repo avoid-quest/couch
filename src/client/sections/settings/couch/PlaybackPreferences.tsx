@@ -17,11 +17,8 @@ import { playbackSpeeds } from "../../../../shared/playback-default";
 
 // Original is the empty language code, which a choice can't carry as its value.
 const original = "original";
-const choiceValue = (code: string) => code || original;
-const languageCode = (value: string) => (value === original ? "" : value);
 
 const languages = [
-  { value: original, label: "Original" },
   { value: "it", label: "Italiano" },
   { value: "en", label: "English" },
 ];
@@ -53,23 +50,22 @@ export function PlaybackPreferences({
     if (!disabled) save.mutate(patch);
   };
 
-  // Subtitles is one row: Off, or the language to show them in.
   const language = (
     label: string,
     value: string,
     choices: { value: string; label: string }[],
-    pick: (code: string) => Partial<ProfilePlaybackPreferences>,
+    pick: (choice: string) => Partial<ProfilePlaybackPreferences>,
   ) => (
     <SettingsRow label={label}>
       <ChoiceGroup
         label={label}
-        value={choiceValue(value)}
+        value={value}
         options={choices}
         disabled={disabled}
-        onValueChange={(choice) => apply(pick(languageCode(choice)))}
+        onValueChange={(choice) => apply(pick(choice))}
       />
       <Select
-        value={choices.some((choice) => choice.value === choiceValue(value)) ? null : value}
+        value={choices.some((choice) => choice.value === value) ? null : value}
         disabled={disabled}
         onValueChange={(code) => code && apply(pick(code))}
       >
@@ -81,7 +77,7 @@ export function PlaybackPreferences({
         </SelectTrigger>
         <SelectList>
           {playbackLanguages(value)
-            .filter((item) => !choices.some((choice) => choice.value === choiceValue(item.code)))
+            .filter((item) => !choices.some((choice) => choice.value === item.code))
             .map((item) => (
               <SelectItem key={item.code} value={item.code}>
                 {item.name}
@@ -112,16 +108,22 @@ export function PlaybackPreferences({
         </SettingsRow>
       )}
       {controls.programme &&
-        language("Audio language", values.audioLanguage, languages, (audioLanguage) => ({
-          audioLanguage,
-        }))}
+        language(
+          "Audio language",
+          values.audioLanguage || original,
+          [{ value: original, label: "Original" }, ...languages],
+          (choice) => ({ audioLanguage: choice === original ? "" : choice }),
+        )}
+      {/* Subtitles is one row: Off, or the language to show them in. Without a language none show. */}
       {controls.programme &&
         language(
           "Subtitles",
-          values.subtitles === "off" ? "off" : values.subtitleLanguage,
+          values.subtitles === "off" ? "off" : values.subtitleLanguage || "off",
           [{ value: "off", label: "Off" }, ...languages],
-          (code) =>
-            code === "off" ? { subtitles: "off" } : { subtitles: "auto", subtitleLanguage: code },
+          (choice) =>
+            choice === "off"
+              ? { subtitles: "off" }
+              : { subtitles: "auto", subtitleLanguage: choice },
         )}
       {controls.speed && (
         <SettingsRow label="Speed">

@@ -4,16 +4,12 @@ const languages =
     " ",
   );
 
-const languageName = (code: string) =>
-  code ? (names.of(code) ?? `Language ${code}`) : "Automatic";
+const languageName = (code: string) => names.of(code) ?? `Language ${code}`;
 
 export function playbackLanguages(current: string) {
   // Retain an existing two- or three-letter value when its language is selected.
   const values = new Map(
     [...languages, ...(current ? [current] : [])].map((code) => [languageName(code), code]),
   );
-  return [
-    { code: "", name: "Automatic" },
-    ...[...values].sort(([a], [b]) => a.localeCompare(b)).map(([name, code]) => ({ code, name })),
-  ];
+  return [...values].sort(([a], [b]) => a.localeCompare(b)).map(([name, code]) => ({ code, name }));
 }
