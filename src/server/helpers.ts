@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { access, constants, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
-import { unzipSync } from "fflate";
+import { promisify } from "node:util";
+import { unzip, type AsyncUnzipOptions, type Unzipped } from "fflate";
 import type { HelperUpdate } from "../shared/helper-updates";
 import { readStatus, updateStatus, type SelectedHelper } from "./helper-status";
 
@@ -202,20 +203,31 @@ async function verify(name: Helper, path: string) {
     throw new Error("the downloaded ffmpeg isn't signed by Martin Riedl");
 }
 
+// In a thread of its own.
+const unpack = promisify<Uint8Array, AsyncUnzipOptions, Unzipped>(unzip);
 async function install(name: Helper, release: Release) {
   if (!root) throw new Error("Couch's helpers aren't set up, so nothing can be downloaded.");
   console.error(`Couch helpers: downloading ${name} ${release.version}`);
-  const data = new Uint8Array(await (await get(release.url)).arrayBuffer());
-  if (createHash("sha256").update(data).digest("hex") !== release.sha256)
+  // Piece by piece, as all sound passes through this thread.
+  const { body, headers } = await get(release.url),
+    hash = createHash("sha256"),
+    // What a server or proxy packs on its way comes out longer than its length says.
+    length = headers.has("content-encoding") ? 0 : Number(headers.get("content-length")),
+    data = new Uint8Array(length || 2 ** 29);
+  let size = 0;
+  for await (const part of body!) {
+    hash.update(part);
+    data.set(part, size);
+    size += part.length;
+  }
+  if (hash.digest("hex") !== release.sha256)
     throw new Error(`the ${name} download doesn't match its SHA-256`);
   const target = join(root, name, release.version);
   const partial = `${target}.partial`;
   await rm(partial, { recursive: true, force: true });
-  const files = release.url.endsWith(".zip")
-    ? unzipSync(data, {
-        filter: (file) => name !== "ffmpeg" || basename(file.name) === `ffmpeg${exe}`,
-      })
-    : { [name + exe]: data };
+  const files = await unpack(data.subarray(0, size), {
+    filter: (file) => name !== "ffmpeg" || basename(file.name) === `ffmpeg${exe}`,
+  });
   for (const [entry, content] of Object.entries(files)) {
     if (entry.endsWith("/")) continue;
     if (entry.split("/").includes("..")) throw new Error(`the ${name} download has an unsafe path`);
