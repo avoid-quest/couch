@@ -908,6 +908,8 @@ export function createSession(
           ...(isRadio(currentEntry) ? { radio: true } : {}),
           preferences: { ...preferences, ...state.preferences!.device },
         });
+        // Another page may open before this one tells where it is.
+        state.player = { ...state.player, position: loaded?.startPosition ?? 0 };
         state.playedBy = playedBy ? { ...playedBy } : undefined;
         broadcast();
       };

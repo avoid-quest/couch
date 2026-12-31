@@ -325,6 +325,37 @@ test(
   },
 );
 
+// A second tab, or the page of a device whose network died: Core still has its last connection.
+test(
+  "a film goes on at its saved place in a page that opens before the last one told its place",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const tv = await f.connect(2, "&video=1&audio=1");
+      await tv.command({
+        type: "enqueue",
+        entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+        playNow: true,
+        deviceId: tv.id,
+      });
+      await until(() => !!tv.load());
+      const first = tv.load()!.playbackId;
+      tv.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+      await until(() => tv.state.player.status === "playing");
+      await tv.command({ type: "stop", playbackId: first });
+      await tv.command({ type: "play", entryId: "film" });
+      await until(() => tv.load()!.playbackId !== first);
+      const page = await f.connect(2, "&video=1&audio=1");
+      await until(() => !!page.load());
+      assert.equal(page.load()!.startPosition, 40);
+      assert.equal(page.state.player.position, 40);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 test(
   "Play on a TV goes on on that TV, not on the Couch computer",
   { timeout: 20_000 },
