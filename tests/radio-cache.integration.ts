@@ -91,6 +91,7 @@ test("a favorite saved with main's station ID is still found, played and matched
 });
 
 test("a directory search finds stations by name, then by genre, each once", async () => {
+  let genres = false;
   const station = (id: number, name: string) => ({
     stationuuid: `00000000-0000-4000-8000-00000000000${id}`,
     name,
@@ -105,6 +106,7 @@ test("a directory search finds stations by name, then by genre, each once", asyn
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: async (input) => {
       const { searchParams } = new URL(String(input));
+      if (searchParams.get("tag") === "jazz" && !genres) return new Response(null, { status: 500 });
       if (searchParams.get("tag") === "jazz")
         return Response.json([station(1, "KEXP"), station(2, "Jazz FM")]);
       if (searchParams.get("name") === "jazz") return Response.json([station(2, "Jazz FM")]);
@@ -112,11 +114,11 @@ test("a directory search finds stations by name, then by genre, each once", asyn
     },
   });
   try {
-    const found = await radio.search({ q: "jazz" });
-    assert.deepEqual(
-      found.map(({ name }) => name),
-      ["Jazz FM", "KEXP"],
-    );
+    const names = async () => (await radio.search({ q: "jazz" })).map(({ name }) => name);
+    // Those found by name don't wait for a directory that can't tell genres, and the next search asks for them again.
+    assert.deepEqual(await names(), ["Jazz FM"]);
+    genres = true;
+    assert.deepEqual(await names(), ["Jazz FM", "KEXP"]);
   } finally {
     radio.close();
   }

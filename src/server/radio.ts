@@ -498,7 +498,14 @@ export function createRadio({
           );
         // An empty name reads the directory's front page: its most-clicked stations. Words also find stations by genre,
         // which the directory keeps as tags, after those they name.
-        result = Promise.all(q ? [read(q), read("", q)] : [read("")])
+        // Without an answer about genres the named ones still count, but aren't kept, so the next search asks again.
+        let whole = true;
+        const byGenre = async () =>
+          read("", q).catch(() => {
+            whole = false;
+            return { items: [] };
+          });
+        result = Promise.all(q ? [read(q), byGenre()] : [read("")])
           .then(
             (pages) => uniqueStations(pages.flatMap((page) => page.items.map(directoryStation))),
             (error: unknown) => {
@@ -506,6 +513,7 @@ export function createRadio({
             },
           )
           .then((stations) => {
+            if (!whole) return stations;
             if (cache.size >= 50) cache.delete(cache.keys().next().value!);
             cache.set(key, { stations, expires: Date.now() + 5 * 60_000 });
             return stations;

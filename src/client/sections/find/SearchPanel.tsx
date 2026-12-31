@@ -279,6 +279,9 @@ export function SearchPanel(props: Props) {
   const awaited = useRef<{ key: string; source: string; seen: string[]; button: Element } | null>(
     null,
   );
+  const stay = () => {
+    awaited.current = null;
+  };
   const showMore = (source: string, button: Element) => {
     if (filter !== "All") return;
     const hits = shelves.find((shelf) => shelf.source === source)?.hits ?? [];
@@ -294,7 +297,7 @@ export function SearchPanel(props: Props) {
       ?.hits.find((hit) => !more.seen.includes(hit.id));
     if (!next) return;
     awaited.current = null;
-    // Whoever moved on meanwhile stays where they are.
+    // Whoever moved on meanwhile stays where they are, as does whoever scrolled (`stay`).
     if (![document.body, more.button].includes(document.activeElement!)) return;
     const tile = panel.current?.querySelector<HTMLElement>(
       `[data-hit-id="${CSS.escape(next.id)}"][data-media-tile]`,
@@ -360,6 +363,8 @@ export function SearchPanel(props: Props) {
       ref={panel}
       className="min-w-0 space-y-8"
       aria-label={url ? "Pasted link" : "Search results"}
+      onWheel={stay}
+      onTouchMove={stay}
       onFocusCapture={(event) => {
         focusedHit.current =
           (event.target as HTMLElement).closest<HTMLElement>("[data-hit-id]")?.dataset.hitId ??

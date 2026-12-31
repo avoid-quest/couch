@@ -193,9 +193,11 @@ export function RadioPage() {
           <Empty className="py-0">
             <EmptyHeader>
               <EmptyDescription>
-                {filter || genre
-                  ? "No stations match. Try another name or genre."
-                  : "No stations are available right now. Try another source."}
+                {source === "Radio directory" && text
+                  ? `None of the stations listed here match.${connected ? " Type three characters to search the whole directory." : ""}`
+                  : filter || genre
+                    ? "No stations match. Try another name or genre."
+                    : "No stations are available right now. Try another source."}
               </EmptyDescription>
             </EmptyHeader>
             {(filter || genre) && (
