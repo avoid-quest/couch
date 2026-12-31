@@ -152,6 +152,12 @@ tab it chose (the newest one). The Device fetches the source itself:
   Raw MPEG-TS uses mpegts.js; in a group with a screen, Core repackages it once
   into HLS with FFmpeg, copying its packets (`ts-repack.ts`), and every screen
   and Core's sound read that playlist. The app preloads hls.js while idle.
+- The quality is the screen's, not the presser's: each Device keeps the one chosen for
+  it and tells the others through Core (`screenQuality`, `DeviceSummary.quality`), and
+  Play and Queue ask for that of the Device that will show the picture
+  (`src/client/video-quality.ts`). Until somebody chooses, that is 1080p, and the best
+  on a TV with 2160 lines that says it plays 4K smoothly
+  (`mediaCapabilities.decodingInfo`). An item that moves on keeps the quality it has.
 - VP9-capable Devices prefer VP9 and Opus; others need H.264 and AAC. YouTube
   quality caps the smaller dimension, so portrait Shorts work. A cap plays the
   tallest format at or under the cap in the site's preferred language (a site's

@@ -102,6 +102,20 @@ async function until(predicate: () => boolean) {
   }
 }
 
+test("a device tells its screen's quality to the others, for as long as it's online", async () => {
+  const f = await fixture();
+  try {
+    const told = () => f.admin.state.devices?.find((device) => device.id === f.deviceId)?.quality;
+    assert.equal(told(), undefined);
+    assert.equal((await f.device.command({ type: "screenQuality", quality: "best" })).ok, true);
+    await until(() => told() === "best");
+    f.device.socket.close();
+    await until(() => told() === undefined);
+  } finally {
+    await f.close();
+  }
+});
+
 test(
   "pairing grants no output consent, even to admins; audio sharing excludes video and stops on revoke",
   { timeout: 15_000 },
