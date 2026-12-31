@@ -288,8 +288,9 @@ test("a browser from before Discover folded into Home brings the order its sourc
   const own = ownHome({
     getItem: (key) => (key === "couch.discover-rows" ? JSON.stringify(discover) : null),
   });
-  expect(own?.rows.slice(0, 6).map((row) => [row.id, row.shown])).toEqual([
+  expect(own?.rows.slice(0, 7).map((row) => [row.id, row.shown])).toEqual([
     ["continue", true],
+    ["new", true],
     ["later", true],
     ["recent", true],
     ["upNext", false],

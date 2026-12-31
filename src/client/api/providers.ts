@@ -116,3 +116,13 @@ export const providerFavoritesQuery = (credentials: ApiCredentials) =>
     queryFn: ({ signal }) =>
       apiJson<{ favorites: ProviderItem[] }>(credentials, "/api/providers/favorites", { signal }),
   });
+
+/** The newest of what people saved, rooted in the domain its saved pages are in. A Home that stays open asks again, so Core looks again. */
+export const newestQuery = (credentials: ApiCredentials) =>
+  queryOptions({
+    queryKey: ["providers", "newest"],
+    staleTime: 30_000,
+    refetchInterval: 15 * 60_000,
+    queryFn: ({ signal }) =>
+      apiJson<{ items: ProviderItem[]; isReading: boolean }>(credentials, "/api/new", { signal }),
+  });

@@ -1,6 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
-import { loadForLater } from "@/api/for-later";
+import { forLaterQuery, loadForLater } from "@/api/for-later";
+import { useHidden } from "@/api/hidden";
 import { hasOnlySound } from "@/art-shape";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
@@ -14,6 +15,7 @@ import { wasAnswered } from "@/session/what-failed";
 import { failed, type About } from "@/toasts";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { PlayOutput } from "../../../shared/play-on";
+import { providerNames, type ProviderItem } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import { resumeVerb } from "./continue";
 
@@ -139,4 +141,62 @@ export function useSavedMenu() {
       },
     ];
   };
+}
+
+/** What one can do with something a source has: `play` is its press, and `menu` holds the rest. */
+export function useFoundActions() {
+  const { credentials, available, enqueueProvider, openProvider } = useShell();
+  const { connected } = useSessionGate();
+  const client = useQueryClient();
+  const { play: playOn } = usePlayOn();
+  const { isHidden, hide } = useHidden(credentials, connected);
+  const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
+  const removals = useRemovals(credentials);
+  const { remove } = useItemVerbs();
+  const save = async (item: ProviderItem) => {
+    try {
+      await apiSend(credentials, "/api/for-later", {
+        reference: {
+          kind: "web",
+          url: item.url,
+          title: item.title,
+          thumbnail: item.thumbnail,
+          duration: item.duration,
+        },
+      });
+      await client.invalidateQueries({ queryKey: forLaterQuery(credentials).queryKey });
+    } catch (reason) {
+      failed("Couldn't save", reason, { about: item, retry: () => void save(item) });
+    }
+  };
+  const play = (item: ProviderItem, on?: PlayOutput[]) =>
+    void playOn((on) => enqueueProvider(item, true, { on }), on);
+  const menu = (item: ProviderItem): MenuAction[] => {
+    const saved = later.data?.items.find((other) => other.url === item.url);
+    return [
+      { label: "Play", disabled: !available, run: () => play(item) },
+      { label: "Details", run: () => openProvider(item) },
+      {
+        label: "Play next",
+        disabled: !connected,
+        run: () => void enqueueProvider(item, false, { placement: "next" }),
+      },
+      { label: "Queue", disabled: !connected, run: () => void enqueueProvider(item, false) },
+      {
+        label: saved ? "Saved" : "Save",
+        pressed: !!saved,
+        disabled: !connected || !later.data,
+        run: () => (saved ? remove(item, () => removals.fromLater(saved)) : void save(item)),
+      },
+      ...browserActions(item.url),
+      { label: "Hide", disabled: !connected, run: () => void hide(item) },
+      {
+        label: "Play on",
+        disabled: !available,
+        soundOnly: hasOnlySound(providerNames[item.provider]),
+        playOn: (on) => play(item, on),
+      },
+    ];
+  };
+  return { isHidden, play, menu };
 }

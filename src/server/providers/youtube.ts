@@ -1,4 +1,5 @@
 import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import { Feeds } from "@avoid.quest/sources/feeds";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
 import { type DirectPage, YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { runInNewContext } from "node:vm";
@@ -273,3 +274,18 @@ export function createYouTubePlaylistLoader(load = read) {
 }
 
 export const loadYouTubePlaylist = createYouTubePlaylistLoader();
+
+const channelId = (url?: string) => /\/channel\/(UC[\w-]{22})(?:\/|$)/.exec(url ?? "")?.[1];
+/**
+ * A channel's latest videos with their dates, which its page only tells roughly: one small request to its feed, and
+ * one before it for a channel known only by its handle. Shorts stay out, as in its Videos.
+ */
+export async function newestYouTube(url: string, signal?: AbortSignal): Promise<ProviderItem[]> {
+  const id = channelId(url) ?? channelId((await browseYouTube({ url }, signal)).item?.url);
+  if (!id) return [];
+  const read = Feeds.list(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`);
+  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  return page.items
+    .filter((item) => !item.url.includes("/shorts/"))
+    .map(({ parent: _feed, ...item }) => youtubeItem(item));
+}

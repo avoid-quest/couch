@@ -32,9 +32,10 @@ export function ownHome(storage: Pick<Storage, "getItem">) {
   const home = saved(storage, storageKey);
   const discover = saved(storage, discoverKey);
   if (home.length) return { rows: home, arranged: true };
-  // Discover's rows followed the first four, which weren't its own.
+  // Discover's rows followed the house's own, which end with Up next.
+  const end = defaultHomeRows.findIndex((row) => row.id === "upNext") + 1;
   const own = defaultHomeRows
-    .slice(0, 4)
+    .slice(0, end)
     .filter(({ id }) => !discover.some((row) => row.id === id));
   return discover.length
     ? { rows: [...own, ...discover], arranged: true }

@@ -138,6 +138,12 @@ each keep theirs, and Undo is a change like any other. A browser that kept a Hom
 of its own before that brings it once (`bringHome`): its shows join, and a row
 stays hidden only if no device that came showed it.
 
+**New** (`src/server/newest.ts`) is the newest from saved channels, artists and
+shows whose source dates what it publishes: YouTube (a channel's feed),
+SoundCloud, Mixcloud and Radio archives. Core reads each at most once an hour,
+four at a time, only while a Home is open, and keeps the last answer of one that
+fails.
+
 ## Rendering
 
 Every Device renders the same way (`src/client/session/renderer.ts`). Core sends

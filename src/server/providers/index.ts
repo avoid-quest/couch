@@ -7,14 +7,14 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { ProviderError, providerItemId } from "./http";
+import { ProviderError, providerItemId, withDeadline } from "./http";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import {
   streamingCommunityBrowse,
   streamingCommunityList,
   streamingCommunityPreview,
 } from "../streamingcommunity";
-import { browseYouTube, youtubeChannelTitle } from "./youtube";
+import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
 import { browseTwitch, liveTwitchChannels } from "./twitch";
 import { browseRaiPlay } from "./raiplay";
 import { browseBandcamp } from "./bandcamp";
@@ -73,6 +73,8 @@ const adapters = (
 const providerIds = new Set(Object.keys(adapters(async () => "")));
 // Every source's search, and RaiPlay's live channels beside it, at once.
 const maxReads = providerIds.size + 1;
+// Nobody waits for what's new, and a site that takes longer is asked again in an hour.
+const newestTime = 15_000;
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
   if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value))
@@ -369,30 +371,40 @@ export function createProviders({
     onChange();
   }
 
+  const favorites = () =>
+    db
+      .query<{ item: string }, []>("SELECT item FROM provider_favorites ORDER BY position, rowid")
+      .all()
+      .flatMap((row) => {
+        try {
+          return [savedItem(JSON.parse(row.item))];
+        } catch {
+          return [];
+        }
+      });
+
   return {
     cachedItem,
+    /** The saved pages whose source dates what they publish. */
+    datedFavorites: () =>
+      favorites().filter(
+        ({ provider, kind }) =>
+          (provider === "youtube" && kind === "channel") ||
+          (["soundcloud", "mixcloud", "archives"].includes(provider) && kind !== "media"),
+      ),
+    /** What a saved page published last, dated. */
+    newest: async ({ provider, url }: ProviderItem, signal: AbortSignal) => {
+      const deadline = withDeadline(signal, newestTime);
+      return provider === "youtube"
+        ? newestYouTube(url, deadline)
+        : (await browse[provider]({ url }, deadline)).items;
+    },
     async handle(request: Request, authorize = () => {}): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);
       try {
         if (closed) throw new ProviderError("The provider catalog is closing.", 503);
         if (pathname === "/api/providers/favorites") {
-          if (request.method === "GET")
-            return Response.json({
-              favorites: liveNow(
-                db
-                  .query<{ item: string }, []>(
-                    "SELECT item FROM provider_favorites ORDER BY position, rowid",
-                  )
-                  .all()
-                  .flatMap((row) => {
-                    try {
-                      return [savedItem(JSON.parse(row.item))];
-                    } catch {
-                      return [];
-                    }
-                  }),
-              ),
-            });
+          if (request.method === "GET") return Response.json({ favorites: liveNow(favorites()) });
           if (request.method !== "POST") return wrongMethod("GET, POST");
           if (request.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/json")
             throw new ProviderError("Send a JSON object.", 400);
