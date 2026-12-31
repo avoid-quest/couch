@@ -33,6 +33,10 @@ export function createSendspin(options: {
   const secret = randomUUID();
   const beside = new URL("./audio-worker.mjs", import.meta.url);
   const worker = new Worker(existsSync(beside) ? beside : resolve("build/audio-worker.mjs"), {
+    // V8 lets the memory for new objects grow until it clears it only every 4 to 7 s. By then the packets' bytes beside it
+    // make V8 clear everything, which holds Live's sound up for some 8 ms. In 45 minutes with three listeners that came 49
+    // to 417 times, with this 21 and 22.
+    resourceLimits: { maxYoungGenerationSizeMb: 24 },
     workerData: {
       serverId: options.serverId,
       privateKey: options.privateKey,
