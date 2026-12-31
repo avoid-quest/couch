@@ -20,7 +20,12 @@ import {
   type LiveVideoFrameRate,
   type LiveVideoQuality,
 } from "../../shared/live-input";
-import { canCaptureAudio, prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
+import {
+  canCaptureAudio,
+  prepareCaptureAudio,
+  SOUND_STOPPED,
+  uploadCaptureAudio,
+} from "./capture-audio";
 import { couchApp } from "./native-context";
 import { deviceId, localDeviceName } from "./device-id";
 import { attachStream, streamChanged } from "./renderer";
@@ -409,12 +414,7 @@ export function createLiveSession(options: {
           })
           .catch((error) => {
             if (publication === current && current.uploadId === uploadId)
-              stopUpload(
-                current,
-                error instanceof Error
-                  ? error
-                  : new Error("The sound stopped. Start sharing again."),
-              );
+              stopUpload(current, error instanceof Error ? error : new Error(SOUND_STOPPED));
           });
         return;
       }

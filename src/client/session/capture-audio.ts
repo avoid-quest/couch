@@ -7,9 +7,16 @@ import type { AudioCaptureFormat } from "../../shared/capture";
 
 export { canCaptureAudioData as canCaptureAudio } from "@avoid.quest/media/capture";
 
+export const SOUND_STOPPED = "The sound stopped. Start sharing again.";
+
 function words({ code, message }: AudioDataFailure) {
   if (code === "SAMPLE_RATE_MISMATCH") return `${message} Choose Automatic or another input.`;
   if (code === "CHANNEL_MISMATCH") return "Live audio needs a stereo input. Choose another one.";
+  if (code === "PROCESSOR_FAILED" || code === "READ_FAILED" || code === "FORWARD_FAILED") {
+    // These hold what the browser threw, which is for the log.
+    console.warn(message);
+    return SOUND_STOPPED;
+  }
   return message;
 }
 
@@ -42,6 +49,6 @@ export function uploadCaptureAudio(
   return forwardAudioDataPlain(readable, worker, {
     init: { url },
     maxQueued: 32,
-    onError: ({ message }) => failed(new Error(message)),
+    onError: (failure) => failed(new Error(words(failure))),
   });
 }
