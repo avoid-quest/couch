@@ -65,7 +65,7 @@ const empty: Partial<Record<SavedTab | "all", [title: string, help: string]>> = 
   all: ["Nothing saved yet", "Choose Save on anything you find, and it waits here."],
   lists: [
     "No lists yet",
-    "Queue a few items, then choose Save as list to play them together again.",
+    "Queue a few items, then choose Save in Up next to play them together again.",
   ],
   played: ["Nothing played yet", "What you watch and hear shows up here."],
 };

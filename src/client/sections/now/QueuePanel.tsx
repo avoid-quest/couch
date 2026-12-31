@@ -23,13 +23,11 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { apiSend } from "@/api/client";
 import {
   Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Input,
   Label,
   Switch,
 } from "@avoid.quest/ui";
@@ -42,14 +40,13 @@ import type { Action, QueueEntry } from "../../../shared/protocol";
 import type { Credentials } from "../../session/session";
 import { deviceId } from "@/session/device-id";
 import { formatEndTime } from "@/time-format";
-import { useSave } from "@/sections/saved/save";
+import { useSave, useSaveEvening } from "@/sections/saved/save";
 import { useQueueActions, type QueueActionsProps } from "./QueueActions";
 import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
 import { applyIdOrder, reorderedIds, useDndSensors } from "@/lib/dnd";
-import { notice } from "@/toasts";
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
 export const entryShape = (entry: QueueEntry): ArtShape =>
@@ -99,15 +96,10 @@ export function QueuePanel({
   const playbackClock = usePlaybackClock();
   const autoplayId = useId();
   const titleId = useId();
-  const [saveOpen, setSaveOpen] = useState(false);
   const sensors = useDndSensors();
   // Where somebody just dropped a row, until Core says the same.
   const [dropped, setDropped] = useState<string[]>();
-  const [listName, setListName] = useState("");
-  const keep = useMutation({
-    mutationFn: (name: string) =>
-      apiSend(credentials, "/api/playlists", { name, scope: "upNext" }, "POST", 20_000),
-  });
+  const evening = useSaveEvening(credentials);
   const autoplaySave = useMutation({
     mutationFn: async (autoplay: boolean) => {
       if (state)
@@ -118,7 +110,6 @@ export function QueuePanel({
         });
     },
   });
-  const keeping = keep.isPending;
   const playEntry = useCallback(
     (entry: QueueEntry) => void run({ type: "play", entryId: entry.id }),
     [run],
@@ -206,20 +197,9 @@ export function QueuePanel({
     [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
     current ? entryShape(current) : "video",
   );
+  // What a device shares ends with it.
+  const canSave = queue.some((entry) => !entry.liveSourceId);
   const autoplayFinding = !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
-
-  const keepUpNext = async () => {
-    if (!connected || keeping || !upNext.length || !listName.trim()) return;
-    try {
-      const name = listName.trim();
-      await keep.mutateAsync(name);
-      setSaveOpen(false);
-      setListName("");
-      notice("Saved as a list", name);
-    } catch {
-      /* The field keeps the name and shows the mutation error for retry. */
-    }
-  };
 
   useLayoutEffect(() => {
     const focused = focusedEntry.current;
@@ -294,103 +274,86 @@ export function QueuePanel({
         </section>
       )}
       <Problem error={state?.queueError} />
-      {upNext.length > 0 ? (
+      {upNext.length > 0 || canSave ? (
         <section className="grid gap-2">
           {/* The list's status line, with what one can do with all of it. */}
           <div data-nav-row className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
-            <h3 className="text-sm text-muted-foreground">
-              {upNext.length} to play
-              {doneIn == null ? "" : `, until ${formatEndTime(doneIn)}`}
-            </h3>
-            <div className="-mr-2.5 flex items-center">
-              <Button
-                variant="ghost"
-                aria-expanded={saveOpen}
-                disabled={!connected}
-                onClick={() => {
-                  keep.reset();
-                  setSaveOpen(!saveOpen);
-                }}
-              >
-                Save as list
-              </Button>
+            {(upNext.length > 0 || (!autoplayUpcoming.length && !autoplayFinding)) && (
+              <h3 className="text-sm text-muted-foreground">
+                {upNext.length
+                  ? metaLine(
+                      `${upNext.length} to play`,
+                      doneIn != null && `until ${formatEndTime(doneIn)}`,
+                    )
+                  : "Nothing queued"}
+              </h3>
+            )}
+            <div className="-mr-2.5 ml-auto flex items-center">
+              {canSave && (
+                <Button
+                  variant="ghost"
+                  aria-label="Save Up next"
+                  disabled={!connected || evening.isPending}
+                  onClick={() => evening.mutate()}
+                >
+                  Save
+                </Button>
+              )}
               {/* Undone from its line as Remove is. The button goes with the list, so the focus waits on the heading. */}
-              <Button
-                variant="ghost"
-                disabled={!connected}
-                onClick={() => {
-                  panelRef.current
-                    ?.querySelector<HTMLElement>("[data-queue-title]")
-                    ?.focus({ preventScroll: true });
-                  void run({ type: "clearUpNext" });
-                }}
-              >
-                Clear
-              </Button>
+              {upNext.length > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={!connected}
+                  onClick={() => {
+                    panelRef.current
+                      ?.querySelector<HTMLElement>("[data-queue-title]")
+                      ?.focus({ preventScroll: true });
+                    void run({ type: "clearUpNext" });
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
             </div>
           </div>
-          {saveOpen && (
-            <form
-              data-nav-row
-              className="grid gap-2 pb-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void keepUpNext();
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <Input
-                  autoFocus
-                  aria-label="List name"
-                  placeholder="List name"
-                  value={listName}
-                  maxLength={80}
-                  onChange={(event) => setListName(event.target.value)}
-                />
-                <Button type="submit" disabled={!connected || keeping || !listName.trim()}>
-                  {keeping ? "Saving…" : "Save"}
-                </Button>
-              </div>
-              <Problem what="Couldn't save this list." error={keep.error} />
-            </form>
+          {upNext.length > 0 && (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
+              <SortableContext items={sortable} strategy={verticalListSortingStrategy}>
+                <ul aria-label="Up next" className="m-0 list-none divide-y border-y p-0">
+                  {upNext.slice(0, drawn).map((entry, index) => {
+                    const { time, length } = board(entry);
+                    const meta = [
+                      length,
+                      entry.addedBy &&
+                        entry.addedBy.deviceId !== deviceId() &&
+                        `added by ${entry.addedBy.name}`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ");
+                    return (
+                      <QueueRow
+                        key={entry.id}
+                        entry={entry}
+                        sign={signOf(entry)}
+                        shape={shape}
+                        meta={meta || undefined}
+                        time={time}
+                        disabled={!available}
+                        onPlay={playEntry}
+                        index={cursorIndex + 1 + index}
+                        verbs={verbs}
+                        moves={connected && upNext.length > 1}
+                      />
+                    );
+                  })}
+                </ul>
+              </SortableContext>
+            </DndContext>
           )}
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
-            <SortableContext items={sortable} strategy={verticalListSortingStrategy}>
-              <ul aria-label="Up next" className="m-0 list-none divide-y border-y p-0">
-                {upNext.slice(0, drawn).map((entry, index) => {
-                  const { time, length } = board(entry);
-                  const meta = [
-                    length,
-                    entry.addedBy &&
-                      entry.addedBy.deviceId !== deviceId() &&
-                      `added by ${entry.addedBy.name}`,
-                  ]
-                    .filter(Boolean)
-                    .join(", ");
-                  return (
-                    <QueueRow
-                      key={entry.id}
-                      entry={entry}
-                      sign={signOf(entry)}
-                      shape={shape}
-                      meta={meta || undefined}
-                      time={time}
-                      disabled={!available}
-                      onPlay={playEntry}
-                      index={cursorIndex + 1 + index}
-                      verbs={verbs}
-                      moves={connected && upNext.length > 1}
-                    />
-                  );
-                })}
-              </ul>
-            </SortableContext>
-          </DndContext>
           {!wholeQueue && <LoadMore onVisible={() => setDrawn(drawn + rowsAtOnce)} />}
         </section>
       ) : (
-        !autoplayUpcoming.length &&
-        !autoplayFinding && <p className="text-sm text-muted-foreground">Nothing queued.</p>
+        <p className="text-sm text-muted-foreground">Nothing queued.</p>
       )}
       {/* What Autoplay picked continues the list, quieter than what someone queued. The switch shows only where Autoplay
         has something to go on with; Settings, Playback always holds it. */}

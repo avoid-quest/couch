@@ -8,11 +8,13 @@ import { radioFavoritesListQuery, radioStationQuery } from "@/api/radio";
 import { providerCollectionCursor } from "@/collection-pagination";
 import { queuePageUrl } from "@/original-page";
 import { useOptionalSessionGate } from "@/session/session-context";
+import { wasAnswered } from "@/session/what-failed";
 import { aboutStation, failed, notice, type About } from "@/toasts";
 import type { ForLaterItem, ForLaterReference } from "../../../shared/for-later";
 import type { HomeRowId } from "../../../shared/home";
 import type { QueueEntry } from "../../../shared/protocol";
 import { publishes, type ProviderItem } from "../../../shared/providers";
+import type { SavedPlaylist } from "../../../shared/playlists";
 import type { RadioStation } from "../../../shared/radio";
 import { savedDomains, type KeptId } from "../../../shared/saved";
 import type { HistoryItem } from "../../../shared/viewing";
@@ -227,3 +229,37 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
   );
 }
 export type Save = ReturnType<typeof useSave>;
+
+/**
+ * Saves the evening as a list, to play together again: what played, what plays and what is still to come. Core names it
+ * by its day, and its page can give it another name.
+ */
+export function useSaveEvening(credentials: ApiCredentials) {
+  const session = useOptionalSessionGate();
+  const client = useQueryClient();
+  const removals = useRemovals(credentials);
+  const save = useMutation({
+    mutationFn: async () => {
+      const {
+        playlist: { id, revision, name },
+      } = await apiSend<{ playlist: SavedPlaylist }>(
+        credentials,
+        "/api/playlists",
+        {},
+        "POST",
+        30_000,
+      );
+      await client.invalidateQueries({ queryKey: [savedDomains.list] });
+      session?.offerUndo("Saved", () => removals.takeBack({ kind: "list", id, revision }), {
+        title: name,
+        several: true,
+      });
+    },
+    onError: (error) =>
+      failed("Couldn't save", error, {
+        about: { title: "Up next", several: true },
+        retry: wasAnswered(error) ? () => save.mutate() : undefined,
+      }),
+  });
+  return save;
+}
