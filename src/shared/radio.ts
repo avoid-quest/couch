@@ -138,13 +138,13 @@ export function radioNow(
 }
 
 /**
- * What's on at each station, as long as Core's answer is the latest: a live title often holds for a minute only, and would
- * go just before the next answer brings it back. When it was asked, how long it holds and what no tile says stay out: an
- * answer may move them, and all of Home would render. `next` is when a show next begins or ends.
+ * What a tile says is on at each station, and when a show next begins or ends. All of Home renders for whatever changes
+ * in it, so what else an answer may move stays out.
  */
 export function radioShows(guides: Record<string, RadioGuide>, now = Date.now()) {
   const shows = Object.fromEntries(
     Object.entries(guides).map(([id, { programmes, live }]) => {
+      // A live title often holds for a minute only, and would go just before the next answer brings it back.
       const latest = live && { ...live, expiresAt: Infinity };
       const show = radioNow({ programmes, live: latest }, id, now);
       if (!show) return [id, null];
@@ -158,10 +158,11 @@ export function radioShows(guides: Record<string, RadioGuide>, now = Date.now())
       return [id, { ...shown, sampledAt: 0, expiresAt: Infinity }];
     }),
   );
-  const times = Object.values(guides)
+  const next = Object.values(guides)
     .flatMap(({ programmes }) => programmes)
-    .flatMap(({ start, end }) => [start, end]);
-  return { shows, next: Math.min(...times.filter((time) => time > now)) };
+    .flatMap(({ start, end }) => [start, end])
+    .reduce((soonest, time) => (time > now ? Math.min(soonest, time) : soonest), Infinity);
+  return { shows, next };
 }
 
 export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>

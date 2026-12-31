@@ -33,7 +33,8 @@ export function useRadioBoundaryClock(
     }
   }
   useEffect(() => {
-    if (previous > boundaryNow) tick(Math.max(Date.now(), previous));
+    // Also after a guide came late or the clock was set back.
+    if (previous > boundaryNow || boundaryNow >= next) tick(Math.max(Date.now(), previous));
     if (!Number.isFinite(next)) return;
     // A timer may fire a little before the wall clock reaches it: the boundary has passed all the same.
     const timer = setTimeout(
