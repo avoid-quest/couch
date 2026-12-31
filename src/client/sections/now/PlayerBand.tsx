@@ -63,18 +63,8 @@ export function PlayerBand({
   setPanel: (open: boolean) => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
-  const {
-    state,
-    connected,
-    run,
-    tvPresentation,
-    playerTarget,
-    artworkStage,
-    osd,
-    live,
-    show,
-    player,
-  } = usePlaying();
+  const { state, connected, run, tvPresentation, playerTarget, artworkStage, osd, show, player } =
+    usePlaying();
   const { transportReady } = playbackCapabilities(state, connected);
   const band = useRef<HTMLDivElement>(null);
   useBottomBar(band, shown);
@@ -142,7 +132,7 @@ export function PlayerBand({
             )}
             <div data-player-tools className="-mr-2.5 flex shrink-0 items-center gap-0.5">
               {state && <ToolVolume state={state} connected={connected} run={run} />}
-              {state && !live && (
+              {state && (
                 <DevicesButton
                   elsewhere
                   named

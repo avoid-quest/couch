@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
-import { Music2 } from "lucide-react";
+import { MonitorIcon, Music2 } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { RadioStationLine } from "@/components/RadioSchedule";
@@ -21,12 +21,14 @@ export function PlayerSummary({
   /** What one can do with it here. */
   children: ReactNode;
 }) {
-  const { current, player, show, title, artwork, live, separate } = usePlaying();
+  const { current, player, show, title, artwork, separate, soundOnly } = usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
   const detailNavigation = useDetailNavigation();
   // The artwork stands at its own shape (docs/design.md, Room).
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
+  // Without artwork: what a device shares, a sound, or a picture that shows somewhere else.
+  const Sign = artwork.sign ?? (soundOnly ? Music2 : MonitorIcon);
   const separateWindow = separate && ["playing", "paused"].includes(player?.status ?? "");
   const nowPlaying =
     player?.nowPlaying &&
@@ -48,7 +50,7 @@ export function PlayerSummary({
         {artwork.thumbnail ? (
           <MediaArtwork priority {...artwork} />
         ) : (
-          <Music2 className="size-12 text-muted-foreground" />
+          <Sign className="size-12 text-muted-foreground" />
         )}
       </div>
       {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
@@ -63,8 +65,9 @@ export function PlayerSummary({
             {linkedTitle}
           </h1>
         )}
-        {live && current.subtitle && (
-          <p className="text-base text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+        {/* Whose screen or sound it is: a share's name doesn't say. */}
+        {current.liveSourceId && current.subtitle && (
+          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">
             {current.subtitle}
           </p>
         )}

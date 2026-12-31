@@ -2,7 +2,6 @@ import { hasOnlySound } from "@/art-shape";
 import { sourceLabel } from "@/source-label";
 import { useShell } from "@/sections/shell/shell-context";
 import { showsPicture } from "@/session/device-id";
-import { livePlayback } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { canIdentify } from "../../../shared/identified-song";
 import { isRadio } from "../../../shared/radio";
@@ -27,7 +26,8 @@ export function usePlaying() {
     !current.liveSourceId &&
     hasOnlySound(sourceLabel(current.source)) &&
     !isRadio(current);
-  const artworkStage = music || isAudioOnly(playback, current, player?.tracks) || !picture;
+  const soundOnly = music || isAudioOnly(playback, current, player?.tracks);
+  const artworkStage = soundOnly || !picture;
   return {
     credentials,
     available,
@@ -44,7 +44,6 @@ export function usePlaying() {
     artwork,
     station,
     radio: isRadio(current),
-    live: livePlayback(state),
     /** The album, set or show a song was played from, whose songs stand beside it. */
     album: music ? current.collection : undefined,
     /**
@@ -58,6 +57,8 @@ export function usePlaying() {
       canIdentify(current),
     separate,
     picture,
+    /** There is no picture anywhere, not even on another device. */
+    soundOnly,
     /** It stands beside its artwork: sound, or a picture that shows somewhere else. */
     artworkStage,
     /** Its picture fills this window, with the controls over it. */
