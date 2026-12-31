@@ -638,6 +638,8 @@ test("the mixer chooses where Play goes while nothing plays, or while what waits
   const nothing = session({ queue: [], currentEntryId: null, playback: null });
   expect(choosesPlace(nothing, false)).toBe(true);
   expect(choosesPlace(nothing, true)).toBe(true);
+  // What was just stopped keeps its devices for its Undo.
+  expect(choosesPlace({ ...nothing, outputs: [both("tv")] }, true)).toBe(true);
   expect(choosesPlace(session(), false)).toBe(true);
   // On a TV what waits goes on there, whatever its Play goes to.
   expect(choosesPlace(session(), true)).toBe(false);

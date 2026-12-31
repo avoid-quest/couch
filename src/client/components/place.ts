@@ -24,10 +24,10 @@ export function shownPlace(state: ClientSessionState) {
   const here = deviceId(),
     outputs = state.outputs ?? [];
   const isShare = !!state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId;
-  const ids = outputs.length
-    ? placeOf(state, { outputs }, here)
-    : choosesPlace(state, isTvPresentation())
-      ? playPlace(state, here)
+  const ids = choosesPlace(state, isTvPresentation())
+    ? playPlace(state, here)
+    : outputs.length
+      ? placeOf(state, { outputs }, here)
       : isShare
         ? []
         : [here];

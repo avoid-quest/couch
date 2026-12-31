@@ -11,10 +11,10 @@ import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
-import { PlaybackTimeline, PlaybackTransport, VolumeButton } from "@/components/PlaybackTransport";
-import { playsOn } from "@/session/device-id";
+import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
 import { focusPageControl } from "@/navigation";
-import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
+import { cn } from "@/lib/utils";
+import { shownPlace } from "@/components/place";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import type { Action } from "../../../shared/protocol";
 import { coverAt } from "@/cover";
@@ -118,6 +118,28 @@ export function returnLostFocus(router: AnyRouter) {
   });
 }
 
+const barPlace =
+  "px-[max(.5rem,calc(var(--gutter)-1rem))] pb-[max(.5rem,env(safe-area-inset-bottom))] max-sm:pb-1.5";
+
+/** While nothing plays, where Play goes stands alone, where the bar has its devices button. */
+export function PlaceBar({
+  state,
+  connected,
+  run,
+}: {
+  state: ClientSessionState;
+  connected: boolean;
+  run: (action: Action) => Promise<boolean>;
+}) {
+  return (
+    <div className={cn("pointer-events-none flex justify-end", barPlace)}>
+      <div className="bar-glass pointer-events-auto rounded-full! p-1" style={roomStyle(null)}>
+        <DevicesButton state={state} connected={connected} run={run} />
+      </div>
+    </div>
+  );
+}
+
 /** What plays, one row above the page (and the phone tab bar): its artwork and title open the player. */
 export function NowPlayingBar({
   state,
@@ -150,8 +172,7 @@ export function NowPlayingBar({
   // The status line says where it reconnects.
   const { label, quiet } = playbackStatus(state, connected);
   const status = quiet || listeningLive(state) ? "" : label;
-  const at = playsOn(state);
-  // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Devices, Up next,
+  // The band's zones, order and sizes: what plays, then Play/Pause, Stop and Next centred, then Volume, Devices, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
   // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
   // Devices and Open player so choosing devices stays one tap away while browsing.
@@ -159,7 +180,7 @@ export function NowPlayingBar({
   // The bar is the player's band, minimized: a capsule of tinted glass floating over the page, its corners and its
   // shadow saying it lies above whatever scrolls under it; its picture, title and controls are a mini-player's.
   return (
-    <div className="px-[max(.5rem,calc(var(--gutter)-1rem))] pb-[max(.5rem,env(safe-area-inset-bottom))] max-sm:pb-1.5">
+    <div className={barPlace}>
       <footer
         data-now-playing
         onFocusCapture={() => {
@@ -203,9 +224,12 @@ export function NowPlayingBar({
                 {title}
               </span>
             </Button>
-            {/* The context gives way first so the device and status stay readable. */}
+            {/* On a phone the devices button is only a sign, so the line says where it plays, or what is wrong. */}
             <div className="flex min-w-0 items-center gap-x-2 overflow-x-clip text-meta text-muted-foreground">
-              <PlaysOnLine at={at} compact>
+              <span className={cn("truncate sm:hidden", status && "hidden")}>
+                {livePlayback(state) ? current.subtitle : shownPlace(state).name}
+              </span>
+              <span className="contents max-sm:hidden">
                 {livePlayback(state) && current.subtitle && (
                   <span className="min-w-0 truncate" title={current.subtitle}>
                     {current.subtitle}
@@ -217,12 +241,8 @@ export function NowPlayingBar({
                   radio={station}
                   className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
                 />
-              </PlaysOnLine>
-              <span
-                role="status"
-                className="max-w-full shrink-0 truncate empty:hidden"
-                title={status}
-              >
+              </span>
+              <span role="status" className="min-w-0 truncate empty:hidden" title={status}>
                 {status}
               </span>
             </div>
@@ -233,15 +253,8 @@ export function NowPlayingBar({
           data-bar-tools
           className="-mr-2.5 flex shrink-0 items-center justify-self-end gap-0.5 max-sm:gap-0"
         >
-          <VolumeButton
-            state={state}
-            connected={connected}
-            run={run}
-            className={livePlayback(state) ? undefined : desktop}
-          />
-          {!livePlayback(state) && (
-            <DevicesButton compact state={state} connected={connected} run={run} />
-          )}
+          <ToolVolume state={state} connected={connected} run={run} />
+          {!livePlayback(state) && <DevicesButton state={state} connected={connected} run={run} />}
           <UpNextButton state={state} className={desktop} onClick={() => onOpen("queue")} />
           <PlaybackGear
             state={state}

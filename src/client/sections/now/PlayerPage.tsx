@@ -27,7 +27,7 @@ import { mediaSubtitle } from "@/components/MediaContext";
 import {
   PlaybackTimeline,
   PlaybackTransport,
-  VolumeButton,
+  ToolVolume,
   playbackCapabilities,
   toolPanel,
   useEndTime,
@@ -53,9 +53,10 @@ import { useWhatPlays } from "./useWhatPlays";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/parts";
-import { playsOn, showsPicture } from "@/session/device-id";
-import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
+import { deviceId, showsPicture } from "@/session/device-id";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
+import { PlayingNow } from "@/sections/shell/PlayingNow";
+import { placeText } from "@/components/place";
 import { LiveSharingStatus } from "@/sections/shell/LiveSharingStatus";
 import { cn } from "@/lib/utils";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
@@ -196,8 +197,12 @@ export function PlayerPage({
     useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   const audioOnly = isAudioOnly(playback, current, player?.tracks);
+  // A phone's devices button is only a sign, so the title says where it plays, unless only here.
+  const outputs = state?.outputs ?? [];
+  const place = outputs.some((output) => output.deviceId !== deviceId())
+    ? placeText(state, { outputs })
+    : undefined;
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
-  const at = playsOn(state);
   // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
   const separate = !!playback?.hostOnly && showsPicture(state);
   const picture = showsPicture(state) && !separate;
@@ -926,10 +931,8 @@ export function PlayerPage({
             </div>
             {(byline || context) && (
               <div className="col-start-2 col-end-4 flex min-w-0 items-baseline gap-x-3 text-base text-muted-foreground [&_[data-media-context]]:text-base">
-                <PlaysOnLine at={at} overPicture>
-                  {byline && <p className="min-w-0 truncate">{byline}</p>}
-                  {context}
-                </PlaysOnLine>
+                {byline && <p className="min-w-0 truncate">{byline}</p>}
+                {context}
               </div>
             )}
           </div>
@@ -958,14 +961,13 @@ export function PlayerPage({
                     {linkedTitle}
                   </h1>
                 )}
-                <PlaysOnLine at={at}>
-                  {livePlayback(state) && current.subtitle && (
-                    <p className="text-base text-pretty text-muted-foreground [overflow-wrap:anywhere]">
-                      {current.subtitle}
-                    </p>
-                  )}
-                  {copyContext}
-                </PlaysOnLine>
+                {livePlayback(state) && current.subtitle && (
+                  <p className="text-base text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+                    {current.subtitle}
+                  </p>
+                )}
+                {copyContext}
+                {place && <p className="text-sm font-medium sm:hidden">{place}</p>}
                 {separateWindow && (
                   <p className="text-sm text-muted-foreground">In a separate window</p>
                 )}
@@ -1124,19 +1126,10 @@ export function PlayerPage({
                   />
                 )}
                 <div data-player-tools className="-mr-2.5 flex shrink-0 items-center gap-0.5">
-                  {/* A phone has its own volume keys, as YouTube's and Netflix's phone players assume, and Devices leads
-                    with the same Volume, so the narrowest row leaves it out and keeps one line. */}
-                  {state && (
-                    <VolumeButton
-                      state={state}
-                      connected={connected}
-                      run={run}
-                      className={livePlayback(state) ? undefined : "max-sm:hidden"}
-                    />
-                  )}
+                  {state && <ToolVolume state={state} connected={connected} run={run} />}
                   {state && !livePlayback(state) && (
                     <DevicesButton
-                      compact
+                      elsewhere
                       isRemote={!!playerTarget}
                       state={state}
                       connected={connected}
@@ -1192,6 +1185,12 @@ export function PlayerPage({
                 </div>
               </div>
             </div>
+            {/* Who listens to a Live has no mixer, which holds this for everything else. */}
+            {livePlayback(state) && !playerTarget && (
+              <div className="max-h-36 w-full max-w-xl overflow-y-auto pt-1 empty:hidden">
+                <PlayingNow titled={false} />
+              </div>
+            )}
           </div>
         </div>
       )}

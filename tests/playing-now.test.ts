@@ -40,6 +40,10 @@ test("Playing now leaves out what the bar shows, what is private and what no lon
       plays("waiting", { running: undefined, status: "paused" }),
     ]),
   ).toEqual(["film"]);
+  // What this window looks at lost its last device: what plays stays in reach.
+  expect(found([plays("mine", { running: undefined, outputs: [] }), plays("film")])).toEqual([
+    "film",
+  ]);
 });
 
 test("a share stands once: by its Playback while it plays, else by itself, also while nobody watches", () => {

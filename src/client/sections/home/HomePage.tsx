@@ -32,9 +32,7 @@ import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueAct
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
-import { playsOn } from "@/session/device-id";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
-import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { returnLostFocus } from "@/sections/shell/NowPlayingBar";
 import { TRY_AGAIN } from "@/copy";
 import { formatDuration, formatRuntime, formatEndTime } from "@/time-format";
@@ -413,7 +411,6 @@ export function HomePage() {
     sourceFavorites.data?.favorites.filter((item) => item.provider === provider) ?? [];
 
   const live = !!(current?.endless || current?.kind === "radio");
-  const at = playsOn(state);
   const show = useStationShow();
   // A station without its show reads Radio, as the player does, never its stream's host.
   const status = playbackStatus(state, connected);
@@ -438,7 +435,6 @@ export function HomePage() {
     current &&
     playing && (
       <HomeHero
-        at={at}
         context={
           <MediaContext
             collection={current.collection}
@@ -965,7 +961,6 @@ function HomeHero({
   title,
   meta,
   context,
-  at = null,
   progress,
   open,
   children,
@@ -976,7 +971,6 @@ function HomeHero({
   title: string;
   meta?: string;
   context?: ReactNode;
-  at?: ReturnType<typeof playsOn>;
   progress?: ReactNode;
   open?: () => void;
   children?: ReactNode;
@@ -1030,12 +1024,10 @@ function HomeHero({
       {/* The meta line and its links read as one block under the title. */}
       {(meta || context) && (
         <div className="home-hero-meta flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <PlaysOnLine at={at}>
-            {meta && (
-              <p className="text-sm leading-relaxed break-words text-muted-foreground">{meta}</p>
-            )}
-            {context}
-          </PlaysOnLine>
+          {meta && (
+            <p className="text-sm leading-relaxed break-words text-muted-foreground">{meta}</p>
+          )}
+          {context}
         </div>
       )}
       {progress}
