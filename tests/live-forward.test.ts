@@ -31,8 +31,9 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   const commands = () =>
     existsSync(log)
       ? readFileSync(log, "utf8")
-          .trim()
           .split("\n")
+          // What follows the last line's end is empty, or a line that's being written.
+          .slice(0, -1)
           .map((line) => JSON.parse(line) as { op: string; peer: string })
       : [];
   return { executable, commands };
