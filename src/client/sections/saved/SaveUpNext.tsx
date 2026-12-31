@@ -1,23 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
-import { apiSend } from "@/api/client";
-import { Problem } from "@/components/Problem";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+import { useSaveEvening } from "./save";
 
 // Core keeps no more.
 const maxLists = 100;
 
-/** Keeps the evening as a list, to play together again: what played, what plays and what is still to come. */
+/** Saves the evening from here too, where lists are. */
 export function SaveUpNext({ listCount }: { listCount: number }) {
   const { credentials } = useShell();
   const { state, connected } = useSessionGate();
-  const client = useQueryClient();
-  const save = useMutation({
-    // Core names it by its day.
-    mutationFn: () => apiSend(credentials, "/api/playlists", {}, "POST", 30_000),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["playlists"] }),
-  });
+  const save = useSaveEvening(credentials);
   // What a device shares ends with it.
   const isEmpty = !state?.queue.some((entry) => !entry.liveSourceId);
   const isFull = listCount >= maxLists;
@@ -31,12 +24,11 @@ export function SaveUpNext({ listCount }: { listCount: number }) {
         title={isEmpty ? "Play or queue something first" : undefined}
         onClick={() => save.mutate()}
       >
-        Save Up next as list
+        Save Up next
       </Button>
       {isFull && (
-        <p className="text-meta text-muted-foreground">{maxLists}-list limit. Delete one first.</p>
+        <p className="text-meta text-muted-foreground">{maxLists}-list limit. Remove one first.</p>
       )}
-      <Problem what="Couldn't save this list." error={save.error} onRetry={() => save.mutate()} />
     </div>
   );
 }

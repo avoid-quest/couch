@@ -10,7 +10,8 @@ import type { Action } from "../../../shared/protocol";
 import type { QueuePanel } from "./QueuePanel";
 import { hasUpNext, UpNextButton } from "./UpNextButton";
 
-// The list and what drags it come once something waits: no page needs them first, and a Live's listeners never do.
+// The list and what drags it come once something waits or it is opened: no page needs them first, and a Live's listeners
+// never do.
 let loaded: typeof QueuePanel | undefined;
 const dragged = '[aria-roledescription="sortable"][aria-pressed="true"]';
 
@@ -41,7 +42,7 @@ export function UpNextTool({
   // Back from a row's Details finds that row again.
   const cameFrom = useLocation({ select: (location) => location.state.detailFocus });
   const [List, setList] = useState(() => loaded);
-  const isNeeded = hasUpNext(state);
+  const isNeeded = open || hasUpNext(state);
   useEffect(() => {
     if (List || !isNeeded) return;
     void import("./QueuePanel").then(({ QueuePanel }) => setList(() => (loaded = QueuePanel)));

@@ -348,7 +348,7 @@ export function createPlaylists({
                 .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
                 .get()!.count >= 100
             )
-              throw new PlaylistError("Couch keeps up to 100 lists. Delete one first.");
+              throw new PlaylistError("Couch keeps up to 100 lists. Remove one first.");
             if (chosen) uniqueName(chosen);
             const name = chosen ?? freeName(eveningName(new Date()));
             const saved: Row = {
