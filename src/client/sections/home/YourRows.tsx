@@ -5,7 +5,7 @@ import { Button } from "@avoid.quest/ui";
 import { forLaterQuery } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
 import { historyShape, savedShape, type ArtShape } from "@/art-shape";
-import { ProgressLine } from "@/components/DurationBar";
+import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaRow } from "@/components/MediaRow";
 import { MediaTile } from "@/components/MediaTile";
@@ -78,6 +78,8 @@ function ContinueLead({ item, beside }: { item: HistoryItem; beside: HistoryItem
   const { canPlay, resume, removeFromContinue, menu } = useHistoryActions();
   const { connected } = useSessionGate();
   const { current, changeSection } = useShell();
+  // Nothing else draws it again while something plays, and "3 hours ago" goes on.
+  const now = useDurationClock();
   const caption = mediaCaption(item);
   const actions = menu(item, true);
   // Started from here it keeps its place, and the bar has its controls.
@@ -89,7 +91,7 @@ function ContinueLead({ item, beside }: { item: HistoryItem; beside: HistoryItem
       meta={metaLine(
         caption.lead,
         item.creator?.title ?? caption.subtitle,
-        !!item.lastPlayedAt && formatSeen(item.lastPlayedAt),
+        !!item.lastPlayedAt && formatSeen(item.lastPlayedAt, now),
       )}
       thumbnail={item.thumbnail}
       images={item.images}
