@@ -122,10 +122,10 @@ test("a chunk that comes 25 ms late is hidden, and the delay it took goes again 
 });
 
 test("a page that stands still twice in a row, as it collects its garbage, isn't waited for", () => {
-  // For 40 ms, and 0.1 s after that began for 30 more.
+  // For 40 ms, and 30 ms after that for 30 more.
   const stands = [
       [600, 40],
-      [620, 30],
+      [614, 30],
     ] as const,
     lateMs = (index: number) =>
       Math.max(
@@ -146,7 +146,7 @@ test("a page that stands still twice in a row, as it collects its garbage, isn't
 });
 
 test("chunks that keep coming 30 ms late are waited for, not hidden again and again", () => {
-  for (const everyMs of [100, 200])
+  for (const everyMs of [80, 200])
     for (const chunkMs of [5, 10]) {
       const every = everyMs / chunkMs,
         { sound, delayAt } = play(
@@ -295,16 +295,17 @@ test("a second long stall within two seconds isn't waited for either", () => {
 
 test("air that always brings its sound in bursts is waited for, from the first sound on or once it begins", () => {
   // A Wi-Fi beacon comes each 102.4 ms, a phone that saves power listens to every other one or so.
-  for (const everyMs of [102.4, 150, 250])
+  for (const everyMs of [97, 102.4, 150, 250])
     for (const from of [0, 400]) {
       const lateMs = (index: number) => {
           const at = (index + 1) * 5;
           return index < from ? 0.3 : Math.ceil(at / everyMs) * everyMs - at + 0.3;
         },
-        { sound } = play(arrivals(1600, lateMs));
+        { sound, stats } = play(arrivals(1600, lateMs));
       expect(sound.findIndex((sample) => sample !== 0) / ms).toBeLessThan(700);
       // Three bursts teach it.
       expect(silences(sound.subarray((from * 5 + 4 * everyMs) * ms))).toEqual([]);
+      expect(stats.lost).toBeLessThan(5);
       expect(bend(sound)).toBeLessThan(2 * notesBend);
     }
 });
