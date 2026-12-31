@@ -23,7 +23,7 @@ import {
 } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, type LucideIcon } from "lucide-react";
-import { providerShape, type ProviderItem } from "../../../shared/providers";
+import type { ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
@@ -46,7 +46,7 @@ import { HeaderSearch } from "./HeaderSearch";
 import { TvAppearancePreview } from "./TvAppearancePreview";
 import { readSearchState, searchLocation, type SearchRouteState } from "@/search";
 import type { SearchScope } from "@/search-palette";
-import { createId } from "@/session/session";
+import { providerAction, radioAction } from "@/session/enqueue";
 import { knownConnections } from "@/session/connection";
 import {
   browsePaths,
@@ -293,38 +293,12 @@ function useShellValue() {
   const enqueueProvider = (
     item: ProviderItem,
     playNow: boolean,
-    { on, placement }: PlayHow = {},
+    how: PlayHow = {},
     quality = videoQualityPreference.quality,
-  ) =>
-    run({
-      type: "enqueueProvider",
-      provider: item.provider,
-      url: item.url,
-      shape: providerShape(item),
-      title: item.title,
-      thumbnail: item.thumbnail,
-      ...(item.collection ? { collection: item.collection } : {}),
-      ...(["bandcamp", "soundcloud"].includes(item.provider) ? {} : { quality }),
-      playNow,
-      outputs: on,
-      placement,
-    });
-  const enqueueRadio = (
-    station: RadioStation,
-    playNow: boolean,
-    { on, placement }: PlayHow = {},
-  ) => {
-    const how = { playNow, outputs: on, placement };
+  ) => run(providerAction(item, playNow, how, quality));
+  const enqueueRadio = (station: RadioStation, playNow: boolean, how: PlayHow = {}) => {
     const owner = installationId;
-    const result = run(
-      station.sourceId
-        ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), ...how }
-        : {
-            type: "enqueue",
-            entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
-            ...how,
-          },
-    );
+    const result = run(radioAction(station, playNow, how));
     // Recents record what actually played, not what was queued or attempted.
     if (playNow)
       void result.then((ok) => {

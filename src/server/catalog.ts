@@ -28,6 +28,7 @@ type Services = {
     ReturnType<typeof createRadio>,
     | "search"
     | "favorites"
+    | "favoritesSavedAt"
     | "saveFavorite"
     | "removeFavorite"
     | "reorderFavorites"
@@ -558,11 +559,15 @@ export function createCatalog({ radio, viewing }: Services) {
           return Response.json({ station });
         }
         if (pathname === "/api/radio/favorites") {
-          if (request.method === "GET") return Response.json({ favorites: radio.favorites() });
+          if (request.method === "GET")
+            return Response.json({
+              favorites: radio.favorites(),
+              savedAt: radio.favoritesSavedAt(),
+            });
           if (request.method !== "POST") return methodNotAllowed("GET, POST");
           const input = await body(request);
           authorize();
-          return Response.json({ station: radio.saveFavorite(input.station) });
+          return Response.json({ station: radio.saveFavorite(input.station, input.savedAt) });
         }
         if (pathname === "/api/radio/favorites/reorder") {
           if (request.method !== "POST") return methodNotAllowed("POST");

@@ -8,7 +8,11 @@ export const forLaterQuery = (credentials: ApiCredentials) =>
     queryKey: ["for-later"],
     staleTime: 30_000,
     queryFn: ({ signal }) =>
-      apiJson<{ items: ForLaterItem[] }>(credentials, "/api/for-later", { signal }),
+      apiJson<{ items: ForLaterItem[]; savedAt?: Record<string, number> }>(
+        credentials,
+        "/api/for-later",
+        { signal },
+      ),
   });
 
 /** Plays (on the Devices Play on names) or queues a saved item, from its Details, its tile and its Home tile. */

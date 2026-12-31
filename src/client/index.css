@@ -1681,41 +1681,6 @@ html[data-stage-under-header] .app-header {
   background: transparent;
 }
 
-/* Saved's media is Home's shelf tiles in justified rows: each grows by its picture's width (`--tile-ratio`,
-   measured on the item), so a row shares one height and fills the column, every picture whole. The last row keeps its size. */
-.saved-media-grid {
-  --tile-art: clamp(8.5rem, 12.5vw, 11.5rem);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 2rem var(--spacing-item);
-}
-.saved-media-grid:has([data-tile-shape="poster"]) {
-  --tile-art: clamp(11rem, 16vw, 15rem);
-}
-.saved-media-grid > li {
-  flex: calc(var(--tile-ratio) * 1000) 1 calc(var(--tile-art) * var(--tile-ratio));
-  min-width: 0;
-}
-.saved-media-grid::after {
-  content: "";
-  flex: 1e9 1 0;
-}
-/* A phone's frames span the column, and its posters come two across. */
-@media (max-width: 47.99rem) {
-  .saved-media-grid,
-  .saved-media-grid:has([data-tile-shape="poster"]) {
-    --tile-art: calc((100vw - 2 * var(--gutter)) * 9 / 16);
-  }
-}
-.saved-media-grid :is([data-tile], [data-media-tile]) {
-  width: 100%;
-}
-.saved-media-grid [data-natural] [data-tile-art] {
-  width: 100%;
-  height: auto;
-  aspect-ratio: var(--tile-ratio);
-}
 /* Navigation rows differ from pill actions: a quiet, softly squared selection. */
 [data-nav-rail] a {
   border-radius: var(--radius-md);

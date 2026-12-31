@@ -9,6 +9,7 @@ import type { MenuAction } from "@/components/RowMenu";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { browserActions } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
+import { useQueuePlayed } from "@/sections/saved/queue-played";
 import { useRemovals } from "@/sections/saved/removals";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
@@ -42,11 +43,12 @@ function useItemVerbs() {
 export function useHistoryActions() {
   const shell = useShell();
   const { credentials, available } = shell;
-  const { state, connected } = useSessionGate();
+  const { connected } = useSessionGate();
   const { play } = usePlayOn();
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
-  const { queueItem, remove } = useItemVerbs();
+  const queuePlayed = useQueuePlayed(credentials);
+  const { remove } = useItemVerbs();
   const start = useMutation({
     mutationFn: ({
       item,
@@ -79,13 +81,7 @@ export function useHistoryActions() {
     ...([undefined, "next"] as const).map((placement) => ({
       label: placement ? "Play next" : "Queue",
       disabled: !connected,
-      run: () =>
-        queueItem(item, () =>
-          apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-            profileId: state?.activeProfile.id,
-            placement,
-          }),
-        ),
+      run: () => queuePlayed(item, placement),
     })),
     ...browserActions(item.url),
     {

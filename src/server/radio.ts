@@ -12,6 +12,7 @@ import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { runtime } from "./runtime";
 import { createTurns } from "./turns";
+import { rememberSavedAt, savedTime, savedTimes } from "./saved-at";
 import { openDatabase } from "./sqlite";
 import {
   avoidRadioPlaylistId,
@@ -208,6 +209,7 @@ export function createRadio({
         db.query("UPDATE radio_favorites SET position = ? WHERE id = ?").run(index + 1, row.id);
     })();
   }
+  rememberSavedAt(db, "radio_favorites");
   db.exec(`
     CREATE TABLE IF NOT EXISTS radio_playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, updated_at INTEGER, error TEXT);
     CREATE TABLE IF NOT EXISTS radio_playlist_stations (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, position INTEGER NOT NULL, station TEXT NOT NULL);
@@ -558,14 +560,15 @@ export function createRadio({
           }
         });
     },
-    saveFavorite(value: unknown) {
+    favoritesSavedAt: () => savedTimes(db, "radio_favorites"),
+    saveFavorite(value: unknown, savedAt?: unknown) {
       assertOpen();
       let favorite = station(value);
       const current = listed(favorite.id);
       if (current) favorite = station(JSON.parse(current.station));
       db.query(
-        "INSERT INTO radio_favorites (id, station, position) VALUES (?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM radio_favorites)) ON CONFLICT(id) DO UPDATE SET station = excluded.station",
-      ).run(favorite.id, JSON.stringify(favorite));
+        "INSERT INTO radio_favorites (id, station, savedAt, position) VALUES (?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM radio_favorites)) ON CONFLICT(id) DO UPDATE SET station = excluded.station",
+      ).run(favorite.id, JSON.stringify(favorite), savedTime(savedAt));
       onChange();
       return favorite;
     },

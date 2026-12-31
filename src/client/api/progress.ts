@@ -50,3 +50,6 @@ export const removeFromContinue = (credentials: ApiCredentials, mediaId: string)
   updateProgress(credentials, mediaId, { clearResume: true });
 export const undoProgressAction = (credentials: ApiCredentials, undoToken: string) =>
   apiSend(credentials, "/api/progress/undo", { token: undoToken });
+/** Takes it out of Played, with how far it got. */
+export const removeFromPlayed = (credentials: ApiCredentials, mediaId: string) =>
+  apiSend<Removal>(credentials, progressPath(mediaId), undefined, "DELETE", 10_000);

@@ -1,4 +1,5 @@
 import { SecureRandom } from "effect/crypto";
+import { savedTimes } from "./saved-at";
 import { openDatabase } from "./sqlite";
 import type { ForLaterReference } from "../shared/for-later";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
@@ -74,7 +75,7 @@ export function createForLater({
   );
   const get = (id: string) => {
     const row = db.query<Row, [string]>("SELECT id, entry FROM for_later WHERE id = ?").get(id);
-    if (!row) throw new ControllerError("It's no longer in For later.", 404);
+    if (!row) throw new ControllerError("It's no longer in Saved.", 404);
     return JSON.parse(row.entry) as QueueEntry;
   };
   return {
@@ -93,6 +94,7 @@ export function createForLater({
                 .query<Row, []>("SELECT id, entry FROM for_later ORDER BY position, id")
                 .all()
                 .map((row) => publicItem(JSON.parse(row.entry))),
+              savedAt: savedTimes(db, "for_later"),
             });
           if (request.method !== "POST")
             return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
@@ -195,7 +197,7 @@ export function createForLater({
               db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
                 .count >= 500
             )
-              throw new ControllerError("For later is full (500). Remove something first.");
+              throw new ControllerError("Saved is full (500). Remove something first.");
             db.query(
               "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM for_later))",
             ).run(entry.id, entry.source, JSON.stringify(entry), Date.now());
@@ -217,7 +219,7 @@ export function createForLater({
           if (!ids || !ids.length || ids.length > 500 || new Set(ids).size !== ids.length)
             throw new ControllerError("Send the saved items in their new order.");
           if (ids.some((id) => !db.query("SELECT 1 FROM for_later WHERE id = ?").get(id)))
-            throw new ControllerError("For later changed. Try the move again.");
+            throw new ControllerError("Saved items changed. Try the move again.");
           db.transaction(() => {
             for (const [index, id] of ids.entries())
               db.query("UPDATE for_later SET position = ? WHERE id = ?").run(index + 1, id);
@@ -249,7 +251,7 @@ export function createForLater({
               db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
                 .count >= 500
             )
-              throw new ControllerError("For later is full (500). Remove something first.");
+              throw new ControllerError("Saved is full (500). Remove something first.");
             db.query("UPDATE for_later SET position = position + 1 WHERE position >= ?").run(
               row.position,
             );

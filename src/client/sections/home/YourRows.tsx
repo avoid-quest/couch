@@ -218,7 +218,7 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
       onRetry={later.refetch}
     >
       {!!items.length && (
-        <Shelf title={title} href="/saved?tab=later">
+        <Shelf title={title} href="/saved">
           {items.map((item, index) => (
             <li key={item.id} className="flex shrink-0">
               <MediaTile

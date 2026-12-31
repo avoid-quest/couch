@@ -20,7 +20,7 @@ import { isPartOf } from "../../../shared/newest-list";
 export const homeRowLabels = {
   continue: "Continue",
   new: "New",
-  later: "For later",
+  later: "Saved",
   recent: "Played recently",
   upNext: "Up next",
   radio: "Live radio",
