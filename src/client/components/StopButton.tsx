@@ -43,8 +43,12 @@ export function StopButton({
     </Button>
   );
   if (!here) return button;
+  const { stop: leave, undo } = here;
   const stopHere = async () => {
-    if (await run(here.stop)) gate?.offerUndo("Stopped here.", () => gate.command(here.undo));
+    if ((await run(leave)) && undo)
+      gate?.offerUndo("Stopped here.", async () => {
+        for (const action of undo) await gate.command(action);
+      });
   };
   return (
     <DropdownMenu loopFocus={false} modal={isTouch()}>

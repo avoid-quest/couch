@@ -400,7 +400,8 @@ export const rowLevel = (row: Row, sounding: boolean) =>
 
 /**
  * What takes this device out of what plays, and what brings it back, while another that's on plays along with it. The
- * window goes on looking at it, as after the device's own switch.
+ * window goes on looking at it, as after the device's own switch. No way back where all the others are private: once out,
+ * this device has no say there.
  */
 export function stopsHere(
   {
@@ -409,25 +410,35 @@ export function stopsHere(
     devices = [],
   }: Pick<ClientSessionState, "playback" | "outputs" | "devices">,
   here: string,
-): { stop: Action; undo: Action } | null {
+): { stop: Action; undo?: Action[] } | null {
   const own = outputs.find((output) => output.deviceId === here);
-  const isAlong = outputs.some(
-    ({ deviceId }) =>
-      deviceId !== here && devices.some((device) => device.id === deviceId && device.online),
-  );
-  if (!playback || !own || !isAlong) return null;
+  const others = outputs.flatMap((output) => {
+    const device = devices.find((item) => item.id === output.deviceId);
+    return device && device.id !== here ? [{ ...output, device }] : [];
+  });
+  if (!playback || !own || !others.some(({ device }) => device.online)) return null;
   const output = { type: "output", playbackId: playback, deviceId: here } as const,
-    volume = devices.find((device) => device.id === here)?.volume;
+    volume = devices.find((device) => device.id === here)?.volume ?? 50;
+  const mayReturn = others.some(
+    ({ picture, sound, device: { sharing } }) =>
+      (!picture || !!sharing?.video) && (!sound || !!sharing?.audio),
+  );
   return {
     stop: {
       ...output,
       ...(own.picture ? { picture: false } : {}),
       ...(own.sound ? { level: 0 } : {}),
     },
-    undo: {
-      ...output,
-      ...(own.picture ? { picture: true } : {}),
-      ...(own.sound ? { level: volume || 50 } : {}),
-    },
+    undo: mayReturn
+      ? [
+          {
+            ...output,
+            ...(own.picture ? { picture: true } : {}),
+            // A level of 0 would leave the sound out, so a device that was turned down gets its volume after it.
+            ...(own.sound ? { level: volume || 1 } : {}),
+          },
+          ...(own.sound && !volume ? [{ type: "volume", volume, deviceId: here } as const] : []),
+        ]
+      : undefined,
   };
 }

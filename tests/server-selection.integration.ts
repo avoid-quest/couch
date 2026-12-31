@@ -1093,15 +1093,48 @@ test("a Device that stops alone goes on looking at what it left, and comes back 
     await f.phone.command({ type: "output", deviceId: phoneId, picture: true, level: 40 });
     await until(() => f.phone.state.outputs?.length === 2);
     const album = f.phone.state.playback;
-    const here = stopsHere(f.phone.state, phoneId)!;
-    await f.phone.command(here.stop);
-    await until(() => f.phone.state.outputs?.length === 1);
-    assert.equal(f.phone.state.playback, album);
-    assert.equal(f.phone.state.currentEntryId, "album");
-    await f.phone.command(here.undo);
+    const volume = () => f.phone.state.devices?.find((device) => device.id === phoneId)?.volume;
+    // Turned down, it comes back turned down, with its sound in.
+    for (const level of [40, 0]) {
+      await f.phone.command({ type: "volume", deviceId: phoneId, volume: level });
+      await until(() => volume() === level);
+      const here = stopsHere(f.phone.state, phoneId)!;
+      await f.phone.command(here.stop);
+      await until(() => f.phone.state.outputs?.length === 1);
+      assert.equal(f.phone.state.playback, album);
+      assert.equal(f.phone.state.currentEntryId, "album");
+      for (const action of here.undo!) await f.phone.command(action);
+      await until(() => f.phone.state.outputs?.length === 2 && volume() === level);
+      assert.deepEqual(outputsOf(f.phone.state)?.at(-1), [phoneId, true, true]);
+    }
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Device that leaves what others play privately isn't offered a way back that Core refuses", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "album", speakerId);
+    await until(() => !!f.phone.state.playbacks?.length);
+    const playbackId = f.phone.state.playbacks![0]!.id;
+    const join: Action = {
+      type: "output",
+      playbackId,
+      deviceId: phoneId,
+      picture: true,
+      level: 40,
+    };
+    await f.phone.command(join);
     await until(() => f.phone.state.outputs?.length === 2);
-    assert.deepEqual(outputsOf(f.phone.state)?.at(-1), [phoneId, true, true]);
-    assert.equal(f.phone.state.devices?.find((device) => device.id === phoneId)?.volume, 40);
+    await f.speaker.command({ type: "sharing", sharing: { audio: false, video: true } });
+    await until(
+      () => !f.phone.state.devices?.find((device) => device.id === speakerId)?.sharing?.audio,
+    );
+    const here = stopsHere(f.phone.state, phoneId)!;
+    assert.equal(here.undo, undefined);
+    await f.phone.command(here.stop);
+    await assert.rejects(f.phone.command(join), /not sharing its outputs/);
   } finally {
     await f.close();
   }
