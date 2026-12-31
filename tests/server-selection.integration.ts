@@ -1140,6 +1140,62 @@ test("a Device that leaves what others play privately isn't offered a way back t
   }
 });
 
+test("an arrangement changes every Device of a Playback at once, or none of them", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "film", hostId);
+    await until(() => f.phone.state.currentEntryId === "film");
+    const film = f.phone.state.playback!;
+    // It joins by itself, so what it plays stays its own once it isn't shared.
+    await f.speaker.command({
+      type: "output",
+      playbackId: film,
+      deviceId: speakerId,
+      picture: true,
+      level: 40,
+    });
+    const everywhere = [
+      [hostId, true, true],
+      [speakerId, true, true],
+    ];
+    await until(() => JSON.stringify(outputsOf(f.phone.state)) === JSON.stringify(everywhere));
+    const soundHere: Action = {
+      type: "arrange",
+      outputs: [
+        { deviceId: phoneId, picture: false, sound: true },
+        { deviceId: hostId, sound: false },
+      ],
+    };
+    // The speaker's owner lets nobody touch its sound now, so the phone doesn't get its own either.
+    await f.speaker.command({ type: "sharing", sharing: { audio: false, video: true } });
+    await assert.rejects(f.phone.command(soundHere), /Speaker is not sharing audio/);
+    assert.deepEqual(outputsOf(f.phone.state), everywhere);
+    // A picture that is its owner's own may stay while the shared sound goes.
+    await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
+    await f.phone.command({
+      type: "arrange",
+      outputs: [...soundHere.outputs, { deviceId: speakerId, sound: false }],
+    });
+    await until(() => f.phone.state.outputs?.length === 3);
+    assert.deepEqual(outputsOf(f.phone.state), [
+      [phoneId, false, true],
+      [hostId, true, false],
+      [speakerId, true, false],
+    ]);
+    await assert.rejects(f.phone.command(soundHere), /Speaker is not sharing video/);
+    await f.speaker.command({ type: "sharing", sharing: { audio: true, video: true } });
+    await f.phone.command(soundHere);
+    await until(() => f.phone.state.outputs?.length === 2);
+    assert.equal(f.phone.state.currentEntryId, "film");
+    await assert.rejects(
+      f.phone.command({ type: "arrange", playbackId: "gone", outputs: [{ deviceId: hostId }] }),
+      /playback has ended/,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 test("naming a private Playback is refused and changes nothing", async () => {
   const f = await fixture();
   try {
@@ -1150,6 +1206,7 @@ test("naming a private Playback is refused and changes nothing", async () => {
     for (const action of [
       { type: "output", playbackId, deviceId: phoneId, level: 40 },
       { type: "solo", playbackId, deviceId: phoneId },
+      { type: "arrange", playbackId, outputs: [{ deviceId: phoneId }] },
       { type: "inSync", playbackId, inSync: true },
       { type: "pause", playbackId, paused: true },
       { type: "seek", playbackId, position: 10 },

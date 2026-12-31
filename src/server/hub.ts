@@ -3388,6 +3388,102 @@ export async function createHub(options: HubOptions) {
     broadcast(joinsLive ? [deviceId, actor] : undefined);
   };
   // A Device's volume or mute reaches its player live, Direct or Synced.
+  // The whole arrangement at once (Action "arrange"). Only what changes needs a right, so another Device's private
+  // picture may stay while its shared sound goes.
+  const arrange = async (
+    playback: Playback,
+    on: PlayOutput[],
+    authorize: () => void,
+    actor: string,
+  ) => {
+    const currentOf = (deviceId: string) =>
+      playback.outputs.find((output) => output.deviceId === deviceId);
+    const allowed = () => {
+      authorize();
+      const joining = namedOutputs(
+        on.filter(({ deviceId }) => !currentOf(deviceId)),
+        actor,
+      );
+      if (joining.length && mpvPlayback === playback)
+        throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
+      const next = on.flatMap(({ deviceId, picture, sound }): Output[] => {
+        const joins = joining.find((output) => output.deviceId === deviceId);
+        if (joins) return [joins];
+        const current = currentOf(deviceId)!;
+        const output = {
+          ...current,
+          picture: picture ?? current.picture,
+          sound: sound ?? current.sound,
+        };
+        return output.picture || output.sound ? [output] : [];
+      });
+      if (!next.length) throw new Error("Choose a device that plays it.");
+      for (const { deviceId } of joining) {
+        if (!newest(deviceId)) throw new Error(`${nameOf(deviceId)} is offline.`);
+        requireReceiver(playback, deviceId);
+      }
+      for (const current of playback.outputs) {
+        const changed = next.find((output) => output.deviceId === current.deviceId);
+        requireOutput(
+          {
+            deviceId: current.deviceId,
+            picture: (changed?.picture ?? false) !== current.picture,
+            sound: (changed?.sound ?? false) !== current.sound,
+          },
+          actor,
+        );
+      }
+      const touched = new Set([...on, ...playback.outputs].map((output) => output.deviceId));
+      if ([...touched].some((deviceId) => lockedByLive(actor, deviceId, playback)))
+        throw new ControllerError(LIVE_AUDIENCE_ONLY, 403);
+      return next;
+    };
+    if (playback.moving)
+      throw new ControllerError(
+        "A playback move is already being prepared. Try again in a moment.",
+        409,
+      );
+    if (!playback.outputs.length) throw new ControllerError("Play it somewhere first.", 409);
+    const next = allowed(),
+      left = playback.outputs
+        .map((output) => output.deviceId)
+        .filter((deviceId) => !next.some((output) => output.deviceId === deviceId));
+    const [only] = next;
+    // One Device alone plays it directly, which the move prepares. Nothing to move where it plays already.
+    if (next.length === 1 && only) {
+      const current = currentOf(only.deviceId);
+      if (current && !left.length)
+        await setOutput(
+          playback,
+          only.deviceId,
+          { picture: only.picture, sound: only.sound },
+          authorize,
+          actor,
+        );
+      else await sendTo(playback, only, () => void allowed(), actor);
+    } else {
+      const source = live.source(sourceOf(playback) ?? "");
+      for (const output of next) {
+        const current = currentOf(output.deviceId);
+        if (output.sound && !current?.sound) prepareOutput(output, source);
+        if (output.picture !== current?.picture || output.sound !== current?.sound)
+          playback.split?.delete(output.deviceId);
+      }
+      assign(playback, next, source);
+      const { playbackId } = stateOf(playback).player;
+      if (
+        playbackId &&
+        playback.hostMpv?.has(playbackId) &&
+        next.some((output) => output.deviceId === hostId())
+      )
+        playback.session.reload();
+      reconcile(playback);
+      if (!playback.synced) level(playback);
+    }
+    const lead = next.find((output) => output.picture) ?? only!;
+    follow(left, lead.deviceId);
+    broadcast();
+  };
   const setSound = async (
     deviceId: string,
     change: { volume?: number; muted?: boolean },
@@ -6388,6 +6484,12 @@ export async function createHub(options: HubOptions) {
             target.inSync = action.inSync;
             reconcile(target);
             broadcast();
+          } else if (action.type === "arrange") {
+            const target = addressed(action.playbackId, deviceId);
+            const permitted = authorizePlayback(target, authorize, deviceId);
+            permitted();
+            requireAction(target, action, deviceId);
+            await arrange(target, action.outputs, permitted, deviceId);
           } else if (
             action.type === "solo" ||
             action.type === "allSpeakers" ||

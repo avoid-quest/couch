@@ -299,7 +299,34 @@ test("audience volume and mute read and change only its own device; Remote can n
   ]);
   const remote = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId: "tv" }));
   await remote.find((item) => item.props.label === "Volume")!.props.onCommit!(32);
-  expect(sent.at(-1)).toEqual({ type: "volume", deviceId: "tv", volume: 32 });
+  // That TV was muted.
+  expect(sent.slice(-2)).toEqual([
+    { type: "volume", deviceId: "tv", volume: 32 },
+    { type: "mute", deviceId: "tv", muted: false },
+  ]);
+});
+
+test("turning up what is muted lets it be heard, for one device as for all of them", async () => {
+  const outputs = [here, "tv"].map((deviceId) => ({ deviceId, picture: false, sound: true }));
+  const devices = fixture().devices!.map((device) => ({ ...device, muted: true }));
+  state = { ...fixture(), controls: undefined, playbacks: [], liveSources: [], outputs, devices };
+  const turn = async (volume: number, targetDeviceId?: string) => {
+    sent.length = 0;
+    const slider = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId })).find(
+      (element) => element.props.onCommit,
+    )!;
+    await slider.props.onCommit!(volume);
+    return [...sent];
+  };
+  expect(await turn(40)).toEqual([
+    { type: "volume", volume: 40 },
+    { type: "mute", muted: false },
+  ]);
+  expect(await turn(40, here)).toEqual([
+    { type: "volume", volume: 40, deviceId: here },
+    { type: "mute", muted: false, deviceId: here },
+  ]);
+  expect(await turn(0)).toEqual([{ type: "volume", volume: 0 }]);
 });
 
 test("the page holds its place for Live and for a Playback that sounds here, and tells whether it's quiet", () => {

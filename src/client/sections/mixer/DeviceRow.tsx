@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
-import { Monitor, MonitorOff, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight, Monitor, MonitorOff, Volume2, VolumeX } from "lucide-react";
 import { Button, Label, Switch, Toggle } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
 import { DeviceName } from "@/components/DeviceName";
@@ -19,15 +19,14 @@ export function Here({ rows, connected, run }: Change & { rows: Row[] }) {
   if (!here) return null;
   const { mine, sound } = here;
   const change = async (actions: Action[]) => {
-    for (const action of actions.flatMap((action) => soundActions(mine, action)))
-      if (!(await run(action))) return;
+    for (const action of actions) if (!(await run(action))) return;
   };
   return (
     <div data-nav-row className="flex gap-1.5 pb-2 *:min-w-0 *:flex-1 *:px-2">
       <Button
         disabled={!connected || !mine.plays.enabled}
         title={mine.plays.reason}
-        onClick={() => void change([mine.plays.action])}
+        onClick={() => void change(soundActions(mine, mine.plays.action))}
       >
         Play here too
       </Button>
@@ -73,7 +72,7 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
 }
 
 /** One line for the device and whether it plays this, and one for what it plays of it: its picture, its sound, how loud. */
-export function Device({ row, connected, run }: Change & { row: Row }) {
+export function Device({ row, connected, run, onOpen }: Change & { row: Row; onOpen: () => void }) {
   const id = useId();
   const { device, output, plays, status } = row;
   const name = rowName(row);
@@ -83,19 +82,26 @@ export function Device({ row, connected, run }: Change & { row: Row }) {
   };
   return (
     <>
-      <div data-nav-row className="flex min-h-11 items-center gap-3 px-1">
-        <Label
-          htmlFor={id}
+      <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
+        {/* Its name opens its own page, what the switch beside it doesn't say. */}
+        <button
+          type="button"
+          data-opens={device.id}
+          aria-describedby={status ? `${id}-status` : undefined}
           className={cn(
-            "flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch text-body font-normal",
+            "group/name flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-1 text-left text-body hover:text-foreground",
             !output && "text-muted-foreground",
           )}
+          onClick={onOpen}
         >
           <DeviceName {...nameOf(row)} statusId={`${id}-status`} />
-        </Label>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100 touch:opacity-60"
+          />
+        </button>
         <RemoteLink device={device} />
         <Switch
-          id={id}
           aria-label={`Play on ${name}`}
           aria-describedby={status ? `${id}-status` : undefined}
           checked={plays.on}
@@ -126,8 +132,8 @@ function Parts({
   const { device, showsPictures, picture, sound, level } = row;
   const isHeard = sound.on && !device.muted;
   return (
-    // A remote passes over the level to the buttons beside it, until OK gives it Left and Right.
-    <div data-nav-row data-volume className="flex min-h-11 items-center pl-6">
+    // A remote's Left and Right change the level at once; Down from the name reaches the signs before it.
+    <div data-nav-row className="flex min-h-11 items-center pl-6">
       {showsPictures && (
         <Toggle
           aria-label={`Picture on ${name}`}

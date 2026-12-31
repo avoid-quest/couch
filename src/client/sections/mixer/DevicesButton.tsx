@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import {
   Button,
   Popover,
@@ -34,6 +34,8 @@ type Props = {
   className?: string;
   /** In place of where it plays. */
   label?: string;
+  /** In the player that a Remote opened: Stop there is the TV's. */
+  isRemote?: boolean;
   /** Only its sign, where there is no room for a name. */
   compact?: boolean;
 };
@@ -44,7 +46,15 @@ export function DevicesButton(props: Props) {
   return <Panel key={props.state.playback} {...props} />;
 }
 
-function Panel({ state, connected, run, className, label, compact = false }: Props) {
+function Panel({
+  state,
+  connected,
+  run,
+  className,
+  label,
+  isRemote = false,
+  compact = false,
+}: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const tv = isTvPresentation();
@@ -98,7 +108,8 @@ function Panel({ state, connected, run, className, label, compact = false }: Pro
   // move the volume at once.
   const initialFocus = () => {
     const slider = panel.current?.querySelector<HTMLElement>(sliders);
-    if (slider && tv) adjust(slider);
+    // A volume among other tools waits for OK otherwise (navigation.ts); a device's own doesn't.
+    if (tv && slider?.closest("[data-volume]")) adjust(slider);
     return slider ?? panel.current?.querySelector<HTMLElement>("[data-chosen]") ?? true;
   };
   const mixer = (volume: boolean) => (
@@ -139,11 +150,29 @@ function Panel({ state, connected, run, className, label, compact = false }: Pro
         side="bottom"
         initialFocus={initialFocus}
         showCloseButton={!isPlaying}
-        className="items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pt-3 pb-8"
+        className={cn(
+          "items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pb-8",
+          !isPlaying && "pt-3",
+        )}
       >
         <SheetTitle className="sr-only">Devices</SheetTitle>
         <div className="grid w-full max-w-xl gap-2">
-          {isPlaying && <Playing state={state} connected={connected} run={run} place={place} />}
+          {isPlaying && (
+            <Playing
+              state={state}
+              connected={connected}
+              run={run}
+              place={place}
+              asksHere={!isRemote}
+            />
+          )}
+          {/* The page says it too, but this covers it. */}
+          {gate?.error && (
+            <p role="alert" className="flex items-start gap-1 px-1 text-meta">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {gate.error}
+            </p>
+          )}
           {mixer(true)}
           {view === "devices" && (
             <div className="mt-2 border-t pt-2 empty:hidden">
@@ -156,16 +185,20 @@ function Panel({ state, connected, run, className, label, compact = false }: Pro
   );
 }
 
-/** What plays, over the mixer on a phone: it covers the bar. */
+/** What plays, over the mixer on a phone, which covers the bar: it stays while the devices scroll under it. */
 function Playing({
   state,
   connected,
   run,
   place,
-}: Pick<Props, "state" | "connected" | "run"> & { place: string }) {
+  asksHere,
+}: Pick<Props, "state" | "connected" | "run"> & { place: string; asksHere: boolean }) {
   const { title, artwork } = useWhatPlays();
   return (
-    <div data-nav-row className="flex min-h-14 items-center gap-3">
+    <div
+      data-nav-row
+      className="sticky top-0 z-10 -mx-1 flex min-h-14 items-center gap-3 bg-background px-1 pt-3 pb-1"
+    >
       <MediaArtwork
         {...artwork}
         className="aspect-square h-11 w-auto max-w-20 shrink-0 rounded-sm object-contain [&:is(img)]:aspect-auto"
@@ -174,7 +207,13 @@ function Playing({
         <span className="truncate text-body font-medium">{title}</span>
         <span className="truncate text-meta text-muted-foreground">{place}</span>
       </span>
-      <PlaybackTransport state={state} connected={connected} run={run} skips={false} />
+      <PlaybackTransport
+        state={state}
+        connected={connected}
+        run={run}
+        asksHere={asksHere}
+        skips={false}
+      />
       <SheetClose
         render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
         aria-label="Close"

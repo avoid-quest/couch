@@ -52,6 +52,30 @@ for (const picture of [false, true])
     },
   );
 
+test(
+  "an arrangement of one room alone is a move there, with only what it names",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
+    try {
+      const { tv } = await joined(f, { picture: true });
+      const arranged = await f.receiver.command({
+        type: "arrange",
+        outputs: [{ deviceId: f.receiver.id, picture: false, sound: true }],
+      });
+      assert.ok(arranged.ok, arranged.error);
+      await until(() => f.receiver.state.outputs?.length === 1);
+      assert.deepEqual(
+        f.receiver.state.outputs?.map(({ deviceId, picture, sound }) => [deviceId, picture, sound]),
+        [[f.receiver.id, false, true]],
+      );
+      await until(() => tv.messages.some((m) => m.type === "player" && m.command.type === "stop"));
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 // The TV tells its place once a second: a load from there would repeat what was heard since.
 test("Move here goes on where the film is by then", { timeout: 20_000 }, async () => {
   const f = await liveFixture();

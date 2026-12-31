@@ -11,13 +11,37 @@ import { PlaceList } from "./PlaceList";
 import { DevicePage, SoundPage } from "./SoundPage";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
-/** The list of devices, the Sound page, or the page of one device. */
-export type View = "devices" | "sound" | { device: string };
-export const parentOf = (view: View): View => (typeof view === "object" ? "sound" : "devices");
+/** The list of devices, the Sound page, or a device's own page and where its name was pressed. */
+export type View = "devices" | "sound" | { device: string; from: "devices" | "sound" };
+export const parentOf = (view: View): View => (typeof view === "object" ? view.from : "devices");
+const depthOf = (view: View): number => (view === "devices" ? 0 : 1 + depthOf(parentOf(view)));
+
+/** A page starts at its top, on what leads back; back from one, the focus is on what opened it. */
+function usePages(view: View) {
+  const mixer = useRef<HTMLDivElement>(null);
+  const last = useRef(view);
+  useEffect(() => {
+    const before = last.current;
+    last.current = view;
+    if (before === view) return;
+    if (depthOf(view) > depthOf(before)) {
+      mixer.current
+        ?.closest('[data-slot="popover-content"], [data-slot="sheet-content"]')
+        ?.scrollTo(0, 0);
+      mixer.current?.querySelector<HTMLElement>("[data-page-back]")?.focus({ preventScroll: true });
+      return;
+    }
+    const opened = typeof before === "object" ? before.device : before;
+    mixer.current
+      ?.querySelector<HTMLElement>(`[data-page-at]:not([hidden]) [data-opens="${opened}"]`)
+      ?.focus();
+  }, [view]);
+  return mixer;
+}
 
 /**
  * Which devices play, what each plays of it and how loud, for one playback. What is rare is a press further, under
- * Sound. The rules are the session's (where-it-plays.ts).
+ * Sound and behind each device's name. The rules are the session's (where-it-plays.ts).
  */
 export function Mixer({
   state,
@@ -39,55 +63,71 @@ export function Mixer({
   const run = (action: Action) =>
     send(
       state.playback &&
-        (action.type === "output" || action.type === "solo" || action.type === "inSync")
+        (action.type === "output" ||
+          action.type === "solo" ||
+          action.type === "arrange" ||
+          action.type === "inSync")
         ? { ...action, playbackId: state.playback }
         : action,
     );
   const props = { state, connected, run };
-  // Back from Sound, the focus is on it again.
-  const sound = useRef<HTMLButtonElement>(null);
-  const wasInside = useRef(false);
-  useEffect(() => {
-    if (view === "devices" && wasInside.current) sound.current?.focus({ preventScroll: true });
-    wasInside.current = view !== "devices";
-  }, [view]);
+  const pages = usePages(view);
   const { choose, inSync, rows } = picker(state, { here: deviceId() });
   if (choosesPlace) return <PlaceList {...props} rows={rows} onChosen={onClose} />;
   const row =
     typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;
-  if (row)
-    return (
-      <Page key={row.device.id} title={rowName(row)} onBack={() => onView("sound")}>
-        <DevicePage row={row} connected={connected} run={run} />
-      </Page>
-    );
-  if (view !== "devices")
-    return (
-      <Page key="sound" title="Sound" onBack={() => onView("devices")}>
-        <SoundPage {...props} rows={rows} onDevice={(device) => onView({ device })} />
-      </Page>
-    );
   const sounding = rows.filter((item) => item.output && item.level.sound);
+  const isList = view === "devices" || (typeof view === "object" && !row);
   return (
-    <>
-      {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
-      {/* Where the bar has no volume of its own. With one device its own is the same. */}
-      {volume && sounding.length > 1 && (
-        <div data-nav-row>
-          <PlaybackVolume {...props} showValue={false} className="-ml-1.5 pr-1" />
+    <div ref={pages} className="grid">
+      {/* The list stays behind its pages, with its order, its search and what was opened in it. */}
+      <div data-page-at hidden={!isList}>
+        {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
+        {/* Where the bar has no volume of its own. With one device its own is the same. */}
+        {volume && sounding.length > 1 && (
+          <div data-nav-row>
+            <PlaybackVolume {...props} showValue={false} className="-ml-1.5 pr-1" />
+          </div>
+        )}
+        <Here {...props} rows={rows} />
+        <DeviceList rows={rows}>
+          {(item) => (
+            <Device
+              {...props}
+              row={item}
+              onOpen={() => onView({ device: item.device.id, from: "devices" })}
+            />
+          )}
+        </DeviceList>
+        <div className="mt-2 grid border-t pt-2">
+          {inSync !== undefined && <InSync {...props} inSync={inSync} />}
+          <Button
+            variant="ghost"
+            data-opens="sound"
+            className={pageLine}
+            onClick={() => onView("sound")}
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-5 text-muted-foreground" />
+            <span className="flex-1">Sound</span>
+            <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+          </Button>
         </div>
-      )}
-      <Here {...props} rows={rows} />
-      <DeviceList rows={rows}>{(item) => <Device {...props} row={item} />}</DeviceList>
-      <div className="mt-2 grid border-t pt-2">
-        {inSync !== undefined && <InSync {...props} inSync={inSync} />}
-        <Button ref={sound} variant="ghost" className={pageLine} onClick={() => onView("sound")}>
-          <SlidersHorizontal aria-hidden="true" className="size-5 text-muted-foreground" />
-          <span className="flex-1">Sound</span>
-          <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
-        </Button>
       </div>
-    </>
+      {view === "sound" && (
+        <Page title="Sound" onBack={() => onView("devices")}>
+          <SoundPage
+            {...props}
+            rows={rows}
+            onDevice={(device) => onView({ device, from: "sound" })}
+          />
+        </Page>
+      )}
+      {row && (
+        <Page title={rowName(row)} onBack={() => onView(parentOf(view))}>
+          <DevicePage row={row} connected={connected} run={run} />
+        </Page>
+      )}
+    </div>
   );
 }
 
@@ -100,14 +140,11 @@ function Page({
   onBack: () => void;
   children: ReactNode;
 }) {
-  // What was pressed is gone, so the focus goes to what leads back.
-  const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => back.current?.focus({ preventScroll: true }), []);
   return (
-    <section aria-label={title} className="grid gap-1">
+    <section data-page-at aria-label={title} className="grid gap-1">
       <div data-nav-row>
         <button
-          ref={back}
+          data-page-back
           type="button"
           aria-label={`Back from ${title}`}
           className="flex min-h-11 items-center gap-1 rounded-full pr-4 text-body font-semibold"

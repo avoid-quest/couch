@@ -8,6 +8,7 @@ import type {
 } from "../../shared/protocol";
 import { placeOf } from "./playing-now";
 import { heldOutOf } from "../../shared/live-input";
+import type { PlayOutput } from "../../shared/play-on";
 
 // The mixer's rules, without React: which devices it lists and in what order, what each row says, which controls it
 // offers, and when it opens by itself. Core decides; these rules offer only what Core would accept, so a control is
@@ -385,22 +386,38 @@ export function arrange(
 
 /**
  * This device while it isn't in it: Play here too joins, Sound here brings only the sound and takes it from the others,
- * whose pictures stay, Move here takes it all. Sound here only for something with a picture that others hear now.
+ * whose pictures stay, Move here takes it all. Sound here only for something with a picture that others hear now; it's one
+ * arrangement, so it happens whole or not at all.
  */
 export function hereToo(rows: Row[]) {
   const mine = rows.find((row) => row.mine);
   if (!mine || mine.output) return null;
-  // One that's off keeps its place, but nobody hears it.
-  const heard = rows.filter((row) => row.output && row.sound.on && row.device.online);
+  const { device } = mine,
+    others = rows.filter((row) => row.output);
+  const heard = others.filter((row) => row.sound.on && row.device.online);
   const kept = heard.find((row) => !row.sound.enabled);
+  // One that's off leaves with the rest, or it would sound again once it's back, unless it is its owner's own.
+  const leaves = ({ device: { online, sharing }, output }: Row) =>
+    !online && (!output?.picture || !!sharing?.video) && (!output?.sound || !!sharing?.audio);
+  const outputs: PlayOutput[] = [
+    { deviceId: device.id, picture: false, sound: true },
+    ...others
+      .filter((row) => !leaves(row))
+      .map((row) => ({
+        deviceId: row.device.id,
+        ...(row.sound.on && row.device.online ? { sound: false } : {}),
+      })),
+  ];
+  const actions: Action[] = [
+    // First its own level, which touches nobody else.
+    ...(device.muted ? [{ type: "mute", muted: false, deviceId: device.id } as const] : []),
+    ...(device.volume ? [] : [{ type: "volume", volume: 50, deviceId: device.id } as const]),
+    { type: "arrange", outputs },
+  ];
   return {
     mine,
     sound: mine.showsPictures &&
-      heard.length > 0 && {
-        ...control(mine.sound.reason ?? kept?.sound.reason),
-        // The sound comes before it goes elsewhere, so something plays all the while.
-        actions: [mine.sound.action, ...heard.map((row) => row.sound.action)],
-      },
+      heard.length > 0 && { ...control(mine.sound.reason ?? kept?.sound.reason), actions },
   };
 }
 

@@ -526,30 +526,59 @@ describe("whether a device plays it", () => {
 });
 
 describe("this device while it isn't in it", () => {
-  test("Sound here brings only the sound, then takes it from the others, whose pictures stay", () => {
-    const state = session({ outputs: [both("tv"), sound("kitchen")] });
+  const soundHere = { deviceId: here, picture: false, sound: true };
+
+  test("Sound here is one arrangement: the others keep their pictures and lose the sound", () => {
+    const state = session({
+      devices: [device(here), device("tv"), device("kitchen"), device("wall")],
+      outputs: [both("tv"), sound("kitchen"), picture("wall")],
+    });
     expect(hereToo(rows(state))?.sound).toMatchObject({
       enabled: true,
       actions: [
-        { type: "output", deviceId: here, level: 50 },
-        { type: "output", deviceId: "tv", level: 0 },
-        { type: "output", deviceId: "kitchen", level: 0 },
+        {
+          type: "arrange",
+          outputs: [
+            soundHere,
+            { deviceId: "tv", sound: false },
+            { deviceId: "wall" },
+            { deviceId: "kitchen", sound: false },
+          ],
+        },
       ],
     });
   });
 
-  test("Sound here passes over a speaker that's off", () => {
+  test("Sound here takes a speaker that's off out too, unless it is its owner's own", () => {
+    const arranged = (sharing: DeviceSummary["sharing"]) => {
+      const state = session({
+        devices: [device(here), device("tv"), device("kitchen", { online: false, sharing })],
+        outputs: [both("tv"), sound("kitchen")],
+      });
+      const offered = hereToo(rows(state))?.sound;
+      return offered && offered.enabled && offered.actions.at(-1);
+    };
+    expect(arranged(shared)).toEqual({
+      type: "arrange",
+      outputs: [soundHere, { deviceId: "tv", sound: false }],
+    });
+    expect(arranged({ audio: false, video: true })).toEqual({
+      type: "arrange",
+      outputs: [soundHere, { deviceId: "tv", sound: false }, { deviceId: "kitchen" }],
+    });
+  });
+
+  test("Sound here is heard on a device that was muted or turned down", () => {
     const state = session({
-      devices: [device(here), device("tv"), device("kitchen", { online: false })],
-      outputs: [both("tv"), sound("kitchen")],
+      devices: [device(here, { muted: true, volume: 0 }), device("tv")],
+      outputs: [both("tv")],
     });
-    expect(hereToo(rows(state))?.sound).toMatchObject({
-      enabled: true,
-      actions: [
-        { type: "output", deviceId: here, level: 50 },
-        { type: "output", deviceId: "tv", level: 0 },
-      ],
-    });
+    const offered = hereToo(rows(state))?.sound;
+    expect(offered && offered.actions.map((action) => action.type)).toEqual([
+      "mute",
+      "volume",
+      "arrange",
+    ]);
   });
 
   test("is offered no Sound here for a station, nor where another's sound is private, and nothing once it's in", () => {

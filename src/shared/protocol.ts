@@ -397,6 +397,9 @@ export type Action =
   // sound. allSpeakers (All, which only older clients offer) trims the Playback's existing sound from 0 to 100,
   // preserving its outputs and every Device's volume and mute.
   | { type: "solo"; deviceId: string; playbackId?: string }
+  // What a Playback plays on, as a whole: each Device named plays what it says (as before where it says nothing), and
+  // every other leaves. All of it is allowed, or nothing changes.
+  | { type: "arrange"; outputs: PlayOutput[]; playbackId?: string }
   | { type: "allSpeakers"; level: number }
   // A Device's picture and sound in the controlled Playback. level is the fader: 0 takes the
   // Device's sound out, more sets its volume and puts its sound in.

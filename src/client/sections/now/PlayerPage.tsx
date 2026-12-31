@@ -1135,7 +1135,13 @@ export function PlayerPage({
                     />
                   )}
                   {state && !livePlayback(state) && (
-                    <DevicesButton compact state={state} connected={connected} run={run} />
+                    <DevicesButton
+                      compact
+                      isRemote={!!playerTarget}
+                      state={state}
+                      connected={connected}
+                      run={run}
+                    />
                   )}
                   <UpNextButton
                     ref={queueTrigger}

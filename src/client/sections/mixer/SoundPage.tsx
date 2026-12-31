@@ -6,6 +6,7 @@ import { DeviceIcon } from "@/components/DeviceIcon";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
 import type { Row } from "@/session/where-it-plays";
+import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
 // FX's controls bring kit's openDAW catalog, which a page that never shows them doesn't load.
@@ -43,7 +44,7 @@ export function SoundPage({
       : isShare
         ? "Unavailable for live sharing."
         : undefined;
-  const devices = rows.filter((row) => row.sync || row.move);
+  const devices = rows.filter((row) => row.output && row.level.sound);
   return (
     <>
       {compressor && playbackId && (
@@ -79,7 +80,12 @@ export function SoundPage({
         <ul aria-label="Devices" className="mt-1 grid border-t pt-2">
           {devices.map((row) => (
             <li key={row.device.id}>
-              <Button variant="ghost" className={pageLine} onClick={() => onDevice(row.device.id)}>
+              <Button
+                variant="ghost"
+                data-opens={row.device.id}
+                className={pageLine}
+                onClick={() => onDevice(row.device.id)}
+              >
                 <DeviceIcon device={row.device} className="size-5 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{rowName(row)}</span>
                 {!!row.sync?.delay && (
@@ -95,7 +101,7 @@ export function SoundPage({
   );
 }
 
-/** One device's own sound, a line for each setting, and all of it moved there. */
+/** One device's own page, whether it plays or not: a line for each setting, and all of it moved there. */
 export function DevicePage({
   row,
   connected,
@@ -111,20 +117,21 @@ export function DevicePage({
           onCommit={(delay) => void run({ type: "output", deviceId: device.id, delay })}
         />
       )}
-      {move && (
-        <Button
-          variant="secondary"
-          className="mt-2 justify-self-start"
-          disabled={!connected || !move.enabled}
-          title={move.reason}
-          onClick={() => void run({ type: "solo", deviceId: device.id })}
-        >
-          Move to this device
-        </Button>
-      )}
-      {move && !move.enabled && (
-        <p className="px-1 text-meta text-muted-foreground">{move.reason}</p>
-      )}
+      {!move && <p className="px-1 py-2 text-body text-muted-foreground">It plays only here.</p>}
+      <div data-nav-row className="flex flex-wrap items-center gap-2 pt-1">
+        {move && (
+          <Button
+            variant="secondary"
+            disabled={!connected || !move.enabled}
+            title={move.reason}
+            onClick={() => void run({ type: "solo", deviceId: device.id })}
+          >
+            Move to this device
+          </Button>
+        )}
+        <RemoteLink device={device} />
+        {move?.reason && <p className="text-meta text-muted-foreground">{move.reason}</p>}
+      </div>
     </>
   );
 }

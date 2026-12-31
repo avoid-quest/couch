@@ -544,9 +544,12 @@ export function PlaybackVolume({
           disabled={!ready}
           // A remote's press moves Volume 2, fine enough for a level between quiet and loud.
           keyboardStep={isTvPresentation() ? 2 : 1}
-          onCommit={(volume) =>
-            run({ type: "volume", volume, ...(target ? { deviceId: target } : {}) })
-          }
+          // Turned up it is heard again, as a device's own is (soundActions).
+          onCommit={async (volume) => {
+            const on = target ? { deviceId: target } : {};
+            if (!(await run({ type: "volume", volume, ...on }))) return false;
+            return !silent || !volume || run({ type: "mute", muted: false, ...on });
+          }}
         />
       )}
       {/* Its number reads like each device fader's, with no "%". */}
