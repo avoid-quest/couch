@@ -21,6 +21,10 @@ export const nameOf = (row: Row) => ({
   failed: row.failed,
 });
 
+/** The list of devices, the Sound page, or a device's own page and where its name was pressed. */
+export type View = "devices" | "sound" | { device: string; from: "devices" | "sound" };
+export const parentOf = (view: View): View => (typeof view === "object" ? view.from : "devices");
+
 /** A line that leads to another page of the mixer. */
 export const pageLine =
   "h-auto min-h-11 w-full justify-start gap-3 rounded-md px-1 text-left text-body font-normal";

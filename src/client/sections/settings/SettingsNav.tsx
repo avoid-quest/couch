@@ -21,7 +21,7 @@ import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
-import { useOpenSetting } from "@/sections/find/HouseThings";
+import { useOpenSetting } from "./open-setting";
 import { useSettingsSearch, type Setting } from "./settings-list";
 import { pageLabel, useCanOpen, useCaretakers } from "./settings-scope";
 

@@ -4,6 +4,7 @@ import { Circle, CircleCheck, ListMusic, Play } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { FilterChoice, FilterInput } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -18,10 +19,15 @@ import { stationSources } from "../../../shared/radio";
 import { IdentifiedSection } from "./IdentifiedSection";
 import { factsOf, keptFor, savedSorts, type Kept, type SavedSort } from "./kept";
 import { useKeptActions } from "./kept-actions";
-import { PlaylistPage, SaveUpNext } from "./PlaylistPage";
+import { SaveUpNext } from "./SaveUpNext";
 import { SavedEmpty, useRemovalFocus } from "./SavedStatus";
 import type { SavedTab } from "./saved-tabs";
 import { useKept } from "./useKept";
+
+const PlaylistPage = lazyNamed(
+  () => import("./PlaylistPage"),
+  (loaded) => loaded.PlaylistPage,
+);
 
 const route = getRouteApi("/saved");
 const tabLabels = {
@@ -71,11 +77,9 @@ export function SavedPage() {
   return (
     <section data-page="Saved" className="min-w-0">
       {list ? (
-        <PlaylistPage
-          key={list}
-          id={list}
-          onBack={() => void navigate({ search: { tab: "lists" } })}
-        />
+        <LoadBoundary key={list} page title="This list didn't load">
+          <PlaylistPage id={list} onBack={() => void navigate({ search: { tab: "lists" } })} />
+        </LoadBoundary>
       ) : (
         <SavedList />
       )}

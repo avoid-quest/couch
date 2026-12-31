@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Problem } from "@/components/Problem";
-import { ChoiceRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { ChoiceRow } from "@/components/ChoiceRow";
+import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import type { SourceKind } from "@/components/sourceTypes";
 import { useShell } from "@/sections/shell/AppShell";
 import { thisDevice } from "@/session/presentation";

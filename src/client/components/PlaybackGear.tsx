@@ -3,7 +3,8 @@ import { ChevronRight, Settings } from "lucide-react";
 import { useRef, useState, type MouseEvent } from "react";
 import { Button } from "@avoid.quest/ui";
 import { ButtonLink } from "@/components/ButtonLink";
-import { PlaybackMenu, playbackMenuRow, type PlaybackView } from "@/components/PlaybackSettings";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import type { PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { ToolPanel } from "@/components/ToolPanel";
 import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
@@ -12,6 +13,13 @@ import { useShell } from "@/sections/shell/shell-context";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../shared/protocol";
+
+export const playbackMenuRow = "h-11 w-full justify-start gap-3 px-2 font-normal";
+
+const PlaybackMenu = lazyNamed(
+  () => import("@/components/PlaybackSettings"),
+  (loaded) => loaded.PlaybackMenu,
+);
 
 /**
  * Options, for whatever plays, here or on another device. A capture has nothing in it. Where what plays has no menu of its
@@ -78,41 +86,45 @@ export function PlaybackGear({
           aria-label="Options"
           title="Options"
           disabled={!permitted}
+          onPointerEnter={PlaybackMenu.preload}
+          onFocus={PlaybackMenu.preload}
         >
           <Settings aria-hidden="true" />
         </Button>
       }
     >
-      {permitted && (
-        <PlaybackMenu
-          view={view}
-          setView={setView}
-          entry={current}
-          player={player}
-          ready={transportReady}
-          connected={connected}
-          credentials={credentials}
-          preferences={preferences}
-          profile={state.activeProfile}
-          videoQualities={state.videoQualities}
-          onCommand={run}
-          controls={state.controls}
-          tracks={tracks}
-          details={
-            detailsFocus && (
-              <ButtonLink
-                variant="ghost"
-                className={playbackMenuRow}
-                render={<Link to={detailHref(details)} />}
-                aria-label="Details"
-                onClick={openDetails}
-              >
-                Details
-                <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-              </ButtonLink>
-            )
-          }
-        />
+      {open && permitted && (
+        <LoadBoundary title="Options didn't load">
+          <PlaybackMenu
+            view={view}
+            setView={setView}
+            entry={current}
+            player={player}
+            ready={transportReady}
+            connected={connected}
+            credentials={credentials}
+            preferences={preferences}
+            profile={state.activeProfile}
+            videoQualities={state.videoQualities}
+            onCommand={run}
+            controls={state.controls}
+            tracks={tracks}
+            details={
+              detailsFocus && (
+                <ButtonLink
+                  variant="ghost"
+                  className={playbackMenuRow}
+                  render={<Link to={detailHref(details)} />}
+                  aria-label="Details"
+                  onClick={openDetails}
+                >
+                  Details
+                  <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
+                </ButtonLink>
+              )
+            }
+          />
+        </LoadBoundary>
       )}
     </ToolPanel>
   );

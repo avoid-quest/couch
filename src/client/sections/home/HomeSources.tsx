@@ -13,11 +13,15 @@ import { Shelf, ShelfHeading } from "@/components/Shelf";
 import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-navigation";
 import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
-import { providerNames } from "@/sections/find/SearchOnlineResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideRow } from "../../../shared/iptv";
-import { pageSection, type ProviderId, type ProviderItem } from "../../../shared/providers";
+import {
+  pageSection,
+  providerNames,
+  type ProviderId,
+  type ProviderItem,
+} from "../../../shared/providers";
 import { homeRowLabels, useHomeVerb } from "./home-rows";
 import { RowPlace } from "./RowPlace";
 import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";

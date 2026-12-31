@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Problem } from "@/components/Problem";
-import { ChoiceRow } from "@/components/SettingsRow";
+import { ChoiceRow } from "@/components/ChoiceRow";
 import { interfaceSizes } from "../../../../shared/appearance";
 import { saveRemoteInterfaceSize, useRemoteInterfaceSize } from "../../../interface-size";
 

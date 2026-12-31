@@ -6,10 +6,10 @@ import {
   type ArtShape,
 } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
-import { reorderedIds } from "@/lib/dnd";
+import { reorderedIds } from "@/lib/order";
 import { collectionSubtitle, historyCaption, mediaCaption, metaLine } from "@/media-caption";
 import { savedSourceLabel } from "@/saved-source";
-import { collectionLabel } from "@/sections/find/SearchOnlineResults";
+import { collectionLabel } from "@/sections/find/collection-label";
 import { formatRuntime } from "@/time-format";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { SavedPlaylistSummary } from "../../../shared/playlists";

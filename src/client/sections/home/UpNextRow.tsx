@@ -1,21 +1,39 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
-import { majorityShape, type ArtShape } from "@/art-shape";
+import { artShape, majorityShape, type ArtShape } from "@/art-shape";
 import { useDurationClock } from "@/components/DurationBar";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
 import { mediaCaption, metaLine } from "@/media-caption";
-import { QueuePanel, entryShape, knownLength } from "@/sections/now/QueuePanel";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/shell-context";
 import { usePlaybackClock } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
+import { sourceLabel } from "@/source-label";
 import { formatDuration, formatEndTime } from "@/time-format";
 import type { QueueEntry } from "../../../shared/protocol";
+import { isRadio } from "../../../shared/radio";
 import { homeRowLabels } from "./home-rows";
+
+const QueuePanel = lazyNamed(
+  () => import("@/sections/now/QueuePanel"),
+  (loaded) => loaded.QueuePanel,
+);
+
+const entryShape = (entry: QueueEntry): ArtShape =>
+  isRadio(entry)
+    ? "square"
+    : artShape(sourceLabel(entry.source), entry.collection ? "episode" : "media");
+
+function knownLength(entry: QueueEntry): number | null {
+  return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
+    ? null
+    : Math.max(0, entry.duration);
+}
 
 // The first few; the rest is a press away.
 const listLength = 4;
@@ -92,6 +110,8 @@ export function UpNextRow() {
         <Button
           variant="ghost"
           className="-ml-3.5 justify-self-start text-muted-foreground"
+          onPointerEnter={QueuePanel.preload}
+          onFocus={QueuePanel.preload}
           onClick={() => setIsOpen(true)}
         >
           {upcoming.length - listLength} more
@@ -114,14 +134,18 @@ export function UpNextRow() {
             </SheetClose>
           </SheetHeader>
           <div className="px-6 pt-4 pb-8">
-            <QueuePanel
-              state={state}
-              credentials={credentials}
-              connected={connected}
-              available={available}
-              run={run}
-              titled={false}
-            />
+            {isOpen && (
+              <LoadBoundary title="Up next didn't load">
+                <QueuePanel
+                  state={state}
+                  credentials={credentials}
+                  connected={connected}
+                  available={available}
+                  run={run}
+                  titled={false}
+                />
+              </LoadBoundary>
+            )}
           </div>
         </SheetContent>
       </Sheet>

@@ -38,7 +38,7 @@ import {
   subscribeDeviceIdentity,
 } from "./device-id";
 import type { DeviceSharing } from "../../shared/device-sharing";
-import { connectRemoteText } from "../remote-text";
+import type { connectRemoteText } from "../remote-text";
 import { couchApp } from "./native-context";
 import { coreNow, setCoreTime } from "../core-clock";
 import { isAndroid, isTvPresentation } from "./presentation";
@@ -393,10 +393,15 @@ export function useSession(
         setStatus("syncing");
         advertiseSharing();
         if (isTvPresentation())
-          textInput = connectRemoteText((field) => {
-            if (isCurrent() && connection.readyState === WebSocket.OPEN)
-              connection.send(JSON.stringify({ type: "textFocus", field }));
-          });
+          void import("../remote-text")
+            .then(({ connectRemoteText }) => {
+              if (!isCurrent() || connection.readyState !== WebSocket.OPEN) return;
+              textInput = connectRemoteText((field) => {
+                if (isCurrent() && connection.readyState === WebSocket.OPEN)
+                  connection.send(JSON.stringify({ type: "textFocus", field }));
+              });
+            })
+            .catch(() => {});
         stopBehind = connectBehind((message) => {
           if (connection.readyState === WebSocket.OPEN) connection.send(JSON.stringify(message));
         });

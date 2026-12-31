@@ -8,7 +8,7 @@ import { deviceNameHash } from "@/session/device-id";
 import { isNativeHost } from "@/session/native-context";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { deviceName } from "@/copy";
-import { AppCouchChoice } from "@/sections/shell/PlaybackDevice";
+import { AppCouchChoice } from "@/sections/shell/AppCouchChoice";
 import { AnotherCouchForm, ForgetCouchDialog } from "@/sections/shell/CouchForms";
 
 type Props = { credentials: Credentials | null; installationName?: string };

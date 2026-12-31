@@ -22,7 +22,7 @@ import {
 import { mediaCaption, metaLine } from "@/media-caption";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useRemovals } from "@/sections/saved/removals";
 import { useShell } from "@/sections/shell/shell-context";
@@ -39,7 +39,8 @@ import { queueCursorIndex } from "../../../shared/queue";
 import type { RadioStation } from "../../../shared/radio";
 import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
-import { collectionLabel, type SearchHit } from "./SearchOnlineResults";
+import { collectionLabel } from "./collection-label";
+import type { SearchHit } from "./SearchOnlineResults";
 import { pressPlays } from "./search-hits";
 
 // A word in progress reads the history once it pauses; what is already here follows every key.

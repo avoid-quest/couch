@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,21 +10,15 @@ import {
   type TouchEvent,
 } from "react";
 import { MoreHorizontal } from "lucide-react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@avoid.quest/ui";
+import { Button } from "@avoid.quest/ui";
 import { startHold } from "@/hold";
-import { isTouch } from "@/session/presentation";
-import { usePlayOn, waysOf } from "./PlayOn";
-import { MenuLines, menuParts, PlayWays } from "./PlayWays";
+import { failed } from "@/toasts";
+import { lazyPart, LoadBoundary } from "./LazyPart";
+import { usePlayOn } from "./PlayOn";
 import { devicesFor } from "@/session/play-ways";
 import type { PlayOutput } from "../../shared/play-on";
-import { isByKeys } from "@/navigation";
-import { cn } from "@/lib/utils";
+
+const RowMenuItems = lazyPart(() => import("./RowMenuItems"));
 
 /**
  * One verb in a menu. playOn makes it "Play on", a group of the online Devices, where several can be ticked unless
@@ -44,51 +37,6 @@ export type MenuAction = {
   liveAudio?: boolean;
 };
 
-const playVerbs = ["Play", "Resume", "Play all"];
-// A Live source is joined here, or already shared from here.
-const liveVerbs = ["Join", "Sharing"];
-// Its verbs in one order: Play, Play on… and the other ways to play it, Save, Details, then the rest.
-function Items({
-  actions,
-  on,
-  select,
-}: {
-  actions: MenuAction[];
-  on: (label: string) => string;
-  select: (run?: () => void) => void;
-}) {
-  const ways = waysOf(actions);
-  const named = (labels: string[]) => actions.filter((action) => labels.includes(action.label));
-  const play = named([...playVerbs, ...liveVerbs]),
-    keep = [...named(["Save", "Saved"]), ...named(["Details"])],
-    first = [...play, ...ways, ...keep];
-  const item = (action: MenuAction) =>
-    action.node ? (
-      <DropdownMenuItem key={action.label} render={action.node} />
-    ) : (
-      <DropdownMenuItem
-        key={action.label}
-        disabled={action.disabled}
-        onClick={() => select(action.run)}
-      >
-        {playVerbs.includes(action.label) ? on(action.label) : action.label}
-      </DropdownMenuItem>
-    );
-  return (
-    <MenuLines>
-      <PlayWays
-        actions={ways}
-        parts={menuParts}
-        act={select}
-        menu={{
-          before: play.map(item),
-          after: [...keep, ...actions.filter((action) => !first.includes(action))].map(item),
-        }}
-      />
-    </MenuLines>
-  );
-}
-
 const own = (event: { currentTarget: Element; target: EventTarget }) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 type ItemProps = Pick<
@@ -102,7 +50,7 @@ type ItemProps = Pick<
   | "onTouchEnd"
   | "onClickCapture"
 >;
-
+const emptyItemProps: ItemProps = {};
 const queueVerbs = ["Queue", "Queue all", "Play next"];
 
 /**
@@ -124,7 +72,7 @@ export function useItemMenu(actions: MenuAction[]) {
   const press = useRef<{ release: () => boolean; x: number; y: number } | null>(null);
   const held = useRef(false);
   if (!shown.length)
-    return { shown, on, open: false, setOpen, opener, item: {} as ItemProps, target: {} };
+    return { shown, on, open: false, setOpen, opener, item: emptyItemProps, target: {} };
   // Focus comes back to what opened it: the control pressed, else the item's primary target.
   const openFrom = (item: HTMLElement, target: EventTarget) => {
     const control =
@@ -133,6 +81,7 @@ export function useItemMenu(actions: MenuAction[]) {
       control && item.contains(control)
         ? control
         : item.querySelector<HTMLElement>("[data-item-menu]");
+    RowMenuItems.preload();
     setOpen(true);
   };
   const cancel = () => {
@@ -213,6 +162,11 @@ export function ItemMenu({
   hidden = false,
   runAfterClose = false,
   className,
+  onClick,
+  onKeyDown,
+  onPointerDown,
+  onPointerEnter,
+  onFocus,
   ...props
 }: {
   menu: ReturnType<typeof useItemMenu>;
@@ -220,10 +174,12 @@ export function ItemMenu({
   hidden?: boolean;
   runAfterClose?: boolean;
 } & ComponentProps<typeof Button>) {
+  const [mounted, setMounted] = useState(menu.open);
+  if (menu.open && !mounted) setMounted(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const place = useRef<HTMLSpanElement>(null);
-  const content = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
+  const wasOpen = useRef(false);
   const acted = useRef(false);
   const deferred = useRef<(() => void) | undefined>(undefined);
   // A verb runs from the item, not the closing menu, so what it records (Details' opener, Up next's removal) is the item.
@@ -235,16 +191,6 @@ export function ItemMenu({
       run?.();
     }
   };
-  // Opened by the keys (a held OK, the menu key), it lands on its first verb, as from its "…".
-  useEffect(() => {
-    if (!menu.open || !menu.opener.current || !isByKeys()) return;
-    const frame = requestAnimationFrame(() =>
-      content.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
-        ?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [menu.open]);
   // A verb that takes its own item away (Remove, Saved) leaves focus with the item's neighbour in its list or shelf, on
   // the same control where it has one; a list with its own rule (Up next, Library) has moved it already.
   useLayoutEffect(
@@ -252,9 +198,10 @@ export function ItemMenu({
       const from = menu.opener.current ?? trigger.current,
         item = from?.closest("li"),
         list = item?.parentElement;
-      if (!acted.current || !item || !list || !item.contains(document.activeElement)) return;
+      if (!acted.current || !from || !item || !list || !item.contains(document.activeElement))
+        return;
       const index = [...list.children].indexOf(item),
-        same = from!.matches("[data-row-options]") ? "[data-row-options]" : "[data-item-menu]";
+        same = from.matches("[data-row-options]") ? "[data-row-options]" : "[data-item-menu]";
       requestAnimationFrame(() => {
         if (!list.isConnected || document.activeElement !== document.body) return;
         const next = list.children[Math.min(index, list.children.length - 1)],
@@ -267,53 +214,100 @@ export function ItemMenu({
     [],
   );
   if (!menu.shown.length) return null;
+  const openFromTrigger = () => {
+    menu.opener.current = null;
+    setMounted(true);
+    menu.setOpen(true);
+  };
   return (
-    <DropdownMenu
-      loopFocus={false}
-      // A finger beside it only closes it, as in an app; a mouse also presses what is there.
-      modal={menu.open && isTouch()}
-      open={menu.open}
-      onOpenChange={(open, { reason }) => {
-        if (open) menu.opener.current = null;
-        outside.current = reason === "outside-press";
-        menu.setOpen(open);
-      }}
-      // A settings confirmation opens once the menu is gone and, a turn later, gave the focus back: so the confirmation
-      // keeps it, and Cancel returns to the row.
-      onOpenChangeComplete={() => {
-        const run = deferred.current;
-        deferred.current = undefined;
-        if (run) setTimeout(run);
-      }}
-    >
+    <>
       {hidden ? (
         <span ref={place} aria-hidden="true" className="pointer-events-none absolute inset-0" />
       ) : (
-        <DropdownMenuTrigger
+        <Button
           ref={trigger}
-          render={<Button variant="ghost" size="icon" className={className} {...props} />}
+          variant="ghost"
+          size="icon"
+          className={className}
           data-row-options
           aria-label={`Options for ${title}`}
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          onPointerEnter={(event) => {
+            RowMenuItems.preload();
+            onPointerEnter?.(event);
+          }}
+          onFocus={(event) => {
+            RowMenuItems.preload();
+            onFocus?.(event);
+          }}
+          onPointerDown={(event) => {
+            // Remember if a click on "…" was meant to close the open menu rather than reopen it after outside-press.
+            wasOpen.current = menu.open;
+            onPointerDown?.(event);
+          }}
+          onClick={(event) => {
+            onClick?.(event);
+            if (event.defaultPrevented) return;
+            if (wasOpen.current) {
+              wasOpen.current = false;
+              menu.setOpen(false);
+              return;
+            }
+            openFromTrigger();
+          }}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented) return;
+            if (!menu.open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              openFromTrigger();
+            }
+          }}
+          {...props}
         >
           <MoreHorizontal aria-hidden="true" />
-        </DropdownMenuTrigger>
+        </Button>
       )}
-      <DropdownMenuContent
-        ref={content}
-        align="end"
-        className={cn(menu.shown.some((action) => action.playOn) && "w-64")}
-        anchor={hidden ? place : undefined}
-        data-tv-local-only={
-          trigger.current?.closest("[data-tv-local-only], .tv-local-only") ? "" : undefined
-        }
-        // Back to the item or its "…", unless a press went elsewhere or Remove took the row away (its list moves focus on).
-        finalFocus={() => {
-          const to = menu.opener.current ?? trigger.current;
-          return !outside.current && to?.isConnected ? to : false;
-        }}
-      >
-        <Items actions={menu.shown} on={menu.on} select={select} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+      {mounted && (
+        <LoadBoundary
+          title="Options didn't load"
+          onError={(error) => {
+            setMounted(false);
+            menu.setOpen(false);
+            failed("Options didn't load", error, {
+              retry: () => {
+                setMounted(true);
+                menu.setOpen(true);
+              },
+            });
+          }}
+        >
+          <RowMenuItems
+            open={menu.open}
+            anchor={hidden ? place : trigger}
+            opener={menu.opener}
+            trigger={trigger}
+            actions={menu.shown}
+            on={menu.on}
+            select={select}
+            onOpenChange={(open, outsidePress) => {
+              if (open) menu.opener.current = null;
+              outside.current = outsidePress;
+              menu.setOpen(open);
+            }}
+            // A settings confirmation opens once the menu is gone and, a turn later, gave the focus back: so the confirmation
+            // keeps it, and Cancel returns to the row.
+            onOpenChangeComplete={() => {
+              const run = deferred.current;
+              deferred.current = undefined;
+              if (run) setTimeout(run);
+            }}
+            outside={outside}
+            tvLocalOnly={!!trigger.current?.closest("[data-tv-local-only], .tv-local-only")}
+          />
+        </LoadBoundary>
+      )}
+    </>
   );
 }

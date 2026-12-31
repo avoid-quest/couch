@@ -15,8 +15,12 @@ import { collectionLocation, keepSection, useDetailNavigation } from "@/detail-n
 import { useShell } from "@/sections/shell/shell-context";
 import { cn } from "@/lib/utils";
 import type { MediaCollection } from "../../shared/media";
-import { providerForUrl, type ProviderId, type ProviderPage } from "../../shared/providers";
-import { providerNames } from "@/sections/find/SearchOnlineResults";
+import {
+  providerForUrl,
+  providerNames,
+  type ProviderId,
+  type ProviderPage,
+} from "../../shared/providers";
 import {
   Breadcrumb,
   BreadcrumbEllipsis,

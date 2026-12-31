@@ -19,7 +19,7 @@ import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
 import type { PlaybackSummary } from "../../../shared/protocol";
-import { usePlayHereToo } from "./WelcomeStage";
+import { usePlayHereToo } from "./play-here-too";
 import { useShell } from "./shell-context";
 
 const useElsewhere = () => {

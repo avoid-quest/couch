@@ -1,6 +1,7 @@
-import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { Button } from "@avoid.quest/ui";
+import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
 import { DidntLoad } from "@/components/Problem";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
@@ -16,7 +17,6 @@ import { useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
 import { NewRow } from "./NewRow";
-import { PageShelf } from "./PageShelf";
 import { RadioRow } from "./RadioRow";
 import { UpNextRow } from "./UpNextRow";
 import { ContinueRow, LaterRow, RecentRow } from "./YourRows";
@@ -34,7 +34,11 @@ export type HistoryPlayback = (
   },
 ) => Promise<boolean>;
 
-const EditHome = lazy(() => import("./EditHome"));
+const EditHome = lazyPart(() => import("./EditHome"));
+const PageShelf = lazyNamed(
+  () => import("./PageShelf"),
+  (loaded) => loaded.PageShelf,
+);
 const route = getRouteApi("/");
 const untouched = defaultHomeRows
   .filter((row) => row.shown)
@@ -80,7 +84,13 @@ export function HomePage() {
   const row = ({ id, name = "" }: HomeRow): ReactNode => {
     if (isHomePage(id)) {
       const provider = providerForUrl(id);
-      return provider && <PageShelf provider={provider} url={id} name={name} />;
+      return (
+        provider && (
+          <LoadBoundary title={`${name || "Section"} didn't load`}>
+            <PageShelf provider={provider} url={id} name={name} />
+          </LoadBoundary>
+        )
+      );
     }
     if (id === "continue") return <ContinueRow {...continued} lead={lead === id} />;
     if (id === "new") return <NewRow />;
@@ -95,7 +105,7 @@ export function HomePage() {
   return (
     <section data-page="Home" aria-label="Home" className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
       {edit ? (
-        <Suspense>
+        <LoadBoundary page title="Home editor didn't load">
           {home.data && (
             <EditHome
               rows={rows}
@@ -104,7 +114,7 @@ export function HomePage() {
               onDone={() => void navigate({ search: {}, replace: true })}
             />
           )}
-        </Suspense>
+        </LoadBoundary>
       ) : (
         <>
           <PageHeader title="Home" hidden />
@@ -130,6 +140,8 @@ export function HomePage() {
               variant="secondary"
               size="lg"
               className="justify-self-start"
+              onPointerEnter={EditHome.preload}
+              onFocus={EditHome.preload}
               onClick={() => void navigate({ search: { edit: true } })}
             >
               Edit Home

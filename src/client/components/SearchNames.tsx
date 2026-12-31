@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { ContentLink } from "./ContentLink";
 
 /** Names (a show's styles, its host) in one comma-joined line, each a link that searches everything for it. */

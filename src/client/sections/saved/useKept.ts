@@ -6,7 +6,7 @@ import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
-import { applyIdOrder } from "@/lib/dnd";
+import { applyIdOrder } from "@/lib/order";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { orderPast, type Kept } from "./kept";
