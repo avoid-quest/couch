@@ -193,7 +193,7 @@ export function InSync({ inSync, connected, run }: Change & { inSync: boolean })
   const id = useId();
   return (
     <div data-nav-row className="flex min-h-11 items-center gap-3 px-1 py-1">
-      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-body font-normal">
+      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-sm font-normal">
         In sync
         <span id={`${id}-help`} className="text-meta text-muted-foreground">
           Everybody a few seconds behind

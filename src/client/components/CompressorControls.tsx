@@ -63,7 +63,7 @@ export function CompressorControls({
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="px-1">
       <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
-        <Label htmlFor={id} className="flex-1 text-body font-normal">
+        <Label htmlFor={id} className="flex-1 text-sm font-normal">
           Softer loud parts
         </Label>
         <CollapsibleTrigger

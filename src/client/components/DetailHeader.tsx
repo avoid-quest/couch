@@ -23,8 +23,9 @@ import type { PlayOutput } from "../../shared/play-on";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
-/** A header's verbs: on a phone the first takes what the others leave. */
-export const verbRow = "flex flex-wrap items-center gap-2 max-md:[&>:first-child]:flex-1";
+/** A header's verbs: on a phone the first takes what the others leave, unless it is a sign alone. */
+export const verbRow =
+  "flex flex-wrap items-center gap-2 max-md:[&>:first-child:not([data-size=icon])]:flex-1";
 
 /** Save as a bookmark that fills once saved: one fixed-width toggle, so Saved moves nothing beside it. */
 function SaveToggle({
