@@ -134,10 +134,9 @@ export function PlayerPage({
   const queueClose = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const root = useRef<HTMLElement>(null);
-  // A Live listener's Join/Leave sits outside the transport group.
   const firstTransport = () =>
     root.current?.querySelector<HTMLElement>(
-      '[aria-label="Playback controls"] button:not(:disabled), [data-live-participation] button:not(:disabled)',
+      '[aria-label="Playback controls"] button:not(:disabled)',
     );
   const surface = () => root.current?.querySelector<HTMLElement>("[data-player-surface]");
   // The band's control a click opened (a Popover, Up next), whose return of focus hands it to the picture.

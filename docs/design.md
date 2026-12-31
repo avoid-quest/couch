@@ -122,6 +122,10 @@ In `src/client/components`:
 - `ShareControl` (`src/client/sections/share`): Share in the header, and while this
   device shares a pill in its place, above the bar on a phone: what goes out, how many
   receive it, and Stop. Both open over their button, or from below on a phone
+- `LivePage` and `LiveBar` (`src/client/sections/live`): a Live where it is heard, in the
+  player's and the bar's place: its title, Now playing, how listening goes, Your volume
+  and Leave. While it plays only the clock's text changes: nothing on them moves or
+  follows the playback clock
 - `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
   (`components/place.ts`) a group's name, so nothing is named twice
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),

@@ -1,4 +1,3 @@
-import { Problem } from "@/components/Problem";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +20,6 @@ import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { stopsHere } from "@/session/where-it-plays";
 import { useWideDesktop } from "@/useDesktop";
-import { LiveClock } from "./LiveClock";
 import { StopButton } from "./StopButton";
 
 type Props = {
@@ -293,14 +291,12 @@ export function PlaybackTransport({
   pageFirst = false,
   className,
   moreClassName,
-  participation = true,
-  asksHere = participation,
+  asksHere = true,
   skips = true,
 }: Props & {
   pageFirst?: boolean;
   className?: string;
   moreClassName?: string;
-  participation?: boolean;
   asksHere?: boolean;
   skips?: boolean;
 }) {
@@ -308,17 +304,8 @@ export function PlaybackTransport({
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const { available, transportReady, pausable, stoppable, nextReady, hasNext, programme } =
     playbackCapabilities(state, connected);
-  if (livePlayback(state))
-    return participation ? (
-      <LiveParticipation
-        key={state.playback}
-        state={state}
-        connected={connected}
-        run={run}
-        pageFirst={pageFirst}
-        className={className}
-      />
-    ) : null;
+  // A Live has its own bar and page (sections/live).
+  if (livePlayback(state)) return null;
   const ended = player.status === "ended" && !!current,
     failed =
       (player.status === "error" ||
@@ -388,81 +375,6 @@ export function PlaybackTransport({
           <SkipForward aria-hidden="true" className="fill-current" />
         </Button>
       )}
-    </div>
-  );
-}
-
-/** Audience membership is local; leaving never pauses or stops the source. */
-export function LiveParticipation({
-  state,
-  connected,
-  run,
-  pageFirst,
-  className,
-}: Props & { pageFirst?: boolean; className?: string }) {
-  const [pending, setPending] = useState(false);
-  const busy = useRef(false);
-  const controls = playbackControls(state);
-  const playback = state.playbacks?.find((item) => item.id === state.playback);
-  const source = state.liveSources?.find((item) => item.id === playback?.liveSourceId);
-  const receiving = controls.leave;
-  const publisher = !!source && heldOutOf(source) === deviceId();
-  const output = state.outputs?.find((output) => output.deviceId === deviceId());
-  const error = receiving ? output?.error || state.player.error : null;
-  if (!source || publisher) return null;
-  const label = receiving ? "Leave" : "Join";
-  return (
-    <div
-      data-live-participation
-      className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}
-    >
-      <span className="text-sm text-muted-foreground">
-        <LiveClock startedAt={source.startedAt} />
-      </span>
-      <Button
-        data-page-first={pageFirst || undefined}
-        aria-busy={pending || undefined}
-        aria-disabled={pending || undefined}
-        className="aria-disabled:opacity-50"
-        disabled={!connected || (receiving && !state.player.playbackId)}
-        onClick={async () => {
-          if (busy.current || (receiving && !state.player.playbackId)) return;
-          busy.current = true;
-          setPending(true);
-          // `run` says why it failed.
-          await run(
-            receiving
-              ? { type: "leave", playbackId: state.player.playbackId! }
-              : { type: "playLive", sourceId: source.id, deviceId: deviceId() },
-          );
-          busy.current = false;
-          setPending(false);
-        }}
-      >
-        {pending ? (receiving ? "Leaving…" : "Joining…") : label}
-      </Button>
-      <span
-        role="status"
-        className={cn(
-          "min-w-0 text-sm text-muted-foreground empty:hidden [overflow-wrap:anywhere]",
-          pending && "sr-only",
-        )}
-      >
-        {pending
-          ? receiving
-            ? "Leaving…"
-            : "Joining…"
-          : receiving && !error
-            ? !connected
-              ? "Reconnecting…"
-              : state.player.status === "playing" &&
-                  !state.player.buffering &&
-                  output?.state !== "joining"
-                ? "Listening"
-                : "Waiting for audio…"
-            : ""}
-      </span>
-      <Problem error={error} />
     </div>
   );
 }
