@@ -13,7 +13,6 @@ const tell = () => listeners.forEach((listener) => listener());
 // Long enough that a pointer on its way, or a held arrow, lights nothing.
 const restsMs = 220;
 let asked: string | undefined;
-let last = { x: -1, y: -1 };
 const forget = () => {
   clearTimeout(timer);
   asked = undefined;
@@ -28,18 +27,12 @@ const point = (picture: string | undefined) => {
     tell();
   }, restsMs);
 };
-/** Whether a hand moved the pointer: a page that scrolls under a still one tells of it too. */
-export function isMoved({ clientX: x, clientY: y }: { clientX: number; clientY: number }) {
-  const moved = x !== last.x || y !== last.y;
-  last = { x, y };
-  return moved;
-}
-
-/** Spread on what has a picture: it lights the page once one rests on it with a pointer or the focus. */
+/**
+ * Spread on what has a picture: it lights the page once a pointer or the focus rests on it. A pointer counts as it moves,
+ * not as it enters: a page that scrolls under a still one says that too.
+ */
 export const lights = (picture: string | undefined) => ({
-  onPointerMove: (event: { clientX: number; clientY: number }) => {
-    if (isMoved(event)) point(picture);
-  },
+  onPointerMove: () => point(picture),
   onFocus: () => point(picture),
 });
 

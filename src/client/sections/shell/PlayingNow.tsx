@@ -97,7 +97,6 @@ function PlaybackRow({
     !(source && heldOutOf(source) === deviceId());
   return (
     <MediaRow
-      artFit="contain"
       art={
         <MediaArtwork
           thumbnail={playback.thumbnail}

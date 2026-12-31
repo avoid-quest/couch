@@ -488,13 +488,8 @@ body.tv-presentation {
   height: 100%;
   background: #fff;
 }
-/* What one points at, and on a TV what has the focus: its picture grows a little inside a white edge. Only the growing is
-   eased, which costs nothing to draw. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-tile-art] {
-    transition: scale 0.4s var(--ease-out);
-  }
-}
+/* What one points at, and on a TV what has the focus: its picture is a little larger inside a white edge, at once. Easing it
+   would draw every tile a pointer passes for as long. */
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   outline: none;
 }
@@ -513,11 +508,11 @@ body.tv-presentation {
   box-shadow: 0 1.125rem 2.75rem rgb(0 0 0 / 45%);
 }
 @media (hover: hover) {
-  html:not([data-scrolling])
+  html:not([data-still])
     [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover {
     z-index: 1;
   }
-  html:not([data-scrolling])
+  html:not([data-still])
     [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover
     [data-tile-art] {
     scale: 1.035;
@@ -551,8 +546,8 @@ body.tv-presentation {
     ) {
     opacity: 0;
   }
-  html:not([data-scrolling]) [data-tile]:hover [data-tile-menu],
-  html:not([data-scrolling]) [data-nav-row]:hover > * [data-row-menu],
+  html:not([data-still]) [data-tile]:hover [data-tile-menu],
+  html:not([data-still]) [data-nav-row]:hover > * [data-row-menu],
   [data-tile]:focus-within [data-tile-menu],
   [data-nav-row]:focus-within > * [data-row-menu] {
     opacity: 1;
@@ -650,7 +645,7 @@ body.tv-presentation {
   outline-offset: calc(-1 * var(--focus-width, 2px));
 }
 @media (hover: hover) {
-  html:not([data-scrolling])
+  html:not([data-still])
     .row:where(:not(.tv-presentation *)):has(> [data-play]:not(:disabled)):hover {
     background: var(--fill);
   }
@@ -731,6 +726,21 @@ body.tv-presentation {
     ):where(:not(.tv-presentation *)):hover {
     color: #fff;
   }
+}
+/* A finger's 44 pixels reach over the glass' own edge. */
+.tabs :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]) {
+  position: relative;
+}
+.tabs
+  :is(
+    a,
+    [data-slot="toggle-group-item"],
+    [data-slot="select-trigger"],
+    [data-slot="button"]
+  )::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem 0;
 }
 /* Strip: tabs that stay under the header while the page scrolls. It never wraps: too long, it slides. */
 .strip {

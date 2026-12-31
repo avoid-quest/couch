@@ -137,7 +137,7 @@ function StationListRow({ station, line, show }: Station) {
   const menu = useStationMenu();
   return (
     <MediaRow
-      artFit={isLogo({ station, show }) ? "contain" : "cover"}
+      logo={isLogo({ station, show })}
       art={
         <MediaArtwork
           thumbnail={show?.artworkUrl ?? station.logoUrl}

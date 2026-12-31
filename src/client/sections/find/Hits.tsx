@@ -174,7 +174,7 @@ export const HitList = memo(function HitList({
                       ))
               }
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
-              artFit={hit.channel && "contain"}
+              logo={!!hit.channel}
               art={track ? undefined : <HitArt hit={hit} />}
               primary={
                 play

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { Circle, CircleCheck, ListMusic, Play } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
-import { FilterChoice, FilterInput } from "@/components/ContentFilters";
+import { FilterChoice, FilterInput, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -198,16 +198,18 @@ function SavedList() {
           </>
         )}
       </div>
-      <div ref={chips} data-nav-row>
-        <FilterChoice
-          label="Show"
-          value={tab ?? "all"}
-          options={tabOptions}
-          onChange={(next) => {
-            if (picked) setPicked(new Set());
-            change({ ...(next === "all" ? {} : { tab: next }), ...(q ? { q } : {}) });
-          }}
-        />
+      <div ref={chips} className="contents">
+        <Strip label="What is saved">
+          <FilterChoice
+            label="Show"
+            value={tab ?? "all"}
+            options={tabOptions}
+            onChange={(next) => {
+              if (picked) setPicked(new Set());
+              change({ ...(next === "all" ? {} : { tab: next }), ...(q ? { q } : {}) });
+            }}
+          />
+        </Strip>
       </div>
       {tab === "lists" && <SaveUpNext listCount={listCount} />}
       <Problem what="Couldn't save the order." error={moveError} />
@@ -346,7 +348,7 @@ function KeptRow({
       data-saved-details={kind === "later" ? item.id : undefined}
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
-      artFit={kind === "radio" ? "contain" : undefined}
+      logo={kind === "radio"}
       art={
         <span className="relative">
           {kind === "list" ? (

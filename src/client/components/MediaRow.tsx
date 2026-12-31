@@ -20,8 +20,8 @@ type Props = {
   value?: ReactNode;
   /** Its picture, which every row crops to one size, so that the names stand under each other. */
   art?: ReactNode;
-  /** A mark keeps its margins. */
-  artFit?: "cover" | "contain";
+  /** A mark, which keeps its margins. */
+  logo?: boolean;
   /** Its place in a list of songs, instead of a picture. */
   number?: number;
   /** Where it leads (its source, creator, series, station), as "Go to …" verbs at the end of its menu. */
@@ -50,7 +50,7 @@ export function MediaRow({
   meta,
   value,
   art,
-  artFit = "cover",
+  logo = false,
   number,
   related,
   children,
@@ -96,7 +96,7 @@ export function MediaRow({
       data-nav-row
       {...props}
       {...options.item}
-      onPointerMove={(event) => lights(pictureIn(event.currentTarget)).onPointerMove(event)}
+      onPointerMove={(event) => lights(pictureIn(event.currentTarget)).onPointerMove()}
       onFocus={(event) => lights(pictureIn(event.currentTarget)).onFocus()}
       className={cn("row", options.item.className, className)}
     >
@@ -106,7 +106,7 @@ export function MediaRow({
         </span>
       )}
       {art && (
-        <span data-row-art data-logo={artFit === "contain" || undefined} aria-hidden="true">
+        <span data-row-art data-logo={logo || undefined} aria-hidden="true">
           {art}
           <ArtLevel level={level} />
         </span>

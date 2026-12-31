@@ -128,7 +128,7 @@ export function LiveTvPage() {
                 pageFirst={index === 0}
                 source={`iptv:${channel.id}`}
                 title={channel.name}
-                artFit="contain"
+                logo
                 art={<ChannelLogo channel={channel} />}
                 meta={channelMeta(channel, group)}
                 primary={{ label: "Play", disabled, onClick: play }}

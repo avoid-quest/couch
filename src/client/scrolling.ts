@@ -1,21 +1,19 @@
 /**
- * While anything scrolls, what passes under a still pointer doesn't answer it (index.css): each tile would grow and cast
- * its shadow on its way through, which costs more than the scroll itself.
+ * Once anything scrolls, what passes under a still pointer doesn't answer it (index.css): each tile would grow and cast its
+ * shadow on its way through, which costs more than the scroll itself. A hand that moves the pointer wakes it.
  */
 const root = document.documentElement;
-// The next scroll event comes within a frame or two; by then it has stopped.
-const settlesMs = 120;
-let timer: ReturnType<typeof setTimeout> | undefined;
+const wake = () => {
+  root.toggleAttribute("data-still", false);
+  removeEventListener("pointermove", wake);
+};
 
 addEventListener(
   "scroll",
   () => {
-    if (!timer) root.toggleAttribute("data-scrolling", true);
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = undefined;
-      root.toggleAttribute("data-scrolling", false);
-    }, settlesMs);
+    if (root.hasAttribute("data-still")) return;
+    root.toggleAttribute("data-still", true);
+    addEventListener("pointermove", wake, { passive: true });
   },
   { capture: true, passive: true },
 );
