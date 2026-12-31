@@ -3,12 +3,12 @@ import { Ellipsis } from "lucide-react";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
 import { Kbd, Spinner } from "@avoid.quest/ui";
-import { MediaArtwork } from "@/components/MediaArtwork";
 import { usePlayOn } from "@/components/PlayOn";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
 import type { SearchScope } from "@/search-palette";
 import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { HitArt } from "@/sections/find/Hits";
 import { groupLabels } from "@/sections/find/search-groups";
 import { resultMeta, names, shapeOf } from "@/sections/find/search-hits";
 import { useSearch } from "@/sections/find/useSearch";
@@ -55,12 +55,14 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     query: text.trim(),
     top: search.best,
     awaitsTop: search.awaitsBest,
+    isComplete: search.isComplete,
     groups,
     hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
     /** The kinds that hold more than shows. */
     more: search.groups
       .filter((group) => group.hits.length > perKind)
       .map((group) => groupLabels[group.id].toLowerCase()),
+    things: search.things,
     asking: search.asking,
     failed: search.summaries.filter(([, summary]) => summary.error),
     sources: search.sources,
@@ -69,13 +71,11 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
 
 function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   return (
-    <MediaArtwork
-      thumbnail={hit.thumbnail}
-      images={hit.images}
-      title={hit.title}
-      collection={!!hit.collection && hit.collection !== "Album"}
+    <HitArt
+      hit={hit}
       className={cn(
-        "w-auto shrink-0 object-cover",
+        "w-auto shrink-0",
+        hit.channel ? "object-contain" : "object-cover",
         shapeOf(hit) === "round" ? "aspect-square rounded-full" : "rounded-sm",
         shapeOf(hit) === "video" ? "aspect-video" : "aspect-square",
         className,

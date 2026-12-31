@@ -9,7 +9,10 @@ import {
   type RefObject,
 } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { Search, Settings, X } from "lucide-react";
+import { DeviceName } from "@/components/DeviceName";
+import { nameOf } from "@/sections/mixer/parts";
+import { settingPlace, useOpenSetting } from "@/sections/find/HouseThings";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { useCommandState } from "cmdk";
 import {
@@ -59,7 +62,7 @@ import type { RadioStation } from "../../../shared/radio";
 import { readSearchRecents, rememberSearch } from "./search-recents";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
-import { groupLabels } from "@/sections/find/search-groups";
+import { groupLabels, type Group } from "@/sections/find/search-groups";
 import { names } from "@/sections/find/search-hits";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 import type { CoverSizes } from "../../../shared/media";
@@ -940,8 +943,59 @@ function Typed({
         onSearch={onSearch}
       />
     );
+  const { devices, settings } = remote.things;
+  const openSetting = useOpenSetting();
+  // A device is used on the results page, where its controls have room.
+  const deviceRows = devices.found.length > 0 && (
+    <CommandGroup heading="Devices">
+      {devices.found.map((row) => (
+        <CommandItem
+          key={row.device.id}
+          value={`device:${row.device.id}`}
+          onSelect={() => onRecent(row.device.name)}
+        >
+          <DeviceName {...nameOf(row)} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+  const settingRows = settings.found.length > 0 && (
+    <CommandGroup heading="Settings">
+      {settings.found.slice(0, 3).map((setting) => (
+        <CommandItem
+          key={`${setting.page}:${setting.label}`}
+          value={`setting:${setting.page}:${setting.label}`}
+          onSelect={() => onRun(() => openSetting(setting))}
+        >
+          <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
+          <span className="grid min-w-0 flex-1">
+            <span className="truncate">{setting.label}</span>
+            <span className="truncate text-meta text-muted-foreground tv:text-sm">
+              {metaLine("Settings", settingPlace(setting))}
+            </span>
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+  const rowsOf = (group: Group) => (
+    <CommandGroup key={group.id} heading={groupLabels[group.id]}>
+      {group.hits.map((hit) => (
+        <HitRow
+          key={hit.id}
+          hit={remembering(hit)}
+          menu={opened === hit.id}
+          onMenu={toggle(hit)}
+          onRun={onRun}
+        />
+      ))}
+    </CommandGroup>
+  );
+  const ofTheHouse = remote.groups.filter(({ id }) => id === "shared" || id === "house");
   return (
     <>
+      {devices.isNamed && deviceRows}
+      {settings.isNamed && settingRows}
       {top &&
         (tv ? (
           <TopHero
@@ -980,19 +1034,11 @@ function Typed({
           ))}
         </CommandGroup>
       )}
-      {remote.groups.map((group) => (
-        <CommandGroup key={group.id} heading={groupLabels[group.id]}>
-          {group.hits.map((hit) => (
-            <HitRow
-              key={hit.id}
-              hit={remembering(hit)}
-              menu={opened === hit.id}
-              onMenu={toggle(hit)}
-              onRun={onRun}
-            />
-          ))}
-        </CommandGroup>
-      ))}
+      {ofTheHouse.map(rowsOf)}
+      {!devices.isNamed && deviceRows}
+      {remote.groups.filter((group) => !ofTheHouse.includes(group)).map(rowsOf)}
+      {/* Once nothing can come above them, or they would jump away under a finger. */}
+      {!settings.isNamed && remote.isComplete && settingRows}
       <CommandGroup>
         <CommandItem value="query" onSelect={onSearch}>
           <Search aria-hidden="true" className="text-muted-foreground" />

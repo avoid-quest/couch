@@ -30,3 +30,10 @@ test("Settings finds a row by its name, its section and the words people use for
   expect(find("screen")[0]).toContain("creen");
   expect(find("  ")).toEqual([]);
 });
+
+test("Settings finds a row with a letter wrong, but never for a short word that is right as it is", () => {
+  expect(find("blutooth")).toEqual(["Bluetooth"]);
+  expect(find("subtitels")).toEqual(["Subtitles"]);
+  // One letter from "live", "block" and "flash", and each the start of a song's name.
+  for (const word of ["love", "black", "clash"]) expect(find(word)).toEqual([]);
+});

@@ -36,6 +36,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import { failed, type About } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
 import { listsPlaying, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
+import type { GuideChannel } from "../../../shared/iptv";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "@/collection-target";
 import { linkPlays } from "@/pasted-link";
@@ -83,6 +84,8 @@ export type SearchHit = {
   /** The recording's pages on other sources, and the sources whose copies search folded into this hit. */
   copies?: string[];
   also?: string[];
+  /** A Live TV channel, whose logo Core serves behind the device's credentials. */
+  channel?: GuideChannel;
   /** The house has it: saved, played or up next (useHouseHits). */
   held?: true;
   /** Couch identified it: its press searches for it. */

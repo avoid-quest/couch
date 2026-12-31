@@ -22,6 +22,7 @@ import { hasScope, scopeLabels, type SearchScope } from "@/search-palette";
 import { useWide } from "@/useDesktop";
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
+import { FoundDevices, FoundSettings } from "./HouseThings";
 import { artistSongs, groupLabels, type Group, type GroupId } from "./search-groups";
 import { names, resultMeta, shapeOf } from "./search-hits";
 import { SearchFilters } from "./SearchFilters";
@@ -77,13 +78,15 @@ export function SearchResults({
   const { query, kind, source } = searchState;
   const scope: SearchScope = { kind, source };
   const panel = useRef<HTMLElement>(null);
-  const { best, awaitsBest, groups, loose, count, asking, summaries, sources } = useSearch({
-    query,
-    scope,
-    active,
-    // A kind, what is shared and what the house has show whole on their own.
-    limit: kind || isWholeSource(source) ? undefined : limitOf,
-  });
+  const { best, awaitsBest, isComplete, groups, loose, count, things, asking, summaries, sources } =
+    useSearch({
+      query,
+      scope,
+      active,
+      // A kind, what is shared and what the house has show whole on their own.
+      limit: kind || isWholeSource(source) ? undefined : limitOf,
+    });
+  const { devices, settings } = things;
   const isWide = useWide();
   const beside = isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [];
   const shown = groups
@@ -105,10 +108,26 @@ export function SearchResults({
     focusedHit.current = undefined;
   }, [query]);
   const isDone = connected && !asking.length;
-  const nothing = isDone && !count && !loose.length;
+  const nothing =
+    isDone && !count && !loose.length && !devices.found.length && !settings.found.length;
   const more = summaries.flatMap(([, summary]) => (summary.more ? [summary] : []));
   const searching =
     asking.length > 2 ? `Searching ${asking.length} sources` : `Searching ${names(asking)}`;
+  const ofTheHouse = shown.filter(({ id }) => id === "shared" || id === "house"),
+    ofTheSources = shown.filter((group) => !ofTheHouse.includes(group));
+  const kindOf = (group: Group) => (
+    <Kind
+      key={group.id}
+      group={group}
+      isWhole={!!kind || isWholeSource(source)}
+      pageFirst={!best && group === shown[0]}
+      href={
+        group.id === "shared" || group.id === "house"
+          ? searchLocation({ query, source: groupSources[group.id] })
+          : searchLocation({ query, source, kind: group.id })
+      }
+    />
+  );
   return (
     <section
       ref={panel}
@@ -135,6 +154,9 @@ export function SearchResults({
           ? `Searching for “${query}”…`
           : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
       </p>
+      {/* A search that is a device's or a setting's whole name means that. */}
+      {devices.isNamed && <FoundDevices rows={devices.found} />}
+      {settings.isNamed && <FoundSettings settings={settings.found.slice(0, rowLimit)} />}
       {awaitsBest && (
         <>
           <BestMatchSkeleton searching={connected ? searching : undefined} />
@@ -153,19 +175,13 @@ export function SearchResults({
           )}
         </div>
       )}
-      {shown.map((group, index) => (
-        <Kind
-          key={group.id}
-          group={group}
-          isWhole={!!kind || isWholeSource(source)}
-          pageFirst={!best && index === 0}
-          href={
-            group.id === "shared" || group.id === "house"
-              ? searchLocation({ query, source: groupSources[group.id] })
-              : searchLocation({ query, source, kind: group.id })
-          }
-        />
-      ))}
+      {ofTheHouse.map(kindOf)}
+      {!devices.isNamed && <FoundDevices rows={devices.found} />}
+      {ofTheSources.map(kindOf)}
+      {/* Once nothing can come above them, or they would jump away under a finger. */}
+      {!settings.isNamed && isComplete && (
+        <FoundSettings settings={settings.found.slice(0, rowLimit)} />
+      )}
       {/* Where a kind is only sampled, its heading leads to all of it. */}
       {kind && more.length > 0 && (
         <Button

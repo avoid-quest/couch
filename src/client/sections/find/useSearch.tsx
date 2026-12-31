@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { askAfter, askFrom, canReturn } from "@/search";
-import type { SearchScope } from "@/search-palette";
+import { hasScope, type SearchScope } from "@/search-palette";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
@@ -10,6 +10,8 @@ import { sourceOrder, useSearchGroups, type GroupId } from "./search-groups";
 import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineResults";
 import { SearchRadioResults } from "./SearchRadioResults";
 import { useHouseHits } from "./useHouseHits";
+import { useHouseThings } from "./useHouseThings";
+import { useLiveTvHits } from "./useLiveTvHits";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 
 // A browser reads about six at a time from Core, so the ones that take a second or more stand first and last: YouTube
@@ -99,17 +101,22 @@ export function useSearch({
   );
   const house = useHouseHits(text);
   const shared = useLiveSourceHits(text);
+  const channels = useLiveTvHits(reports.query);
+  const things = useHouseThings(query, { typing, enabled: !hasScope(scope) });
   const summaries = useMemo<Record<string, SearchResultSummary>>(
     () => ({
       ...reports.summaries,
+      ...(channels ? { "Live TV": channels } : {}),
       "Shared sources": { count: shared.length, hits: shared, loading: false, error: false },
     }),
-    [reports.summaries, shared],
+    [reports.summaries, shared, channels],
   );
   // Only the sources that can return the kind are asked, waited on, or report a problem.
   const inScope = sourceOrder.filter(
     (source) =>
       !!wanted &&
+      // A house without a channel list has no Live TV to ask.
+      (source !== "Live TV" || !!channels) &&
       (scope.source === "All" || scope.source === source) &&
       canReturn(source, scope.kind),
   );
@@ -166,6 +173,7 @@ export function useSearch({
     ];
   return {
     ...found,
+    things,
     asking,
     /** Every source in scope with what it said, for its problems and for more of it. */
     summaries: inScope.flatMap((source): [string, SearchResultSummary][] => {

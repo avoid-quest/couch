@@ -1,6 +1,8 @@
+import { useMemo } from "react";
 import { useSessionGate } from "@/session/session-context";
 import { canSetReporting } from "@/error-reporting";
 import { couchApp } from "@/session/native-context";
+import { isMistyped } from "../../../shared/search-words";
 import type { ConnectionDetails } from "../../../shared/devices";
 import type { SettingsPage } from "../../../shared/settings-pages";
 import { pageLabel, useCanOpen, useHasTv, useSettingsScope } from "./settings-scope";
@@ -247,19 +249,21 @@ const wordsIn = (text: string) =>
     .filter(Boolean);
 
 /** Whether each typed word begins one of `words`. Two may be one there, or the other way round: "full screen", "textsize". */
-function begin(typed: string[], words: string[]): boolean {
+function begin(typed: string[], words: string[], nearly = false): boolean {
   const known = [...words, ...words.slice(1).map((word, index) => `${words[index]}${word}`)];
   const isKnown = (part: string) =>
     [part, part.replace(/(?<=.{3})s$/u, "")].some((form) =>
       known.some((word) => word.startsWith(form)),
-    );
+    ) ||
+    // "love" is one letter from "live", and "black" from "block": only a longer word is surely a slip.
+    (nearly && part.length > 5 && known.some((word) => isMistyped(part, word)));
   return (
     !typed.length ||
     [1, 2].some(
       (count) =>
         count <= typed.length &&
         isKnown(typed.slice(0, count).join("")) &&
-        begin(typed.slice(count), words),
+        begin(typed.slice(count), words, nearly),
     )
   );
 }
@@ -275,11 +279,16 @@ export function findSettings(
 ) {
   const typed = wordsIn(text);
   if (!typed.length) return [];
-  const place = ({ label, words, page }: Setting) =>
-    [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex((within) =>
-      begin(typed, wordsIn(within)),
-    );
-  return all.filter((setting) => place(setting) >= 0).toSorted((a, b) => place(a) - place(b));
+  const search = (nearly: boolean) => {
+    const place = ({ label, words, page }: Setting) =>
+      [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex((within) =>
+        begin(typed, wordsIn(within), nearly),
+      );
+    return all.filter((setting) => place(setting) >= 0).toSorted((a, b) => place(a) - place(b));
+  };
+  const found = search(false);
+  // With a letter wrong only where nothing is right.
+  return found.length ? found : search(true);
 }
 
 /** What a search finds here: only rows this device has. */
@@ -297,9 +306,10 @@ export function useSettingsSearch(text: string) {
     hasTv,
     couch: details,
   };
-  return findSettings(
-    settings.filter(({ page, has }) => canOpen(page) && (has?.(viewer) ?? true)),
-    text,
-    pageLabel,
+  const here = settings.filter(({ page, has }) => canOpen(page) && (has?.(viewer) ?? true));
+  // The header's search asks at every draw, also while it is the results that change.
+  return useMemo(
+    () => findSettings(here, text, pageLabel),
+    [text, here.map(({ page, label }) => `${page} ${label}`).join()],
   );
 }

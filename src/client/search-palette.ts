@@ -55,6 +55,7 @@ const scopes: Scope[] = [
   { source: "123MoviesFree", label: "123MoviesFree", words: ["123"] },
   { source: "AnimeSaturn", label: "AnimeSaturn", words: ["anime"] },
   { source: "AnimeUnity", label: "AnimeUnity", words: [] },
+  { source: "Live TV", label: "Live TV", words: ["tv", "television"] },
   { source: "avoid radio", label: "avoid radio", words: ["avoid"] },
   { source: "Radio playlists", label: "Radio playlists", words: ["playlists"] },
   { source: "Radio directory", label: "Radio directory", words: ["directory"] },

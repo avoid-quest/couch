@@ -29,6 +29,7 @@ export const sourceOrder = [
   "Spotify",
   "Twitch",
   "RaiPlay",
+  "Live TV",
   "avoid radio",
   "Radio playlists",
   "Radio directory",
@@ -80,7 +81,8 @@ function sortedUnder(hit: SearchHit): GroupId {
   if (hit.source === "Shared sources") return "shared";
   if (hit.collection === "Channel" || hit.source === "Twitch" || collectionName(hit) === "artist")
     return "channels";
-  if (hit.kind === "Radio" || (hit.source === "RaiPlay" && hit.live)) return "stations";
+  if (hit.kind === "Radio" || hit.channel || (hit.source === "RaiPlay" && hit.live))
+    return "stations";
   if (catalogues.includes(hit.source) || (hit.source === "RaiPlay" && hit.collection))
     return "films";
   if (["Mixcloud", "Radio archives"].includes(hit.source)) return "mixes";
@@ -216,7 +218,7 @@ export function topRank(query: string, typing = false) {
 }
 
 // Couch's own list, or one the house added.
-const ownLists = ["avoid radio", "Radio playlists"];
+const ownLists = ["avoid radio", "Radio playlists", "Live TV"];
 const isOwnStation = (hit: SearchHit) =>
   ownLists.includes(hit.source) || (!!hit.held && hit.kind === "Radio");
 const isArtist = (hit: SearchHit) => collectionName(hit) === "artist";
@@ -232,7 +234,7 @@ const isWork = (hit: SearchHit) =>
  * What people most likely mean by a search: the first of these rules that anything found fits.
  * 1. An artist and a title together name one release.
  * 2. What the house saved, played or has up next, by its name.
- * 3. A station of the house's lists, by the words of its name ("nts 2").
+ * 3. A station or a TV channel of the house's lists, by the words of its name ("nts 2", "rai 1").
  * 4. An artist of that name, whom at least two results of the source with their page are by: what a source finds for
  *    "Paranoid Android" is by Radiohead, not by the three who are called so.
  * 5. A film, a series or an archive's show of exactly that name.
@@ -475,6 +477,8 @@ export function useSearchGroups({
     best,
     /** Its room is kept. */
     awaitsBest: !best && !answered,
+    /** Nothing more comes, so what stands after the results stays where it is. */
+    isComplete: answered,
     groups: ready,
     count: all.length,
     loose: answered ? loose : [],

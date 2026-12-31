@@ -4,14 +4,13 @@ import { ButtonLink } from "@/components/ButtonLink";
 import { ContentLink } from "@/components/ContentLink";
 import { verbRow } from "@/components/DetailHeader";
 import { ArtLevel, useLevel } from "@/components/Level";
-import { MediaArtwork } from "@/components/MediaArtwork";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { detailHref } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { hitRelated } from "./Hits";
+import { HitArt, hitRelated } from "./Hits";
 import { hitSources, resultMeta, shapeOf } from "./search-hits";
 import type { SearchHit } from "./SearchOnlineResults";
 
@@ -55,12 +54,9 @@ export function BestMatch({ hit }: { hit: SearchHit }) {
           shape === "round" && "rounded-full",
         )}
       >
-        <MediaArtwork
-          thumbnail={hit.thumbnail}
-          images={hit.images}
-          title={hit.title}
-          collection={!!hit.collection && hit.collection !== "Album"}
-          className="aspect-auto size-full object-cover"
+        <HitArt
+          hit={hit}
+          className={cn("aspect-auto size-full", hit.channel ? "object-contain" : "object-cover")}
         />
         <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />
       </div>
