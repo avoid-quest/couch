@@ -83,7 +83,7 @@ export function StreamingCommunitySettings({
           />
           <Button
             type="submit"
-            variant="outline"
+            variant="secondary"
             disabled={
               !available ||
               page.isFetching ||

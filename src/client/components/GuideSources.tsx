@@ -9,6 +9,7 @@ import { Button, Input } from "@avoid.quest/ui";
 import { deviceName } from "@/copy";
 import { notice } from "@/toasts";
 import { Confirm } from "@/components/Confirm";
+import { Advanced } from "@/sections/settings/Advanced";
 
 export type GuideRequest = (path: string, init?: RequestInit) => Promise<Response>;
 type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean };
@@ -120,9 +121,7 @@ export function GuideSources({ request, sources, connected }: Props) {
         {!sources.length && (
           <Empty className="py-0">
             <EmptyHeader>
-              <EmptyDescription>
-                No sources yet. Add an M3U channel list below, with its XMLTV guide if you have one.
-              </EmptyDescription>
+              <EmptyDescription>No lists yet.</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -142,7 +141,7 @@ export function GuideSources({ request, sources, connected }: Props) {
             problem={<Problem error={error?.at === source.id ? error.reason : source.error} />}
           >
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={disabled}
               onClick={() => void mutate(`sources/${source.id}/refresh`, "POST", source.id)}
             >
@@ -160,8 +159,8 @@ export function GuideSources({ request, sources, connected }: Props) {
       </SettingsSection>
       <form onSubmit={(event) => void save(event)}>
         <SettingsSection
-          title={editing ? `Edit ${editing.name}` : "Add source"}
-          description={`URLs stay on ${deviceName(state?.installationName ?? details?.name)}. The XMLTV guide is optional; channel tvg-id must match its id.`}
+          title={editing ? `Edit ${editing.name}` : "Add a list"}
+          description={`Its address stays on ${deviceName(state?.installationName ?? details?.name)}.`}
         >
           <SettingsRow label="Name" htmlFor="guide-source-name">
             <Input
@@ -175,7 +174,7 @@ export function GuideSources({ request, sources, connected }: Props) {
               onChange={(event) => setName(event.target.value)}
             />
           </SettingsRow>
-          <SettingsRow label="M3U URL" htmlFor="guide-playlist-url">
+          <SettingsRow label="Address of an M3U list" htmlFor="guide-playlist-url">
             <Input
               id="guide-playlist-url"
               className="w-full"
@@ -192,22 +191,30 @@ export function GuideSources({ request, sources, connected }: Props) {
               placeholder={placeholder}
             />
           </SettingsRow>
-          <SettingsRow label="XMLTV URL" htmlFor="guide-xmltv-url">
-            <Input
-              id="guide-xmltv-url"
-              className="w-full"
-              type="password"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              autoCapitalize="none"
-              value={guideUrl}
-              maxLength={4096}
-              disabled={disabled}
-              onChange={(event) => setGuideUrl(event.target.value)}
-              placeholder={editing ? placeholder : "Optional"}
-            />
-          </SettingsRow>
+          <Advanced>
+            <SettingsSection>
+              <SettingsRow
+                label="Address of its guide"
+                htmlFor="guide-xmltv-url"
+                description="XMLTV. A channel's tvg-id must be the guide's id for it."
+              >
+                <Input
+                  id="guide-xmltv-url"
+                  className="w-full"
+                  type="password"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  value={guideUrl}
+                  maxLength={4096}
+                  disabled={disabled}
+                  onChange={(event) => setGuideUrl(event.target.value)}
+                  placeholder={editing ? placeholder : "Optional"}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          </Advanced>
           {error?.at === "form" && <Problem what="Couldn't save this list." error={error.reason} />}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={disabled}>
@@ -216,7 +223,7 @@ export function GuideSources({ request, sources, connected }: Props) {
             {editing?.hasGuide && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={disabled}
                 onClick={() => void save(undefined, true)}
               >

@@ -1,9 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Switch } from "@avoid.quest/ui";
+import { Problem } from "@/components/Problem";
+import { ChoiceRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import type { SourceKind } from "@/components/sourceTypes";
 import { useShell } from "@/sections/shell/AppShell";
+import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+import { videoQualityOptions } from "@/video-quality";
 import type { SettingsPage } from "../../../shared/settings-pages";
 import { SettingsLayout } from "./SettingsLayout";
 import { SettingsSources } from "./SettingsSources";
@@ -82,10 +84,11 @@ export function NetworkPage() {
   );
 }
 
-// Playback preferences belong to the active watching profile; any paired device changes them.
+// Languages, Autoplay and Speed belong to the active watching profile, and any paired device changes them. The quality is
+// this device's own, sent with what it starts.
 export function PlaybackPage() {
   const { credentials } = useShell();
-  const { connected, state, run, command } = useSessionGate();
+  const { connected, state, run, command, videoQualityPreference } = useSessionGate();
   const { administrator } = useSettingsScope();
   const profile = state?.activeProfile;
   const preferences = state?.preferences;
@@ -94,33 +97,36 @@ export function PlaybackPage() {
   });
   return (
     <SettingsLayout section="playback">
-      <SettingsSection>
-        {profile && preferences && credentials && (
-          <PlaybackPreferences
-            controls={state?.controls}
-            key={profile.id}
-            profile={profile}
-            preferences={preferences}
-            connected={connected}
-            onCommand={command}
+      {profile && preferences && credentials && (
+        <PlaybackPreferences
+          controls={state?.controls}
+          key={profile.id}
+          profile={profile}
+          preferences={preferences}
+          connected={connected}
+          onCommand={command}
+          advanced={
+            administrator && (
+              <SwitchRow
+                label="Ask every device where a shared source plays"
+                description="Off: only the device that pressed Play asks."
+                checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
+                disabled={!connected || chooser.isPending}
+                onCheckedChange={(enabled) => chooser.mutate(enabled)}
+              />
+            )
+          }
+        >
+          <ChoiceRow
+            label="Video quality"
+            description={`For video you start on ${thisDevice()}`}
+            value={videoQualityPreference.quality}
+            options={videoQualityOptions}
+            onValueChange={videoQualityPreference.save}
+            problem={<Problem error={videoQualityPreference.error} />}
           />
-        )}
-        {administrator && (
-          <SettingsRow
-            label="Ask every device where a shared source plays"
-            htmlFor="ask-every-device"
-            description="Off: only the device that pressed Play asks."
-          >
-            <Switch
-              size="sm"
-              id="ask-every-device"
-              checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
-              disabled={!connected || chooser.isPending}
-              onCheckedChange={(enabled) => chooser.mutate(enabled)}
-            />
-          </SettingsRow>
-        )}
-      </SettingsSection>
+        </PlaybackPreferences>
+      )}
     </SettingsLayout>
   );
 }

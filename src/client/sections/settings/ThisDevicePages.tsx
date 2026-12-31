@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
@@ -11,7 +10,6 @@ import { useShell } from "@/sections/shell/AppShell";
 import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
-import { videoQualityOptions } from "@/video-quality";
 import { version } from "../../../../package.json" with { type: "json" };
 import { Advanced } from "./Advanced";
 import { LiveCaptureRate } from "./AdvancedAudioSettings";
@@ -30,15 +28,7 @@ import { QuitAppSettings } from "./this-device/QuitAppSettings";
 
 export function ThisDevicePage() {
   const { credentials } = useShell();
-  const {
-    nativeHost,
-    localHost,
-    tvPresentation,
-    connected,
-    details,
-    state,
-    videoQualityPreference,
-  } = useSessionGate();
+  const { nativeHost, localHost, tvPresentation, connected, details, state } = useSessionGate();
   const { host, couch, administrator } = useSettingsScope();
   const share = useShowShare();
   const canCapture = !!navigator.mediaDevices?.getUserMedia;
@@ -65,18 +55,6 @@ export function ThisDevicePage() {
           )
         )}
         {!nativeHost && <KeepAwake />}
-        <SettingsRow
-          label="Online video quality"
-          description="For video you start here, wherever it plays."
-          problem={<Problem error={videoQualityPreference.error} />}
-        >
-          <ChoiceGroup
-            label="Online video quality"
-            value={videoQualityPreference.quality}
-            options={videoQualityOptions}
-            onValueChange={videoQualityPreference.save}
-          />
-        </SettingsRow>
         {/* Hidden from the header (a TV's default), Share starts here. */}
         {canCapture && !share.shown && (
           <SettingsRow label="Share screen or sound">

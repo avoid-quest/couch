@@ -2,12 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { DidntLoad } from "@/components/Problem";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { SettingsSection } from "@/components/SettingsRow";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { avoidRadioPlaylistId } from "../../../shared/radio";
-import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
+import { settingsPages } from "../../../shared/settings-pages";
 import { IptvSettings } from "./sources/IptvSettings";
 import { RadioSettings } from "./sources/RadioSettings";
 import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings";
@@ -18,7 +18,6 @@ import { useSessionGate } from "@/session/session-context";
 import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
 // Sharing this device is on This device; these are the Couch's own sources.
-const sourcePages = ["iptv", "radio", "streaming-community"] as const;
 const plural = (count: number, one: string) =>
   `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
 
@@ -50,43 +49,29 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
   });
   const { couch } = useSettingsScope();
   const radioSources = radio.data?.sources.filter((item) => item.id !== avoidRadioPlaylistId);
-  const queries = [iptv, radio, streaming];
-  const failed = queries.filter((query) => query.isError);
-  const status: Record<(typeof sourcePages)[number], string | undefined> = {
-    iptv:
-      iptv.data &&
-      (iptv.data.sources.length
-        ? `${plural(iptv.data.sources.length, "list")}, ${plural(
-            iptv.data.sources.reduce((total, item) => total + item.channelCount, 0),
-            "channel",
-          )}`
-        : "Not set up"),
-    radio:
-      radioSources &&
-      (radioSources.length ? plural(radioSources.length, "playlist") : "Built in only"),
-    "streaming-community": streaming.data?.origin,
-  };
-
+  const failed = [iptv, radio, streaming].filter((query) => query.isError);
+  const lists = iptv.data?.sources;
+  const channels = lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
   return (
     <>
       {canManage && (
         <SettingsSection aria-label="Sources">
-          {sourcePages.map((id) => (
-            <Link
-              key={id}
-              data-slot="field"
-              className="group text-muted-foreground hover:text-foreground"
-              to={settingsPages[`source-${id}` as SettingsPage].path}
-            >
-              <SettingsRow
-                label={settingsPages[`source-${id}` as SettingsPage].label}
-                description={status[id]}
-                className="grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_auto]"
-              >
-                <ChevronRight aria-hidden="true" className="size-4" />
-              </SettingsRow>
-            </Link>
-          ))}
+          <SourceLink
+            page="source-iptv"
+            status={
+              lists &&
+              (lists.length
+                ? `${plural(lists.length, "list")}, ${plural(channels, "channel")}`
+                : "No lists yet")
+            }
+          />
+          <SourceLink
+            page="source-radio"
+            status={
+              radioSources &&
+              (radioSources.length ? plural(radioSources.length, "list") : "avoid radio")
+            }
+          />
           {failed.length > 0 && (
             <DidntLoad
               title="Some of this didn't load"
@@ -103,7 +88,40 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
         administrator={canManage}
         couch={couch}
       />
-      <HiddenSettings credentials={credentials} connected={available} />
+      <HiddenSettings
+        credentials={credentials}
+        connected={available}
+        advanced={
+          canManage && (
+            <SettingsSection>
+              <SourceLink page="source-streaming-community" status={streaming.data?.origin} />
+            </SettingsSection>
+          )
+        }
+      />
     </>
+  );
+}
+
+/** A row that opens a source's own page. */
+function SourceLink({
+  page,
+  status,
+}: {
+  page: "source-iptv" | "source-radio" | "source-streaming-community";
+  status?: string;
+}) {
+  return (
+    <Link
+      data-slot="field"
+      className="flex min-h-16 items-center gap-6 border-b border-border/60 py-3"
+      to={settingsPages[page].path}
+    >
+      <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
+        <span className="text-body font-medium">{settingsPages[page].label}</span>
+        {status && <span className="text-meta text-muted-foreground">{status}</span>}
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+    </Link>
   );
 }
