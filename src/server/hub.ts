@@ -1291,6 +1291,8 @@ export async function createHub(options: HubOptions) {
       playback.unmapped =
         (player.timeline?.mapping === "unavailable" && player.playbackId) || undefined;
       observeSynced(playback);
+      // Nobody took what comes next, as where the queue can't be saved: its first seconds would play all the same.
+      if (player.status === "ended") forgetNext(playback);
       // Left alone and silent anyway, a Device goes on by itself: a group needs its lead to be heard again.
       if (player.status === "paused" && !grouped(playback)) return reconcile(playback);
       // Core's decoder for the clock alone failed, and the group plays on (scheduled-audio.ts):
