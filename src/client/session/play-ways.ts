@@ -96,16 +96,21 @@ export function tickChannel(ticks: Ticks, id: string, channel: "picture" | "soun
 }
 /**
  * The ticked Devices as Play on names them, in the list's order. One that shows the picture leads: it gives the group
- * its name, and the next Play goes to it. An item without a picture leaves both channels to Core.
+ * its name, and the next Play goes to it. What a Device no longer shares goes. An item without a picture leaves both
+ * channels to Core.
  */
 export const tickedOutputs = (
   ticks: Ticks,
   devices: PlayDevice[],
   picture: boolean,
 ): PlayOutput[] => {
-  const ticked = devices.flatMap(({ id }) => {
-    const tick = ticks.get(id);
-    return tick ? [{ deviceId: id, ...(picture ? tick : {}) }] : [];
+  const ticked = devices.flatMap((device): PlayOutput[] => {
+    const tick = ticks.get(device.id);
+    if (!tick) return [];
+    if (!picture) return [{ deviceId: device.id }];
+    const shows = tick.picture && device.picture,
+      sounds = tick.sound && device.sound;
+    return shows || sounds ? [{ deviceId: device.id, picture: shows, sound: sounds }] : [];
   });
   return ticked.toSorted((a, b) => Number(b.picture ?? false) - Number(a.picture ?? false));
 };

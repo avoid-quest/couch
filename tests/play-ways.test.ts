@@ -73,6 +73,12 @@ test("Several devices names what each plays there, the one with the picture firs
     { deviceId: "phone", picture: false, sound: true },
     { deviceId: "kitchen", picture: false, sound: true },
   ]);
+  // What the TV stops sharing while the list is open goes, and so does a Device left with nothing.
+  const changed = devices.map((item) => ({ ...item, picture: item.id === "phone", sound: true }));
+  expect(tickedOutputs(ticks, changed, true).map((output) => output.deviceId)).toEqual([
+    "phone",
+    "kitchen",
+  ]);
   // Core decides what an item without a picture plays where.
   expect(tickedOutputs(ticks, devices, false)).toEqual([
     { deviceId: "phone" },

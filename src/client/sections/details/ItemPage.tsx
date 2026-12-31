@@ -17,7 +17,7 @@ import { useStationSave } from "@/sections/home/on-air";
 import { useRemovals } from "@/sections/saved/removals";
 import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
-import { historyShape, savedShape } from "@/art-shape";
+import { hasOnlySound } from "@/art-shape";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
@@ -373,7 +373,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         save={item.url ? save : undefined}
         playOn={{
           disabled: blocked || !playable || !item.playable,
-          soundOnly: historyShape(item) === "square",
+          soundOnly: hasOnlySound(item.sourceLabel),
           run: (on) => action.mutate(() => play(start, on)),
         }}
         more={[
@@ -462,7 +462,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         }}
         playOn={{
           disabled: !connected || !shell.available || action.isPending,
-          soundOnly: savedShape(item) === "square",
+          soundOnly: hasOnlySound(savedSourceLabel(item)),
           run: (on) => action.mutate(() => play((on) => load("play", on), on)),
         }}
         more={[

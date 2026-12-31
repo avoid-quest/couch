@@ -831,7 +831,7 @@ function PastedList({
             label={listLabel("Play all", list.count)}
             disabled={disabled || !props.canPlay}
             onPlay={() => void send("play")}
-            actions={linkWays(send, { disabled, canPlay: props.canPlay, whole: true })}
+            actions={linkWays(target, send, { disabled, canPlay: props.canPlay, whole: true })}
           />
           <Button
             variant="ghost"

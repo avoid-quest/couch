@@ -12,12 +12,13 @@ import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Stage, StageTitle } from "@/components/Stage";
 import { MediaTile } from "@/components/MediaTile";
-import { historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
+import { hasOnlySound, historyShape, majorityShape, savedShape, type ArtShape } from "@/art-shape";
 import { historyCaption, mediaCaption, metaLine, savedCaption } from "@/media-caption";
 import { Shelf } from "@/components/Shelf";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
+import { savedSourceLabel } from "@/saved-source";
 import { FROM_START, usePlayOn, waysOf } from "@/components/PlayOn";
 import { PlayButton } from "@/components/PlayButton";
 import { verbRow } from "@/components/DetailHeader";
@@ -219,7 +220,7 @@ export function HomePage() {
     {
       label: "Play on",
       disabled: !resumable(item) || !item.playable,
-      soundOnly: historyShape(item) === "square",
+      soundOnly: hasOnlySound(item.sourceLabel),
       playOn: (on) => resume.mutate({ item, fromStart: item.position === 0, on }),
     },
     ...(resumes
@@ -247,7 +248,7 @@ export function HomePage() {
       {
         label: "Play on",
         disabled: !available,
-        soundOnly: savedShape(item) === "square",
+        soundOnly: hasOnlySound(savedSourceLabel(item)),
         playOn: start,
       },
       ...browserActions(item.url),

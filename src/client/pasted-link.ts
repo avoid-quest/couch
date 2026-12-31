@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { providerPageQuery } from "@/api/providers";
 import { radioSearchQuery } from "@/api/radio";
 import type { ApiCredentials } from "@/api/client";
+import { hasOnlySound } from "@/art-shape";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { dismiss, notice, pendingNotice } from "@/toasts";
@@ -12,6 +13,7 @@ import { isMediaFileUrl } from "../shared/media";
 import {
   liveOnPage,
   pastedPage,
+  providerNames,
   twitchChannelLogin,
   type LinkTarget,
   type ProviderId,
@@ -164,10 +166,16 @@ export function linkAction(
 
 /** The other ways to play a pasted link, sent as its verbs. */
 export const linkWays = (
+  target: LinkTarget | undefined,
   send: (verb: LinkVerb, on?: PlayOutput[]) => Promise<void>,
   { disabled, canPlay, whole }: { disabled: boolean; canPlay: boolean; whole?: boolean },
 ): MenuAction[] => [
-  { label: "Play on", disabled: disabled || !canPlay, playOn: (on) => void send("play", on) },
+  {
+    label: "Play on",
+    disabled: disabled || !canPlay,
+    soundOnly: !!target && hasOnlySound(providerNames[target.provider]),
+    playOn: (on) => void send("play", on),
+  },
   { label: "Play next", disabled, run: () => void send("next") },
   { label: whole ? "Queue all" : "Queue", disabled, run: () => void send("queue") },
 ];

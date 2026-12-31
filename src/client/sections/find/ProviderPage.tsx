@@ -30,7 +30,7 @@ import {
   type SearchResultSummary,
 } from "./SearchOnlineResults";
 import { DetailHeader } from "@/components/DetailHeader";
-import { artShape, type ArtShape } from "@/art-shape";
+import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
 import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
 import { collectionLinks } from "@/collection-target";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -506,7 +506,7 @@ function CollectionHeader({
         }
       }
       save={c.save && { saved: !!c.saved, run: c.save, disabled: c.disabled || c.saveDisabled }}
-      playOn={c.playOn && { run: c.playOn, disabled, soundOnly: shape === "square" }}
+      playOn={c.playOn && { run: c.playOn, disabled, soundOnly: hasOnlySound(c.source) }}
       more={[
         ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }, within) : []),
         ...browserActions(c.url),

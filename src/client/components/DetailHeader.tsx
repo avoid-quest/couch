@@ -218,17 +218,30 @@ export function DetailHeader({
               ]}
             />
           ) : (
-            queue && (
-              <Button
-                data-page-first={first === "queue" || undefined}
-                variant="ghost"
-                size="lg"
-                disabled={queueDisabled}
-                onClick={queue.run}
-              >
-                {queue.label}
-              </Button>
-            )
+            // Nothing to play now, as while a series' last episode plays: what it can still do stands for itself.
+            <>
+              {queue && (
+                <Button
+                  data-page-first={first === "queue" || undefined}
+                  variant="ghost"
+                  size="lg"
+                  disabled={queueDisabled}
+                  onClick={queue.run}
+                >
+                  {queue.label}
+                </Button>
+              )}
+              {next && (
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  disabled={next.disabled || queueAllowed === false}
+                  onClick={next.run}
+                >
+                  Play next
+                </Button>
+              )}
+            </>
           )}
           {save && (
             <SaveToggle

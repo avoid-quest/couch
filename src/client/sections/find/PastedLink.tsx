@@ -146,7 +146,7 @@ export function PastedLink({
             label="Play"
             disabled={disabled || !props.canPlay || !props.onCommand}
             onPlay={() => void send("play")}
-            actions={linkWays(send, {
+            actions={linkWays(target, send, {
               disabled: disabled || !props.onCommand,
               canPlay: props.canPlay,
             })}

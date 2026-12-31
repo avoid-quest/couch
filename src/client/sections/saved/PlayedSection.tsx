@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import { historyShape, majorityShape } from "@/art-shape";
+import { hasOnlySound, historyShape, majorityShape } from "@/art-shape";
 import { usePlayOn } from "@/components/PlayOn";
 import { historyQuery } from "@/api/progress";
 import { apiSend } from "@/api/client";
@@ -106,7 +106,7 @@ export function PlayedSection({
                   {
                     label: "Play on",
                     disabled: !playable || !item.playable,
-                    soundOnly: historyShape(item) === "square",
+                    soundOnly: hasOnlySound(item.sourceLabel),
                     playOn: (on) => void play(start, on),
                   },
                   {

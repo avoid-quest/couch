@@ -8,7 +8,7 @@ import { shapeRatio } from "@/components/Stage";
 import { metaLine, mediaCaption } from "@/media-caption";
 import { formatRuntime } from "@/time-format";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { savedShape } from "@/art-shape";
+import { hasOnlySound, savedShape } from "@/art-shape";
 import { savedSourceLabel } from "@/saved-source";
 import { usePlayOn } from "@/components/PlayOn";
 import { applyIdOrder, reorderedIds } from "@/lib/dnd";
@@ -168,7 +168,7 @@ export function ForLaterSection({
                     {
                       label: "Play on",
                       disabled: !connected || !canPlay || pending,
-                      soundOnly: savedShape(item) === "square",
+                      soundOnly: hasOnlySound(savedSourceLabel(item)),
                       playOn: (on) => act(item, "play", index, on),
                     },
                     {

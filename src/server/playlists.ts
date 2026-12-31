@@ -383,7 +383,10 @@ export function createPlaylists({
           const input = await body(request);
           authorize();
           fields(input, ["revision", "mode"]);
-          if (!["append", "next", "replace", "play"].includes(String(input.mode)))
+          if (
+            typeof input.mode !== "string" ||
+            !["append", "next", "replace", "play"].includes(input.mode)
+          )
             throw new PlaylistError("Choose whether to add, replace or play the playlist.");
           const row = get(id);
           requireRevision(row, input.revision);
@@ -391,7 +394,7 @@ export function createPlaylists({
           if (!entries.length)
             throw new PlaylistError("This playlist is empty. Save a queue before loading it.");
           if (
-            ["append", "next"].includes(String(input.mode)) &&
+            ["append", "next"].includes(input.mode) &&
             queue(playedBy).length + entries.length > 500
           )
             throw new PlaylistError(QUEUE_FULL);

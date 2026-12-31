@@ -8,7 +8,7 @@ import { stationSources, type RadioStation } from "../../../shared/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { DurationBar } from "@/components/DurationBar";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import { majorityShape, providerItemShape, type ArtShape } from "@/art-shape";
+import { hasOnlySound, majorityShape, providerItemShape, type ArtShape } from "@/art-shape";
 import { usePlayOn } from "@/components/PlayOn";
 import { applyIdOrder, reorderedIds } from "@/lib/dnd";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
@@ -225,7 +225,8 @@ export function SavedFavorites({
           {
             label: "Play on",
             disabled: !connected || !canPlay || pending,
-            soundOnly: shapeOf(favorite) === "square",
+            soundOnly:
+              favorite.kind === "radio" || hasOnlySound(providerNames[favorite.item.provider]),
             playOn: (on) => void enqueue(favorite, true, { on }),
           },
           {
