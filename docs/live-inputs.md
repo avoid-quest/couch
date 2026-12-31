@@ -3,7 +3,7 @@
 ## Use it
 
 - **Receivers**: a device lets others use its speakers and screen from its pairing
-  on. Change that in **Settings → This device → Let other devices use**; only that
+  on. Change that in **Settings → This device → Let others play here**; only that
   device can. The hosting app shares its own while **Share on network** is
   on.
 - **Publishing**: press **Share** in the header and choose **Screen**,

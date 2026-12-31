@@ -81,7 +81,7 @@ export function SettingsLayout({
               <Link to={back.to} state={{ detailFocus: { selector: back.focus, index: 0 } }} />
             }
           >
-            <ArrowLeft aria-hidden="true" />
+            <ArrowLeft aria-hidden="true" className="size-5" />
           </ButtonLink>
           <h1 tabIndex={-1} className="min-w-0 text-page font-semibold break-words outline-none">
             {pageLabel(section)}

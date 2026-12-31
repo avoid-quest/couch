@@ -1,18 +1,21 @@
-import { ClientAudioSettings } from "./AdvancedAudioSettings";
-import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
-import { Problem } from "@/components/Problem";
+import { useMutation } from "@tanstack/react-query";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Switch } from "@avoid.quest/ui";
-import { SectionRowsSettings } from "./SectionRowsSettings";
+import { Problem } from "@/components/Problem";
+import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { Button } from "@avoid.quest/ui";
+import { canSetReporting } from "@/error-reporting";
 import { homeRowLabels, removeFromHome, useHomeRows } from "@/sections/home/home-rows";
 import { ShareButton } from "@/sections/share/ShareControl";
 import { useShowShare } from "@/sections/share/show-share";
 import { useShell } from "@/sections/shell/AppShell";
+import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
+import { useUpdateCenter } from "@/session/update-center";
 import { videoQualityOptions } from "@/video-quality";
-import { settingsPages } from "../../../shared/settings-pages";
+import { version } from "../../../../package.json" with { type: "json" };
+import { Advanced } from "./Advanced";
+import { LiveCaptureRate } from "./AdvancedAudioSettings";
+import { SectionRowsSettings } from "./SectionRowsSettings";
 import { SettingsLayout } from "./SettingsLayout";
 import { useSettingsScope } from "./settings-scope";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
@@ -22,7 +25,6 @@ import { DeviceNameSettings } from "./this-device/DeviceNameSettings";
 import { DeviceSharingSettings } from "./this-device/DeviceSharingSettings";
 import { DeviceTextSize } from "./this-device/DeviceTextSize";
 import { QuitAppSettings } from "./this-device/QuitAppSettings";
-import { ButtonLink } from "@/components/ButtonLink";
 
 // What changes only on the device in hand, and what it lets others do.
 
@@ -36,57 +38,33 @@ export function ThisDevicePage() {
     details,
     state,
     videoQualityPreference,
-    screenWakeLock,
   } = useSessionGate();
   const { host, couch, administrator } = useSettingsScope();
   const share = useShowShare();
+  const canCapture = !!navigator.mediaDevices?.getUserMedia;
+  const hasLogs = !!couchApp && !tvPresentation;
   return (
     <SettingsLayout section="device">
       <SettingsSection>
         <DeviceNameSettings />
-        <ErrorReportingSetting />
-        {/* A TV shows the Couch's shared text size, which its TV page changes. */}
+        {/* The computer that runs the Couch lets others play while Share on network is on. */}
+        {!host && <DeviceSharingSettings />}
+        {/* A TV's text size is the Couch's: one for every TV, and an admin's to change. */}
         {!tvPresentation ? (
           <DeviceTextSize />
-        ) : details?.tvPresentation ? (
-          <SettingsRow label="Text size" description={`Shared by ${couch}.`}>
-            <ButtonLink variant="ghost" render={<Link to={settingsPages.tv.path} />}>
-              TV and sound
-              <ChevronRight aria-hidden="true" />
-            </ButtonLink>
-          </SettingsRow>
         ) : (
+          administrator &&
           state?.appearance && (
             <TvInterfaceSize
               appearance={state.appearance}
               credentials={credentials}
               connected={connected}
-              administrator={administrator}
+              administrator
               native
             />
           )
         )}
-        {!nativeHost && (
-          <SettingsRow
-            label="Keep screen awake"
-            htmlFor="keep-screen-awake"
-            description={screenWakeLock.reason || "While playing here."}
-            problem={<Problem error={screenWakeLock.error} />}
-          >
-            <Switch
-              size="sm"
-              id="keep-screen-awake"
-              checked={screenWakeLock.enabled}
-              disabled={!screenWakeLock.supported}
-              onCheckedChange={screenWakeLock.save}
-            />
-            {screenWakeLock.retryable && (
-              <Button variant="outline" onClick={screenWakeLock.retry}>
-                Try again
-              </Button>
-            )}
-          </SettingsRow>
-        )}
+        {!nativeHost && <KeepAwake />}
         <SettingsRow
           label="Online video quality"
           description="For video you start here, wherever it plays."
@@ -100,31 +78,83 @@ export function ThisDevicePage() {
           />
         </SettingsRow>
         {/* Hidden from the header (a TV's default), Share starts here. */}
-        {!!navigator.mediaDevices?.getUserMedia && (
-          <SettingsRow label="Show Share in the header" htmlFor="show-share">
-            <Switch size="sm" id="show-share" checked={share.shown} onCheckedChange={share.save} />
-            {!share.shown && <ShareButton tv={tvPresentation}>Share screen or sound</ShareButton>}
+        {canCapture && !share.shown && (
+          <SettingsRow label="Share screen or sound">
+            <ShareButton tv={tvPresentation}>Share</ShareButton>
           </SettingsRow>
         )}
       </SettingsSection>
-      {/* The rate is a Live input's, which only the computer that runs the Couch can share. */}
-      <ClientAudioSettings capture={localHost} />
       <CouchChoice
         credentials={credentials}
         installationName={state?.installationName ?? details?.name}
       />
-      {host ? (
-        <SettingsSection>
-          <SettingsRow
-            label="Let other devices use"
-            description={`${couch}'s speakers and screen are shared while Share on network is on.`}
-          />
-        </SettingsSection>
-      ) : (
-        <DeviceSharingSettings />
+      <SettingsSection>
+        <Version />
+        <QuitAppSettings host={host} couch={couch} />
+      </SettingsSection>
+      {(canCapture || canSetReporting || hasLogs) && (
+        <Advanced>
+          <SettingsSection>
+            {canCapture && (
+              <SwitchRow
+                label="Show Share in the header"
+                checked={share.shown}
+                onCheckedChange={share.save}
+              />
+            )}
+            {/* The rate is a Live input's, which only the computer that runs the Couch can share. */}
+            {localHost && <LiveCaptureRate />}
+            <ErrorReportingSetting />
+            {hasLogs && <Logs />}
+          </SettingsSection>
+        </Advanced>
       )}
-      <QuitAppSettings host={host} couch={couch} />
     </SettingsLayout>
+  );
+}
+
+function KeepAwake() {
+  const { screenWakeLock } = useSessionGate();
+  return (
+    <SwitchRow
+      label="Keep the screen awake while playing"
+      description={screenWakeLock.reason || undefined}
+      problem={
+        <Problem
+          error={screenWakeLock.error}
+          onRetry={screenWakeLock.retryable ? screenWakeLock.retry : undefined}
+        />
+      }
+      checked={screenWakeLock.enabled}
+      disabled={!screenWakeLock.supported}
+      onCheckedChange={screenWakeLock.save}
+    />
+  );
+}
+
+/** This app's own version, or that of the Couch a browser opened its page from. */
+function Version() {
+  const { targets } = useUpdateCenter();
+  const app = targets.find((target) => target.local)?.state?.version;
+  return (
+    <SettingsRow label="Version">
+      <span className="text-body text-muted-foreground tabular-nums">{app ?? version}</span>
+    </SettingsRow>
+  );
+}
+
+function Logs() {
+  const showing = useMutation({ mutationFn: async () => couchApp?.showLogs() });
+  return (
+    <SettingsRow
+      label="Logs"
+      description="What Couch did in this run and the one before."
+      problem={<Problem what="Couldn't open the logs." error={showing.error} />}
+    >
+      <Button variant="secondary" onClick={() => showing.mutate()}>
+        Show logs
+      </Button>
+    </SettingsRow>
   );
 }
 
