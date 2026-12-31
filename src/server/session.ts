@@ -1205,6 +1205,11 @@ export function createSession(
   };
 
   return {
+    /** What Up next shows: what played, plays and waits, and what Autoplay goes on with. */
+    evening: () => [
+      ...state.queue,
+      ...(state.autoplay?.enabled ? (continuation?.entries ?? []) : []),
+    ],
     // A page of the whole list Autoplay will play, from `offset`.
     autoplayPage(offset: number) {
       const entries = continuation?.entries ?? [];

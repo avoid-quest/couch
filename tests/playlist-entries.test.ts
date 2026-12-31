@@ -1,9 +1,13 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { capturePlaylistEntries, createPlaylists } from "../src/server/playlists";
 import type { SavedPlaylist } from "../src/shared/playlists";
+
+afterEach(() => {
+  setSystemTime();
+});
 
 test("a saved radio station or Live TV channel keeps its station", () => {
   const radio = {
@@ -60,4 +64,39 @@ test("what plays starts a list or joins one, once, and what a device shares join
     lists.close();
     rmSync(folder, { recursive: true });
   }
+});
+
+test("an evening is saved whole, named by the day it began, and can be named afterwards", async () => {
+  const song = (id: string) => ({ id, title: id, source: `web:https://soundcloud.com/a/${id}` });
+  const playlists = createPlaylists({
+    databasePath: ":memory:",
+    onChange: () => {},
+    queue: () => [song("played"), song("playing"), song("waiting")],
+    upNext: () => [song("waiting")],
+    loadQueue: () => {},
+  });
+  const send = async (path: string, body: unknown) => {
+    const request = new Request(`http://couch/api/playlists${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return (await playlists.handle(request)).json();
+  };
+  setSystemTime(new Date(2026, 11, 31, 23, 30));
+  const { playlist } = await send("", {});
+  expect(playlist.name).toBe("31 December");
+  expect(playlist.entries.map(({ title }: { title: string }) => title)).toEqual([
+    "played",
+    "playing",
+    "waiting",
+  ]);
+  // The party goes on past midnight.
+  setSystemTime(new Date(2027, 0, 1, 4, 30));
+  expect((await send("", {})).playlist.name).toBe("31 December 2");
+  setSystemTime(new Date(2027, 0, 1, 12));
+  expect((await send("", {})).playlist.name).toBe("1 January");
+  const rename = { operation: "rename", revision: 1, name: "New Year" };
+  expect((await send(`/${playlist.id}`, rename)).playlist.name).toBe("New Year");
+  playlists.close();
 });

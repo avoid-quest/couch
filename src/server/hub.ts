@@ -4490,16 +4490,21 @@ export async function createHub(options: HubOptions) {
   );
   // Saved Playbacks come back idle, with no outputs, until a Device plays them.
   for (const id of store.playbackIds()) settle(createPlayback(id));
-  const queueOf = (actor: PlaybackActor | undefined) => {
+  const shownTo = (actor: PlaybackActor | undefined) => {
     const deviceId = actor?.deviceId ?? hostId();
     const playback = lookedAt(deviceId);
     if (playback) requirePlayback(playback, deviceId);
+    return playback;
+  };
+  const queueOf = (actor: PlaybackActor | undefined) => {
+    const playback = shownTo(actor);
     return playback ? stateOf(playback) : idle();
   };
   const playlists = createPlaylists({
     databasePath: options.databasePath,
     onChange: () => invalidate("playlists"),
     queue: (playedBy) => queueOf(playedBy).queue,
+    evening: (playedBy) => shownTo(playedBy)?.session.evening() ?? [],
     upNext: (playedBy) => upcomingQueue(queueOf(playedBy)),
     loadQueue: (entries, mode, authorize, playedBy, title) => {
       const playback = mediaPlayback(playedBy, mode === "play");
