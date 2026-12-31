@@ -870,7 +870,8 @@ export function PlayerPage({
             closeQueue();
             return;
           }
-          if (audioOnly || !active || !playbackId || !transportReady || !pausable) return;
+          // Beside artwork there is no picture to press: a film may play on another device or in mpv's own window.
+          if (artworkStage || !active || !playbackId || !transportReady || !pausable) return;
           // A double-click's second click undoes its first, so the double-click only toggles fullscreen.
           clicked.current = event.detail % 2 ? underway : !clicked.current;
           void run({ type: "pause", playbackId, paused: clicked.current });
