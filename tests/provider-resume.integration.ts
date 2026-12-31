@@ -397,22 +397,13 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       now: () => (time += 1000),
     },
   );
-  const viewing = Object.assign(session as unknown as Viewing, {
-    editProgress: (mediaId: string, changes: { clearResume?: boolean }) =>
-      store.editSharedProgress("household", mediaId, changes, { title: "" }),
-    restoreProgress: store.restoreSharedProgress,
-  });
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: { store, session: viewing },
+    viewing: { store, session: session as unknown as Viewing },
   });
-  const ask = async (path: string, body?: unknown) => {
+  const ask = async (path: string) => {
     const response = await catalog.handle(
-      new Request(`http://couch.local/api/progress/${path}`, {
-        method: body ? "POST" : "GET",
-        headers: { "Content-Type": "application/json" },
-        body: body && JSON.stringify(body),
-      }),
+      new Request(`http://couch.local/api/progress/${path}`),
       false,
     );
     assert.equal(response.status, 200);
@@ -421,6 +412,14 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   return {
     session,
     ask,
+    /** Takes it out of Continue, and gives back what Undo does. */
+    remove: (entry: QueueEntry) => {
+      const mediaId = playbackMediaId(entry)!;
+      const rows = store.sharedProgressRows(mediaId);
+      store.clearResume(mediaId);
+      const left = store.sharedProgressRows(mediaId);
+      return () => store.restoreSharedProgress(rows, left);
+    },
     play: async (entry: QueueEntry, position: number, end: "ended" | "stop") => {
       session.command({ type: "enqueue", entry, playNow: true });
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -468,9 +467,9 @@ test("the next episode leaves Continue at Remove, and Undo brings it back", asyn
     await couch.play(episode(1), 1400, "ended");
     const next = encodeURIComponent(playbackMediaId(episode(2))!);
     assert.equal((await couch.ask(next)).item.title, "Episode 2");
-    const { undoToken } = await couch.ask(next, { clearResume: true });
+    const undo = couch.remove(episode(2));
     assert.deepEqual(await couch.held(), []);
-    await couch.ask("undo", { token: undoToken });
+    undo();
     assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
   } finally {
     couch.close();
@@ -533,10 +532,9 @@ test("a series that was finished, or taken out further on, leaves no earlier epi
     assert.deepEqual(await couch.held(), []);
     await couch.play({ ...episode(1), id: "again" }, 1400, "ended");
     await couch.play(episode(4), 700, "stop");
-    const further = encodeURIComponent(playbackMediaId(episode(4))!);
-    const { undoToken } = await couch.ask(further, { clearResume: true });
+    const undo = couch.remove(episode(4));
     assert.deepEqual(await couch.held(), []);
-    await couch.ask("undo", { token: undoToken });
+    undo();
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
   } finally {
     couch.close();

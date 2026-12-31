@@ -4,6 +4,7 @@ import type { ApiCredentials } from "@/api/client";
 import { identifiedSongsQuery } from "@/api/identified-songs";
 import { IdentifiedSongItem } from "@/components/IdentifiedSongItem";
 import { useShell } from "@/sections/shell/shell-context";
+import { hasWords } from "./kept";
 import { SavedEmpty, SavedStatus } from "./SavedStatus";
 
 export function IdentifiedSection({
@@ -21,9 +22,8 @@ export function IdentifiedSection({
   });
   const { available, playHistory } = useShell();
   const all = connected ? (data?.items ?? []) : [];
-  const text = search.trim().toLocaleLowerCase();
   const items = all.filter(({ track, heardIn }) =>
-    [track?.title, track?.artist, heardIn.title].join(" ").toLocaleLowerCase().includes(text),
+    hasWords([track?.title, track?.artist, heardIn.title].join(" "), search),
   );
   return (
     <section aria-label="Identified songs">
@@ -32,7 +32,9 @@ export function IdentifiedSection({
         <DidntLoad title="Your identified songs didn't load" error={error} onRetry={refetch} />
       )}
       {connected && !isPending && !error && !items.length && (
-        <SavedEmpty title={text ? `Nothing found for “${search}”` : "No identified songs yet"}>
+        <SavedEmpty
+          title={search.trim() ? `Nothing found for “${search}”` : "No identified songs yet"}
+        >
           Choose Identify song while something plays, and its name waits here.
         </SavedEmpty>
       )}

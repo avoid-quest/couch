@@ -15,8 +15,7 @@ import type { MenuAction } from "@/components/RowMenu";
 import { SortableRow, useDndSensors } from "@/lib/dnd";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { formatDuration } from "@/time-format";
-import { failed } from "@/toasts";
+import { formatRuntime } from "@/time-format";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import type { PlaylistLoadMode, SavedPlaylist } from "../../../shared/playlists";
 import { upcomingQueue } from "../../../shared/queue";
@@ -139,9 +138,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
       totalDuration: null,
     };
     onBack();
-    await removals
-      .fromSaved([{ key: id, kind: "list", item }], { title: name })
-      .catch((reason) => failed("Couldn't delete", reason, { about: { title: name } }));
+    await removals.fromSaved([{ key: id, kind: "list", item }], { title: name });
   };
 
   return (
@@ -244,7 +241,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                       title={entry.title}
                       meta={
                         !entry.endless && entry.duration != null
-                          ? formatDuration(entry.duration)
+                          ? formatRuntime(entry.duration)
                           : undefined
                       }
                       actions={

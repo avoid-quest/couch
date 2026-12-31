@@ -110,6 +110,7 @@ function SavedList() {
   const chosen = shown.filter((kept) => picked?.has(kept.key));
   const what = {
     title: chosen.length === 1 && chosen[0] ? factsOf(chosen[0]).title : `${chosen.length} items`,
+    several: chosen.length > 1,
   };
   const toggle = (key: string) => {
     const next = new Set(picked);
@@ -124,7 +125,7 @@ function SavedList() {
     sort !== "own" || kept.kind === "list" || kept.kind === "played"
       ? []
       : ([-1, 1] as const).map((by) => {
-          const run = move(kept, by);
+          const run = move(kept, by, shown);
           return {
             label: by < 0 ? "Move up" : "Move down",
             disabled: !run,

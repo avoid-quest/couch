@@ -22,6 +22,8 @@ export type About = {
   title: string;
   thumbnail?: string;
   images?: CoverSizes;
+  /** It is about more than one thing, so no picture stands for it. */
+  several?: boolean;
 };
 /** A station has a name and a logo where other things have a title and a picture. */
 export const aboutStation = ({ name, logoUrl }: { name: string; logoUrl?: string }): About => ({
@@ -160,7 +162,11 @@ export const failed = (
     decision,
   );
 
-export type UndoLimits = Pick<Line, "stands"> & { until?: number };
+export type UndoLimits = Pick<Line, "stands"> & {
+  until?: number;
+  /** Whether a second time does no harm, as it names what it takes back, so that Try again can stand beside it. */
+  repeats?: boolean;
+};
 export const undoable = (
   text: string,
   undo: () => void,

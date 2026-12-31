@@ -100,7 +100,7 @@ export function useStationSave() {
       await client.invalidateQueries({ queryKey: radioFavoritesListQuery(credentials).queryKey });
     },
     onError: (error, { station, saved }) =>
-      failed(saved ? "Couldn't remove" : "Couldn't save", error, {
+      failed("Couldn't save", error, {
         about: aboutStation(station),
         retry: () => toggle.mutate({ station, saved }),
       }),

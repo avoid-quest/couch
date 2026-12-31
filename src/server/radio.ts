@@ -12,6 +12,7 @@ import { Effect, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { runtime } from "./runtime";
 import { createTurns } from "./turns";
+import { takeRows, type Take } from "./saved";
 import { rememberSavedAt, savedTime, savedTimes } from "./saved-at";
 import { openDatabase } from "./sqlite";
 import {
@@ -546,6 +547,19 @@ export function createRadio({
       if (current?.id !== id)
         throw new RadioError("That station is gone. Refresh its list or add it again.", 404);
       return current;
+    },
+    /** Takes several out at once (saved.ts). */
+    takeFavorites(asked: Parameters<Take>[0]) {
+      const taken = takeRows(db, "radio_favorites", asked);
+      if (!taken) return;
+      onChange();
+      return {
+        count: taken.count,
+        putBack: () => {
+          taken.putBack();
+          onChange();
+        },
+      };
     },
     favorites(): RadioStation[] {
       assertOpen();

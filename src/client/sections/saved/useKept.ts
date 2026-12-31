@@ -9,7 +9,7 @@ import { radioFavoritesListQuery } from "@/api/radio";
 import { applyIdOrder } from "@/lib/dnd";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import type { Kept } from "./kept";
+import { orderPast, type Kept } from "./kept";
 
 type Ordered = "later" | "provider" | "radio";
 const paths = {
@@ -77,14 +77,12 @@ export function useKept() {
       })),
     ];
   }, [later.data, favorites.data, stations.data, lists.data, played.data, moving]);
-  /** One up or down among its own kind; undefined where it can't go. */
-  const move = ({ kind, item }: Kept, by: -1 | 1) => {
+  /** Past the next one of its kind that is `shown`, up or down; undefined where it can't go. */
+  const move = (kept: Kept, by: -1 | 1, shown: Kept[]) => {
+    const { kind } = kept;
     if (kind === "list" || kind === "played" || !connected || moving) return;
-    const order = all.flatMap((other) => (other.kind === kind ? [other.item.id] : []));
-    const from = order.indexOf(item.id);
-    const other = order[from + by];
-    if (from < 0 || other === undefined) return;
-    return () => reorder.mutate({ kind, order: order.with(from, other).with(from + by, item.id) });
+    const order = orderPast(all, shown, kept, by);
+    return order && (() => reorder.mutate({ kind, order }));
   };
   const named = [
     { what: "What you saved", query: later },

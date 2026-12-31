@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { keptFor, type Kept } from "../src/client/sections/saved/kept";
+import { hasWords, keptFor, orderPast, type Kept } from "../src/client/sections/saved/kept";
 import { createProviders } from "../src/server/providers";
 import type { ProviderId, ProviderItem } from "../src/shared/providers";
 
@@ -92,6 +92,30 @@ test("a search finds every word, wherever it stands and without its accents", ()
   expect(keys(undefined, "own", "tutte cosi")).toEqual(["Così fan tutte"]);
   expect(keys(undefined, "own", "spotify")).toEqual(["Texas Sun"]);
   expect(keys("music", "own", "cosi")).toEqual([]);
+});
+
+test("identified songs are searched like the rest", () => {
+  expect(hasWords("Halo Beyoncé Radio Alhara", "beyonce halo")).toBe(true);
+  expect(hasWords("Halo Beyoncé Radio Alhara", "beyonce hello")).toBe(false);
+});
+
+test("Move goes past the next one that is shown, whatever a filter leaves out in between", () => {
+  const own = keptFor(all, "channels", "own", "");
+  const [artist] = own.slice(-1);
+  const kexp = own[0];
+  if (!artist || !kexp) throw new Error("Two channels are saved.");
+  const channels = all.flatMap((kept) => (kept.kind === "provider" ? [kept.item.id] : []));
+  const [first, second, ...rest] = channels;
+  // Past Mordechai and One Piece, which aren't channels, if they stood in between.
+  const between = [
+    kexp,
+    ...all.filter((kept) => kept.kind === "provider" && kept !== kexp && kept !== artist),
+    artist,
+  ];
+  const moved = orderPast(between, own, artist, -1);
+  expect(moved?.slice(0, 2)).toEqual([second, first]);
+  expect(moved?.toSorted()).toEqual([first, second, ...rest].flatMap((id) => id ?? []).toSorted());
+  expect(orderPast(between, own, artist, 1)).toBeUndefined();
 });
 
 test("a channel keeps when it was saved, also through Undo and when it is saved again", async () => {

@@ -6,10 +6,11 @@ import {
   type ArtShape,
 } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
+import { reorderedIds } from "@/lib/dnd";
 import { collectionSubtitle, historyCaption, mediaCaption, metaLine } from "@/media-caption";
 import { savedSourceLabel } from "@/saved-source";
 import { collectionLabel } from "@/sections/find/SearchOnlineResults";
-import { formatDuration, formatRuntime } from "@/time-format";
+import { formatRuntime } from "@/time-format";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { SavedPlaylistSummary } from "../../../shared/playlists";
 import {
@@ -123,8 +124,8 @@ export function factsOf(kept: Kept): Facts {
           caption.meta,
           item.duration != null &&
             (item.position > 0
-              ? `${formatDuration(Math.max(0, item.duration - item.position))} left`
-              : formatDuration(item.duration)),
+              ? `${formatRuntime(Math.max(0, item.duration - item.position))} left`
+              : formatRuntime(item.duration)),
         ),
         tab: "played",
         shape: historyShape(item),
@@ -136,15 +137,33 @@ export function factsOf(kept: Kept): Facts {
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
-/** What a tab shows: of a search every word, wherever it stands. What has no time or length comes last, as it was. */
+/** Whether a text has every word of a search, wherever it stands and without its accents. */
+export function hasWords(text: string, search: string) {
+  const within = plain(text);
+  return plain(search)
+    .split(/\s+/)
+    .every((word) => within.includes(word));
+}
+
+/**
+ * The order of one kind once `kept` went past the next one of its kind that is `shown`: what a filter or a search leaves
+ * out in between goes along, or a press would do nothing anybody sees.
+ */
+export function orderPast(all: Kept[], shown: Kept[], kept: Kept, by: -1 | 1) {
+  const own = (list: Kept[]) => list.filter((other) => other.kind === kept.kind);
+  const visible = own(shown);
+  const next = visible[visible.findIndex((other) => other.key === kept.key) + by];
+  const order = next && reorderedIds(own(all), (other) => other.key, kept.key, next.key);
+  return order?.map(({ item }) => ("mediaId" in item ? item.mediaId : item.id));
+}
+
+/** What a tab shows. What has no time or length comes last, as it was. */
 export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort, search: string) {
-  const words = plain(search).split(/\s+/).filter(Boolean);
   const found = all
     .map((kept) => ({ kept, facts: factsOf(kept) }))
     .filter(({ facts }) => {
       if (tab ? facts.tab !== tab : facts.tab === "played") return false;
-      const text = plain(`${facts.title} ${facts.meta}`);
-      return words.every((word) => text.includes(word));
+      return hasWords(`${facts.title} ${facts.meta}`, search);
     });
   if (sort === "name") found.sort((a, b) => a.facts.title.localeCompare(b.facts.title));
   if (sort === "newest") found.sort((a, b) => (b.kept.at ?? 0) - (a.kept.at ?? 0));

@@ -1,6 +1,5 @@
 import { setImmediate } from "node:timers/promises";
 import { Predicate } from "effect";
-import { SecureRandom } from "effect/crypto";
 import {
   mediaIdentity,
   providerForUrl,
@@ -19,7 +18,7 @@ import { howItAnswers } from "../shared/search-words";
 import { validProviderCollection } from "./validation";
 import { RadioError, type createRadio } from "./radio";
 import { playbackMediaId, ViewingError } from "./progress";
-import type { ProgressSnapshot, Store } from "./store";
+import type { Store } from "./store";
 import { ControllerError } from "./devices";
 import { StatusError } from "./messages";
 
@@ -45,13 +44,6 @@ export type Viewing = {
   namePerson(id: string, name: unknown, expectedName: string): WatchingProfile;
   removeProfile(id: string, expectedName: string): WatchingProfile;
   selectProfile(id: string): WatchingProfile;
-  editProgress(
-    mediaId: string,
-    changes: { watched?: boolean; clearResume?: boolean },
-    item: { title: string },
-  ): void;
-  removeHistory(mediaId: string): ProgressSnapshot;
-  restoreProgress(removed: ProgressSnapshot, expected?: ProgressSnapshot): void;
   loadQueue(
     entries: QueueEntry[],
     mode: "append" | "replace" | "play",
@@ -120,24 +112,6 @@ function queryInteger(
 }
 
 export function createCatalog({ radio, viewing }: Services) {
-  type ProgressRows = ProgressSnapshot;
-  const progressUndo = new Map<
-    string,
-    {
-      rows: ProgressRows;
-      expected: ProgressRows;
-      expiresAt: number;
-      timer: ReturnType<typeof setTimeout>;
-    }
-  >();
-  const rememberProgress = (rows: ProgressRows, expected: ProgressRows = []) => {
-    const undoToken = SecureRandom.uuidV4Unsafe();
-    const expiresAt = Date.now() + 6_000;
-    const timer = setTimeout(() => progressUndo.delete(undoToken), 6_000);
-    timer.unref?.();
-    progressUndo.set(undoToken, { rows, expected, expiresAt, timer });
-    return { undoToken, expiresAt };
-  };
   // A media ID is its source's hash, so its identity never changes. Kept, as Continue compares every play since its
   // oldest item on the thread that also sends Live's sound.
   const identities = new Map<string, string | undefined>();
@@ -379,20 +353,6 @@ export function createCatalog({ radio, viewing }: Services) {
           viewing.refreshHistory?.(items);
           return Response.json({ items, profile: activeProfile });
         }
-        if (viewing && pathname === "/api/progress/undo") {
-          if (request.method !== "POST") return methodNotAllowed("POST");
-          const changes = await body(request);
-          authorize();
-          if (Object.keys(changes).length !== 1 || typeof changes.token !== "string")
-            throw new RequestError("Send the removal token.");
-          const removal = progressUndo.get(changes.token);
-          if (!removal || removal.expiresAt < Date.now())
-            throw new RequestError("It's too late to undo this.", 410);
-          viewing.session.restoreProgress(removal.rows, removal.expected);
-          clearTimeout(removal.timer);
-          progressUndo.delete(changes.token);
-          return Response.json({ ok: true });
-        }
         const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/.exec(pathname);
         if (viewing && historyQueue) {
           if (request.method !== "POST") return methodNotAllowed("POST");
@@ -488,8 +448,7 @@ export function createCatalog({ radio, viewing }: Services) {
           return Response.json({ ok: true });
         }
         if (viewing && pathname.startsWith("/api/progress/")) {
-          if (!["GET", "POST", "DELETE"].includes(request.method))
-            return methodNotAllowed("GET, POST, DELETE");
+          if (request.method !== "GET") return methodNotAllowed("GET");
           let mediaId: string;
           try {
             mediaId = decodeURIComponent(pathname.slice("/api/progress/".length));
@@ -497,40 +456,9 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Invalid media identity.");
           }
           if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
-          if (request.method === "GET") {
-            const item = viewing.store.sharedProgress(mediaId);
-            if (!item) throw new RequestError("It's no longer in Played.", 404);
-            return Response.json({ item: historyView(item) });
-          }
-          if (request.method === "DELETE") {
-            authorize();
-            const rows = viewing.session.removeHistory(mediaId);
-            return Response.json({ ok: true, ...rememberProgress(rows) });
-          }
-          const changes = await body(request);
-          authorize();
-          if (
-            Object.keys(changes).some((key) => !["watched", "clearResume"].includes(key)) ||
-            (changes.watched !== undefined && typeof changes.watched !== "boolean") ||
-            (changes.clearResume !== undefined && changes.clearResume !== true) ||
-            (changes.watched === undefined && changes.clearResume === undefined)
-          )
-            throw new RequestError("Choose a watched state or clear the resume position.");
           const item = viewing.store.sharedProgress(mediaId);
-          if (!item)
-            throw new RequestError("Couch doesn't know this anymore. Search for it again.", 404);
-          const before = changes.clearResume ? viewing.store.sharedProgressRows(mediaId) : null;
-          viewing.session.editProgress(
-            mediaId,
-            changes as { watched?: boolean; clearResume?: boolean },
-            { title: item.title },
-          );
-          return Response.json({
-            progress: viewing.store.sharedProgress(mediaId),
-            ...(before?.length
-              ? rememberProgress(before, viewing.store.sharedProgressRows(mediaId))
-              : {}),
-          });
+          if (!item) throw new RequestError("It's no longer in Played.", 404);
+          return Response.json({ item: historyView(item) });
         }
         const playlist = /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(pathname);
         if (playlist) {

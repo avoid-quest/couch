@@ -1005,26 +1005,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
         }
       })();
     },
-    editSharedProgress(
-      profileId: string,
-      mediaId: string,
-      changes: { watched?: boolean; clearResume?: boolean },
-      item: { title: string },
-    ) {
-      db.transaction(() => {
-        profileId = latestProgress(mediaId)?.profileId ?? profileId;
-        db.query(
-          "INSERT OR IGNORE INTO viewing_progress (profileId, mediaId, title) VALUES (?, ?, ?)",
-        ).run(profileId, mediaId, item.title);
-        if (changes.watched !== undefined)
-          db.query(
-            "UPDATE viewing_progress SET watched = ? WHERE profileId = ? AND mediaId = ?",
-          ).run(Number(changes.watched), profileId, mediaId);
-        if (changes.clearResume)
-          db.query(
-            "UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE profileId = ? AND mediaId = ?",
-          ).run(profileId, mediaId);
-      })();
+    clearResume(mediaId: string) {
+      db.query("UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE mediaId = ?").run(
+        mediaId,
+      );
     },
     takeSharedProgress(mediaId: string): ProgressSnapshot {
       return db

@@ -32,11 +32,7 @@ function useItemVerbs() {
         retry: wasAnswered(reason) ? () => queueItem(about, work) : undefined,
       }),
     );
-  const remove = (about: About, work: () => Promise<unknown>) =>
-    void work().catch((reason) =>
-      failed("Couldn't remove", reason, { about, retry: () => remove(about, work) }),
-    );
-  return { queueItem, remove };
+  return { queueItem };
 }
 
 /** What one can do with something played before: `resume` is its press in Continue, and `menu` the rest. */
@@ -48,7 +44,6 @@ export function useHistoryActions() {
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
   const queuePlayed = useQueuePlayed(credentials);
-  const { remove } = useItemVerbs();
   const start = useMutation({
     mutationFn: ({
       item,
@@ -65,7 +60,6 @@ export function useHistoryActions() {
   const resume = (item: HistoryItem, on?: PlayOutput[]) =>
     start.mutate({ item, fromStart: item.position === 0, on });
   const openDetails = (item: HistoryItem) => details.open(itemLocation("history", item.mediaId));
-  const removeFromContinue = (item: HistoryItem) => remove(item, () => removals.fromContinue(item));
   const menu = (item: HistoryItem, isInContinue: boolean): MenuAction[] => [
     { label: resumeVerb(item), disabled: !canPlay(item), run: () => resume(item) },
     ...(isInContinue ? [{ label: "Details", run: () => openDetails(item) }] : []),
@@ -95,12 +89,12 @@ export function useHistoryActions() {
           {
             label: "Remove from Continue",
             disabled: !connected,
-            run: () => removeFromContinue(item),
+            run: () => void removals.fromContinue(item),
           },
         ]
       : []),
   ];
-  return { canPlay, resume, openDetails, removeFromContinue, menu };
+  return { canPlay, resume, openDetails, removeFromContinue: removals.fromContinue, menu };
 }
 
 export function useSavedMenu() {
@@ -108,7 +102,7 @@ export function useSavedMenu() {
   const { connected } = useSessionGate();
   const { play } = usePlayOn();
   const removals = useRemovals(credentials);
-  const { queueItem, remove } = useItemVerbs();
+  const { queueItem } = useItemVerbs();
   return (item: ForLaterItem): MenuAction[] => {
     const start = (on?: PlayOutput[]) =>
       void play((on) => loadForLater(credentials, item.id, "play", on), on).catch((reason) =>
@@ -134,7 +128,7 @@ export function useSavedMenu() {
       {
         label: "Remove",
         disabled: !connected,
-        run: () => remove(item, () => removals.fromLater(item)),
+        run: () => void removals.fromLater(item),
       },
     ];
   };
@@ -150,7 +144,6 @@ export function useFoundActions() {
   const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
   const favorites = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
   const removals = useRemovals(credentials);
-  const { remove } = useItemVerbs();
   // An album is kept as a channel is, whole.
   const save = async (item: ProviderItem) => {
     try {
@@ -196,7 +189,7 @@ export function useFoundActions() {
         label: unsave ? "Saved" : "Save",
         pressed: !!unsave,
         disabled: !connected || !later.data || !favorites.data,
-        run: () => (unsave ? remove(item, unsave) : void save(item)),
+        run: () => void (unsave ? unsave() : save(item)),
       },
       ...browserActions(item.url),
       { label: "Hide", disabled: !connected, run: () => void hide(item) },

@@ -1,4 +1,5 @@
 import { SecureRandom } from "effect/crypto";
+import { takeRows, type Take } from "./saved";
 import { savedTimes } from "./saved-at";
 import { openDatabase } from "./sqlite";
 import type { ForLaterReference } from "../shared/for-later";
@@ -6,8 +7,7 @@ import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
 import { capturePlaylistEntries } from "./playlists";
-import { CHANGED_ELSEWHERE, PLAY_CANCELED } from "./messages";
-import { savedUndoMs } from "../shared/undo";
+import { PLAY_CANCELED } from "./messages";
 
 type Options = {
   databasePath: string;
@@ -31,7 +31,6 @@ type Options = {
   ) => void;
 };
 type Row = { id: string; entry: string };
-type RemovedRow = Row & { source: string; savedAt: number; position: number };
 const publicItem = (entry: QueueEntry) => {
   const { source, automaticTitle: _automaticTitle, ...item } = entry;
   return { ...item, ...(source.startsWith("web:") ? { url: source.slice(4) } : {}) };
@@ -49,9 +48,6 @@ export function createForLater({
   const db = openDatabase(databasePath);
   db.exec(
     "CREATE TABLE IF NOT EXISTS for_later (id TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, entry TEXT NOT NULL, savedAt INTEGER NOT NULL)",
-  );
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS for_later_undo (token TEXT PRIMARY KEY, item TEXT NOT NULL, expiresAt INTEGER NOT NULL)",
   );
   if (
     !db
@@ -79,6 +75,19 @@ export function createForLater({
     return JSON.parse(row.entry) as QueueEntry;
   };
   return {
+    /** Takes several out at once (saved.ts). */
+    take(asked: Parameters<Take>[0]) {
+      const taken = takeRows(db, "for_later", asked);
+      if (!taken) return;
+      onChange();
+      return {
+        count: taken.count,
+        putBack: () => {
+          taken.putBack();
+          onChange();
+        },
+      };
+    },
     async handle(
       request: Request,
       authorize = () => {},
@@ -209,7 +218,8 @@ export function createForLater({
         if (path === "/api/for-later/reorder") {
           if (request.method !== "POST")
             return new Response(null, { status: 405, headers: { Allow: "POST" } });
-          const body = await settingField(request, "order");
+          // 500 of them don't fit in what a setting takes.
+          const body = await settingField(request, "order", 64 * 1024);
           authorize();
           const ids =
             Array.isArray(body) &&
@@ -226,43 +236,6 @@ export function createForLater({
           })();
           onChange();
           return Response.json({ ok: true });
-        }
-        if (path === "/api/for-later/restore") {
-          if (request.method !== "POST")
-            return new Response(null, { status: 405, headers: { Allow: "POST" } });
-          const token = await settingField(request, "token");
-          authorize();
-          if (typeof token !== "string" || !/^[\w-]{1,80}$/.test(token))
-            throw new ControllerError("Choose an item to restore.");
-          const item = db.transaction(() => {
-            const saved = db
-              .query<{ item: string; expiresAt: number }, [string]>(
-                "SELECT item, expiresAt FROM for_later_undo WHERE token = ?",
-              )
-              .get(token);
-            if (!saved || saved.expiresAt <= Date.now())
-              throw new ControllerError("It's too late to undo this.", 404);
-            const row = JSON.parse(saved.item) as RemovedRow;
-            if (
-              db.query("SELECT 1 FROM for_later WHERE source = ? OR id = ?").get(row.source, row.id)
-            )
-              throw new ControllerError(CHANGED_ELSEWHERE, 409);
-            if (
-              db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
-                .count >= 500
-            )
-              throw new ControllerError("Saved is full (500). Remove something first.");
-            db.query("UPDATE for_later SET position = position + 1 WHERE position >= ?").run(
-              row.position,
-            );
-            db.query(
-              "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, ?)",
-            ).run(row.id, row.source, row.entry, row.savedAt, row.position);
-            db.query("DELETE FROM for_later_undo WHERE token = ?").run(token);
-            return publicItem(JSON.parse(row.entry) as QueueEntry);
-          })();
-          onChange();
-          return Response.json({ item });
         }
         const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path);
         if (!match) throw new ControllerError("For later endpoint not found.", 404);
@@ -290,25 +263,9 @@ export function createForLater({
         }
         if (request.method !== "DELETE")
           return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
-        const undoToken = db.transaction(() => {
-          db.query("DELETE FROM for_later_undo WHERE expiresAt <= ?").run(Date.now());
-          const row = db
-            .query<RemovedRow, [string]>(
-              "SELECT id, source, entry, savedAt, position FROM for_later WHERE id = ?",
-            )
-            .get(id);
-          if (!row) return null;
-          const token = SecureRandom.uuidV4Unsafe();
-          db.query("DELETE FROM for_later WHERE id = ?").run(id);
-          db.query("INSERT INTO for_later_undo VALUES (?, ?, ?)").run(
-            token,
-            JSON.stringify(row),
-            Date.now() + savedUndoMs,
-          );
-          return token;
-        })();
-        if (undoToken) onChange();
-        return Response.json({ ok: true, ...(undoToken ? { undoToken } : {}) });
+        const { changes } = db.query("DELETE FROM for_later WHERE id = ?").run(id);
+        if (changes) onChange();
+        return Response.json({ ok: true });
       } catch (error) {
         if (error instanceof Error && error.message === PLAY_CANCELED)
           return Response.json({ error: error.message }, { status: 409 });

@@ -1,4 +1,5 @@
 import { Predicate } from "effect";
+import { takeRows, type Take } from "../saved";
 import { rememberSavedAt, savedTime, savedTimes } from "../saved-at";
 import { openDatabase } from "../sqlite";
 import {
@@ -399,6 +400,19 @@ export function createProviders({
     });
 
   return {
+    /** Takes several out at once (saved.ts). */
+    take(asked: Parameters<Take>[0]) {
+      const taken = takeRows(db, "provider_favorites", asked);
+      if (!taken) return;
+      onChange();
+      return {
+        count: taken.count,
+        putBack: () => {
+          taken.putBack();
+          onChange();
+        },
+      };
+    },
     cachedItem,
     /** The saved pages that publish: a channel, an artist, a show or a programme, not an album or a playlist. */
     publishers: () =>

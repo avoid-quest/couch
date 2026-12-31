@@ -8,10 +8,12 @@ import { browserActions } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useShell } from "@/sections/shell/shell-context";
+import { deviceId } from "@/session/device-id";
 import { providerAction, radioAction } from "@/session/enqueue";
 import { useSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
 import { failed, type About } from "@/toasts";
+import { forItsScreen } from "@/video-quality";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import { providerNames } from "../../../shared/providers";
 import { factsOf, type Kept } from "./kept";
@@ -83,9 +85,11 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     }, on);
   /** Puts one in Up next, without a word. */
   const add = (kept: Kept, placement?: "next"): Promise<unknown> => {
-    const { quality } = videoQualityPreference;
-    if (kept.kind === "provider")
-      return command(providerAction(kept.item, false, { placement }, quality));
+    if (kept.kind === "provider") {
+      const { quality, own } = videoQualityPreference;
+      const action = providerAction(kept.item, false, { placement }, quality);
+      return command(forItsScreen(action, { usual: quality, own }, state, deviceId()));
+    }
     if (kept.kind === "radio") return command(radioAction(kept.item, false, { placement }));
     if (kept.kind === "list") return loadList(kept.item, placement ?? "append");
     if (kept.kind === "later")
@@ -113,12 +117,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       );
     return send();
   };
-  const remove = (all: Kept[], what: About): Promise<void> =>
-    removals.fromSaved(all, what).catch((reason) =>
-      failed(all.length > 1 ? "Couldn't remove all of it" : "Couldn't remove", reason, {
-        about: what,
-      }),
-    );
 
   /** Its press: what has a page opens it, anything else plays. */
   const primary = (kept: Kept) => {
@@ -164,7 +162,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       {
         label: kind === "played" ? "Remove from Played" : kind === "list" ? "Delete" : "Remove",
         disabled: !connected,
-        run: () => void remove([kept], about(kept)),
+        run: () => void removals.fromSaved([kept], about(kept)),
       },
     ];
   };
@@ -178,6 +176,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       if (first && (await play(first)) !== false && rest.length) await enqueue(rest, what);
     },
     enqueue,
-    remove,
+    remove: removals.fromSaved,
   };
 }
