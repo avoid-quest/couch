@@ -63,6 +63,7 @@ export type MediaSource = {
   startPosition?: number;
   subtitles?: ExternalSubtitle[];
   subtitleWarning?: string;
+  chapters?: WebMediaSource["chapters"];
   metadata?: Metadata;
   radio?: boolean;
   eventStart?: boolean;
@@ -536,6 +537,23 @@ export function createSession(
   let loaded: Extract<PlaybackCommand, { type: "load" }> | null = null;
   // Errors finish the active progress record; retry retains the original viewing owner and actor.
   let progressContext: { profileId: string; playedBy?: PlaybackActor } | undefined;
+  // They belong to the item: another quality or a renewed link keeps them.
+  const takeChapters = (chapters: MediaSource["chapters"]) => {
+    if (!chapters || state.player.chapters?.length) return;
+    if (typeof chapters !== "function") {
+      state.player = { ...state.player, chapters };
+      return;
+    }
+    const { signal } = resolution!;
+    void chapters(signal).then(
+      (found) => {
+        if (!found.length || !admitted() || signal.aborted) return;
+        state.player = { ...state.player, chapters: found };
+        broadcast();
+      },
+      () => {}, // It plays without them.
+    );
+  };
   // Prepared sources carry Core-only access and decoder metadata. Every load,
   // including recovery/handoff/reload, crosses the same renderer boundary.
   const onWire = (command: Extract<PlaybackCommand, { type: "load" }>) => {
@@ -553,6 +571,7 @@ export function createSession(
       subtitleWarning: _subtitleWarning,
       expiry: _expiry,
       videoQualities: _videoQualities,
+      chapters: _chapters,
       mimeType,
       ...wire
     } = command as typeof command &
@@ -719,6 +738,7 @@ export function createSession(
             ...state.preferences!.device,
           },
         });
+        takeChapters(media.chapters);
         broadcast();
       })
       .catch(failed);
@@ -929,6 +949,7 @@ export function createSession(
         });
         // Another page may open before this one tells where it is.
         state.player = { ...state.player, position: loaded?.startPosition ?? 0 };
+        takeChapters(media.chapters);
         state.playedBy = playedBy ? { ...playedBy } : undefined;
         broadcast();
       };
@@ -1024,7 +1045,6 @@ export function createSession(
         buffering: false,
         error: null,
         tracks: [],
-        chapters: [],
       };
       progress.replaceTransport(
         previous.playbackId,
@@ -1047,6 +1067,7 @@ export function createSession(
           ...state.preferences!.device,
         },
       });
+      takeChapters(media.chapters);
       broadcast();
     } finally {
       if (qualityResolution === controller) qualityResolution = null;
@@ -1905,6 +1926,9 @@ export function createSession(
     },
     observe(player: PlayerState) {
       if (!admitted()) return;
+      // A device doesn't know the chapters: they come from the site.
+      if (player.playbackId === state.player.playbackId)
+        player = { ...player, chapters: state.player.chapters };
       // Native Stop can acknowledge the retired source while another source is still resolving.
       if (player.status === "idle" && player.playbackId === null)
         options.stopped?.(

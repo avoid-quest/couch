@@ -58,6 +58,13 @@ radio sources keep LAN access.
   `ahead` for its ID. To report a failure, send those lines for one failure and
   one Try again.
 
+## Chapters
+
+Kit gives an item's chapters with its media (a Twitch recording's games, a
+Mixcloud show's track list) or, for YouTube, in a request of their own, which
+Core sends once the video loads. They stay with the item through another quality
+or a renewed link. An item plays without them when that fails.
+
 ## Previews
 
 Scene previews are optional and never block playback. Core reads Kit's

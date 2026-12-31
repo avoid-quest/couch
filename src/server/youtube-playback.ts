@@ -251,7 +251,10 @@ export async function resolveYouTube(url: string, options: Options) {
       { signal: options.signal },
     )
     .catch(playbackFailure(options.signal));
-  return selectYouTubeMedia(delivery, options);
+  const media = await selectYouTubeMedia(delivery, options);
+  if (!delivery.live)
+    media.chapters = (signal) => runtime.runPromise(YouTubeDirect.getChapters(url), { signal });
+  return media;
 }
 
 export async function inspectYouTube(source: string, signal?: AbortSignal) {

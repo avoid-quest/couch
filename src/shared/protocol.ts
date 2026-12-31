@@ -8,6 +8,7 @@ import type { DeviceSharing } from "./device-sharing";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./live-input";
 import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+import type { Chapter } from "@avoid.quest/sources";
 import type { FxSettings } from "./fx";
 import type { PlayOutput } from "./play-on";
 import type { Tone } from "./tone";
@@ -53,7 +54,6 @@ export type MediaTrack = {
 };
 // Runtime selection intent carried between renderers and the scheduled decoder.
 export type AudioSelection = Pick<MediaTrack, "index" | "language" | "label">;
-type Chapter = { title: string; position: number };
 export type ProfilePlaybackPreferences = {
   audioLanguage: string;
   subtitleLanguage: string;
@@ -112,7 +112,7 @@ export type PlayerState = {
   /** Its browser plays this without Web Audio, so without the compressor, FX, Bass and Treble. */
   cantMix?: boolean;
   tracks?: MediaTrack[];
-  chapters?: Chapter[];
+  chapters?: readonly Chapter[];
   speed?: number;
   audioDelay?: number;
   subtitleDelay?: number;

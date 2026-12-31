@@ -447,6 +447,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     ...(videoQualities ? { videoQualities } : {}),
     ...(audioOnly ? { audioOnly: true } : {}),
     ...(subtitles.length ? { subtitles } : {}),
+    ...(delivery?.chapters ? { chapters: delivery.chapters } : {}),
     ...(Object.keys(headers).length ? { headers } : {}),
     ...(Object.keys(metadata).length ? { metadata } : {}),
   };

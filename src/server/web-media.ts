@@ -5,6 +5,7 @@ import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Radio } from "@avoid.quest/sources/radio";
+import type { Chapter } from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
 import { INSPECT_TIMEOUT_MS, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
@@ -46,6 +47,8 @@ export type WebMediaSource = {
   audioOnly?: boolean;
   hls?: boolean;
   subtitles?: ExternalSubtitle[];
+  // Read apart where the site gives them on a page of their own: the picture never waits for them.
+  chapters?: readonly Chapter[] | ((signal: AbortSignal) => Promise<readonly Chapter[]>);
   headers?: Record<string, string>;
   metadata?: WebMediaMetadata;
   expiry?: { at: number; recover: (signal: AbortSignal) => Promise<WebMediaSource | null> };
