@@ -938,16 +938,24 @@ export async function createHub(options: HubOptions) {
   };
   // A window looks at the Playback in whose mix its selected Device is (a held publisher included). An idle
   // one looks at the Couch computer's, else the newest Playback waiting for a Device (a saved Up next, or one whose last
-  // output was switched off), else the newest one running (`anywhere`), of those it may control; a TV keeps to its own.
-  const lookedAt = (deviceId: string, anywhere = true) => {
+  // output was switched off), else the newest one running, of those it may control; a TV keeps to its own. What somebody
+  // plays on their own Device alone (`theirs`) it sees and controls, but doesn't add to unasked.
+  const lookedAt = (deviceId: string, theirs = true) => {
     const own = memberOf(selected(deviceId));
     if (own || remoteControllers.has(deviceId)) return own;
     const waiting = all().findLast((playback) => !playback.outputs.length);
     if (deviceId === hostId() || store.deviceTv(deviceId)) return waiting;
     const host = memberOf(hostId());
     if (host && controls(host, deviceId)) return host;
-    if (waiting || !anywhere) return waiting;
-    return all().findLast((playback) => isRunning(playback) && controls(playback, deviceId));
+    return (
+      waiting ??
+      all().findLast(
+        (playback) =>
+          isRunning(playback) &&
+          controls(playback, deviceId) &&
+          (theirs || playback.outputs.length > 1 || !playback.outputs[0]?.local),
+      )
+    );
   };
   // Windows controlling a Device that the Playback moved off follow it (Solo, mpv fallback, or the Device stops serving).
   const follow = (left: string[], to: string) => {
@@ -3076,8 +3084,8 @@ export async function createHub(options: HubOptions) {
     shares(hostId(), actorId)
       ? hostId()
       : undefined;
-  // Queue and control act on the looked-at Playback; with none, they start one. What it queues (`queues`) for the Couch
-  // computer doesn't join what an idle window only sees because it runs somewhere: that may be somebody's own phone.
+  // Queue and control act on the looked-at Playback; with none, they start one. What an idle window queues (`queues`)
+  // goes to what the house hears, and to the Couch computer rather than to somebody's own phone.
   const viewed = (actor: PlaybackActor | undefined, queues = false) => {
     const actorId = actor?.deviceId ?? hostId(),
       place = queuesOn(actorId),

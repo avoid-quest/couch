@@ -523,6 +523,29 @@ test("an idle Device queues on the Couch, not on what somebody plays on a Device
   }
 });
 
+test("an idle Device queues on what somebody plays on a speaker they chose, which the house hears", async () => {
+  let guestToken = "";
+  const guestId = "g".repeat(43);
+  const f = await fixture((store) => {
+    guestToken = store.pair(guestId, "Guest");
+  });
+  try {
+    const guest = await f.connect(guestToken, guestId);
+    await guest.command({
+      type: "enqueue",
+      entry: f.entry("music"),
+      playNow: true,
+      outputs: [{ deviceId: speakerId }],
+    });
+    await until(() => f.phone.state.currentEntryId === "music");
+    await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
+    await until(() => guest.state.queue.map((entry) => entry.id).join() === "music,mine");
+    assert.deepEqual(outputsOf(f.phone.state), [[speakerId, true, true]]);
+  } finally {
+    await f.close();
+  }
+});
+
 for (const [how, gone] of [
   [
     "leaves",
