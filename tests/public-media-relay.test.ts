@@ -435,7 +435,7 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
       new ReadableStream({
         pull(controller) {
           pulled++;
-          controller.enqueue(new TextEncoder().encode(`#EXTM3U\n${"#".repeat(64 * 1024)}`));
+          controller.enqueue(new TextEncoder().encode(`#EXTM3U\n${"#".repeat(1024 * 1024)}`));
         },
         cancel() {
           cancelled++;
@@ -449,8 +449,40 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
   const result = await f.serve(media.source);
   expect(result.status).toBe(502);
   expect(cancelled).toBeGreaterThan(prior);
-  expect(pulled).toBeLessThan(140);
+  expect(pulled).toBeLessThan(70);
   expect(rawRequest).not.toHaveBeenCalled();
+  // Couch's own limit is told apart from a website's refusal.
+  expect(f.relay.refused("playing", media.source)).toBeUndefined();
+  expect(f.relay.limit("playing", media.source)).toBeDefined();
+});
+
+test("a 12-hour video's playlist is relayed whole, while Core goes on with other work", async () => {
+  const f = fixture();
+  // As YouTube names them: a segment every 4.4 s, each by an address of 1.3 kB.
+  const segments = Array.from(
+    { length: 9800 },
+    (_, index) => `https://media.example/${"signed/".repeat(180)}${index}.ts`,
+  );
+  f.manifest(
+    source,
+    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:5\n${segments.map((url) => `#EXTINF:4.4,\n${url}\n`).join("")}#EXT-X-ENDLIST\n`,
+  );
+  const media = await f.prepare();
+  let turns = 0,
+    serving = true;
+  const work = () => {
+    turns++;
+    if (serving) setImmediate(work);
+  };
+  setImmediate(work);
+  const answer = await f.serve(media.source);
+  serving = false;
+  expect(answer.status).toBe(200);
+  // Rewriting it takes a tenth of a second or more, and a concert's sound can't wait that long.
+  expect(turns).toBeGreaterThan(10);
+  const links = (await answer.text()).split("\n").filter((line) => line && !line.startsWith("#"));
+  expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
+  expect((await f.serve(links.at(-1)!)).status).toBe(200);
 });
 
 test("a source's refusal is kept for its relay, so Core can report it", async () => {

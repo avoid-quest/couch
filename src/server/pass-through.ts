@@ -1,11 +1,12 @@
 import { fetchWithValidatedRedirectResult, parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
-import { boundedBytes } from "./iptv-feeds";
+import { boundedBytes, GuideError } from "./iptv-feeds";
 import { serve, type Listener } from "./http";
 import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
 import type { WebMediaSource } from "./web-media";
-import type { AudioManifest } from "./source-preparation";
+import { playlistLimit, type AudioManifest } from "./source-preparation";
 
 // Pass-through (#644 Delivery): a Device that can't fetch a source itself because of its
 // Origin, CORS or headers gets the bytes through Core. Every source is probed for the
@@ -28,6 +29,7 @@ type Media = {
   renewal?: WebMediaSource["renewal"];
 };
 // refused: the last error status the source answered, which a browser reports as an unsupported format.
+// limit: the playlist that met a limit of Couch's own, and what to tell people about it.
 // mimeType: what the source's server calls its sound, if it names one.
 type Relay = {
   id: string;
@@ -45,6 +47,7 @@ type Relay = {
   // origin: the probed segment's, the only one a web provider's segments may be read from directly.
   segments: { direct?: Promise<boolean>; origin?: string; answered?: boolean };
   refused?: number;
+  limit?: { url: string; message: string };
   mimeType?: string;
   source: string;
   audioSource?: string;
@@ -99,6 +102,7 @@ const variantsOf = (text: string, base: string) => {
   const lines = text.split(/\r?\n/).map((line) => line.trim());
   return lines.flatMap((line, index) => {
     const tag = /^#EXT-X-(STREAM-INF|MEDIA|I-FRAME-STREAM-INF):/.exec(line)?.[1];
+    if (!tag) return [];
     const uri =
       tag === "STREAM-INF"
         ? lines[index + 1] && !lines[index + 1]!.startsWith("#")
@@ -106,7 +110,7 @@ const variantsOf = (text: string, base: string) => {
           : undefined
         : /[:,]URI="([^"]+)"/.exec(line)?.[1];
     const url = uri && URL.parse(uri, base)?.href;
-    return tag && url
+    return url
       ? [
           {
             tag,
@@ -116,6 +120,37 @@ const variantsOf = (text: string, base: string) => {
         ]
       : [];
   });
+};
+
+// Core's main thread also carries a concert's sound, and a 12-hour playlist has 10,000 addresses to
+// check and sign, 0.2 s of work: it goes on in turns of about a millisecond.
+async function inTurns<T, R>(items: T[], each: (item: T) => R): Promise<R[]> {
+  const results: R[] = [];
+  let started = performance.now();
+  for (const item of items) {
+    if (performance.now() - started > 1) {
+      await setImmediate();
+      started = performance.now();
+    }
+    results.push(each(item));
+  }
+  return results;
+}
+// A media playlist's segments, init files and keys, in order.
+const resourcesOf = async (text: string, base: string) =>
+  (
+    await inTurns(text.split(/\r?\n/), (line) =>
+      !line.startsWith("#") || /^#EXT-X-(?:MAP|KEY):/.test(line)
+        ? parseHlsManifest(line, base).resources
+        : [],
+    )
+  ).flat();
+
+const limitMessage = (error: unknown) => {
+  if (error instanceof GuideError && error.status === 413)
+    return "This is too long for Couch to play.";
+  if (error instanceof DOMException && error.name === "TimeoutError")
+    return "The website took too long to send this. Try again.";
 };
 
 const playlistType = (type: string | null, url: string) =>
@@ -339,7 +374,8 @@ export function createPassThrough(
     for (const playbackId of renewed.keys()) if (!current(playbackId)) renewed.delete(playbackId);
   };
   // hls.js gives up on a playlist that hasn't answered in 10 s (its playlistLoadPolicy), so one
-  // slow read never holds every screen's reload longer than that.
+  // slow read never holds every screen's reload longer than that. It asks three times, though, and
+  // joins the same read: a long video's playlist, megabytes once, has all 30 s to arrive.
   const shared = (
     playbackId: string,
     url: string,
@@ -351,6 +387,11 @@ export function createPassThrough(
     const saved = reads.get(key);
     if (saved && Date.now() - saved.at < saved.maxAge) return saved.answer;
     forget();
+    const late = new AbortController();
+    const deadline = setTimeout(
+      () => late.abort(new DOMException("This playlist is late.", "TimeoutError")),
+      10_000,
+    );
     const read: Read = {
       playbackId,
       at: Date.now(),
@@ -358,8 +399,9 @@ export function createPassThrough(
       answer: (async () => {
         const expiry = linkExpiry(url);
         if (expiry !== undefined && expiry - Date.now() < renewAhead) expiring?.();
-        const signal = AbortSignal.timeout(10_000);
+        const signal = AbortSignal.any([late.signal, AbortSignal.timeout(30_000)]);
         const response = await (publicNetwork ? publicRequest : fetch)(url, { headers, signal });
+        if (Number(response.headers.get("content-length")) > 1024 * 1024) clearTimeout(deadline);
         const answer = { status: response.status, url: response.url || url, response };
         if (!response.ok) {
           await response.body?.cancel().catch(() => {});
@@ -377,10 +419,10 @@ export function createPassThrough(
           return answer;
         }
         const text = new TextDecoder().decode(
-          await boundedBytes(sniffed.response, 2 * 1024 * 1024, signal),
+          await boundedBytes(sniffed.response, playlistLimit, signal),
         );
         return { ...answer, text };
-      })(),
+      })().finally(() => clearTimeout(deadline)),
     };
     reads.set(key, read);
     read.answer.then(
@@ -460,8 +502,8 @@ export function createPassThrough(
         if (playlistAge(answer.text) !== Infinity || variantsOf(answer.text, answer.url).length)
           continue;
         const next = await read(aliases.get(url) ?? url);
-        const from = parseHlsManifest(answer.text, answer.url).resources,
-          to = next?.text === undefined ? [] : parseHlsManifest(next.text, next.url).resources;
+        const from = await resourcesOf(answer.text, answer.url),
+          to = next?.text === undefined ? [] : await resourcesOf(next.text, next.url);
         for (const segment of from) finished.add(segment);
         if (from.length === to.length)
           from.forEach((segment, index) => {
@@ -533,6 +575,8 @@ export function createPassThrough(
   };
 
   async function rewrite(text: string, base: string, relay: Relay) {
+    // A long playlist was just decoded, and finding its lines takes as long again.
+    await setImmediate();
     let lines = text.split(/\r?\n/);
     const master = lines.some((line) => /^#EXT-X-(?:STREAM-INF|MEDIA):/.test(line));
     if (master && relay.hlsMaxHeight) lines = capVariants(lines, relay.hlsMaxHeight);
@@ -583,21 +627,41 @@ export function createPassThrough(
             ? url
             : link(relay, "bytes", url);
     };
-    return lines
-      .map((raw) => {
-        const line = raw.trim();
-        if (!line.startsWith("#")) return line ? to(line, master) : line;
-        if (
-          relay.publicNetwork &&
-          /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/g, ""))
-        )
-          throw new Error("This playlist contains an unsupported destination attribute.");
-        return line.replace(
-          /([:,]URI=)"([^"]+)"/g,
-          (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
-        );
-      })
-      .join("\n");
+    const rewritten = (raw: string) => {
+      const line = raw.trim();
+      if (!line.startsWith("#")) return line ? to(line, master) : line;
+      if (
+        relay.publicNetwork &&
+        /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/g, ""))
+      )
+        throw new Error("This playlist contains an unsupported destination attribute.");
+      return line.replace(
+        /([:,]URI=)"([^"]+)"/g,
+        (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
+      );
+    };
+    // Made and sent in pieces, a turn each: joining, or giving a player on this computer, 16 MB at
+    // once would hold the thread too.
+    const starts = Array.from({ length: Math.ceil(lines.length / 32) }, (_, index) => index * 32);
+    const pieces = await inTurns(starts, (start) =>
+      Buffer.from(
+        lines
+          .slice(start, start + 32)
+          .map((line) => `${rewritten(line)}\n`)
+          .join(""),
+      ),
+    );
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await setImmediate();
+        const piece = pieces.shift();
+        if (piece) controller.enqueue(piece);
+        else controller.close();
+      },
+    });
+    return new Response(body, {
+      headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-store" },
+    });
   }
 
   const api = {
@@ -649,6 +713,8 @@ export function createPassThrough(
       const relay = relayOf(playbackId, source);
       return relay?.playbackId === playbackId ? relay.refused : undefined;
     },
+    // What to tell people when a load met one of Couch's own limits, which its Device reads as a refusal.
+    limit: (playbackId: string, source: string) => relayOf(playbackId, source)?.limit?.message,
     // Whether a Device's load reads anything straight from its source: a source or audio
     // address of its own, or a relayed playlist whose segments it reads directly.
     direct(playbackId: string, sources: Array<string | undefined>) {
@@ -781,15 +847,7 @@ export function createPassThrough(
       const destination = { ...relay, target: { ...relay.target, origin: address.origin } };
       if (kind === "playlist" && url === relay.source && relay.audioManifest) {
         try {
-          return new Response(
-            await rewrite(relay.audioManifest.text, relay.audioManifest.url, destination),
-            {
-              headers: {
-                "Content-Type": "application/vnd.apple.mpegurl",
-                "Cache-Control": "no-store",
-              },
-            },
-          );
+          return await rewrite(relay.audioManifest.text, relay.audioManifest.url, destination);
         } catch {
           return new Response("The media destination could not be read.", { status: 502 });
         }
@@ -840,12 +898,7 @@ export function createPassThrough(
           text = `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`;
         if (relay.publicNetwork && !/^\uFEFF?#EXTM3U\r?\n/.test(text))
           throw new Error("Invalid HLS playlist.");
-        return new Response(await rewrite(text, base, destination), {
-          headers: {
-            "Content-Type": "application/vnd.apple.mpegurl",
-            "Cache-Control": "no-store",
-          },
-        });
+        return rewrite(text, base, destination);
       };
       let upstream: Response;
       try {
@@ -855,6 +908,7 @@ export function createPassThrough(
           answered(answer.status);
           if (!answer.response.ok) return new Response(null, { status: answer.status });
           if (answer.text === undefined) throw new Error("Invalid HLS playlist.");
+          if (relay.limit?.url === url) relay.limit = undefined;
           return await playlistResponse(answer.text, answer.url);
         }
         // A file of the item renews like a playlist when it is refused, and a segment when its
@@ -901,10 +955,12 @@ export function createPassThrough(
         }
         if (upstream.ok && playlist)
           return await playlistResponse(
-            new TextDecoder().decode(await boundedBytes(upstream, 2 * 1024 * 1024, request.signal)),
+            new TextDecoder().decode(await boundedBytes(upstream, playlistLimit, request.signal)),
             upstream.url || url,
           );
-      } catch {
+      } catch (error) {
+        const message = limitMessage(error);
+        if (message) relay.limit = { url, message };
         if (!request.signal.aborted) diagnostic(502, undefined, true);
         return new Response("The media destination could not be read.", { status: 502 });
       }

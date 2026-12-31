@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
 import {
   audioInput,
   createSourcePreparation,
+  playlistLimit,
   prepareSource,
 } from "../src/server/source-preparation";
 import { createPassThrough } from "../src/server/pass-through";
@@ -313,7 +314,7 @@ test("playlist sniffing retains its size limit and public destination guard", as
     new Response(
       new ReadableStream({
         start(controller) {
-          controller.enqueue(new TextEncoder().encode("#EXTM3U\n" + "a".repeat(2 * 1024 * 1024)));
+          controller.enqueue(new TextEncoder().encode("#EXTM3U\n" + "a".repeat(playlistLimit)));
         },
         cancel() {
           cancelled = true;
