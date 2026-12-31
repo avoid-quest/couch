@@ -149,6 +149,8 @@ export type Output = {
 export type PlaybackSummary = {
   id: string;
   title?: string | null;
+  // The series of an episode, whose title says only "S01E02 · Its name".
+  series?: string;
   thumbnail?: string;
   // Its current item's place in history (HistoryItem.mediaId), which Continue leaves out while it plays.
   mediaId?: string;

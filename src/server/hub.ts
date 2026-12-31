@@ -56,7 +56,7 @@ import {
   type ProviderPage,
   type VideoQuality,
 } from "../shared/providers";
-import { audioExtensions } from "../shared/media";
+import { audioExtensions, episodeSeries } from "../shared/media";
 import { createSession, type MediaSource } from "./session";
 import { createAppearance } from "./appearance";
 import { openStore, type ProgressSnapshot } from "./store";
@@ -4043,12 +4043,15 @@ export async function createHub(options: HubOptions) {
         const source = live.source(sourceOf(playback) ?? "");
         const current = state.currentEntryId ? state.queue[cursor] : undefined,
           mediaId = current && playbackMediaId(current);
+        const shown = current ?? state.queue[cursor + 1],
+          series = shown && episodeSeries(shown);
         return {
           id: playback.id,
           title:
             source && (current || source.intent === "live")
               ? liveTitle(source)
-              : ((current ?? state.queue[cursor + 1])?.title ?? null),
+              : (shown?.title ?? null),
+          ...(series ? { series } : {}),
           // Shown 40 points high, beside its name.
           thumbnail: pickImage(current?.images, { width: 200 })?.url ?? current?.thumbnail,
           ...(mediaId ? { mediaId } : {}),
@@ -4153,6 +4156,7 @@ export async function createHub(options: HubOptions) {
             ? {
                 ...summary,
                 title: undefined,
+                series: undefined,
                 thumbnail: undefined,
                 mediaId: undefined,
                 playing: undefined,

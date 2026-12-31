@@ -10,6 +10,7 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { defaultDeviceSharing } from "../src/shared/device-sharing";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import { authorityFixture } from "./hub-authority.fixture";
 import { routes, withState } from "./whole-state.fixture";
 
 async function fixture() {
@@ -526,3 +527,35 @@ test(
     }
   },
 );
+
+test("everybody hears which series plays elsewhere, unless it plays where they may not control it", async (t) => {
+  const couch = await authorityFixture(t);
+  t.after(couch.close);
+  await couch.hub.close();
+  const store = openStore(couch.databasePath);
+  store.playback("series").saveQueue([
+    {
+      id: "episode",
+      title: "S01E02 · Name",
+      subtitle: "2024",
+      source: "http://127.0.0.1:9/episode.mp4",
+      collection: {
+        title: "Season 1",
+        url: "https://show.example/season-1",
+        parent: { title: "Show", url: "https://show.example" },
+      },
+    },
+  ]);
+  store.close();
+  await couch.restart();
+  const [phone, other] = [
+    await couch.connect(couch.devices[1]),
+    await couch.connect(couch.devices[2]),
+  ];
+  const summary = () => other.state.playbacks?.[0];
+  assert.deepEqual([summary()?.title, summary()?.series], ["S01E02 · Name", "Show"]);
+  const { ok, error } = await phone.command({ type: "play", entryId: "episode" });
+  assert.ok(ok, error);
+  await until(() => !!summary()?.private);
+  assert.deepEqual([summary()?.title, summary()?.series], [undefined, undefined]);
+});
