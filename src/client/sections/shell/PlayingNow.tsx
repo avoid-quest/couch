@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Pause, Play } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
@@ -272,10 +272,13 @@ export function PlayingNowButtons() {
   );
 }
 
-/** What the header has no room for: a number that opens the whole list. */
+/** What the header has no room for: a number that opens the whole list, until one of it is what this window controls. */
 function Rest({ count, className }: { count: number; className: string }) {
+  const { state } = useSessionGate();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [state?.playback]);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={<Button variant="ghost" className={cn(chip, "tabular-nums", className)} />}
         aria-label={`Playing now: ${count} more`}

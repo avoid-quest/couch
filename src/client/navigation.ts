@@ -420,7 +420,8 @@ export function useNavigation(onBack: () => void) {
     };
     // Controls that keep every arrow key trap a remote (#644 ticket 12), so these keys move on instead:
     // the keys past the first or last of a group of choices, and on the TV Up/Down across a
-    // horizontal slider, Up/Down in a one-line field (the header's search while its palette is closed), and every arrow on a closed select or menu button (OK opens it).
+    // horizontal slider or in a one-line field, and every arrow on a closed select, menu button or the header's search
+    // (OK opens it).
     // A TV fader (a vertical slider, or a Volume, which shares its row with the player's tools)
     // moves on with every arrow too, until OK hands it the keys along it; OK, Back or leaving it hands
     // them back, as TV equalisers do.
@@ -468,12 +469,10 @@ export function useNavigation(onBack: () => void) {
           (tv &&
             vertical &&
             ((slider && !fader) ||
-              target?.matches(
-                'input:not([role="combobox"], [type="range"]), input[role="combobox"][aria-expanded="false"]',
-              ))) ||
+              target?.matches('input:not([role="combobox"], [type="range"])'))) ||
           (tv &&
             target?.matches(
-              'button[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]',
+              '[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]',
             )))
       )
         moveFocus(event.key);

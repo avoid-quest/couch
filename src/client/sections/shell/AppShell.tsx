@@ -841,8 +841,8 @@ function ShellChrome({ children }: PropsWithChildren) {
                 <ShareControl />
                 <div className="app-header-search flex min-w-0 items-center gap-3">
                   <HeaderSearch className="flex-1 sm:min-w-48" />
-                  {/* Home has its own row of it, and a phone's header is full: there it's in the mixer. */}
-                  {section !== "Home" && (
+                  {/* Home itself has its own row of it, and a phone's header is full: there it's in the mixer. */}
+                  {pathname !== "/" && (
                     <div className="contents touch:hidden tv:contents">
                       <PlayingNowButtons />
                     </div>
