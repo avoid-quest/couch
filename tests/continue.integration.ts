@@ -41,10 +41,11 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
   return {
     asked,
     start,
-    play(entry: QueueEntry, position: number, watched = false) {
+    store,
+    play(entry: QueueEntry, position: number, watched = false, next?: QueueEntry) {
       const mediaId = playbackMediaId(entry) ?? "";
       const progress = { position, duration: 3000, watched, lastPlayedAt: ++time };
-      store.saveProgress("household", { mediaId, title: entry.title, ...progress }, entry);
+      store.saveProgress("household", { mediaId, title: entry.title, ...progress }, entry, next);
     },
     takeOut: (entry: QueueEntry) => store.clearResume(playbackMediaId(entry) ?? ""),
     close: () => store.close(),
@@ -114,6 +115,19 @@ test("what one series left behind takes no place from the others", async () => {
   }
 });
 
+test("a series stands once though two of its episodes wait", async () => {
+  const { start, play, store, close } = house();
+  try {
+    play(episode(1, 1), 0, true, episode(1, 2));
+    play(episode(1, 4), 0, true, episode(1, 5));
+    // Somebody took the fourth out of Played, which said that the second's turn was over.
+    store.takeSharedProgress(playbackMediaId(episode(1, 4)) ?? "");
+    assert.deepEqual(await start()(), ["S01E05"]);
+  } finally {
+    close();
+  }
+});
+
 /** Asks until Core has filled Continue in the background. */
 async function filled(held: () => Promise<string[]>) {
   await held();
@@ -139,6 +153,86 @@ test("the next episode of what was finished before stands in Continue, and sites
     assert.deepEqual(await filled(start()), ["S01E02"]);
     assert.equal(asked.length, 2);
   } finally {
+    close();
+  }
+});
+
+test("the fill asks for as many series as Continue shows, the latest ones", async () => {
+  const { asked, start, play, close } = house(() => undefined);
+  try {
+    for (let series = 1; series <= 20; series++) play(episode(series, 1), 0, true);
+    await filled(start());
+    assert.deepEqual(
+      asked,
+      Array.from({ length: 13 }, (_, index) => `${20 - index}-1`),
+    );
+  } finally {
+    close();
+  }
+});
+
+test("an episode finished once more has the one after it waiting again", async () => {
+  const { store, play, takeOut, close } = house();
+  const continuing = createContinue({ store, nextEpisode: async () => episode(1, 2) });
+  const held = async () => (await continuing.unfinished(40)).map(({ title }) => title);
+  try {
+    for (const at of [1, 2]) {
+      play(episode(1, 1), 0, true);
+      await continuing.follow(episode(1, 1), at);
+      assert.deepEqual(await held(), ["S01E02"]);
+    }
+    takeOut(episode(1, 2));
+    play(episode(1, 1), 0, true);
+    await continuing.follow(episode(1, 1), 3);
+    assert.deepEqual(await held(), ["S01E02"]);
+  } finally {
+    close();
+  }
+});
+
+test("a long Played is read a little at a time, and what is known not again", async () => {
+  const { store, play, close } = house();
+  let reads = 0,
+    most = 0;
+  const count =
+    <A extends unknown[], R>(read: (...given: A) => R) =>
+    (...given: A) => {
+      most = Math.max(most, ++reads);
+      return read(...given);
+    };
+  const filled = Promise.withResolvers<void>();
+  const continuing = createContinue({
+    store: {
+      ...store,
+      historySource: count(store.historySource),
+      sharedProgress: count(store.sharedProgress),
+      saveContinueFilled: () => filled.resolve(),
+    },
+    nextEpisode: async () => undefined,
+  });
+  let isOver = false;
+  const breathe = () => {
+    reads = 0;
+    if (!isOver) setImmediate(breathe);
+  };
+  try {
+    for (let series = 1; series <= 500; series++) {
+      play(episode(series, 1), 0, true, episode(series, 2));
+      play(episode(series, 3), 700);
+      play(film(`film-${series}`), 0, true);
+    }
+    breathe();
+    await continuing.unfinished(40);
+    await filled.promise;
+    // A pause can fall between two parts that each read a hundred.
+    assert.ok(most <= 200, `${most} at once`);
+    isOver = true;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    reads = most = 0;
+    await continuing.unfinished(40);
+    assert.equal(most, 0);
+  } finally {
+    isOver = true;
     close();
   }
 });

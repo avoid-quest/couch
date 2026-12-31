@@ -928,6 +928,12 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .map(({ at, ...row }) => ({ item: progressView(row), at }));
     },
     waitInContinue,
+    waitingEpisodes: () =>
+      db
+        .query<{ mediaId: string; continueAt: number }, []>(
+          "SELECT mediaId, continueAt FROM viewing_progress WHERE continueAt IS NOT NULL",
+        )
+        .all(),
     /** Whether what was finished before Couch kept the next episode has it (continue.ts). */
     isContinueFilled: () => !!db.query("SELECT 1 FROM continue_filled").get(),
     saveContinueFilled() {

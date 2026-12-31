@@ -474,6 +474,27 @@ for (const [how, position, end] of [
     }
   });
 
+test("an episode that never gets past its first moment leaves its series where it was", async () => {
+  const couch = seriesCouch(following);
+  try {
+    await couch.play(episode(4), 700, "stop");
+    couch.session.command({ type: "enqueue", entry: episode(5), playNow: true });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const report = { ...couch.session.state.player, duration: 1500, seekable: true, position: 0 };
+    couch.session.observe({ ...report, status: "playing" });
+    // As it starts, and once it was stopped there.
+    assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    couch.session.command({ type: "stop" });
+    assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    assert.deepEqual(
+      (await couch.ask("history")).items.map(({ title }: { title: string }) => title),
+      ["Episode 4"],
+    );
+  } finally {
+    couch.close();
+  }
+});
+
 test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
   const couch = seriesCouch(following);
   try {
