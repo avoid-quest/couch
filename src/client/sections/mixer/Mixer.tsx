@@ -128,7 +128,7 @@ export function Mixer({
       )}
       {row && (
         <Page title={rowName(row)} onBack={() => onView(parentOf(view))}>
-          <DevicePage row={row} connected={connected} run={run} />
+          <DevicePage {...props} row={row} />
         </Page>
       )}
     </div>

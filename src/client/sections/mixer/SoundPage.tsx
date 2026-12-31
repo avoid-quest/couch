@@ -1,11 +1,22 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, Slider } from "@avoid.quest/ui";
+import { AudioSlider, Button, Slider } from "@avoid.quest/ui";
 import { CompressorControls } from "@/components/CompressorControls";
 import { DeviceIcon } from "@/components/DeviceIcon";
+import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
-import type { Row } from "@/session/where-it-plays";
+import { cantMix, noTone, type Row } from "@/session/where-it-plays";
+import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
@@ -22,7 +33,7 @@ export function SoundPage({
   rows,
   onDevice,
 }: MixerProps & { rows: Row[]; onDevice: (id: string) => void }) {
-  const { cantCompress, cantRunFx } = useHere(state.player.playbackId);
+  const { cantRunFx } = useHere(state.player.playbackId);
   const { compressor, fx } = state;
   const { playbackId } = state.player;
   const isShare = !!state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId;
@@ -54,7 +65,7 @@ export function SoundPage({
           playbackId={playbackId}
           run={run}
           unavailable={
-            unavailable ?? (cantCompress ? "This browser can't do this here." : undefined)
+            unavailable ?? (cantMix(state) ? "The browser that plays it can't do this." : undefined)
           }
         />
       )}
@@ -69,9 +80,11 @@ export function SoundPage({
               unavailable ??
               (playback && (playback.mode !== "direct" || playback.hostOnly)
                 ? "FX works only while one device plays alone."
-                : cantCompress || cantRunFx
-                  ? "This browser can't run FX here."
-                  : undefined)
+                : cantMix(state)
+                  ? "The browser that plays it can't run FX."
+                  : cantRunFx
+                    ? "This browser can't run FX here."
+                    : undefined)
             }
           />
         </Suspense>
@@ -88,7 +101,7 @@ export function SoundPage({
               >
                 <DeviceIcon device={row.device} className="size-5 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{rowName(row)}</span>
-                {!!row.sync?.delay && (
+                {(!!row.sync?.delay || row.device.tone) && (
                   <span className="text-meta text-muted-foreground">Changed</span>
                 )}
                 <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
@@ -102,12 +115,8 @@ export function SoundPage({
 }
 
 /** One device's own page, whether it plays or not: a line for each setting, and all of it moved there. */
-export function DevicePage({
-  row,
-  connected,
-  run,
-}: { row: Row } & Pick<MixerProps, "connected" | "run">) {
-  const { device, sync, move } = row;
+export function DevicePage({ row, state, connected, run }: { row: Row } & MixerProps) {
+  const { device, mine, sync, move } = row;
   return (
     <>
       {sync && (
@@ -115,6 +124,14 @@ export function DevicePage({
           delay={sync.delay}
           disabled={!connected}
           onCommit={(delay) => void run({ type: "output", deviceId: device.id, delay })}
+        />
+      )}
+      {(mine || device.sharing?.audio) && (
+        <BassAndTreble
+          tone={device.tone}
+          unavailable={noTone(state, device.id)}
+          disabled={!connected}
+          onTurn={(tone) => run({ type: "tone", deviceId: device.id, ...tone })}
         />
       )}
       {!move && <p className="px-1 py-2 text-body text-muted-foreground">It plays only here.</p>}
@@ -157,6 +174,37 @@ const Setting = ({
   </div>
 );
 
+// Only a slider's inner control answers a press, so it takes the full height; a finger that moves up or down scrolls.
+const settingSlider = "*:min-h-[inherit] *:touch-pan-y touch:min-h-11";
+
+/**
+ * A setting counts as its slider is let go. A finger that turns out to scroll, and Escape in the middle of a move, take
+ * the move back. The slider then starts anew: it would go on following that finger, and tell where it left.
+ */
+function useTakeBack(drop: () => void) {
+  const [times, setTimes] = useState(0);
+  const isMoving = useRef(false);
+  const takeBack = (event: SyntheticEvent) => {
+    event.stopPropagation();
+    isMoving.current = false;
+    drop();
+    setTimes((now) => now + 1);
+  };
+  return {
+    key: times,
+    on: {
+      onPointerDownCapture: () => void (isMoving.current = true),
+      onPointerUp: () => void (isMoving.current = false),
+      onPointerCancel: takeBack,
+      onKeyDownCapture: (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || !isMoving.current) return;
+        event.preventDefault();
+        takeBack(event);
+      },
+    },
+  };
+}
+
 // A speaker that sounds late plays this much earlier to line up with the others: Sendspin's static delay, to the
 // picture too where another device shows one. It applies only while the device plays in sync.
 function Earlier({
@@ -170,6 +218,7 @@ function Earlier({
 }) {
   const [draft, setDraft] = useState<number | null>(null);
   useEffect(() => setDraft(null), [delay, disabled]);
+  const back = useTakeBack(() => setDraft(null));
   const value = draft ?? delay;
   return (
     <Setting
@@ -178,6 +227,9 @@ function Earlier({
       help="For a speaker that sounds late, as over Bluetooth."
     >
       <Slider
+        key={back.key}
+        {...back.on}
+        className={settingSlider}
         aria-label="Earlier"
         aria-valuetext={`${value} milliseconds earlier`}
         value={value}
@@ -190,5 +242,67 @@ function Earlier({
         onBlur={() => setDraft(null)}
       />
     </Setting>
+  );
+}
+
+const flat: Tone = { bass: 0, treble: 0 };
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+
+/** Sent as it is let go: Core keeps each turn and tells every page, and may load the item once more for the first. */
+function BassAndTreble({
+  tone = flat,
+  unavailable,
+  disabled,
+  onTurn,
+}: {
+  tone?: Tone;
+  unavailable?: string;
+  disabled: boolean;
+  onTurn: (tone: Tone) => Promise<boolean>;
+}) {
+  // Both, since each turn names both: the other one may just have been turned, too.
+  const [draft, setDraft] = useState<Tone | null>(null);
+  const sent = useRef<Tone | null>(null);
+  const back = useTakeBack(() => setDraft(sent.current));
+  const value = draft ?? tone;
+  const turn = async (next: Tone) => {
+    setDraft((sent.current = next));
+    await onTurn(next);
+    if (sent.current === next) sent.current = null;
+    setDraft((now) => (now === next ? null : now));
+  };
+  return (
+    <>
+      {(["bass", "treble"] as const).map((band) => {
+        const label = band === "bass" ? "Bass" : "Treble";
+        return (
+          <Setting key={band} label={label} value={signed(value[band])}>
+            <AudioSlider
+              key={back.key}
+              {...back.on}
+              aria-label={label}
+              aria-valuetext={signed(value[band])}
+              value={[value[band]]}
+              min={-MAX_TONE}
+              max={MAX_TONE}
+              wheelStep={1}
+              rangeOriginValue={0}
+              defaultMarkerValue={0}
+              // A double-click or a double tap goes back there.
+              resetValue={[0]}
+              disabled={disabled || !!unavailable}
+              // As large as Earlier's, over them.
+              className={cn(
+                settingSlider,
+                "touch-pan-y data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-track]]:h-1!",
+              )}
+              onValueChange={([next = 0]) => setDraft({ ...value, [band]: Math.round(next) })}
+              onValueCommit={([next = 0]) => void turn({ ...value, [band]: Math.round(next) })}
+            />
+          </Setting>
+        );
+      })}
+      {unavailable && <p className="px-1 pb-1 text-meta text-muted-foreground">{unavailable}</p>}
+    </>
   );
 }

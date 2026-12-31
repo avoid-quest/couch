@@ -586,7 +586,6 @@ const describe = () => {
       ? {
           playbackId,
           unaligned: !!follow && isUnmapped(follow),
-          cantCompress: !!now()?.without.includes("mixing"),
           cantRunFx: !isOpenDawSupported(),
           throughWebAudio: isKnown(item) && now()?.url === undefined,
         }

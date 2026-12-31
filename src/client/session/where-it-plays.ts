@@ -317,6 +317,26 @@ export const volumeAction = ({ device }: Row, volume: number): Action =>
     ? { type: "output", deviceId: device.id, level: volume }
     : { type: "volume", deviceId: device.id, volume };
 
+/** Whether the browser that plays it alone keeps the sound from Bass, Treble, the compressor and FX. A group's can't. */
+export const cantMix = (state: ClientSessionState) =>
+  !!state.player.cantMix &&
+  state.playbacks?.find((playback) => playback.id === state.playback)?.delivery === "direct";
+
+/** Why a device's Bass and Treble do nothing in what it plays now. Core keeps them, also for one that is off. */
+export function noTone(state: ClientSessionState, id: string) {
+  const playing = served(state, id);
+  const why =
+    playing?.mode === "live"
+      ? "in a Live"
+      : // Straight from the one that shares it; in sync, or only sound, it goes through Couch.
+        playing?.delivery === "webrtc"
+        ? "with a shared screen or sound"
+        : playing && playing.id === state.playback && cantMix(state)
+          ? "in this device's browser with what plays now"
+          : undefined;
+  return why && `Bass and Treble don't work ${why}. What you set stays.`;
+}
+
 /** The summary's counts and the filters they become, in the order the summary says them. */
 export type Filter = "picture" | "sound" | "sync" | "behind" | "error" | "offline";
 const filterLabels: Record<Filter, string> = {

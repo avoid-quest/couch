@@ -8,8 +8,6 @@ export type Here = {
   playbackId: string;
   /** Its picture can't be aligned with the shared sound: a capability, not a measured display synchronization. */
   unaligned: boolean;
-  /** The browser or the media's server keeps its sound from the compressor and FX, known once the player has tried. */
-  cantCompress: boolean;
   /** openDAW can't run in this browser, or on an address with plain http. */
   cantRunFx: boolean;
   /** It plays through Web Audio, where the compressor and FX need it and it then stays, also without them. */
@@ -17,7 +15,6 @@ export type Here = {
 };
 const nothing: Omit<Here, "playbackId"> = {
   unaligned: false,
-  cantCompress: false,
   cantRunFx: false,
   throughWebAudio: false,
 };
