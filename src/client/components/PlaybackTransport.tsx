@@ -455,7 +455,9 @@ export function LiveParticipation({
           : receiving && !error
             ? !connected
               ? "Reconnecting…"
-              : state.player.status === "playing" && !state.player.buffering
+              : state.player.status === "playing" &&
+                  !state.player.buffering &&
+                  output?.state !== "joining"
                 ? "Listening"
                 : "Waiting for audio…"
             : ""}

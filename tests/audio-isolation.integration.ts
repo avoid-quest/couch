@@ -392,6 +392,85 @@ test(
 );
 
 test(
+  "a Live is told as playing once, though nobody listens and as somebody comes and goes",
+  { timeout: 15_000 },
+  async (t) => {
+    const audio = createScheduledAudio({
+      name: "Nobody there",
+      admit: () => true,
+      changed() {},
+      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    });
+    const server = createServer(),
+      sockets = new WebSocketServer({ server });
+    sockets.on("connection", (socket, request) => audio.accept(socket, request));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const client = new SendspinClient("guest", "Guest", [Roles.PLAYER], {
+      minBufferMs: 0,
+      playerSupport: {
+        supported_formats: [
+          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
+        ],
+        buffer_capacity: 1 << 20,
+        supported_commands: [],
+      },
+    });
+    let chunks = 0;
+    client.addAudioChunkListener(() => chunks++);
+    const told: string[] = [];
+    audio.registerSource("capture", liveCapture);
+    const group = audio.group("programme", ({ status }) => {
+      if (status !== told.at(-1)) told.push(status);
+    });
+    group.send({
+      type: "load",
+      playbackId: "programme",
+      source: "",
+      liveSourceId: "capture",
+      live: true,
+      captureIntent: "live",
+    });
+    const origin = serverNowUs();
+    let sequence = 0;
+    const timer = setInterval(() => {
+      while (origin + (sequence + 1) * 5000 <= serverNowUs()) {
+        audio.writeSource("capture", {
+          generation: "capture",
+          sequence,
+          samplePosition: sequence * 240,
+          // Some blocks' times are measured a little ahead of Core's clock.
+          capturedAtUs: origin + sequence * 5000 + (sequence % 40 < 20 ? 10_000 : 0),
+          sampleRate: 48000,
+          channels: 2,
+          pcm: new Float32Array(480),
+        });
+        sequence++;
+      }
+    }, 1);
+    t.after(async () => {
+      clearInterval(timer);
+      await audio.close();
+      await client.disconnect();
+      sockets.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    await until(() => told.includes("playing"));
+    await sleep(1000);
+    group.members([{ deviceId: "guest", level: 100 }]);
+    // Its page is there before its player is.
+    await sleep(500);
+    await client.connect(`ws://127.0.0.1:${(server.address() as { port: number }).port}`);
+    await until(() => chunks > 20);
+    group.members([]);
+    await sleep(500);
+    assert.deepEqual(told, ["loading", "playing"]);
+    // It's still told once the input sends nothing.
+    clearInterval(timer);
+    await until(() => told.at(-1) === "loading");
+  },
+);
+
+test(
   "a Live listener with little to spare hears an input that starts again with longer blocks",
   { timeout: 20_000 },
   async (t) => {

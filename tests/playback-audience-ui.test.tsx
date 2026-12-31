@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Action, PlaybackControls } from "../src/shared/protocol";
+import type { Action, PlaybackControls, ReceiverState } from "../src/shared/protocol";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { VolumeMove } from "../src/client/session/move-volume";
@@ -283,6 +283,20 @@ test("Join always targets this listener even while its browser controls a TV", a
   });
   hits[0]!.primary.run();
   expect(sent.at(-1)).toEqual({ type: "playLive", sourceId: "source", deviceId: here });
+});
+
+test("a listener reads Listening only once its own player has sound, though the Live plays", () => {
+  const word = (receiver: ReceiverState) => {
+    state = {
+      ...fixture(),
+      player: { ...fixture().player, status: "playing", buffering: false },
+      outputs: [{ deviceId: here, picture: false, sound: true, state: receiver }],
+    };
+    const tree = read(() => LiveParticipation({ state, connected: true, run }));
+    return elements(tree).find((item) => item.props.role === "status")!.props.children;
+  };
+  expect(word("joining")).toBe("Waiting for audio…");
+  expect(word("playing")).toBe("Listening");
 });
 
 test("audience volume and mute read and change only its own device; Remote can name an authorized output", async () => {
