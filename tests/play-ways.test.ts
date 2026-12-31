@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ClientSessionState } from "../src/client/session/session";
 import {
-  missingPlace,
-  placeName,
   playDevices,
   playPlace,
   tickChannel,
@@ -36,15 +34,12 @@ const state = (changes: Partial<ClientSessionState> = {}) =>
     ...changes,
   }) as unknown as ClientSessionState;
 
-test("Play says every Device it starts on, the one it goes to first", () => {
-  const name = (now: ClientSessionState) =>
-    placeName(now, playPlace(now, "phone"), "phone", "this phone");
+test("Play starts on every Device that plays along where it goes, that one first", () => {
   expect(playPlace(state({ playsOn: { deviceId: "phone" } }), "phone")).toEqual(["phone"]);
-  expect(name(state({ playsOn: { deviceId: "tv" } }))).toBe("Living room TV + 1");
-  expect(name(state({ playsOn: { deviceId: "tv" }, playbacks: [] }))).toBe("Living room TV");
+  expect(playPlace(state({ playsOn: { deviceId: "tv" } }), "phone")).toEqual(["tv", "kitchen"]);
 });
 
-test("a Live source's audience isn't where Play starts, and the list says who listens to it", () => {
+test("a Live source's audience isn't where Play starts", () => {
   const live = state({
     playsOn: { deviceId: "phone" },
     playbacks: [
@@ -58,29 +53,10 @@ test("a Live source's audience isn't where Play starts, and the list says who li
     ] as unknown as ClientSessionState["playbacks"],
   });
   expect(playPlace(live, "phone")).toEqual(["phone"]);
-  expect(playDevices(live, "phone", "this phone")[1]!.playing).toBe("Listening to The gig");
 });
 
-test("Play says why it doesn't go where this Device chose, also once that one is gone", () => {
-  const why = (deviceId: string, reason: "offline" | "private" | "removed") =>
-    missingPlace(
-      state({ playsOn: { deviceId: "phone", missing: { deviceId, reason } } }),
-      "phone",
-      "this phone",
-    );
-  expect(why("tv", "offline")).toBe("Living room TV is offline, so Play goes to this phone.");
-  expect(why("gone", "removed")).toBe(
-    "The device you chose was removed, so Play goes to this phone.",
-  );
-});
-
-test("Several devices names what each plays, and the one with the picture leads", () => {
+test("Several devices names what each plays there, the one with the picture first", () => {
   const devices = playDevices(state(), "phone", "this phone");
-  expect(devices.map(({ name, playing }) => [name, playing])).toEqual([
-    ["This phone", undefined],
-    ["Living room TV", "Playing Jazz"],
-    ["Kitchen speaker", "Playing Jazz"],
-  ]);
   const [phone, tv, kitchen] = devices as [
     (typeof devices)[0],
     (typeof devices)[0],

@@ -4409,11 +4409,18 @@ export async function createHub(options: HubOptions) {
     enqueue: (channel, playNow, authorize, playedBy, placement) => {
       const playback = mediaPlayback(playedBy, !!playNow);
       const permitted = authorizePlayback(playback, authorize, playedBy?.deviceId ?? hostId());
-      const existing = stateOf(playback).queue.find(
-        (entry) => entry.source === `iptv:${channel.id}`,
-      );
+      const waiting = upcomingQueue(stateOf(playback)),
+        same = (entry: QueueEntry) => entry.source === `iptv:${channel.id}`;
+      // Play next moves it up from where it waits; one that plays or played comes again after what plays.
+      const existing = (placement ? waiting : stateOf(playback).queue).find(same);
       if (existing) {
-        if (playNow)
+        if (placement && existing !== waiting[0])
+          playback.session.command(
+            { type: "move", entryId: existing.id, beforeEntryId: waiting[0]!.id },
+            permitted,
+            playedBy,
+          );
+        else if (playNow)
           playback.session.command(
             { type: "play", entryId: existing.id, fromStart: true },
             permitted,
