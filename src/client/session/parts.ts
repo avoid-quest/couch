@@ -114,6 +114,12 @@ export function liveToJoin(is: boolean) {
   else livePlayer?.endReady();
 }
 
+/**
+ * The player, ahead of a Play that is likely here. Not while there is a Live: then everybody opens Couch at once, and
+ * what they load holds up the sound of all who listen. A Play loads it then.
+ */
+export const preparePlayer = () => prepare(async () => void (isToJoin || (await loadPlayer())));
+
 /** Synced sound, as Core last asked for it. */
 export function listen(...wanted: Listen) {
   const [on, watch] = wanted;

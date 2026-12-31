@@ -26,7 +26,7 @@ import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { knownConnection, rememberConnection } from "./connection";
 import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import { hearLive, loseLive } from "./now-playing";
-import { listen, liveToJoin, loadLive, loadPlayer, prepare, readyLive } from "./parts";
+import { listen, liveToJoin, loadLive, preparePlayer, readyLive } from "./parts";
 import { connectPlayer, connectSharing } from "./player-connection";
 import { connectBehind } from "./behind";
 import { createMessageReader, createSessionParts } from "../../shared/session-parts";
@@ -467,13 +467,13 @@ export function useSession(
           ready.current = true;
           observation.current = whole;
           live.current?.observe(whole.liveSources ?? []);
-          if (mayPlayHere(whole)) prepare(loadPlayer);
           liveToJoin(
             !!whole.liveSources?.some(
               (source) =>
                 source.intent === "live" && source.audio && heldOutOf(source) !== deviceId(),
             ),
           );
+          if (mayPlayHere(whole)) preparePlayer();
           syncedStatus =
             whole.playbacks?.find((playback) =>
               playback.outputs.some((output) => output.deviceId === deviceId() && output.sound),
