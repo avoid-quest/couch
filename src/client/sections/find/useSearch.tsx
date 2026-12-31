@@ -195,6 +195,7 @@ export function useSearch({
     wantDirectory: wantedNow.has("Radio directory"),
     origin,
     token,
+    connected,
     canPlay: shell.available,
     active,
     onCommand: run,

@@ -216,6 +216,7 @@ function useRadioSearchSource({
   enabled,
   carried,
   credentials,
+  connected,
   canPlay,
   hasCommand,
   busy,
@@ -231,6 +232,7 @@ function useRadioSearchSource({
   enabled: boolean;
   carried: boolean;
   credentials: Pick<SearchPlaybackProps, "origin" | "token">;
+  connected: boolean;
   canPlay: boolean;
   hasCommand: boolean;
   busy: boolean;
@@ -323,6 +325,7 @@ export function useRadioSearchSources({
   wantDirectory,
   origin,
   token,
+  connected,
   canPlay,
   active,
   onCommand,
@@ -339,6 +342,7 @@ export function useRadioSearchSources({
   wantDirectory: boolean;
   origin: string;
   token: string;
+  connected: boolean;
   canPlay: boolean;
   active: boolean;
   onCommand?: (action: Action) => Promise<boolean>;
@@ -369,6 +373,7 @@ export function useRadioSearchSources({
     query,
     carried,
     credentials,
+    connected,
     canPlay,
     hasCommand: !!onCommand,
     busy: actions.busy,
