@@ -297,12 +297,12 @@ export function PlayerPage({
   }, [tvPresentation, current?.id, transportReady, location.state.__TSR_key]);
   const retry =
     state?.radioRetry?.retryAt != null && player?.status === "loading" ? state.radioRetry : null;
-  // The controls stay up on a toast's action, which Back returns to them, or while one of their Popovers or Sheets is
-  // open (Volume, Where it plays), as YouTube's stay up under an open menu; off the TV also while the keyboard is in
+  // The controls stay up on a toast's action, which Back returns to them, or while one of their Popovers, Sheets or menus
+  // is open (Volume, Where it plays, Stop), as YouTube's stay up under an open menu; off the TV also while the keyboard is in
   // them. On the TV they hide wherever focus is, and the next key brings them back on Pause.
   const idle = () => {
     const opened = document.querySelector(
-      '[data-slot="popover-content"][data-open], [data-slot="sheet-content"][data-open]',
+      ':is([data-slot="popover-content"], [data-slot="sheet-content"], [data-slot="dropdown-menu-content"])[data-open]',
     );
     if (
       opened ||
@@ -1119,6 +1119,7 @@ export function PlayerPage({
                     connected={connected}
                     run={run}
                     pageFirst
+                    stopsHere={!playerTarget}
                     className="player-transport"
                   />
                 )}

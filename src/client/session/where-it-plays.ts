@@ -397,3 +397,14 @@ export const rowLevel = (row: Row, sounding: boolean) =>
         row.output.state !== "stalled"
       ? "moving"
       : "flat";
+
+/** Whether other devices play along with this one, so that it can stop alone. One that's off doesn't count. */
+export const playsAlongHere = (
+  { outputs = [], devices = [] }: Pick<ClientSessionState, "outputs" | "devices">,
+  here: string,
+) =>
+  outputs.some((output) => output.deviceId === here) &&
+  outputs.some(
+    ({ deviceId }) =>
+      deviceId !== here && devices.some((device) => device.id === deviceId && device.online),
+  );

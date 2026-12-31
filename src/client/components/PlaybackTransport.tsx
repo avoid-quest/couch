@@ -2,7 +2,7 @@ import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import { useEffect, useRef, useState } from "react";
 import { PlayButton, Time, TimeSlider, useMedia } from "@videojs/react";
-import { Pause, Play, RotateCcw, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
@@ -17,7 +17,9 @@ import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
+import { playsAlongHere } from "@/session/where-it-plays";
 import { LiveClock } from "./LiveClock";
+import { StopButton } from "./StopButton";
 
 type Props = {
   state: ClientSessionState;
@@ -278,7 +280,8 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
  * the same ghost icons everywhere (`icon-lg`: a 1.25rem glyph); each place sets only the target's size.
  * The first slot is Replay once ended, Try again after an error, else Play or Pause.
  * With `pageFirst`, a page change's first key lands on the first enabled slot. Keys and the timeline seek.
- * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones.
+ * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `stopsHere` lets Stop ask whether only
+ * this device stops; a Remote stops what its TV plays.
  */
 export function PlaybackTransport({
   state,
@@ -288,11 +291,13 @@ export function PlaybackTransport({
   className,
   moreClassName,
   participation = true,
+  stopsHere = participation,
 }: Props & {
   pageFirst?: boolean;
   className?: string;
   moreClassName?: string;
   participation?: boolean;
+  stopsHere?: boolean;
 }) {
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
@@ -353,18 +358,13 @@ export function PlaybackTransport({
           </Button>
         )}
       />
-      <Button
-        data-page-first={first(1)}
-        variant="ghost"
-        size="icon-lg"
+      <StopButton
+        playback={stopsHere && playsAlongHere(state, deviceId()) ? state.playback : null}
+        run={run}
+        pageFirst={first(1)}
         className={cn(transportInk, moreClassName)}
-        aria-label="Stop"
-        title="Stop"
         disabled={!enabled[1]}
-        onClick={() => void run({ type: "stop" })}
-      >
-        <Square aria-hidden="true" className="fill-current" />
-      </Button>
+      />
       <Button
         data-page-first={first(2)}
         variant="ghost"

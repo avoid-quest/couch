@@ -7,6 +7,7 @@ import {
   counts,
   picker,
   playOnTargets,
+  playsAlongHere,
   reopens,
   soundActions,
 } from "../src/client/session/where-it-plays";
@@ -451,4 +452,13 @@ describe("the chooser", () => {
     expect(chooserFor(null, "other", "film:here:1")).toBeNull();
     expect(chooserFor(null, null, "film:here:1")).toBeNull();
   });
+});
+
+test("Stop asks where only while this device plays along with another that's on", () => {
+  const plays = (outputs: Output[], tv: Partial<DeviceSummary> = {}) =>
+    playsAlongHere({ outputs, devices: [device(here), device("tv", tv)] }, here);
+  expect(plays([both(here), sound("tv")])).toBe(true);
+  expect(plays([both(here)])).toBe(false);
+  expect(plays([both("tv"), sound("kitchen")])).toBe(false);
+  expect(plays([both(here), sound("tv")], { online: false })).toBe(false);
 });
