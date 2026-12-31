@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { VideoQuality } from "../shared/providers";
-import type { VideoQualityLabels } from "../shared/protocol";
+import type { Action, DeviceSummary, VideoQualityLabels } from "../shared/protocol";
+import { isTvPresentation } from "./session/presentation";
 export { supportsWebVideoQuality } from "../shared/video-quality";
 
 // The fixed labels for video quality, which Settings and Search use. Auto plays 1080p (Core), so the choices
@@ -39,15 +40,51 @@ export function videoQualityOffers(labels: VideoQualityLabels, quality: VideoQua
 }
 const storageKey = "couch.online-video-quality";
 
+/**
+ * What a screen gets until somebody chooses: 1080p, and on a TV with more lines than that the best. On a smaller screen
+ * nobody sees the difference, and it costs a phone its data.
+ */
+export const usualQuality = (
+  isTv: boolean,
+  { width, height }: Pick<Screen, "width" | "height">,
+  density: number,
+): VideoQuality => (isTv && Math.min(width, height) * density > 1080 ? "best" : "auto");
+
 function readVideoQuality(storage?: Pick<Storage, "getItem">): VideoQuality {
   try {
     const value = (storage ?? localStorage).getItem(storageKey);
-    return value && Object.hasOwn(videoQualityLabels, value)
-      ? videoQualityChoice(value as VideoQuality)
-      : "auto";
+    if (value && Object.hasOwn(videoQualityLabels, value))
+      return videoQualityChoice(value as VideoQuality);
   } catch {
-    return "auto";
+    // Without storage nobody chose.
   }
+  return usualQuality(isTvPresentation(), screen, devicePixelRatio);
+}
+
+/**
+ * The quality to ask for on a Device: its own, which it tells. One that hasn't said gets 1080p. `own` is this one's,
+ * whose ID is `here`.
+ */
+export const qualityOn = (
+  devices: DeviceSummary[] | undefined,
+  id: string,
+  here: string,
+  own: VideoQuality,
+): VideoQuality =>
+  id === here ? own : (devices?.find((device) => device.id === id)?.quality ?? "auto");
+
+/**
+ * What is played on Devices that are named asks for the quality of the first that shows its picture. `usual` is that of
+ * where Play goes: another one was chosen for this item, and stays.
+ */
+export function forItsScreen(
+  action: Action,
+  usual: VideoQuality,
+  on: (deviceId: string) => VideoQuality,
+): Action {
+  if (action.type !== "enqueueProvider" && action.type !== "enqueueWeb") return action;
+  const shows = action.outputs?.find((output) => output.picture !== false) ?? action.outputs?.[0];
+  return shows && action.quality === usual ? { ...action, quality: on(shows.deviceId) } : action;
 }
 
 function saveVideoQuality(value: VideoQuality, storage?: Pick<Storage, "setItem">) {

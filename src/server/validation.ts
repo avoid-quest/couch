@@ -313,6 +313,8 @@ function validAction(value: unknown): value is Action {
       return id(value.stoppedId);
     case "sharing":
       return isDeviceSharing(value.sharing);
+    case "screenQuality":
+      return value.quality !== undefined && videoQuality(value.quality);
     case "solo":
       return id(value.deviceId) && optionalId(value.playbackId);
     case "arrange":

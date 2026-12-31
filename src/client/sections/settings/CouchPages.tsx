@@ -87,7 +87,7 @@ export function NetworkPage() {
 }
 
 // Languages, Autoplay and Speed belong to the active watching profile, and any paired device changes them. The quality is
-// this device's own, sent with what it starts.
+// this device's own, for what plays on its screen, whoever starts it.
 export function PlaybackPage() {
   const { credentials } = useShell();
   const { connected, state, run, command, videoQualityPreference } = useSessionGate();
@@ -121,8 +121,8 @@ export function PlaybackPage() {
         >
           <ChoiceRow
             label="Video quality"
-            description={`For video you start on ${thisDevice()}`}
-            value={videoQualityPreference.quality}
+            description={`For video that plays on ${thisDevice()}`}
+            value={videoQualityPreference.own}
             options={videoQualityOptions}
             onValueChange={videoQualityPreference.save}
             problem={<Problem error={videoQualityPreference.error} />}

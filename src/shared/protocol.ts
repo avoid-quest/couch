@@ -181,6 +181,8 @@ export type DeviceSummary = {
   // The Couch computer.
   host?: true;
   sharing?: DeviceSharing;
+  // The highest picture its screen is for, while it's online and says so. Whoever plays something there asks for it.
+  quality?: VideoQuality;
   volume: number;
   muted: boolean;
 };
@@ -310,6 +312,8 @@ export type Action =
   | { type: "compressor"; playbackId: string; settings: Partial<CompressorSettings> }
   | { type: "fx"; playbackId: string; settings: FxSettings }
   | { type: "sharing"; sharing: DeviceSharing }
+  // A Device's own word about its screen.
+  | { type: "screenQuality"; quality: VideoQuality }
   | { type: "askEveryDevice"; enabled: boolean }
   | { type: "control"; deviceId: string | null }
   // Where this Device's Play goes from now on, which Core keeps; null returns to its default (PlaysOn).

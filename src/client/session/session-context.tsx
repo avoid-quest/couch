@@ -26,7 +26,8 @@ import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
 import { createQueries, outdate } from "./queries";
 import { useSession, type Credentials } from "./session";
 import { useInterfaceSize } from "../interface-size";
-import { useVideoQualityPreference } from "../video-quality";
+import { forItsScreen, qualityOn, useVideoQualityPreference } from "../video-quality";
+import type { VideoQuality } from "../../shared/providers";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
 import { choosesHere, resumesSomewhere } from "./where-it-plays";
@@ -131,7 +132,8 @@ export type SessionGateValue = SessionBag & {
   linkedPairingCode: string;
   savePairing: (credentials: Required<Credentials>) => void;
   unpair: () => void;
-  videoQualityPreference: ReturnType<typeof useVideoQualityPreference>;
+  // `quality` is what to ask for where Play goes, `own` what somebody chose for this Device's screen.
+  videoQualityPreference: ReturnType<typeof useVideoQualityPreference> & { own: VideoQuality };
   screenWakeLock: ReturnType<typeof useScreenWakeLock>;
   remoteControlEnabled: boolean;
   playerTarget?: { id: string; status: string };
@@ -168,7 +170,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   const [linkedPairingCode, setLinkedPairingCode] = useState(() =>
     nativeHost ? "" : pairingCodeFromHash(location.hash),
   );
-  const videoQualityPreference = useVideoQualityPreference();
+  const ownQuality = useVideoQualityPreference();
   const [dismissedChooser, setDismissedChooser] = useState<string | null>(null);
   const [requestedChooser, setRequestedChooser] = useState<string | null>(null);
   const chooserRequests = useRef(0);
@@ -223,6 +225,24 @@ export function SessionGate({ children }: PropsWithChildren) {
   const screenWakeLock = useScreenWakeLock(
     !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId()),
   );
+  const place = state?.playsOn?.deviceId ?? deviceId();
+  const quality = qualityOn(state?.devices, place, deviceId(), ownQuality.quality);
+  const videoQualityPreference = useMemo(
+    () => ({ ...ownQuality, own: ownQuality.quality, quality }),
+    [ownQuality, quality],
+  );
+  const qualities = useRef(videoQualityPreference);
+  qualities.current = videoQualityPreference;
+  // Core takes 1080p for a screen that said nothing, so most of them say nothing.
+  const toldQuality = useRef<VideoQuality>("auto");
+  useEffect(() => {
+    if (!connected) toldQuality.current = "auto";
+    else if (toldQuality.current !== ownQuality.quality) {
+      toldQuality.current = ownQuality.quality;
+      // An older Couch doesn't know it, and plays 1080p here.
+      void command({ type: "screenQuality", quality: ownQuality.quality }).catch(() => {});
+    }
+  }, [connected, ownQuality.quality]);
   const localName = useLocalDeviceName();
   const ownName = state?.devices?.find((device) => device.id === deviceId())?.name;
   useEffect(() => {
@@ -424,11 +444,11 @@ export function SessionGate({ children }: PropsWithChildren) {
   }, [readObservation]);
 
   const run = useCallback(
-    async function send(
-      action: Action,
-      targetDeviceId?: string,
-      isAgain = false,
-    ): Promise<boolean> {
+    async function send(asked: Action, targetDeviceId?: string, isAgain = false): Promise<boolean> {
+      const { quality: usual, own } = qualities.current;
+      const action = forItsScreen(asked, usual, (id) =>
+        qualityOn(readObservation()?.devices, id, deviceId(), own),
+      );
       const owner = currentCredentials.current;
       const current = () => owner === currentCredentials.current;
       const started = Date.now();

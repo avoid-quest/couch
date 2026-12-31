@@ -206,6 +206,7 @@ type SocketData = {
   edits: boolean;
   updates: boolean;
   sharing: DeviceSharing;
+  quality?: VideoQuality;
   tv: boolean;
   origin: string;
   userAgent: string;
@@ -3887,6 +3888,7 @@ export async function createHub(options: HubOptions) {
         tv: store.deviceTv(device.id),
         ...(device.role === "host" ? { host: true as const } : {}),
         sharing: sharingOf(device.id),
+        quality: newest(device.id)?.data.quality,
         ...soundOf(device.id),
       })),
       liveSources: live.sources(),
@@ -6366,6 +6368,9 @@ export async function createHub(options: HubOptions) {
               });
               applyConsent();
             }
+          } else if (action.type === "screenQuality") {
+            socket.data.quality = action.quality;
+            broadcast();
           } else if (action.type === "selectPlayback") {
             const picked = playbacks.get(action.playbackId);
             if (picked) requirePlayback(picked, deviceId);
