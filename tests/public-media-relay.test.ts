@@ -48,7 +48,12 @@ function fixture() {
       response(url, "bytes", { headers: { "Content-Type": "video/mp4" } })
     );
   }) as typeof fetch;
-  const relay = createPassThrough((id) => current.has(id), publicRequest);
+  const stuck: string[] = [];
+  const relay = createPassThrough(
+    (id) => current.has(id),
+    publicRequest,
+    (_, load) => stuck.push(load),
+  );
   const manifest = (url: string, text: string, type = "application/vnd.apple.mpegurl") =>
     replies.set(url, () => response(url, text, { headers: { "Content-Type": type } }));
   const prepare = (
@@ -59,7 +64,7 @@ function fixture() {
   ) =>
     relay.prepare(playbackId, { source: url, publicNetwork: true }, headers, destination, signal());
   const serve = (url: string, headers?: HeadersInit) => relay.serve(new Request(url, { headers }));
-  return { relay, current, replies, requests, probes, manifest, prepare, serve };
+  return { relay, current, replies, requests, probes, stuck, manifest, prepare, serve };
 }
 
 function destination(value: string, kind: "playlist" | "bytes", upstream: string, base = origin) {
@@ -514,6 +519,62 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   const links = text.split("\n").filter((line) => line && !line.startsWith("#"));
   expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
   expect((await f.serve(links.at(-1)!)).status).toBe(200);
+});
+
+test("a finished item's segment that fails twice is missing, and asking again for it says the load is stuck", async () => {
+  const f = fixture();
+  const segment = "https://media.example/1.ts";
+  const failures = (count: number) =>
+    f.replies.set(segment, () =>
+      response(segment, "", count-- > 0 ? { status: 500 } : { status: 200 }),
+    );
+  f.manifest(source, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n");
+  failures(1);
+  const media = await f.prepare();
+  const link = await firstLink(f, media.source);
+  failures(1);
+  expect((await f.serve(link)).status).toBe(200);
+  failures(Infinity);
+  // hls.js plays another quality at once after a 404, and only after half a minute of a 500.
+  expect((await f.serve(link)).status).toBe(404);
+  expect(f.relay.refused("playing", media.source)).toBe(500);
+  expect(f.stuck).toEqual([]);
+  expect((await f.serve(link)).status).toBe(404);
+  expect(f.stuck).toEqual([media.source]);
+});
+
+test("an endless stream's failed segment stays the player's to ask for again", async () => {
+  const f = fixture();
+  const segment = "https://media.example/1.ts";
+  f.manifest(source, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n");
+  f.replies.set(segment, () => response(segment, "", { status: 500 }));
+  const link = await firstLink(f, (await f.prepare()).source);
+  for (let asked = 0; asked < 3; asked++) expect((await f.serve(link)).status).toBe(500);
+  expect(f.stuck).toEqual([]);
+});
+
+test("a source that fails the sound's first segment has the rest of the load relayed", async () => {
+  const f = fixture();
+  const url = (name: string) => `https://media.example/${name}`;
+  f.manifest(
+    source,
+    `#EXTM3U\n${["picture", "sound", "smaller"].map((name) => `#EXT-X-STREAM-INF:BANDWIDTH=1000\n${url(name)}.m3u8\n`).join("")}`,
+  );
+  for (const name of ["picture", "sound", "smaller"]) {
+    f.manifest(url(`${name}.m3u8`), `#EXTM3U\n#EXTINF:6,\n${name}.ts\n#EXT-X-ENDLIST\n`);
+    f.replies.set(url(`${name}.ts`), () =>
+      response(url(`${name}.ts`), "bytes", {
+        status: name === "sound" ? 500 : 200,
+        headers: { "Content-Type": "video/mp2t", "Access-Control-Allow-Origin": "*" },
+      }),
+    );
+  }
+  const links = (text: string) => text.split("\n").filter((line) => line && !line.startsWith("#"));
+  const playlists = links(await (await f.serve((await f.prepare()).source)).text());
+  const first = async (index: number) => links(await (await f.serve(playlists[index]!)).text())[0]!;
+  expect(await first(0)).toBe(url("picture.ts"));
+  destination(await first(1), "bytes", url("sound.ts"));
+  destination(await first(2), "bytes", url("smaller.ts"));
 });
 
 test("a source's refusal is kept for its relay, so Core can report it", async () => {
