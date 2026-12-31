@@ -55,12 +55,9 @@ async function browse(
   target: BrowseRequest,
   signal: AbortSignal,
 ): Promise<ProviderSearchPage> {
-  if (
-    !target.url &&
-    target.query &&
-    target.query.trim().length < 2 &&
-    ["animesaturn", "animeunity"].includes(provider)
-  )
+  // These sites, and RaiPlay's catalogue below, refuse a search of one letter.
+  const oneLetter = !target.url && !!target.query && target.query.trim().length < 2;
+  if (oneLetter && ["movies123", "animesaturn", "animeunity"].includes(provider))
     return { items: [] };
   const read = (request: BrowseRequest) =>
     apiFetch(
@@ -70,8 +67,9 @@ async function browse(
       30_000,
     ).then((response) => response.json() as Promise<ProviderPage>);
   if (provider !== "raiplay" || !target.query || target.cursor) return read(target);
+  // A channel's name can still hold the letter ("4" finds Rai 4).
   const [catalogue, live] = await Promise.allSettled([
-    read(target),
+    oneLetter ? { items: [] } : read(target),
     read({ url: "https://www.raiplay.it/dirette" }),
   ]);
   signal.throwIfAborted();
@@ -81,7 +79,7 @@ async function browse(
       ? live.value.items.filter((item) => normalize(item.title).includes(normalize(target.query!)))
       : [];
   if (catalogue.status === "rejected" && !channels.length) throw catalogue.reason;
-  const result = catalogue.status === "fulfilled" ? catalogue.value : { items: [] };
+  const result: ProviderPage = catalogue.status === "fulfilled" ? catalogue.value : { items: [] };
   return {
     ...result,
     items: [
