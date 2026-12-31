@@ -51,7 +51,8 @@ mock.module("@tanstack/react-query", () => ({
   },
   useQueryClient: () => ({ setQueryData() {}, getQueryData: () => cached }),
 }));
-const { LiveSettings } = await import("../src/client/sections/share/LiveOperator");
+const { LiveSettings } = await import("../src/client/sections/share/LiveInput");
+const { withoutRenaming } = await import("../src/client/sections/share/LiveMetadata");
 const sharing = {
   source: { id: "concert" },
   captureFormat: {
@@ -71,4 +72,12 @@ test("a settings save sends only its change, merged into the settings current wh
   cached = { codec: "pcm" }; // another admin chose PCM after this save failed
   await mutationOptions!.mutationFn({ codec: "opus" });
   expect(sentBodies).toEqual([{ settings: { codec: "opus" } }]);
+});
+
+test("a title that was typed and given up doesn't go out with the next Now playing", () => {
+  const sent = { title: "Evening at the Loft", description: "Rita" };
+  expect(withoutRenaming({ title: "Eveni", description: "Second set" }, sent)).toEqual({
+    title: "Evening at the Loft",
+    description: "Second set",
+  });
 });

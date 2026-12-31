@@ -26,8 +26,8 @@ import {
   type LiveVideoQuality,
 } from "../../../shared/live-input";
 import { Fold, Quality, Setting } from "./Fold";
-import { LiveMetadataFields } from "./LiveMetadata";
-import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveOperator";
+import { LiveField } from "./LiveMetadata";
+import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveInput";
 import { Pictures } from "./Pictures";
 import {
   firstTargets,
@@ -329,11 +329,20 @@ export function ShareForm({
         </Setting>
       )}
       {isLive && (
-        <LiveMetadataFields
-          value={metadata}
-          onChange={setMetadata}
-          disabled={!connected || pending}
-        />
+        <div className="grid gap-2">
+          <LiveField
+            of="title"
+            value={metadata}
+            onChange={setMetadata}
+            disabled={!connected || pending}
+          />
+          <LiveField
+            of="description"
+            value={metadata}
+            onChange={setMetadata}
+            disabled={!connected || pending}
+          />
+        </div>
       )}
       {devices.length > 0 && (
         <div className="grid gap-1.5 px-1">

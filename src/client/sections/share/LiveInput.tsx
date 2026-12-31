@@ -1,100 +1,23 @@
-import { useRef, useState, type ComponentProps } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { useState, type ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { failed } from "@/toasts";
 import { Problem } from "@/components/Problem";
 import { apiSend } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Select,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@avoid.quest/ui";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
-import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
-import { isTouch } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import {
+  isNativeInputBufferPreference,
   nativeInputBufferFrames,
   nativeInputBufferOptions,
   nativeInputChannelMap,
   nativeInputChannelOptions,
   type LiveAudioSettings,
-  type NativeInputBufferPreference,
 } from "../../../shared/audio-settings";
-import { listenerLine, type Viewer } from "./share";
-
-export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
-  const { run, connected } = useSessionGate();
-  const list = useRef<HTMLUListElement>(null);
-  const removing = useRef(false);
-  const [pending, setPending] = useState<string | null>(null);
-  return (
-    <ul ref={list} tabIndex={-1} aria-label="Listeners" className="grid">
-      {viewers.map((viewer) => (
-        <li key={viewer.device.id} className="flex items-center gap-3 border-t py-2">
-          <div className="grid min-w-0 flex-1 gap-0.5">
-            <span className="text-body [overflow-wrap:anywhere]">{viewer.device.name}</span>
-            <span
-              role={viewer.error ? "alert" : undefined}
-              className={cn(
-                "text-meta [overflow-wrap:anywhere]",
-                viewer.error ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {listenerLine(viewer)}
-            </span>
-          </div>
-          <DropdownMenu loopFocus={false} modal={isTouch()}>
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon" />}
-              disabled={!connected || pending === viewer.device.id}
-              aria-label={`Options for ${viewer.device.name}`}
-            >
-              <MoreHorizontal aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              data-tv-local-only
-              align="end"
-              finalFocus={() => {
-                const gone = removing.current;
-                removing.current = false;
-                return gone ? list.current : true;
-              }}
-            >
-              <DropdownMenuItem
-                onClick={() => {
-                  removing.current = true;
-                  setPending(viewer.device.id);
-                  void run({
-                    type: "removeLiveListener",
-                    playbackId: viewer.playbackId,
-                    deviceId: viewer.device.id,
-                  }).finally(() => setPending(null));
-                }}
-              >
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </li>
-      ))}
-      {!viewers.length && (
-        <li className="border-t py-2.5 text-meta text-muted-foreground">
-          <span role="status">No listeners yet.</span>
-        </li>
-      )}
-    </ul>
-  );
-}
+import { Setting } from "./Fold";
 
 /** The saved Live audio settings: Couch-wide, applied to every Live share and its listeners. */
 function useLiveAudioSettings() {
@@ -217,11 +140,44 @@ export function LiveSettings({
   const [restarting, setRestarting] = useState(false);
   const [opened, setOpened] = useState<"capture" | "channels" | "codec" | null>(null);
   const native = sharing.captureFormat?.native;
+  const restart = (action: Parameters<typeof liveSharing.setCaptureInput>[0]) => {
+    setRestarting(true);
+    void liveSharing
+      .setCaptureInput(action)
+      .then(onCaptureChange)
+      .catch((reason) => failed("Couldn't change the sound", reason))
+      .finally(() => setRestarting(false));
+  };
   return (
-    <div className="grid gap-2 border-t pt-2">
+    <>
+      {native && (native.inputChannels ?? 0) > 2 && (
+        <Setting label="Channels" htmlFor="live-capture-channels">
+          <CaptureChannelsSelect
+            id="live-capture-channels"
+            open={opened === "channels"}
+            onOpenChange={(open) => setOpened(open && !restarting ? "channels" : null)}
+            channels={native.inputChannels ?? 2}
+            value={native.channelMap?.map((channel) => channel + 1).join("/") ?? "1/2"}
+            disabled={!live.connected}
+            restarting={restarting}
+            onValueChange={(value) => {
+              if (restarting) return;
+              nativeChannels.save(value);
+              restart({ op: "channels", channelMap: nativeInputChannelMap(value) });
+            }}
+          />
+        </Setting>
+      )}
       {native && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <label htmlFor="live-capture-buffer">Capture buffer</label>
+        <Setting
+          label="Buffer"
+          htmlFor="live-capture-buffer"
+          // The device's own size, when it isn't the one asked for.
+          help={
+            native.reportedFrames !== native.requestedFrames &&
+            `The device uses ${native.reportedFrames} frames`
+          }
+        >
           <CaptureBufferSelect
             id="live-capture-buffer"
             open={opened === "capture"}
@@ -230,51 +186,14 @@ export function LiveSettings({
             disabled={!live.connected}
             restarting={restarting}
             onValueChange={(value) => {
-              if (restarting) return;
+              if (restarting || !isNativeInputBufferPreference(value)) return;
               nativeBuffer.save(value);
-              setRestarting(true);
-              void liveSharing
-                .setCaptureInput({
-                  op: "buffer",
-                  bufferFrames: nativeInputBufferFrames(value as NativeInputBufferPreference),
-                })
-                .then(onCaptureChange)
-                .catch((reason) => failed("Couldn't change the sound", reason))
-                .finally(() => setRestarting(false));
+              restart({ op: "buffer", bufferFrames: nativeInputBufferFrames(value) });
             }}
           />
-        </div>
+        </Setting>
       )}
-      {native && (native.inputChannels ?? 0) > 2 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <label htmlFor="live-capture-channels">Input channels</label>
-          <CaptureChannelsSelect
-            id="live-capture-channels"
-            open={opened === "channels"}
-            onOpenChange={(open) => setOpened(open && !restarting ? "channels" : null)}
-            channels={native.inputChannels!}
-            value={native.channelMap?.map((channel) => channel + 1).join("/") ?? "1/2"}
-            disabled={!live.connected}
-            restarting={restarting}
-            onValueChange={(value) => {
-              if (restarting) return;
-              nativeChannels.save(value);
-              setRestarting(true);
-              void liveSharing
-                .setCaptureInput({ op: "channels", channelMap: nativeInputChannelMap(value) })
-                .then(onCaptureChange)
-                .catch((reason) => failed("Couldn't change the sound", reason))
-                .finally(() => setRestarting(false));
-            }}
-          />
-        </div>
-      )}
-      <p role="status" className="text-meta text-muted-foreground empty:hidden">
-        {restarting ? "Restarting audio input…" : ""}
-      </p>
-      <Problem error={nativeBuffer.error || nativeChannels.error} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <label htmlFor="live-codec">Codec</label>
+      <Setting label="Codec" htmlFor="live-codec">
         <Select
           open={opened === "codec"}
           onOpenChange={(open) => setOpened(open && !save.isPending ? "codec" : null)}
@@ -297,8 +216,12 @@ export function LiveSettings({
             <SelectItem value="opus">Opus</SelectItem>
           </SelectList>
         </Select>
-      </div>
+      </Setting>
+      <p role="status" className="px-1 text-meta text-muted-foreground empty:hidden">
+        {restarting ? "Restarting the input…" : ""}
+      </p>
+      <Problem className="px-1" error={nativeBuffer.error || nativeChannels.error} />
       <LiveSettingsStatus live={live} />
-    </div>
+    </>
   );
 }
