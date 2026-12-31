@@ -383,14 +383,20 @@ export function createPlaylists({
           const input = await body(request);
           authorize();
           fields(input, ["revision", "mode"]);
-          if (!["append", "replace", "play"].includes(String(input.mode)))
+          if (
+            typeof input.mode !== "string" ||
+            !["append", "next", "replace", "play"].includes(input.mode)
+          )
             throw new PlaylistError("Choose whether to add, replace or play the playlist.");
           const row = get(id);
           requireRevision(row, input.revision);
           const entries = JSON.parse(row.entries) as QueueEntry[];
           if (!entries.length)
             throw new PlaylistError("This playlist is empty. Save a queue before loading it.");
-          if (input.mode === "append" && queue(playedBy).length + entries.length > 500)
+          if (
+            ["append", "next"].includes(input.mode) &&
+            queue(playedBy).length + entries.length > 500
+          )
             throw new PlaylistError(QUEUE_FULL);
           loadQueue(entries, input.mode as PlaylistLoadMode, authorize, playedBy, row.name);
           return Response.json({ ok: true });

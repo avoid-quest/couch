@@ -680,6 +680,31 @@ test("Play on several Devices changes nothing when one of them isn't shared, is 
   }
 });
 
+test("a saved list plays on several Devices, and next in Up next", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "first", phoneId);
+    await f.phone.command({ type: "enqueue", entry: f.entry("last") });
+    const { playlist } = await f.rest("/api/playlists", { name: "List" });
+    const load = (mode: string, on = "") =>
+      f.rest(`/api/playlists/${playlist.id}/load${on}`, { mode, revision: playlist.revision });
+    await load("next");
+    await until(() => f.phone.state.queue.length === 4);
+    assert.deepEqual(
+      f.phone.state.queue.map((entry) => entry.title),
+      ["first", "first", "last", "last"],
+    );
+    await load("play", `?on=${speakerId}&on=${phoneId}`);
+    await until(() => f.phone.state.outputs?.length === 2);
+    assert.deepEqual(outputsOf(f.phone.state), [
+      [speakerId, true, true],
+      [phoneId, true, true],
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
 test("history plays on several Devices, one with only sound", async () => {
   let mediaId = "";
   const f = await fixture((store, source) => {

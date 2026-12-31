@@ -123,7 +123,7 @@ export function pressPlays(hit: SearchHit): SearchHit {
     primary: { label: play.label, run: play.run!, disabled: play.disabled },
     actions: [
       { label: hit.primary.label, run: hit.primary.run, disabled: hit.primary.disabled },
-      ...hit.actions.filter((action) => action !== play),
+      ...hit.actions,
     ],
   };
 }

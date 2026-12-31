@@ -17,6 +17,7 @@ import { useStationSave } from "@/sections/home/on-air";
 import { useRemovals } from "@/sections/saved/removals";
 import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
+import { hasOnlySound } from "@/art-shape";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@avoid.quest/ui";
@@ -48,6 +49,7 @@ import {
 } from "@/detail-navigation";
 import { reorderedIds } from "@/lib/dnd";
 import { deviceName } from "@/copy";
+import type { PlayOutput } from "../../../shared/play-on";
 
 type ItemDetails =
   | { kind: "history"; item: HistoryItem }
@@ -328,7 +330,17 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
     }),
     action,
   );
-  const start = (on?: string) => shell.playHistory(item, { fromStart: item.position === 0, on });
+  const start = (on?: PlayOutput[]) =>
+    shell.playHistory(item, { fromStart: item.position === 0, on });
+  const queue = (placement?: "next") =>
+    action.mutate(() =>
+      session.queue(item.title, () =>
+        apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+          profileId: session.state?.activeProfile.id,
+          placement,
+        }),
+      ),
+    );
   return (
     <>
       <DetailLayout
@@ -350,31 +362,19 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         fromStart={
           item.position
             ? {
-                label: "From start",
                 disabled: blocked || !playable,
                 run: () =>
                   action.mutate(() => play(() => shell.playHistory(item, { fromStart: true }))),
               }
             : undefined
         }
-        queue={{
-          label: "Queue",
-          disabled: blocked,
-          run: () =>
-            action.mutate(() =>
-              session.queue(item.title, () =>
-                apiSend(
-                  shell.credentials,
-                  `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
-                  { profileId: session.state?.activeProfile.id },
-                ),
-              ),
-            ),
-        }}
+        next={{ disabled: blocked, run: () => queue("next") }}
+        queue={{ label: "Queue", disabled: blocked, run: () => queue() }}
         save={item.url ? save : undefined}
         playOn={{
           disabled: blocked || !playable || !item.playable,
-          run: (deviceId) => action.mutate(() => play(start, deviceId)),
+          soundOnly: hasOnlySound(item.sourceLabel),
+          run: (on) => action.mutate(() => play(start, on)),
         }}
         more={[
           ...browserActions(item.url),
@@ -428,9 +428,9 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
     );
     await refresh();
   };
-  const load = async (mode: "play" | "append", on?: string) => {
+  const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
     const send = () => loadForLater(shell.credentials, item.id, mode, on);
-    await (mode === "append" ? queue(item.title, send) : send());
+    await (mode === "play" ? send() : queue(item.title, send));
     await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   };
   // A saved item has no Save: Remove, with Undo, takes it out of For later.
@@ -451,6 +451,10 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
           disabled: !connected || !shell.available || action.isPending,
           run: () => action.mutate(() => play(() => load("play"))),
         }}
+        next={{
+          disabled: !connected || action.isPending,
+          run: () => action.mutate(() => load("next")),
+        }}
         queue={{
           label: "Queue",
           disabled: !connected || action.isPending,
@@ -458,7 +462,8 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         }}
         playOn={{
           disabled: !connected || !shell.available || action.isPending,
-          run: (deviceId) => action.mutate(() => play((on) => load("play", on), deviceId)),
+          soundOnly: hasOnlySound(savedSourceLabel(item)),
+          run: (on) => action.mutate(() => play((on) => load("play", on), on)),
         }}
         more={[
           ...browserActions(item.url),
@@ -553,6 +558,10 @@ function RadioDetails({ item }: { item: RadioStation }) {
           disabled: !connected || !shell.available || action.isPending,
           run: () => action.mutate(() => shell.enqueueRadio(item, true)),
         }}
+        next={{
+          disabled: !connected || action.isPending,
+          run: () => action.mutate(() => shell.enqueueRadio(item, false, { placement: "next" })),
+        }}
         queue={{
           label: "Queue",
           disabled: !connected || action.isPending,
@@ -561,8 +570,9 @@ function RadioDetails({ item }: { item: RadioStation }) {
         save={{ ...save, disabled: save.disabled || action.isPending }}
         playOn={{
           disabled: !connected || !shell.available || action.isPending,
-          run: (deviceId) =>
-            action.mutate(() => play((on) => shell.enqueueRadio(item, true, on), deviceId)),
+          soundOnly: true,
+          run: (on) =>
+            action.mutate(() => play((on) => shell.enqueueRadio(item, true, { on }), on)),
         }}
         more={browserActions(programme?.programmeUrl ?? item.homepage)}
       >

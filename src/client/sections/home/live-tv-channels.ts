@@ -9,7 +9,7 @@ import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 import type { GuideChannel, GuideRow } from "../../../shared/iptv";
 import { formatClock } from "@/time-format";
-import { playOnQuery } from "../../../shared/play-on";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 
 /** What's on a channel now and next, then its group where the list mixes them. */
 export const channelMeta = (channel: GuideRow, group = "") =>
@@ -21,7 +21,7 @@ export const channelMeta = (channel: GuideRow, group = "") =>
     .filter(Boolean)
     .join(", ");
 
-/** A channel has no page: its press plays it, and its menu holds Play on and Queue. */
+/** A channel has no page: its press plays it, and its menu holds every way to play it. */
 export function useChannelActions() {
   const { credentials, available } = useShell();
   const { connected, queue } = useSessionGate();
@@ -29,40 +29,44 @@ export function useChannelActions() {
   const action = useMutation({
     mutationFn: ({
       channel,
-      playNow,
-      deviceId,
+      how,
+      on,
     }: {
       channel: GuideChannel;
-      playNow: boolean;
-      deviceId?: string;
+      how: "play" | "next" | "queue";
+      on?: PlayOutput[];
     }) =>
-      playNow
+      how === "play"
         ? play(
-            (on) =>
-              apiSend(
-                credentials,
-                `/api/iptv/channels/${channel.id}/play${playOnQuery(on ? [{ deviceId: on }] : [])}`,
-              ),
-            deviceId,
+            (on) => apiSend(credentials, `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`),
+            on,
           )
-        : queue(channel.name, () => apiSend(credentials, `/api/iptv/channels/${channel.id}/queue`)),
-    onError: (reason, { channel, playNow }) =>
-      failed(`Couldn't ${playNow ? "play" : "queue"} ${channel.name}.`, reason),
+        : queue(channel.name, () =>
+            apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`),
+          ),
+    onError: (reason, { channel, how }) =>
+      failed(`Couldn't ${how === "play" ? "play" : "queue"} ${channel.name}.`, reason),
   });
   const disabled = !available || action.isPending;
   return (channel: GuideChannel): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({
     disabled,
-    play: () => action.mutate({ channel, playNow: true }),
+    play: () => action.mutate({ channel, how: "play" }),
     menu: [
+      { label: "Play", disabled, run: () => action.mutate({ channel, how: "play" }) },
       {
         label: "Play on",
         disabled,
-        playOn: (deviceId) => action.mutate({ channel, playNow: true, deviceId }),
+        playOn: (on) => action.mutate({ channel, how: "play", on }),
+      },
+      {
+        label: "Play next",
+        disabled: !connected || action.isPending,
+        run: () => action.mutate({ channel, how: "next" }),
       },
       {
         label: "Queue",
         disabled: !connected || action.isPending,
-        run: () => action.mutate({ channel, playNow: false }),
+        run: () => action.mutate({ channel, how: "queue" }),
       },
     ],
   });

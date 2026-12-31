@@ -4,7 +4,9 @@ import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Button, Input, Label } from "@avoid.quest/ui";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
+import { usePlayOn } from "@/components/PlayOn";
+import { PlayButton } from "@/components/PlayButton";
+import type { MenuAction } from "@/components/RowMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { SortableRow, useDndSensors } from "@/lib/dnd";
 import { ApiError, apiSend } from "@/api/client";
@@ -16,7 +18,7 @@ import { SavedEmpty, SavedError, SavedStatus } from "@/sections/saved/SavedStatu
 import type { PlaylistLoadMode, SavedPlaylist, SavedPlaylistSummary } from "../../shared/playlists";
 import { providerNames } from "../../shared/providers";
 import { Confirm } from "@/components/Confirm";
-import { playOnQuery } from "../../shared/play-on";
+import { playOnQuery, type PlayOutput } from "../../shared/play-on";
 
 const summary = (list: SavedPlaylistSummary) =>
   metaLine(
@@ -115,23 +117,39 @@ export function SavedPlaylists({
     const name = `Up next, ${new Date().toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
     await write("/api/playlists", { name, scope: "upNext" });
   };
-  const { on, play } = usePlayOn();
+  const { play } = usePlayOn();
   const load = async (
     target: { id: string; name: string; revision: number },
     mode: PlaylistLoadMode,
-    deviceId?: string,
+    on?: PlayOutput[],
   ) => {
-    const send = (on?: string) =>
-      write(`${listPath(target.id)}/load${playOnQuery(on ? [{ deviceId: on }] : [])}`, {
+    const send = (on?: PlayOutput[]) =>
+      write(`${listPath(target.id)}/load${playOnQuery(on)}`, {
         revision: target.revision,
         mode,
       });
     await (mode === "play"
-      ? play(async (on) => (await send(on)) ?? false, deviceId)
+      ? play(async (on) => (await send(on)) ?? false, on)
       : session
         ? session.queue(target.name, send)
         : send());
   };
+  const ways = (
+    target: { id: string; name: string; revision: number },
+    count: number,
+  ): MenuAction[] => [
+    {
+      label: "Play on",
+      disabled: disabled || !canPlay || !count,
+      playOn: (on) => void load(target, "play", on),
+    },
+    {
+      label: "Play next",
+      disabled: disabled || !count,
+      run: () => void load(target, "next"),
+    },
+    { label: "Queue", disabled: disabled || !count, run: () => void load(target, "append") },
+  ];
   const deleteList = async (target: SavedPlaylist) => {
     const result = await write(listPath(target.id), { revision: target.revision }, "DELETE");
     if (!result) return;
@@ -198,16 +216,7 @@ export function SavedPlaylists({
                       disabled: disabled || !canPlay || !item.entryCount,
                       run: () => void load(item, "play"),
                     },
-                    {
-                      label: "Play on",
-                      disabled: disabled || !canPlay || !item.entryCount,
-                      playOn: (deviceId) => void load(item, "play", deviceId),
-                    },
-                    {
-                      label: "Queue",
-                      disabled: disabled || !item.entryCount,
-                      run: () => void load(item, "append"),
-                    },
+                    ...ways(item, item.entryCount),
                   ]}
                 />
               ))}
@@ -222,24 +231,14 @@ export function SavedPlaylists({
             actions={
               playlist && (
                 <>
-                  <Button
-                    disabled={disabled || !canPlay || !playlist.entries.length}
-                    onClick={() => void load(playlist, "play")}
-                  >
-                    {on("Play")}
-                  </Button>
-                  <PlayOnMenu
+                  <PlayButton
+                    size="default"
                     title={playlist.name}
+                    label="Play"
                     disabled={disabled || !canPlay || !playlist.entries.length}
-                    onPlay={(deviceId) => void load(playlist, "play", deviceId)}
+                    onPlay={() => void load(playlist, "play")}
+                    actions={ways(playlist, playlist.entries.length)}
                   />
-                  <Button
-                    variant="outline"
-                    disabled={disabled || !playlist.entries.length}
-                    onClick={() => void load(playlist, "append")}
-                  >
-                    Queue
-                  </Button>
                   <Button
                     variant="ghost"
                     disabled={disabled || !upNextCount}

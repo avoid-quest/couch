@@ -22,7 +22,7 @@ import {
   useLocalDeviceName,
   useLocalDeviceSharing,
 } from "@/session/device-id";
-import { playOnToo, playsAlong, playsInTheHouse } from "@/session/first-minute";
+import { playsAlong, playsInTheHouse, playStation } from "@/session/first-minute";
 import { deviceKind, isTouch } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { errorText, useSessionGate } from "@/session/session-context";
@@ -124,11 +124,7 @@ function Stations({ state }: { state: ClientSessionState }) {
   );
   const other = playsAlong(state, deviceId());
   const play = useMutation({
-    mutationFn: async (station: RadioStation) => {
-      // Played here, this window looks at it, which the other device then joins.
-      if ((await enqueueRadio(station, true, deviceId())) && other)
-        await run(playOnToo(other, undefined, other.sharing?.video));
-    },
+    mutationFn: (station: RadioStation) => playStation(station, other, { enqueueRadio, run }),
   });
   if (onAir.pending) return <StatusLine busy>Loading…</StatusLine>;
   if (!stations.length)

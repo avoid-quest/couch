@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,28 +16,38 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@avoid.quest/ui";
 import { startHold } from "@/hold";
-import { deviceId } from "@/session/device-id";
 import { isTouch } from "@/session/presentation";
-import { PlayOnGroup, usePlayOn } from "./PlayOn";
+import { usePlayOn, waysOf } from "./PlayOn";
+import { MenuLines, menuParts, PlayWays } from "./PlayWays";
+import { devicesFor } from "@/session/play-ways";
+import type { PlayOutput } from "../../shared/play-on";
 import { isByKeys } from "@/navigation";
+import { cn } from "@/lib/utils";
 
-/** One verb in a menu. playOn makes it "Play on", a group of the online Devices; node is its own item, such as a link. */
+/**
+ * One verb in a menu. playOn makes it "Play on", a group of the online Devices, where several can be ticked unless
+ * oneDevice, each with its picture and sound apart unless soundOnly; node is its own item, such as a link.
+ */
 export type MenuAction = {
   label: string;
   disabled?: boolean;
   pressed?: boolean;
   run?: () => void;
   node?: ReactElement;
-  playOn?: (deviceId: string) => void;
+  playOn?: (on: PlayOutput[]) => void;
+  oneDevice?: boolean;
+  soundOnly?: boolean;
   sharingDeviceId?: string;
   liveAudio?: boolean;
 };
 
-// Play on's devices are a labelled group, set apart from the verbs on either side.
+const playVerbs = ["Play", "Resume", "Play all"];
+// A Live source is joined here, or already shared from here.
+const liveVerbs = ["Join", "Sharing"];
+// Its verbs in one order: Play, Play on… and the other ways to play it, Save, Details, then the rest.
 function Items({
   actions,
   on,
@@ -48,29 +57,35 @@ function Items({
   on: (label: string) => string;
   select: (run?: () => void) => void;
 }) {
-  return actions.map((action, index) =>
+  const ways = waysOf(actions);
+  const named = (labels: string[]) => actions.filter((action) => labels.includes(action.label));
+  const play = named([...playVerbs, ...liveVerbs]),
+    keep = [...named(["Save", "Saved"]), ...named(["Details"])],
+    first = [...play, ...ways, ...keep];
+  const item = (action: MenuAction) =>
     action.node ? (
       <DropdownMenuItem key={action.label} render={action.node} />
-    ) : action.playOn ? (
-      <Fragment key={action.label}>
-        <PlayOnGroup
-          separated={index > 0}
-          disabled={action.disabled}
-          onPlay={action.playOn}
-          sharingDeviceId={action.sharingDeviceId}
-          liveAudio={action.liveAudio}
-        />
-        {index < actions.length - 1 && <DropdownMenuSeparator />}
-      </Fragment>
     ) : (
       <DropdownMenuItem
         key={action.label}
         disabled={action.disabled}
         onClick={() => select(action.run)}
       >
-        {action.label === "Play" || action.label === "Resume" ? on(action.label) : action.label}
+        {playVerbs.includes(action.label) ? on(action.label) : action.label}
       </DropdownMenuItem>
-    ),
+    );
+  return (
+    <MenuLines>
+      <PlayWays
+        actions={ways}
+        parts={menuParts}
+        act={select}
+        menu={{
+          before: play.map(item),
+          after: [...keep, ...actions.filter((action) => !first.includes(action))].map(item),
+        }}
+      />
+    </MenuLines>
   );
 }
 
@@ -102,13 +117,7 @@ export function useItemMenu(actions: MenuAction[]) {
   const shown = actions.filter(
     (action) =>
       (queueAllowed !== false || !queueVerbs.includes(action.label)) &&
-      (!action.playOn ||
-        devices.some(
-          (device) =>
-            !action.liveAudio ||
-            (device.id !== action.sharingDeviceId &&
-              (device.id === deviceId() || device.sharing?.audio)),
-        )),
+      (!action.playOn || devicesFor(action, devices).length > 0),
   );
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -292,6 +301,7 @@ export function ItemMenu({
       <DropdownMenuContent
         ref={content}
         align="end"
+        className={cn(menu.shown.some((action) => action.playOn) && "w-64")}
         anchor={hidden ? place : undefined}
         data-tv-local-only={
           trigger.current?.closest("[data-tv-local-only], .tv-local-only") ? "" : undefined

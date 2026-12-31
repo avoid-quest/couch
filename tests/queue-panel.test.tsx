@@ -9,6 +9,7 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSessionState } from "../src/client/session/session";
 
+globalThis.matchMedia ??= (() => ({ matches: false })) as unknown as typeof matchMedia;
 const { QueuePanel } = await import("../src/client/sections/now/QueuePanel");
 const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();

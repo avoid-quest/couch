@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@avoid.quest/ui";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { PlayOnMenu, usePlayOn } from "@/components/PlayOn";
+import { PlayButton } from "@/components/PlayButton";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
 import {
   linkAction,
   linkPlays,
+  linkWays,
   useChannelLive,
   useLinkStation,
   type LinkVerb,
@@ -17,6 +18,8 @@ import { isMediaFileUrl } from "../../../shared/media";
 import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import { useFirstVerb, type Props } from "./SearchPanel";
 import { ButtonLink } from "@/components/ButtonLink";
+import type { PlayOutput } from "../../../shared/play-on";
+import type { PlayHow } from "@/sections/home/HomePage";
 
 /**
  * A pasted link that isn't a list, on the results page: where it plays, at a quality, Play, Queue or Play next (a file
@@ -44,20 +47,19 @@ export function PastedLink({
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
   const { hostname, pathname } = new URL(url);
-  const { on } = usePlayOn();
   const target = linkTarget(url);
   const station = useLinkStation(props, url, target);
   // An offline Twitch channel only opens.
   const plays = linkPlays(target, useChannelLive(props, url, target));
   const shell = useShell();
-  async function send(verb: LinkVerb, deviceId?: string) {
+  async function send(verb: LinkVerb, on?: PlayOutput[]) {
     if (!props.onCommand || pending || !lifetime.current) return;
     const signal = lifetime.current.signal;
     setPending(true);
     // The command reports its own failure on the page.
     try {
       if (
-        (await props.onCommand(linkAction(url, target, verb, quality, {}, deviceId))) &&
+        (await props.onCommand(linkAction(url, target, verb, quality, {}, on))) &&
         !signal.aborted
       )
         onDone();
@@ -66,12 +68,12 @@ export function PastedLink({
     }
   }
   // One press plays the station once, as one press sends the link once.
-  async function playStation(radio: NonNullable<typeof station>) {
+  async function playStation(radio: NonNullable<typeof station>, playNow = true, how?: PlayHow) {
     if (pending || !lifetime.current) return;
     const signal = lifetime.current.signal;
     setPending(true);
     try {
-      if ((await shell.enqueueRadio(radio, true)) && !signal.aborted) onDone();
+      if ((await shell.enqueueRadio(radio, playNow, how)) && !signal.aborted) onDone();
     } finally {
       if (!signal.aborted) setPending(false);
     }
@@ -100,13 +102,29 @@ export function PastedLink({
       <div className="flex flex-wrap gap-2">
         {/* Open shows only where Couch's provider opens the link; a Twitch VOD still plays as a webpage. */}
         {station && (
-          <Button
-            data-page-first
+          <PlayButton
+            pageFirst
+            size="default"
+            title={station.name}
+            label={`Play ${station.name}`}
+            what=""
             disabled={disabled || !props.canPlay}
-            onClick={() => void playStation(station)}
-          >
-            Play {station.name}
-          </Button>
+            onPlay={() => void playStation(station)}
+            actions={[
+              {
+                label: "Play on",
+                soundOnly: true,
+                disabled: disabled || !props.canPlay,
+                playOn: (on) => void playStation(station, true, { on }),
+              },
+              {
+                label: "Play next",
+                disabled,
+                run: () => void playStation(station, false, { placement: "next" }),
+              },
+              { label: "Queue", disabled, run: () => void playStation(station, false) },
+            ]}
+          />
         )}
         {station === null && (
           <ButtonLink variant="outline" href={url} target="_blank" rel="noopener noreferrer">
@@ -122,33 +140,17 @@ export function PastedLink({
           </Button>
         )}
         {plays && (
-          <>
-            <Button
-              disabled={disabled || !props.canPlay || !props.onCommand}
-              onClick={() => void send("play")}
-            >
-              {on("Play")}
-            </Button>
-            <PlayOnMenu
-              title={hostname + pathname}
-              disabled={disabled || !props.canPlay || !props.onCommand}
-              onPlay={(deviceId) => void send("play", deviceId)}
-            />
-            <Button
-              variant="ghost"
-              disabled={disabled || !props.onCommand}
-              onClick={() => void send("queue")}
-            >
-              Queue
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={disabled || !props.onCommand}
-              onClick={() => void send("next")}
-            >
-              Play next
-            </Button>
-          </>
+          <PlayButton
+            size="default"
+            title={hostname + pathname}
+            label="Play"
+            disabled={disabled || !props.canPlay || !props.onCommand}
+            onPlay={() => void send("play")}
+            actions={linkWays(target, send, {
+              disabled: disabled || !props.onCommand,
+              canPlay: props.canPlay,
+            })}
+          />
         )}
         {/^https?:\/\/[^/]*streamingcommunity/i.test(url) && props.onManageSources && (
           <Button variant="ghost" onClick={() => props.onManageSources?.("streaming-community")}>

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { providerPageQuery } from "@/api/providers";
 import { radioSearchQuery } from "@/api/radio";
 import type { ApiCredentials } from "@/api/client";
+import { hasOnlySound } from "@/art-shape";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { dismiss, notice, pendingNotice } from "@/toasts";
@@ -12,10 +13,13 @@ import { isMediaFileUrl } from "../shared/media";
 import {
   liveOnPage,
   pastedPage,
+  providerNames,
   twitchChannelLogin,
   type LinkTarget,
   type ProviderId,
 } from "../shared/providers";
+import type { PlayOutput } from "../shared/play-on";
+import type { MenuAction } from "@/components/RowMenu";
 
 // Couch's queue limit: a longer list queues its first 500.
 const queueLimit = 500;
@@ -129,12 +133,12 @@ export function linkAction(
   verb: LinkVerb,
   quality: VideoQuality,
   list: { title?: string; count?: number; queued?: number } = {},
-  deviceId?: string,
+  on?: PlayOutput[],
 ): Action {
   const how = {
     ...(verb === "play" ? { playNow: true } : {}),
     ...(verb === "next" ? { placement: "next" as const } : {}),
-    ...(deviceId ? { deviceId } : {}),
+    ...(on ? { outputs: on } : {}),
   };
   // A file of media on a site Couch doesn't know plays as itself; any other page goes through its page.
   if (!target && isMediaFileUrl(url)) {
@@ -159,6 +163,22 @@ export function linkAction(
     ...how,
   };
 }
+
+/** The other ways to play a pasted link, sent as its verbs. */
+export const linkWays = (
+  target: LinkTarget | undefined,
+  send: (verb: LinkVerb, on?: PlayOutput[]) => Promise<void>,
+  { disabled, canPlay, whole }: { disabled: boolean; canPlay: boolean; whole?: boolean },
+): MenuAction[] => [
+  {
+    label: "Play on",
+    disabled: disabled || !canPlay,
+    soundOnly: !!target && hasOnlySound(providerNames[target.provider]),
+    playOn: (on) => void send("play", on),
+  },
+  { label: "Play next", disabled, run: () => void send("next") },
+  { label: whole ? "Queue all" : "Queue", disabled, run: () => void send("queue") },
+];
 
 /** What a list holds, by its source: radio shows' episodes, videos, else tracks. */
 export const listUnit = (provider: ProviderId, count: number) => {

@@ -315,6 +315,11 @@ async function fixture(raw = false) {
       api,
       nativeLoads,
       nativeReady,
+      add: (name: string, how: "queue" | "next") =>
+        api(
+          `/api/iptv/channels/${channels.find((channel) => channel.name === name)!.id}/${how}`,
+          {},
+        ),
       play: (name: string, on: string | null = remoteId, auth = token) =>
         api(
           `/api/iptv/channels/${channels.find((channel) => channel.name === name)!.id}/play${on ? `?on=${on}` : ""}`,
@@ -505,6 +510,23 @@ for (const raw of [false, true]) {
     },
   );
 }
+
+test("Play next moves up a channel that already waits", { timeout: 15_000 }, async () => {
+  const f = await fixture();
+  try {
+    await started(f, "H264");
+    for (const [name, how] of [
+      ["AC3", "queue"],
+      ["EAC3", "queue"],
+      ["EAC3", "next"],
+      ["EAC3", "next"],
+    ] as const)
+      assert.equal((await f.add(name, how)).status, 200);
+    await until(() => f.remote.state.queue.map((entry) => entry.title).join() === "H264,EAC3,AC3");
+  } finally {
+    await f.close();
+  }
+});
 
 test(
   "Solo to the host resolves HEVC for the requested destination",

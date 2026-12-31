@@ -42,7 +42,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { usePlayOn } from "@/components/PlayOn";
+import { PlayButton } from "@/components/PlayButton";
+import { waysOf } from "@/components/PlayOn";
 import type { Action } from "../../../shared/protocol";
 import {
   linkTarget,
@@ -86,6 +87,7 @@ import {
 } from "./search-hits";
 import {
   linkAction,
+  linkWays,
   listLabel,
   listLimit,
   listUnit,
@@ -95,6 +97,7 @@ import {
 } from "@/pasted-link";
 import { coverAt } from "@/cover";
 import { ButtonLink } from "@/components/ButtonLink";
+import type { PlayOutput } from "../../../shared/play-on";
 
 export type Props = {
   origin: string;
@@ -571,14 +574,17 @@ export function SearchPanel(props: Props) {
  * the first screen holds the shelves too.
  */
 function TopResult({ hit }: { hit: SearchHit }) {
-  const { on } = usePlayOn();
-  const main = hit.primary;
-  const label = main.label === "Play" || main.label === "Resume" ? on(main.label) : main.label;
+  const main = hit.primary,
+    // Join and Open have no other place to play: their verbs stay in "…".
+    plays = ["Play", "Play all", "Resume"].includes(main.label);
   const queue = hit.actions.find(
-    (action) => action.label === "Queue" || action.label === "Queue all",
+    (action) => !plays && (action.label === "Queue" || action.label === "Queue all"),
   );
+  const ways = plays ? waysOf(hit.actions) : [];
   const rest = useItemMenu(
-    hit.actions.filter((action) => action !== queue && action.label !== main.label),
+    hit.actions.filter(
+      (action) => action !== queue && action.label !== main.label && !ways.includes(action),
+    ),
   );
   const meta = hitMeta(hit);
   const level = useLevel(hitSources(hit));
@@ -620,8 +626,25 @@ function TopResult({ hit }: { hit: SearchHit }) {
         {meta && <p className="text-sm text-muted-foreground break-words tabular-nums">{meta}</p>}
         <MediaContext {...hitRelated(hit)} />
       </div>
-      <div data-nav-row className={cn("col-span-2 min-w-0 md:col-span-1 md:col-start-2", verbRow)}>
-        {main.href && !main.disabled ? (
+      <div
+        data-nav-row
+        className={cn(
+          "col-span-2 min-w-0 md:col-span-1 md:col-start-2",
+          verbRow,
+          plays &&
+            "max-md:[&>[data-row-options]]:ml-0! max-md:[&>[data-slot=button-group]]:flex-1 max-md:[&>p]:order-last",
+        )}
+      >
+        {plays ? (
+          <PlayButton
+            pageFirst
+            title={hit.title}
+            label={main.label}
+            disabled={main.disabled}
+            onPlay={main.run}
+            actions={ways}
+          />
+        ) : main.href && !main.disabled ? (
           <ButtonLink
             data-page-first
             data-play
@@ -634,11 +657,11 @@ function TopResult({ hit }: { hit: SearchHit }) {
               main.run();
             }}
           >
-            {label}
+            {main.label}
           </ButtonLink>
         ) : (
           <Button data-page-first data-play size="lg" disabled={main.disabled} onClick={main.run}>
-            {label}
+            {main.label}
           </Button>
         )}
         {queue && (
@@ -726,7 +749,7 @@ function MoreResults({
 
 /**
  * A pasted list (a set, an album, a show, a station's style page) as its own page on the room: its title set large, what
- * it holds, then Play all (focused first), Queue all, Play next and Open; then its items, a shelf per show when a radio
+ * it holds, then Play all with every other way to play it (focused first) and Open; then its items, a shelf per show when a radio
  * list gathers several, else as rows.
  */
 function PastedList({
@@ -742,7 +765,6 @@ function PastedList({
   const onResults = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
   const [pending, setPending] = useState(false);
   const navigation = useDetailNavigation();
-  const { on } = usePlayOn();
   const page = summary?.page;
   const hits = (summary?.hits ?? []).map(pressPlays);
   const [lit, setLit] = useState<string | null>(null);
@@ -768,12 +790,12 @@ function PastedList({
     setPending(false);
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
-  async function send(verb: LinkVerb) {
+  async function send(verb: LinkVerb, on?: PlayOutput[]) {
     if (!props.onCommand || pending || !lifetime.current) return;
     const signal = lifetime.current.signal;
     setPending(true);
     try {
-      const ok = await listCommand(linkAction(url, target, verb, quality, list), list, title);
+      const ok = await listCommand(linkAction(url, target, verb, quality, list, on), list, title);
       if (ok && !signal.aborted) onDone();
     } finally {
       if (!signal.aborted) setPending(false);
@@ -803,20 +825,14 @@ function PastedList({
         <SearchTitle title={title} />
         {meta && <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>}
         <div data-nav-row className={verbRow}>
-          <Button
-            data-page-first
-            size="lg"
+          <PlayButton
+            pageFirst
+            title={title}
+            label={listLabel("Play all", list.count)}
             disabled={disabled || !props.canPlay}
-            onClick={() => void send("play")}
-          >
-            {on(listLabel("Play all", list.count))}
-          </Button>
-          <Button variant="ghost" size="lg" disabled={disabled} onClick={() => void send("queue")}>
-            Queue all
-          </Button>
-          <Button variant="ghost" size="lg" disabled={disabled} onClick={() => void send("next")}>
-            Play next
-          </Button>
+            onPlay={() => void send("play")}
+            actions={linkWays(target, send, { disabled, canPlay: props.canPlay, whole: true })}
+          />
           <Button
             variant="ghost"
             size="lg"

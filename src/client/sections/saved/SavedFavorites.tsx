@@ -8,7 +8,7 @@ import { stationSources, type RadioStation } from "../../../shared/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { DurationBar } from "@/components/DurationBar";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import { majorityShape, providerItemShape, type ArtShape } from "@/art-shape";
+import { hasOnlySound, majorityShape, providerItemShape, type ArtShape } from "@/art-shape";
 import { usePlayOn } from "@/components/PlayOn";
 import { applyIdOrder, reorderedIds } from "@/lib/dnd";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
@@ -21,10 +21,11 @@ import { SavedEmpty, SavedError, SavedStatus, useRemovalFocus } from "./SavedSta
 import { useRemovals, type Favorite } from "./removals";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { collectionLabel, providerNames } from "@/sections/find/SearchOnlineResults";
+import type { PlayHow } from "@/sections/home/HomePage";
 
 export type SavedFavoriteActions = {
-  onEnqueueProvider: (item: ProviderItem, playNow: boolean, deviceId?: string) => Promise<boolean>;
-  onEnqueueRadio: (station: RadioStation, playNow: boolean, deviceId?: string) => Promise<boolean>;
+  onEnqueueProvider: (item: ProviderItem, playNow: boolean, how?: PlayHow) => Promise<boolean>;
+  onEnqueueRadio: (station: RadioStation, playNow: boolean, how?: PlayHow) => Promise<boolean>;
   onOpenProvider: (item: ProviderItem) => void;
 };
 const title = (favorite: Favorite) =>
@@ -143,15 +144,15 @@ export function SavedFavorites({
   );
   const { play } = usePlayOn();
   const homeVerb = useHomeVerb();
-  const enqueue = async (favorite: Favorite, playNow: boolean, deviceId?: string) => {
+  const enqueue = async (favorite: Favorite, playNow: boolean, how: PlayHow = {}) => {
     if (!connected || pending) return;
     setEnqueueing(true);
     try {
-      const work = (on?: string) =>
+      const work = () =>
         favorite.kind === "provider"
-          ? onEnqueueProvider(favorite.item, playNow, on)
-          : onEnqueueRadio(favorite.item, playNow, on);
-      await (playNow ? play(work, deviceId) : work());
+          ? onEnqueueProvider(favorite.item, playNow, how)
+          : onEnqueueRadio(favorite.item, playNow, how);
+      await (playNow ? play(work, how.on) : work());
     } finally {
       setEnqueueing(false);
     }
@@ -216,19 +217,22 @@ export function SavedFavorites({
                 },
               ]
             : []),
-          ...(browse
-            ? [
-                {
-                  label: "Play",
-                  disabled: !connected || !canPlay || pending,
-                  run: () => void enqueue(favorite, true),
-                },
-              ]
-            : []),
+          {
+            label: "Play",
+            disabled: !connected || !canPlay || pending,
+            run: () => void enqueue(favorite, true),
+          },
           {
             label: "Play on",
             disabled: !connected || !canPlay || pending,
-            playOn: (deviceId) => void enqueue(favorite, true, deviceId),
+            soundOnly:
+              favorite.kind === "radio" || hasOnlySound(providerNames[favorite.item.provider]),
+            playOn: (on) => void enqueue(favorite, true, { on }),
+          },
+          {
+            label: "Play next",
+            disabled: !connected || pending,
+            run: () => void enqueue(favorite, false, { placement: "next" }),
           },
           {
             label: "Queue",

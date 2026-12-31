@@ -23,12 +23,12 @@ import { useMutation } from "@tanstack/react-query";
 import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, X, type LucideIcon } from "lucide-react";
 import { providerShape, type ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
-import type { HistoryPlayback } from "@/sections/home/HomePage";
+import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
 import { DigitalClock } from "@/components/DigitalClock";
 import { CouchMark } from "@/components/CouchMark";
 import { FirstRun, useFirstRun } from "@/sections/shell/FirstRun";
-import { playOnQuery } from "../../../shared/play-on";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import {
   usePlaybackDevice,
   useRememberCouchName,
@@ -292,7 +292,7 @@ function useShellValue() {
   const enqueueProvider = (
     item: ProviderItem,
     playNow: boolean,
-    deviceId?: string,
+    { on, placement }: PlayHow = {},
     quality = videoQualityPreference.quality,
   ) =>
     run({
@@ -305,18 +305,23 @@ function useShellValue() {
       ...(item.collection ? { collection: item.collection } : {}),
       ...(["bandcamp", "soundcloud"].includes(item.provider) ? {} : { quality }),
       playNow,
-      deviceId,
+      outputs: on,
+      placement,
     });
-  const enqueueRadio = (station: RadioStation, playNow: boolean, deviceId?: string) => {
+  const enqueueRadio = (
+    station: RadioStation,
+    playNow: boolean,
+    { on, placement }: PlayHow = {},
+  ) => {
+    const how = { playNow, outputs: on, placement };
     const owner = installationId;
     const result = run(
       station.sourceId
-        ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), playNow, deviceId }
+        ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), ...how }
         : {
             type: "enqueue",
             entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
-            playNow,
-            deviceId,
+            ...how,
           },
     );
     // Recents record what actually played, not what was queued or attempted.
@@ -350,7 +355,7 @@ function useShellValue() {
       ...body
     }: {
       mediaId: string;
-      on?: string;
+      on?: PlayOutput[];
       fromStart: boolean;
       position?: number;
       profileId: string;
@@ -358,7 +363,7 @@ function useShellValue() {
     }) =>
       apiSend(
         credentials!,
-        `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on ? [{ deviceId: on }] : [])}`,
+        `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on)}`,
         body,
         "POST",
         35_000,

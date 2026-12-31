@@ -112,6 +112,7 @@ export function createGuide({
     playNow: boolean,
     authorize: () => void,
     playedBy?: PlaybackActor,
+    placement?: "next",
   ) => void;
 }) {
   const db = openDatabase(databasePath, { timeout: 2_000 });
@@ -545,16 +546,22 @@ export function createGuide({
           } satisfies GuidePage);
         }
         const channelPath =
-          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|logo|capabilities)$/.exec(
+          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/.exec(
             path,
           );
         if (channelPath) {
           const item = channel(channelPath[1]!);
-          if (channelPath[2] === "play" || channelPath[2] === "queue") {
+          if (["play", "queue", "next"].includes(channelPath[2]!)) {
             if (req.method !== "POST") return methods("POST");
             caller();
             const current = channel(item.id);
-            enqueue(publicChannel(current), channelPath[2] === "play", caller, playedBy);
+            enqueue(
+              publicChannel(current),
+              channelPath[2] === "play",
+              caller,
+              playedBy,
+              channelPath[2] === "next" ? "next" : undefined,
+            );
             return json({ ok: true });
           }
           if (req.method !== "GET") return methods("GET");

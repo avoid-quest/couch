@@ -10,7 +10,10 @@ import {
   isDeviceSharing,
   type DeviceSharing,
 } from "../../shared/device-sharing";
-import { playingOn } from "./where-it-plays";
+import { placeName, playPlace } from "./play-ways";
+import { thisDevice } from "./presentation";
+import type { ClientSessionState } from "./session";
+import type { PlayOutput } from "../../shared/play-on";
 
 // This device's one name, reused with every Couch: the Couch app's installation name, or this browser's storage.
 const nameKey = "couch.device-name";
@@ -215,10 +218,9 @@ export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undef
  * One "Playing on {name}" toast when a play this window started lands on another Device: its
  * picture and sound are elsewhere. Its kind keeps it one toast when both the command and Play on announce it.
  */
-export function announcePlay(
-  state: Pick<SessionState, "devices" | "playsOn"> | null | undefined,
-  target = state?.playsOn?.deviceId,
-) {
-  const name = playingOn(state, target, deviceId());
-  if (name && target) toasts.playingOn(name, target);
+export function announcePlay(state: ClientSessionState | null | undefined, on?: PlayOutput[]) {
+  const here = deviceId(),
+    ids = on?.map((output) => output.deviceId) ?? playPlace(state, here);
+  if (ids.some((id) => id !== here))
+    toasts.playingOn(placeName(state, ids, here, thisDevice()), ids[0]!);
 }

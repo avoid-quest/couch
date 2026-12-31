@@ -22,6 +22,10 @@ export const artAspect = {
 const catalogues = new Set(["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"]);
 const music = new Set(["Bandcamp", "SoundCloud", "Mixcloud", "Radio archives", "Spotify"]);
 
+/** Whether a source has only sound, whatever its picture's shape; `source` as in artShape. */
+export const hasOnlySound = (source: string | undefined) =>
+  source === "Radio" || music.has(source ?? "");
+
 /** `source` is where the item comes from as people know it (sourceLabel, a provider's name, "Radio"). */
 export function artShape(source: string | undefined, kind: ArtKind = "media"): ArtShape {
   if (kind === "station" || source === "Radio") return "square";

@@ -1,139 +1,49 @@
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@avoid.quest/ui";
+import type { MenuAction } from "./RowMenu";
 import { announcePlay, deviceId } from "@/session/device-id";
-import { isTouch } from "@/session/presentation";
+import { missingPlace, placeName, playDevices, playPlace } from "@/session/play-ways";
+import { thisDevice } from "@/session/presentation";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { playOnTargets } from "@/session/where-it-plays";
 import { playbackControls } from "@/session/playback-controls";
+import type { PlayOutput } from "../../shared/play-on";
 
 /** Where an item can play: the online Devices, this window's first, and where Play goes. */
-export function usePlayOn(sharingDeviceId?: string, liveAudio = false) {
-  const session = useOptionalSessionGate();
-  const state = session?.state;
-  const here = deviceId();
-  const target =
-    state?.playsOn && state.playsOn.deviceId !== here
-      ? state.devices?.find((device) => device.id === state.playsOn?.deviceId)
-      : undefined;
+export function usePlayOn() {
+  const session = useOptionalSessionGate(),
+    state = session?.state;
+  const here = deviceId(),
+    self = thisDevice();
+  const place = playPlace(state, here);
+  const on = (label: string, ids = place) =>
+    ids.length === 1 && ids[0] === here
+      ? label
+      : `${label} on ${placeName(state, ids, here, self)}`;
   return {
-    devices: playOnTargets(state, here).filter(
-      (device) =>
-        !liveAudio ||
-        (device.id !== sharingDeviceId && (device.id === here || device.sharing?.audio)),
-    ),
-    here,
+    devices: playDevices(state, here, self),
+    /** The Devices ordinary Play starts on. */
+    place,
     queueAllowed: playbackControls(state).queue,
-    /** A Play label that names the Device when Play goes elsewhere: "Play on Studio". */
-    on: (label: string) => (target ? `${label} on ${target.name}` : label),
-    /** Plays, with Play on's Device passed to `work` for its request, then says where it plays. */
-    play: async <T,>(work: (on?: string) => Promise<T>, id?: string) => {
-      const result = await work(id);
-      if (result !== false) announcePlay(state, id);
+    /** Why Play doesn't go where this Device chose. */
+    missing: missingPlace(state, here, self),
+    /** Puts that away for good, once the Device it chose can't come back. */
+    forgetPlace:
+      session && state?.playsOn?.missing?.reason === "removed"
+        ? () => void session.run({ type: "playsOn", deviceId: null })
+        : undefined,
+    /** A Play label with where it plays, unless only here: "Play on Kitchen speaker + 1". */
+    on,
+    /** Plays, with Play on's Devices passed to `work` for its request, then says where it plays. */
+    play: async <T,>(work: (on?: PlayOutput[]) => Promise<T>, on?: PlayOutput[]) => {
+      const result = await work(on);
+      if (result !== false) announcePlay(state, on);
       return result;
     },
   };
 }
 
-// sharingDeviceId: a shared source's publisher. It never plays its own capture: choosing it opens Where it plays.
-function Devices({
-  onPlay,
-  disabled,
-  sharingDeviceId,
-  liveAudio,
-}: {
-  onPlay: (deviceId: string) => void;
-  disabled?: boolean;
-  sharingDeviceId?: string;
-  liveAudio?: boolean;
-}) {
-  const { devices, here } = usePlayOn(sharingDeviceId, liveAudio);
-  return devices.map((device) => (
-    <DropdownMenuItem
-      key={device.id}
-      disabled={disabled}
-      className="flex-col items-start gap-0.5"
-      onClick={() => onPlay(device.id)}
-    >
-      <span className="w-full break-words">{device.name}</span>
-      {(device.id === here || device.id === sharingDeviceId) && (
-        <span className="text-xs text-muted-foreground in-data-highlighted:text-accent-foreground">
-          {[
-            device.id === here && "This device",
-            device.id === sharingDeviceId && "Sharing this source",
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </span>
-      )}
-    </DropdownMenuItem>
-  ));
-}
-
-/** "Play on" inside an item's menu; nothing when only this Device is online. */
-export function PlayOnGroup({
-  onPlay,
-  disabled,
-  sharingDeviceId,
-  separated = true,
-  liveAudio,
-}: {
-  onPlay: (deviceId: string) => void;
-  disabled?: boolean;
-  sharingDeviceId?: string;
-  separated?: boolean;
-  liveAudio?: boolean;
-}) {
-  if (!usePlayOn(sharingDeviceId, liveAudio).devices.length) return null;
-  return (
-    <>
-      {separated && <DropdownMenuSeparator />}
-      <DropdownMenuGroup aria-label="Play on">
-        <DropdownMenuLabel>Play on</DropdownMenuLabel>
-        <Devices
-          onPlay={onPlay}
-          disabled={disabled}
-          sharingDeviceId={sharingDeviceId}
-          liveAudio={liveAudio}
-        />
-      </DropdownMenuGroup>
-    </>
-  );
-}
-
-/** "Play on" beside a row's inline verbs. */
-export function PlayOnMenu({
-  title,
-  onPlay,
-  disabled,
-  sharingDeviceId,
-  size,
-}: {
-  title: string;
-  onPlay: (deviceId: string) => void;
-  disabled?: boolean;
-  sharingDeviceId?: string;
-  size?: "default" | "lg";
-}) {
-  if (!usePlayOn().devices.length) return null;
-  return (
-    <DropdownMenu loopFocus={false} modal={isTouch()}>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size={size} disabled={disabled} />}
-        aria-label={`Play ${title} on`}
-      >
-        Play on
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <Devices onPlay={onPlay} sharingDeviceId={sharingDeviceId} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+export const FROM_START = "Play from the start";
+const wayVerbs = [FROM_START, "Play next", "Queue", "Queue all"];
+/** The ways to play among an item's verbs, in the one order they have everywhere: Play on's Devices, then these. */
+export const waysOf = (actions: MenuAction[]) => [
+  ...actions.filter((action) => action.playOn),
+  ...wayVerbs.flatMap((verb) => actions.filter((action) => action.label === verb)),
+];

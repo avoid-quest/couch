@@ -21,6 +21,7 @@ import {
   type SearchPlaybackProps,
   type SearchHit,
 } from "./SearchOnlineResults";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 
 type Props = SearchPlaybackProps & {
   query: string;
@@ -80,21 +81,24 @@ function RadioResults(props: Props) {
       .fetchQuery({ ...radioSearchQuery(props, title, props.query, avoid), staleTime: 0 })
       .catch(() => {});
   }
-  function play(station: RadioStation, playNow: boolean, deviceId?: string) {
-    const on = deviceId ? { deviceId } : {};
+  function play(station: RadioStation, playNow: boolean, on?: PlayOutput[], placement?: "next") {
+    const how = {
+      playNow,
+      ...(on ? { outputs: on } : {}),
+      ...(placement ? { placement } : {}),
+    };
     const send = async () =>
       (await props.onCommand?.(
         station.sourceId
-          ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), playNow, ...on }
+          ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), ...how }
           : {
               type: "enqueue",
               entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
-              playNow,
-              ...on,
+              ...how,
             },
       )) ?? false;
     if (playNow)
-      void start(`${station.id} ${deviceId ?? ""}`, `Couldn't play ${station.name}.`, send);
+      void start(`${station.id} ${playOnQuery(on)}`, `Couldn't play ${station.name}.`, send);
     else void action(`Couldn't queue ${station.name}.`, send);
   }
   function save(station: RadioStation, saved: boolean) {
@@ -181,7 +185,13 @@ function RadioResults(props: Props) {
           {
             label: "Play on",
             disabled: !props.canPlay || busy || !props.onCommand,
-            playOn: (deviceId: string) => play(station, true, deviceId),
+            soundOnly: true,
+            playOn: (on: PlayOutput[]) => play(station, true, on),
+          },
+          {
+            label: "Play next",
+            disabled: busy || !props.onCommand,
+            run: () => play(station, false, undefined, "next"),
           },
           { label: "Queue", disabled: busy || !props.onCommand, run: () => play(station, false) },
           ...browserActions(station.homepage),

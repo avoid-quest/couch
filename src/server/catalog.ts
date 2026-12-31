@@ -55,6 +55,7 @@ export type Viewing = {
     mode: "append" | "replace" | "play",
     authorize: () => void,
     playedBy?: PlaybackActor,
+    placement?: "next",
   ): void;
   playHistory(
     mediaId: string,
@@ -339,7 +340,11 @@ export function createCatalog({ radio, viewing }: Services) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
           authorize();
-          if (Object.keys(changes).length !== 1 || typeof changes.profileId !== "string")
+          if (
+            Object.keys(changes).some((key) => !["profileId", "placement"].includes(key)) ||
+            typeof changes.profileId !== "string" ||
+            (changes.placement !== undefined && changes.placement !== "next")
+          )
             throw new RequestError("Choose the current watching profile.");
           if (changes.profileId !== viewing.session.state.activeProfile.id)
             throw new RequestError("Playback settings changed. Try again.", 409);
@@ -357,7 +362,7 @@ export function createCatalog({ radio, viewing }: Services) {
             viewing.store.historySource(mediaId);
           if (!saved || playbackMediaId(saved) !== mediaId)
             throw new RequestError("Open this item from its source again.", 409);
-          viewing.session.loadQueue([saved], "append", authorize, playedBy);
+          viewing.session.loadQueue([saved], "append", authorize, playedBy, changes.placement);
           return Response.json({ ok: true });
         }
         const historyPlay = /^\/api\/progress\/([^/]+)\/play$/.exec(pathname);
