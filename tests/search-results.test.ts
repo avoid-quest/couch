@@ -1,8 +1,23 @@
 import { expect, test } from "bun:test";
-import { answering, foldCopies, linkOf, searchRelevance, typedRow } from "../src/client/search";
+import {
+  answering,
+  askAfter,
+  foldCopies,
+  linkOf,
+  searchRelevance,
+  typedRow,
+} from "../src/client/search";
 import { completeScope } from "../src/client/search-palette";
-import type { SearchHit } from "../src/client/sections/find/SearchOnlineResults";
-import { leadingHit, scopedHits, topRank } from "../src/client/sections/find/search-hits";
+import answers from "./fixtures/search-answers.json";
+import { providerNames, type ProviderId, type ProviderItem } from "../src/shared/providers";
+import { collectionLabel, type SearchHit } from "../src/client/sections/find/SearchOnlineResults";
+import {
+  bestMatch,
+  groupHits,
+  leadingHit,
+  readyGroups,
+  topRank,
+} from "../src/client/sections/find/search-groups";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
 import { searchWords } from "@avoid.quest/sources";
 
@@ -109,9 +124,15 @@ test("the same recording from several sources shows once, with the others in its
     ...hit("SoundCloud", "DJ Alé"),
     url: "https://soundcloud.com/lyl_radio/dj-ale?utm_source=x",
   };
-  const upload = { ...hit("YouTube", "dj ale"), url: "https://youtu.be/x", duration: 3630 };
+  const by = { creator: { title: "DJ Alé", url: "https://lyl.live/dj-ale" } };
+  const upload = {
+    ...hit("YouTube", "dj ale"),
+    url: "https://youtu.be/x",
+    duration: 3630,
+    creator: { title: "DJ Ale - Topic", url: "https://www.youtube.com/@djale" },
+  };
   const other = { ...hit("YouTube", "DJ Alé"), url: "https://youtu.be/y", duration: 1800 };
-  const folded = foldCopies([episode, mixcloud, soundcloud, upload, other]);
+  const folded = foldCopies([{ ...episode, ...by }, mixcloud, soundcloud, upload, other]);
   expect(folded.map((each) => [each.source, each.also])).toEqual([
     ["Radio archives", ["Mixcloud", "SoundCloud", "YouTube"]],
     ["YouTube", undefined],
@@ -139,40 +160,103 @@ test("the same recording from several sources shows once, with the others in its
     "Radio archives",
     "YouTube",
   ]);
-  // The same title and length by someone else is another recording.
-  const intro = (source: string, by: string, duration: number) => ({
-    ...hit(source, "Intro"),
-    meta: `${by} · ${source}`,
-    duration,
-  });
-  expect(
-    foldCopies([intro("SoundCloud", "Arsider", 45), intro("Bandcamp", "Sensato", 60)]),
-  ).toHaveLength(2);
-  expect(
-    foldCopies([intro("SoundCloud", "Arsider", 45), intro("YouTube", "Arsider - Topic", 60)]),
-  ).toHaveLength(1);
-  // An uncredited one between two artists' recordings joins neither.
-  expect(
-    foldCopies([
-      intro("SoundCloud", "Arsider", 45),
-      intro("Bandcamp", "Sensato", 60),
-      { ...hit("YouTube", "Intro"), duration: 50 },
-    ]).map((each) => each.source),
-  ).toEqual(["SoundCloud", "Bandcamp", "YouTube"]);
 });
 
+test("only a certain copy folds: the same title, artist and length", () => {
+  const song = (source: string, by: string, duration: number) => ({
+    ...hit(source, "Hope"),
+    meta: by ? `${by} · ${source}` : source,
+    duration,
+  });
+  const rows = (...hits: ReturnType<typeof song>[]) => foldCopies(hits).length;
+  expect(rows(song("SoundCloud", "Arsider", 252.84), song("Spotify", "Arsider", 252.81))).toBe(1);
+  expect(rows(song("SoundCloud", "Arsider", 45), song("Bandcamp", "Sensato", 45))).toBe(2);
+  expect(rows(song("SoundCloud", "Arsider", 111), song("Spotify", "Arsider", 116.6))).toBe(2);
+  // Nobody says who this one is by.
+  expect(rows(song("SoundCloud", "Arsider", 45), song("YouTube", "", 45))).toBe(2);
+});
+
+const summariesOf = (...hits: SearchHit[]) =>
+  Object.fromEntries(
+    [...new Set(hits.map((each) => each.source))].map((source) => {
+      const own = hits.filter((each) => each.source === source);
+      return [source, { count: own.length, hits: own, loading: false, error: false }];
+    }),
+  );
+const everything = { source: "All" };
+
 test("a copy out of the chosen kind never folds away the one in it", () => {
-  const video = { ...hit("YouTube", "Night Drive"), kind: "Video", duration: 240 };
-  const track = { ...hit("SoundCloud", "Night Drive"), kind: "Music", duration: 245 };
-  const summaries = {
-    YouTube: { count: 1, hits: [video], loading: false, error: false },
-    SoundCloud: { count: 1, hits: [track], loading: false, error: false },
-  };
-  const order = ["YouTube", "SoundCloud"];
-  expect(scopedHits(order, summaries, "All").map((each) => each.source)).toEqual(["YouTube"]);
-  expect(scopedHits(order, summaries, "All", "music").map((each) => each.source)).toEqual([
-    "SoundCloud",
+  const by = { title: "Kavinsky", url: "https://example.com/kavinsky" };
+  const film = { ...hit("YouTube", "Night Drive"), kind: "Video", duration: 540, creator: by };
+  const mix = { ...hit("SoundCloud", "Night Drive"), kind: "Music", duration: 541, creator: by };
+  const shown = (kind?: "mixes") =>
+    groupHits(summariesOf(film as SearchHit, mix as SearchHit), {
+      query: "night drive",
+      scope: { source: "All", kind },
+    }).groups.flatMap(({ id, hits }) => hits.map((each) => [id, each.source]));
+  expect(shown()).toEqual([["videos", "YouTube"]]);
+  expect(shown("mixes")).toEqual([["mixes", "SoundCloud"]]);
+});
+
+test("a kind holds its best answers first, whoever they came from, and what shows stays first", () => {
+  const album = (source: string, title: string, by: string) =>
+    ({
+      ...hit(source, title),
+      kind: "Music",
+      collection: source === "Bandcamp" ? "Album" : "List",
+      url: `https://open.spotify.com/album/${title.replaceAll(" ", "").padEnd(22, "0")}`,
+      meta: `${by} · ${source}`,
+    }) as SearchHit;
+  const hits = [
+    album("Bandcamp", "Mordechai", "Khruangbin"),
+    album("Bandcamp", "Khruangbin covers", "Somebody"),
+    album("Spotify", "Ali", "Khruangbin"),
+    album("Spotify", "Kind of Blue", "Miles Davis"),
+  ];
+  const search = { query: "khruangbin", scope: everything };
+  const titles = (shown?: string[]) =>
+    groupHits(summariesOf(...hits), search, shown)
+      .groups.find(({ id }) => id === "albums")
+      ?.hits.map(({ title }) => title);
+  expect(titles()).toEqual(["Mordechai", "Ali", "Khruangbin covers"]);
+  expect(titles(["Bandcamp:Khruangbin covers"])).toEqual(["Khruangbin covers", "Mordechai", "Ali"]);
+  expect(groupHits(summariesOf(...hits), search).loose.map(({ title }) => title)).toEqual([
+    "Kind of Blue",
   ]);
+});
+
+test("a mistyped word still finds the song, behind what was typed right", () => {
+  const { match, close } = searchRelevance("texas sunn khruangbin");
+  const song = { title: "Texas Sun", meta: "Khruangbin, Leon Bridges" };
+  expect(close(song)).toBe(true);
+  expect(match(song)).toBeGreaterThan(0);
+  expect(match(song)).toBeLessThan(match({ title: "Texas Sunn", meta: "Khruangbin covers" }));
+  // Short words are too alike to tell, and two mistakes are another word.
+  expect(searchRelevance("nts").close({ title: "NTX" })).toBe(false);
+  expect(searchRelevance("khruangbin").close({ title: "Khruangbin2" })).toBe(false);
+  const found = (query: string, ...titles: string[]) =>
+    groupHits(summariesOf(...titles.map((title) => hit("StreamingCommunity", title))), {
+      query,
+      scope: everything,
+    }).groups.flatMap(({ hits }) => hits.map((each) => each.title));
+  expect(found("blender", "Fender Bender", "Blender")).toEqual(["Blender"]);
+  expect(found("kruangbin", "Khruangbin", "Kruangbin")).toEqual(["Kruangbin", "Khruangbin"]);
+});
+
+test("kinds show from the top down, and a slow source holds up only its own kind", () => {
+  const of = (id: "songs" | "videos" | "mixes", ...titles: string[]) => ({
+    id,
+    hits: titles.map((title) => hit("Any", title)),
+  });
+  const ids = (...args: Parameters<typeof readyGroups>) => readyGroups(...args).map(({ id }) => id);
+  const groups = [of("songs", "a"), of("videos"), of("mixes", "b")];
+  // YouTube may still have videos, which stand over the mixes.
+  expect(ids(groups, ["YouTube"], 700)).toEqual(["songs"]);
+  expect(ids(groups, [], 0)).toEqual(["songs", "mixes"]);
+  expect(ids(groups, ["YouTube"], 1500)).toEqual(["songs", "mixes"]);
+  // Late, they come in below what already shows.
+  const late = [of("songs", "a"), of("videos", "c"), of("mixes", "b")];
+  expect(ids(late, [], 1500, ["songs", "mixes"])).toEqual(["songs", "mixes", "videos"]);
 });
 
 test("a station matches every word of the query in any order, accents folded", () => {
@@ -315,7 +399,6 @@ test("a playlist somebody named like the search leads neither a radio episode no
 });
 
 test("the same hits lead with the same one whoever answered first, and the one shown stays on a tie", () => {
-  const rank = topRank("khruangbin");
   const channel = {
     ...hit("Twitch", "Khruangbin"),
     kind: "Channels",
@@ -346,16 +429,210 @@ test("the same hits lead with the same one whoever answered first, and the one s
   } as SearchHit;
   const live = { ...channel, live: true } as SearchHit;
   const leads = (...hits: SearchHit[]) => [
-    leadingHit(hits, rank),
-    leadingHit(hits.toReversed(), rank),
+    leadingHit(hits, "khruangbin"),
+    leadingHit(hits.toReversed(), "khruangbin"),
   ];
+  const song = {
+    ...hit("Spotify", "Friday Morning"),
+    kind: "Music",
+    meta: "Khruangbin · Spotify",
+  } as SearchHit;
   expect(leads(channel, artist)).toEqual([artist, artist]);
   expect(leads(live, artist)).toEqual([artist, artist]);
+  // Somebody is only called so, until their own source has what they made.
   expect(leads(artist, album)).toEqual([album, album]);
+  expect(leads(artist, album, song, { ...song, id: "2" })).toEqual([artist, artist]);
   // A channel that isn't live gives way to anything of that name but a stranger's playlist.
   expect(leads(channel, episode)).toEqual([episode, episode]);
   expect(leads(channel, playlist)).toEqual([channel, channel]);
-  // What shows gives way only to a stronger match.
-  expect(leadingHit([album, artist], rank, artist)).toBe(artist);
-  expect(leadingHit([channel, artist], rank, channel)).toBe(artist);
+});
+
+// What 14 sources really answered (31 December 2026): of each, what is called like the search or is by
+// somebody called so, and the first two others that answer it.
+type Answer = [
+  title: string,
+  url: string,
+  kind?: "media" | "collection" | "channel",
+  creator?: string | null,
+  subtitle?: string | null,
+  duration?: number | null,
+  live?: boolean,
+];
+const recorded: Record<string, Record<string, Answer[]>> = answers;
+const music = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"];
+function recordedHits(query: string, without: string[] = []) {
+  const hits = Object.entries(recorded[query] ?? {})
+    .filter(([id]) => !without.includes(id))
+    .flatMap(([id, found]) =>
+      found.map(([title, url, kind = "media", creator, subtitle, duration, live], index) => {
+        const base = { id: `${id}:${index}`, title, url };
+        if (id === "avoid" || id === "directory") {
+          const source = id === "avoid" ? "avoid radio" : "Radio directory";
+          return { ...base, source, meta: source, kind: "Radio", live: true };
+        }
+        const provider = id as ProviderId;
+        const source = providerNames[provider];
+        return {
+          ...base,
+          source,
+          meta: [subtitle, source].filter(Boolean).join(" · "),
+          kind: music.includes(id)
+            ? "Music"
+            : kind !== "media"
+              ? "Channels"
+              : live
+                ? "Stream"
+                : "Video",
+          collection: collectionLabel({ provider, kind, url } as ProviderItem),
+          creator: creator ? { title: creator, url } : undefined,
+          duration,
+          live,
+        };
+      }),
+    ) as SearchHit[];
+  return groupHits(summariesOf(...hits), { query, scope: everything }).groups.flatMap(
+    (group) => group.hits,
+  );
+}
+const leadOf = (query: string, without?: string[]) => {
+  const lead = leadingHit(recordedHits(query, without), query);
+  return lead && `${lead.title}, ${lead.source}`;
+};
+
+test("what leads is what people mean, on what the sources really answered", () => {
+  expect(Object.fromEntries(Object.keys(recorded).map((query) => [query, leadOf(query)]))).toEqual({
+    "1979": "1979, Bandcamp",
+    radiohead: "Radiohead, Spotify",
+    "paranoid android": "Paranoid Android, Bandcamp",
+    "portishead glory box": "Glory Box, Spotify",
+    heat: "Heat, 123MoviesFree",
+    "the bear": "The Bear, StreamingCommunity",
+    // No archive has a show of exactly that name: NTS's is "The NTS Breakfast Show".
+    "the breakfast show": "The Breakfast Show, Bandcamp",
+    "radio popolare": "Radio Popolare, Radio directory",
+    // A house without a list of TV channels has no Rai 1 of its own.
+    "rai 1": "RAI 1, Bandcamp",
+    ambient: "AMBIENT, Spotify",
+    // The setting of that name stands over it (useHouseThings).
+    bluetooth: "BLUETOOTH, Spotify",
+    "la vita è bella": "La vita è bella, StreamingCommunity",
+    bjork: "Björk, Spotify",
+    radiohed: "Radiohead, Spotify",
+    sleep: "Sleep, StreamingCommunity",
+    u: "U, Radio archives",
+    interstellar: "Interstellar, StreamingCommunity",
+    "nts 2": "NTS Radio | Channel 2, avoid radio",
+    game: "GAME, Spotify",
+    "soundcloud.com/lyl_radio": undefined,
+    nts: "NTS Radio | Channel 1, avoid radio",
+  });
+  // Which of them made it.
+  expect(leadingHit(recordedHits("paranoid android"), "paranoid android")?.creator?.title).toBe(
+    "Radiohead",
+  );
+});
+
+test("the slowest sources don't change what leads", () => {
+  // But for one letter: an archive has a show called "U".
+  for (const query of Object.keys(recorded).filter((query) => query !== "u"))
+    expect([query, leadOf(query, ["youtube", "archives"])]).toEqual([query, leadOf(query)]);
+});
+
+test("the best match waits for artists and films, and then stays for the search", () => {
+  const song = { ...hit("SoundCloud", "Radiohead"), kind: "Music", duration: 200 } as SearchHit;
+  const artist = {
+    ...hit("Spotify", "Radiohead"),
+    kind: "Music",
+    collection: "List",
+    url: "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
+  } as SearchHit;
+  const works = ["Creep", "Karma Police"].map(
+    (title) =>
+      ({ ...hit("Spotify", title), kind: "Music", meta: "Radiohead · Spotify" }) as SearchHit,
+  );
+  const all = [song, artist, ...works];
+  const query = "radiohead";
+  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 700 })).toBeUndefined();
+  expect(bestMatch(all, { query, asking: ["YouTube"], elapsed: 700 })).toBe(artist);
+  // A source that hangs doesn't keep the place empty, and coming late it takes nothing away.
+  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 1500 })).toBe(song);
+  const before = { best: song, isHeld: true };
+  expect(bestMatch(all, { query, before, asking: [], elapsed: 1500 })).toBe(song);
+  // While typing goes on it follows the text.
+  expect(bestMatch(all, { query, before: { best: song }, asking: [], elapsed: 1500 })).toBe(artist);
+});
+
+test("somebody who types slowly doesn't ask every source at every letter", () => {
+  const slowLetter = 320;
+  expect(askAfter).toBeGreaterThan(slowLetter);
+});
+
+const spotifyArtist = (title: string) =>
+  ({
+    ...hit("Spotify", title),
+    kind: "Music",
+    collection: "List",
+    url: "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
+  }) as SearchHit;
+const spotifySong = (title: string, by: string) =>
+  ({
+    ...hit("Spotify", title),
+    kind: "Music",
+    meta: `${by} · Spotify`,
+    duration: 200,
+  }) as SearchHit;
+const film = (title: string) =>
+  ({ ...hit("StreamingCommunity", title), kind: "Video" }) as SearchHit;
+
+test("each rule of what leads holds against what the next ones would say", () => {
+  // An artist and a title, before somebody's film of the whole text.
+  const release = spotifySong("Glory Box", "Portishead");
+  expect(leadingHit([film("Portishead Glory Box"), release], "portishead glory box")).toBe(release);
+  // An artist of exactly that name, before a series.
+  const band = spotifyArtist("Twin Peaks");
+  const byThem = ["Making Breakfast", "Flavor"].map((title) => spotifySong(title, "Twin Peaks"));
+  const series = film("Twin Peaks");
+  expect(leadingHit([series, band, ...byThem], "twin peaks")).toBe(band);
+  // One result by them can be a stranger's.
+  expect(leadingHit([series, band, ...byThem.slice(1)], "twin peaks")).toBe(series);
+  // A film of exactly that name, before an artist of nearly that name.
+  const heart = [
+    spotifyArtist("Heart"),
+    ...["Alone", "Barracuda"].map((t) => spotifySong(t, "Heart")),
+  ];
+  expect(leadingHit([...heart, film("Heat")], "heat")?.title).toBe("Heat");
+  expect(leadingHit(heart, "heat")?.title).toBe("Heart");
+});
+
+test("the best match waits for the house's own lists, and not for a film site that hangs", () => {
+  const song = { ...hit("SoundCloud", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
+  const query = "nts 2";
+  for (const source of ["avoid radio", "Radio playlists"])
+    expect(bestMatch([song], { query, asking: [source], elapsed: 700 })).toBeUndefined();
+  const hangs = { asking: ["StreamingCommunity"], elapsed: 700 };
+  const band = spotifyArtist("Twin Peaks");
+  const byThem = ["Making Breakfast", "Flavor"].map((title) => spotifySong(title, "Twin Peaks"));
+  expect(bestMatch([band, ...byThem], { query: "twin peaks", ...hangs })).toBe(band);
+  expect(bestMatch([film("Heat")], { query: "heat", ...hangs })).toBeDefined();
+  // A film would come before this one.
+  expect(bestMatch([song], { query, ...hangs })).toBeUndefined();
+});
+
+test("what only the end of an address names is told apart", () => {
+  const upload = (url: string) => ({ ...hit("YouTube", url), url });
+  const show = (copy: string) => ({
+    ...hit("Radio archives", "A show"),
+    url: "https://www.nts.live/shows/a",
+    copies: [copy],
+  });
+  const rows = (copy: string, url: string) => foldCopies([show(copy), upload(url)]).length;
+  const list = (id: string) => `https://www.youtube.com/playlist?list=${id}`;
+  expect(rows(list("PLa"), list("PLb"))).toBe(2);
+  expect(rows(list("PLa"), `${list("PLa")}&si=shared`)).toBe(1);
+  const styles = (name: string) => `https://lyl.live/shows/residents?styles=${name}`;
+  expect(rows(styles("Ambient"), styles("Jazz"))).toBe(2);
+  expect(rows(styles("Ambient"), `${styles("Ambient")}&utm_source=x`)).toBe(1);
+  // A video is itself in any list.
+  const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+  expect(rows(video, `${video}&list=PLa&index=3`)).toBe(1);
 });

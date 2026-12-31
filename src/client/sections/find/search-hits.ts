@@ -1,58 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { artShape, type ArtShape } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { formatDay, formatRuntime } from "@/time-format";
-import { canReturn, foldCopies, searchRelevance, type SearchKind } from "../../search";
 import { spotifyLink } from "../../../shared/providers";
 import { stationSources } from "../../../shared/radio";
-import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
+import type { SearchHit } from "./SearchOnlineResults";
 
-// Sources in the order they lead when they answer together; the rest are searched too.
-export const sourceOrder = [
-  "Shared sources",
-  "YouTube",
-  "Bandcamp",
-  "SoundCloud",
-  "Radio archives",
-  "Mixcloud",
-  "Spotify",
-  "Twitch",
-  "RaiPlay",
-  "avoid radio",
-  "Radio playlists",
-  "Radio directory",
-  "StreamingCommunity",
-  "123MoviesFree",
-  "AnimeSaturn",
-  "AnimeUnity",
-];
-const catalogues = ["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"];
-/** The sources that answer within a second or two over plain HTTP. */
-export const quickSources = ["Radio archives", "Mixcloud", "Spotify", "Bandcamp", "Twitch"];
+export const catalogues = ["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"];
 
 export const names = (sources: string[]) =>
   sources.length > 1 ? `${sources.slice(0, -1).join(", ")} and ${sources.at(-1)}` : sources[0];
-
-type GroupId = Exclude<SearchKind, "audio"> | "channels";
-const kindOf = (group: GroupId): SearchKind => (group === "channels" ? "videos" : group);
-// RaiPlay's programmes are series too; they come as 16:9 frames rather than posters.
-const groupOf = (hit: SearchHit): GroupId =>
-  (catalogues.includes(hit.source) && hit.collection !== "Channel" && hit.collection !== "List") ||
-  (hit.source === "RaiPlay" && !!hit.collection)
-    ? "films"
-    : hit.kind === "Radio"
-      ? "radio"
-      : hit.kind === "Stream"
-        ? "live"
-        : hit.kind === "Music"
-          ? "music"
-          : hit.collection
-            ? "channels"
-            : "videos";
-/** Whether a hit is of the chosen kind, as both the palette and the results show it: audio is what a source plays as sound. */
-const inKind = (hit: SearchHit, kind?: SearchKind) =>
-  !kind || (kind === "audio" ? canReturn(hit.source, kind) : kindOf(groupOf(hit)) === kind);
 
 /** A hit's own artwork shape (art-shape.ts). */
 export const shapeOf = (hit: SearchHit): ArtShape =>
@@ -71,7 +28,7 @@ export const shapeOf = (hit: SearchHit): ArtShape =>
 
 // A radio archive's list is one of a station's shows (its residents, series and styles read as shows too); a Spotify
 // list is an artist, an album or a playlist.
-const collectionName = (hit: SearchHit) =>
+export const collectionName = (hit: SearchHit) =>
   hit.collection !== "List"
     ? hit.collection
     : hit.source === "Radio archives"
@@ -93,13 +50,19 @@ export const hitContext = (hit: SearchHit) =>
       )
       .map((part) => (day.test(part) ? formatDay(part) : part)),
   );
-/** One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then where else it is. */
-export const hitMeta = (hit: SearchHit, showCollection = true) =>
+/**
+ * One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then
+ * where else it is. Among results of all sources (`mixed`) it says who it is by and where it is.
+ */
+export const hitMeta = (hit: SearchHit, showCollection = true, mixed = false) =>
   metaLine(
+    mixed && hit.creator?.title,
     hitContext(hit),
     showCollection && collectionName(hit),
     !hit.live && !hit.collection && hit.duration != null && formatRuntime(hit.duration),
-    !!hit.also?.length && `also on ${names(hit.also)}`,
+    mixed
+      ? names([hit.source, ...(hit.also ?? [])])
+      : !!hit.also?.length && `also on ${names(hit.also)}`,
   );
 
 /** A hit's addresses, for the level while it plays: its page, or its station (by its source or its stream). */
@@ -126,129 +89,4 @@ export function pressPlays(hit: SearchHit): SearchHit {
       ...hit.actions,
     ],
   };
-}
-
-/** `ranked` with what was shown for `key` kept in its place, and what's new after it, so answers never move what's shown. */
-function useHeldOrder(key: string, ranked: string[]) {
-  const shown = useRef({ key, order: [] as string[] });
-  const before = shown.current.key === key ? shown.current.order : [];
-  const order = [
-    ...before.filter((source) => ranked.includes(source)),
-    ...ranked.filter((source) => !before.includes(source)),
-  ];
-  useLayoutEffect(() => {
-    shown.current = { key, order };
-  });
-  return order;
-}
-
-/**
- * The hits of a source (or "All") and kind, in `order`, each recording once: copies fold only among what is in scope, so
- * a copy left out never stands for one shown.
- */
-export const scopedHits = (
-  order: string[],
-  summaries: Record<string, SearchResultSummary>,
-  scope: string,
-  kind?: SearchKind,
-) =>
-  foldCopies(
-    order
-      .filter((from) => (scope === "All" || from === scope) && canReturn(from, kind))
-      .flatMap((from) => summaries[from]!.hits!)
-      .filter((hit) => inKind(hit, kind)),
-  );
-
-/**
- * One search's hits as Search shows them: each source in the order it answered (the strongest first among those
- * answering together; a source never moves once shown), each in its own order, each recording once (foldCopies), every
- * press playing what plays. `within` is what a source's own search shows for a kind (scopedHits).
- */
-export function useSourceHits(
-  key: string,
-  summaries: Record<string, SearchResultSummary>,
-  query: string,
-) {
-  const { strength } = searchRelevance(query);
-  const best = (source: string) =>
-    Math.max(0, ...(summaries[source]?.hits ?? []).map((hit) => strength(hit.title)));
-  const answered = sourceOrder
-    .filter((source) => summaries[source]?.hits?.length)
-    .sort((a, b) => best(b) - best(a));
-  const order = useHeldOrder(key, answered);
-  const within = (scope: string, kind?: SearchKind) =>
-    scopedHits(order, summaries, scope, kind).map(pressPlays);
-  return { order, hits: within("All"), within };
-}
-
-/**
- * How strongly a hit leads a search (useTopHit), 0 when it can't. The searched artist's own item leads any title match by
- * someone else, and a live stream leads only on its exact title. Between equal titles, what plays leads a channel or a
- * list, and the title as typed (accents too) a folded one; a radio archive's episode named like the search (a guest's
- * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. A playlist comes
- * after all of these, as anybody can give one the name of an artist or a show; just before it comes a channel that isn't
- * live, which has nothing on. An artist and a title name a release: the artist's own album leads their song of that name,
- * and both lead a video.
- */
-export function topRank(query: string, typing = false) {
-  const { strength, credited } = searchRelevance(query, typing);
-  const typed = query.trim().toLocaleLowerCase();
-  return (hit: SearchHit) => {
-    const words = credited(hit) ? 4 : strength(hit.title);
-    if (words < 2 || (hit.live && words !== 3)) return 0;
-    if (words === 4) return words * 4 + (hit.kind === "Music" ? 2 : 0) + (hit.collection ? 1 : 0);
-    if (["List", "playlist"].includes(collectionName(hit) ?? "")) return words * 4 - 1;
-    if (hit.collection === "Channel" && hit.live === false) return words * 4 - 0.5;
-    if (hit.source === "Radio archives" && !hit.collection) return words * 4;
-    return words * 4 + (hit.collection ? 0 : 2) + (hit.title.toLocaleLowerCase() === typed ? 1 : 0);
-  };
-}
-
-/**
- * The hit that leads a search, if any can: the one `shown` until another ranks higher (`topRank`), so nothing changes
- * places on a tie. The first choice between equal ones goes by `sourceOrder`, whoever answered first.
- */
-export function leadingHit(hits: SearchHit[], rank: (hit: SearchHit) => number, shown?: SearchHit) {
-  const best = Math.max(0, ...hits.map(rank));
-  if (!best || (shown && rank(shown) >= best)) return shown;
-  const place = (hit: SearchHit) => sourceOrder.indexOf(hit.source);
-  return hits.filter((hit) => rank(hit) === best).toSorted((a, b) => place(a) - place(b))[0];
-}
-
-// Radio archives waits up to 4 s for a station that hangs, but the quick sources have nearly always answered in three;
-// the top waits that long at most for a stronger match.
-const topWait = 3000;
-/**
- * The strongest title match (every word at least, `rank`), once the quick sources have answered (`waiting` false) or after
- * `topWait`. A stronger match that answers later takes its place until the person moves focus or selection (`frozen`);
- * from then on it holds for `key`, so it never changes under the focus.
- */
-export function useTopHit(
-  key: string,
-  hits: SearchHit[],
-  query: string,
-  waiting: boolean,
-  frozen: boolean,
-  typing = false,
-) {
-  const [late, setLate] = useState<string | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(key), topWait);
-    return () => clearTimeout(timer);
-  }, [key]);
-  const rank = topRank(query, typing);
-  const early = waiting && late !== key;
-  const [held, setHeld] = useState<{ key: string; id: string; url?: string } | null>(null);
-  // A late hit naming the held one as its copy stands for it from then on (foldCopies).
-  const shown =
-    held?.key === key
-      ? (hits.find((hit) => hit.id === held.id) ??
-        (held.url ? hits.find((hit) => hit.copies?.includes(held.url!)) : undefined))
-      : undefined;
-  const top = early || (shown && frozen) ? shown : leadingHit(hits, rank, shown);
-  useLayoutEffect(() => {
-    if (top && (held?.key !== key || held.id !== top.id))
-      setHeld({ key, id: top.id, url: top.url });
-  }, [top?.id, key]);
-  return top;
 }

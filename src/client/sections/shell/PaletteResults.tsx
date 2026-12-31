@@ -1,51 +1,22 @@
-import { useCallback, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, type PointerEvent, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { CommandItem } from "@/components/ui/command";
+import { TRY_AGAIN } from "@/copy";
 import { Kbd, Spinner } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { usePlayOn } from "@/components/PlayOn";
-import { metaLine } from "@/media-caption";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
-import { canReturn, searchRelevance, type SearchKind } from "@/search";
+import { askAfter, askFrom } from "@/search";
 import type { SearchScope } from "@/search-palette";
-import { useSessionGate } from "@/session/session-context";
-import { useShell } from "@/sections/shell/shell-context";
-import {
-  SearchOnlineResults,
-  type SearchHit,
-  type SearchResultSummary,
-} from "@/sections/find/SearchOnlineResults";
-import {
-  hitMeta,
-  names,
-  quickSources,
-  shapeOf,
-  useSourceHits,
-  useTopHit,
-} from "@/sections/find/search-hits";
-import { providerNames, type ProviderId } from "../../../shared/providers";
+import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { groupLabels } from "@/sections/find/search-groups";
+import { hitMeta, names, shapeOf } from "@/sections/find/search-hits";
+import { useSearch } from "@/sections/find/useSearch";
 
-// While typing, the palette asks only the quick sources. See all
-// results asks the rest. A source the person chose is asked whatever it is, since it's the only one, and so are a
-// kind's own where no quick source leads it: the catalogues for films and series, and YouTube beside Twitch for videos
-// (an exact YouTube channel then outranks a fan's Twitch channel for the top row).
-const allProviders = Object.keys(providerNames) as ProviderId[];
-const kindSources: Partial<Record<SearchKind, string[]>> = {
-  films: ["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity", "RaiPlay"],
-  videos: ["YouTube", "Twitch"],
-};
-function paletteSources(scope: SearchScope) {
-  if (scope.source !== "All") return [scope.source];
-  return (scope.kind && kindSources[scope.kind]) || quickSources;
-}
-// A source's first few hits keep the palette a glance, and hold an artist's top four songs, as Spotify leads with.
-const perSource = 4;
-// The sources are asked once typing pauses a quarter second, from three characters, so a word in progress asks nobody.
-const pause = 250;
-const shortest = 3;
-
+// The palette is a glance at the results: the first of each kind.
+const perKind = 3;
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = ["Play", "Play all", "Play next", "Queue", "Queue all", "Open"];
 export const rowMenu = (hit: SearchHit) =>
@@ -57,80 +28,28 @@ export const rowMenu = (hit: SearchHit) =>
     .sort((a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label));
 
 /**
- * The palette's remote tier: the fast sources' hits for what's typed, each source a section in the order it answered,
- * each recording once, and the strongest match as the top row, held once the selection moves (`moved`). The sources
- * report through SearchOnlineResults, so See all results opens on what the palette already has.
+ * The search for what's typed, as the results page shows it (useSearch), once typing pauses. The best match stays once
+ * the selection moves (`moved`). See all results opens on what the palette already has.
  */
 export function usePaletteHits(text: string, scope: SearchScope, moved: boolean) {
-  const shell = useShell();
-  const { connected, credentials, run, videoQualityPreference } = useSessionGate();
   // As typed, so a space after the last word finishes it (searchRelevance).
-  const [typed] = useDebouncedValue(text, { wait: pause });
-  const settled = typed.trim();
-  const query = settled.length >= shortest ? settled : "";
-  const providers = query
-    ? allProviders.filter(
-        (provider) =>
-          paletteSources(scope).includes(providerNames[provider]) &&
-          canReturn(providerNames[provider], scope.kind),
-      )
-    : [];
-  const [reported, setReported] = useState<Record<string, SearchResultSummary>>({});
-  const [seen, setSeen] = useState(query);
-  if (seen !== query) {
-    setSeen(query);
-    setReported({});
-  }
-  const report = useCallback(
-    (source: string, summary: SearchResultSummary) =>
-      setReported((current) => ({ ...current, [source]: summary })),
-    [],
-  );
-  const asked = providers.map((provider) => providerNames[provider]);
-  const summaries = Object.fromEntries(
-    Object.entries(reported).filter(([source]) => asked.includes(source)),
-  );
-  const key = JSON.stringify([query, scope]);
-  const { order, within } = useSourceHits(key, summaries, query);
-  // Only what names every word of the query in its title, artist or album, in the chosen kind and source as the results
-  // show them, so the palette stays a glance and Enter never plays what the scope left out.
-  const { close } = searchRelevance(typed, true);
-  const relevant = within(scope.source, scope.kind).filter(close);
-  const asking = asked.filter((source) => !summaries[source] || summaries[source].loading);
-  const top = useTopHit(key, relevant, typed, asking.length > 0, moved, true);
-  const sections = order
-    .map((source) => ({
-      source,
-      hits: relevant.filter((hit) => hit !== top && hit.source === source).slice(0, perSource),
-    }))
-    .filter((section) => section.hits.length);
-  const sources = credentials
-    ? providers.map((provider) => (
-        <SearchOnlineResults
-          key={`${provider}:${query}`}
-          origin={credentials.origin}
-          token={credentials.token}
-          connected={connected}
-          canPlay={shell.available}
-          active={false}
-          onCommand={run}
-          onOpenCollection={shell.openProvider}
-          onResults={report}
-          provider={provider}
-          query={query}
-          quality={videoQualityPreference?.quality ?? "auto"}
-          onEnqueued={() => {}}
-        />
-      ))
-    : [];
+  const [typed] = useDebouncedValue(text, { wait: askAfter });
+  const query = typed.trim().length >= askFrom ? typed : "";
+  const search = useSearch({ query, scope, typing: true, frozen: moved, limit: perKind });
+  const groups = search.groups.map((group) => ({ ...group, hits: group.hits.slice(0, perKind) }));
   return {
-    query,
-    top,
-    sections,
-    hits: relevant,
-    asking,
-    failed: asked.filter((source) => summaries[source]?.error),
-    sources,
+    query: query.trim(),
+    top: search.best,
+    awaitsTop: !!query && search.awaitsBest,
+    groups,
+    hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
+    /** The kinds that hold more than shows. */
+    more: search.groups
+      .filter((group) => group.hits.length > perKind)
+      .map((group) => groupLabels[group.id].toLowerCase()),
+    asking: search.asking,
+    failed: search.summaries.filter(([, summary]) => summary.error),
+    sources: search.sources,
   };
 }
 
@@ -286,7 +205,7 @@ export function HitRow({
             {hit.title}
           </span>
           <span className="truncate text-meta text-muted-foreground tv:text-sm">
-            {large ? metaLine(hitMeta(hit), hit.source) : hitMeta(hit)}
+            {hitMeta(hit, true, true)}
           </span>
         </span>
         {menuable && <MoreButton label={hit.title} onPress={onMenu} />}
@@ -324,7 +243,7 @@ export function TopHero({
           <p className="font-display text-4xl leading-tight font-semibold tracking-tight">
             {hit.title}
           </p>
-          <p className="text-base text-muted-foreground">{metaLine(hitMeta(hit), hit.source)}</p>
+          <p className="text-base text-muted-foreground">{hitMeta(hit, true, true)}</p>
           <div className="flex gap-2">
             <CommandItem
               value="top:main"
@@ -358,8 +277,8 @@ export function TopHero({
 }
 
 /**
- * The palette's foot: which fast sources are still answering or didn't, in one quiet line, and on a screen with a
- * pointer the keys for the selected row.
+ * The palette's foot: how many sources are still answering, and which didn't, with Try again, in one quiet line, and on a
+ * screen with a pointer the keys for the selected row.
  */
 export function PaletteFoot({
   asking,
@@ -367,12 +286,13 @@ export function PaletteFoot({
   keys,
 }: {
   asking: string[];
-  failed: string[];
+  failed: [source: string, summary: SearchResultSummary][];
   keys?: { enter: string; queue?: string; menu: boolean };
 }) {
   const status = [
-    asking.length > 0 && `Searching ${names(asking)}…`,
-    failed.length > 0 && `${names(failed)} didn't answer.`,
+    asking.length > 0 &&
+      `Searching ${asking.length > 2 ? `${asking.length} sources` : names(asking)}…`,
+    failed.length > 0 && `${names(failed.map(([source]) => source))} didn't answer.`,
   ].filter(Boolean);
   const key = (label: ReactNode, verb: string) => (
     <span className="flex items-center gap-1">
@@ -392,6 +312,15 @@ export function PaletteFoot({
         {asking.length > 0 && <Spinner aria-hidden="true" className="size-3" />}
         {status.join(" ")}
       </span>
+      {failed.length > 0 && (
+        <CommandItem
+          value="retry"
+          onSelect={() => failed.forEach(([, summary]) => summary.retry?.())}
+          className="mr-auto min-h-8! rounded-full px-3 text-meta! text-foreground touch:min-h-11!"
+        >
+          {TRY_AGAIN}
+        </CommandItem>
+      )}
       {keys && (
         <span
           aria-hidden="true"

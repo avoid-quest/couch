@@ -64,7 +64,7 @@ export function HitTile({
       shape={shape}
       own={shapeOf(hit)}
       title={hit.title}
-      meta={metaLine(hitMeta(hit, showCollection), showSource && hit.source)}
+      meta={hitMeta(hit, showCollection, showSource)}
       thumbnail={hit.thumbnail}
       images={hit.images}
       source={hitSources(hit)}
@@ -147,7 +147,7 @@ export const HitList = memo(function HitList({
                     ? formatDuration(hit.duration)
                     : undefined
                   : compact
-                    ? metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source)
+                    ? metaLine(episode.lead, hitMeta(hit, !sameKind, showSource))
                     : metaLine(
                         hitContext(hit),
                         !sameKind && hit.collection,

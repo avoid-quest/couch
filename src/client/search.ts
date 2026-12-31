@@ -2,55 +2,83 @@ import { linkTarget, providerForUrl } from "../shared/providers";
 import { searchWords } from "@avoid.quest/sources";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
-// A page's address as copies name it: host without www, path decoded, no query or trailing slash, except a YouTube watch
-// page's `?v=`, the only part naming its video, whose case it keeps.
+/**
+ * While somebody types, the sources are asked once they pause this long (ms), and from this many letters: people who type
+ * slowly take a third of a second a letter, and every pause asks some fifteen sources.
+ */
+export const askAfter = 500;
+export const askFrom = 3;
+
+// What an address carries beyond the page it names: where it was shared from, and where in it to start.
+const isAside = (name: string) =>
+  /^(?:utm_\w+|si|t|start|feature|pp|ab_channel|index|in|ref|fbclid|gclid)$/.test(name);
+/**
+ * A page's address as copies name it: host without www, path decoded, no trailing slash. What follows the "?" stays, but
+ * for what is known not to matter, as it can be all that names a page: a playlist, a station's shows of one style. A
+ * video goes by its `v` alone, whatever list it was opened from.
+ */
 function pageKey(url?: string) {
   if (!url) return;
   try {
     const page = new URL(url);
     const host = page.hostname.replace(/^www\./, "");
     const path = decodeURIComponent(page.pathname).replace(/\/$/, "");
-    const video = /(?:^|\.)youtube\.com$/.test(host) ? page.searchParams.get("v") : null;
-    const address = `${host}${path}`.toLowerCase();
-    return video ? `${address}?v=${video}` : address;
+    const video = /(?:^|\.)youtube\.com$/.test(host) && page.searchParams.get("v");
+    const names = video
+      ? [["v", video]]
+      : [...page.searchParams].filter(([name]) => !isAside(name)).toSorted();
+    const query = names.map((pair) => pair.join("=")).join("&");
+    return `${host}${path}`.toLowerCase() + (query && `?${query}`);
   } catch {
     return;
   }
 }
-type Copyable = Pick<
-  SearchHit,
-  "source" | "title" | "url" | "duration" | "copies" | "also" | "creator" | "meta"
->;
-type PageKey = typeof pageKey;
-const names = (from: Copyable, page: string | undefined, key: PageKey) =>
-  !!page && !!from.copies?.some((copy) => key(copy) === page);
-// Who a hit is by: its creator, else its byline's first name; a byline of only the source's name names nobody.
-function artist(hit: Copyable) {
-  const byline = hit.meta?.split(/ · |, /)[0];
-  return searchWords(hit.creator?.title ?? (byline === hit.source ? "" : (byline ?? "")));
-}
-// One artist names the other when either is unknown or one's words are all in the other's ("Pitbull - Topic").
-function sameArtist(a: Copyable, b: Copyable) {
-  const [one, other] = [artist(a), artist(b)];
-  return (
-    !one.length ||
-    !other.length ||
-    one.every((word) => other.includes(word)) ||
-    other.every((word) => one.includes(word))
+
+type Named = Pick<SearchHit, "title"> &
+  Partial<Pick<SearchHit, "source" | "meta" | "creator" | "context" | "radio" | "kind">>;
+type Words = { title: string[]; artist: string[]; all: string[] };
+// A hit is compared with every query typed and every other hit, and never changes.
+const known = new WeakMap<Named, Words>();
+// Elsewhere a byline starts with a year ("1995 · HD") or a programme.
+const bylineIsArtist = (hit: Named) => !hit.kind || hit.kind === "Music";
+/** A hit's words: its title's, its artist's (its creator, else its byline's first name) and all that describes it. */
+export function wordsOf(hit: Named): Words {
+  const before = known.get(hit);
+  if (before) return before;
+  const byline = bylineIsArtist(hit) ? hit.meta?.split(/ · |, /)[0] : undefined;
+  // YouTube names a release's channel "Khruangbin - Topic".
+  const artist = searchWords(
+    (hit.creator?.title ?? (byline === hit.source ? "" : (byline ?? ""))).replace(/ - Topic$/, ""),
   );
+  const words = {
+    title: searchWords(hit.title),
+    artist,
+    all: searchWords(
+      [
+        hit.title,
+        hit.meta,
+        hit.creator?.title,
+        hit.context?.title,
+        hit.radio?.host,
+        hit.radio?.group,
+        ...(hit.radio?.tags ?? []),
+        ...(hit.radio?.categories ?? []),
+      ].join(" "),
+    ),
+  };
+  known.set(hit, words);
+  return words;
 }
-// Another source's hit is the same recording when either names the other's page as a copy, or when the titles and
-// artists match and the lengths are within a minute (uploads trim a little silence).
-function sameRecording(kept: Copyable, hit: Copyable, key: PageKey) {
-  if (kept.source === hit.source) return false;
-  if (names(kept, key(hit.url), key) || names(hit, key(kept.url), key)) return true;
-  return (
-    kept.duration != null &&
-    hit.duration != null &&
-    Math.abs(kept.duration - hit.duration) <= 60 &&
-    searchWords(kept.title).join(" ") === searchWords(hit.title).join(" ") &&
-    sameArtist(kept, hit)
-  );
+
+type Copyable = Named & Pick<SearchHit, "source" | "url" | "duration" | "copies" | "also">;
+// Uploads of one recording agree to a tenth of a second between catalogues; an hour's mix loses some silence at its ends.
+const sameLength = (one: number, other: number) =>
+  Math.abs(one - other) <= Math.max(2, 0.01 * Math.max(one, other));
+/** Certain, or two rows: another source's hit of the same title, artist and length. */
+function sameRecording(kept: Copyable, hit: Copyable) {
+  if (kept.source === hit.source || kept.duration == null || hit.duration == null) return false;
+  const [artist, other] = [wordsOf(kept).artist.join(" "), wordsOf(hit).artist.join(" ")];
+  return !!artist && artist === other && sameLength(kept.duration, hit.duration);
 }
 /**
  * The same recording from several sources shows once, with the other sources in `also`: a radio episode and its Mixcloud
@@ -58,45 +86,65 @@ function sameRecording(kept: Copyable, hit: Copyable, key: PageKey) {
  * its copies (the station's own) stands for them, else the one that came first.
  */
 export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
-  const kept: T[] = [];
-  // Every hit is held against every other, so each address is parsed once.
-  const keys = new Map<string, string | undefined>();
-  const key: PageKey = (url) => {
-    if (!url) return;
-    if (!keys.has(url)) keys.set(url, pageKey(url));
-    return keys.get(url);
+  type Kept = { hit: T; pages: string[] };
+  const kept = new Set<Kept>();
+  // Where each address and title is kept, so a hit is held only against those that can be its copies.
+  const byPage = new Map<string, Set<Kept>>(),
+    byTitle = new Map<string, Set<Kept>>();
+  const file = (index: Map<string, Set<Kept>>, key: string, entry: Kept) => {
+    const entries = index.get(key) ?? new Set();
+    index.set(key, entries.add(entry));
   };
   for (const hit of hits) {
-    const linked = (other: T) => names(other, key(hit.url), key) || names(hit, key(other.url), key);
-    const found = kept.filter((other) => sameRecording(other, hit, key));
-    // An uncredited hit matching recordings by different artists by title alone can't say which it is: it folds only
-    // with those its copies name.
-    const ambiguous = found.some(
-      (one) => !linked(one) && found.some((two) => !sameArtist(one, two)),
-    );
-    const matched = ambiguous ? found.filter(linked) : found;
-    if (!matched.length) {
-      kept.push(hit);
-      continue;
+    const page = pageKey(hit.url),
+      copies = (hit.copies ?? []).flatMap((copy) => pageKey(copy) ?? []),
+      title = wordsOf(hit).title.join(" ");
+    const named = [...(page ? (byPage.get(page) ?? []) : [])].filter(
+        (entry) => entry.hit.source !== hit.source,
+      ),
+      naming = copies.flatMap((copy) =>
+        [...(byPage.get(copy) ?? [])].filter(
+          (entry) => entry.hit.source !== hit.source && pageKey(entry.hit.url) === copy,
+        ),
+      ),
+      alike = [...(byTitle.get(title) ?? [])].filter((entry) => sameRecording(entry.hit, hit));
+    const [entry, ...others] = new Set([...named, ...naming, ...alike]);
+    const target = entry ?? { hit, pages: [] };
+    if (entry) {
+      const all = [entry.hit, ...others.map((other) => other.hit), hit];
+      const first = naming.length ? hit : entry.hit;
+      const folded = all.filter((each) => each !== first);
+      entry.hit = {
+        ...first,
+        also: [
+          ...new Set([
+            ...(first.also ?? []),
+            ...folded.flatMap((copy) => [...(copy.also ?? []), copy.source]),
+          ]),
+        ].filter((source) => source !== first.source),
+        copies: [
+          ...(first.copies ?? []),
+          ...folded.flatMap((copy) => [...(copy.copies ?? []), ...(copy.url ? [copy.url] : [])]),
+        ],
+      };
+      for (const other of others) {
+        kept.delete(other);
+        for (const key of other.pages) {
+          byPage.get(key)?.delete(other);
+          file(byPage, key, entry);
+        }
+        for (const entries of byTitle.values()) entries.delete(other);
+      }
+      entry.pages.push(...others.flatMap((other) => other.pages));
     }
-    const first = matched.some((other) => names(hit, key(other.url), key)) ? hit : matched[0]!;
-    const folded = [...matched, hit].filter((each) => each !== first);
-    kept[kept.indexOf(matched[0]!)] = {
-      ...first,
-      also: [
-        ...new Set([
-          ...(first.also ?? []),
-          ...folded.flatMap((copy) => [...(copy.also ?? []), copy.source]),
-        ]),
-      ].filter((source) => source !== first.source),
-      copies: [
-        ...(first.copies ?? []),
-        ...folded.flatMap((copy) => [...(copy.copies ?? []), ...(copy.url ? [copy.url] : [])]),
-      ],
-    };
-    for (const other of matched.slice(1)) kept.splice(kept.indexOf(other), 1);
+    kept.add(target);
+    for (const key of [...copies, ...(page ? [page] : [])]) {
+      target.pages.push(key);
+      file(byPage, key, target);
+    }
+    file(byTitle, title, target);
   }
-  return kept;
+  return [...kept].map((entry) => entry.hit);
 }
 
 const searchSources = [
@@ -118,31 +166,40 @@ const searchSources = [
   "Radio directory",
   "Twitch",
 ];
-/** What Search narrows by first; channels and lists show under videos. */
-const searchKinds = ["films", "live", "radio", "music", "videos", "audio"] as const;
+/** The kinds results stand under, in the page's and the palette's one order. */
+export const resultKinds = [
+  "songs",
+  "albums",
+  "films",
+  "videos",
+  "mixes",
+  "stations",
+  "channels",
+] as const;
+export type ResultKind = (typeof resultKinds)[number];
+/** What Search narrows by: a kind, or a wider set that addresses and typed names know (`kind=audio`, an identified song's). */
+const searchKinds = [...resultKinds, "music", "audio", "radio", "live"] as const;
 export type SearchKind = (typeof searchKinds)[number];
 export type SearchRouteState = { query: string; source: string; kind?: SearchKind };
-/**
- * The kinds each source can return, so a kind waits on, and reports problems from, only the sources that could answer
- * it. Catalogues' series and RaiPlay's programmes are films and series; channels and lists are videos.
- */
+/** The kinds each source can return, so a kind waits on, and reports problems from, only the sources that could answer it. */
 const sourceKinds: Record<string, readonly SearchKind[]> = {
   "Shared sources": ["live"],
-  YouTube: ["videos", "live", "audio"],
-  Bandcamp: ["music", "audio"],
-  SoundCloud: ["music", "audio"],
-  Mixcloud: ["music", "audio"],
-  Spotify: ["music", "audio"],
-  "Radio archives": ["music", "audio"],
-  Twitch: ["live", "videos"],
-  RaiPlay: ["films", "videos", "live"],
+  // A release on an artist's own "- Topic" channel is a song.
+  YouTube: ["videos", "channels", "songs", "live", "audio"],
+  Bandcamp: ["albums", "songs", "music", "audio"],
+  SoundCloud: ["songs", "mixes", "music", "audio"],
+  Mixcloud: ["mixes", "music", "audio"],
+  Spotify: ["songs", "albums", "channels", "music", "audio"],
+  "Radio archives": ["mixes", "music", "audio"],
+  Twitch: ["channels", "live"],
+  RaiPlay: ["films", "videos", "stations", "live"],
   StreamingCommunity: ["films"],
-  "123MoviesFree": ["films", "videos"],
+  "123MoviesFree": ["films"],
   AnimeSaturn: ["films"],
   AnimeUnity: ["films"],
-  "avoid radio": ["radio"],
-  "Radio playlists": ["radio"],
-  "Radio directory": ["radio"],
+  "avoid radio": ["stations", "radio"],
+  "Radio playlists": ["stations", "radio"],
+  "Radio directory": ["stations", "radio"],
 };
 export const canReturn = (source: string, kind?: SearchKind) =>
   !kind || source === "All" || (sourceKinds[source] ?? searchKinds).includes(kind);
@@ -211,10 +268,26 @@ export const answering = <Hit>(hits: Hit[], close: (hit: Hit) => boolean, answer
 
 // Chinese, Japanese and Thai put no spaces between words.
 const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+/** One letter wrong, missing or too many, or two turned round; short words and numbers are too alike to tell. */
+function isMistyped(asked: string, word: string) {
+  if (asked.length < 4 || Math.abs(asked.length - word.length) > 1 || /\d/.test(asked + word))
+    return false;
+  let same = 0;
+  while (same < asked.length && asked[same] === word[same]) same++;
+  const left = asked.slice(same),
+    right = word.slice(same);
+  return (
+    left.slice(1) === right.slice(1) ||
+    left.slice(1) === right ||
+    left === right.slice(1) ||
+    `${left[1]}${left[0]}${left.slice(2)}` === right
+  );
+}
 /**
  * How hits answer a query. A word matches a whole word of the hit, folded; while `typing`, the last word may be the start
  * of one until a space finishes it, so "dj al" already finds DJ Alé and "dj ale " or a submitted "dj ale" doesn't find
- * DJ Alex. A word of a script without spaces may be anywhere in one: "掘" finds Diggin掘. A station's name is the exception (`close`): a word may be any part of it, as in Radio's own filter.
+ * DJ Alex. A word of a script without spaces may be anywhere in one: "掘" finds Diggin掘. A station's name is the
+ * exception (`close`): a word may be any part of it, as in Radio's own filter.
  */
 export function searchRelevance(query: string, typing = false) {
   const words = searchWords(query);
@@ -223,62 +296,84 @@ export function searchRelevance(query: string, typing = false) {
     part === word ||
     (open && word === words.at(-1) && part.startsWith(word)) ||
     (unspaced.test(word) && part.includes(word));
-  const mentions = (text: string, word: string) =>
-    searchWords(text).some((part) => matches(part, word));
-  /** How well a title answers the query: 3 when it is the query, 2 when it has every word, 1 when it has some. */
-  const strength = (title: string) => {
-    if (!words.length) return 0;
-    const parts = searchWords(title);
-    if (parts.join(" ") === words.join(" ")) return 3;
-    const found = words.filter((word) => parts.some((part) => matches(part, word))).length;
-    return found === words.length ? 2 : found ? 1 : 0;
-  };
+  const exact = answers(words, matches),
+    mistyped = answers(
+      words,
+      (part, word) => matches(part, word) || isMistyped(word, part),
+      (part, word) => part === word || isMistyped(word, part),
+    );
   return {
     /**
-     * Whether every word of the query is in the hit's title, artist, album, show or station details. A station's name may
-     * hold them anywhere in a word ("Northw" finds Northwind), as Radio's own filter finds it.
+     * Whether every word of the query is in the hit's title, artist, album, show or station details, one of them perhaps
+     * mistyped. A station's name may hold them anywhere in a word ("Northw" finds Northwind), as Radio's own filter
+     * finds it.
      */
-    close: (hit: Pick<SearchHit, "title" | "meta" | "radio" | "creator" | "context" | "kind">) =>
-      !words.length ||
-      (hit.kind === "Radio" &&
-        words.every((word) => searchWords(hit.title).join(" ").includes(word))) ||
-      words.every((word) =>
-        mentions(
-          [
-            hit.title,
-            hit.meta,
-            hit.creator?.title,
-            hit.context?.title,
-            hit.radio?.host,
-            hit.radio?.group,
-            ...(hit.radio?.tags ?? []),
-            ...(hit.radio?.categories ?? []),
-          ].join(" "),
-          word,
-        ),
-      ),
-    strong: (hit: Pick<SearchHit, "title">) => strength(hit.title) >= 2,
-    strength,
+    close: (hit: Named) => exact.close(hit) || mistyped.close(hit),
+    strong: (hit: Named) => exact.strength(hit) >= 2,
+    /** Whether a title is the query, or could be: with a letter wrong, or its last word not typed to the end. */
+    isNearly: (title: string) => mistyped.isName(title),
+    /** How well a title answers the query: 3 when it is the query, 2 when it has every word, 1 when it has some. */
+    strength: (title: string) => exact.strength({ title }),
     /**
      * Whether the query is the hit's artist and its whole title, in either order ("miles davis kind of blue", "the band
-     * the weight"). The artist is its creator, else its byline's first name (a Spotify album's "Miles Davis").
+     * the weight").
      */
-    credited: (hit: Pick<SearchHit, "title" | "creator" | "meta">) => {
-      const artist = searchWords(hit.creator?.title ?? hit.meta?.split(/ · |, /)[0] ?? "");
-      const title = searchWords(hit.title);
-      const reads = (parts: string[]) =>
-        parts.length === words.length && parts.every((part, index) => matches(part, words[index]!));
-      // Or the artist's words anywhere ("davis miles kind of blue"), the rest the whole title in order.
-      const rest = words.filter((word) => !artist.includes(word));
-      const around =
-        artist.every((part) => words.includes(part)) &&
-        rest.length === title.length &&
-        rest.every((word, index) => matches(title[index]!, word));
-      return (
-        !!artist.length &&
-        !!title.length &&
-        (reads([...artist, ...title]) || reads([...title, ...artist]) || around)
-      );
+    credited: exact.credited,
+    /**
+     * How well a hit answers the query: 4 for its artist and title, 3 for either alone, 2 for every word in its title, 1
+     * for every word somewhere, a tenth of that when a word is mistyped, and 0 when a word is missing.
+     */
+    match: (hit: Named) => exact.match(hit) || mistyped.match(hit) / 10,
+  };
+}
+
+type Compare = (part: string, word: string) => boolean;
+function answers(
+  words: string[],
+  matches: Compare,
+  /** The same whole word: never the start of one. */
+  equals: Compare = (part, word) => part === word,
+) {
+  const has = (parts: string[], word: string) => parts.some((part) => matches(part, word));
+  const strength = (hit: Named) => {
+    if (!words.length) return 0;
+    const { title } = wordsOf(hit);
+    if (
+      title.length === words.length &&
+      title.every((part, index) => equals(part, words[index] ?? ""))
+    )
+      return 3;
+    const found = words.filter((word) => has(title, word)).length;
+    return found === words.length ? 2 : found ? 1 : 0;
+  };
+  const reads = (parts: string[]) =>
+    parts.length === words.length &&
+    parts.every((part, index) => matches(part, words[index] ?? ""));
+  const credited = (hit: Named) => {
+    const { title, artist } = wordsOf(hit);
+    if (!artist.length || !title.length) return false;
+    // Or the artist's words anywhere ("davis miles kind of blue"), the rest the whole title in order.
+    const rest = words.filter((word) => !artist.includes(word));
+    const around =
+      artist.every((part) => words.includes(part)) &&
+      rest.length === title.length &&
+      rest.every((word, index) => matches(title[index] ?? "", word));
+    return reads([...artist, ...title]) || reads([...title, ...artist]) || around;
+  };
+  const close = (hit: Named) =>
+    !words.length ||
+    (hit.kind === "Radio" && words.every((word) => wordsOf(hit).title.join(" ").includes(word))) ||
+    words.every((word) => has(wordsOf(hit).all, word));
+  return {
+    isName: (title: string) => reads(searchWords(title)),
+    strength,
+    credited,
+    close,
+    match: (hit: Named) => {
+      if (credited(hit)) return 4;
+      const title = strength(hit);
+      if (title === 3 || reads(wordsOf(hit).artist)) return 3;
+      return title === 2 ? 2 : close(hit) ? 1 : 0;
     },
   };
 }
