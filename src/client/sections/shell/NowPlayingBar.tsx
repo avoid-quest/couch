@@ -15,7 +15,7 @@ import { PlaybackTimeline, PlaybackTransport, VolumeButton } from "@/components/
 import { playsOn } from "@/session/device-id";
 import { focusPageControl } from "@/navigation";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
-import { WhereItPlays } from "./Outputs";
+import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import type { Action } from "../../../shared/protocol";
 import { coverAt } from "@/cover";
 
@@ -151,10 +151,10 @@ export function NowPlayingBar({
   const { label, quiet } = playbackStatus(state, connected);
   const status = quiet || listeningLive(state) ? "" : label;
   const at = playsOn(state);
-  // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Where it plays, Up next,
+  // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Devices, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
   // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
-  // Where it plays and Open player so choosing devices stays one tap away while browsing.
+  // Devices and Open player so choosing devices stays one tap away while browsing.
   const desktop = "max-sm:hidden";
   // The bar is the player's band, minimized: a capsule of tinted glass floating over the page, its corners and its
   // shadow saying it lies above whatever scrolls under it; its picture, title and controls are a mini-player's.
@@ -239,7 +239,9 @@ export function NowPlayingBar({
             run={run}
             className={livePlayback(state) ? undefined : desktop}
           />
-          {!livePlayback(state) && <WhereItPlays state={state} connected={connected} run={run} />}
+          {!livePlayback(state) && (
+            <DevicesButton compact state={state} connected={connected} run={run} />
+          )}
           <UpNextButton state={state} className={desktop} onClick={() => onOpen("queue")} />
           <PlaybackGear
             state={state}

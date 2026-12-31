@@ -107,6 +107,13 @@ In `src/client/components`:
 - `PlayingNow`: what else plays in the house and what somebody shares, a row on Home
   and small buttons in the header of every other page. What this window controls is
   the bar's, so it isn't among them
+- `DevicesButton` (`src/client/sections/mixer`): where it plays, by name. Its press
+  opens the mixer over the button, or from below on a phone: a switch for "plays
+  here", then its picture, its sound and how loud. What is rare is a press further,
+  under Sound, and each device has a page there where a setting is one row. While
+  nothing plays it says and chooses where Play goes
+- `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
+  (`components/place.ts`) a group's name, so nothing is named twice
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),
   `PlaybackThumbnail`, `VolumeButton`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface
@@ -124,7 +131,7 @@ Sentence case, short: say what happened and what to do next. Parts of a line
 join with commas (`metaLine`), never middle dots. Shared strings live in
 `src/client/copy.ts`. Verbs are the same everywhere: Play, Pause, Stop, Next,
 Play next, Queue, Save, Open, Resume, Play from the start, Remove, Hide. Couch's own words:
-Where it plays, Move here, Play on {name}, Remote, Share on network, Up next (the
+Devices, Playing now, Play here too, Sound here, Move here, Play on {name}, Remote, Share on network, Up next (the
 list), Queue (the verb), admin. Words for people follow
 [voice](product/voice.md).
 

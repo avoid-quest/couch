@@ -55,7 +55,7 @@ import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/parts";
 import { playsOn, showsPicture } from "@/session/device-id";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
-import { WhereItPlays } from "@/sections/shell/Outputs";
+import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { LiveSharingStatus } from "@/sections/shell/LiveSharingStatus";
 import { cn } from "@/lib/utils";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
@@ -298,7 +298,7 @@ export function PlayerPage({
   const retry =
     state?.radioRetry?.retryAt != null && player?.status === "loading" ? state.radioRetry : null;
   // The controls stay up on a toast's action, which Back returns to them, or while one of their Popovers, Sheets or menus
-  // is open (Volume, Where it plays, Stop), as YouTube's stay up under an open menu; off the TV also while the keyboard is in
+  // is open (Volume, Devices, Stop), as YouTube's stay up under an open menu; off the TV also while the keyboard is in
   // them. On the TV they hide wherever focus is, and the next key brings them back on Pause.
   const idle = () => {
     const opened = document.querySelector(
@@ -674,7 +674,7 @@ export function PlayerPage({
   // short centred line with its one remedy); beside artwork it follows the title. Plain loading says nothing else.
   const remedy =
     connected && player?.status === "unavailable" && state?.playback ? (
-      <WhereItPlays
+      <DevicesButton
         state={state}
         connected={connected}
         run={run}
@@ -1063,7 +1063,7 @@ export function PlayerPage({
                 Details
               </Button>
             )}
-            <WhereItPlays state={state} connected={connected} run={run} label="Where it plays" />
+            <DevicesButton state={state} connected={connected} run={run} />
           </div>
         </div>
       )}
@@ -1098,7 +1098,7 @@ export function PlayerPage({
           )}
         >
           {/* The timeline, then the now-playing bar's own row: Play/Pause, Stop and Next in the middle, and at the right the
-            bar's tools in its order, sound first, then content, then view: Volume, Where it plays, Up next and the Playback
+            bar's tools in its order, sound first, then content, then view: Volume, Devices, Up next and the Playback
             gear, then the last slot: fullscreen here, bottom right as on every player, where the bar has Open player. So
             each sits at the bar's x. Every control is a ghost icon (icon-lg) at the band's target (--player-target); those
             at the row's ends pull back (-2.5) so their glyphs line up with the timeline's times. */}
@@ -1124,7 +1124,7 @@ export function PlayerPage({
                   />
                 )}
                 <div data-player-tools className="-mr-2.5 flex shrink-0 items-center gap-0.5">
-                  {/* A phone has its own volume keys, as YouTube's and Netflix's phone players assume, and Where it plays leads
+                  {/* A phone has its own volume keys, as YouTube's and Netflix's phone players assume, and Devices leads
                     with the same Volume, so the narrowest row leaves it out and keeps one line. */}
                   {state && (
                     <VolumeButton
@@ -1135,7 +1135,7 @@ export function PlayerPage({
                     />
                   )}
                   {state && !livePlayback(state) && (
-                    <WhereItPlays state={state} connected={connected} run={run} />
+                    <DevicesButton compact state={state} connected={connected} run={run} />
                   )}
                   <UpNextButton
                     ref={queueTrigger}

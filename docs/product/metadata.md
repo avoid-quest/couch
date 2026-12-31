@@ -44,4 +44,4 @@ screenshot: the UI changes too often. Until it exists, the site sends no
 `og:image`.
 
 **Release notes:** PR titles stay plain sentences (docs/ci.md). Use the words
-in [voice](voice.md): "Play in sync", "Share", "Where it plays".
+in [voice](voice.md): "Play in sync", "Share", "Devices".

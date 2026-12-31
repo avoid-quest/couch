@@ -45,7 +45,7 @@ Keep these apart everywhere. Mixing them is the most common way to overclaim.
 | **join** | Pairing a phone or laptop, by QR code or six-digit code | "connect a client", "register" |
 | **device** | Anything joined: phone, laptop, tablet, TV | "client", "node", "endpoint" |
 | **screen**, **speaker** | What a device lends when it plays | "output", "sink", "renderer" |
-| **Where it plays** | Choosing each device's picture and sound | "routing", "mixer" (in public copy) |
+| **Devices** | Which devices play, and each one's picture, sound and volume | "routing", "mixer" (in public copy) |
 | **Up next** (list), **Queue** (verb) | What's coming | "playlist" for the shared queue |
 | **admin** | The one who looks after a Couch | "owner", "root" |
 | **preview** | Every current download | "beta", "stable", "release" |

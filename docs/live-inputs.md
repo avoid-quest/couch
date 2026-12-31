@@ -19,7 +19,7 @@
   gain control so music isn't altered.
 - **The publisher never plays its own capture**, except a Live audio input,
   which the Couch computer's own outputs can play like any other device's.
-  Otherwise it stays a controller, listed as **Sharing this source** in **Where it plays**.
+  Otherwise it stays a controller, and **Devices** doesn't list it.
 - **Stop sharing** ends the source on every receiver. Closing the publishing
   window, disconnecting it or stopping capture through the OS does too.
 - macOS system audio needs 14.2+. Including system audio sends the whole mix,
@@ -34,7 +34,7 @@ The publisher encodes once, in H.264, and sends that one stream to the Couch
 computer, whose relay helper forwards it to every receiver. A browser that can't
 send H.264, or can't reach the Couch computer, encodes once per receiver instead.
 
-- **In sync** (in **Where it plays**, with more than one receiver) buffers the
+- **In sync** (in **Devices**, with more than one receiver) buffers the
   capture through FFmpeg and HLS so devices play together, a few seconds behind.
 - **Through Couch**: a receiver that can't connect directly within 10 seconds
   plays the buffered stream alone; `couch.log` lists it as `(buffered)` with the

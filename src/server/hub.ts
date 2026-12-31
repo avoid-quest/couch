@@ -6144,7 +6144,7 @@ export async function createHub(options: HubOptions) {
             }
             if (joining.length > 1)
               throw new ControllerError(
-                `${source.name} is playing in several places. Open one in Now Playing and add ${nameOf(target)} in Where it plays.`,
+                `${source.name} is playing in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
                 409,
               );
             let fresh = false,

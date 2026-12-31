@@ -110,7 +110,8 @@ Playback at a time.
 - Core decides delivery and programme authority
   ([ADR 0002](adr/0002-playback-delivery-and-authority.md)).
 - Each output carries a receiver state while its Playback plays (`Output.state`),
-  which Where it plays and the sharer's panel show: *joining* until its screen
+  which the mixer and the sharer's panel show (the mixer calls *behind* and
+  *stalled* a weak connection): *joining* until its screen
   plays or its speaker is sent sound; *behind* while the device reports that its
   picture waits for data or its Live speaker keeps losing late chunks
   (`BehindMessage`); *stalled* while Core held its speaker's sound back, or heard

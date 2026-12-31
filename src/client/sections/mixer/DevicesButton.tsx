@@ -1,0 +1,187 @@
+import { useContext, useRef, useState } from "react";
+import { X } from "lucide-react";
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@avoid.quest/ui";
+import { DeviceIcon } from "@/components/DeviceIcon";
+import { MediaArtwork } from "@/components/MediaArtwork";
+import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
+import { shownPlace } from "@/components/place";
+import { cn } from "@/lib/utils";
+import { adjust, sliders } from "@/navigation";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { PlayingNow } from "@/sections/shell/PlayingNow";
+import { SessionGateContext } from "@/session/gate-context";
+import { isTvPresentation } from "@/session/presentation";
+import type { ClientSessionState } from "@/session/session";
+import { chooserFor, chooserRequest, choosesPlace, reopens } from "@/session/where-it-plays";
+import { useDesktop } from "@/useDesktop";
+import type { Action } from "../../../shared/protocol";
+import { Mixer, parentOf, type View } from "./Mixer";
+
+type Props = {
+  state: ClientSessionState;
+  connected: boolean;
+  run: (action: Action) => Promise<boolean>;
+  className?: string;
+  /** In place of where it plays. */
+  label?: string;
+  /** Only its sign, where there is no room for a name. */
+  compact?: boolean;
+};
+
+/** Where it plays, by name. A press opens the mixer: over the button, or from below on a phone. */
+export function DevicesButton(props: Props) {
+  // Another playback starts closed, with its own order.
+  return <Panel key={props.state.playback} {...props} />;
+}
+
+function Panel({ state, connected, run, className, label, compact = false }: Props) {
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const tv = isTvPresentation();
+  const isDesktop = useDesktop();
+  // The session remembers the request that was closed, so the now-playing bar and the player each open for it at most
+  // once. Core's request opens every window that looks at the playback; this window's own opens only here.
+  const gate = useContext(SessionGateContext);
+  const [opened, setOpened] = useState(false);
+  const requested = chooserFor(
+    chooserRequest(state),
+    state.playback ?? null,
+    gate?.requestedChooser,
+  );
+  const open = opened || reopens(gate?.dismissedChooser ?? null, requested);
+  const [view, setView] = useState<View>("devices");
+  // Taken as it opens: whoever switches the last device off there finds the switches still.
+  const chooses = choosesPlace(state, tv);
+  const [openedToChoose, setOpenedToChoose] = useState(false);
+  const change = (next: boolean) => {
+    setOpened(next);
+    if (next) {
+      setOpenedToChoose(chooses);
+      return;
+    }
+    if (requested) gate?.dismissChooser(requested);
+    setView("devices");
+  };
+  const { id, name: place } = shownPlace(state);
+  const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
+  const trigger = (
+    <Button
+      ref={button}
+      variant={label ? "secondary" : "ghost"}
+      size={compact ? "icon-lg" : "default"}
+      className={cn("min-w-0", className)}
+      aria-label={`Devices: ${place}`}
+      title={`Devices: ${place}`}
+    >
+      <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
+      {!compact && <span className="truncate">{label ?? place}</span>}
+    </Button>
+  );
+  // Back leaves a page of the mixer first.
+  const onOpenChange = (next: boolean, details: { reason: string; cancel: () => void }) => {
+    if (!next && view !== "devices" && details.reason === "escape-key") {
+      details.cancel();
+      setView(parentOf(view));
+    } else change(next);
+  };
+  // It opens on a volume, never on a control that changes where it plays, or on what is chosen. A remote's Left and Right
+  // move the volume at once.
+  const initialFocus = () => {
+    const slider = panel.current?.querySelector<HTMLElement>(sliders);
+    if (slider && tv) adjust(slider);
+    return slider ?? panel.current?.querySelector<HTMLElement>("[data-chosen]") ?? true;
+  };
+  const mixer = (volume: boolean) => (
+    <Mixer
+      state={state}
+      connected={connected}
+      run={run}
+      view={view}
+      onView={setView}
+      volume={volume}
+      choosesPlace={openedToChoose && chooses}
+      onClose={() => change(false)}
+    />
+  );
+  if (tv || isDesktop)
+    return (
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger render={trigger} />
+        {open && (
+          <PopoverContent
+            ref={panel}
+            {...toolPanel(button.current)}
+            aria-label="Devices"
+            initialFocus={initialFocus}
+            // As high as the room over the bar, or it would open beside the button instead.
+            className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
+          >
+            {mixer(tv)}
+          </PopoverContent>
+        )}
+      </Popover>
+    );
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetTrigger render={trigger} />
+      <SheetContent
+        ref={panel}
+        side="bottom"
+        initialFocus={initialFocus}
+        showCloseButton={!isPlaying}
+        className="items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pt-3 pb-8"
+      >
+        <SheetTitle className="sr-only">Devices</SheetTitle>
+        <div className="grid w-full max-w-xl gap-2">
+          {isPlaying && <Playing state={state} connected={connected} run={run} place={place} />}
+          {mixer(true)}
+          {view === "devices" && (
+            <div className="mt-2 border-t pt-2 empty:hidden">
+              <PlayingNow titled={false} />
+            </div>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** What plays, over the mixer on a phone: it covers the bar. */
+function Playing({
+  state,
+  connected,
+  run,
+  place,
+}: Pick<Props, "state" | "connected" | "run"> & { place: string }) {
+  const { title, artwork } = useWhatPlays();
+  return (
+    <div data-nav-row className="flex min-h-14 items-center gap-3">
+      <MediaArtwork
+        {...artwork}
+        className="aspect-square h-11 w-auto max-w-20 shrink-0 rounded-sm object-contain [&:is(img)]:aspect-auto"
+      />
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-body font-medium">{title}</span>
+        <span className="truncate text-meta text-muted-foreground">{place}</span>
+      </span>
+      <PlaybackTransport state={state} connected={connected} run={run} skips={false} />
+      <SheetClose
+        render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
+        aria-label="Close"
+        title="Close"
+      >
+        <X aria-hidden="true" />
+      </SheetClose>
+    </div>
+  );
+}

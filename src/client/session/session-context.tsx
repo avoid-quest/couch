@@ -127,8 +127,8 @@ export type SessionGateValue = SessionBag & {
   dismissChooser: (request: string) => void;
   // This window's own request after Play on a source's publisher, unless Core asks everyone (choosesHere).
   requestedChooser: string | null;
-  // Opens Where it plays for the playback this window views, as this window's own request.
-  openWhereItPlays: () => void;
+  // Opens the mixer for the playback this window views, as this window's own request.
+  openMixer: () => void;
 };
 
 export function useSessionGate(): SessionGateValue {
@@ -163,7 +163,7 @@ export function SessionGate({
   const [dismissedChooser, setDismissedChooser] = useState<string | null>(null);
   const [requestedChooser, setRequestedChooser] = useState<string | null>(null);
   const chooserRequests = useRef(0);
-  // Closing Where it plays answers this window's request too.
+  // Closing the mixer answers this window's request too.
   const dismissChooser = useCallback((request: string) => {
     setDismissedChooser(request);
     setRequestedChooser(null);
@@ -380,7 +380,7 @@ export function SessionGate({
     [readObservation, upNext],
   );
 
-  const openWhereItPlays = useCallback(() => {
+  const openMixer = useCallback(() => {
     const playback = readObservation()?.playback;
     if (playback) setRequestedChooser(`${playback}:here:${++chooserRequests.current}`);
   }, [readObservation]);
@@ -551,7 +551,7 @@ export function SessionGate({
       liveAudioInputs,
       liveSharing,
       localLiveSourceId,
-      openWhereItPlays,
+      openMixer,
       pairingOrigin,
       linkedPairingCode,
       savePairing,
@@ -589,7 +589,7 @@ export function SessionGate({
       liveAudioInputs,
       liveSharing,
       localLiveSourceId,
-      openWhereItPlays,
+      openMixer,
       pairingOrigin,
       linkedPairingCode,
       savePairing,

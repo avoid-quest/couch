@@ -28,6 +28,7 @@ const parameters: readonly (readonly [CompressorParameter, string])[] = [
   ["gain", "Output gain"],
 ];
 
+/** The compressor, by what one hears of it; its values are for who knows them. */
 export function CompressorControls({
   settings,
   playbackId,
@@ -60,27 +61,26 @@ export function CompressorControls({
     try {
       if (await run({ type: "compressor", playbackId, settings: patch })) {
         if (applied) setDraft({});
-      } else setError("Couldn't update the compressor. Try again.");
+      } else setError("Couldn't change it. Try again.");
     } catch {
-      setError("Couldn't update the compressor. Try again.");
+      setError("Couldn't change it. Try again.");
     } finally {
       setPending(false);
     }
   };
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="mb-2">
+    <Collapsible open={open} onOpenChange={setOpen} className="px-1">
       <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
-        <Label htmlFor={id} className="flex-1 text-base font-normal">
-          Compressor
+        <Label htmlFor={id} className="flex-1 text-body font-normal">
+          Softer loud parts
         </Label>
         <CollapsibleTrigger
           render={<Button variant="ghost" size="sm" />}
-          aria-label="Advanced compressor settings"
+          aria-label="Advanced settings of Softer loud parts"
         >
           Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </CollapsibleTrigger>
         <Switch
-          size="sm"
           id={id}
           disabled={disabled}
           checked={settings.enabled}

@@ -4,7 +4,9 @@ import {
   arrange,
   chooserFor,
   chooserRequest,
+  choosesPlace,
   counts,
+  hereToo,
   picker,
   playOnTargets,
   reopens,
@@ -266,19 +268,14 @@ describe("Picture and Sound", () => {
     });
   });
 
-  test("a shared source's publisher never plays it", () => {
+  test("a shared source's publisher never plays it, so it isn't listed", () => {
     const state = session({
       devices: [device("mac"), device("tv")],
       outputs: [both("tv")],
       film: { liveSourceId: "s" },
       liveSources: [screen],
     });
-    expect(row(state, "mac")).toMatchObject({
-      sound: { enabled: false },
-      level: { enabled: false },
-      picture: { enabled: false },
-      move: { enabled: false },
-    });
+    expect(rows(state).map((item) => item.device.id)).toEqual(["tv"]);
   });
 
   test("a channel only the host can play locks every device that isn't its output", () => {
@@ -454,6 +451,119 @@ describe("the chooser", () => {
   });
 });
 
+describe("whether a device plays it", () => {
+  test("its switch brings all it may use, and takes all of it out", () => {
+    const state = session({
+      devices: [
+        device("tv", { volume: 40 }),
+        device("speaker", { sharing: { audio: true, video: false } }),
+        device("screen", { sharing: { audio: false, video: true } }),
+        device("phone", { sharing: { audio: false, video: false } }),
+      ],
+    });
+    const joins = (id: string) => row(state, id).plays;
+    expect(joins("tv").action).toEqual({
+      type: "output",
+      deviceId: "tv",
+      picture: true,
+      level: 40,
+    });
+    expect(joins("speaker").action).toEqual({ type: "output", deviceId: "speaker", level: 50 });
+    expect(joins("screen").action).toEqual({ type: "output", deviceId: "screen", picture: true });
+    expect(joins("phone")).toMatchObject({ on: false, enabled: false, reason: "Private" });
+    expect(row(session({ outputs: [both("tv")] }), "tv").plays).toMatchObject({
+      on: true,
+      enabled: true,
+      action: { type: "output", deviceId: "tv", picture: false, level: 0 },
+    });
+    // Its owner's picture is private, so nobody else takes it out.
+    const own = session({
+      devices: [device("phone", { sharing: { audio: true, video: false } })],
+      outputs: [both("phone", { local: true })],
+    });
+    expect(row(own, "phone").plays).toMatchObject({ on: true, enabled: false, reason: "Private" });
+  });
+
+  test("only the Couch computer takes a device out of a Live, and its row says that somebody listens", () => {
+    const listening = (host?: true) =>
+      row(
+        session({
+          devices: [device(here, { host }), device("phone")],
+          others: [
+            {
+              id: "gig",
+              title: "Evening at the Loft",
+              mode: "live",
+              plays: "sound",
+              status: "playing",
+              outputs: [sound("phone")],
+            },
+          ],
+        }),
+        "phone",
+      );
+    expect(listening()).toMatchObject({
+      status: "Listening to Evening at the Loft",
+      plays: { enabled: false },
+      move: { enabled: false },
+    });
+    expect(listening(true)).toMatchObject({
+      status: "Listening to Evening at the Loft",
+      plays: { enabled: true },
+    });
+  });
+
+  test("the ones that play come first, and this device leads its part", () => {
+    const order = (outputs: Output[]) =>
+      rows(session({ devices: [device("tv"), device("kitchen"), device(here)], outputs })).map(
+        (item) => item.device.id,
+      );
+    expect(order([both("kitchen"), both(here)])).toEqual([here, "kitchen", "tv"]);
+    expect(order([both("kitchen")])).toEqual(["kitchen", here, "tv"]);
+    // As the bar names them: after the one that shows the picture.
+    expect(order([both("kitchen"), sound("tv")])).toEqual(["kitchen", "tv", here]);
+  });
+});
+
+describe("this device while it isn't in it", () => {
+  test("Sound here brings only the sound, then takes it from the others, whose pictures stay", () => {
+    const state = session({ outputs: [both("tv"), sound("kitchen")] });
+    expect(hereToo(rows(state))?.sound).toMatchObject({
+      enabled: true,
+      actions: [
+        { type: "output", deviceId: here, level: 50 },
+        { type: "output", deviceId: "tv", level: 0 },
+        { type: "output", deviceId: "kitchen", level: 0 },
+      ],
+    });
+  });
+
+  test("Sound here passes over a speaker that's off", () => {
+    const state = session({
+      devices: [device(here), device("tv"), device("kitchen", { online: false })],
+      outputs: [both("tv"), sound("kitchen")],
+    });
+    expect(hereToo(rows(state))?.sound).toMatchObject({
+      enabled: true,
+      actions: [
+        { type: "output", deviceId: here, level: 50 },
+        { type: "output", deviceId: "tv", level: 0 },
+      ],
+    });
+  });
+
+  test("is offered no Sound here for a station, nor where another's sound is private, and nothing once it's in", () => {
+    const station = session({ outputs: [sound("tv")], film: { audioOnly: true } });
+    expect(hereToo(rows(station))?.sound).toBe(false);
+    const own = session({
+      devices: [device(here), device("phone", { sharing: { audio: false, video: true } })],
+      outputs: [both("phone", { local: true })],
+    });
+    expect(hereToo(rows(own))?.sound).toMatchObject({ enabled: false, reason: "Private" });
+    expect(hereToo(rows(session({ outputs: [both("tv"), sound(here)] })))).toBeNull();
+  });
+});
+
 test("Stop asks where only while this device plays along with another that's on, and here leaves the rest in view", () => {
   const plays = (outputs: Output[], tv: Partial<DeviceSummary> = {}, volume = 30) =>
     stopsHere(session({ outputs, devices: [device(here, { volume }), device("tv", tv)] }), here);
@@ -480,4 +590,18 @@ test("Stop asks where only while this device plays along with another that's on,
   expect(plays([both(here), sound("tv")], lendsScreen)).toMatchObject({ undo: undefined });
   expect(plays([both(here), both("tv")], lendsScreen)).toMatchObject({ undo: undefined });
   expect(plays([both(here), picture("tv")], lendsScreen)?.undo).toHaveLength(1);
+});
+
+test("the mixer chooses where Play goes while nothing plays, or while what waits has no device", () => {
+  const nothing = session({ queue: [], currentEntryId: null, playback: null });
+  expect(choosesPlace(nothing, false)).toBe(true);
+  expect(choosesPlace(nothing, true)).toBe(true);
+  expect(choosesPlace(session(), false)).toBe(true);
+  // On a TV what waits goes on there, whatever its Play goes to.
+  expect(choosesPlace(session(), true)).toBe(false);
+  expect(choosesPlace(session({ outputs: [both("tv")] }), false)).toBe(false);
+  const share = session({
+    queue: [{ id: "e", title: "Mac · Screen", source: "live:s", liveSourceId: "s" }],
+  });
+  expect(choosesPlace(share, false)).toBe(false);
 });

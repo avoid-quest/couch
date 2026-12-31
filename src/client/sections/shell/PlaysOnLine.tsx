@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import {
@@ -17,7 +17,7 @@ import {
 import { deviceId, playsOn } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import type { PlaybackSummary } from "../../../shared/protocol";
-import { isDesktop, subscribeDesktop } from "./Outputs";
+import { useDesktop } from "@/useDesktop";
 import { useShell } from "./shell-context";
 
 type Destination = NonNullable<ReturnType<typeof playsOn>>;
@@ -39,7 +39,7 @@ function PlaybackPicker({
 }) {
   const { state, connected, tvPresentation } = useSessionGate();
   const { selectPlayback } = useShell();
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useDesktop();
   // A finger's target reaches past the text to the sides and down: right above it is the title's own.
   const trigger = (
     <button

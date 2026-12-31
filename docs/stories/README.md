@@ -57,8 +57,8 @@ before the work starts.
 | Up next, Undo, Autoplay, lists, For later | Everyone adds to Up next |
 | Search, pasting a link, radio archives, Mixcloud, Spotify, Clear Up next | Find and play anything |
 | Sound on several devices, in step; device levels and Volume | Music through the house |
-| Picture and sound on different devices, Sync…, Compressor | Late film, quiet house |
-| Several Playbacks, Play on, Move here, Stop | My own thing, then onto the TV |
+| Picture and sound on different devices, Sound here, Earlier, Softer loud parts | Late film, quiet house |
+| Several Playbacks, Play on, Move here, Stop here, Stop everywhere | My own thing, then onto the TV |
 | Radio, programme guides, Identify song | Radio while I work |
 | Live TV playlists and guide, mpv on the Couch computer | Live TV |
 | Share screen or window with sound; Playing now | My screen on the TV |

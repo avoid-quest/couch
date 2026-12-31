@@ -1,7 +1,7 @@
 import type { ClientSessionState } from "./session";
 import type { DeviceSummary } from "../../shared/protocol";
 import type { PlayOutput } from "../../shared/play-on";
-import { playOnTargets } from "./where-it-plays";
+import { playOnTargets, playsNow } from "./where-it-plays";
 
 // Where Play goes and where else an item can play, without React. `here` is this Device's ID and `self` its
 // name in a sentence ("this phone").
@@ -39,6 +39,13 @@ export function placeName(
 /** `self` where a line begins with it: "This phone". */
 export const lineStart = (self: string) => self.replace(/^t/, "T");
 
+/** A Device in a list: this one by what it is. */
+export const deviceLabel = (
+  device: Pick<DeviceSummary, "id" | "name">,
+  here: string,
+  self: string,
+) => (device.id === here ? lineStart(self) : device.name);
+
 /** Why Play doesn't go to the Device this one chose. */
 export function missingPlace(state: State, here: string, self: string) {
   const missing = state?.playsOn?.missing;
@@ -54,9 +61,9 @@ export function missingPlace(state: State, here: string, self: string) {
 }
 
 /** A Device an item can play on: what it plays now, and the channels this one may use there. */
-export type PlayDevice = Pick<DeviceSummary, "id"> & {
+export type PlayDevice = Pick<DeviceSummary, "id" | "tv"> & {
   name: string;
-  playing?: string;
+  status?: string;
   picture: boolean;
   sound: boolean;
 };
@@ -68,14 +75,9 @@ export function playDevices(state: State, here: string, self: string): PlayDevic
       );
     return {
       id: device.id,
-      name: mine ? lineStart(self) : device.name,
-      ...(playback && ["loading", "playing"].includes(playback.status)
-        ? {
-            playing: `${playback.mode === "live" ? "Listening to" : "Playing"} ${playback.title ?? "something"}`,
-          }
-        : playback?.status === "paused"
-          ? { playing: "Paused" }
-          : {}),
+      tv: device.tv,
+      name: deviceLabel(device, here, self),
+      status: playback && playsNow(playback),
       picture: mine || !!device.sharing?.video,
       sound: mine || !!device.sharing?.audio,
     };
