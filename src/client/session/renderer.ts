@@ -41,8 +41,7 @@ let sharedSpeed: number | undefined;
 /** The item that last followed a shared clock, and when another took its place, until the clock is where that one starts. */
 let followed: Load | undefined;
 let changedAt: number | undefined;
-/** Since when the clock has said that a sound is about to begin, and where it led that item before. */
-let dueAt: number | undefined;
+/** Where the clock last led that item, and when. */
 let ledTo = 0;
 let ledAt = 0;
 /** The picture that was loaded ahead. It starts once its sound runs: one that waits for that to begin starts late. */
@@ -211,8 +210,7 @@ const clock = () => {
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
   // The next item's sound is about to begin, or just has, and this picture would go back to its own beginning before Core
   // stops it. After a seek to the start it does belong there.
-  dueAt = isBack && sample.speed ? (dueAt ?? performance.now()) : undefined;
-  if (dueAt !== undefined && performance.now() - dueAt < 300) {
+  if (isBack && sample.speed && performance.now() - ledAt < 400) {
     if (!waiting()) return null;
     // Held still, it would have the player drop what it has ready. So it plays on until the load comes.
     return { ...sample, position: ledTo + ((performance.now() - ledAt) / 1000) * sample.speed };

@@ -1189,9 +1189,12 @@ test(
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
     const ended = states.findLast(({ status }) => status === "ended")!;
-    assert.ok(ended.position > 29.7 && ended.position < 30);
+    // Core hears of the end, not of the place at the turn.
+    assert.ok(ended.position > 29.99);
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.ok(silence() < 80);
+    // A load that takes 180 ms to its page still comes 66 ms before the end.
+    assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
     for (const { frames, streams, codec } of [speaker, opus]) {
       assert.deepEqual(streams, ["start"]);
       // A player that finds a short gap between two chunks plays on too early.

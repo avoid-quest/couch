@@ -116,8 +116,8 @@ const reserveUs = 1_000_000;
 // once from any source, those it read to know what it is.
 const aheadToStartUs = 2_000_000;
 // What comes next has its turn this long before its first sample, which its speakers have by then: a page throws away the
-// picture it has ready once the last one ends, up to 66 ms before that.
-const turnUs = 200_000;
+// picture it has ready once the last one ends, up to 66 ms before that, and over Wi-Fi the load can take 200 ms to it.
+const turnUs = 400_000;
 // What a speaker that hasn't declared its need counts with: the SDK's own buffer.
 const undeclaredMs = 250;
 // Chunks go out this far ahead of their play time, within each player's buffer_capacity: Sendspin prefers
@@ -538,6 +538,11 @@ export function createScheduledAudio(options: {
         : Math.min(elapsed, run.released, run.decodedEnd ?? Infinity);
       return Math.min(state.duration ?? Infinity, run.start + (heard / 1e6) * run.speed);
     };
+    const endOf = (current: Run) =>
+      Math.min(
+        state.duration ?? Infinity,
+        current.start + (current.decodedEnd! / 1e6) * current.speed,
+      );
     const liveListeners = () =>
       load?.captureIntent === "live" ? sources.get(load.liveSourceId ?? "")?.listeners : undefined;
     // The wire a session starts on: the one its player asks for (Sendspin client/state), else its first offer. But
@@ -1419,7 +1424,8 @@ export function createScheduledAudio(options: {
           ? "playing"
           : "loading";
       if (current.exit === 0 && drained) {
-        const at = position();
+        // Its last moment plays on past the turn. Told of the place it has now, Core could think that it broke off.
+        const at = current.followed ? endOf(current) : position();
         if (!current.followed) halt("end");
         state = { ...state, position: at, status: "ended", buffering: false };
         report();
@@ -1541,9 +1547,8 @@ export function createScheduledAudio(options: {
           run.queues.pcm.length
         )
           return;
-        const spare = run.base + run.released - aheadUs - serverNowUs(),
-          end = run.start + (run.decodedEnd! / 1e6) * run.speed;
-        return spare >= 0 && spare <= reserveUs && end + 2 >= (state.duration ?? 0)
+        const spare = run.base + run.released - aheadUs - serverNowUs();
+        return spare >= 0 && spare <= reserveUs && endOf(run) + 2 >= (state.duration ?? 0)
           ? run
           : undefined;
       },

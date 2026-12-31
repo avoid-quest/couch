@@ -256,7 +256,7 @@ address, play it with the SDK's own player ([Live audio](live-audio.md)).
 - What comes next (`next`) gets an FFmpeg of its own, which decodes its first
   seconds. The item that plays sends them right behind its own last sample, on the
   same streams, as early as the speakers need a start. The title and the clock turn
-  200 ms before its first sample. If something else comes next by then, Core takes them back
+  400 ms before its first sample. If something else comes next by then, Core takes them back
   (`stream/clear` with `from_timestamp`), and nobody loses anything of the current
   item. What comes instead starts at its turn, as does one that isn't decoded in
   time or follows an item that breaks off. A page that shows the current picture
