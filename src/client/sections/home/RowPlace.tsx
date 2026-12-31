@@ -1,10 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import type { ArtShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Problem } from "@/components/Problem";
 import { Shelf } from "@/components/Shelf";
 import { errorText } from "@/error-text";
 import { LeadSkeleton } from "./Lead";
+import { InPreview } from "./RowPreview";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 
@@ -16,15 +17,16 @@ export function useLastHeight(id: string, loading: boolean) {
   const root = useRef<HTMLDivElement>(null);
   const key = `couch.section-height:${id}`;
   const last = storage.getItem(key);
+  const isPreview = useContext(InPreview);
   useEffect(() => {
-    if (loading || !root.current) return;
+    if (loading || isPreview || !root.current) return;
     const observer = new ResizeObserver(([entry]) =>
       storage.setItem(key, String(entry?.borderBoxSize[0]?.blockSize ?? 0)),
     );
     observer.observe(root.current);
     return () => observer.disconnect();
-  }, [loading, key]);
-  return { root, lastHeight: last === null ? undefined : Number(last) };
+  }, [loading, key, isPreview]);
+  return { root, lastHeight: last === null || isPreview ? undefined : Number(last) };
 }
 
 /**
@@ -53,6 +55,7 @@ export function RowPlace({
   children: ReactNode;
 }) {
   const { connected } = useSessionGate();
+  const isPreview = useContext(InPreview);
   const { root, lastHeight } = useLastHeight(lead ? `${id}:lead` : id, loading);
   return (
     <div
@@ -69,7 +72,7 @@ export function RowPlace({
           <MediaTilesSkeleton shape={shape} />
         </Shelf>
       )}
-      {!loading && connected && children && (
+      {!loading && connected && !isPreview && children && (
         <Problem
           role="status"
           error={error && `This may be out of date. ${errorText(error)}`}

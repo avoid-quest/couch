@@ -38,7 +38,6 @@ import { Route as SettingsCouchSourcesRouteImport } from './routes/settings/couc
 import { Route as SettingsCouchTvRouteImport } from './routes/settings/couch/tv'
 import { Route as SettingsCouchUpdatesRouteImport } from './routes/settings/couch/updates'
 import { Route as SettingsDeviceIndexRouteImport } from './routes/settings/device/index'
-import { Route as SettingsDeviceHomeRouteImport } from './routes/settings/device/home'
 import { Route as SettingsCouchSourcesIndexRouteImport } from './routes/settings/couch/sources/index'
 import { Route as SettingsCouchSourcesLiveTvRouteImport } from './routes/settings/couch/sources/live-tv'
 import { Route as SettingsCouchSourcesRadioRouteImport } from './routes/settings/couch/sources/radio'
@@ -189,11 +188,6 @@ const SettingsDeviceIndexRoute = SettingsDeviceIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsDeviceRoute,
 } as any)
-const SettingsDeviceHomeRoute = SettingsDeviceHomeRouteImport.update({
-  id: '/home',
-  path: '/home',
-  getParentRoute: () => SettingsDeviceRoute,
-} as any)
 const SettingsCouchSourcesIndexRoute =
   SettingsCouchSourcesIndexRouteImport.update({
     id: '/',
@@ -248,7 +242,6 @@ export interface FileRoutesByFullPath {
   '/settings/couch/sources': typeof SettingsCouchSourcesRouteWithChildren
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
-  '/settings/device/home': typeof SettingsDeviceHomeRoute
   '/settings/device/': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -281,7 +274,6 @@ export interface FileRoutesByTo {
   '/settings/couch/playback': typeof SettingsCouchPlaybackRoute
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
-  '/settings/device/home': typeof SettingsDeviceHomeRoute
   '/settings/device': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -318,7 +310,6 @@ export interface FileRoutesById {
   '/settings/couch/sources': typeof SettingsCouchSourcesRouteWithChildren
   '/settings/couch/tv': typeof SettingsCouchTvRoute
   '/settings/couch/updates': typeof SettingsCouchUpdatesRoute
-  '/settings/device/home': typeof SettingsDeviceHomeRoute
   '/settings/device/': typeof SettingsDeviceIndexRoute
   '/settings/couch/sources/live-tv': typeof SettingsCouchSourcesLiveTvRoute
   '/settings/couch/sources/radio': typeof SettingsCouchSourcesRadioRoute
@@ -356,7 +347,6 @@ export interface FileRouteTypes {
     | '/settings/couch/sources'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
-    | '/settings/device/home'
     | '/settings/device/'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -389,7 +379,6 @@ export interface FileRouteTypes {
     | '/settings/couch/playback'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
-    | '/settings/device/home'
     | '/settings/device'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -425,7 +414,6 @@ export interface FileRouteTypes {
     | '/settings/couch/sources'
     | '/settings/couch/tv'
     | '/settings/couch/updates'
-    | '/settings/device/home'
     | '/settings/device/'
     | '/settings/couch/sources/live-tv'
     | '/settings/couch/sources/radio'
@@ -660,13 +648,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsDeviceIndexRouteImport
       parentRoute: typeof SettingsDeviceRoute
     }
-    '/settings/device/home': {
-      id: '/settings/device/home'
-      path: '/home'
-      fullPath: '/settings/device/home'
-      preLoaderRoute: typeof SettingsDeviceHomeRouteImport
-      parentRoute: typeof SettingsDeviceRoute
-    }
     '/settings/couch/sources/': {
       id: '/settings/couch/sources/'
       path: '/'
@@ -699,12 +680,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface SettingsDeviceRouteChildren {
-  SettingsDeviceHomeRoute: typeof SettingsDeviceHomeRoute
   SettingsDeviceIndexRoute: typeof SettingsDeviceIndexRoute
 }
 
 const SettingsDeviceRouteChildren: SettingsDeviceRouteChildren = {
-  SettingsDeviceHomeRoute: SettingsDeviceHomeRoute,
   SettingsDeviceIndexRoute: SettingsDeviceIndexRoute,
 }
 

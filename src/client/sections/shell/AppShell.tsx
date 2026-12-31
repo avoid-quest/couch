@@ -286,7 +286,8 @@ function useShellValue() {
       return;
     }
     if (section === "Now") leavePlayer();
-    else if (section !== "Home") changeSection("Home");
+    // Home's editor is Home too, one Back away from it.
+    else if (section !== "Home" || location.search.edit) changeSection("Home");
   });
 
   const enqueueProvider = (

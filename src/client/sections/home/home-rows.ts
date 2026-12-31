@@ -1,15 +1,22 @@
 import { useCallback, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { homeQuery, useChangeHome } from "@/api/home";
 import type { MenuAction } from "@/components/RowMenu";
 import { metaLine } from "@/media-caption";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
 import { undoable } from "@/toasts";
+import {
+  isHomePage,
+  isHomeRowId,
+  undoOf,
+  type HomeChange,
+  type HomeRow,
+  type HomeRowId,
+} from "../../../shared/home";
 import type { CollectionLink } from "../../../shared/media";
 import { isPartOf } from "./newest-list";
-import { readSectionRows, saveSectionRows, useSectionRows, type SectionRow } from "../section-rows";
 
-// Home's sections, in the order a fresh device shows them: yours first (what you were watching, saved for later and
-// played, which share one board), then the sources (Discover folded into Home). Each device keeps its own choice.
-// What plays is not one: it leads Home (its Stage, and Playing now over it), and a saved row of it is dropped as unknown. Source IDs stay
-// independent of their availability, contents and display names.
 export const homeRowLabels = {
   continue: "Continue",
   later: "For later",
@@ -24,75 +31,46 @@ export const homeRowLabels = {
   animesaturn: "AnimeSaturn",
   animeunity: "AnimeUnity",
   sources: "Sources",
-} as const;
-export type HomeRowId = keyof typeof homeRowLabels;
-/** A section a person added is its page's address: a show, a channel, a list. */
-export type HomePageId = `https://${string}`;
-export const isHomePage = (id: string): id is HomePageId => id.startsWith("https://");
-export type HomeRow = SectionRow<HomeRowId | HomePageId>;
-/** Your own rows come before the sources. */
-const ownRows: readonly HomeRowId[] = ["continue", "later", "recent", "upNext"];
-const sourceRows: HomeRow[] = (Object.keys(homeRowLabels) as HomeRowId[])
-  .filter((id) => !ownRows.includes(id))
-  .map((id) => ({ id, shown: true }));
-// A device that ordered or hid Discover's sources before they moved here keeps that choice (couch.discover-rows).
-export const defaultHomeRows: HomeRow[] = [
-  ...ownRows.map((id) => ({ id, shown: id !== "upNext" })),
-  ...readSectionRows("couch.discover-rows", sourceRows),
-];
-const storageKey = "couch.home-rows";
-export const useHomeRows = () => useSectionRows(storageKey, defaultHomeRows);
+} as const satisfies Record<HomeRowId, string>;
+export const rowName = ({ id, name = "" }: HomeRow) => (isHomeRowId(id) ? homeRowLabels[id] : name);
 
-/** Changes one added section, with an Undo that puts back only that section: what changed since stays. */
-function changeSection(
-  id: string,
-  text: string,
-  name: string,
-  change: (others: HomeRow[]) => HomeRow[],
-) {
-  const read = () => readSectionRows(storageKey, defaultHomeRows);
-  const others = () => read().filter((row) => row.id !== id);
-  const before = read();
-  const at = before.findIndex((row) => row.id === id);
-  saveSectionRows(storageKey, change(others()));
-  undoable(
-    text,
-    () => saveSectionRows(storageKey, at < 0 ? others() : others().toSpliced(at, 0, before[at]!)),
-    { title: name },
-  );
+/** The house's Home. */
+export function useHomeRows() {
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
+  return useQuery({ ...homeQuery(credentials), enabled: connected });
 }
 
-/** Gives a page's list a section of its own, right after Continue, where it is seen; one hidden there comes back the same way. */
-export const addToHome = (id: HomePageId, name: string) =>
-  changeSection(id, "Added to Home", name, (others) =>
-    others.toSpliced(others.findIndex((row) => row.id === "continue") + 1, 0, {
-      id,
-      name,
-      shown: true,
-    }),
-  );
-export const removeFromHome = (id: string, name: string) =>
-  changeSection(id, "Removed from Home", name, (others) => others);
+/** Gives a page's list a row right after Continue, where it is seen; one hidden there comes back the same way. */
+const addedToHome = (row: HomeRow): HomeChange => ({ put: row, after: "continue" });
 
 /**
  * A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. A part of the page
  * `within` is named with it ("Blob, Puntate"): on Home, "Season 2" alone says nothing.
  */
 export function useHomeVerb() {
-  const { rows } = useHomeRows();
+  const { credentials } = useShell();
+  const rows = useHomeRows().data?.rows;
+  const change = useChangeHome(credentials);
   return useCallback(
     ({ url: id, title }: CollectionLink, within?: CollectionLink): MenuAction[] => {
-      // A part of a page (RaiPlay's "In Diretta") is that page's; Save doesn't offer it either.
-      if (!isHomePage(id) || id.includes("#")) return [];
+      if (!rows || !isHomePage(id)) return [];
       const row = rows.find((other) => other.id === id);
       const name = row?.name ?? (isPartOf(id, within) ? metaLine(within?.title, title) : title);
+      const act = (text: string, changes: HomeChange[]) => {
+        change(changes);
+        undoable(text, () => change(undoOf(rows, changes)), { title: name });
+      };
       return [
         row?.shown
-          ? { label: "Remove from Home", run: () => removeFromHome(id, name) }
-          : { label: "Add to Home", run: () => addToHome(id, name) },
+          ? { label: "Remove from Home", run: () => act("Removed from Home", [{ remove: id }]) }
+          : {
+              label: "Add to Home",
+              run: () => act("Added to Home", [addedToHome({ id, name, shown: true })]),
+            },
       ];
     },
-    [rows],
+    [rows, change],
   );
 }
 

@@ -4,7 +4,6 @@ import {
   Blocks,
   ChevronRight,
   Download,
-  House,
   MonitorSpeaker,
   Network,
   Play,
@@ -27,7 +26,6 @@ import { pageLabel, useCanOpen, useCaretakers } from "./settings-scope";
 
 const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
   { id: "device" },
-  { id: "home", icon: House },
   { id: "devices", icon: MonitorSpeaker },
   { id: "playback", icon: Play },
   { id: "sources", icon: Blocks },
@@ -52,6 +50,7 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
   const found = useSettingsSearch(text);
   const show = ({ label, page, advanced }: Setting) => {
     setText("");
+    if (page === "home") return void navigate({ to: "/", search: { edit: true } });
     void navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } });
   };
   return (

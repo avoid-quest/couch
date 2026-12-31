@@ -41,17 +41,17 @@ export function requireAdministrator(identity: () => DeviceIdentity | null) {
 const methods = (allow: string) =>
   new Response(null, { status: 405, headers: { Allow: allow, "Cache-Control": "no-store" } });
 
-export async function settingField(request: Request, field: string) {
+export async function settingField(request: Request, field: string, maxBytes = 8192) {
   if (
     request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
   )
     throw new ControllerError("Send a JSON object.", 415);
-  if (Number(request.headers.get("Content-Length")) > 8192)
+  if (Number(request.headers.get("Content-Length")) > maxBytes)
     throw new ControllerError("The request is too large.", 413);
   // Not request.signal: a body Bun already buffered is still read after the client goes away.
   const bytes = await readProviderBytes(
     new Response(request.body),
-    8192,
+    maxBytes,
     new AbortController().signal,
     new ControllerError("The request is too large.", 413),
     new ControllerError("Send a JSON object."),

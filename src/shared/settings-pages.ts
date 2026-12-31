@@ -1,8 +1,7 @@
-// Settings by question. The first two are about the device in hand, the others about the Couch. Who sees which:
+// Settings by question. The first is about the device in hand, the others about the Couch. Who sees which:
 // settings-scope.ts.
 export const settingsPages = {
   device: { label: "This device", path: "/settings/device" },
-  home: { label: "Home", path: "/settings/device/home" },
   devices: { label: "Devices", path: "/settings/couch/devices" },
   playback: { label: "Playback", path: "/settings/couch/playback" },
   sources: { label: "Sources", path: "/settings/couch/sources" },
@@ -17,6 +16,8 @@ export const settingsPages = {
   updates: { label: "Updates", path: "/settings/couch/updates" },
 } as const;
 export type SettingsPage = keyof typeof settingsPages;
+/** Where a setting is found: on a page here, or on Home, whose rows are arranged where they stand. */
+export type SettingPlace = SettingsPage | "home";
 
 // Earlier addresses, kept for bookmarks, docs and older Couch apps' links.
 export const settingsAliases: Record<string, SettingsPage> = {
@@ -27,8 +28,6 @@ export const settingsAliases: Record<string, SettingsPage> = {
   "/settings/device/connection": "device",
   "/settings/device/viewing": "device",
   "/settings/device/sharing": "device",
-  "/settings/home": "home",
-  "/settings/device/discover": "home",
   "/settings/devices": "devices",
   "/settings/connection": "devices",
   "/settings/couch/general": "devices",
@@ -47,6 +46,13 @@ export const settingsAliases: Record<string, SettingsPage> = {
   "/settings/updates": "updates",
   "/settings/device/updates": "updates",
 };
+
+// Home's rows were arranged here before Home had its own editor.
+export const homeEditorAliases = [
+  "/settings/home",
+  "/settings/device/home",
+  "/settings/device/discover",
+];
 
 export const settingsPageForPath = (pathname: string): SettingsPage | null =>
   (Object.keys(settingsPages) as SettingsPage[]).find(

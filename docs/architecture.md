@@ -129,6 +129,15 @@ Playback at a time.
   the last five seconds; *relayed* while it gets the media through Core;
   *can't play* with the reason.
 
+## Home
+
+Which rows Home shows, and in what order, is the house's (`src/server/home.ts`,
+`src/shared/home.ts`): one list in `couch.sqlite`, the same on every screen. A
+change names the row it is about (`HomeChange`), so two people who edit at once
+each keep theirs, and Undo is a change like any other. A browser that kept a Home
+of its own before that brings it once (`bringHome`): its shows join, and a row
+stays hidden only if no device that came showed it.
+
 ## Rendering
 
 Every Device renders the same way (`src/client/session/renderer.ts`). Core sends
