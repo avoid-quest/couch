@@ -25,7 +25,14 @@ import {
 } from "@avoid.quest/ui";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { focusPageControl, openLayer } from "@/navigation";
-import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search";
+import {
+  isLink,
+  linkOf,
+  readSearchState,
+  searchLocation,
+  searchRelevance,
+  typedRow,
+} from "@/search";
 import {
   chipScopes,
   chooseScope,
@@ -75,7 +82,7 @@ const sourceOf = (url?: string) => {
 
 /**
  * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
- * in, recent searches and what was played; typing suggests only what the client already holds.
+ * in, recent searches and what was played; typing suggests what Core holds, and what the fast sources find.
  * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
  * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
  * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
@@ -945,11 +952,21 @@ function Typed({
       rowKeys.current = null;
     };
   });
-  const runHit = (run: () => void) => {
-    const verbs = remote.hits.flatMap((hit) => [hit.primary, ...hit.actions]);
-    const label = verbs.find((verb) => verb.run === run)?.label;
-    if (label === "Play" || label === "Play all") onPlayed(remote.query);
-    onRun(run);
+  // Playing a hit makes its query a recent search, once its words are whole ones in the hit: "khruan" finds the band too.
+  const remembering = (hit: SearchHit): SearchHit => {
+    if (!searchRelevance(remote.query).close(hit)) return hit;
+    const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
+      const { label, run } = each;
+      if (!run || (label !== "Play" && label !== "Play all")) return each;
+      return {
+        ...each,
+        run: () => {
+          onPlayed(remote.query);
+          run();
+        },
+      };
+    };
+    return { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
   };
   const toggle = (hit: SearchHit) => () =>
     setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
@@ -981,10 +998,21 @@ function Typed({
     <>
       {top &&
         (tv ? (
-          <TopHero hit={top} menu={opened === top.id} onMenu={toggle(top)} onRun={runHit} />
+          <TopHero
+            hit={remembering(top)}
+            menu={opened === top.id}
+            onMenu={toggle(top)}
+            onRun={onRun}
+          />
         ) : (
           <CommandGroup>
-            <HitRow hit={top} large menu={opened === top.id} onMenu={toggle(top)} onRun={runHit} />
+            <HitRow
+              hit={remembering(top)}
+              large
+              menu={opened === top.id}
+              onMenu={toggle(top)}
+              onRun={onRun}
+            />
           </CommandGroup>
         ))}
       {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
@@ -1046,7 +1074,7 @@ function Typed({
               detail={station.groupTitle ?? kindLabels.radio}
               thumbnail={station.logoUrl}
               onSelect={() => {
-                onPlayed(text.trim());
+                if (searchRelevance(text).strong({ title: station.name })) onPlayed(text.trim());
                 onPlayStation(station);
               }}
             />
@@ -1058,10 +1086,10 @@ function Typed({
           {section.hits.map((hit) => (
             <HitRow
               key={hit.id}
-              hit={hit}
+              hit={remembering(hit)}
               menu={opened === hit.id}
               onMenu={toggle(hit)}
-              onRun={runHit}
+              onRun={onRun}
             />
           ))}
         </CommandGroup>
