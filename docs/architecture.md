@@ -102,9 +102,10 @@ tab it chose (the newest one). The Device fetches the source itself:
 - The player, synced sound and live sharing load apart from the first page
   (`src/client/session/parts.ts`): at once in the app and on a TV, ahead of the
   first Play on a Device that controls itself or shares its screen or speakers, and
-  otherwise when Core sends something to play. A phone that is only a remote never
-  loads them, but for what plays Live: while there is one to join, a page somebody
-  looks at loads it once it's idle (Safari can't tell: there it loads at once). A
+  otherwise when Core sends something to play. While there is a Live nothing loads
+  ahead but what plays it: a crowd that opens Couch at once would hold up the sound
+  of all who listen. That part a page somebody looks at loads once it's idle (Safari
+  can't tell: there it loads at once), also on a phone that is only a remote. A
   phone's page starts its Worker too, which opens no connection before the press.
   Until the player is there, the page tells Core that an item loads, or why it can't
   (`player-connection.ts`).

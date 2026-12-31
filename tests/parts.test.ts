@@ -24,7 +24,9 @@ void mock.module("../src/client/session/live-player", () => {
 });
 const page = { hidden: false };
 Object.assign(globalThis, { document: page });
+let players = 0;
 void mock.module("../src/client/session/renderer", () => {
+  players++;
   if (isOffline) throw new Error("offline");
   return {
     renderInto: (parent: { shows: number }) => {
@@ -33,7 +35,7 @@ void mock.module("../src/client/session/renderer", () => {
     },
   };
 });
-const { listen, liveToJoin, loadPlayer, readyLive, renderInto, whenIdle } =
+const { listen, liveToJoin, loadPlayer, preparePlayer, readyLive, renderInto, whenIdle } =
   await import("../src/client/session/parts");
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -115,6 +117,27 @@ test("Live's player gets ready only while there is one to join, in a page somebo
   expect(waiting).toBe(1);
   liveToJoin(false);
   expect(waiting).toBe(0);
+});
+
+test("the player doesn't load ahead while there is a Live, and does once it has ended", async () => {
+  // Offline, so that each try counts and none succeeds.
+  isOffline = true;
+  players = 0;
+  liveToJoin(true);
+  preparePlayer();
+  await settle();
+  expect(players).toBe(0);
+  liveToJoin(false);
+  preparePlayer();
+  // A Live that starts before the page is idle counts too.
+  liveToJoin(true);
+  await settle();
+  expect(players).toBe(0);
+  liveToJoin(false);
+  preparePlayer();
+  await settle();
+  expect(players).toBe(1);
+  isOffline = false;
 });
 
 test("the picture shows once the player is there, also at a later try, and never where it left", async () => {
