@@ -51,9 +51,7 @@ export async function prepareCaptureAudio(
           `The audio input delivered ${frame.sampleRate} Hz instead of ${expectedSampleRate} Hz. Choose Automatic or another input.`,
         );
       if (live && frame.numberOfChannels !== 2)
-        throw new Error(
-          "Live audio needs a real stereo input. Choose a stereo audio interface or use ordinary sharing.",
-        );
+        throw new Error("Live audio needs a stereo input. Choose another one.");
       const age = performance.now() * 1000 - frame.timestamp;
       if (!Number.isFinite(frame.timestamp) || age < -50_000 || age > 2_000_000)
         throw new Error(
