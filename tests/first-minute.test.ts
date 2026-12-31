@@ -120,7 +120,7 @@ test("a computer that never chose hosts its own Couch by itself", async () => {
 });
 
 for (const [name, saved] of [
-  ["forgot the Couch it had joined", { pins: {} }],
+  ["forgot the Couch it had joined, or lost its choice", { pins: {} }],
   ["left another Couch with Use this computer", { mode: "local", pins: { couch: "key" } }],
   ["stopped at the old question whether to share", { mode: "local" }],
 ] satisfies [string, Partial<AppMode>][])

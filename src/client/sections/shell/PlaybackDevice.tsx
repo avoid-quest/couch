@@ -206,7 +206,7 @@ function DeviceForm() {
   // The shell isn't mounted before a mode is chosen, so the chooser brings the TV remote's arrow keys itself (#644 ticket 12).
   useNavigation(() => {});
   // A known Couch that needs confirmation puts its address in the field, beside Stop and switch.
-  // Leaving first run interrupts nobody, though its Couch is on the network already.
+  // Leaving first run interrupts nobody.
   const selectRemote = async (target: string, confirmed = !device.localSetupComplete) => {
     try {
       await device.choose("remote", target, confirmed);

@@ -103,6 +103,11 @@ test("the Couch app's pairing shares with that Couch alone, until somebody choos
   assert.deepEqual(paired.localDeviceSharing(), both);
   assert.deepEqual((await page("new", 2)).localDeviceSharing(), both);
   assert.deepEqual((await page("paired before", 2)).localDeviceSharing(), none);
+  // One output off leaves the other on there, and turns nothing on elsewhere.
+  const sound = { audio: true, video: false };
+  await (await page("new", 5)).saveLocalDeviceSharing(sound);
+  assert.deepEqual((await page("new", 6)).localDeviceSharing(), sound);
+  assert.deepEqual((await page("paired before", 3)).localDeviceSharing(), none);
   // Switched off there, it is off everywhere, and stays so through the next pairing.
   await (await page("new", 3)).saveLocalDeviceSharing(none);
   const next = await page("next", 1);

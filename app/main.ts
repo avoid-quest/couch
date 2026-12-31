@@ -20,7 +20,7 @@ import {
 import { desktopNavigation, loadCouch } from "./navigation";
 import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { connect as connectTls } from "node:tls";
@@ -148,6 +148,8 @@ let choice: Choice = {
   address: null,
   targets: [],
   localSetupComplete: false,
+  // A lost or damaged file beside a Couch's data isn't a computer that never chose (first-choice.ts).
+  ...(existsSync(join(dataDir, "couch.sqlite")) && { pins: {} }),
   ...readJson(modePath),
 };
 const tv = appliance || choice.tvPresentation === true;

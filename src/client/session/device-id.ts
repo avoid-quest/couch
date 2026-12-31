@@ -63,16 +63,16 @@ if (
 export const deviceNameHash = () => (name ? `#device-name=${encodeURIComponent(name)}` : "");
 // What this device shares, like its name: the Couch app's own choice, or this browser's storage.
 const sharingKey = "couch.device-sharing";
-const readSharing = (): DeviceSharing => {
+const readSharing = (key = sharingKey): DeviceSharing => {
   try {
-    const value: unknown = JSON.parse(read(sharingKey) ?? "null");
+    const value: unknown = JSON.parse(read(key) ?? "null");
     return isDeviceSharing(value) ? value : defaultDeviceSharing;
   } catch {
     return defaultDeviceSharing;
   }
 };
-// In the app, a pairing's own share while nobody chose: kept by the Couch it was made with, in its origin's storage, so
-// that the ones paired before stay as they are.
+// In the app, what a pairing shares while nobody chose for all: kept by the Couch it was made with, in its origin's
+// storage, so that the ones paired before stay as they are.
 const pairedKey = "couch.shares-from-pairing";
 const shared: DeviceSharing = { audio: true, video: true };
 let sharing = couchApp?.deviceSharing ? defaultDeviceSharing : readSharing();
@@ -111,21 +111,26 @@ const announceSharing = (next: DeviceSharing) => {
 export async function loadLocalDeviceSharing() {
   if (!couchApp?.deviceSharing) return;
   const { audio, video, chosen } = await couchApp.deviceSharing();
-  announceSharing(chosen === false && read(pairedKey) ? shared : { audio, video });
+  announceSharing(chosen === false && read(pairedKey) ? readSharing(pairedKey) : { audio, video });
 }
 
 export const localDeviceSharing = () => sharing;
 export async function saveLocalDeviceSharing(value: DeviceSharing) {
   if (!isDeviceSharing(value)) throw new Error("Choose which outputs to share.");
-  if (couchApp?.deviceSharing) await couchApp.deviceSharing(value);
-  else write(sharingKey, JSON.stringify(value));
+  if (couchApp?.deviceSharing) {
+    // One output switched off after a pairing leaves the other on with this Couch alone. Both off is off for all.
+    const { chosen } = await couchApp.deviceSharing();
+    if (chosen === false && read(pairedKey) && (value.audio || value.video))
+      write(pairedKey, JSON.stringify(value));
+    else await couchApp.deviceSharing(value);
+  } else write(sharingKey, JSON.stringify(value));
   announceSharing(value);
 }
 /** From its pairing on, a device shares its speakers and screen, unless somebody chose otherwise here before. */
 export async function shareOncePaired() {
   if (couchApp?.deviceSharing) {
     if ((await couchApp.deviceSharing()).chosen !== false) return;
-    write(pairedKey, "1");
+    write(pairedKey, JSON.stringify(shared));
     announceSharing(shared);
   } else if (read(sharingKey) === null) await saveLocalDeviceSharing(shared);
 }
