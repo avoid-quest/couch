@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Laptop, Pause, Play, Smartphone, Speaker, Tablet, TvIcon } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { DeviceIcon } from "@/components/DeviceIcon";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { TRY_AGAIN } from "@/copy";
 import { cn } from "@/lib/utils";
@@ -14,9 +15,6 @@ import { receiverStatus } from "@/session/where-it-plays";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { Artwork, useLeave, usePlayHereToo, useShownItem, WelcomeStage } from "./WelcomeStage";
 import { useShell } from "./shell-context";
-
-// Core knows of the others only whether one is a TV.
-const ownIcons = { phone: Smartphone, tablet: Tablet, computer: Laptop, TV: TvIcon };
 
 /** One press later: what plays, where, and how loud on each. */
 export function PlayingOn({
@@ -124,7 +122,6 @@ export function PlayingOn({
         <ul className="grid gap-3">
           {devices.map(({ device, output }) => {
             const isOwn = output === own;
-            const Icon = isOwn ? ownIcons[deviceKind()] : device.tv ? TvIcon : Speaker;
             const status = isOwn ? "" : receiverStatus(output);
             return (
               <li
@@ -133,7 +130,7 @@ export function PlayingOn({
                 aria-label={isOwn ? `This ${deviceKind()}` : device.name}
                 className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
               >
-                <Icon aria-hidden="true" className="size-5" />
+                <DeviceIcon device={device} className="size-5" />
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
                   <span className="[overflow-wrap:anywhere]">
                     {isOwn ? `This ${deviceKind()}` : device.name}

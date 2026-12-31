@@ -23,14 +23,21 @@ export function playPlace(state: State, here: string): string[] {
   return [id, ...(mix ?? []).filter((other) => other !== id && online(other))];
 }
 
-/** Devices as one place, by the first one's name: "Kitchen speaker + 1". */
-export function placeName(state: State, ids: string[], here: string, self: string) {
-  const first =
-    ids[0] === here
-      ? self
-      : (state?.devices?.find((device) => device.id === ids[0])?.name ?? "another device");
+/** Devices as one place, by this one's name where it is among them, else the first one's: "Kitchen speaker + 1". */
+export function placeName(
+  state: Pick<ClientSessionState, "devices"> | null | undefined,
+  ids: string[],
+  here: string,
+  self: string,
+) {
+  const first = ids.includes(here)
+    ? self
+    : (state?.devices?.find((device) => device.id === ids[0])?.name ?? "another device");
   return ids.length > 1 ? `${first} + ${ids.length - 1}` : first;
 }
+
+/** `self` where a line begins with it: "This phone". */
+export const lineStart = (self: string) => self.replace(/^t/, "T");
 
 /** Why Play doesn't go to the Device this one chose. */
 export function missingPlace(state: State, here: string, self: string) {
@@ -61,7 +68,7 @@ export function playDevices(state: State, here: string, self: string): PlayDevic
       );
     return {
       id: device.id,
-      name: mine ? self.replace(/^t/, "T") : device.name,
+      name: mine ? lineStart(self) : device.name,
       ...(playback && ["loading", "playing"].includes(playback.status)
         ? {
             playing: `${playback.mode === "live" ? "Listening to" : "Playing"} ${playback.title ?? "something"}`,

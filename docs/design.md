@@ -104,6 +104,9 @@ In `src/client/components`:
 - `ContentFilters`, `BrowsePagination`, `ContentLink`, `RowMenu`
 - `PlayButton`: Play wherever it stands as a word. Its main part says where it
   plays; its arrow holds every other way (`PlayWays`, which item menus use too)
+- `PlayingNow`: what else plays in the house and what somebody shares, a row on Home
+  and small buttons in the header of every other page. What this window controls is
+  the bar's, so it isn't among them
 - `PlaybackTransport`, `PlaybackTimeline` (Video.js's `TimeSlider`),
   `PlaybackThumbnail`, `VolumeButton`, `Level`
 - `playbackStatus`: one status vocabulary for every playback surface

@@ -37,6 +37,7 @@ import {
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { NowPlayingBar, useBottomBar } from "./NowPlayingBar";
+import { PlayingNowButtons } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { HeaderSearch } from "./HeaderSearch";
@@ -838,7 +839,15 @@ function ShellChrome({ children }: PropsWithChildren) {
                 {/* Share keeps a compact entry slot. Its active capsule occupies its own grid row, so neither it nor
                   variable status text can move or resize navigation and search. HeaderSearch stays mounted. */}
                 <ShareControl />
-                <HeaderSearch className="app-header-search w-full" />
+                <div className="app-header-search flex min-w-0 items-center gap-3">
+                  <HeaderSearch className="flex-1 sm:min-w-48" />
+                  {/* Home itself has its own row of it, and a phone's header is full: there it's in the mixer. */}
+                  {pathname !== "/" && (
+                    <div className="contents touch:hidden tv:contents">
+                      <PlayingNowButtons />
+                    </div>
+                  )}
+                </div>
                 {tvPresentation && (
                   <DigitalClock className="app-header-tools text-muted-foreground" />
                 )}

@@ -1665,6 +1665,15 @@ html[data-cursor-hidden] * {
     margin-top: 1.75rem;
   }
 }
+/* Under Playing now it doesn't open the page: it keeps to its own place, and its room fades in as it fades out. */
+[data-page="Home"] > [data-playing-now] ~ .stage {
+  --top-bar: 0px;
+  --stage-h: calc(min(34vw, 62svh) - 6rem);
+  margin-top: 0;
+}
+[data-page="Home"] > [data-playing-now] ~ .stage > .room {
+  mask-image: linear-gradient(transparent, #000 30% 50%, transparent);
+}
 /* Search results and a pasted list stand in the room (SearchPanel.tsx): fixed behind the page under the header, so it
    stays the ground as the page scrolls, its light pooling behind the hero's artwork at the left. */
 .search-room {

@@ -33,6 +33,7 @@ import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
 import { playsOn } from "@/session/device-id";
+import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { returnLostFocus } from "@/sections/shell/NowPlayingBar";
 import { TRY_AGAIN } from "@/copy";
@@ -62,19 +63,11 @@ import {
 } from "./home-rows";
 import { PageShelf } from "./PageShelf";
 import { Board, BoardArt, BoardList } from "./HomeBoard";
-import {
-  Failed,
-  LiveTvShelf,
-  SavedSourceShelf,
-  SharedSources,
-  SourcesLine,
-  sourceHomes,
-} from "./HomeSources";
+import { Failed, LiveTvShelf, SavedSourceShelf, SourcesLine, sourceHomes } from "./HomeSources";
 import { MediaRow } from "@/components/MediaRow";
 import { useRemovals } from "@/sections/saved/removals";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
-import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import {
   mediaIdentity,
   providerForUrl,
@@ -406,8 +399,7 @@ export function HomePage() {
     later: !!savedMedia.length,
     recent: !!recent.length,
   };
-  // The sources: shared inputs, Live TV while a source has channels, and what's saved from each source with a home.
-  const sharedSources = useLiveSourceHits("");
+  // The sources: Live TV while a source has channels, and what's saved from each source with a home.
   const iptv = useQuery({
     ...iptvSourcesQuery(credentials),
     enabled: connected && hasRow("live-tv"),
@@ -629,8 +621,6 @@ export function HomePage() {
       </Shelf>
     ),
 
-    shared: !!sharedSources.length && <SharedSources hits={sharedSources} />,
-
     // Every station on air, yours (played here lately, saved) first; the heading opens every station.
     radio: !!stations.length && (
       <Shelf title="Radio" label="Radio stations" href="/radio">
@@ -771,6 +761,7 @@ export function HomePage() {
         </Alert>
       )}
 
+      <PlayingNow />
       {hero === undefined && <DetailSkeleton home />}
       {lead}
       {hero !== undefined &&
