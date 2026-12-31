@@ -96,7 +96,7 @@ export function MediaRow({
       data-nav-row
       {...props}
       {...options.item}
-      onPointerEnter={(event) => lights(pictureIn(event.currentTarget)).onPointerEnter()}
+      onPointerMove={(event) => lights(pictureIn(event.currentTarget)).onPointerMove(event)}
       onFocus={(event) => lights(pictureIn(event.currentTarget)).onFocus()}
       className={cn("row", options.item.className, className)}
     >

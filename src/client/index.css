@@ -513,10 +513,12 @@ body.tv-presentation {
   box-shadow: 0 1.125rem 2.75rem rgb(0 0 0 / 45%);
 }
 @media (hover: hover) {
-  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover {
+  html:not([data-scrolling])
+    [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover {
     z-index: 1;
   }
-  [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover
+  html:not([data-scrolling])
+    [data-tile]:where(:not(.tv-presentation *)):has([data-media-tile]:not(:disabled)):hover
     [data-tile-art] {
     scale: 1.035;
     outline: 1.5px solid rgb(255 255 255 / 85%);
@@ -549,8 +551,10 @@ body.tv-presentation {
     ) {
     opacity: 0;
   }
-  [data-tile]:is(:hover, :focus-within) [data-tile-menu],
-  [data-nav-row]:is(:hover, :focus-within) > * [data-row-menu] {
+  html:not([data-scrolling]) [data-tile]:hover [data-tile-menu],
+  html:not([data-scrolling]) [data-nav-row]:hover > * [data-row-menu],
+  [data-tile]:focus-within [data-tile-menu],
+  [data-nav-row]:focus-within > * [data-row-menu] {
     opacity: 1;
   }
 }
@@ -646,7 +650,8 @@ body.tv-presentation {
   outline-offset: calc(-1 * var(--focus-width, 2px));
 }
 @media (hover: hover) {
-  .row:where(:not(.tv-presentation *)):has(> [data-play]:not(:disabled)):hover {
+  html:not([data-scrolling])
+    .row:where(:not(.tv-presentation *)):has(> [data-play]:not(:disabled)):hover {
     background: var(--fill);
   }
 }

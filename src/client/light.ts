@@ -12,32 +12,47 @@ const tell = () => listeners.forEach((listener) => listener());
 
 // Long enough that a pointer on its way, or a held arrow, lights nothing.
 const restsMs = 220;
+let asked: string | undefined;
+let last = { x: -1, y: -1 };
+const forget = () => {
+  clearTimeout(timer);
+  asked = undefined;
+  pointed = undefined;
+};
+const point = (picture: string | undefined) => {
+  if (!picture || picture === asked) return;
+  asked = picture;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    pointed = picture;
+    tell();
+  }, restsMs);
+};
+/** Whether a hand moved the pointer: a page that scrolls under a still one tells of it too. */
+export function isMoved({ clientX: x, clientY: y }: { clientX: number; clientY: number }) {
+  const moved = x !== last.x || y !== last.y;
+  last = { x, y };
+  return moved;
+}
 
 /** Spread on what has a picture: it lights the page once one rests on it with a pointer or the focus. */
-export function lights(picture: string | undefined) {
-  const point = () => {
-    clearTimeout(timer);
-    if (!picture) return;
-    timer = setTimeout(() => {
-      pointed = picture;
-      tell();
-    }, restsMs);
-  };
-  return { onPointerEnter: point, onFocus: point };
-}
+export const lights = (picture: string | undefined) => ({
+  onPointerMove: (event: { clientX: number; clientY: number }) => {
+    if (isMoved(event)) point(picture);
+  },
+  onFocus: () => point(picture),
+});
 
 /** The picture a page is about; undefined leaves the light to what plays. */
 export function usePageLight(picture: string | undefined) {
   useEffect(() => {
     const page = { picture };
     pages.push(page);
-    clearTimeout(timer);
-    pointed = undefined;
+    forget();
     tell();
     return () => {
       pages.splice(pages.indexOf(page), 1);
-      clearTimeout(timer);
-      pointed = undefined;
+      forget();
       tell();
     };
   }, [picture]);
