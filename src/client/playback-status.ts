@@ -49,9 +49,14 @@ export function playbackStatus(
     return state?.autoplay?.enabled && state.autoplay.pending
       ? { label: "Finding the next item…", detail: "", busy: true }
       : { label: "Finished", detail: "Replay to play it again.", busy: false };
-  // Core paused it, as when the chosen speaker is gone: only its words say why.
+  // Core paused it, as when the chosen speaker is gone: only its words say why. Without a device Play says it already.
   if (player.status === "paused" && player.error)
-    return { label: "Paused", detail: player.error, busy: false };
+    return {
+      label: "Paused",
+      detail: player.error,
+      busy: false,
+      ...(state.outputs?.length === 0 && { quiet: true }),
+    };
   // It plays on elsewhere, and this device has no picture or no sound of it.
   const here = state?.outputs?.find((output) => output.deviceId === deviceId())?.error;
   if (player.status === "playing" && here)

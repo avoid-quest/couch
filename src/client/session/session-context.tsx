@@ -29,7 +29,7 @@ import { useInterfaceSize } from "../interface-size";
 import { useVideoQualityPreference } from "../video-quality";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
-import { choosesHere } from "./where-it-plays";
+import { choosesHere, resumesSomewhere } from "./where-it-plays";
 import { applyUndo, undoPlan } from "./undo";
 import { PlaybackClockContext } from "./playback-clock";
 import { SessionGateContext } from "./gate-context";
@@ -430,6 +430,9 @@ export function SessionGate({
               (action.type === "playLive" && action.playNow !== false))
           )
             announcePlay(readObservation(), action.deviceId);
+          // A TV resumes on itself.
+          if (current() && !tvPresentation && resumesSomewhere(action, before))
+            announcePlay(readObservation());
           const after = readObservation();
           if (current() && attempt === commandAttempt.current && choosesHere(action, before, after))
             setRequestedChooser(`${after!.playback}:here:${++chooserRequests.current}`);
