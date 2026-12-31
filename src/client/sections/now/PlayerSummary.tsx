@@ -2,11 +2,8 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import { Music2 } from "lucide-react";
 import { Description } from "@/components/DetailHeader";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { placeText } from "@/components/place";
 import { RadioStationLine } from "@/components/RadioSchedule";
 import { titleFit, titleLength } from "@/components/Stage";
-import { deviceId } from "@/session/device-id";
-import { PlayerEndTime } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
@@ -22,16 +19,11 @@ export function PlayerSummary({
   /** What one can do with it here. */
   children: ReactNode;
 }) {
-  const { state, current, player, show, title, artwork, radio, live, separate } = usePlaying();
+  const { current, player, show, title, artwork, radio, live, separate } = usePlaying();
   const { byline, context, linkedTitle, stationTags } = usePlayerCopy();
   // The artwork stands at its own shape (docs/design.md, Room).
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
-  // A phone's devices button is only a sign, so the title says where it plays, unless only here.
-  const outputs = state?.outputs ?? [];
-  const place = outputs.some((output) => output.deviceId !== deviceId())
-    ? placeText(state, { outputs })
-    : undefined;
   const separateWindow = separate && ["playing", "paused"].includes(player?.status ?? "");
   const nowPlaying =
     player?.nowPlaying &&
@@ -74,7 +66,6 @@ export function PlayerSummary({
           </p>
         )}
         {copyContext}
-        {place && <p className="text-sm font-medium sm:hidden">{place}</p>}
         {separateWindow && <p className="text-sm text-muted-foreground">In a separate window</p>}
         {children}
         <div
@@ -85,9 +76,6 @@ export function PlayerSummary({
         >
           {byline && !live && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
           {radio && <Description text={show?.description} />}
-          {!radio && (
-            <PlayerEndTime state={state} className="text-sm text-muted-foreground tabular-nums" />
-          )}
         </div>
         {nowPlaying && (
           <p role="status" className="text-sm text-pretty text-muted-foreground">

@@ -130,7 +130,7 @@ export function PlayerTop({
           </h1>
           <div className="row-start-2 flex shrink-0 items-baseline gap-4 text-base text-muted-foreground tabular-nums">
             {sharing && <SharingInPlayer />}
-            {!radio && <PlayerEndTime state={state} />}
+            {!radio && <PlayerEndTime state={state} className="max-sm:hidden" />}
             {tvPresentation && <DigitalClock />}
             <div
               ref={identifyControls}

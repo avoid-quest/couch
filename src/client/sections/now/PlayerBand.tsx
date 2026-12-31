@@ -121,6 +121,7 @@ export function PlayerBand({
                 run={run}
                 pageFirst
                 asksHere={!playerTarget}
+                seeks
                 className="player-transport"
               />
             )}
@@ -129,6 +130,7 @@ export function PlayerBand({
               {state && !live && (
                 <DevicesButton
                   elsewhere
+                  named
                   isRemote={!!playerTarget}
                   state={state}
                   connected={connected}
