@@ -490,7 +490,7 @@ const statusLine = (row: Row) =>
 
 /**
  * A device's row, the same at every scale: its name and any exception, its Picture and Sound toggles, its fader and
- * number while its sound is on and another device's sounds too (Move here instead while it isn't in), and "…" while Sync applies. On phones the fader takes a second line.
+ * number while its sound is on and another device's sounds too (Move here instead while it isn't in), and "…" while Move here or Sync applies. On phones the fader takes a second line.
  * Called rather than rendered, so tests can walk its controls without a DOM.
  */
 function deviceRow({
@@ -590,7 +590,7 @@ function deviceRow({
           onCommit={(delay) => void run({ type: "output", deviceId: device.id, delay })}
         />
       )}
-      {output && row.sync && (
+      {output && (row.move || row.sync) && (
         <DropdownMenu loopFocus={false}>
           <DropdownMenuTrigger
             render={
@@ -606,7 +606,9 @@ function deviceRow({
           >
             <Ellipsis aria-hidden="true" />
           </DropdownMenuTrigger>
-          <Options id={device.id} sync="Sync…" />
+          <Options id={device.id} sync={row.sync && "Sync…"}>
+            {row.move && moveItem({ row, move: row.move, connected, run })}
+          </Options>
         </DropdownMenu>
       )}
     </li>
@@ -713,6 +715,28 @@ function tvRow({
   );
 }
 
+/** Move here in a row's options. Called rather than rendered, as deviceRow is. */
+const moveItem = ({
+  row: { device },
+  move,
+  connected,
+  run,
+}: {
+  row: Row;
+  move: Control;
+  connected: boolean;
+  run: Props["run"];
+}) => (
+  <DropdownMenuItem
+    aria-label={`Move here: ${device.name}`}
+    disabled={!connected || !move.enabled}
+    onClick={() => void run({ type: "solo", deviceId: device.id })}
+  >
+    Move here
+    <Why {...move} />
+  </DropdownMenuItem>
+);
+
 /** A TV row's Picture and Sound, which its OK opens, then Move here when permitted. Its sound is its Sound and fader's. */
 function channelItems({
   row,
@@ -747,14 +771,7 @@ function channelItems({
       {row.move && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            aria-label={`Move here: ${device.name}`}
-            disabled={!connected || !row.move.enabled}
-            onClick={() => void run({ type: "solo", deviceId: device.id })}
-          >
-            Move here
-            <Why {...row.move} />
-          </DropdownMenuItem>
+          {moveItem({ row, move: row.move, connected, run })}
         </>
       )}
     </>
@@ -771,7 +788,7 @@ function SyncScope({ children }: { children: ReactNode }) {
   return <RevealedSync value={{ id, reveal }}>{children}</RevealedSync>;
 }
 
-// A row's options (a TV row's Picture and Sound), then Sync… while Sync applies, which reveals the row's Sync line and moves focus to its slider
+// A row's options (Move here, and a TV row's Picture and Sound), then Sync… while Sync applies, which reveals the row's Sync line and moves focus to its slider
 // rather than back to what opened the menu. The items stay children, so tests walk them without a DOM.
 function Options({ id, sync, children }: { id: string; sync?: string; children?: ReactNode }) {
   const { reveal } = useContext(RevealedSync);
