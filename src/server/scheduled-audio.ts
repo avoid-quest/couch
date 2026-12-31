@@ -115,6 +115,9 @@ const reserveUs = 1_000_000;
 // With this much of a file decoded, a group starts at what its speakers need instead. FFmpeg gives nearly two seconds at
 // once from any source, those it read to know what it is.
 const aheadToStartUs = 2_000_000;
+// What comes next has its turn this long before its first sample, which its speakers have by then: a page throws away the
+// picture it has ready once the last one ends, up to 66 ms before that, and over Wi-Fi the load can take 200 ms to it.
+const turnUs = 400_000;
 // What a speaker that hasn't declared its need counts with: the SDK's own buffer.
 const undeclaredMs = 250;
 // Chunks go out this far ahead of their play time, within each player's buffer_capacity: Sendspin prefers
@@ -464,11 +467,14 @@ export function createScheduledAudio(options: {
       if (!load || (run ? !run.anchored : load.live && !load.radio && !state.position)) return null;
       const speed = run?.speed ?? 1,
         early = run?.joins === undefined && run?.base !== undefined ? run.base - serverNowUs() : 0,
-        isDue = state.status === "loading" && early > 0;
+        isDue = state.status === "loading" && early > 0,
+        // Ended, it still plays until what comes next has its turn: a page told to stop would drop the picture it has ready.
+        isPlaying =
+          state.status === "playing" || isDue || (state.status === "ended" && !!run?.followed);
       return {
         track_progress: Math.round((position() - (isDue ? (early / 1e6) * speed : 0)) * 1000),
         track_duration: Math.round((state.duration ?? 0) * 1000),
-        playback_speed: state.status === "playing" || isDue ? Math.round(speed * 1000) : 0,
+        playback_speed: isPlaying ? Math.round(speed * 1000) : 0,
       };
     };
     const metadata = () => {
@@ -533,6 +539,11 @@ export function createScheduledAudio(options: {
         : Math.min(elapsed, run.released, run.decodedEnd ?? Infinity);
       return Math.min(state.duration ?? Infinity, run.start + (heard / 1e6) * run.speed);
     };
+    const endOf = (current: Run) =>
+      Math.min(
+        state.duration ?? Infinity,
+        current.start + (current.decodedEnd! / 1e6) * current.speed,
+      );
     const liveListeners = () =>
       load?.captureIntent === "live" ? sources.get(load.liveSourceId ?? "")?.listeners : undefined;
     // The wire a session starts on: the one its player asks for (Sendspin client/state), else its first offer. But
@@ -1406,7 +1417,7 @@ export function createScheduledAudio(options: {
       // no Live listener there it waits as long as for one: sound comes once it's captured, so the last is always over.
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&
-        now >= current.base + current.released + (latest || own);
+        now + (current.followed ? turnUs : 0) >= current.base + current.released + (latest || own);
       const starving =
         (current.exit === undefined && drained) || soundClock(current, now).buffering;
       const status =
@@ -1414,7 +1425,8 @@ export function createScheduledAudio(options: {
           ? "playing"
           : "loading";
       if (current.exit === 0 && drained) {
-        const at = position();
+        // Its last moment plays on past the turn. Told of the place it has now, Core could think that it broke off.
+        const at = current.followed ? endOf(current) : position();
         if (!current.followed) halt("end");
         state = { ...state, position: at, status: "ended", buffering: false };
         report();
@@ -1536,9 +1548,8 @@ export function createScheduledAudio(options: {
           run.queues.pcm.length
         )
           return;
-        const spare = run.base + run.released - aheadUs - serverNowUs(),
-          end = run.start + (run.decodedEnd! / 1e6) * run.speed;
-        return spare >= 0 && spare <= reserveUs && end + 2 >= (state.duration ?? 0)
+        const spare = run.base + run.released - aheadUs - serverNowUs();
+        return spare >= 0 && spare <= reserveUs && endOf(run) + 2 >= (state.duration ?? 0)
           ? run
           : undefined;
       },
@@ -1554,7 +1565,9 @@ export function createScheduledAudio(options: {
           clearFrom(session, from);
           cursor.sent = run.sent[wireOf(session)!]?.at(-1);
         }
-        if (state.status === "ended") halt("end");
+        if (state.status !== "ended") return;
+        halt("end");
+        report();
       },
       // Another item takes its place. Gives its run if that plays already.
       leave() {
@@ -1574,7 +1587,6 @@ export function createScheduledAudio(options: {
           run.clock = [{ at: base, offset: 0 }];
           run.sent = last.sent;
           run.cursors = last.cursors;
-          state = { ...state, status: "playing" };
         }
         each((session) => session.sendMetadata(metadata()));
         report();

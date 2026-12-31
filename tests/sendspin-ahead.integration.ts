@@ -1182,15 +1182,19 @@ test(
     const { group, states, speaker, receiver, load, wrong, turn, silence } = await lastSeconds(t);
     const opus = await receiver(1, AudioCodec.OPUS, 2_000_000, 60_000);
     group.members([speaker, opus].map(({ id }) => ({ deviceId: id, level: 100 })));
+    group.screens([speaker.id]);
     // Another order: the first one goes, and nobody hears of that either.
     group.send({ type: "next", load: wrong });
     await new Promise((resolve) => setTimeout(resolve, 500));
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
     const ended = states.findLast(({ status }) => status === "ended")!;
-    assert.ok(ended.position > 29.9);
+    // Core hears of the end, not of the place at the turn.
+    assert.ok(ended.position > 29.99);
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.ok(silence() < 80);
+    // A load that takes 180 ms to its page still comes 66 ms before the end.
+    assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
     for (const { frames, streams, codec } of [speaker, opus]) {
       assert.deepEqual(streams, ["start"]);
       // A player that finds a short gap between two chunks plays on too early.
@@ -1200,6 +1204,10 @@ test(
       });
       assert.ok(Math.max(...gaps.map(Math.abs)) < 100);
     }
+    // The clock its picture follows never stops in between.
+    const { progress } = speaker,
+      plays = progress.findIndex(({ speed }) => speed > 0);
+    assert.ok(plays >= 0 && progress.slice(plays).every(({ speed }) => speed > 0));
     const { at, position, status } = states.at(-1)!;
     assert.equal(status, "playing");
     assert.ok(Math.abs(position - (at - speaker.heard.at(-1)!.at) / 1e6) < 0.05);

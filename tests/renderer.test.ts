@@ -214,6 +214,81 @@ test("what comes next is loaded ahead, and waits for Core once the current item 
   expect(last()).toMatchObject({ playbackId: "next", duration: 90 });
 });
 
+test("a group's next picture is loaded ahead where somebody sees it, and starts with its sound", () => {
+  const output = { picture: true, sound: false },
+    clocked = { ...follow(), group: "pictures" },
+    picture = { ...next, follow: clocked, output };
+  load({ follow: clocked, output });
+  says(plays);
+  Object.assign(document, { hidden: true });
+  renderer.play({ type: "next", load: picture });
+  expect(channel()?.queue).toBeUndefined();
+  Object.assign(document, { hidden: false });
+  renderer.play({ type: "next", load: picture });
+  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual(["playback", "next"]);
+  asked = [];
+  renderer.play({ ...picture, paused: true });
+  // It stays loaded, as nothing is paused, and follows once its sound runs.
+  expect(asked).toEqual(["mix"]);
+  shared = { position: -0.1, speed: 1 };
+  expect(clock?.()).toBeNull();
+  shared = { position: 0.01, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 0.01 });
+  expect(channel()).toMatchObject({ muted: true, queue: undefined, source: { id: "next" } });
+});
+
+test("a group's last picture plays on where the next one's clock comes before its load", () => {
+  let at = 0;
+  const now = spyOn(performance, "now").mockImplementation(() => at),
+    output = { picture: true, sound: false },
+    clocked = { ...follow(), group: "early clock" };
+  const second = { ...next, follow: clocked, output };
+  load({ follow: clocked, output });
+  renderer.play({ type: "next", load: second });
+  renderer.play(second);
+  // What plays now was ready itself once.
+  shared = { position: 0, speed: 1 };
+  clock?.();
+  shared = { position: 50, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 50 });
+  renderer.play({ type: "next", load: { ...second, playbackId: "third" } });
+  // As late as over a busy Wi-Fi.
+  at = 180;
+  shared = { position: -0.22, speed: 1 };
+  // Held still, the player would drop what it has ready.
+  expect(clock?.()).toMatchObject({ position: 50.18, speed: 1 });
+  now.mockRestore();
+});
+
+test("a group's next picture plays though the browser has stopped the last one", () => {
+  const output = { picture: true, sound: false },
+    picture = { ...next, follow: follow(), output };
+  load({ follow: follow(), output });
+  says(plays);
+  renderer.play({ type: "next", load: picture });
+  says({ paused: true, status: "paused" });
+  asked = [];
+  renderer.play({ ...picture, paused: true });
+  expect(asked).toEqual(["none", "mix"]);
+  expect(channel()?.source?.id).toBe("next");
+});
+
+test("Core hears that a group's next picture can't play, and the last one doesn't come back", () => {
+  const output = { picture: true, sound: false },
+    picture = { ...next, follow: follow(), output };
+  load({ follow: follow(), output });
+  says(plays);
+  renderer.play({ type: "next", load: picture });
+  const before = mix;
+  renderer.play({ ...picture, paused: true });
+  // What the player does while the last one still plays.
+  mix = before;
+  says({ refused: before.channels.playback!.queue!.entries[1] });
+  expect(channel()?.source?.id).toBe("next");
+  says({ error: new AudioPlaybackError({ message: "", recoverable: false }), status: "failed" });
+  expect(last()).toMatchObject({ playbackId: "next", status: "error" });
+});
+
 test("an item that breaks off before its end says where", () => {
   load();
   says(plays);
@@ -670,24 +745,23 @@ test("the next item doesn't go where the clock says that the last one was", () =
   shared = { position: 30, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 30 });
   // The next one's sound is about to begin, and its load has yet to come.
-  shared = { position: 0, speed: 1 };
+  shared = { position: -0.1, speed: 1 };
   expect(clock?.()).toBeNull();
   // Nothing else comes: it was a seek to the start.
-  at = 300;
-  expect(clock?.()).toMatchObject({ position: 0 });
+  at = 400;
+  expect(clock?.()).toMatchObject({ position: -0.1 });
   shared = { position: 30, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 30 });
   // The next one's sound has begun right behind this one's, which its picture still shows.
-  player.seek("playback", 30);
   shared = { position: 0.1, speed: 1 };
   expect(clock?.()).toBeNull();
-  at = 600;
+  at = 800;
   expect(clock?.()).toMatchObject({ position: 0.1 });
   shared = { position: 30, speed: 1 };
   // One whose sound starts elsewhere than it said is followed there all the same.
   load({ follow: follow(), playbackId: "other", startPosition: 60 });
   expect(clock?.()).toBeNull();
-  at = 2600;
+  at = 2800;
   expect(clock?.()).toMatchObject({ position: 30 });
   tell({ playbackId: "other", type: "stop" });
   shared = null;
