@@ -50,6 +50,7 @@ import {
 import type { WatchingProfile } from "../shared/viewing";
 import {
   providerForUrl,
+  providerNames,
   spotifyLink,
   type ProviderId,
   type ProviderPage,
@@ -827,7 +828,7 @@ export async function createHub(options: HubOptions) {
   const nextLoads = new WeakMap<Socket<SocketData>, Extract<PlaybackCommand, { type: "load" }>>();
   // The transport each tab plays only through Core's relay, after it failed on a direct address.
   const relayedLoads = new WeakMap<Socket<SocketData>, string>();
-  // The transport each tab is being reloaded through the relay; its reports wait until that load is sent.
+  // The transport each tab is being reloaded through the relay, or that Core ended; its reports wait until a load is sent.
   const relaying = new WeakMap<Socket<SocketData>, string>();
   // What each tab last said it can't keep up with (BehindMessage); a device's newest tab speaks for it.
   const behindOf = new WeakMap<Socket<SocketData>, { picture: boolean; sound: boolean }>();
@@ -1257,6 +1258,33 @@ export async function createHub(options: HubOptions) {
         live.source(sourceId)?.audioDelivery !== "pcm" &&
         (!!playback.synced || (!bufferFailed(playback) && relays(playback, sourceId))),
     );
+  const sourceFailure = (playback: Playback) => {
+    const { currentEntryId, queue } = stateOf(playback);
+    const page = queue.find((entry) => entry.id === currentEntryId)?.source.replace(/^web:/, "");
+    const provider = page && providerForUrl(page);
+    return `This doesn't play at ${provider ? providerNames[provider] : "the website"} right now. Try again.`;
+  };
+  // A page has nothing left to play of this load, and would ask its source for it a while longer. What it has
+  // loaded plays to its end first.
+  const sourceFailed = (playbackId: string, source: string) => {
+    const playback = playing(playbackId);
+    if (!playback) return;
+    const { player } = stateOf(playback);
+    const tab = [playback.renderer, ...playback.screens.keys()].find(
+      (item) => item && browserLoads.get(item)?.source === source,
+    );
+    const screen = tab && playback.screens.get(tab);
+    const waits = screen ? !screen.playing : player.status === "loading" || player.buffering;
+    if (!tab || !waits || !["loading", "playing"].includes(player.status)) return;
+    const error = sourceFailure(playback);
+    logPlaybackError(playback.id, `on ${nameOf(deviceOf(tab))}`, playback.media?.source, error);
+    if (screen) {
+      screen.error = error;
+      broadcast();
+    } else unavailable(playback, error);
+    relaying.set(tab, playbackId);
+    send(tab, playerCommand({ type: "stop" }));
+  };
   // With no receiver left to report, the playback shows why.
   const unavailable = (playback: Playback, error: string) => {
     const { player } = stateOf(playback);
@@ -1378,6 +1406,7 @@ export async function createHub(options: HubOptions) {
       if (command.type === "load") {
         failures.delete(playback.renderer);
         browserLoads.set(playback.renderer, command);
+        relaying.delete(playback.renderer);
       } else if (command.type === "speed") {
         // This is the speed the tab returns to when it stops following the group.
         const load = browserLoads.get(playback.renderer);
@@ -1878,6 +1907,7 @@ export async function createHub(options: HubOptions) {
           }
           failures.delete(tab);
           browserLoads.set(tab, command);
+          relaying.delete(tab);
           send(tab, playerCommand(command));
           send(tab, playerCommand({ type: "volume", volume: 0 }));
           if (previous?.error) broadcast();
@@ -4400,6 +4430,8 @@ export async function createHub(options: HubOptions) {
   const passThrough = createPassThrough(
     (playbackId) =>
       !!playing(playbackId) || all().some(({ ahead }) => ahead?.next?.playbackId === playbackId),
+    undefined,
+    sourceFailed,
   );
   const repacks = createRepacks((playbackId) => {
     const playback = playing(playbackId);
@@ -6256,12 +6288,13 @@ export async function createHub(options: HubOptions) {
             passThrough.plays(player.playbackId, loaded.source);
           const limit =
             player.playbackId && loaded && passThrough.limit(player.playbackId, loaded.source);
-          if (player.status === "error" && limit) player.error = limit;
-          else if (refused) player.error = "The website refused to send this. Try again.";
           const playback = all().find(
             (item) =>
               item.renderer === socket || item.carrying === socket || item.screens.has(socket),
           );
+          if (player.status === "error" && limit) player.error = limit;
+          else if (refused && refused >= 500 && playback) player.error = sourceFailure(playback);
+          else if (refused) player.error = "The website refused to send this. Try again.";
           // Once per error a tab reports for this load. Core already logged a group's
           // own failure; an echoed state adds no second account of the same error.
           const echoed =

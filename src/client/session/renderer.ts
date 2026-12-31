@@ -68,6 +68,17 @@ const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
   language,
 });
 
+// hls.js's own policy, but it asks for a failed segment for 15 s and not for 31 before it gives up. Its settings
+// replace each other whole.
+const fragLoadPolicy = {
+  default: {
+    maxTimeToFirstByteMs: 10_000,
+    maxLoadTimeMs: 120_000,
+    timeoutRetry: { maxNumRetry: 4, retryDelayMs: 0, maxRetryDelayMs: 0 },
+    errorRetry: { maxNumRetry: 4, retryDelayMs: 1000, maxRetryDelayMs: 8000 },
+  },
+};
+
 const addressOf = (load: Load): ResolvedSource => ({
   url: load.source,
   mimeType: load.mimeType,
@@ -83,7 +94,12 @@ const addressOf = (load: Load): ResolvedSource => ({
   startQuality: "highest",
   subtitles: load.subtitles?.map(subtitleFile),
   // In-band captions would show beside the files and bypass Off.
-  hlsConfig: { enableCEA708Captions: !load.subtitles?.length },
+  hlsConfig: {
+    enableCEA708Captions: !load.subtitles?.length,
+    fragLoadPolicy,
+    // After a hiccup the better quality comes back; hls.js would leave it for good.
+    errorPenaltyExpireMs: 10_000,
+  },
   mpegtsConfig: { liveBufferLatencyChasing: !load.follow },
 });
 

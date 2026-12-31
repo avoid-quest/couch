@@ -1,6 +1,8 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startHelpers } from "../src/server/helpers";
@@ -258,5 +260,57 @@ test(
     assert.equal(f.errors().length, 1);
     assert.equal(f.errors()[0]!.includes(username), false);
     assert.equal(f.state.player.error?.includes(username), false);
+  },
+);
+
+test(
+  "an item whose source fails to send what comes next says so once nothing plays, and its page stops asking",
+  { timeout: 30_000 },
+  async (t) => {
+    const source = createServer((request, response) => {
+      const name = request.url!.slice(1);
+      if (name === "2.ts") response.writeHead(500, { "Content-Type": "text/html" }).end();
+      else if (name === "1.ts") response.writeHead(200, { "Content-Type": "video/mp2t" }).end("1");
+      else
+        response
+          .writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" })
+          .end(
+            "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n",
+          );
+    });
+    await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+    t.after(() => source.close());
+    const f = await fixture(t);
+    const { port } = source.address() as AddressInfo;
+    await f.command({
+      type: "enqueue",
+      entry: { id: "film", title: "Film", source: `http://127.0.0.1:${port}/film.m3u8` },
+      playNow: true,
+      deviceId: "t".repeat(43),
+    });
+    await until(() => f.commands.some((command) => command.type === "load"));
+    const load = f.commands.find((command) => command.type === "load")!;
+    const playlist = await (await fetch(load.source)).text();
+    const next = playlist.split("\n").filter((line) => line && !line.startsWith("#"))[1]!;
+    const ask = async () => assert.equal((await fetch(next)).status, 404);
+    const { playbackId } = load;
+    // What it has loaded plays to its end first.
+    f.report({ playbackId, status: "playing" });
+    await f.barrier();
+    await ask();
+    await ask();
+    await f.barrier();
+    assert.equal(f.state.player.status, "playing");
+    f.report({ playbackId, status: "playing", buffering: true });
+    await f.barrier();
+    await ask();
+    await until(() => f.state.player.status === "error");
+    assert.match(f.state.player.error!, /^This doesn't play at the website right now\./);
+    assert.equal(f.errors().length, 1);
+    await until(() => f.commands.some((command) => command.type === "stop"));
+    // What the page said before it heard of that doesn't bring the loading back.
+    f.report({ playbackId, status: "loading" });
+    await f.barrier();
+    assert.equal(f.state.player.status, "error");
   },
 );

@@ -230,7 +230,9 @@ tab it chose (the newest one). The Device fetches the source itself:
 with the Device's Origin and User-Agent and relays only what fails there but
 works for Core (Twitch answers 403 to a browser on a LAN origin). HLS playlists
 are rewritten so nested playlists go through Core; nothing is transcoded. Relay
-addresses are signed for one Playback.
+addresses are signed for one Playback. When a source keeps failing to send a piece
+of a finished item, the page plays another quality, and with none left Core says
+that the item doesn't play.
 
 **mpv** (`src/server/mpv.ts`): IPTV channels with codecs Chromium can't decode
 (MPEG-2, AC-3, E-AC-3, MP2) play in mpv on the Core machine. mpv comes from

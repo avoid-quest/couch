@@ -48,7 +48,12 @@ function fixture() {
       response(url, "bytes", { headers: { "Content-Type": "video/mp4" } })
     );
   }) as typeof fetch;
-  const relay = createPassThrough((id) => current.has(id), publicRequest);
+  const stuck: string[] = [];
+  const relay = createPassThrough(
+    (id) => current.has(id),
+    publicRequest,
+    (_, load) => stuck.push(load),
+  );
   const manifest = (url: string, text: string, type = "application/vnd.apple.mpegurl") =>
     replies.set(url, () => response(url, text, { headers: { "Content-Type": type } }));
   const prepare = (
@@ -59,7 +64,7 @@ function fixture() {
   ) =>
     relay.prepare(playbackId, { source: url, publicNetwork: true }, headers, destination, signal());
   const serve = (url: string, headers?: HeadersInit) => relay.serve(new Request(url, { headers }));
-  return { relay, current, replies, requests, probes, manifest, prepare, serve };
+  return { relay, current, replies, requests, probes, stuck, manifest, prepare, serve };
 }
 
 function destination(value: string, kind: "playlist" | "bytes", upstream: string, base = origin) {
@@ -514,6 +519,59 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   const links = text.split("\n").filter((line) => line && !line.startsWith("#"));
   expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
   expect((await f.serve(links.at(-1)!)).status).toBe(200);
+});
+
+test("a finished item's segment that fails twice is missing, and asking again for it says the load is stuck", async () => {
+  const f = fixture();
+  const segment = "https://media.example/1.ts";
+  const failures = (count: number) =>
+    f.replies.set(segment, () =>
+      response(segment, "", count-- > 0 ? { status: 500 } : { status: 200 }),
+    );
+  f.manifest(source, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n");
+  failures(1);
+  const media = await f.prepare();
+  const link = await firstLink(f, media.source);
+  failures(1);
+  expect((await f.serve(link)).status).toBe(200);
+  failures(Infinity);
+  // hls.js plays another quality at once after a 404, and only after half a minute of a 500.
+  expect((await f.serve(link)).status).toBe(404);
+  expect(f.relay.refused("playing", media.source)).toBe(500);
+  expect(f.stuck).toEqual([]);
+  expect((await f.serve(link)).status).toBe(404);
+  expect(f.stuck).toEqual([media.source]);
+});
+
+test("an endless stream's failed segment stays the player's to ask for again", async () => {
+  const f = fixture();
+  const segment = "https://media.example/1.ts";
+  f.manifest(source, "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n");
+  f.replies.set(segment, () => response(segment, "", { status: 500 }));
+  const link = await firstLink(f, (await f.prepare()).source);
+  for (let asked = 0; asked < 3; asked++) expect((await f.serve(link)).status).toBe(500);
+  expect(f.stuck).toEqual([]);
+});
+
+test("a subtitle's failed segment is never missing, which would end the film", async () => {
+  const f = fixture();
+  const url = (name: string) => `https://media.example/${name}`;
+  f.manifest(
+    source,
+    `#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="subs.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000,SUBTITLES="subs"\npicture.m3u8\n`,
+  );
+  for (const [name, segment] of [
+    ["picture", "1.ts"],
+    ["subs", "words"],
+  ] as const) {
+    f.manifest(url(`${name}.m3u8`), `#EXTM3U\n#EXTINF:6,\n${segment}\n#EXT-X-ENDLIST\n`);
+    f.replies.set(url(segment), () => response(url(segment), "", { status: 500 }));
+  }
+  const master = await (await f.serve((await f.prepare()).source)).text();
+  const subtitles = /URI="([^"]+)"/.exec(master)![1]!;
+  const picture = master.split("\n").find((line) => line && !line.startsWith("#"))!;
+  expect((await f.serve(await firstLink(f, picture))).status).toBe(404);
+  expect((await f.serve(await firstLink(f, subtitles))).status).toBe(500);
 });
 
 test("a source's refusal is kept for its relay, so Core can report it", async () => {
