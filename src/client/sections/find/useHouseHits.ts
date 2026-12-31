@@ -64,6 +64,9 @@ const waysToPlay = ({ verb, disabled, soundOnly, play, queue }: Ways): MenuActio
     : []),
 ];
 
+/** As the sources give it, so its parts read the same (a date as a day). */
+const byline = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
+
 type Held = Partial<SearchHit> & Pick<SearchHit, "id" | "source" | "title" | "actions">;
 const heldHit = (hit: Held): SearchHit => ({
   kind: hasOnlySound(hit.source) ? "Music" : "Video",
@@ -115,7 +118,7 @@ function fromHistory(item: HistoryItem, latest: Latest, canPlay: boolean): Searc
     source: item.sourceLabel ?? "",
     title,
     url: item.url,
-    meta: metaLine(lead, subtitle),
+    meta: byline(lead, subtitle),
     creator: item.creator,
     context: item.collection,
     duration: item.duration,
@@ -185,27 +188,41 @@ export function useHistoryHits(items: HistoryItem[] | undefined) {
 
 /**
  * What the house has of a search, for `useSearch` to rank and show first: Up next, everything ever played, what is saved
- * (items, channels, stations, lists) and the songs it identified. Each thing once, where it can go on from.
+ * (items, channels, stations, lists) and the songs it identified. Each thing once, where it can go on from. `isReading`:
+ * Core hasn't said all of it yet.
  */
-export function useHouseHits(query: string): SearchHit[] {
+export function useHouseHits(query: string): { hits: SearchHit[]; isReading: boolean } {
   const { latest, api, state, connected, credentials, isHidden, canPlay } = useActs();
   const homeVerb = useHomeVerb();
   const asked = query.trim();
   const [settled] = useDebouncedValue(asked, { wait: pause });
   const held = { enabled: connected && !!credentials && !!asked };
-  const later = useQuery({ ...forLaterQuery(api), ...held }).data?.items;
-  const kept = useQuery({ ...providerFavoritesQuery(api), ...held }).data?.favorites;
-  const stations = useQuery({ ...radioFavoritesListQuery(api), ...held }).data?.favorites;
-  const lists = useQuery({ ...playlistsQuery(api), ...held }).data?.playlists;
-  const songs = useQuery({ ...identifiedSongsQuery(api), ...held }).data?.items;
-  const played = useQuery({
-    ...historySearchQuery(api, settled),
-    enabled: held.enabled && !!settled,
-    placeholderData: keepPreviousData,
-  }).data?.items;
+  const savedItems = useQuery({ ...forLaterQuery(api), ...held }),
+    savedPages = useQuery({ ...providerFavoritesQuery(api), ...held }),
+    savedStations = useQuery({ ...radioFavoritesListQuery(api), ...held }),
+    savedLists = useQuery({ ...playlistsQuery(api), ...held }),
+    identified = useQuery({ ...identifiedSongsQuery(api), ...held }),
+    history = useQuery({
+      ...historySearchQuery(api, settled),
+      enabled: held.enabled && !!settled,
+      placeholderData: keepPreviousData,
+    });
+  const later = savedItems.data?.items,
+    kept = savedPages.data?.favorites,
+    stations = savedStations.data?.favorites,
+    lists = savedLists.data?.playlists,
+    songs = identified.data?.items,
+    played = history.data?.items;
+  const isReading =
+    held.enabled &&
+    (settled !== asked ||
+      history.isPlaceholderData ||
+      [savedItems, savedPages, savedStations, savedLists, identified, history].some(
+        (read) => read.isLoading,
+      ));
   const cursor = state ? queueCursorIndex(state) : -1;
   const upcoming = useMemo(() => state?.queue.slice(cursor + 1) ?? [], [state?.queue, cursor]);
-  return useMemo(() => {
+  const hits = useMemo(() => {
     if (!asked) return [];
     const fromQueue = (entry: QueueEntry): SearchHit => {
       const { title, lead, subtitle } = mediaCaption(entry);
@@ -215,7 +232,7 @@ export function useHouseHits(query: string): SearchHit[] {
         source: sourceLabel(entry.source),
         title,
         url,
-        meta: metaLine("Up next", lead, subtitle),
+        meta: byline("Up next", lead, subtitle),
         creator: entry.creator,
         context: entry.collection,
         duration: entry.duration,
@@ -247,7 +264,7 @@ export function useHouseHits(query: string): SearchHit[] {
         source: savedSourceLabel(item),
         title,
         url: item.url,
-        meta: metaLine(lead, subtitle),
+        meta: byline(lead, subtitle),
         creator: item.creator,
         context: item.collection,
         duration: item.duration,
@@ -497,4 +514,5 @@ export function useHouseHits(query: string): SearchHit[] {
     homeVerb,
     isHidden,
   ]);
+  return { hits, isReading };
 }

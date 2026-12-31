@@ -51,7 +51,10 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     frozen: moved,
     limit: () => perKind,
   });
-  const groups = search.groups.map((group) => ({ ...group, hits: group.hits.slice(0, perKind) }));
+  const groups = search.groups.map((group) => ({
+    ...group,
+    hits: group.hits.slice(0, group.room),
+  }));
   return {
     query: text.trim(),
     top: search.best,
@@ -61,7 +64,7 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
     /** The kinds that hold more than shows. */
     more: search.groups
-      .filter((group) => group.hits.length > perKind)
+      .filter((group) => group.hits.length > (group.room ?? perKind))
       .map((group) => groupLabels[group.id].toLowerCase()),
     things: search.things,
     asking: search.asking,

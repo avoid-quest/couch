@@ -98,6 +98,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   if (draft.route !== routeKey) setDraft({ route: routeKey, value: routeQuery });
   const value = draft.value;
   const text = value.trim();
+  const completed = completeScope(text);
   const url = linkOf(text);
   const link = !!url;
   const listCommand = useListCommand(run);
@@ -197,7 +198,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   };
   const choose = (next: Scope, completing = false) => {
     rescope(completing && isChosen(scope, next) ? scope : chooseScope(scope, next));
-    if (text && completeScope(text) === next) type("");
+    if (text && completed === next) type("");
   };
   const leave = (then: () => void) => {
     setOpen(false);
@@ -500,9 +501,9 @@ export function HeaderSearch({ className }: { className?: string }) {
                 }
               }
               // Tab turns a scope's name into its token; Backspace in an empty field takes the last token away.
-              else if (event.key === "Tab" && plain && open && !link && completeScope(text)) {
+              else if (event.key === "Tab" && plain && open && !link && completed) {
                 event.preventDefault();
-                choose(completeScope(text)!, true);
+                choose(completed, true);
               } else if (event.key === "Backspace" && !value && hasScope(scope)) {
                 event.preventDefault();
                 rescope(dropScope(scope));
@@ -588,7 +589,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                   ...chipScopes(scope).map((item) => ({
                     label: item.label,
                     checked: isChosen(scope, item),
-                    hint: completeScope(text) === item && (
+                    hint: completed === item && (
                       <Kbd aria-hidden="true" className="pointer-coarse:hidden tv:hidden">
                         Tab
                       </Kbd>

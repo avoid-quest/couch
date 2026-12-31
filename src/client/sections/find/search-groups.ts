@@ -54,7 +54,8 @@ export const groupLabels: Record<GroupId, string> = {
   stations: "Stations",
   channels: "Channels and artists",
 };
-export type Group = { id: GroupId; hits: SearchHit[] };
+/** `room`: how many of its rows can show without pushing down what one already sees below them. */
+export type Group = { id: GroupId; hits: SearchHit[]; room?: number };
 
 // What searchRelevance's `match` gives a hit whose whole title or artist is the query.
 const named = 3;
@@ -187,8 +188,10 @@ export function groupHits(
   // What the house has and doesn't answer is no result at all.
   const answers = found.filter((hit) => (hit.held ? isClose(hit) : isAnswer(hit)));
   const standsUnder = (hit: SearchHit) => (hit.held && !scope.kind ? "house" : groupOf(hit));
+  const under = new Map<GroupId, SearchHit[]>(groupIds.map((id) => [id, []]));
+  for (const hit of answers) under.get(standsUnder(hit))?.push(hit);
   return {
-    groups: groupIds.map((id) => ({ id, hits: answers.filter((hit) => standsUnder(hit) === id) })),
+    groups: Array.from(under, ([id, hits]) => ({ id, hits })),
     loose: found.filter((hit) => !hit.held && !isAnswer(hit)),
   };
 }
@@ -311,15 +314,27 @@ const most = 700;
 // And by then every one but Radio archives, which takes 2 to 5 s: a kind that has nothing yet no longer holds up those
 // below it.
 const nearlyAll = 1500;
-const hasFilms = (source: string) => canReturn(source, "films");
+// A busy Couch asks its sources in turn, so an artist's page can take longer than that. The best match waits for it, in its
+// own room, since it stays once it shows; a source that hangs keeps it no longer than this.
+const atLast = 3000;
+const hasFilms = (source: string) => source !== houseSource && canReturn(source, "films");
 /** Whose stations, artists and films come before a song of the same name (`leadingHit`). */
 const canOutrank = (source: string) =>
-  ownLists.includes(source) || source === "Spotify" || hasFilms(source);
-/** Which of the two has passed since `key` began. */
+  ownLists.includes(source) || [houseSource, "Spotify"].includes(source) || hasFilms(source);
+/**
+ * Whether nobody asked can have a better one than what is there, or has had the time to say so. A film site that hangs
+ * holds up only what a film could come before, so nothing that `isCertain`.
+ */
+const isDecided = (asking: readonly string[], elapsed: number, isCertain = false) =>
+  !asking.length ||
+  elapsed >= atLast ||
+  (elapsed >= most &&
+    asking.every((source) => !canOutrank(source) || (isCertain && hasFilms(source))));
+/** Which of these times has passed since `key` began. */
 function useElapsed(key: string) {
   const [passed, setPassed] = useState({ key: "", time: 0 });
   useEffect(() => {
-    const timers = [most, nearlyAll].map((time) =>
+    const timers = [most, nearlyAll, atLast].map((time) =>
       setTimeout(() => setPassed({ key, time }), time),
     );
     return () => timers.forEach(clearTimeout);
@@ -327,18 +342,28 @@ function useElapsed(key: string) {
   return passed.key === key ? passed.time : 0;
 }
 
+const mayFill = (source: string, id: GroupId) => {
+  if (source === houseSource || id === "house") return source === houseSource && id === "house";
+  return id !== "shared" && canReturn(source, id);
+};
 /** The kinds that can show, in their order: from the top down, so nothing comes in above what one already looks at. */
 export function readyGroups(
   groups: Group[],
   asking: string[],
   elapsed: number,
   shown: readonly GroupId[] = [],
+  isTopSet = true,
 ) {
   const ready = new Set<GroupId>();
+  // A film site that hangs holds up nothing: its films come in below what shows by then.
+  const awaited = elapsed < most ? asking : asking.filter((source) => !hasFilms(source));
   for (const { id, hits } of groups) {
-    const isOpen = id !== "shared" && id !== "house" && asking.some((s) => canReturn(s, id));
-    if (hits.length && (!isOpen || elapsed >= most)) ready.add(id);
-    else if (isOpen && elapsed < nearlyAll) break;
+    // The best match may still be taken from the first of these.
+    if (!isTopSet && id !== "shared" && id !== "house") break;
+    const isOpen = awaited.some((source) => mayFill(source, id));
+    const waits = isOpen && elapsed < (hits.length && id !== "house" ? most : nearlyAll);
+    if (hits.length && (id === "house" || !waits)) ready.add(id);
+    if (waits) break;
   }
   const byId = new Map(groups.map((group) => [group.id, group]));
   return [...new Set([...shown, ...ready])].flatMap((id) => {
@@ -382,23 +407,17 @@ export function bestMatch(
     query,
     typing,
   );
-  if (asking.length && elapsed < most && !own?.isCertain) return shown;
+  const isOwn = !!own?.isCertain;
+  if (!isOwn && !isDecided(asking, elapsed, true)) return shown;
   const lead = leading(hits, query, typing);
-  const awaited = asking.filter(canOutrank);
-  const isSettled =
-    !!own?.isCertain ||
-    !awaited.length ||
-    elapsed >= nearlyAll ||
-    // A film site that hangs holds up only what a film could come before.
-    (!!lead?.isCertain && awaited.every(hasFilms));
-  return isSettled ? lead?.hit : shown;
+  return isOwn || isDecided(asking, elapsed, lead?.isCertain) ? lead?.hit : shown;
 }
 
 /** What a search already shows, which keeps its place. */
 type Shown = {
   key: string;
   ids: string[];
-  groups: GroupId[];
+  groups: Group[];
   best?: SearchHit;
   /** Typing has stopped, so what shows stays. */
   isHeld?: boolean;
@@ -450,25 +469,49 @@ export function useSearchGroups({
     [summaries, house, key, typing, answered],
   );
   const all = groups.flatMap((group) => group.hits);
-  const best = bestMatch(all, {
+  const waited = carried ? atLast : elapsed;
+  const seen = new Set(before?.ids);
+  // What the house has stands at the head already, unless it leads at once by its name.
+  const candidates = all.filter((hit) => !hit.held || !seen.has(hit.id));
+  const best = bestMatch(candidates, {
     query,
     typing,
     before,
     asking,
-    elapsed: carried ? nearlyAll : elapsed,
+    elapsed: waited,
     frozen,
   });
-  const ready = readyGroups(groups, asking, carried ? nearlyAll : elapsed, before?.groups)
-    .map((group) => ({ ...group, hits: group.hits.filter((hit) => hit !== best) }))
-    .filter((group) => group.hits.length);
-  const isHeld = !carried || elapsed >= most;
+  const settled = before?.groups ?? [];
+  const ready = readyGroups(
+    groups,
+    asking,
+    waited,
+    settled.map((group) => group.id),
+    !!best || waited >= nearlyAll || isDecided(asking, waited, true),
+  )
+    // A row that already shows stays when a slow Couch makes it the best match at last, so nothing moves up.
+    .map((group) => ({
+      ...group,
+      hits: group.hits.filter((hit) => hit !== best || seen.has(hit.id)),
+    }))
+    .filter((group) => group.hits.length)
+    .map((group) => {
+      const place = settled.findIndex((other) => other.id === group.id);
+      // The last one can still grow.
+      const isFixed = place >= 0 && place < settled.length - 1;
+      return {
+        ...group,
+        room: isFixed ? settled[place]?.room : Math.min(group.hits.length, limit(group.id)),
+      };
+    });
+  const isHeld = !carried || isDecided(asking, elapsed);
   useLayoutEffect(() => {
     held.current = {
       key,
       ids: isHeld
         ? ready.flatMap((group) => group.hits.slice(0, limit(group.id)).map((hit) => hit.id))
         : [],
-      groups: isHeld ? ready.map((group) => group.id) : [],
+      groups: isHeld ? ready : [],
       best,
       isHeld,
     };
