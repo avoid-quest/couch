@@ -30,7 +30,8 @@ import { useVideoQualityPreference } from "../video-quality";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
 import { choosesHere, resumesSomewhere } from "./where-it-plays";
-import { applyUndo, undoPlan } from "./undo";
+import { applyUndo, queuedStands, undoPlan, undoStands } from "./undo";
+import { undoMs } from "../../shared/undo";
 import { PlaybackClockContext } from "./playback-clock";
 import { SessionGateContext } from "./gate-context";
 import {
@@ -42,7 +43,15 @@ import {
   useLocalDeviceName,
 } from "./device-id";
 import { apiSend } from "../api/client";
-import { dismiss, dismissAll, dismissUndo, failed, queued, undoable, type About } from "../toasts";
+import {
+  dismiss,
+  dismissAll,
+  failed,
+  queued,
+  undoable,
+  type About,
+  type UndoLimits,
+} from "../toasts";
 import { aboutAction, canRepeat, hadHappened, whatFailed } from "./what-failed";
 
 const tokenKey = "couch.remote-token";
@@ -50,7 +59,7 @@ const installationKey = "couch.remote-installation-id";
 const nativeHost = isNativeHost();
 const tvPresentation = isTvPresentation();
 let cacheSequence = 0;
-// These change how the current item plays, never what an Undo brings back, so an offered or coming Undo stays.
+// These change how the current item plays, never what an Undo brings back, so a coming Undo is still offered.
 const keepsUndo = new Set<Action["type"]>([
   "volume",
   "mute",
@@ -61,6 +70,16 @@ const keepsUndo = new Set<Action["type"]>([
   "track",
   "playsOn",
 ]);
+
+/** What a finished command changed: its answer can come before the snapshot that shows it. */
+async function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) {
+  let found = find();
+  for (let tries = 0; !found.length && tries < 20 && isCurrent(); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    found = find();
+  }
+  return found;
+}
 
 function storedCredentials(): Credentials | null {
   try {
@@ -106,7 +125,7 @@ export type SessionGateValue = SessionBag & {
   booting: boolean;
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
   queue: <T>(title: string, work: () => Promise<T>) => Promise<T>;
-  offerUndo: (text: string, undo: () => Promise<void>, about?: About, lasts?: number) => void;
+  offerUndo: (text: string, undo: () => Promise<void>, about?: About, limits?: UndoLimits) => void;
   // Pairing origin for a new remote, and the code from a scanned pairing link.
   pairingOrigin: string;
   linkedPairingCode: string;
@@ -136,11 +155,7 @@ export function useOptionalSessionGate(): SessionGateValue | null {
   return useContext(SessionGateContext);
 }
 
-// upNext opens Up next for a confirmed Queue; main.tsx owns the router that does it.
-export function SessionGate({
-  children,
-  upNext,
-}: PropsWithChildren<{ upNext: (targetDeviceId?: string) => void }>) {
+export function SessionGate({ children }: PropsWithChildren) {
   const device = usePlaybackDevice();
   // In Full mode this page is this computer's Core and connects as its host.
   const localHost = nativeHost && device?.mode === "local";
@@ -329,7 +344,7 @@ export function SessionGate({
   );
 
   const offerUndo = useCallback(
-    (text: string, undo: () => Promise<void>, about?: About, lasts?: number) => {
+    (text: string, undo: () => Promise<void>, about?: About, limits?: UndoLimits) => {
       const owner = currentCredentials.current;
       undoable(
         text,
@@ -340,7 +355,7 @@ export function SessionGate({
           });
         },
         about,
-        lasts,
+        limits,
       );
     },
     [],
@@ -349,10 +364,9 @@ export function SessionGate({
   // Confirm the requesting action, including REST callers, under its original connection and target.
   const queue = useCallback(
     async <T,>(
-      title: string | (() => string | undefined),
+      title: string | undefined,
       work: () => Promise<T>,
       attempt = ++commandAttempt.current,
-      targetDeviceId?: string,
     ) => {
       const owner = currentCredentials.current;
       const before = readObservation();
@@ -368,17 +382,40 @@ export function SessionGate({
         after &&
         after.controlling === before.controlling
       ) {
-        const label = typeof title === "function" ? title() : title;
-        const added = after.queue.filter(
-          ({ id }) => !before.queue.some((entry) => entry.id === id),
-        );
-        queued(added.length === 1 ? added[0] : label ? { title: label } : undefined, () =>
-          upNext(targetDeviceId),
+        const isCurrent = () =>
+          owner === currentCredentials.current && attempt === commandAttempt.current;
+        // Its own entries: meanwhile somebody else may have queued too. The answer can come before their snapshot.
+        const own = () => {
+          const now = readObservation();
+          if (!now || (before.playback && now.playback !== before.playback)) return [];
+          return now.queue.filter(
+            ({ id, addedBy }) =>
+              (!addedBy || addedBy.deviceId === deviceId()) &&
+              !before.queue.some((entry) => entry.id === id),
+          );
+        };
+        const added = await untilFound(own, isCurrent);
+        if (!isCurrent()) return result;
+        const about =
+          added.length === 1
+            ? added[0]
+            : title
+              ? { title, thumbnail: added[0]?.thumbnail }
+              : undefined;
+        const entryIds = added.map(({ id }) => id);
+        const undo = () =>
+          void command({ type: "unqueue", entryIds }).catch((reason) => {
+            if (owner === currentCredentials.current) failed("Couldn't undo", reason, { about });
+          });
+        queued(
+          about,
+          entryIds.length ? undo : undefined,
+          queuedStands(entryIds, readObservation()?.playback),
         );
       }
       return result;
     },
-    [readObservation, upNext],
+    [command, readObservation],
   );
 
   const openMixer = useCallback(() => {
@@ -394,7 +431,7 @@ export function SessionGate({
     ): Promise<boolean> {
       const owner = currentCredentials.current;
       const current = () => owner === currentCredentials.current;
-      const started = performance.now();
+      const started = Date.now();
       const before = readObservation();
       const keeps = keepsUndo.has(action.type);
       // Stop and its Undo mean the same item, also when another controller advances the queue meanwhile.
@@ -405,7 +442,6 @@ export function SessionGate({
               playbackId: action.playbackId ?? before?.player.playbackId ?? undefined,
             }
           : action;
-      if (!keeps) dismissUndo();
       const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
       dismiss("failed");
       try {
@@ -418,26 +454,13 @@ export function SessionGate({
           (action.type === "playLive" && action.playNow === false)
         ) {
           await queue(
-            () => {
-              const entries = readObservation()?.queue ?? [];
-              if (action.type === "enqueue")
-                return (
-                  entries.find((entry) => entry.id === action.entry.id)?.title ?? action.entry.title
-                );
-              if (action.type === "enqueueRadio" || action.type === "enqueueWeb")
-                return entries.find((entry) => entry.id === action.entryId)?.title;
-              if (action.type === "playLive")
-                return entries.find((entry) => entry.liveSourceId === action.sourceId)?.title;
-              const matching = entries.filter(
-                (entry) =>
-                  entry.source === `web:${action.url}` &&
-                  !before?.queue.some((previous) => previous.id === entry.id),
-              );
-              return action.title ?? (matching.length === 1 ? matching[0]?.title : undefined);
-            },
+            action.type === "enqueue"
+              ? action.entry.title
+              : "title" in action
+                ? action.title
+                : undefined,
             () => command(action, targetDeviceId),
             attempt,
-            targetDeviceId,
           );
         } else {
           await command(pinned, targetDeviceId);
@@ -470,28 +493,27 @@ export function SessionGate({
             action.type === "remove" ||
             action.type === "clearUpNext" ||
             (!!before.currentEntryId && action.type === "stop");
-          let after = readObservation();
-          let plan = undoable && after && undoPlan(action, before, after);
-          for (
-            let tries = 0;
-            undoable && !plan && tries < 20 && current() && attempt === commandAttempt.current;
-            tries++
-          ) {
-            await new Promise((resolve) => setTimeout(resolve, 25));
-            after = readObservation();
-            plan = after && undoPlan(action, before, after);
-          }
-          const remaining = 6_000 - (performance.now() - started);
-          if (plan && remaining > 0 && current() && attempt === commandAttempt.current) {
-            const confirmed = plan;
+          const isLast = () => current() && attempt === commandAttempt.current;
+          const [plan] = undoable
+            ? await untilFound(() => {
+                const after = readObservation();
+                const found = after && undoPlan(action, before, after);
+                return found ? [found] : [];
+              }, isLast)
+            : [];
+          if (plan && isLast())
             offerUndo(
-              confirmed.text,
+              plan.text,
               () =>
-                applyUndo(confirmed, (action) => command(action, targetDeviceId), readObservation),
-              confirmed.about,
-              remaining,
+                applyUndo(
+                  plan,
+                  // Only playing it again needs the TV a Remote controls; the rest says itself what it is about.
+                  (action) => command(action, plan.resume ? targetDeviceId : undefined),
+                  readObservation,
+                ),
+              plan.about,
+              { stands: undoStands(plan, before.playback), until: started + undoMs },
             );
-          }
         }
         return current();
       } catch (reason) {

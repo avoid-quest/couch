@@ -28,6 +28,7 @@ import * as Queue from "@avoid.quest/media/queue";
 import type { AudioQueueError } from "@avoid.quest/media";
 import { Result } from "effect";
 import type { SoundRouteState } from "../shared/sound";
+import { undoMs } from "../shared/undo";
 
 type Metadata = Pick<
   QueueEntry,
@@ -344,7 +345,11 @@ export function createSession(
   };
   const offerUndo = (entryId: string, removed: Queue.Removed<QueueEntry>) => {
     const token = SecureRandom.uuidV4Unsafe();
-    const timer = setTimeout(() => removedEntries.delete(token), 6_000);
+    const timer = setTimeout(() => {
+      removedEntries.delete(token);
+      if (state.queueRemoval?.token === token) state.queueRemoval = undefined;
+      broadcast();
+    }, undoMs);
     timer.unref?.();
     removedEntries.set(token, { removed, timer });
     state.queueRemoval = { entryId, token };
@@ -1130,6 +1135,8 @@ export function createSession(
   const end = (required: boolean) => {
     quiescing = true;
     forgetStop();
+    for (const { timer } of removedEntries.values()) clearTimeout(timer);
+    removedEntries.clear();
     cancelContinuation();
     playIntent++;
     cancelRadioRetry();
@@ -1412,10 +1419,8 @@ export function createSession(
         if (removed.entries.some(({ entry }) => entry.liveSourceId === sourceId)) {
           clearTimeout(timer);
           removedEntries.delete(token);
-          if (state.queueRemoval?.token === token) {
-            state.queueRemoval = undefined;
-            changed = true;
-          }
+          if (state.queueRemoval?.token === token) state.queueRemoval = undefined;
+          changed = true;
         }
       const ended = state.queue.filter((entry) => entry.liveSourceId === sourceId);
       if (!ended.length) {
@@ -1476,6 +1481,11 @@ export function createSession(
     },
     get stoppedId() {
       return stopped?.player.playbackId;
+    },
+    canRestore: (token: string) => removedEntries.has(token),
+    /** Something taken out of Up next can still be put back. */
+    get holdsRemoval() {
+      return removedEntries.size > 0;
     },
     get state() {
       return structuredClone(state);
@@ -1696,6 +1706,16 @@ export function createSession(
           broadcast();
           break;
         }
+        case "unqueue": {
+          const taken = new Set(action.entryIds);
+          const waiting = Queue.upNext(queue)
+            .map((entry) => entry.id)
+            .filter((id) => taken.has(id));
+          if (!waiting.length) throw new Error("It's too late to undo this.");
+          saveQueue(checked(Queue.remove(queue, waiting)).queue);
+          broadcast();
+          break;
+        }
         case "move": {
           const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
           if (Result.isFailure(moved)) throw new Error("Up next changed. Try the move again.");
@@ -1830,18 +1850,18 @@ export function createSession(
           const player = chosenPlayer();
           stop();
           if (currentEntryId && player.playbackId) {
-            // Keep the Playback past Stop so the controller's six-second Undo can reach it.
+            // Keep the Playback past Stop so its Undo can reach it.
             const timer = setTimeout(() => {
               stopped = undefined;
               broadcast();
-            }, 10_000).unref();
+            }, undoMs).unref();
             stopped = { entryId: currentEntryId, player, timer };
           }
           break;
         }
         case "undoStop": {
           if (!stopped || stopped.changed || stopped.player.playbackId !== action.stoppedId)
-            throw new Error("Up next changed meanwhile. Try again.");
+            throw new Error("It's too late to undo this.");
           play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
           break;
         }

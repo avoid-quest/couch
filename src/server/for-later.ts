@@ -6,6 +6,7 @@ import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
 import { capturePlaylistEntries } from "./playlists";
 import { CHANGED_ELSEWHERE, PLAY_CANCELED } from "./messages";
+import { savedUndoMs } from "../shared/undo";
 
 type Options = {
   databasePath: string;
@@ -300,7 +301,7 @@ export function createForLater({
           db.query("INSERT INTO for_later_undo VALUES (?, ?, ?)").run(
             token,
             JSON.stringify(row),
-            Date.now() + 15_000,
+            Date.now() + savedUndoMs,
           );
           return token;
         })();

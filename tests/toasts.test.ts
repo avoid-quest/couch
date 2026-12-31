@@ -4,6 +4,8 @@ import {
   currentLine,
   dismiss,
   dismissAll,
+  dismissPlaybackFeedback,
+  endUndo,
   failed,
   hold,
   loading,
@@ -11,6 +13,7 @@ import {
   undoable,
   waitingForTap,
 } from "../src/client/toasts";
+import type { SessionState } from "../src/shared/protocol";
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -77,4 +80,30 @@ test("a line stays while somebody points at it, for the rest of its time", () =>
   expect(currentLine()?.text).toBe("Hidden");
   jest.advanceTimersByTime(200);
   expect(currentLine()).toBeUndefined();
+});
+
+test("an Undo ends when it can't be done any more, not because the page looks at another device", () => {
+  const state = (running?: true) =>
+    ({ playbacks: [{ id: "film", running, outputs: [] }] }) as unknown as SessionState;
+  undoable(
+    "Stopped",
+    nothing,
+    { title: "Film" },
+    {
+      stands: ({ playbacks }) => !playbacks?.[0]?.running,
+    },
+  );
+  dismissPlaybackFeedback("another-device");
+  endUndo(state());
+  expect(currentLine()?.text).toBe("Stopped");
+  endUndo(state(true));
+  expect(currentLine()).toBeUndefined();
+  // A pointer holds it, but not past what Couch still remembers.
+  undoable("Removed from Up next", nothing, undefined, { until: Date.now() + 10_000 });
+  hold("pointer", true);
+  jest.advanceTimersByTime(9_000);
+  expect(currentLine()?.text).toBe("Removed from Up next");
+  jest.advanceTimersByTime(1_100);
+  expect(currentLine()).toBeUndefined();
+  hold("pointer", false);
 });

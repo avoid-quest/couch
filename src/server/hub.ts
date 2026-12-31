@@ -4077,7 +4077,9 @@ export async function createHub(options: HubOptions) {
   };
   // When the queue ends, the Playback ends (#644 End).
   const settle = (playback: Playback) => {
-    if (playbacks.get(playback.id) !== playback || playback.session.stoppedId) return;
+    if (playbacks.get(playback.id) !== playback) return;
+    // Its Undo needs it a while longer.
+    if (playback.session.stoppedId || playback.session.holdsRemoval) return;
     const state = stateOf(playback);
     const cursor = state.queue.findIndex(
       (entry) => entry.id === (state.currentEntryId ?? state.queueCursorEntryId),
@@ -6667,6 +6669,15 @@ export async function createHub(options: HubOptions) {
               if (!playback || (!mixOf(playback).length && lookedAt(deviceId) !== playback))
                 throw new Error("It's too late to undo this.");
             }
+            // What these take back stays where it was, whatever this window looks at by now.
+            if (action.type === "restoreRemoved")
+              playback = all().find((item) => item.session.canRestore(action.token));
+            if (action.type === "unqueue") {
+              const taken = new Set(action.entryIds);
+              playback = all().find((item) =>
+                stateOf(item).queue.some((entry) => taken.has(entry.id)),
+              );
+            }
             playback ??=
               action.type === "enqueue"
                 ? mediaPlayback(playedBy, !!action.playNow)
@@ -6697,6 +6708,8 @@ export async function createHub(options: HubOptions) {
               for (const entry of state.queue.slice(queueCursorIndex(state) + 1))
                 inspections.get(entry.id)?.abort();
             }
+            if (action.type === "unqueue")
+              for (const id of action.entryIds) inspections.get(id)?.abort();
             if (action.type === "remove") {
               inspections.get(action.entryId)?.abort();
               removed = stateOf(playback).queue.find((entry) => entry.id === action.entryId)?.title;
@@ -6720,7 +6733,13 @@ export async function createHub(options: HubOptions) {
               await playback.session.command(action, permitted, playedBy);
               if (action.type === "pause" && !action.paused) await playback.resuming;
             }
-            if (action.type === "stop") restoreControllers(playback);
+            // Nothing is left there but what its Undo brings back, so its windows go on to what else plays.
+            if (
+              action.type === "stop" ||
+              ((action.type === "remove" || action.type === "clearUpNext") &&
+                !stateOf(playback).queue.length)
+            )
+              restoreControllers(playback);
             if (action.type === "undoStop") {
               const device = controlDevice(playback, deviceId);
               if (device && !remoteControllers.has(deviceId)) targets.set(deviceId, device);

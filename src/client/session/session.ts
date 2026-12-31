@@ -1,7 +1,7 @@
 import { Hex } from "effect/encoding";
 import { forgetCoreAnswers } from "../api/client";
 import { errorText } from "../error-text";
-import { dismissPlaybackFeedback, failed, notice } from "../toasts";
+import { dismissPlaybackFeedback, endUndo, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import {
   startTransition,
@@ -469,6 +469,7 @@ export function useSession(
               previous.currentEntryId !== whole.currentEntryId)
           )
             dismissPlaybackFeedback(whole.controlling);
+          endUndo(whole);
           // This notice precedes the snapshot that closes the receiver. React may batch the two states.
           const activity = whole.activity;
           if (

@@ -11,6 +11,7 @@ import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { ControllerError } from "./devices";
 import { ProviderError } from "./providers/http";
 import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
+import { savedUndoMs } from "../shared/undo";
 
 type Options = {
   databasePath: string;
@@ -414,7 +415,7 @@ export function createPlaylists({
             db.query("INSERT INTO saved_playlist_undo VALUES (?, ?, ?)").run(
               token,
               JSON.stringify(row),
-              Date.now() + 15_000,
+              Date.now() + savedUndoMs,
             );
             return { changed: true, playlist: null, undoToken: token };
           }

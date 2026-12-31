@@ -9,6 +9,7 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { ProviderItem } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
+import { savedUndoMs } from "../../../shared/undo";
 import type { HistoryItem } from "../../../shared/viewing";
 
 export type Favorite =
@@ -42,7 +43,7 @@ export function useRemovals(credentials: ApiCredentials) {
             await refresh();
           },
           item,
-          left,
+          { until: expiresAt },
         );
       await refresh();
     },
@@ -63,6 +64,7 @@ export function useRemovals(credentials: ApiCredentials) {
             await refresh();
           },
           item,
+          { until: Date.now() + savedUndoMs },
         );
       await refresh();
     },

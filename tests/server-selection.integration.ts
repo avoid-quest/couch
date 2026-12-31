@@ -10,7 +10,13 @@ import { playbackMediaId } from "../src/server/progress";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
-import { applyUndo, undoPlan } from "../src/client/session/undo";
+import {
+  applyUndo,
+  leftStands,
+  queuedStands,
+  undoPlan,
+  undoStands,
+} from "../src/client/session/undo";
 import { stopsHere } from "../src/client/session/where-it-plays";
 import { hadHappened } from "../src/client/session/what-failed";
 import { withState } from "./whole-state.fixture";
@@ -195,13 +201,128 @@ test("Stop returns to this Device's film and Undo returns to the stopped Playbac
     assert.equal(f.phone.state.currentEntryId, "film");
     const undo = undoPlan({ type: "stop", playbackId: stoppedId }, radio, f.phone.state);
     assert.ok(undo);
+    // The page looks at the film by now, and what it stopped can still be undone.
+    const stands = undoStands(undo, radio.playback);
+    assert.equal(stands(f.phone.state), true);
     await applyUndo(undo, f.phone.command, () => f.phone.state);
     await until(
       () => f.phone.state.playback === radio.playback && f.phone.state.currentEntryId === "radio",
     );
     assert.equal(f.phone.state.controlling, speakerId);
     assert.notEqual(f.phone.state.player.playbackId, stoppedId);
+    assert.equal(stands(f.phone.state), false);
     await assert.rejects(f.phone.command({ type: "undoStop", stoppedId }));
+  } finally {
+    await f.close();
+  }
+});
+
+test("while nothing plays, what was cleared or removed from Up next comes back with Undo", async () => {
+  const f = await fixture();
+  try {
+    const queue = async (id: string) => {
+      await f.phone.command({
+        type: "enqueue",
+        entry: { id, title: id, source: `https://example.com/${id}` },
+      });
+      await until(() => f.phone.state.queue.some((entry) => entry.id === id));
+    };
+    await queue("one");
+    await queue("two");
+    for (const action of [
+      { type: "clearUpNext" },
+      { type: "remove", entryId: "two" },
+    ] satisfies Action[]) {
+      if (action.type === "remove") {
+        await f.phone.command({ type: "remove", entryId: "one" });
+        await until(() => f.phone.state.queue.length === 1);
+      }
+      const before = f.phone.state;
+      await f.phone.command(action);
+      await until(() => !f.phone.state.queue.length);
+      const undo = undoPlan(action, before, f.phone.state);
+      assert.ok(undo, action.type);
+      assert.equal(undoStands(undo, before.playback)(f.phone.state), true);
+      await applyUndo(undo, f.phone.command, () => f.phone.state);
+      await until(() => f.phone.state.queue.length === before.queue.length);
+    }
+  } finally {
+    await f.close();
+  }
+});
+
+test("Undo of a Stop goes once somebody else changed Up next", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "film", phoneId);
+    await until(() => f.phone.state.currentEntryId === "film");
+    const film = f.phone.state;
+    await f.phone.command({ type: "stop" });
+    await until(() => f.phone.state.currentEntryId === null);
+    const undo = undoPlan({ type: "stop" }, film, f.phone.state);
+    assert.ok(undo);
+    const stands = undoStands(undo, film.playback);
+    assert.equal(stands(f.phone.state), true);
+    await f.phone.command({
+      type: "enqueue",
+      entry: { id: "song", title: "song", source: "https://example.com/song" },
+    });
+    await until(() => f.phone.state.queue.length === 2);
+    assert.equal(stands(f.phone.state), false);
+    await assert.rejects(
+      applyUndo(undo, f.phone.command, () => f.phone.state),
+      /too late to undo/,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test("what was removed or queued can be undone while this page looks at another Playback", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "film", phoneId);
+    await until(() => f.phone.state.currentEntryId === "film");
+    const film = f.phone.state.playback!;
+    const queue = (id: string) =>
+      f.phone.command({
+        type: "enqueue",
+        entry: { id, title: id, source: "https://example.com/" + id },
+      });
+    for (const id of ["one", "two", "three"]) await queue(id);
+    await until(() => f.phone.state.queue.length === 4);
+    const waiting = queuedStands(["two", "three"], film);
+    assert.equal(waiting(f.phone.state), true);
+
+    const before = f.phone.state;
+    await f.phone.command({ type: "remove", entryId: "one" });
+    await until(() => !!f.phone.state.queueRemoval);
+    const removal = undoPlan({ type: "remove", entryId: "one" }, before, f.phone.state);
+    assert.ok(removal);
+    await f.play(f.phone, "radio", speakerId);
+    await until(() => f.phone.state.currentEntryId === "radio");
+    assert.equal(undoStands(removal, film)(f.phone.state), true);
+    await applyUndo(removal, f.phone.command, () => f.phone.state);
+    assert.equal(waiting(f.phone.state), true);
+    // A whole list goes back out at once, however the page got away from it.
+    await f.phone.command({ type: "unqueue", entryIds: ["two", "three"] });
+    assert.deepEqual(
+      f.phone.state.queue.map((entry) => entry.id),
+      ["radio"],
+    );
+
+    await f.phone.command({ type: "selectPlayback", playbackId: film });
+    await until(() => f.phone.state.playback === film);
+    assert.deepEqual(
+      f.phone.state.queue.map((entry) => entry.id),
+      ["film", "one"],
+    );
+    assert.equal(waiting(f.phone.state), false);
+    // What plays by now stays: only what still waits can be taken back.
+    await assert.rejects(
+      f.phone.command({ type: "unqueue", entryIds: ["film", "two"] }),
+      /too late to undo/,
+    );
   } finally {
     await f.close();
   }
@@ -342,7 +463,7 @@ test(
         deviceId: speakerId,
       });
       await f.phone.command({ type: "remove", entryId: "ended" });
-      await until(() => !f.phone.state.playbacks?.length);
+      await until(() => !f.phone.state.queue.length);
       assert.equal(f.phone.state.controlling, speakerId);
       const returned = await f.reconnect();
       assert.deepEqual(returned.state.playsOn, { deviceId: speakerId });
@@ -1104,8 +1225,11 @@ test("a Device that stops alone goes on looking at what it left, and comes back 
       await until(() => f.phone.state.outputs?.length === 1);
       assert.equal(f.phone.state.playback, album);
       assert.equal(f.phone.state.currentEntryId, "album");
+      const stands = leftStands(album, phoneId);
+      assert.equal(stands(f.phone.state), true);
       for (const action of here.undo!) await f.phone.command(action);
       await until(() => f.phone.state.outputs?.length === 2 && volume() === level);
+      assert.equal(stands(f.phone.state), false);
       assert.deepEqual(outputsOf(f.phone.state)?.at(-1), [phoneId, true, true]);
     }
   } finally {

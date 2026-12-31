@@ -20,7 +20,7 @@ const until = async (predicate: () => boolean, timeout = 3_000) => {
 
 test(
   "Stop keeps the last item until its Undo has had time, then the Playback ends",
-  { timeout: 20_000 },
+  { timeout: 40_000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "couch-stop-undo-")),
       databasePath = join(directory, "couch.sqlite");
@@ -118,6 +118,14 @@ test(
       // A Stop nobody undoes still ends the Playback.
       await command({ type: "stop" });
       await until(() => state!.queue.length === 0 && !state!.playback, 15_000);
+      // So does one that only waited, once what was removed can't come back.
+      await command({
+        type: "enqueue",
+        entry: { id: "alone", title: "Alone", source: `${hub.origin}/api/health` },
+      });
+      await command({ type: "clearUpNext" });
+      await until(() => !!state!.queueRemoval && !!state!.playback);
+      await until(() => !state!.playback, 15_000);
     } finally {
       socket.terminate();
       await hub.close();
