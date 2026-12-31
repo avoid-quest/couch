@@ -44,25 +44,32 @@ export function RadioPage() {
     typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
       ? search.page
       : 1;
-  // The directory lists only its most played stations, so its filter searches it; Core takes at most 100 characters.
-  const directory = source === "Radio directory";
-  const wanted = filter.trim().slice(0, 100);
-  const [asked] = useDebouncedValue(wanted, { wait: 200 });
-  const [reported, setReported] = useState<{ source: string; summary: SearchResultSummary } | null>(
-    null,
-  );
-  // The stations shown stay, filtered, until the directory answers the next search.
+  // The directory lists only its most-clicked stations, so its filter searches it, from three characters as Search's
+  // suggestions do; Core takes at most 100.
+  const typed = filter.trim().slice(0, 100);
+  const wanted = source === "Radio directory" && typed.length >= 3 ? typed : "";
+  // Each search is two reads of a public directory, and what is listed filters at once, so slow typing counts as one.
+  const [settled] = useDebouncedValue(wanted, { wait: 500 });
+  const asked = wanted && settled;
+  const [reported, setReported] = useState<{
+    source: string;
+    asked: string;
+    summary: SearchResultSummary;
+  } | null>(null);
+  // The stations shown stay, filtered here, until the directory answers the next search; while Couch is away it can't.
   const report = useCallback(
     (name: string, summary: SearchResultSummary) =>
       setReported((current) => {
-        const kept = summary.loading && current?.source === name ? current.summary.hits : undefined;
-        return { source: name, summary: kept ? { ...summary, hits: kept } : summary };
+        const unanswered = !summary.hits?.length && (summary.loading || !connected);
+        return unanswered && current?.source === name
+          ? { ...current, summary: { ...summary, hits: current.summary.hits } }
+          : { source: name, asked, summary };
       }),
-    [],
+    [asked, connected],
   );
   const summary = reported?.source === source ? reported.summary : null;
-  const loading = !summary || summary.loading || (directory && asked !== wanted);
-  const text = directory && !loading ? "" : filter.trim().toLocaleLowerCase();
+  const loading = !summary || summary.loading || (connected && asked !== wanted);
+  const text = wanted && reported?.asked === wanted ? "" : filter.trim().toLocaleLowerCase();
   const labels = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
     radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
   const genres = radioLabels((summary?.hits ?? []).flatMap(labels)).sort((a, b) =>
@@ -222,7 +229,7 @@ export function RadioPage() {
         onCommand={run}
         browse
         source={source}
-        query={directory ? asked : ""}
+        query={asked}
         onResults={report}
       />
     </section>
