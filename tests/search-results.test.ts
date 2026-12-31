@@ -314,7 +314,7 @@ test("a playlist somebody named like the search leads neither a radio episode no
   expect(rank(spotify("album"))).toBeGreaterThan(rank(episode));
 });
 
-test("the same hits lead with the same one whoever answered first, and never with a channel that isn't live", () => {
+test("the same hits lead with the same one whoever answered first, and the one shown stays on a tie", () => {
   const rank = topRank("khruangbin");
   const channel = {
     ...hit("Twitch", "Khruangbin"),
@@ -333,6 +333,17 @@ test("the same hits lead with the same one whoever answered first, and never wit
     kind: "Music",
     collection: "Album",
   } as SearchHit;
+  const episode = {
+    ...hit("Radio archives", "Khruangbin"),
+    kind: "Music",
+    live: false,
+  } as SearchHit;
+  const playlist = {
+    ...hit("Spotify", "Khruangbin"),
+    kind: "Music",
+    collection: "List",
+    url: "https://open.spotify.com/playlist/2enCZC6FjkZDdEW7rKBfw0",
+  } as SearchHit;
   const live = { ...channel, live: true } as SearchHit;
   const leads = (...hits: SearchHit[]) => [
     leadingHit(hits, rank),
@@ -341,6 +352,10 @@ test("the same hits lead with the same one whoever answered first, and never wit
   expect(leads(channel, artist)).toEqual([artist, artist]);
   expect(leads(live, artist)).toEqual([artist, artist]);
   expect(leads(artist, album)).toEqual([album, album]);
-  // Alone, the channel still leads.
-  expect(leads(channel)).toEqual([channel, channel]);
+  // A channel that isn't live gives way to anything of that name but a stranger's playlist.
+  expect(leads(channel, episode)).toEqual([episode, episode]);
+  expect(leads(channel, playlist)).toEqual([channel, channel]);
+  // What shows gives way only to a stronger match.
+  expect(leadingHit([album, artist], rank, artist)).toBe(artist);
+  expect(leadingHit([channel, artist], rank, channel)).toBe(artist);
 });
