@@ -920,9 +920,11 @@ html:has(.player-page[data-osd]) [data-slot="popover-content"],
 html:has([data-slot="popover-content"]) .player-next-up {
   visibility: hidden;
 }
-/* The top line or Now playing says when it ends, so the band's timeline doesn't repeat it. */
-.player-band [data-end-time] {
-  display: none;
+/* Over a picture the top line says when it ends, where it has the room. */
+@media (width >= 40rem) {
+  [data-osd] .player-band [data-end-time] {
+    display: none;
+  }
 }
 /* Status over a picture is the picture's: centred on it, above the scrims and below the panels. */
 .player-status {
@@ -1241,27 +1243,46 @@ html:has([data-slot="popover-content"]) .player-next-up {
     column-gap: 0.5rem;
   }
 }
-/* Phones, at the bar's breakpoint (sm): a centred transport leaves room for two tools, so the transport leads, its glyph
-   under the position as the last tool's is under the time left, and every tool stays. Without gaps the seven 44px
-   targets fill 320px exactly, touching but never overlapping; anything narrower scrolls the row. */
+/* Phones, at the bar's breakpoint (sm), have the height rather than the width: the times under the line, the transport in
+   a row of its own across the screen, then where it plays and the other tools. */
 @media (width < 40rem) {
-  .player-control-row {
-    min-width: max-content;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 0;
+  .player-timeline:has([role="slider"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
   }
-  .player-control-row > div {
-    gap: 0;
+  .player-timeline:has([role="slider"]) > .relative {
+    grid-column: 1 / -1;
+  }
+  .player-timeline:has([role="slider"]) [data-time-labels] > span:first-child {
+    grid-row: 2;
+  }
+  .player-timeline:has([role="slider"]) [data-time-labels] > span:last-child {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .player-control-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
   }
   .player-control-row > .player-transport {
     grid-column: 1;
-    justify-self: start;
-    margin-left: -0.625rem;
+    justify-self: stretch;
+    justify-content: space-between;
+    margin-inline: -0.625rem;
+  }
+  /* Live there is no ten seconds back or on, and three buttons at the edges would be far apart. */
+  .player-control-row > .player-transport:not(:has([data-skips])) {
+    justify-content: center;
+    gap: 2rem;
   }
   .player-control-row > [data-player-tools] {
-    grid-column: 2;
+    grid-column: 1;
+    justify-self: stretch;
+    gap: 0;
   }
-  /* The bar keeps only Open player on phones, so the band's empty last slot has no x to keep: the tools end at the gutter. */
+  .player-control-row > [data-player-tools] > :first-child {
+    margin-right: auto;
+  }
   .player-control-row span[data-player-last] {
     display: none;
   }
@@ -1282,7 +1303,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   }
   [data-artwork-stage] .player-main,
   .player-summary {
-    gap: 0.5rem;
+    gap: 0.5rem 1.5rem;
   }
   /* Short windows keep the artwork beside the copy; stacking would collapse the artwork. Keep the display type,
      and scroll the copy if it cannot fit. */

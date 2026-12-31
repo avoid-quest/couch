@@ -1,8 +1,8 @@
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PlayButton, Time, TimeSlider, useMedia } from "@videojs/react";
-import { Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { PlayButton, SeekButton, Time, TimeSlider, useMedia } from "@videojs/react";
+import { Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
@@ -277,12 +277,43 @@ export function PlaybackTimeline({
           {!live && length ? (
             <>
               <Time.Value type="remaining" negativeSign="−" />
-              <span data-end-time> ends {formatEndTime(remaining)}</span>
+              <span data-end-time>, ends {formatEndTime(remaining)}</span>
             </>
           ) : null}
         </span>
       </div>
     </div>
+  );
+}
+
+/** Ten seconds back or on, for a finger, a mouse and a remote as J and L are for the keys. Pressed closely they go as one. */
+function SkipButton({ seconds, disabled }: { seconds: -10 | 10; disabled: boolean }) {
+  const media = useMedia();
+  const label = seconds < 0 ? "Back 10 seconds" : "Forward 10 seconds";
+  const Turn = seconds < 0 ? RotateCcw : RotateCw;
+  return (
+    <SeekButton
+      seconds={seconds}
+      disabled={disabled}
+      label={label}
+      onClickCapture={() => media instanceof CouchMedia && media.seekKey()}
+      render={(props) => (
+        <Button
+          {...props}
+          data-skips
+          variant="ghost"
+          size="icon-lg"
+          className={cn(transportInk, "relative [&_svg]:size-7")}
+          title={label}
+          disabled={disabled}
+        >
+          <Turn aria-hidden="true" strokeWidth={1.6} />
+          <span aria-hidden="true" className="absolute text-[.5625rem] leading-none font-bold">
+            10
+          </span>
+        </Button>
+      )}
+    />
   );
 }
 
@@ -296,6 +327,7 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
  * With `pageFirst`, a page change's first key lands on that slot, never on Stop beside it. Keys and the timeline seek.
  * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `asksHere` lets Stop ask whether only
  * this device stops; a Remote stops what its TV plays. Without `skips` there is no Next, over the mixer on a phone.
+ * `seeks` puts ten seconds back and on around Play, for what has a place to go to.
  */
 export function PlaybackTransport({
   state,
@@ -306,17 +338,27 @@ export function PlaybackTransport({
   moreClassName,
   asksHere = true,
   skips = true,
+  seeks = false,
 }: Props & {
   pageFirst?: boolean;
   className?: string;
   moreClassName?: string;
   asksHere?: boolean;
   skips?: boolean;
+  seeks?: boolean;
 }) {
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
-  const { available, transportReady, pausable, stoppable, nextReady, hasNext, programme } =
-    playbackCapabilities(state, connected);
+  const {
+    available,
+    transportReady,
+    pausable,
+    stoppable,
+    nextReady,
+    hasNext,
+    programme,
+    seekable,
+  } = playbackCapabilities(state, connected);
   // A Live has its own bar and page (sections/live).
   if (livePlayback(state)) return null;
   const ended = player.status === "ended" && !!current,
@@ -331,12 +373,16 @@ export function PlaybackTransport({
     stoppable,
     nextReady && hasNext,
   ];
+  const hasPlace =
+    seeks && !!current && !current.endless && !isRadio(current) && playbackControls(state).seek;
+  const cannotSeek = !transportReady || !seekable;
   return (
     <div
       className={cn("flex shrink-0 items-center gap-0.5", className)}
       role="group"
       aria-label="Playback controls"
     >
+      {hasPlace && <SkipButton seconds={-10} disabled={cannotSeek} />}
       {/* Video.js's own Play button: CouchMedia sends Play, Pause, Replay and Try again to Core. */}
       <PlayButton
         disabled={!enabled[0]}
@@ -362,6 +408,7 @@ export function PlaybackTransport({
           </Button>
         )}
       />
+      {hasPlace && <SkipButton seconds={10} disabled={cannotSeek} />}
       {/* Its question is about what plays now: with something else in view it closes. */}
       <StopButton
         key={state.playback}

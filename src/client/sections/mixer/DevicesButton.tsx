@@ -37,6 +37,8 @@ type Props = {
   label?: string;
   /** In the player that a Remote opened: Stop there is the TV's, and what else plays isn't its matter. */
   isRemote?: boolean;
+  /** By its name on a phone too, where a row has the room. */
+  named?: boolean;
   /** What else plays stands under the devices too: the player has no header for it. */
   elsewhere?: boolean;
 };
@@ -55,6 +57,7 @@ function Panel({
   label,
   isRemote = false,
   elsewhere = false,
+  named = false,
 }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -86,8 +89,8 @@ function Panel({
   };
   const { id, name: place } = shownPlace(state);
   const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
-  // A phone's bar and player say the place themselves.
-  const isSign = isPlaying && !label;
+  // A phone's bar says the place itself.
+  const isSign = isPlaying && !label && !named;
   const trigger = (
     <Button
       ref={button}
