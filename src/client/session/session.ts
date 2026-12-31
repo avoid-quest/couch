@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { Hex } from "effect/encoding";
 import { forgetCoreAnswers, thisTab } from "../api/client";
 import { errorText } from "../error-text";
@@ -78,6 +79,55 @@ type Pending = {
 const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
   a?.origin === b?.origin && a?.token === b?.token && a?.installationId === b?.installationId;
 
+// Versions trigger query invalidation without re-rendering SessionGate; positionAt lives on clock.
+const ignoredSessionFields = new Set(["versions", "positionAt"]);
+
+function sameRecord(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  skip?: ReadonlySet<string>,
+): boolean {
+  let aCount = 0;
+  for (const key in a) {
+    if (!Object.hasOwn(a, key) || skip?.has(key)) continue;
+    aCount++;
+    if (!Object.hasOwn(b, key) || !sameValue(a[key], b[key])) return false;
+  }
+  let bCount = 0;
+  for (const key in b) {
+    if (!Object.hasOwn(b, key) || skip?.has(key)) continue;
+    bCount++;
+  }
+  return aCount === bCount;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
+    return true;
+  }
+  if (Predicate.isObject(a) && Predicate.isObject(b)) return sameRecord(a, b);
+  return false;
+}
+
+function sameSessionState(previous: ClientSessionState | null, next: ClientSessionState): boolean {
+  if (!previous) return false;
+  return (
+    Predicate.isObject(previous) &&
+    Predicate.isObject(next) &&
+    sameRecord(previous, next, ignoredSessionFields)
+  );
+}
+
+const sameClock = (a: PlaybackClock, b: PlaybackClock) =>
+  a.playbackId === b.playbackId &&
+  a.position === b.position &&
+  a.duration === b.duration &&
+  a.at === b.at &&
+  a.rate === b.rate;
+
 /** Play here is likely: its Play goes to this Device, or it shares its screen or speakers. */
 const mayPlayHere = (state: SessionState) => {
   const { audio, video } = localDeviceSharing();
@@ -97,8 +147,12 @@ export function createId() {
 export function useSession(
   credentials: Credentials | null,
   onNavigation?: (key: NavigationKey) => void,
+  onVersions?: (versions: SessionState["versions"]) => void,
 ) {
   const navigate = useEffectEvent((key: NavigationKey) => onNavigation?.(key));
+  const reportVersions = useEffectEvent((versions: SessionState["versions"]) =>
+    onVersions?.(versions),
+  );
   const [connectionDetails, setConnectionDetails] = useState(knownConnection);
   const [owner, setOwner] = useState(credentials);
   const currentCredentials = useRef(credentials);
@@ -106,6 +160,7 @@ export function useSession(
   const [identity, setIdentity] = useState<DeviceIdentity | null>(null);
   const [credentialRejected, setCredentialRejected] = useState(false);
   const [state, setState] = useState<ClientSessionState | null>(null);
+  const [devicesVersion, setDevicesVersion] = useState<number | undefined>(undefined);
   const observation = useRef<SessionState | null>(null);
   const [clock, setClock] = useState<PlaybackClock>(emptyPlaybackClock);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
@@ -161,6 +216,7 @@ export function useSession(
 
   useEffect(() => {
     setState(null);
+    setDevicesVersion(undefined);
     observation.current = null;
     setClock(emptyPlaybackClock);
     // Rechecking the same connection does not discard its browsing cache.
@@ -248,6 +304,7 @@ export function useSession(
       observation.current = null;
       setClock(emptyPlaybackClock);
       setState(null);
+      setDevicesVersion(undefined);
       setIdentity(null);
       setCredentialRejected(true);
       hearLive(false);
@@ -506,18 +563,22 @@ export function useSession(
               playback.outputs.some((output) => output.deviceId === deviceId() && output.sound),
             )?.status ?? "idle";
           reportPlayback();
+          reportVersions(whole.versions);
           const { position, duration, ...player } = whole.player;
+          const nextState: ClientSessionState = { ...whole, player };
+          const nextClock: PlaybackClock = {
+            playbackId: player.playbackId,
+            position,
+            duration,
+            at: whole.positionAt ?? coreNow(),
+            rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
+          };
           // Drawn in one piece, a state holds up the load that follows it, and then the browser's request for the media.
           startTransition(() => {
-            setState({ ...whole, player });
+            setDevicesVersion(whole.versions?.devices);
+            setState((previous) => (sameSessionState(previous, nextState) ? previous : nextState));
             // The state's position is Core's anchor: where it was at positionAt, moving at its speed while it plays.
-            setClock({
-              playbackId: player.playbackId,
-              position,
-              duration,
-              at: whole.positionAt ?? coreNow(),
-              rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
-            });
+            setClock((previous) => (sameClock(previous, nextClock) ? previous : nextClock));
             setStatus("connected");
           });
           // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
@@ -561,13 +622,14 @@ export function useSession(
             ...previous,
             player: { ...previous.player, position: message.position, duration: message.duration },
           };
-          setClock({
+          const nextClock: PlaybackClock = {
             playbackId: message.playbackId,
             position: message.position,
             duration: message.duration,
             at: message.at,
             rate: message.rate,
-          });
+          };
+          setClock((previous) => (sameClock(previous, nextClock) ? previous : nextClock));
         } else if (message.type === "time") {
           if (typeof message.now !== "number" || !Number.isFinite(message.now)) {
             connection.close(4002, "Invalid response");
@@ -746,7 +808,7 @@ export function useSession(
     credentials?.installationId,
     current,
     status,
-    state?.versions?.devices,
+    devicesVersion,
   ]);
 
   // Command/Undo readers see observations synchronously, before React commits a tick.

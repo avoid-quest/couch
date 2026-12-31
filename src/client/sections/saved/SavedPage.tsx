@@ -95,7 +95,7 @@ function SavedList() {
   const [sort, setSort] = useState<SavedSort>(lastSort);
   const [picked, setPicked] = useState<ReadonlySet<string>>();
   const [length, setLength] = useState(pageLength);
-  const { all, move, moveError, isPending, failed, listCount } = useKept();
+  const { all, move, moveError, isPending, failed, listCount } = useKept(tab);
   const actions = useKeptActions((id) => void navigate({ search: { list: id } }));
   const shown = useMemo(() => keptFor(all, tab, sort, q), [all, tab, sort, q]);
   const list = useRef<HTMLUListElement>(null);

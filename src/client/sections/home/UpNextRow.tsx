@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { X } from "lucide-react";
 import { Button, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@avoid.quest/ui";
 import { artShape, majorityShape, type ArtShape } from "@/art-shape";
@@ -10,7 +10,7 @@ import { ShelfHeading } from "@/components/Shelf";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/shell-context";
-import { usePlaybackClock } from "@/session/playback-clock";
+import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
@@ -43,8 +43,7 @@ export function UpNextRow() {
   const { credentials, available, current } = useShell();
   const { state, connected, run } = useSessionGate();
   const [isOpen, setIsOpen] = useState(false);
-  const playbackClock = usePlaybackClock();
-  const now = useDurationClock();
+  const clockContext = useContext(PlaybackClockContext);
   const queue = state?.queue ?? [];
   const currentIndex = queue.findIndex((entry) => entry.id === state?.currentEntryId);
   const cursor =
@@ -52,16 +51,19 @@ export function UpNextRow() {
       ? currentIndex
       : queue.findIndex((entry) => entry.id === state?.queueCursorEntryId);
   const upcoming = playbackControls(state).queue ? queue.slice(cursor + 1) : [];
+  // End times stand still while playing at constant speed, so only tick while paused or idle with upcoming items.
+  const tickedNow = useDurationClock(upcoming.length > 0 && clockContext.rate === 0);
+  const now = tickedNow || Date.now();
   const shape = majorityShape(upcoming.slice(0, listLength).map(entryShape));
   const length = current
     ? current.endless
       ? null
-      : playbackClock.duration || knownLength(current)
+      : clockContext.duration || knownLength(current)
     : 0;
   let clock =
     length == null
       ? null
-      : Math.max(0, length - playbackClock.position) / (state?.player.speed || 1);
+      : Math.max(0, length - positionAt(clockContext)) / (state?.player.speed || 1);
   const plan = upcoming.map((entry) => {
     const starts = clock,
       seconds = knownLength(entry);

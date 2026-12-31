@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
@@ -251,12 +251,19 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const { openDetails, menu } = useHistoryActions();
-  const history = useQuery({ ...historyQuery(credentials), enabled: connected });
-  const items = useKeptOrder(
-    history.data?.items.filter((item) => !holds(item)) ?? [],
-    (item) => item.mediaId,
-    !history.isPending,
-  ).slice(0, shelfLength);
+  const selectRecent = useCallback(
+    (data: { items: HistoryItem[] }) => data.items.filter((item) => !holds(item)),
+    [holds],
+  );
+  const history = useQuery({
+    ...historyQuery(credentials),
+    enabled: connected,
+    select: selectRecent,
+  });
+  const items = useKeptOrder(history.data ?? [], (item) => item.mediaId, !history.isPending).slice(
+    0,
+    shelfLength,
+  );
   const title = homeRowLabels.recent;
   const shape = shelfShape(items.map(historyShape));
   if (history.error && !history.data)

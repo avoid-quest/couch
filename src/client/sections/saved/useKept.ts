@@ -10,6 +10,7 @@ import { applyIdOrder } from "@/lib/order";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { orderPast, type Kept } from "./kept";
+import type { SavedTab } from "./saved-tabs";
 
 type Ordered = "later" | "provider" | "radio";
 const paths = {
@@ -19,16 +20,18 @@ const paths = {
 } as const satisfies Record<Ordered, string>;
 
 /** Everything Saved holds, from each of Core's lists in its own order, and a way to change that order. */
-export function useKept() {
+export function useKept(tab?: SavedTab) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
+  const needsPlayed = tab === "played";
   const enabled = { enabled: connected };
   const later = useQuery({ ...forLaterQuery(credentials), ...enabled });
   const favorites = useQuery({ ...providerFavoritesQuery(credentials), ...enabled });
   const stations = useQuery({ ...radioFavoritesListQuery(credentials), ...enabled });
   const lists = useQuery({ ...playlistsQuery(credentials), ...enabled });
-  const played = useQuery({ ...historyQuery(credentials), ...enabled });
+  // Only the Played tab shows history; leaving it disabled elsewhere avoids refetching and re-rendering on progress saves.
+  const played = useQuery({ ...historyQuery(credentials), enabled: connected && needsPlayed });
   const keys = {
     later: forLaterQuery(credentials).queryKey,
     provider: providerFavoritesQuery(credentials).queryKey,
@@ -69,14 +72,14 @@ export function useKept() {
         item,
         at: item.updatedAt,
       })),
-      ...(played.data?.items ?? []).map((item): Kept => ({
+      ...(needsPlayed ? (played.data?.items ?? []) : []).map((item): Kept => ({
         key: `played:${item.mediaId}`,
         kind: "played",
         item,
         at: item.lastPlayedAt ?? undefined,
       })),
     ];
-  }, [later.data, favorites.data, stations.data, lists.data, played.data, moving]);
+  }, [later.data, favorites.data, stations.data, lists.data, needsPlayed, played.data, moving]);
   /** Past the next one of its kind that is `shown`, up or down; undefined where it can't go. */
   const move = (kept: Kept, by: -1 | 1, shown: Kept[]) => {
     const { kind } = kept;
@@ -84,13 +87,14 @@ export function useKept() {
     const order = orderPast(all, shown, kept, by);
     return order && (() => reorder.mutate({ kind, order }));
   };
-  const named = [
-    { what: "What you saved", query: later },
-    { what: "Your channels", query: favorites },
-    { what: "Your stations", query: stations },
-    { what: "Your lists", query: lists },
-    { what: "Played", query: played },
-  ];
+  const named = needsPlayed
+    ? [{ what: "Played", query: played }]
+    : [
+        { what: "What you saved", query: later },
+        { what: "Your channels", query: favorites },
+        { what: "Your stations", query: stations },
+        { what: "Your lists", query: lists },
+      ];
   return {
     all,
     move,

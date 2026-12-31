@@ -67,30 +67,37 @@ export function useNothingYet() {
   const { credentials, recentRadio } = useShell();
   const { connected } = useSessionGate();
   const enabled = { enabled: connected };
+  // `every` short-circuits once one list isn't empty; tracking only `data` keeps the skipped queries from re-rendering
+  // Home on staleTime or refetch status ticks.
   const later = useQuery({
     ...forLaterQuery(credentials),
     ...enabled,
     select: ({ items }) => items.length,
+    notifyOnChangeProps: ["data"],
   });
   const played = useQuery({
     ...historyQuery(credentials),
     ...enabled,
     select: ({ items }) => items.length,
+    notifyOnChangeProps: ["data"],
   });
   const channels = useQuery({
     ...providerFavoritesQuery(credentials),
     ...enabled,
     select: ({ favorites }) => favorites.length,
+    notifyOnChangeProps: ["data"],
   });
   const stations = useQuery({
     ...radioFavoritesListQuery(credentials),
     ...enabled,
     select: ({ favorites }) => favorites.length,
+    notifyOnChangeProps: ["data"],
   });
   const lists = useQuery({
     ...playlistsQuery(credentials),
     ...enabled,
     select: ({ playlists }) => playlists.length,
+    notifyOnChangeProps: ["data"],
   });
   const counts = [later, played, channels, stations, lists];
   return !recentRadio.length && counts.every(({ data }) => data === 0);

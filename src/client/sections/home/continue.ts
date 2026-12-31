@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { continueQuery } from "@/api/progress";
 import { mediaCaption, metaLine } from "@/media-caption";
@@ -11,6 +11,13 @@ import { useKeptOrder } from "./home-rows";
 
 // One programme can be known by each form of its link (a share's ?si=, a moved catalogue).
 const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url) ?? url;
+const emptyItems: HistoryItem[] = [];
+
+type SelectedContinue = {
+  heldIds: string[];
+  heldUrls: string[];
+  visible: HistoryItem[];
+};
 
 /**
  * What Continue shows. What played when Home opened is the bar's (or Playing now's) to show, so it stays out until it
@@ -19,35 +26,63 @@ const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url)
 export function useContinue(enabled: boolean) {
   const { credentials, current } = useShell();
   const { state, connected } = useSessionGate();
-  const query = useQuery({ ...continueQuery(credentials), enabled: connected && enabled });
   const playing = (state?.playbacks ?? [])
     .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
     .map((playback) => playback.mediaId);
   const [playedAtOpen, setPlayedAtOpen] = useState<(string | undefined)[]>();
   if (state && !playedAtOpen) setPlayedAtOpen(playing);
-  const held = query.data?.items ?? [];
-  const stillPlaying = playing.filter((id) => id && playedAtOpen?.includes(id));
-  // What failed here is in the bar too, with why.
-  const isInBar = (item: HistoryItem) =>
-    stillPlaying.includes(item.mediaId) ||
-    (!!current && item.queueEntryId === current.id && state?.player.status === "error");
-  const kept = useKeptOrder(
-    held.filter((item) => !isInBar(item)),
-    (item) => item.mediaId,
-    !!state && !query.isPending,
-  ).slice(0, continueShown);
+  const stillPlaying = useMemo(
+    () =>
+      (state?.playbacks ?? [])
+        .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
+        .map((playback) => playback.mediaId)
+        .filter((id): id is string => !!id && !!playedAtOpen?.includes(id)),
+    [state?.playbacks, playedAtOpen],
+  );
+  const erroredCurrentId = state?.player.status === "error" ? current?.id : undefined;
+  // Filter hidden playing items inside select so Query's structural sharing skips re-rendering Home when only the
+  // playing item's progress changed.
+  const select = useCallback(
+    (data: { items: HistoryItem[] }): SelectedContinue => {
+      const inBar = new Set(stillPlaying);
+      const heldIds: string[] = [];
+      const heldUrls: string[] = [];
+      const visible: HistoryItem[] = [];
+      for (const item of data.items) {
+        heldIds.push(item.mediaId);
+        if (item.url) heldUrls.push(item.url);
+        if (
+          !inBar.has(item.mediaId) &&
+          !(erroredCurrentId && item.queueEntryId === erroredCurrentId)
+        ) {
+          visible.push(item);
+        }
+      }
+      return { heldIds, heldUrls, visible };
+    },
+    [stillPlaying, erroredCurrentId],
+  );
+  const query = useQuery({
+    ...continueQuery(credentials),
+    enabled: connected && enabled,
+    select,
+  });
+  const visible = query.data?.visible ?? emptyItems;
+  const kept = useKeptOrder(visible, (item) => item.mediaId, !!state && !query.isPending).slice(
+    0,
+    continueShown,
+  );
   // The same list as long as it says the same, so a volume change elsewhere draws no row.
-  const items = useMemo(() => kept, [query.data, kept.map((item) => item.mediaId).join()]);
+  const items = useMemo(() => kept, [visible, kept.map((item) => item.mediaId).join()]);
   // The other rows leave out what Continue holds and what the bar does.
-  const key = [...held.map((item) => item.mediaId), ...stillPlaying].join();
+  const heldIds = query.data?.heldIds;
+  const heldUrls = query.data?.heldUrls;
+  const key = [...(heldIds ?? []), ...stillPlaying].join();
   const holds = useMemo(() => {
-    const ids = new Set([
-      ...held.flatMap((item) => [item.mediaId, item.url && identityOf(item.url)]),
-      ...stillPlaying,
-    ]);
+    const ids = new Set([...(heldIds ?? []), ...(heldUrls ?? []).map(identityOf), ...stillPlaying]);
     return (item: { mediaId?: string; url?: string }) =>
       (!!item.mediaId && ids.has(item.mediaId)) || (!!item.url && ids.has(identityOf(item.url)));
-  }, [key]);
+  }, [key, heldUrls]);
   return {
     items,
     holds,
