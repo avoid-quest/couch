@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import type { ClientSessionState } from "../src/client/session/session";
 import {
   arrange,
+  cantMix,
   chooserFor,
   chooserRequest,
   choosesPlace,
   counts,
   hereToo,
+  noTone,
   picker,
   playOnTargets,
   reopens,
@@ -650,4 +652,46 @@ test("the mixer chooses where Play goes while nothing plays, or while what waits
     queue: [{ id: "e", title: "Mac · Screen", source: "live:s", liveSourceId: "s" }],
   });
   expect(choosesPlace(share, false)).toBe(false);
+});
+
+test("Bass and Treble say where they do nothing: in a Live, a share straight from its sender, and a browser that can't", () => {
+  const why = (playback: Partial<PlaybackSummary>, player = {}, view = "film") => {
+    const outputs = [both("tv")];
+    const state = session({ outputs, playback: view });
+    return noTone(
+      {
+        ...state,
+        player: { ...state.player, ...player },
+        playbacks: [{ ...state.playbacks![0]!, id: "film", outputs, ...playback }],
+      },
+      "tv",
+    );
+  };
+  expect(why({ mode: "live", delivery: "scheduled" })).toMatch(
+    /don't work in a Live\. What you set/,
+  );
+  expect(why({ delivery: "webrtc" })).toMatch(/with a shared screen or sound/);
+  // In sync, and as sound alone, a share goes through Couch.
+  expect(why({ liveSourceId: "share", delivery: "scheduled" })).toBeUndefined();
+  expect(why({ delivery: "direct" })).toBeUndefined();
+  const blocked = { cantMix: true };
+  expect(why({ delivery: "direct" }, blocked)).toMatch(/in this device's browser/);
+  // In a group each device has them, and what this window looks at says nothing of another playback.
+  expect(why({ delivery: "scheduled" }, blocked)).toBeUndefined();
+  expect(why({ delivery: "direct" }, blocked, "radio")).toBeUndefined();
+  // Core keeps them for a device that plays nothing or is off, too.
+  expect(noTone(session({ outputs: [], playbacks: [] }), "tv")).toBeUndefined();
+});
+
+test("a browser that can't mix keeps the compressor off only while one device plays alone", () => {
+  const state = (delivery: PlaybackSummary["delivery"]) => {
+    const now = session({ outputs: [both("tv")] });
+    return {
+      ...now,
+      player: { ...now.player, cantMix: true },
+      playbacks: [{ ...now.playbacks![0]!, delivery }],
+    };
+  };
+  expect(cantMix(state("direct"))).toBe(true);
+  expect(cantMix(state("scheduled"))).toBe(false);
 });

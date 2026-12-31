@@ -598,7 +598,6 @@ test("what plays goes on while Core sends it again for the compressor or FX, and
 test("the page learns what this Device's player can't do, and how it plays", () => {
   load({ compressor });
   expect(now()).toMatchObject({
-    cantCompress: false,
     playbackId: "playback",
     throughWebAudio: false,
   });
@@ -607,8 +606,6 @@ test("the page learns what this Device's player can't do, and how it plays", () 
   says({ url: undefined });
   tell({ settings: { ...compressor, enabled: false }, type: "compressor" });
   expect(now()?.throughWebAudio).toBe(true);
-  says({ url: "https://couch.example/film.mp4", without: ["mixing"] });
-  expect(now()?.cantCompress).toBe(true);
   tell({ type: "stop" });
   expect(now()).toBeNull();
 });
