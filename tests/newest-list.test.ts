@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { newestLast, newestPart } from "../src/client/sections/home/newest-list";
+import { newestLast, newestPart } from "../src/shared/newest-list";
 import type { ProviderItem } from "../src/shared/providers";
 
 const item = (title: string, url: string, kind: ProviderItem["kind"] = "collection") =>

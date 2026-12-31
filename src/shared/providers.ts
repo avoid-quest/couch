@@ -42,6 +42,8 @@ export type ProviderItem = {
   /** Canonical containing list, with its zero-based occurrence when known. */
   collection?: MediaCollection;
   duration?: number;
+  /** When it came out (ISO 8601), where its source says so. */
+  publishedAt?: string;
   live?: boolean;
   /** The same recording's pages on other sources (a radio episode's Mixcloud and SoundCloud uploads), so search shows it once. */
   copies?: string[];

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { forLaterQuery } from "@/api/for-later";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { historyQuery } from "@/api/progress";
-import { providerFavoritesQuery } from "@/api/providers";
+import { newestQuery, providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackControls } from "@/session/playback-controls";
@@ -38,6 +38,11 @@ export function useFilledRows(
         favorites.some((item) => item.provider === provider && !pageSection(item)),
       ),
   });
+  const newest = useQuery({
+    ...newestQuery(credentials),
+    enabled: has("new"),
+    select: ({ items, isReading }) => items.length > 0 || (isReading ? undefined : false),
+  });
   const channels = useQuery({
     ...iptvSourcesQuery(credentials),
     enabled: has("live-tv"),
@@ -56,6 +61,7 @@ export function useFilledRows(
   });
   return (id: HomeRow["id"]): boolean | undefined => {
     if (id === "continue") return continued.isPending ? undefined : continued.items.length > 0;
+    if (id === "new") return newest.data;
     if (id === "later") return later.data;
     if (id === "recent") return recent.data;
     if (id === "live-tv") return channels.data;

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UC3I2GFN_F8WudD_2jUZbojA"/>
+ <id>yt:channel:3I2GFN_F8WudD_2jUZbojA</id>
+ <yt:channelId>3I2GFN_F8WudD_2jUZbojA</yt:channelId>
+ <title>KEXP</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UC3I2GFN_F8WudD_2jUZbojA"/>
+ <author><name>KEXP</name><uri>https://www.youtube.com/channel/UC3I2GFN_F8WudD_2jUZbojA</uri></author>
+ <published>2007-06-08T21:56:17+00:00</published>
+ <entry>
+  <id>yt:video:4VoUofxlNsE</id>
+  <yt:videoId>4VoUofxlNsE</yt:videoId>
+  <yt:channelId>UC3I2GFN_F8WudD_2jUZbojA</yt:channelId>
+  <title>GEORGE - Full Performance (Live on KEXP)</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=4VoUofxlNsE"/>
+  <author><name>KEXP</name><uri>https://www.youtube.com/channel/UC3I2GFN_F8WudD_2jUZbojA</uri></author>
+  <published>2026-12-30T16:00:12+00:00</published>
+  <updated>2026-12-31T01:02:03+00:00</updated>
+  <media:group>
+   <media:title>GEORGE - Full Performance (Live on KEXP)</media:title>
+   <media:content url="https://www.youtube.com/v/4VoUofxlNsE?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/4VoUofxlNsE/hqdefault.jpg" width="480" height="360"/>
+   <media:description>http://KEXP.ORG presents GEORGE performing live.</media:description>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:SHORT000001</id>
+  <yt:videoId>SHORT000001</yt:videoId>
+  <title>A short</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/SHORT000001"/>
+  <author><name>KEXP</name></author>
+  <published>2026-12-30T18:00:12+00:00</published>
+ </entry>
+</feed>

@@ -15,10 +15,11 @@ import {
   type HomeRowId,
 } from "../../../shared/home";
 import type { CollectionLink } from "../../../shared/media";
-import { isPartOf } from "./newest-list";
+import { isPartOf } from "../../../shared/newest-list";
 
 export const homeRowLabels = {
   continue: "Continue",
+  new: "New",
   later: "For later",
   recent: "Played recently",
   upNext: "Up next",

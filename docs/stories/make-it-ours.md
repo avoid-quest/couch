@@ -5,7 +5,8 @@ Status: wip
 The flat is tired of one channel's reaction videos, so Irene uses **Hide titles
 with these words** and they're gone from everyone's Home and Search. At the end of
 Home she chooses **Edit Home**, hides the rows nobody uses and drags Live radio up; the TV
-follows at once, because the house has one Home. **Add to Home** on a radio show
+follows at once, because the house has one Home. **New**, near the top, has
+the latest from the channels they saved. **Add to Home** on a radio show
 she follows gives its newest episodes a row there too. On her own phone she makes
 the **Text size** bigger; her films play in Italian with **Audio language**. She
 makes the TV's interface bigger and taps **Keep**, and turns on **Send error

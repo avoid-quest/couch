@@ -70,5 +70,5 @@ before the work starts.
 | Hosting, the Couch switcher, keyboard shortcuts, media controls | Host on my computer |
 | TV mode, display, sound output, Bluetooth, TV pairing | Turn a computer into the TV |
 | App, media tool and TV updates; channels | Keep everything up to date |
-| Hidden, Home rows, Add to Home, text and TV size, quality, audio language | Make it ours |
+| Hidden, Edit Home, New, Add to Home, text and TV size, quality, audio language | Make it ours |
 | Roles, forgetting devices, admin recovery, network, relay | Look after the Couch |

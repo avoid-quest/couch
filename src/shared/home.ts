@@ -3,6 +3,7 @@ import { providerForUrl } from "./providers";
 /** Home's own rows, in the order a new Couch shows them: what was left and saved first, then the sources. */
 export const homeRowIds = [
   "continue",
+  "new",
   "later",
   "recent",
   "upNext",

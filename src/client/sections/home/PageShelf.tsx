@@ -13,7 +13,7 @@ import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { shelfLength } from "./HomeSources";
-import { newestLast, newestPart } from "./newest-list";
+import { newestLast, newestPart } from "../../../shared/newest-list";
 import { useLastHeight } from "./RowPlace";
 
 // A TV can show Home all day; four reads an hour are few for the source and soon enough for an episode.

@@ -14,6 +14,7 @@ import { useFilledRows } from "./filled-rows";
 import { useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
+import { NewRow } from "./NewRow";
 import { PageShelf } from "./PageShelf";
 import { RadioRow } from "./RadioRow";
 import { UpNextRow } from "./UpNextRow";
@@ -59,6 +60,7 @@ export function HomePage() {
       return provider && <PageShelf provider={provider} url={id} name={name} />;
     }
     if (id === "continue") return <ContinueRow {...continued} lead={lead === id} />;
+    if (id === "new") return <NewRow />;
     if (id === "later") return <LaterRow holds={holds} />;
     if (id === "recent") return <RecentRow holds={holds} />;
     if (id === "upNext") return <UpNextRow />;

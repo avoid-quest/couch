@@ -95,6 +95,7 @@ import { createRepacks } from "./ts-repack";
 import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
 import { createHome } from "./home";
+import { createNewest } from "./newest";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
 import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
@@ -4645,6 +4646,12 @@ export async function createHub(options: HubOptions) {
     onChange: () => invalidate("providers"),
     streamingCommunityOrigin: healStreamingCommunity,
   });
+  const whatsNew = createNewest({
+    databasePath: options.databasePath,
+    followed: providers.publishers,
+    read: providers.latest,
+    onChange: () => invalidate("providers"),
+  });
   const hidden = createHidden({
     databasePath: options.databasePath,
     onChange: () => invalidate("hidden"),
@@ -5685,6 +5692,8 @@ export async function createHub(options: HubOptions) {
             return cors(request, await forLater.handle(request, authorize, playedBy));
           if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
             return cors(request, await hidden.handle(request, authorize));
+          if (url.pathname === "/api/new")
+            return cors(request, whatsNew.handle(request, authorize));
           if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
             const pairedAt = playedBy && store.device(playedBy.deviceId)?.createdAt;
             return cors(request, await home.handle(request, authorize, pairedAt));
@@ -7115,6 +7124,7 @@ export async function createHub(options: HubOptions) {
       forLater.close();
       hidden.close();
       home.close();
+      whatsNew.close();
       radioProgramme?.close();
       songIdentification.close();
       radio.close();

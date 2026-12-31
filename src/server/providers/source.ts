@@ -133,6 +133,7 @@ export function sourceItem(provider: ProviderId, value: SourceItem): ProviderIte
     subtitle: label(value.subtitle, 300),
     live: value.live,
     duration: value.durationSec,
+    ...(value.publishedAt ? { publishedAt: value.publishedAt } : {}),
   };
   if (value.creator?.url && value.creator.url !== value.url)
     item.creator = {
