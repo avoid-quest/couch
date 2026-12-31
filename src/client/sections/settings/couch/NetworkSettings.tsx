@@ -227,7 +227,6 @@ export function NetworkSettings({
               : `Every paired device disconnects, including ${device}, until someone turns this on at ${couch}.`
         }
         verb="Turn off"
-        destructive
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);

@@ -29,11 +29,7 @@ export function BluetoothSettings({
   const queryClient = useQueryClient();
   const bluetooth = useQuery({ ...bluetoothQuery(credentials), enabled: connected });
   const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
-  const [confirm, setConfirm] = useState<{
-    address: string;
-    name: string;
-    op: "disconnect" | "forget";
-  } | null>(null);
+  const [forgetting, setForgetting] = useState<{ address: string; name: string } | null>(null);
   const operation = useRef<string | null>(null);
   const state = connected ? (bluetooth.data ?? null) : null;
   const send = (action: Omit<BluetoothAction, "owner">) =>
@@ -193,7 +189,7 @@ export function BluetoothSettings({
                   aria-label={`${device.connected ? "Disconnect" : "Connect"} ${device.name}`}
                   onClick={() =>
                     device.connected
-                      ? setConfirm({ address: device.address, name: device.name, op: "disconnect" })
+                      ? change({ op: "disconnect", device: device.address })
                       : change({ op: device.paired ? "connect" : "pair", device: device.address })
                   }
                 >
@@ -206,8 +202,7 @@ export function BluetoothSettings({
                     actions={[
                       {
                         label: "Forget",
-                        run: () =>
-                          setConfirm({ address: device.address, name: device.name, op: "forget" }),
+                        run: () => setForgetting(device),
                       },
                     ]}
                   />
@@ -224,21 +219,15 @@ export function BluetoothSettings({
         )}
       </SettingsSection>
       <Confirm
-        open={!!confirm}
-        title={
-          confirm?.op === "forget" ? `Forget ${confirm.name}?` : `Disconnect ${confirm?.name}?`
-        }
-        description={
-          confirm?.op === "forget"
-            ? "You'll need to pair it again."
-            : "You can connect it again later."
-        }
-        verb={confirm?.op === "forget" ? "Forget" : "Disconnect"}
+        open={!!forgetting}
+        title={`Forget ${forgetting?.name}?`}
+        description="You'll need to pair it again."
+        verb="Forget"
         destructive
-        onCancel={() => setConfirm(null)}
+        onCancel={() => setForgetting(null)}
         onConfirm={() => {
-          setConfirm(null);
-          if (confirm) change({ op: confirm.op, device: confirm.address });
+          setForgetting(null);
+          if (forgetting) change({ op: "forget", device: forgetting.address });
         }}
       />
     </>

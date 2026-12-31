@@ -9,7 +9,7 @@
 @import "@fontsource-variable/mona-sans/wdth.css";
 /* The styles of the shared components that Couch uses. One that isn't named here has none. */
 @source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
-@source "../../node_modules/@avoid.quest/ui/dist/primitives/{alert-dialog,breadcrumb,button,button-group,checkbox,collapsible,dialog,dropdown-menu,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
+@source "../../node_modules/@avoid.quest/ui/dist/primitives/{breadcrumb,button,button-group,checkbox,collapsible,dialog,dropdown-menu,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
 
 @layer components {
   /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (now-playing bar, phone tabs). */
@@ -270,7 +270,7 @@
   --overlay: rgb(0 0 0 / 60%);
 }
 /* A dialog's or a sheet's title is display type, a step over what it says. */
-:is([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) {
+:is([data-slot="dialog-title"], [data-slot="sheet-title"]) {
   --text-base: 1.125rem;
   --font-weight-medium: 600;
   letter-spacing: -0.025em;

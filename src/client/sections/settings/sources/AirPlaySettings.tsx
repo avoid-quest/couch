@@ -161,8 +161,7 @@ function AirPlayControls({
             open={renewing}
             title="Change the AirPlay code?"
             description={`AirPlay restarts now${state?.sender ? `, so ${state.sender} stops playing here` : ""}. Every device that played here before must enter the new code the next time.`}
-            verb="New code"
-            destructive
+            verb="Change the code"
             busy={!connected || renew.isPending}
             onCancel={() => setRenewing(false)}
             onConfirm={() => {
