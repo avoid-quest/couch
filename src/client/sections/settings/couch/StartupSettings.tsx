@@ -1,13 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
-import { SettingsRow } from "@/components/SettingsRow";
-import {
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  Switch,
-} from "@avoid.quest/ui";
+import { SwitchRow } from "@/components/SettingsRow";
+import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
 import { startupQuery } from "@/api/settings";
 import type { StartupState } from "../../../../shared/startup";
@@ -31,7 +25,7 @@ export function StartupSettings({ credentials, connected }: Props) {
 
   return (
     <>
-      <SettingsRow
+      <SwitchRow
         label="Start on boot"
         description={
           <>
@@ -52,15 +46,10 @@ export function StartupSettings({ credentials, connected }: Props) {
             />
           )
         }
-      >
-        <Switch
-          size="sm"
-          aria-label="Start on boot"
-          checked={saving.isPending ? saving.variables : !!state?.enabled}
-          disabled={!connected || !state || saving.isPending}
-          onCheckedChange={(enabled) => saving.mutate(enabled)}
-        />
-      </SettingsRow>
+        checked={saving.isPending ? saving.variables : !!state?.enabled}
+        disabled={!connected || !state || saving.isPending}
+        onCheckedChange={(enabled) => saving.mutate(enabled)}
+      />
       <Collapsible>
         <CollapsibleTrigger
           render={<Button variant="ghost" className="-ml-2.5 text-muted-foreground" />}

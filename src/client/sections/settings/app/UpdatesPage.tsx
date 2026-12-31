@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Problem } from "@/components/Problem";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
-import { SelectList } from "@/components/SelectList";
+import { ChoiceRow, SettingsSection } from "@/components/SettingsRow";
 import { errorText } from "@/error-text";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";
 import { updateBusy } from "@/sections/updates/update-presentation";
+import type { UpdateChannel } from "../../../../shared/updates";
+import { Advanced } from "../Advanced";
 import { SettingsLayout } from "../SettingsLayout";
 import { useSettingsScope } from "../settings-scope";
 
+const updateChannels: { value: UpdateChannel; label: string }[] = [
+  { value: "latest", label: "Stable" },
+  { value: "preview", label: "Preview" },
+];
 const preview = "Preview gets new features first. Switch back anytime.";
 
 /** Every app this viewer can update (an admin the Couch's, anyone else this one), then each one's channel. */
@@ -26,33 +30,24 @@ function UpdatesContent() {
     <>
       <UpdateReview targets={targets} />
       {channels.length > 0 && (
-        <SettingsSection
-          title={channels.length > 1 ? "Channels" : undefined}
-          description={channels.length > 1 ? preview : undefined}
-        >
-          {channels.map(({ id, name, state }) => (
-            <SettingsRow
-              key={id}
-              label={channels.length > 1 ? name : "Channel"}
-              htmlFor={`update-channel-${id}`}
-              description={channels.length > 1 ? undefined : preview}
-            >
-              <Select
-                value={state!.channel}
+        <Advanced>
+          <SettingsSection
+            title={channels.length > 1 ? "Channels" : undefined}
+            description={channels.length > 1 ? preview : undefined}
+          >
+            {channels.map(({ id, name, state }) => (
+              <ChoiceRow
+                key={id}
+                label={channels.length > 1 ? name : "Channel"}
+                description={channels.length > 1 ? undefined : preview}
+                value={state?.channel ?? null}
+                options={updateChannels}
                 disabled={busy || checking || updateBusy(state)}
-                onValueChange={(value) => value && run(() => setChannel(id, value))}
-              >
-                <SelectTrigger id={`update-channel-${id}`} className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectList>
-                  <SelectItem value="latest">Stable</SelectItem>
-                  <SelectItem value="preview">Preview</SelectItem>
-                </SelectList>
-              </Select>
-            </SettingsRow>
-          ))}
-        </SettingsSection>
+                onValueChange={(value) => run(() => setChannel(id, value))}
+              />
+            ))}
+          </SettingsSection>
+        </Advanced>
       )}
       <Problem error={error} />
       {!targets.length && administrator && (

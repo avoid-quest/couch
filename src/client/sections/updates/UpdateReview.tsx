@@ -308,7 +308,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               )}
               {(targets.length > 0 || includesTools) && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={disabled || center.checking}
                   onClick={() => void check()}
                 >

@@ -67,7 +67,7 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
             {/* The Couch in use has no Switch, so its Forget stays a button. */}
             {item.origin !== origin ? (
               <>
-                <Button variant="outline" onClick={() => choose(item.origin)}>
+                <Button variant="secondary" onClick={() => choose(item.origin)}>
                   Switch
                 </Button>
                 <RowOptions

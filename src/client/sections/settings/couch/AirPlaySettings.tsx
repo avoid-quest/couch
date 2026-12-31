@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Switch } from "@avoid.quest/ui";
+import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { Button } from "@avoid.quest/ui";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
 import { Confirm } from "@/components/Confirm";
 
@@ -14,30 +14,23 @@ export function AirPlaySettings({
   credentials,
   connected,
   administrator,
-  couch,
 }: {
   availability?: AirPlayAvailability;
   credentials: ApiCredentials | null;
   connected: boolean;
   administrator: boolean;
-  couch: string;
 }) {
   if (!availability || availability === "unsupported" || !administrator || !credentials)
     return null;
-  const description = `Play sound from an iPhone, iPad or Mac on this network through ${couch}. It appears in Home's Playing now while a device plays.`;
-  return (
-    <AirPlayControls credentials={credentials} connected={connected} description={description} />
-  );
+  return <AirPlayControls credentials={credentials} connected={connected} />;
 }
 
 function AirPlayControls({
   credentials,
   connected,
-  description,
 }: {
   credentials: ApiCredentials;
   connected: boolean;
-  description: string;
 }) {
   const client = useQueryClient();
   const query = useQuery({ ...airplayQuery(credentials), enabled: connected });
@@ -65,11 +58,11 @@ function AirPlayControls({
     : state.status === "receiving"
       ? `${state.sender} is sending sound. It plays on this Couch by itself.`
       : state.status === "ready"
-        ? `Ready. On your device, choose ${state.name} in AirPlay${state.askCode ? ` and enter ${state.code} the first time` : ""}.`
+        ? `Ready. On an iPhone, iPad or Mac, choose ${state.name} in AirPlay.`
         : state.status === "starting"
           ? "Starting AirPlay…"
           : state.status === "waiting"
-            ? "Waiting for Share on network. AirPlay listens only while this Couch is shared on the network."
+            ? "Waiting for Share on network, in Network."
             : null;
   // Off where it can't run: another platform hides it, a build or computer without the receiver says why in one line.
   if (state?.status === "unsupported" && !state.enabled) return null;
@@ -80,12 +73,12 @@ function AirPlayControls({
       </SettingsSection>
     );
   return (
-    <SettingsSection title="AirPlay" description={description} data-tv-local-only>
-      <SettingsRow
+    <SettingsSection title="AirPlay" data-tv-local-only>
+      <SwitchRow
         label="Receive AirPlay"
         description={
           <span role="status">
-            {status ?? "Sound only. It plays a few seconds behind the sending device."}
+            {status ?? "Sound from an iPhone, iPad or Mac plays here, a few seconds later."}
           </span>
         }
         problem={
@@ -97,47 +90,37 @@ function AirPlayControls({
             <Problem error={state?.error} />
           )
         }
-      >
-        <Switch
-          size="sm"
-          aria-label="Receive AirPlay"
-          checked={toggle.isPending ? toggle.variables : (state?.enabled ?? false)}
-          disabled={
-            !connected ||
-            !state ||
-            (!usable && !state.enabled) ||
-            toggle.isPending ||
-            askCode.isPending ||
-            renew.isPending
-          }
-          onCheckedChange={(enabled) => toggle.mutate(enabled)}
-        />
-      </SettingsRow>
+        checked={toggle.isPending ? toggle.variables : (state?.enabled ?? false)}
+        disabled={
+          !connected ||
+          !state ||
+          (!usable && !state.enabled) ||
+          toggle.isPending ||
+          askCode.isPending ||
+          renew.isPending
+        }
+        onCheckedChange={(enabled) => toggle.mutate(enabled)}
+      />
       {state?.enabled && usable && (
-        <SettingsRow
+        <SwitchRow
           label="Ask for a code"
-          description="Off: any device on your network can play here without a code."
+          description="Off: anyone on your network can play here."
           problem={<NotSaved save={askCode} />}
-        >
-          <Switch
-            size="sm"
-            aria-label="Ask for a code"
-            checked={askCode.isPending ? askCode.variables : state.askCode}
-            disabled={!connected || toggle.isPending || askCode.isPending || renew.isPending}
-            onCheckedChange={(enabled) => askCode.mutate(enabled)}
-          />
-        </SettingsRow>
+          checked={askCode.isPending ? askCode.variables : state.askCode}
+          disabled={!connected || toggle.isPending || askCode.isPending || renew.isPending}
+          onCheckedChange={(enabled) => askCode.mutate(enabled)}
+        />
       )}
       {state?.enabled && usable && state.askCode && (
         <SettingsRow
           label="Code"
-          description="A device asks for it as its AirPlay password the first time it plays here. A new code makes every device enter it again."
+          description="A device asks for it the first time it plays here."
           problem={<Problem what="Couldn't change the code." error={renew.error} />}
         >
-          <span className="mr-auto text-sm tabular-nums">{state.code}</span>
+          <span className="text-body tabular-nums">{state.code}</span>
           {/* It takes the focus back when the dialog closes, so it stays enabled while the change is sent. */}
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={!connected || toggle.isPending || askCode.isPending}
             onClick={() => setRenewing(true)}
           >

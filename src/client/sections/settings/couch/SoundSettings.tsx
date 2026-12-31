@@ -1,23 +1,17 @@
 import { DidntLoad, Problem } from "@/components/Problem";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { soundQuery, soundView, type SoundView } from "@/api/settings";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Select, SelectItem, SelectTrigger, SelectValue, Spinner } from "@avoid.quest/ui";
-import { SelectList } from "@/components/SelectList";
+import { ChoiceRow, SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { Button } from "@avoid.quest/ui";
 import { DelayControl } from "@/components/DelayControl";
 import type { SoundState } from "../../../../shared/sound";
 
-export function SoundSettings({
-  credentials,
-  connected,
-  hostName,
-}: {
-  credentials: ApiCredentials;
-  connected: boolean;
-  hostName: string;
-}) {
+type SoundProps = { credentials: ApiCredentials; connected: boolean };
+
+/** The speakers of the computer that runs the Couch, and one change of them at a time. */
+function useSound({ credentials, connected }: SoundProps) {
   const queryClient = useQueryClient();
   const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
   const mutation = useMutation({
@@ -42,6 +36,15 @@ export function SoundSettings({
           () => false,
         )
       : Promise.resolve(false);
+  return { sound, state, mutation, pending, problem, change };
+}
+
+export function SoundSettings({
+  credentials,
+  connected,
+  hostName,
+}: SoundProps & { hostName: string }) {
+  const { sound, state, mutation, pending, problem, change } = useSound({ credentials, connected });
   const active = state?.test && ["starting", "playing"].includes(state.test.status);
   const selected = state?.routing?.selectedOutput;
   const selectedChoice = state?.choices.find(
@@ -56,156 +59,118 @@ export function SoundSettings({
     observedOutput &&
     `Playing on ${observedOutput.name}${observedOutput.muted ? ", muted" : observedOutput.volume !== null ? `, volume ${observedOutput.volume}%` : ""}`;
 
+  // The one that is chosen, else where the sound goes now.
+  const tested = active
+    ? state.test?.output
+    : (selectedOutput ?? observedOutput ?? state?.outputs[0])?.id;
+  const testedOutput = state?.outputs.find((output) => output.id === tested);
+  const testHelp = active
+    ? state.test?.status === "starting"
+      ? "Starting…"
+      : "Playing…"
+    : !state?.canTest
+      ? state?.testUnavailableReason || "Stop what plays to test the sound."
+      : state.test?.message || undefined;
+
+  if (sound.error && !state)
+    return (
+      <DidntLoad
+        title={`${hostName}'s speakers didn't load`}
+        error={sound.error}
+        onRetry={sound.refetch}
+      />
+    );
+  if (!state) return connected && <SettingsRowsSkeleton count={2} />;
   return (
-    <>
-      <SettingsSection>
-        {(state || !sound.error) && (
-          <SettingsRow
-            label="Output"
-            description={playing || undefined}
-            problem={
-              mutation.error ? (
-                problem("output", "profile")
-              ) : (
-                <Problem
-                  error={
-                    state?.routing?.error ||
-                    (unavailableSelected &&
-                      "These speakers are gone. Connect them again or choose others.")
-                  }
-                />
-              )
+    <SettingsSection>
+      <ChoiceRow
+        label="Sound output"
+        description={
+          state.choices.length ? playing || undefined : "No speakers found. Add some in Bluetooth."
+        }
+        value={selectedChoice?.key ?? null}
+        placeholder={
+          unavailableSelected ? `${selectedOutput?.name ?? "Output"}, unavailable` : "Choose"
+        }
+        options={state.choices.map((choice) => ({
+          value: choice.key,
+          label:
+            "output" in choice ? choice.output.name : `${choice.profile.name}, pauses what plays`,
+        }))}
+        disabled={!connected || pending || !!active || !state.routing || !state.choices.length}
+        onValueChange={(key) => {
+          const choice = state.choices.find((item) => item.key === key);
+          if (choice)
+            void ("output" in choice
+              ? change("output", { output: choice.output.id })
+              : change("profile", {
+                  profile: { card: choice.profile.card, profile: choice.profile.id },
+                }));
+        }}
+        problem={
+          mutation.error ? (
+            problem("output", "profile")
+          ) : (
+            <Problem
+              error={
+                state.routing?.error ||
+                (unavailableSelected &&
+                  "These speakers are gone. Connect them again or choose others.")
+              }
+            />
+          )
+        }
+      />
+      {tested && (
+        <SettingsRow
+          label="Test sound"
+          description={testHelp && <span role="status">{testHelp}</span>}
+          problem={problem("test", "stop")}
+        >
+          {/* It stays mounted and focusable as Play becomes Stop and back. */}
+          <Button
+            variant="secondary"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            disabled={
+              !connected ||
+              (!active &&
+                (!state.canTest ||
+                  !!testedOutput?.testBlocked ||
+                  testedOutput?.availability === "unavailable" ||
+                  !!testedOutput?.muted))
+            }
+            onClick={() =>
+              void (active
+                ? change("stop", { testId: state.test?.id })
+                : change("test", { output: tested }))
             }
           >
-            {state ? (
-              state.choices.length ? (
-                <Select
-                  value={selectedChoice?.key ?? null}
-                  disabled={!connected || pending || !!active || !state.routing}
-                  onValueChange={(key) => {
-                    const choice = state.choices.find((choice) => choice.key === key);
-                    if (choice)
-                      void ("output" in choice
-                        ? change("output", { output: choice.output.id })
-                        : change("profile", {
-                            profile: { card: choice.profile.card, profile: choice.profile.id },
-                          }));
-                  }}
-                >
-                  <SelectTrigger aria-label="Sound output" className="w-full max-w-sm">
-                    <SelectValue
-                      placeholder={
-                        unavailableSelected
-                          ? `${selectedOutput?.name ?? "Output"}, unavailable`
-                          : "Choose output"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectList>
-                    {state.choices.map((choice) => (
-                      <SelectItem key={choice.key} value={choice.key}>
-                        {"output" in choice
-                          ? choice.output.name
-                          : `${choice.profile.name}, pauses what plays`}
-                      </SelectItem>
-                    ))}
-                  </SelectList>
-                </Select>
-              ) : (
-                <Empty className="py-0">
-                  <EmptyHeader>
-                    <EmptyDescription>
-                      No speakers found. Add some in Bluetooth below.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )
-            ) : (
-              connected && (
-                <span
-                  role="status"
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  <Spinner />
-                  Loading…
-                </span>
-              )
-            )}
-          </SettingsRow>
-        )}
-        {sound.error && (
-          <DidntLoad
-            title={`${hostName}'s speakers didn't load`}
-            error={sound.error}
-            onRetry={sound.refetch}
-          />
-        )}
-      </SettingsSection>
-      {state && (
-        <SettingsSection title="Test & delay">
-          {state.audioDelay !== undefined && (
-            <SettingsRow
-              label="Audio delay"
-              htmlFor="sound-audio-delay"
-              description="Positive values play sound later."
-              problem={problem("delay")}
-            >
-              <DelayControl
-                id="sound-audio-delay"
-                value={state.audioDelay}
-                disabled={!connected || pending}
-                onApply={(delay) => change("delay", { delay })}
-              />
-            </SettingsRow>
-          )}
-          <SettingsRow
-            label="Test tone"
-            description={
-              <span role="status">
-                {active
-                  ? state.test!.status === "starting"
-                    ? "Starting…"
-                    : "Playing tone…"
-                  : !state.canTest
-                    ? state.testUnavailableReason || "Stop playback to test sound."
-                    : state.test?.message || "Plays a 3-second left/right tone."}
-              </span>
-            }
-            problem={problem("test", "stop")}
-          >
-            {active && <Spinner aria-hidden="true" />}
-            {/* Keep the output's button mounted and focusable during requests as Test becomes Stop and back. */}
-            {(active ? [state.test!.output] : state.outputs.map((output) => output.id)).map(
-              (id) => {
-                const output = state.outputs.find((output) => output.id === id);
-                return (
-                  <Button
-                    key={id}
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                    disabled={
-                      !connected ||
-                      (!active &&
-                        (!state.canTest ||
-                          !!output?.testBlocked ||
-                          output?.availability === "unavailable" ||
-                          !!output?.muted))
-                    }
-                    onClick={() =>
-                      void (active
-                        ? change("stop", { testId: state.test!.id })
-                        : change("test", { output: id }))
-                    }
-                  >
-                    {active ? "Stop" : `Test ${output!.name}`}
-                  </Button>
-                );
-              },
-            )}
-          </SettingsRow>
-        </SettingsSection>
+            {active ? "Stop" : "Play"}
+          </Button>
+        </SettingsRow>
       )}
-    </>
+    </SettingsSection>
+  );
+}
+
+/** Its sound later or earlier than the picture. */
+export function SoundDelay({ credentials, connected }: SoundProps) {
+  const { state, pending, change, problem } = useSound({ credentials, connected });
+  if (state?.audioDelay === undefined) return null;
+  return (
+    <SettingsRow
+      label="Audio delay"
+      htmlFor="sound-audio-delay"
+      description="In seconds. More than 0 plays the sound later."
+      problem={problem("delay")}
+    >
+      <DelayControl
+        id="sound-audio-delay"
+        value={state.audioDelay}
+        disabled={!connected || pending}
+        onApply={(delay) => change("delay", { delay })}
+      />
+    </SettingsRow>
   );
 }

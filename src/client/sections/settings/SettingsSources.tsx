@@ -11,10 +11,7 @@ import { settingsPages } from "../../../shared/settings-pages";
 import { IptvSettings } from "./sources/IptvSettings";
 import { RadioSettings } from "./sources/RadioSettings";
 import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings";
-import { AirPlaySettings } from "./sources/AirPlaySettings";
 import { HiddenSettings } from "./sources/HiddenSettings";
-import { useSettingsScope } from "./settings-scope";
-import { useSessionGate } from "@/session/session-context";
 import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
 // Sharing this device is on This device; these are the Couch's own sources.
@@ -32,7 +29,6 @@ export function SettingsSources({
 }
 
 function SourcesOverview({ credentials, connected, canManage }: SourceSettingsProps) {
-  const { details } = useSessionGate();
   const available = connected && !!credentials;
   const empty = { origin: "", token: "" };
   const iptv = useQuery({
@@ -47,7 +43,6 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
     ...streamingCommunityQuery(credentials ?? empty),
     enabled: available && canManage,
   });
-  const { couch } = useSettingsScope();
   const radioSources = radio.data?.sources.filter((item) => item.id !== avoidRadioPlaylistId);
   const failed = [iptv, radio, streaming].filter((query) => query.isError);
   const lists = iptv.data?.sources;
@@ -81,13 +76,6 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
           )}
         </SettingsSection>
       )}
-      <AirPlaySettings
-        availability={details?.airplay}
-        credentials={credentials}
-        connected={available}
-        administrator={canManage}
-        couch={couch}
-      />
       <HiddenSettings
         credentials={credentials}
         connected={available}

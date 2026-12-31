@@ -27,7 +27,6 @@ export function TvAppearancePreview({
           appearance={appearance}
           credentials={credentials}
           connected={connected}
-          administrator
           native
           previewOnly
         />

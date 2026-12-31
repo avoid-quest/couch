@@ -49,7 +49,6 @@ export function ThisDevicePage() {
               appearance={state.appearance}
               credentials={credentials}
               connected={connected}
-              administrator
               native
             />
           )
