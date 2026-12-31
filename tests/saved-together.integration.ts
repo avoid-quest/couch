@@ -466,3 +466,48 @@ test("a film that plays as somebody saves it stays where it is; one that waited 
     ],
   );
 });
+
+test("one saved thing that can't be read doesn't hide the others, and a list says what it holds now", async (t) => {
+  const couch = await authorityFixture(t);
+  t.after(couch.close);
+  const ask = async (path: string, body?: unknown) =>
+    (await couch.api(path, couch.devices[1]!.token, body)).json();
+  const db = openDatabase(couch.databasePath);
+  const list = (id: string, entries: string) =>
+    db
+      .query(
+        "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)",
+      )
+      .run(id, id, id, entries);
+  const song = (id: string) => ({
+    id,
+    title: id,
+    source: `web:https://soundcloud.com/a/${id}`,
+    duration: 60,
+  });
+  list("broken", "[{");
+  list("whole", JSON.stringify([song("one"), song("two")]));
+  const film = (id: string, entry: string) =>
+    db
+      .query("INSERT INTO for_later (id, source, entry, savedAt) VALUES (?, ?, ?, 1)")
+      .run(id, id, entry);
+  film("broken", "{");
+  film("film", JSON.stringify(song("film")));
+  db.close();
+  const lists = async () =>
+    (await ask("/api/playlists")).playlists.map(
+      ({ id, entryCount, totalDuration }: Record<string, unknown>) => [
+        id,
+        entryCount,
+        totalDuration,
+      ],
+    );
+  assert.deepEqual(await lists(), [["whole", 2, 120]]);
+  await ask("/api/playlists/whole", { revision: 1, operation: "remove", entryId: "one" });
+  assert.deepEqual(await lists(), [["whole", 1, 60]]);
+  const { items } = await ask("/api/for-later");
+  assert.deepEqual(
+    items.map(({ id }: { id: string }) => id),
+    ["film"],
+  );
+});

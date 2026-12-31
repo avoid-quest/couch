@@ -255,6 +255,39 @@ export function createPlaylists({
   const uniqueName = (name: string, id?: string) => {
     if (isTaken(name, id)) throw new PlaylistError("Another list has that name.", 409);
   };
+  type Size = Pick<SavedPlaylistSummary, "entryCount" | "totalDuration">;
+  const sizeOf = (id: string): Size => {
+    const items = JSON.parse(get(id).entries) as QueueEntry[];
+    return {
+      entryCount: items.length,
+      totalDuration: items.every((item) => !item.endless && Number.isFinite(item.duration))
+        ? items.reduce((total, item) => total + item.duration!, 0)
+        : null,
+    };
+  };
+  // How much each list holds, by its state: every window asks after each change, and reading a hundred long lists for it
+  // takes 45 ms, in which a concert's sound waits.
+  let sizes = new Map<string, Size>();
+  const summaries = () => {
+    const known = new Map<string, Size>();
+    const lists = db
+      .query<Omit<Row, "entries">, []>(
+        "SELECT id, name, revision, updatedAt, source FROM saved_playlists ORDER BY name_key, id",
+      )
+      .all()
+      .flatMap(({ source, ...list }): SavedPlaylistSummary[] => {
+        const state = `${list.id} ${list.revision} ${list.updatedAt}`;
+        try {
+          const size = sizes.get(state) ?? sizeOf(list.id);
+          known.set(state, size);
+          return [{ ...list, source: sourceOf(source), ...size }];
+        } catch {
+          return []; // One that can't be read doesn't hide the others.
+        }
+      });
+    sizes = known;
+    return lists;
+  };
   /** The name, or the name with a number where another list has it. */
   const freeName = (wanted: string) => {
     let name = wanted;
@@ -306,25 +339,8 @@ export function createPlaylists({
       const { pathname } = new URL(request.url);
       try {
         if (pathname === "/api/playlists") {
-          if (request.method === "GET") {
-            const playlists = db
-              .query<Row, []>(`SELECT ${columns} FROM saved_playlists ORDER BY name_key, id`)
-              .all()
-              .map(({ source, entries, ...summary }): SavedPlaylistSummary => {
-                const items = JSON.parse(entries) as QueueEntry[];
-                return {
-                  ...summary,
-                  source: sourceOf(source),
-                  entryCount: items.length,
-                  totalDuration: items.every(
-                    (item) => !item.endless && Number.isFinite(item.duration),
-                  )
-                    ? items.reduce((total, item) => total + item.duration!, 0)
-                    : null,
-                };
-              });
-            return Response.json({ playlists, places: placesIn(db, "list") });
-          }
+          if (request.method === "GET")
+            return Response.json({ playlists: summaries(), places: placesIn(db, "list") });
           if (request.method !== "POST") return methods("GET, POST");
           const input = await body(request);
           authorize();
