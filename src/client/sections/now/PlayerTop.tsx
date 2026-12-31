@@ -17,12 +17,15 @@ import { usePlaying } from "./usePlaying";
  */
 export function PlayerTop({
   shown,
+  peek,
   info,
   infoToggle,
   onInfo,
   identifyControls,
 }: {
   shown: boolean;
+  /** A TV's keys act on the picture: the line only says what plays. */
+  peek: boolean;
   info: boolean;
   infoToggle: RefObject<HTMLButtonElement | null>;
   onInfo: (byPointer: boolean) => void;
@@ -80,7 +83,7 @@ export function PlayerTop({
     <div
       ref={topBand}
       data-player-top={shown ? "shown" : "hidden"}
-      inert={!shown}
+      inert={!shown || peek}
       className={cn(
         "player-top absolute inset-x-0 top-0 z-20 grid pt-4 transition-opacity duration-200 motion-reduce:transition-none",
         osd && "player-video-controls",
@@ -130,8 +133,13 @@ export function PlayerTop({
             {sharing && <SharingInPlayer />}
             {!radio && <PlayerEndTime state={state} />}
             {tvPresentation && <DigitalClock />}
-            <div ref={identifyControls} className="self-center empty:hidden" />
-            {tvPresentation && <span className="self-center">{infoButton}</span>}
+            <div
+              ref={identifyControls}
+              className={cn("self-center empty:hidden", peek && "invisible")}
+            />
+            {tvPresentation && (
+              <span className={cn("self-center", peek && "invisible")}>{infoButton}</span>
+            )}
           </div>
           {(byline || context) && (
             <div className="col-start-2 col-end-4 flex min-w-0 items-baseline gap-x-3 text-base text-muted-foreground [&_[data-media-context]]:text-base">

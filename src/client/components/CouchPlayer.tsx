@@ -19,7 +19,7 @@ import { PlaybackClockContext, type PlaybackClock } from "@/session/playback-clo
 import { localMedia, useBufferedEnd } from "@/session/buffered";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
-import { muted } from "./PlaybackTransport";
+import { muted, stalls } from "./PlaybackTransport";
 
 const { Player, usePlayer: useCouchPlayer } = createPlayer({
   features: [
@@ -89,7 +89,7 @@ function couchMediaSource(
     playbackId,
     entryId: current?.id ?? null,
     status: player?.status ?? "idle",
-    buffering: player?.buffering === true,
+    buffering: stalls(player),
     failed:
       player?.status === "error" ||
       (player?.status === "loading" && state?.radioRetry?.retryAt != null),

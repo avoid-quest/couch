@@ -5,6 +5,7 @@ import { useCouchHotkeys } from "@/useCouchHotkeys";
 import type { RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
+import { pressOnPicture } from "@/sections/now/picture-keys";
 import { hasUpNext } from "@/sections/now/UpNextButton";
 import { useShell } from "./shell-context";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
@@ -59,6 +60,10 @@ export function KeyboardShortcuts({
   const seek = transportReady && seekable && !live;
   const seekBy = (seconds: number) => store.state.seek(store.state.currentTime + seconds);
   const toggle = () => (store.state.paused ? store.state.play() : store.state.pause());
+  // On the player the picture's own keys act, which also show what they did.
+  const onPicture = (key: string, elsewhere: () => void) => () => {
+    if (section !== "Now" || live || !pressOnPicture(key)) elsewhere();
+  };
   // A Live listener controls its own sound, even while controlling a TV.
   const own = live ? state?.devices?.find((device) => device.id === deviceId()) : undefined;
   const canVolume = live ? connected && !!own?.online : available && audioReady;
@@ -70,15 +75,15 @@ export function KeyboardShortcuts({
       volume: Math.max(0, Math.min(100, (own?.volume ?? 0) + delta)),
     });
   useCouchHotkeys([
-    { hotkey: "K", enabled: canTogglePaused && !live, action: toggle },
+    { hotkey: "K", enabled: canTogglePaused && !live, action: onPicture("k", toggle) },
     {
       hotkey: "Space",
       enabled: canTogglePaused && !live && section !== "Now",
       backgroundOnly: true,
       action: toggle,
     },
-    { hotkey: "J", enabled: seek, action: () => seekBy(-10) },
-    { hotkey: "L", enabled: seek, action: () => seekBy(10) },
+    { hotkey: "J", enabled: seek, action: onPicture("j", () => seekBy(-10)) },
+    { hotkey: "L", enabled: seek, action: onPicture("l", () => seekBy(10)) },
     {
       hotkey: "ArrowUp",
       enabled: liveArrows,
@@ -94,10 +99,15 @@ export function KeyboardShortcuts({
     {
       hotkey: "M",
       enabled: canVolume,
-      action: () =>
-        live
-          ? void run({ type: "mute", deviceId: deviceId(), muted: !own?.muted })
-          : void run({ type: "mute", muted: !muted(state) }),
+      action: onPicture(
+        "m",
+        () =>
+          void run(
+            live
+              ? { type: "mute", deviceId: deviceId(), muted: !own?.muted }
+              : { type: "mute", muted: !muted(state) },
+          ),
+      ),
     },
     {
       hotkey: "C",
@@ -106,14 +116,14 @@ export function KeyboardShortcuts({
         transportReady &&
         !live &&
         !!player?.tracks?.some((track) => track.kind === "subtitle"),
-      action: () => store.state.toggleSubtitles(),
+      action: onPicture("c", () => store.state.toggleSubtitles()),
     },
     ...(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const).map((hotkey, digit) => ({
       hotkey,
       enabled: seek,
-      action: () => {
+      action: onPicture(hotkey, () => {
         if (store.state.duration > 0) store.state.seek((store.state.duration * digit) / 10);
-      },
+      }),
     })),
     {
       hotkey: "Shift+N",

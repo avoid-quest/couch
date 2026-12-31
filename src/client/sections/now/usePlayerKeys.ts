@@ -5,20 +5,27 @@ import { isInNotice } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
+import { hasUpNext } from "./UpNextButton";
+import { pressOnPicture } from "./picture-keys";
 import { usePlaying } from "./usePlaying";
 
-/** The keys the page itself answers: Back in its order, a TV's first key, and any key that shows the controls. */
+/** Try again, another device or the next item, where what plays can't (CantPlay). */
+export const wayOnButton = "[data-player-status] button:not(:disabled)";
+
+/** The keys the page itself answers: Back in its order, a TV's on its picture, and any key that shows the controls. */
 export function usePlayerKeys({
   root,
   surface,
   firstTransport,
   shown,
+  peek,
   hide,
   wake,
   autoHide,
   panel,
   closePanel,
   queueOpen,
+  openQueue,
   closeQueue,
   info,
   infoOverPicture,
@@ -29,12 +36,14 @@ export function usePlayerKeys({
   surface: () => HTMLElement | null | undefined;
   firstTransport: () => HTMLElement | null | undefined;
   shown: boolean;
+  peek: boolean;
   hide: () => void;
-  wake: () => void;
+  wake: (controls?: boolean) => void;
   autoHide: boolean;
   panel: boolean;
   closePanel: () => void;
   queueOpen: boolean;
+  openQueue: () => void;
   closeQueue: () => void;
   info: boolean;
   infoOverPicture: boolean;
@@ -42,8 +51,12 @@ export function usePlayerKeys({
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
   const shell = useShell();
-  const { state, connected, run, tvPresentation, player } = usePlaying();
-  const { transportReady, pausable } = playbackCapabilities(state, connected);
+  const { state, connected, run, tvPresentation, player, osd } = usePlaying();
+  const { transportReady, pausable, seekable, canTogglePaused, programme } = playbackCapabilities(
+    state,
+    connected,
+  );
+  const canQueue = hasUpNext(state);
   const playing = player?.status === "playing";
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -76,24 +89,61 @@ export function usePlayerKeys({
       }
       const inPlayer =
         root.current?.contains(document.activeElement) || document.activeElement === document.body;
-      // A TV's first key on the picture brings the controls back on Pause, even before their initial timeout.
+      const isOk = event.key === "Enter" || event.key === " ";
+      // Never to Stop: the next OK would end it all.
+      const toControls = (
+        others = '[data-player-band] button:not(:disabled, [aria-label="Stop"])',
+      ) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        wake(true);
+        requestAnimationFrame(() =>
+          (firstTransport() ?? root.current?.querySelector<HTMLElement>(others))?.focus(),
+        );
+      };
+      const at = document.activeElement;
+      const onPicture =
+        at === surface() ||
+        at === document.body ||
+        // What stands over the picture where it can't play keeps Left, Right and OK for its own buttons.
+        (["ArrowUp", "ArrowDown"].includes(event.key) && !!at?.closest("[data-player-status]"));
+      // On a TV the keys act on the picture: Left and Right seek, OK pauses, Down opens Up next and Up the controls. One
+      // that has nothing to do shows what plays, and goes to the way on where it can't.
+      if (tvPresentation && osd && !panel && !queueOpen && !infoOverPicture && onPicture) {
+        const isSeek = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        if (event.key === "ArrowDown" && canQueue) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          openQueue();
+          return;
+        }
+        if (["ArrowUp", "ArrowDown", "Tab"].includes(event.key) || (isOk && !programme)) {
+          toControls();
+          return;
+        }
+        wake(false);
+        if (!isSeek && !isOk) return;
+        // The picture's Hotkeys hear it next (PlayerPicture); one that came without the focus there is passed on.
+        const acts = transportReady && (isOk ? canTogglePaused : seekable);
+        if (event.target === surface() && acts) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (acts) pressOnPicture(event.key);
+        const wayOn = acts ? null : root.current?.querySelector<HTMLElement>(wayOnButton);
+        (wayOn ?? surface())?.focus({ preventScroll: true });
+        return;
+      }
+      // Beside artwork a TV's first key goes to Pause. OK waits for it while it loads, or one more would press Next.
       if (
         tvPresentation &&
         !panel &&
         !infoOverPicture &&
+        !osd &&
         (!shown || document.activeElement === surface()) &&
         inPlayer &&
-        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " ", "Tab"].includes(event.key)
+        (isOk || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key))
       ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        wake();
-        requestAnimationFrame(() =>
-          (
-            root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)") ??
-            firstTransport()
-          )?.focus(),
-        );
+        toControls(isOk ? wayOnButton : undefined);
         return;
       }
       if (
@@ -115,7 +165,7 @@ export function usePlayerKeys({
       // Any other key shows the controls for a while and leaves focus where it is. Hidden bands are inert, so Tab off
       // the TV shows them before the browser moves focus, and enters them in their order.
       if (inPlayer) {
-        if (event.key === "Tab" && !shown) flushSync(wake);
+        if (event.key === "Tab" && !shown) flushSync(() => wake());
         else wake();
       }
     };
@@ -123,7 +173,13 @@ export function usePlayerKeys({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [
     tvPresentation,
+    osd,
     shown,
+    peek,
+    canQueue,
+    seekable,
+    canTogglePaused,
+    programme,
     panel,
     queueOpen,
     info,

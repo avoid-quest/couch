@@ -7,7 +7,7 @@ import { playbackCapabilities, toolPanel } from "@/components/PlaybackTransport"
 import { coverAt } from "@/cover";
 import { restoreDetailFocus } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { openLayer } from "@/navigation";
+import { isByKeys, openLayer } from "@/navigation";
 import { useHere } from "@/session/here";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
@@ -25,7 +25,7 @@ import { QueuePanel } from "./QueuePanel";
 import { useControlsShown } from "./useControlsShown";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlayerInfo } from "./usePlayerInfo";
-import { usePlayerKeys } from "./usePlayerKeys";
+import { usePlayerKeys, wayOnButton } from "./usePlayerKeys";
 import { usePlaying } from "./usePlaying";
 
 // From 960px audio's Up next opens over the room beside the title (index.css), so the queue doesn't repeat what plays.
@@ -64,10 +64,9 @@ export function PlayerPage({
   } = usePlaying();
   const location = useLocation();
   const root = useRef<HTMLElement>(null);
+  // Only Pause, never Stop: until it can be pressed, the next OK would stop it all.
   const firstTransport = () =>
-    root.current?.querySelector<HTMLElement>(
-      '[aria-label="Playback controls"] button:not(:disabled)',
-    );
+    root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)");
   const surface = () => root.current?.querySelector<HTMLElement>("[data-player-surface]");
   const wide = useSyncExternalStore(subscribeWide, isWide);
 
@@ -91,12 +90,14 @@ export function PlayerPage({
       surface()?.focus({ preventScroll: true });
       return;
     }
-    (queueTrigger.current?.getClientRects().length
-      ? queueTrigger.current
-      : root.current?.querySelector<HTMLButtonElement>(
-          "button[data-play-button]:not(:disabled), button[data-primary]:not(:disabled)",
-        )
-    )?.focus();
+    const buttons = [
+      queueTrigger.current,
+      root.current?.querySelector<HTMLButtonElement>("button[data-play-button]:not(:disabled)"),
+    ];
+    // A TV's Down opened it from the picture, which has no controls then.
+    const isThere = (button?: HTMLElement | null) =>
+      !!button?.getClientRects().length && !button.closest("[inert]");
+    (buttons.find(isThere) ?? surface())?.focus({ preventScroll: true });
   }, [setQueueOpen]);
   const queueBeside = wide && artworkStage;
   // On a phone each covers the player, so Back closes it first. A remote's Up next opens the player on the list, and Back
@@ -115,10 +116,11 @@ export function PlayerPage({
   const info = usePlayerInfo(surface, wide);
   // While this device shares, the bands stay up, so the top band's Stop sharing stays on screen.
   const autoHide = connected && player?.status === "playing" && !artworkStage && !sharing;
-  const { shown, setShown, hide, wake } = useControlsShown({
+  const { shown, peek, hide, wake } = useControlsShown({
     root,
     surface,
     tvPresentation,
+    peeks: tvPresentation && osd,
     hides: autoHide,
     held: panel || queueOpen,
     covered: info.overPicture,
@@ -129,26 +131,29 @@ export function PlayerPage({
   }, [queueOpen]);
   const { transportReady } = playbackCapabilities(state, connected);
   // Unattended playback starts on the picture so automatic focus cannot pin the bands open.
-  // A TV already driven by keys keeps its transport entry point.
+  // A TV's keys act on a picture; beside artwork, and where something is wrong, they start on what can be pressed.
   useEffect(() => {
     if (queueOpen) return;
     const frame = requestAnimationFrame(() => {
       // An open panel keeps the keys, also while its own control is busy: one more OK would press Stop beneath it.
       if (document.querySelector(openLayer)) return;
+      const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
+      const start = isByKeys() && tvPresentation && (wayOn ?? (osd ? null : firstTransport()));
+      const at = document.activeElement;
+      // The picture only holds the focus until something can be pressed.
       if (
-        document.activeElement instanceof HTMLElement &&
-        root.current?.contains(document.activeElement) &&
-        !document.activeElement.matches(":disabled")
+        at instanceof HTMLElement &&
+        root.current?.contains(at) &&
+        // Controls that hide with the focus in them lose it a moment later.
+        !at.matches(":disabled, [inert] *") &&
+        !(start && at === surface())
       )
         return;
       if (restoreDetailFocus(location.state.detailFocus)) return;
-      (tvPresentation && document.documentElement.hasAttribute("data-keyboard")
-        ? firstTransport()
-        : surface()
-      )?.focus({ preventScroll: true });
+      (start || surface())?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [tvPresentation, current?.id, transportReady, location.state.__TSR_key]);
+  }, [tvPresentation, osd, current?.id, player?.status, transportReady, location.state.__TSR_key]);
   useEffect(() => {
     if (!nativeHost || !current || shown) return;
     document.documentElement.toggleAttribute("data-cursor-hidden", true);
@@ -161,12 +166,14 @@ export function PlayerPage({
     surface,
     firstTransport,
     shown,
+    peek,
     hide,
     wake,
     autoHide,
     panel,
     closePanel: () => setPanelFor(null),
     queueOpen,
+    openQueue: () => setQueueOpen(true),
     closeQueue,
     info: info.info,
     infoOverPicture: info.overPicture,
@@ -240,8 +247,10 @@ export function PlayerPage({
       data-queue-open={queueOpen || undefined}
       data-player-idle={!current || undefined}
       aria-label="Player"
-      onPointerMove={wake}
-      onFocus={wake}
+      onPointerMove={() => wake(true)}
+      onFocus={(event) =>
+        wake(!!event.target.closest("[data-player-band], [data-player-top]") || undefined)
+      }
       // A press on the line takes the focus from the picture. The controls would push it away from under the finger,
       // and "Tap to hear" would hear nothing.
       onBlur={(event) => {
@@ -278,6 +287,7 @@ export function PlayerPage({
       )}
       <PlayerTop
         shown={shown}
+        peek={peek}
         info={info.info}
         infoToggle={info.toggle}
         onInfo={(byPointer) => {
@@ -328,6 +338,7 @@ export function PlayerPage({
         <PlayerBand
           surface={surface}
           shown={shown}
+          peek={peek}
           clickOpened={clickOpened}
           queueTrigger={queueTrigger}
           queueOpen={queueOpen}
@@ -335,7 +346,7 @@ export function PlayerPage({
           panel={panel}
           setPanel={(open) => {
             setPanelFor((open && player?.playbackId) || null);
-            if (open && player?.playbackId) setShown(true);
+            if (open) wake(true);
           }}
           fullscreen={fullscreen}
         />

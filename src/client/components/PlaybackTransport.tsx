@@ -1,6 +1,6 @@
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PlayButton, Time, TimeSlider, useMedia } from "@videojs/react";
 import { Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
@@ -32,26 +32,30 @@ type Props = {
 const transportInk =
   "text-foreground active:text-foreground [&_svg]:opacity-80 motion-safe:[&_svg]:transition-opacity motion-safe:[&_svg]:duration-150 hover:[&_svg]:opacity-100 active:[&_svg]:opacity-60 focus-visible:[&_svg]:opacity-100 focus-visible:[&_svg]:duration-0";
 
+/**
+ * It loads, and one can pause and seek all the same: in a stall, after a seek, which a group's sound reports as loading
+ * alone, and just before it starts, once its length is known. Core's session takes both meanwhile.
+ */
+export const stalls = (player: ClientSessionState["player"] | undefined) =>
+  player?.status === "loading" && (player.buffering === true || player.seekable);
+
 export function playbackCapabilities(state: ClientSessionState | null, connected: boolean) {
   const controls = playbackControls(state);
   const player = state?.player;
   const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
   const available = connected && !!player && player.status !== "unavailable";
   const currentIndex = state?.queue.findIndex((entry) => entry.id === state.currentEntryId) ?? -1;
-  // A stall mid-watch (a seek, too) reports "loading" with buffering: the item has started, as in Core's session.
   const transportReady =
     available &&
     !!player?.playbackId &&
-    (["playing", "paused"].includes(player.status) ||
-      (player.status === "loading" && player.buffering === true));
+    (["playing", "paused"].includes(player.status) || stalls(player));
   // Everything with programme controls pauses, live media too: it resumes at the live edge (renderer.ts, mpv.ts,
   // scheduled-audio.ts).
   const pausable = controls.programme;
   return {
     available,
     active: !!player?.playbackId && ["loading", "playing", "paused"].includes(player.status),
-    playing:
-      player?.status === "playing" || (player?.status === "loading" && player.buffering === true),
+    playing: player?.status === "playing" || stalls(player),
     // Stop clears whatever is current: loading or playing, paused, finished or failed.
     stoppable:
       controls.programme &&
@@ -92,8 +96,7 @@ export function useEndTime(state: ClientSessionState | null | undefined) {
   if (
     !state ||
     !current ||
-    (!["playing", "paused"].includes(state.player.status) &&
-      !(state.player.status === "loading" && state.player.buffering))
+    (!["playing", "paused"].includes(state.player.status) && !stalls(state.player))
   )
     return undefined;
   if (current.endless || isRadio(current)) return undefined;
@@ -126,7 +129,14 @@ export function PlaybackTimeline({
   pageFirst = false,
   compact = false,
   className,
-}: Omit<Props, "run"> & { pageFirst?: boolean; compact?: boolean; className?: string }) {
+  children,
+}: Omit<Props, "run"> & {
+  pageFirst?: boolean;
+  compact?: boolean;
+  className?: string;
+  /** What stands over the track, placed along it. */
+  children?: ReactNode;
+}) {
   const playbackClock = usePlaybackClock();
   const media = useMedia();
   const player = state.player;
@@ -161,6 +171,8 @@ export function PlaybackTimeline({
           onDragStart={() => scrub(true)}
           onDragEnd={() => scrub(false)}
           onKeyDownCapture={(event) => {
+            if (/^Arrow(Left|Right)$/.test(event.key) && media instanceof CouchMedia)
+              media.seekKey();
             // Down leaves the timeline for Play/Pause, as on a TV remote, rather than seeking back.
             if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
             const play = event.currentTarget
@@ -228,6 +240,7 @@ export function PlaybackTimeline({
           </TimeSlider.Preview>
         </TimeSlider.Root>
         <ReleaseDragOnUnmount media={media} />
+        {children}
         {/* Marks over the track, outside the slider: Video.js restyles the slider's whole subtree on every pointer move. */}
         {canSeek && chapters.length > 0 && (
           <div
@@ -280,7 +293,7 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
  * Play/Pause, Stop and Next, each in its slot for every kind of media: the band, the now-playing bar, Home's hero and the remote pad,
  * the same ghost icons everywhere (`icon-lg`: a 1.25rem glyph); each place sets only the target's size.
  * The first slot is Replay once ended, Try again after an error, else Play or Pause.
- * With `pageFirst`, a page change's first key lands on the first enabled slot. Keys and the timeline seek.
+ * With `pageFirst`, a page change's first key lands on that slot, never on Stop beside it. Keys and the timeline seek.
  * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `asksHere` lets Stop ask whether only
  * this device stops; a Remote stops what its TV plays. Without `skips` there is no Next, over the mixer on a phone.
  */
@@ -318,7 +331,6 @@ export function PlaybackTransport({
     stoppable,
     nextReady && hasNext,
   ];
-  const first = (slot: number) => (pageFirst && enabled.indexOf(true) === slot) || undefined;
   return (
     <div
       className={cn("flex shrink-0 items-center gap-0.5", className)}
@@ -332,7 +344,7 @@ export function PlaybackTransport({
         render={(props, button) => (
           <Button
             {...props}
-            data-page-first={first(0)}
+            data-page-first={(pageFirst && enabled[0]) || undefined}
             data-play-button
             variant="ghost"
             size="icon-lg"
@@ -355,13 +367,11 @@ export function PlaybackTransport({
         key={state.playback}
         here={asksHere ? stopsHere(state, deviceId()) : null}
         run={run}
-        pageFirst={first(1)}
         className={cn(transportInk, moreClassName)}
         disabled={!enabled[1]}
       />
       {skips && (
         <Button
-          data-page-first={first(2)}
           variant="ghost"
           size="icon-lg"
           className={cn(transportInk, moreClassName)}

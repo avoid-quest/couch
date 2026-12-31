@@ -1,3 +1,4 @@
+import type { ClientSessionState } from "@/session/session";
 import type { MediaTrack, PlaybackSummary, QueueEntry } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
 
@@ -13,5 +14,13 @@ export function isAudioOnly(
     isRadio(current) ||
     (!!tracks?.some((track) => track.kind === "audio") &&
       !tracks.some((track) => track.kind === "video" && track.selected))
+  );
+}
+
+/** What plays after this one: what waits in Up next, else what Autoplay picked. */
+export function comesNext(state: ClientSessionState | null | undefined) {
+  const index = state?.queue.findIndex((entry) => entry.id === state.currentEntryId) ?? -1;
+  return (
+    state?.queue[index + 1] ?? (state?.autoplay?.enabled ? state.autoplay.upcoming[0] : undefined)
   );
 }

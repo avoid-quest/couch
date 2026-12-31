@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Container, DEFAULT_SEEK_STEP, Hotkey } from "@videojs/react";
-import { useCouchPlayer } from "@/components/CouchPlayer";
-import { playbackCapabilities } from "@/components/PlaybackTransport";
+import { useCallback, useRef, type KeyboardEvent } from "react";
+import { Container, Hotkey, useHotkey, useMedia } from "@videojs/react";
+import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
+import { CouchMedia } from "@/session/couch-media";
 import { renderInto } from "@/session/parts";
 import { playbackControls } from "@/session/playback-controls";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
+import { PlayerSigns } from "./PlayerSigns";
+import { pressOnPicture } from "./picture-keys";
 import { useHoldSpeed } from "./useHoldSpeed";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
-import { useTouchTaps, type TapSide } from "./useTouchTaps";
+import { useTouchTaps } from "./useTouchTaps";
 
-const feedback =
-  "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
+// The keys that seek by a step, which can be held.
+const seekSteps = ["ArrowLeft", "ArrowRight", "j", "l"];
 
 /** The picture and what a finger, a pointer and the keys do on it. Beside artwork it is an empty ground that only takes focus. */
 export function PlayerPicture({
@@ -68,9 +70,17 @@ export function PlayerPicture({
   );
   // iPhone Safari fills the window with the Player but has no document fullscreen.
   const gesturesEnabled = !tvPresentation && !queueOpen && !panel;
-  const playerKeys = !tvPresentation && !live;
+  const playerKeys = !live;
+  // A TV has no other keys: its arrows and OK act on what fills the screen, beside artwork they move between controls.
+  const remoteKeys = playerKeys && tvPresentation && osd;
+  const arrowKeys = playerKeys && !tvPresentation;
   const seekKeys = playerKeys && transportReady && seekable;
   const volumeKeys = playerKeys && available && audioReady;
+  const hasSubtitles =
+    playerKeys &&
+    transportReady &&
+    playbackControls(state).programme &&
+    !!player?.tracks?.some((track) => track.kind === "subtitle");
   const touchGestures = gesturesEnabled && osd && (fullscreen.fullscreen || !fullscreen.supported);
   const dismissQueue = queueOpen && (osd || queueBeside);
   const shownAtTouch = useRef(shown);
@@ -78,20 +88,9 @@ export function PlayerPicture({
   const pointer = useRef<string | null>(null);
   // What the picture's last click asked for, so a double-click's second click can undo it.
   const clicked = useRef(false);
-  const transport = useCouchPlayer();
-  const [seekShown, setSeekShown] = useState<{ side: TapSide; seconds: number } | null>(null);
-  const seekShownTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(seekShownTimer.current), []);
-  const seekByTap = (side: TapSide) => {
-    const step = side === "left" ? -DEFAULT_SEEK_STEP : DEFAULT_SEEK_STEP;
-    void transport.state.seek(transport.state.currentTime + step);
-    setSeekShown((last) => ({
-      side,
-      seconds: (last?.side === side ? last.seconds : 0) + DEFAULT_SEEK_STEP,
-    }));
-    clearTimeout(seekShownTimer.current);
-    // As long as Video.js's own indicators stay.
-    seekShownTimer.current = setTimeout(() => setSeekShown(null), 800);
+  const media = useMedia();
+  const gatherSeeks = ({ key }: KeyboardEvent) => {
+    if (seekSteps.includes(key) && media instanceof CouchMedia) media.seekKey();
   };
   const touchTaps = useTouchTaps(
     () => {
@@ -99,7 +98,7 @@ export function PlayerPicture({
       else if (shownAtTouch.current && autoHide) hide();
       else wake();
     },
-    touchGestures && transportReady && seekable ? seekByTap : undefined,
+    touchGestures && seekKeys ? (side) => pressOnPicture(side === "left" ? "j" : "l") : undefined,
   );
 
   const speed =
@@ -115,6 +114,7 @@ export function PlayerPicture({
     enabled: speed && underway,
     touchGestures,
     run,
+    onTap: () => pressOnPicture("k"),
     // Returning focus to a control cancels the press.
     onPress: () => surface()?.focus({ preventScroll: true }),
   });
@@ -122,15 +122,22 @@ export function PlayerPicture({
   useCouchHotkeys([
     {
       hotkey: "Space",
-      enabled: playerKeys && canTogglePaused,
+      enabled: arrowKeys && canTogglePaused,
       backgroundOnly: true,
       action: () => {
         if (hold.canHold) hold.begin();
-        else if (transport.state.paused) void transport.state.play();
-        else transport.state.pause();
+        else pressOnPicture("k");
       },
     },
   ]);
+  // Video.js's own turns the sound up at volume 0. Couch's Mute leaves the volume as it is.
+  useHotkey({
+    keys: "m",
+    action: "mute",
+    repeatable: false,
+    disabled: !volumeKeys,
+    onActivate: () => void run({ type: "mute", muted: !muted(state) }),
+  });
   return (
     <Container
       ref={showPicture}
@@ -142,6 +149,7 @@ export function PlayerPicture({
         "player-video absolute inset-0 outline-none",
         touchGestures && "touch-manipulation select-none [-webkit-touch-callout:none]",
       )}
+      onKeyDownCapture={gatherSeeks}
       onPointerDown={(event) => {
         pointer.current = event.pointerType;
         if (event.pointerType !== "touch") return;
@@ -191,26 +199,28 @@ export function PlayerPicture({
           void fullscreen.toggle();
       }}
     >
-      <Hotkey keys="ArrowLeft" action="seekStep" value={-5} disabled={!seekKeys} />
-      <Hotkey keys="ArrowRight" action="seekStep" value={5} disabled={!seekKeys} />
-      <Hotkey keys="ArrowUp" action="volumeStep" disabled={!volumeKeys} />
-      <Hotkey keys="ArrowDown" action="volumeStep" disabled={!volumeKeys} />
+      {/* Every key goes through Video.js, which shows what it did; KeyboardShortcuts lists them. */}
+      <Hotkey keys="k" action="togglePaused" disabled={!playerKeys || !canTogglePaused} />
+      <Hotkey keys="j" action="seekStep" value={-10} disabled={!seekKeys} />
+      <Hotkey keys="l" action="seekStep" value={10} disabled={!seekKeys} />
+      <Hotkey keys="0-9" action="seekToPercent" disabled={!seekKeys} />
+      <Hotkey keys="c" action="toggleSubtitles" disabled={!hasSubtitles} />
+      <Hotkey keys="ArrowLeft" action="seekStep" value={-5} disabled={!seekKeys || !arrowKeys} />
+      <Hotkey keys="ArrowRight" action="seekStep" value={5} disabled={!seekKeys || !arrowKeys} />
+      <Hotkey keys="ArrowUp" action="volumeStep" disabled={!volumeKeys || !arrowKeys} />
+      <Hotkey keys="ArrowDown" action="volumeStep" disabled={!volumeKeys || !arrowKeys} />
+      <Hotkey keys="ArrowLeft" action="seekStep" value={-10} disabled={!seekKeys || !remoteKeys} />
+      <Hotkey keys="ArrowRight" action="seekStep" value={10} disabled={!seekKeys || !remoteKeys} />
+      <Hotkey keys="Enter" action="togglePaused" disabled={!canTogglePaused || !remoteKeys} />
+      <Hotkey keys="Space" action="togglePaused" disabled={!canTogglePaused || !remoteKeys} />
       <Hotkey keys="<" action="speedDown" disabled={!speed} />
       <Hotkey keys=">" action="speedUp" disabled={!speed} />
-      {seekShown && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            feedback,
-            "top-1/2 -translate-1/2",
-            seekShown.side === "left" ? "left-1/4" : "left-3/4",
-          )}
-        >
-          {`${seekShown.side === "left" ? "−" : "+"}${seekShown.seconds}s`}
-        </span>
-      )}
+      <PlayerSigns />
       {hold.isFast && player?.speed === 2 && (
-        <span role="status" className={cn(feedback, "top-1/4 left-1/2 -translate-x-1/2")}>
+        <span
+          role="status"
+          className="pointer-events-none absolute top-1/4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--player-surface) px-3 py-1 text-sm font-medium text-white"
+        >
           2×
         </span>
       )}

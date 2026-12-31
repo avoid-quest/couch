@@ -30,6 +30,8 @@ type Load = Extract<PlaybackCommand, { type: "load" }>;
 /** What the channel plays: Core's load, or the stream of a capture with the tracks it has by now. */
 type Item = { id: string; load: Load; stream?: MediaStream; trackIds?: string[] };
 const CHANNEL = "playback";
+/** In seconds: how far a seek stays from the end. */
+const justBeforeEnd = 0.2;
 
 let playbackId: string | null = null;
 /** Why a capture's connection failed, which the player can't know. */
@@ -339,11 +341,17 @@ const act = (command: PlaybackCommand) => {
     case "audioPause":
       player.pause(CHANNEL);
       break;
-    case "seek":
+    case "seek": {
       if (stream) break;
-      goesTo = command.position;
-      player.seek(CHANNEL, command.position);
+      const { duration = Infinity, status } = now() ?? {};
+      const lastPlace = Math.max(0, duration - justBeforeEnd);
+      // One more press on the way to the end, once it is over.
+      if (status === "ended" && command.position >= lastPlace) break;
+      // The player plays again after a seek, and what has ended starts over then: it ends by itself instead.
+      goesTo = Math.min(command.position, lastPlace);
+      player.seek(CHANNEL, goesTo);
       break;
+    }
     case "speed":
       if (!stream) change({ speed: command.speed });
       break;

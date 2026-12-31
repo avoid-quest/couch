@@ -248,21 +248,38 @@ test("Stop's question is about what is in view: something else there closes it",
   expect(stopIn("film").key).not.toBe(stopIn("music").key);
 });
 
-test("player seek keys remain available during buffering and wait during initial loading", () => {
-  for (const buffering of [true, false]) {
+test("a page's first key never lands on Stop, also while Pause waits for what loads", () => {
+  state = fixture();
+  state.playbacks![0]!.mode = "direct";
+  state.liveSources = [];
+  state.controls = { ...audience, programme: true, queue: true };
+  state.player = { ...state.player, status: "loading", buffering: false, seekable: false };
+  const firsts = elements(
+    PlaybackTransport({ state, connected: true, run, pageFirst: true }),
+  ).filter(({ props }) => props["data-page-first"] || props.pageFirst);
+  expect(firsts).toEqual([]);
+});
+
+test("player seek keys remain available during a stall or a group's seek and wait during initial loading", () => {
+  // What Core reports: a stall says so, a group's seek only loads, and nothing can seek before it has started.
+  for (const { buffering, seekable, enabled } of [
+    { buffering: true, seekable: true, enabled: true },
+    { buffering: false, seekable: true, enabled: true },
+    { buffering: false, seekable: false, enabled: false },
+  ]) {
     state = {
       ...fixture(),
       controls: undefined,
       playbacks: [],
       queue: [{ id: "entry", title: "Film", source: "web:https://example.com/movie" }],
-      player: { ...fixture().player, status: "loading", buffering },
+      player: { ...fixture().player, status: "loading", buffering, seekable },
     };
     read(() =>
       KeyboardShortcuts({ open: false, onOpenChange: () => {}, openerRef: { current: null } }),
     );
     const forward = bindings.find((binding) => binding.hotkey === "L")!;
-    expect(forward.enabled).toBe(buffering);
-    if (buffering) {
+    expect(forward.enabled).toBe(enabled);
+    if (enabled) {
       forward.action();
       expect(seek).toHaveBeenCalledWith(30);
     }

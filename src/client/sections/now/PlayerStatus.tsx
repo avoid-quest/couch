@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
+import { BufferingIndicator } from "@videojs/react";
 import { Spinner } from "@avoid.quest/ui";
+import { stalls } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { playbackStatus } from "@/playback-status";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { listeningLive, playbackControls } from "@/session/playback-controls";
 import { CantPlay } from "./CantPlay";
 import { usePlaying } from "./usePlaying";
+
+// A key's sign stands in the middle for so long (PlayerSigns), and most stalls and seeks are over by then.
+const stallShownAfter = 800;
 
 /**
  * Over a picture the status is the picture's (a spinner centred on it, as YouTube's and Apple's HIG; a problem as a
@@ -51,6 +56,20 @@ export function PlayerStatus() {
           />
         )}
       </CantPlay>
+    );
+  if (osd && connected && stalls(player))
+    return (
+      <BufferingIndicator
+        delay={stallShownAfter}
+        render={(props, { visible }) => (
+          <div {...props} data-player-status className="player-status">
+            {visible && <Spinner role="presentation" aria-hidden="true" className="size-8" />}
+            <p role="status" className="sr-only">
+              {visible && status.label}
+            </p>
+          </div>
+        )}
+      />
     );
   return (
     <div data-player-status className={osd ? "player-status" : "flex items-start gap-2 text-sm"}>

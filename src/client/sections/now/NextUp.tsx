@@ -5,6 +5,7 @@ import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
+import { comesNext } from "./player-presentation";
 
 /**
  * Near the end of an item, what plays next, over the picture at the right above the band, as Prime Video's "Next up"
@@ -19,10 +20,8 @@ export function NextUp({
 }) {
   const playbackClock = usePlaybackClock();
   const player = state.player;
-  const index = state.queue.findIndex((entry) => entry.id === state.currentEntryId);
-  const current = state.queue[index];
-  const next =
-    state.queue[index + 1] ?? (state.autoplay?.enabled ? state.autoplay.upcoming[0] : undefined);
+  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const next = comesNext(state);
   const length = playbackClock.duration || current?.duration || 0;
   const remaining = (length - playbackClock.position) / (player.speed || 1);
   if (

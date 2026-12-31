@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { useKeyHold } from "@tanstack/react-hotkeys";
-import { useCouchPlayer } from "@/components/CouchPlayer";
 import { startHold } from "@/hold";
 import type { Action } from "../../../shared/protocol";
 
 type Press = { touch?: { x: number; y: number }; end: (tap?: boolean) => void };
 
-/** Space or a finger held plays at 2× until it lets go; a short press of Space pauses. */
+/** Space or a finger held plays at 2× until it lets go; a short press of Space is a tap. */
 export function useHoldSpeed({
   playbackId,
   enabled,
   touchGestures,
   run,
+  onTap,
   onPress,
 }: {
   playbackId: string | null | undefined;
   enabled: boolean;
   touchGestures: boolean;
   run: (action: Action) => Promise<boolean>;
+  onTap: () => void;
   onPress: () => void;
 }) {
-  const transport = useCouchPlayer();
   const canHold = enabled && !!playbackId;
   const press = useRef<Press | null>(null);
   const spaceDown = useKeyHold("Space");
@@ -39,7 +39,7 @@ export function useHoldSpeed({
         press.current = null;
         setHoldState(null);
         if (timer.release()) {
-          if (tap) transport.state.pause();
+          if (tap) onTap();
         } else {
           void run({ type: "holdSpeed", playbackId, held: false });
         }

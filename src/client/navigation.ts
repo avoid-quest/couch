@@ -111,6 +111,10 @@ export function keepFocus() {
       // The address changes before its page does, so a control of the old page may have been focused at the new one.
       const isElsewhere = path !== location.pathname || page?.isConnected === false;
       if (isElsewhere || document.activeElement !== document.body) return;
+      // In the player its picture takes it, and PlayerPage what comes next: the nearest one may be Stop, and a second OK
+      // comes quickly.
+      const picture = page?.querySelector<HTMLElement>("[data-player-surface]");
+      if (picture) return picture.focus({ preventScroll: true });
       const distance = (element: Element) =>
         Math.hypot(box(element).left - place.left, box(element).top - place.top);
       focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
@@ -335,15 +339,15 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
   try {
     document.documentElement.setAttribute("data-keyboard", "");
     const scope = navigationScope();
-    // Keys on the player with its controls hidden bring them back, except in Info over the picture, which has its own.
-    if (
-      key !== "back" &&
-      ((scope.querySelector("[data-player-band=hidden]") &&
-        !document.activeElement?.closest("[data-player-info]")) ||
-        document.activeElement?.matches("[data-player-surface]"))
-    ) {
+    // On the player's picture the keys are the player's (usePlayerKeys), as the TV's own are.
+    const picture = scope.querySelector<HTMLElement>("[data-player-surface]");
+    const isOnPicture =
+      document.activeElement === picture ||
+      (document.activeElement === document.body &&
+        !!scope.querySelector("[data-player-band][inert]"));
+    if (key !== "back" && picture && isOnPicture) {
       sendKey(
-        document.body,
+        picture,
         ok
           ? "Enter"
           : { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[key],

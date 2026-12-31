@@ -1,12 +1,14 @@
 import { useRef, type MouseEvent, type RefObject } from "react";
-import { Maximize, Minimize } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, Maximize, Minimize } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/NowPlayingBar";
-import { UpNextButton } from "./UpNextButton";
+import { comesNext } from "./player-presentation";
+import { SoughtFrame } from "./SoughtFrame";
+import { hasUpNext, UpNextButton } from "./UpNextButton";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
@@ -21,6 +23,7 @@ const opened = '[aria-expanded="true"]:not([data-info-toggle])';
 export function PlayerBand({
   surface,
   shown,
+  peek,
   clickOpened,
   queueTrigger,
   queueOpen,
@@ -31,6 +34,8 @@ export function PlayerBand({
 }: {
   surface: () => HTMLElement | null | undefined;
   shown: boolean;
+  /** Only what plays and where it is: a TV's keys act on the picture, and Up asks for the controls. */
+  peek: boolean;
   /** The band's control a click opened (a Popover, Up next), whose return of focus hands it to the picture. */
   clickOpened: RefObject<Element | null>;
   queueTrigger: RefObject<HTMLButtonElement | null>;
@@ -51,7 +56,7 @@ export function PlayerBand({
     <div
       ref={band}
       data-player-band={shown ? "shown" : "hidden"}
-      inert={!shown}
+      inert={!shown || peek}
       onClick={(event) => {
         if (event.detail)
           requestAnimationFrame(() => {
@@ -80,8 +85,14 @@ export function PlayerBand({
         each sits at the bar's x. Every control is a ghost icon (icon-lg) at the band's target (--player-target); those
         at the row's ends pull back (-2.5) so their glyphs line up with the timeline's times. */}
       <div className="grid gap-1">
-        {state && <PlaybackTimeline state={state} connected={connected} pageFirst compact />}
+        {state && (
+          <PlaybackTimeline state={state} connected={connected} pageFirst compact>
+            {tvPresentation && osd && <SoughtFrame />}
+          </PlaybackTimeline>
+        )}
+        {peek && <PeekKeys queueOpen={queueOpen} />}
         <div
+          hidden={peek}
           className="player-controls-scroll"
           // A menu's focus arrives here too, and the menu isn't in this row.
           onFocusCapture={(event) =>
@@ -162,5 +173,29 @@ export function PlayerBand({
         </div>
       </div>
     </div>
+  );
+}
+
+/** On a TV with its keys on the picture: what the two that open something are for. */
+function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
+  const { state, player } = usePlaying();
+  const next = comesNext(state);
+  return (
+    <p
+      aria-hidden="true"
+      className={cn("flex min-h-11 items-center gap-6 text-body", queueOpen && "invisible")}
+    >
+      <span className="flex items-center gap-1.5">
+        <ChevronUpIcon className="size-5" />
+        Controls
+      </span>
+      {hasUpNext(state) && (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ChevronDownIcon className="size-5 shrink-0" />
+          <span className="truncate">Up next{next && `, ${next.title}`}</span>
+        </span>
+      )}
+      {player?.status === "paused" && <span className="ml-auto font-medium">Paused</span>}
+    </p>
   );
 }

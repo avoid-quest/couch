@@ -18,13 +18,11 @@ import type { stopsHere } from "@/session/where-it-plays";
 export function StopButton({
   here,
   run,
-  pageFirst,
   className,
   disabled,
 }: {
   here: ReturnType<typeof stopsHere>;
   run: (action: Action) => Promise<boolean>;
-  pageFirst?: boolean;
   className?: string;
   disabled: boolean;
 }) {
@@ -32,7 +30,6 @@ export function StopButton({
   const stop = () => void run({ type: "stop" });
   const button = (
     <Button
-      data-page-first={pageFirst || undefined}
       variant="ghost"
       size="icon-lg"
       className={className}
