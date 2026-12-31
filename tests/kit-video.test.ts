@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+import { createGuardedFetch } from "../src/server/kit-video-transport";
+import { catalogueTransport } from "../src/server/providers/http";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -44,6 +46,50 @@ describe("routing and input validation", () => {
       }),
     ).rejects.toThrow(/Canceled/);
   });
+});
+
+/** A site that answers with these redirects, then with a page, and what it was asked for. */
+function redirectingSite(...locations: string[]) {
+  const sent: { url: string; method?: string; headers: Headers }[] = [];
+  catalogueTransport.fetch = (async (url: string, { method, headers, redirect }: RequestInit) => {
+    sent.push({ url, method, headers: new Headers(headers) });
+    const Location = locations[sent.length - 1];
+    if (Location && redirect === "error") throw new TypeError("can't play a redirect");
+    return Location ? new Response(null, { status: 302, headers: { Location } }) : new Response();
+  }) as typeof fetch;
+  return sent;
+}
+
+test("a player's rules hold for every redirect, and a header it lost never comes back", async () => {
+  const guarded = (maxRedirects?: number) =>
+    createGuardedFetch({
+      maxRedirects,
+      allow: (url, method) => url.protocol === "https:" && method === "GET",
+      transformUrl: (url) => new URL(url.href.replace("http://rai.test", "https://rai.test")),
+      sanitizeHeaders: (url, headers) => {
+        if (url.hostname === "cdn.test") headers.delete("range");
+      },
+    });
+  const headers = { Authorization: "secret", Cookie: "secret", Range: "bytes=0-1" };
+  const back = ["https://cdn.test/a", "http://rai.test/b"];
+  let sent = redirectingSite(...back);
+  expect((await guarded(2)("https://rai.test/", { headers })).url).toBe("https://rai.test/b");
+  expect(sent.map(({ headers }) => [...headers.keys()])).toEqual([
+    ["authorization", "cookie", "range"],
+    [],
+    [],
+  ]);
+  for (const [limit, asked] of [
+    [undefined, 1],
+    [1, 2],
+  ] as const) {
+    sent = redirectingSite(...back);
+    await expect(guarded(limit)("https://rai.test/")).rejects.toThrow("can't play");
+    expect(sent).toHaveLength(asked);
+  }
+  sent = redirectingSite();
+  await expect(guarded(2)("https://rai.test/", { method: "POST" })).rejects.toThrow("can't play");
+  expect(sent).toEqual([]);
 });
 
 test("uses the AnimeSaturn HLS master for picture quality and previews", async () => {
@@ -198,7 +244,6 @@ test("video-delivery filters disallowed hosts out of secondary stream candidates
     '#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
     smuggledVariant,
   ].join("\n");
-  const { catalogueTransport } = await import("../src/server/providers/http");
   catalogueTransport.fetch = Object.assign(
     async (input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input);

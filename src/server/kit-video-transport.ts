@@ -1,8 +1,11 @@
-import { isSourceError, type SourceError } from "@avoid.quest/sources";
+import {
+  fetchWithValidatedRedirectResult,
+  isSourceError,
+  type SourceError,
+} from "@avoid.quest/sources";
 import { Cause } from "effect";
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
 import { catalogueTransport, readProviderText } from "./providers/http";
-import { stripCrossOriginHeaders } from "./public-network";
 import { ExtractionError, UnavailableError } from "./media-errors";
 
 export type KitVideoOptions = KitInspectOptions & VideoDeliveryOptions;
@@ -16,7 +19,6 @@ export const isCleanHttps = (url: URL) =>
 
 export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
 export const PLAYLIST_TOO_LARGE = "The website sent something Couch can't play.";
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
@@ -88,53 +90,41 @@ export type GuardedFetchOptions = {
 };
 
 // Enforce each provider's host/path allowlist and strip cross-origin headers on every redirect hop.
-export function createGuardedFetch(options: GuardedFetchOptions): typeof fetch {
-  const maxRedirects = options.maxRedirects ?? 0;
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const rawUrl = input instanceof Request ? input.url : String(input);
-    let method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    let body = init?.body ?? (input instanceof Request ? input.body : undefined);
-    const headers = new Headers(
-      init?.headers ?? (input instanceof Request ? input.headers : undefined),
-    );
-    const original = new URL(rawUrl);
-    let current = options.transformUrl ? options.transformUrl(original) : original;
-    for (let hop = 0; ; hop++) {
-      if (!options.allow(current, method, hop))
-        throw new TypeError("The website sent something Couch can't play.");
-      options.sanitizeHeaders?.(current, headers);
-      if (options.defaultUserAgent && !headers.has("user-agent"))
-        headers.set("user-agent", options.defaultUserAgent);
-      const response = await catalogueTransport.fetch(current.href, {
-        ...init,
-        method,
-        headers,
-        body: method === "GET" || method === "HEAD" ? undefined : body,
-        credentials: "omit",
-        redirect: maxRedirects > 0 ? "manual" : "error",
-      });
-      const location = response.headers.get("location");
-      if (!maxRedirects || !location || !REDIRECT_STATUSES.has(response.status)) {
-        if (current.href !== original.href && !response.url)
-          Object.defineProperty(response, "url", { value: current.href });
-        return response;
-      }
-      await response.body?.cancel().catch(() => {});
-      if (hop >= maxRedirects) throw new TypeError("The website sent something Couch can't play.");
-      let next = new URL(location, current);
-      if (options.transformUrl) next = options.transformUrl(next);
-      if (next.origin !== current.origin) stripCrossOriginHeaders(headers);
-      if (
-        (response.status === 303 && method !== "HEAD") ||
-        ([301, 302].includes(response.status) && method === "POST")
-      ) {
-        method = "GET";
-        body = undefined;
-        for (const name of ["content-type", "content-length", "transfer-encoding"])
-          headers.delete(name);
-      }
-      current = next;
-    }
+export function createGuardedFetch({
+  allow,
+  maxRedirects = 0,
+  transformUrl = (url) => url,
+  sanitizeHeaders,
+  defaultUserAgent,
+}: GuardedFetchOptions): typeof fetch {
+  const refused = () => new TypeError("The website sent something Couch can't play.");
+  return (async (input: string | URL, init?: RequestInit) => {
+    let hop = 0;
+    const result = await fetchWithValidatedRedirectResult({
+      url: transformUrl(new URL(input)).href,
+      init: { ...init, credentials: "omit" },
+      maxRedirects,
+      rewriteRedirect: transformUrl,
+      stripCrossOriginHeaders: true,
+      invalidUrlReason: "invalid-url",
+      validateUrl: (url) => ({ ok: true, url }),
+      // Kit calls this with what it is about to send, so no hop leaves unchecked.
+      fetchImpl: (href, request = {}) => {
+        const url = new URL(href);
+        if (!allow(url, request.method?.toUpperCase() ?? "GET", hop++)) throw refused();
+        const headers = new Headers(request.headers);
+        sanitizeHeaders?.(url, headers);
+        if (defaultUserAgent && !headers.has("user-agent"))
+          headers.set("user-agent", defaultUserAgent);
+        // Kit's next hop starts from these: what this one may not have, a later one doesn't get back.
+        request.headers = headers;
+        return catalogueTransport.fetch(href, request);
+      },
+    });
+    if (!result.ok) throw refused();
+    const { response, resolvedUrl } = result;
+    if (!response.url) Object.defineProperty(response, "url", { value: resolvedUrl });
+    return response;
   }) as typeof fetch;
 }
 
