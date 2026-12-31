@@ -34,9 +34,12 @@ export function formatSeen(at: number, now = Date.now()) {
       });
 }
 
-/** A day ("2026-10-22") as a meta line says it, "22 Oct 2026": day first, so it holds no comma of its own. */
-export const formatDay = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString("en-GB", {
+export const isToday = (at: number, now = Date.now()) =>
+  new Date(at).toDateString() === new Date(now).toDateString();
+
+/** A day ("2026-10-22", or a time in it) as a meta line says it, "22 Oct 2026": day first, so it holds no comma of its own. */
+export const formatDay = (day: string | number) =>
+  new Date(typeof day === "string" ? `${day}T00:00` : day).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",

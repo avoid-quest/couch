@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { IdentifiedSong } from "../../shared/identified-song";
 import { searchLocation } from "@/search";
 import { metaLine } from "@/media-caption";
-import { formatClock, formatDuration } from "@/time-format";
+import { formatClock, formatDay, formatDuration, isToday } from "@/time-format";
 import { MediaArtwork } from "./MediaArtwork";
 import { Button, Item } from "@avoid.quest/ui";
 
@@ -48,7 +48,8 @@ export function IdentifiedSongItem({
           </span>
         )}
         <span className="text-meta text-muted-foreground">
-          {!history && "Identified at "}
+          {!history &&
+            `Identified ${isToday(entry.sampledAt) ? "" : `on ${formatDay(entry.sampledAt)} `}at `}
           <time dateTime={time.toISOString()}>
             {history
               ? time.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })

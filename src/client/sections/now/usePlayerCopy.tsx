@@ -62,6 +62,8 @@ export function usePlayerCopy() {
   // of this line.
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
+      {/* A channel has no page to link to, so under its show stands its name. */}
+      {show && !radio && <span className="text-base text-muted-foreground">{current.title}</span>}
       <MediaContext
         creator={current.creator}
         collection={artworkStage ? current.collection : undefined}

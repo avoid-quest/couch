@@ -4,6 +4,7 @@ import { useShell } from "@/sections/shell/shell-context";
 import { showsPicture } from "@/session/device-id";
 import { livePlayback } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
+import { canIdentify } from "../../../shared/identified-song";
 import { isRadio } from "../../../shared/radio";
 import { isAudioOnly } from "./player-presentation";
 import { useWhatPlays } from "./useWhatPlays";
@@ -46,6 +47,15 @@ export function usePlaying() {
     live: livePlayback(state),
     /** The album, set or show a song was played from, whose songs stand beside it. */
     album: music ? current.collection : undefined,
+    /**
+     * Couch can listen to it and name its song. What a device shares comes past Core, and of music that still loads
+     * nobody knows yet whether it is a song that names itself.
+     */
+    canIdentify:
+      !!current &&
+      !current.liveSourceId &&
+      !(music && current.duration === undefined) &&
+      canIdentify(current),
     separate,
     picture,
     /** It stands beside its artwork: sound, or a picture that shows somewhere else. */
