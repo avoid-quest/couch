@@ -6196,6 +6196,8 @@ export async function createHub(options: HubOptions) {
                   ? passThrough.refused(player.playbackId, loaded.audioSource)
                   : undefined))
               : undefined;
+          if (player.status === "playing" && player.playbackId && loaded)
+            passThrough.plays(player.playbackId, loaded.source);
           const limit =
             player.playbackId && loaded && passThrough.limit(player.playbackId, loaded.source);
           if (player.status === "error" && limit) player.error = limit;

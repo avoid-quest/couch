@@ -449,11 +449,29 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
   const result = await f.serve(media.source);
   expect(result.status).toBe(502);
   expect(cancelled).toBeGreaterThan(prior);
-  expect(pulled).toBeLessThan(70);
+  expect(pulled).toBeLessThan(140);
   expect(rawRequest).not.toHaveBeenCalled();
   // Couch's own limit is told apart from a website's refusal.
   expect(f.relay.refused("playing", media.source)).toBeUndefined();
   expect(f.relay.limit("playing", media.source)).toBeDefined();
+  // Once it plays, a later error has its own reason.
+  f.relay.plays("playing", media.source);
+  expect(f.relay.limit("playing", media.source)).toBeUndefined();
+});
+
+test("a playlist of endless short lines is refused before each becomes a long signed link", async () => {
+  const f = fixture();
+  f.manifest(source, `#EXTM3U\n${"a\n".repeat(300_000)}`);
+  const media = await f.prepare();
+  expect((await f.serve(media.source)).status).toBe(502);
+  expect(f.relay.limit("playing", media.source)).toBeDefined();
+});
+
+test("a destination that can't be relayed, far into a playlist, breaks the answer off", async () => {
+  const f = fixture();
+  f.manifest(source, `#EXTM3U\n${"#EXTINF:2,\na.ts\n".repeat(500)}file:///etc/passwd\n`);
+  const answer = await f.serve((await f.prepare()).source);
+  await expect(answer.text()).rejects.toThrow("unsupported destination");
 });
 
 test("a 12-hour video's playlist is relayed whole, while Core goes on with other work", async () => {
@@ -476,11 +494,12 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   };
   setImmediate(work);
   const answer = await f.serve(media.source);
+  const text = await answer.text();
   serving = false;
   expect(answer.status).toBe(200);
   // Rewriting it takes a tenth of a second or more, and a concert's sound can't wait that long.
   expect(turns).toBeGreaterThan(10);
-  const links = (await answer.text()).split("\n").filter((line) => line && !line.startsWith("#"));
+  const links = text.split("\n").filter((line) => line && !line.startsWith("#"));
   expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
   expect((await f.serve(links.at(-1)!)).status).toBe(200);
 });

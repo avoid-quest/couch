@@ -1,12 +1,11 @@
 import { fetchWithValidatedRedirectResult, parseHlsManifest } from "@avoid.quest/sources";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { setImmediate } from "node:timers/promises";
 import { publicFetch, publicResponseContext, stripCrossOriginHeaders } from "./public-network";
-import { boundedBytes, GuideError } from "./iptv-feeds";
+import { GuideError } from "./iptv-feeds";
 import { serve, type Listener } from "./http";
 import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
 import type { WebMediaSource } from "./web-media";
-import { playlistLimit, type AudioManifest } from "./source-preparation";
+import { playlistText, playlistTurn, type AudioManifest } from "./source-preparation";
 
 // Pass-through (#644 Delivery): a Device that can't fetch a source itself because of its
 // Origin, CORS or headers gets the bytes through Core. Every source is probed for the
@@ -122,33 +121,9 @@ const variantsOf = (text: string, base: string) => {
   });
 };
 
-// Core's main thread also carries a concert's sound, and a 12-hour playlist has 10,000 addresses to
-// check and sign, 0.2 s of work: it goes on in turns of about a millisecond.
-async function inTurns<T, R>(items: T[], each: (item: T) => R): Promise<R[]> {
-  const results: R[] = [];
-  let started = performance.now();
-  for (const item of items) {
-    if (performance.now() - started > 1) {
-      await setImmediate();
-      started = performance.now();
-    }
-    results.push(each(item));
-  }
-  return results;
-}
-// A media playlist's segments, init files and keys, in order.
-const resourcesOf = async (text: string, base: string) =>
-  (
-    await inTurns(text.split(/\r?\n/), (line) =>
-      !line.startsWith("#") || /^#EXT-X-(?:MAP|KEY):/.test(line)
-        ? parseHlsManifest(line, base).resources
-        : [],
-    )
-  ).flat();
-
 const limitMessage = (error: unknown) => {
   if (error instanceof GuideError && error.status === 413)
-    return "This is too long for Couch to play.";
+    return "The website sent more than Couch can read.";
   if (error instanceof DOMException && error.name === "TimeoutError")
     return "The website took too long to send this. Try again.";
 };
@@ -345,6 +320,20 @@ export function createPassThrough(
 ) {
   const key = randomBytes(32);
   const relays = new Map<string, Relay>();
+  const linesPerTurn = 32; // About half a millisecond of work.
+  // A media playlist's segments, init files and keys, in order.
+  const resourcesOf = async (text: string, base: string) => {
+    const named = text
+      .split(/\r?\n/)
+      .filter((line) => !line.startsWith("#") || /^#EXT-X-(?:MAP|KEY):/.test(line));
+    const resources: string[] = [];
+    for (let at = 0; at < named.length; at += linesPerTurn) {
+      await playlistTurn();
+      const part = named.slice(at, at + linesPerTurn).join("\n");
+      resources.push(...parseHlsManifest(part, base).resources);
+    }
+    return resources;
+  };
   let internal: Promise<Listener> | undefined;
   let closed = false;
   const sign = (playbackId: string, relayId: string, kind: string, url: string) =>
@@ -418,9 +407,7 @@ export function createPassThrough(
           await sniffed.response.body?.cancel().catch(() => {});
           return answer;
         }
-        const text = new TextDecoder().decode(
-          await boundedBytes(sniffed.response, playlistLimit, signal),
-        );
+        const text = await playlistText(sniffed.response, signal);
         return { ...answer, text };
       })().finally(() => clearTimeout(deadline)),
     };
@@ -504,11 +491,11 @@ export function createPassThrough(
         const next = await read(aliases.get(url) ?? url);
         const from = await resourcesOf(answer.text, answer.url),
           to = next?.text === undefined ? [] : await resourcesOf(next.text, next.url);
-        for (const segment of from) finished.add(segment);
-        if (from.length === to.length)
-          from.forEach((segment, index) => {
-            if (segment !== to[index]) aliases.set(segment, to[index]!);
-          });
+        for (const [index, segment] of from.entries()) {
+          if (index % 1000 === 0) await playlistTurn();
+          finished.add(segment);
+          if (from.length === to.length && segment !== to[index]) aliases.set(segment, to[index]!);
+        }
       }
       renewed.set(relay.playbackId, aliases);
       renewal.current = {
@@ -575,9 +562,9 @@ export function createPassThrough(
   };
 
   async function rewrite(text: string, base: string, relay: Relay) {
-    // A long playlist was just decoded, and finding its lines takes as long again.
-    await setImmediate();
+    await playlistTurn();
     let lines = text.split(/\r?\n/);
+    await playlistTurn();
     const master = lines.some((line) => /^#EXT-X-(?:STREAM-INF|MEDIA):/.test(line));
     if (master && relay.hlsMaxHeight) lines = capVariants(lines, relay.hlsMaxHeight);
     // Public providers never hand a player an unchecked URI, including keys, maps,
@@ -640,23 +627,20 @@ export function createPassThrough(
         (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
       );
     };
-    // Made and sent in pieces, a turn each: joining, or giving a player on this computer, 16 MB at
-    // once would hold the thread too.
-    const starts = Array.from({ length: Math.ceil(lines.length / 32) }, (_, index) => index * 32);
-    const pieces = await inTurns(starts, (start) =>
-      Buffer.from(
-        lines
-          .slice(start, start + 32)
-          .map((line) => `${rewritten(line)}\n`)
-          .join(""),
-      ),
-    );
+    // Each piece is made when the Device takes it: none waits in memory, and none is made once it has left.
+    // A later piece that can't be relayed breaks the answer off, so a player never takes it for whole.
+    let at = 0;
+    const piece = () => {
+      const part = lines.slice(at, (at += linesPerTurn));
+      return Buffer.from(part.map((line) => `${rewritten(line)}\n`).join(""));
+    };
+    const opening = piece();
     const body = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.enqueue(opening),
       async pull(controller) {
-        await setImmediate();
-        const piece = pieces.shift();
-        if (piece) controller.enqueue(piece);
-        else controller.close();
+        if (at >= lines.length) return controller.close();
+        await playlistTurn();
+        controller.enqueue(piece());
       },
     });
     return new Response(body, {
@@ -715,6 +699,11 @@ export function createPassThrough(
     },
     // What to tell people when a load met one of Couch's own limits, which its Device reads as a refusal.
     limit: (playbackId: string, source: string) => relayOf(playbackId, source)?.limit?.message,
+    // Once it plays, a limit it met on the way explains no later error.
+    plays(playbackId: string, source: string) {
+      const relay = relayOf(playbackId, source);
+      if (relay) relay.limit = undefined;
+    },
     // Whether a Device's load reads anything straight from its source: a source or audio
     // address of its own, or a relayed playlist whose segments it reads directly.
     direct(playbackId: string, sources: Array<string | undefined>) {
@@ -955,7 +944,7 @@ export function createPassThrough(
         }
         if (upstream.ok && playlist)
           return await playlistResponse(
-            new TextDecoder().decode(await boundedBytes(upstream, playlistLimit, request.signal)),
+            await playlistText(upstream, request.signal),
             upstream.url || url,
           );
       } catch (error) {

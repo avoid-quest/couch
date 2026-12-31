@@ -1,6 +1,7 @@
 import { publicFetch, stripCrossOriginHeaders } from "./public-network";
-import { boundedBytes } from "./iptv-feeds";
+import { boundedBytes, GuideError } from "./iptv-feeds";
 import type { AudioSelection } from "../shared/protocol";
+import { createTurns } from "./turns";
 
 export type SelectedChannels = { picture: boolean; sound: boolean };
 export type AudioManifest = { url: string; text: string };
@@ -31,9 +32,30 @@ type AudioInput = {
   // An endless media playlist only: segments back from its end where hls.js starts a picture.
   pictureStart?: number;
 };
-// The most Core reads of one HLS playlist. YouTube's have a 1.3 kB address for every few seconds, about
-// 1 MB an hour: 12 MB for 12 hours, 22 MB for 24. Core's relay makes those a third longer, 29 MB.
-export const playlistLimit = 32 * 1024 * 1024;
+// These guard Core against a website that sends junk or never stops, not against long videos: YouTube's playlists
+// take about 1 MB and 1,400 lines an hour, 42 MB and 65,000 lines for 48 hours. Lines have their own limit, since
+// each costs Core far more than its bytes, and one is an address at most, which Node takes up to 16 kB of.
+export const playlistLimit = 128 * 1024 * 1024;
+const playlistLines = 200_000;
+const playlistLine = 64 * 1024;
+// Core's main thread also carries a concert's sound. Work on playlists goes on by a few milliseconds a turn, one turn
+// after another for everyone who asks: a 12-hour one has 10,000 addresses to check and sign, 0.2 s in all.
+export const playlistTurn = createTurns();
+export async function playlistText(response: Response, signal: AbortSignal): Promise<string> {
+  // A Buffer finds its newlines ten times as fast as plain bytes do.
+  const bytes = Buffer.from((await boundedBytes(response, playlistLimit, signal)).buffer);
+  await playlistTurn();
+  let lines = 0;
+  for (let start = 0; start < bytes.length; lines++) {
+    const newline = bytes.indexOf(10, start);
+    const end = newline < 0 ? bytes.length : newline;
+    if (lines >= playlistLines || end - start > playlistLine)
+      throw new GuideError("This is too big for Couch.", 413);
+    start = end + 1;
+  }
+  await playlistTurn();
+  return new TextDecoder().decode(bytes);
+}
 type Playlist = { url: string; lines: string[] };
 // read: where a preparation's playlists come from, when not straight from the source (the relay's shared reads).
 type Read = (
@@ -101,9 +123,7 @@ async function playlist(
     }),
     { signal },
   );
-  const text = new TextDecoder().decode(
-    await boundedBytes(new Response(body, { headers: response.headers }), playlistLimit, signal),
-  );
+  const text = await playlistText(new Response(body, { headers: response.headers }), signal);
   if (!/^#EXTM3U\r?\n/.test(text)) return null;
   return { url: response.url || url, lines: text.split(/\r?\n/).map((line) => line.trim()) };
 }
