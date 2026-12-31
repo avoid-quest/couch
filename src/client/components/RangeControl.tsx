@@ -57,7 +57,8 @@ export function RangeControl({
     <Slider
       aria-label={label}
       aria-valuetext={`${Math.round(current)} percent`}
-      className="flex items-center touch:min-h-11"
+      // Only the slider's inner control answers a press, so it takes the full height too.
+      className="flex items-center *:min-h-[inherit] touch:min-h-11"
       max={Math.max(1, max)}
       value={current}
       disabled={disabled}
