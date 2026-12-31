@@ -50,9 +50,9 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     changed: () => {},
     ffmpeg: async () => (opusLate || decoderLate ? late : ffmpeg),
   });
-  const states: { at: number; status: PlayerState["status"]; position: number }[] = [];
-  const group = core.group("ahead", ({ status, position }) =>
-    states.push({ at: serverNowUs(), status, position }),
+  const states: ({ at: number } & Pick<PlayerState, "status" | "position" | "duration">)[] = [];
+  const group = core.group("ahead", ({ status, position, duration }) =>
+    states.push({ at: serverNowUs(), status, position, duration }),
   );
   const server = createServer(async (request, response) => {
     if (request.url?.startsWith("/late/")) {
@@ -83,6 +83,11 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       return;
     }
     if (request.url === "/ends") return void response.end(counting(0.5));
+    if (request.url === "/breaks") {
+      // Without a length, so that only its picture's can tell that more should have come.
+      response.write(counting(30));
+      return void response.end();
+    }
     if (request.url === "/paced") {
       // Nothing at once: every page as it is played.
       const child = spawn(
@@ -163,6 +168,8 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       frames: { timestamp: number; bytes: Buffer }[] = [],
       streams: string[] = [],
       progress: { timestamp: number; place: number; speed: number }[] = [];
+    // What it has to play, in order: a clear takes everything, or only what's from a time on.
+    let kept: typeof frames = [];
     let most = 0;
     const roles = [Roles.PLAYER, Roles.METADATA];
     const client = new SendspinClient(key.peerId, `Receiver ${index}`, roles, {
@@ -182,9 +189,20 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     });
     client.addStreamStartListener(() => streams.push("start"));
     client.addStreamClearListener(() => streams.push("clear"));
+    // The client's own listener isn't told from when on.
+    const raw = client as unknown as {
+      handleStreamClear(message: { payload: { from_timestamp?: number } }): void;
+    };
+    const cleared = raw.handleStreamClear;
+    raw.handleStreamClear = (message) => {
+      const from = message.payload.from_timestamp ?? serverNowUs();
+      kept = kept.filter((frame) => frame.timestamp < from);
+      cleared.call(client, message);
+    };
     client.addStreamEndListener((roles) => streams.push(roles ? `end ${roles.join(",")}` : "end"));
     client.addAudioChunkListener((timestamp, bytes) => {
       frames.push({ timestamp, bytes: Buffer.from(bytes) });
+      kept.push(frames.at(-1)!);
       // Held: chunks not yet played, with their 13-byte headers. A PCM chunk is 100 ms; Opus here is 60 ms.
       const now = serverNowUs();
       most = Math.max(
@@ -198,10 +216,28 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 15_000 });
     return {
       id: key.peerId,
+      codec,
       client,
       frames,
       streams,
       progress,
+      // Every sound it heard so far: from which ms of its source to which (PCM of `counts`), and when.
+      get heard() {
+        const heard: { from: number; to: number; at: number; end: number }[] = [];
+        for (const { timestamp, bytes } of kept)
+          for (let i = 0; i < bytes.length; i += 4) {
+            const at = timestamp + i / 0.192,
+              ms = bytes.readInt16LE(i),
+              last = heard.at(-1);
+            if (at > serverNowUs()) return heard;
+            // Core fades the first item in, as it starts in its middle.
+            if (at < kept[0]!.timestamp + 5000) continue;
+            if (last && ms - last.to <= 1 && ms >= last.to && at - last.end < 100)
+              Object.assign(last, { to: ms, end: at });
+            else heard.push({ from: ms, to: ms, at, end: at });
+          }
+        return heard;
+      },
       get most() {
         return most;
       },
@@ -218,6 +254,7 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     station: `${origin}/station`,
     paced: `${origin}/paced`,
     ends: `${origin}/ends`,
+    breaks: `${origin}/breaks`,
     silent: `${origin}/silent.mp4`,
     receiver,
   };
@@ -1088,35 +1125,210 @@ test(
   },
 );
 
+// The last seconds of an item, with another one ready behind it.
+async function lastSeconds(
+  t: TestContext,
+  {
+    address = "counts",
+    startPosition = 26,
+    needMs = 250,
+  }: {
+    address?: "counts" | "breaks";
+    startPosition?: number;
+    needMs?: number;
+  } = {},
+) {
+  const { group, states, counts, receiver, ...sources } = await fixture(t);
+  const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000),
+    load = { type: "load", source: counts } as const,
+    // Its sound says 10,000 and more.
+    wrong = { ...load, playbackId: "wrong", startPosition: 10, duration: 30 };
+  await speaker.client.sendPlayerState({ required_lead_time_ms: needMs, min_buffer_ms: needMs });
+  group.members([{ deviceId: speaker.id, level: 100 }]);
+  const source = { counts, ...sources }[address];
+  group.send({ ...load, source, playbackId: "last", duration: 30, startPosition });
+  await until(() => states.at(-1)?.status === "playing", "The group never played.");
+  // How long until its last sample.
+  const left = () => 30 - states.at(-1)!.position - (serverNowUs() - states.at(-1)!.at) / 1e6;
+  return {
+    group,
+    states,
+    speaker,
+    receiver,
+    load,
+    wrong,
+    until: (seconds: number) => until(() => left() <= seconds, "Its end never came."),
+    turn: async () => {
+      await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+      group.send({ ...load, playbackId: "next" });
+    },
+    // All of the last item, then the next one from its beginning. Gives the silence between them (ms).
+    silence: (heard = speaker.heard) => {
+      const sounds = heard.filter(({ to }) => to > 0);
+      assert.equal(sounds.length, 2, JSON.stringify(sounds));
+      const [last, next] = sounds as [(typeof sounds)[0], (typeof sounds)[0]];
+      assert.equal(last.to, 29_999);
+      assert.ok(next.from <= 1);
+      // Silence reads as its first millisecond.
+      return (next.end - last.end) / 1000 - next.to;
+    },
+  };
+}
+
 test(
-  "speakers get nothing of what comes next before its turn, and then all of it from its first sample",
+  "what comes next is heard right behind the last sample, on the same stream",
   { timeout: 15_000, skip },
   async (t) => {
-    const { group, states, counts, receiver } = await fixture(t);
-    const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000),
-      { frames } = speaker,
-      load = { type: "load", source: counts } as const;
-    group.members([{ deviceId: speaker.id, level: 100 }]);
-    group.send({ ...load, playbackId: "last", duration: 30, startPosition: 27.5 });
-    await until(() => states.at(-1)?.status === "playing", "The group never played.");
+    const { group, states, speaker, receiver, load, wrong, turn, silence } = await lastSeconds(t);
+    const opus = await receiver(1, AudioCodec.OPUS, 2_000_000, 60_000);
+    group.members([speaker, opus].map(({ id }) => ({ deviceId: id, level: 100 })));
+    group.screens([speaker.id]);
     // Another order: the first one goes, and nobody hears of that either.
-    group.send({ type: "next", load: { ...load, playbackId: "other" } });
+    group.send({ type: "next", load: wrong });
     await new Promise((resolve) => setTimeout(resolve, 500));
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.equal(states.at(-1)?.status, "playing");
-    assert.deepEqual(speaker.streams, ["start"]);
+    await turn();
+    const ended = states.findLast(({ status }) => status === "ended")!;
+    // Core hears of the end, not of the place at the turn.
+    assert.ok(ended.position > 29.99);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assert.ok(silence() < 80);
+    // A load that takes 180 ms to its page still comes 66 ms before the end.
+    assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
+    for (const { frames, streams, codec } of [speaker, opus]) {
+      assert.deepEqual(streams, ["start"]);
+      // A player that finds a short gap between two chunks plays on too early.
+      const gaps = frames.slice(1).map(({ timestamp }, i) => {
+        const { timestamp: before, bytes } = frames[i]!;
+        return timestamp - before - (codec === AudioCodec.OPUS ? 60_000 : bytes.length / 0.192);
+      });
+      assert.ok(Math.max(...gaps.map(Math.abs)) < 100);
+    }
+    // The clock its picture follows never stops in between.
+    const { progress } = speaker,
+      plays = progress.findIndex(({ speed }) => speed > 0);
+    assert.ok(plays >= 0 && progress.slice(plays).every(({ speed }) => speed > 0));
+    const { at, position, status } = states.at(-1)!;
+    assert.equal(status, "playing");
+    assert.ok(Math.abs(position - (at - speaker.heard.at(-1)!.at) / 1e6) < 0.05);
+  },
+);
+
+// As five of six songs do. An older Sendspin wire takes only whole microseconds.
+test(
+  "what comes next follows an item that ends between two microseconds",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const { group, load, turn, silence } = await lastSeconds(t, { startPosition: 26.01234 });
+    group.send({ type: "next", load: { ...load, playbackId: "next" } });
+    await turn();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.ok(silence() < 80);
+  },
+);
+
+test(
+  "what comes next is there in time where it's ready late and a room needs it seconds ahead",
+  { timeout: 25_000, skip },
+  async (t) => {
+    const needMs = 3000,
+      last = await lastSeconds(t, { startPosition: 21, needMs });
+    await last.until(needMs / 1000 + 0.7);
+    // How far ahead of its time each of its chunks comes (ms).
+    const ahead: number[] = [];
+    last.speaker.client.addAudioChunkListener((timestamp) =>
+      ahead.push((timestamp - serverNowUs()) / 1000),
+    );
+    last.group.send({ type: "next", load: { ...last.load, playbackId: "next" } });
+    await last.turn();
+    await new Promise((resolve) => setTimeout(resolve, needMs + 4000));
+    last.silence();
+    assert.ok(Math.min(...ahead) > needMs - 150, `one came ${Math.min(...ahead)} ms ahead`);
+  },
+);
+
+for (const seconds of [1, 0.3])
+  test(
+    `another next item ${seconds} s before the end: nobody hears the first one, or misses any of the last`,
+    { timeout: 15_000, skip },
+    async (t) => {
+      const last = await lastSeconds(t),
+        { group, speaker, load, wrong, turn, silence } = last;
+      group.send({ type: "next", load: wrong });
+      await last.until(seconds);
+      assert.ok(speaker.frames.at(-1)!.timestamp > serverNowUs() + seconds * 1e6 + 100_000);
+      group.send({ type: "next", load: { ...load, playbackId: "next" } });
+      await turn();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      silence();
+      // Its Opus decoder would play the end of what it decoded into the next packet.
+      assert.deepEqual(speaker.streams, ["start", "clear", "end", "start"]);
+    },
+  );
+
+test(
+  "nothing comes next any more just before the end: the group falls silent there",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const last = await lastSeconds(t),
+      { group, states, speaker, wrong } = last;
+    group.send({ type: "next", load: wrong });
+    await last.until(0.3);
+    group.send({ type: "next" });
     await until(() => states.at(-1)?.status === "ended", "The group never finished.");
-    const { length } = frames,
-      ended = states.at(-1)!;
-    assert.ok(beginsAt(frames.at(-1)!) >= 29_800, "all of the last item came");
-    assert.ok(frames.every((frame) => beginsAt(frame) >= 27_400));
-    assert.ok(ended.position > 29.9);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.deepEqual(speaker.heard.map(({ to }) => to).filter(Boolean), [29_999]);
+    assert.equal(speaker.streams.at(-1), "end");
+  },
+);
+
+test(
+  "Next just before the end starts what comes next at once, from its beginning",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const last = await lastSeconds(t),
+      { group, speaker, load } = last;
+    group.send({ type: "next", load: { ...load, playbackId: "next" } });
+    await last.until(0.5);
     group.send({ ...load, playbackId: "next" });
-    await until(() => frames.length > length, "The next item never came.");
-    assert.equal(beginsAt(frames[length]!), 0);
-    assert.ok(frames[length]!.timestamp > ended.at);
-    assert.ok(states.at(-1)!.position < 0.5);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const heard = speaker.heard.filter(({ to }) => to > 0);
+    assert.equal(heard.length, 2, JSON.stringify(heard));
+    assert.ok(heard[0]!.to < 29_700 && heard[1]!.from <= 1 && heard[1]!.to > 800);
+  },
+);
+
+test(
+  "an item that breaks off isn't followed before Core says so",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const { group, states, speaker, wrong } = await lastSeconds(t, { address: "breaks" });
+    group.duration("last", 40);
+    group.send({ type: "next", load: wrong });
+    await until(() => states.at(-1)?.status === "ended", "The group never finished.");
+    assert.equal(states.at(-1)!.duration, 40);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.deepEqual(speaker.heard.map(({ to }) => to).filter(Boolean), [29_999]);
+  },
+);
+
+test(
+  "a speaker that comes or goes in the last second hears both items, or no more",
+  { timeout: 15_000, skip },
+  async (t) => {
+    const last = await lastSeconds(t),
+      { group, speaker, receiver, load, turn, silence } = last;
+    const second = await receiver(1, AudioCodec.PCM, 2_000_000, 100_000);
+    group.send({ type: "next", load: { ...load, playbackId: "next" } });
+    await last.until(0.9);
+    const member = (deviceId: string) => ({ deviceId, level: 100 });
+    group.members([member(speaker.id), member(second.id)]);
+    await turn();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.ok(silence() < 80);
+    assert.ok(silence(second.heard) < 80);
+    group.members([member(second.id)]);
+    await until(() => speaker.streams.at(-1) === "end", "The first speaker never stopped.");
   },
 );
 
