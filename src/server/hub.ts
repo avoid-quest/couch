@@ -6252,7 +6252,12 @@ export async function createHub(options: HubOptions) {
                   ? passThrough.refused(player.playbackId, loaded.audioSource)
                   : undefined))
               : undefined;
-          if (refused) player.error = "The website refused to send this. Try again.";
+          if (player.status === "playing" && player.playbackId && loaded)
+            passThrough.plays(player.playbackId, loaded.source);
+          const limit =
+            player.playbackId && loaded && passThrough.limit(player.playbackId, loaded.source);
+          if (player.status === "error" && limit) player.error = limit;
+          else if (refused) player.error = "The website refused to send this. Try again.";
           const playback = all().find(
             (item) =>
               item.renderer === socket || item.carrying === socket || item.screens.has(socket),

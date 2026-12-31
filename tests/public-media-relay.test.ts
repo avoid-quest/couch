@@ -387,6 +387,7 @@ for (const feature of [
   '#EXT-X-DEFINE:NAME="host",VALUE="127.0.0.1"\n#EXTINF:6,\nhttp://{$host}/private',
   '#EXT-X-CONTENT-STEERING:SERVER-URI="http://127.0.0.1/steering.json"',
   "#EXT-X-KEY:METHOD=AES-128,URI=http://127.0.0.1/key",
+  '#EXT-X-KEY:METHOD=AES-128,URI="a",URI="b"',
 ]) {
   test("public HLS rejects destinations introduced outside supported URI rewriting", async () => {
     const f = fixture();
@@ -435,7 +436,7 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
       new ReadableStream({
         pull(controller) {
           pulled++;
-          controller.enqueue(new TextEncoder().encode(`#EXTM3U\n${"#".repeat(64 * 1024)}`));
+          controller.enqueue(new TextEncoder().encode(`#EXTM3U\n${"#".repeat(1024 * 1024)}`));
         },
         cancel() {
           cancelled++;
@@ -451,6 +452,68 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
   expect(cancelled).toBeGreaterThan(prior);
   expect(pulled).toBeLessThan(140);
   expect(rawRequest).not.toHaveBeenCalled();
+  // Couch's own limit is told apart from a website's refusal.
+  expect(f.relay.refused("playing", media.source)).toBeUndefined();
+  expect(f.relay.limit("playing", media.source)).toBeDefined();
+  // Once it plays, a later error has its own reason.
+  f.relay.plays("playing", media.source);
+  expect(f.relay.limit("playing", media.source)).toBeUndefined();
+});
+
+test("a playlist of endless short lines is refused before each becomes a long signed link", async () => {
+  const f = fixture();
+  f.manifest(source, `#EXTM3U\n${"a\n".repeat(1_000_001)}`);
+  const media = await f.prepare();
+  expect((await f.serve(media.source)).status).toBe(502);
+  expect(f.relay.limit("playing", media.source)).toBeDefined();
+});
+
+test("a public playlist hides no address behind a line break that only players see", async () => {
+  for (const hidden of ["\r", "\0", "\u2028", "\u2029"]) {
+    const f = fixture();
+    f.manifest(source, `#EXTM3U\n#EXTINF:2,${hidden}http://192.168.1.1/x\n#EXTINF:2,\na.ts\n`);
+    expect((await f.serve((await f.prepare()).source)).status).toBe(502);
+  }
+  const f = fixture();
+  f.manifest(source, "#EXTM3U\r\n#EXTINF:2,\r\na.ts\r\n");
+  expect((await f.serve((await f.prepare()).source)).status).toBe(200);
+});
+
+test("a destination that can't be relayed, far into a playlist, breaks the answer off", async () => {
+  const f = fixture();
+  f.manifest(source, `#EXTM3U\n${"#EXTINF:2,\na.ts\n".repeat(500)}file:///etc/passwd\n`);
+  const answer = await f.serve((await f.prepare()).source);
+  await expect(answer.text()).rejects.toThrow("unsupported destination");
+});
+
+test("a 12-hour video's playlist is relayed whole, while Core goes on with other work", async () => {
+  const f = fixture();
+  // As YouTube names them: a segment every 4.4 s, each by an address of 1.3 kB.
+  const segments = Array.from(
+    { length: 9800 },
+    (_, index) => `https://media.example/${"signed/".repeat(180)}${index}.ts`,
+  );
+  f.manifest(
+    source,
+    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:5\n${segments.map((url) => `#EXTINF:4.4,\n${url}\n`).join("")}#EXT-X-ENDLIST\n`,
+  );
+  const media = await f.prepare();
+  let turns = 0,
+    serving = true;
+  const work = () => {
+    turns++;
+    if (serving) setImmediate(work);
+  };
+  setImmediate(work);
+  const answer = await f.serve(media.source);
+  const text = await answer.text();
+  serving = false;
+  expect(answer.status).toBe(200);
+  // Rewriting it takes a tenth of a second or more, and a concert's sound can't wait that long.
+  expect(turns).toBeGreaterThan(10);
+  const links = text.split("\n").filter((line) => line && !line.startsWith("#"));
+  expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
+  expect((await f.serve(links.at(-1)!)).status).toBe(200);
 });
 
 test("a source's refusal is kept for its relay, so Core can report it", async () => {
