@@ -22,7 +22,14 @@ import { useListening } from "./useListening";
  * Leave. Nobody here can pause it or turn it down for the others. While it plays only the clock's own text changes
  * (docs/live-audio.md): a phone needs its time for the sound.
  */
-export function LivePage({ state }: { state: ClientSessionState }) {
+export function LivePage({
+  state,
+  onBack,
+}: {
+  state: ClientSessionState;
+  /** In place of what opened the player. */
+  onBack?: () => void;
+}) {
   const { connected, run, tvPresentation } = useSessionGate();
   const { leavePlayer, playerBackLabel } = useShell();
   const top = useRef<HTMLElement>(null);
@@ -32,6 +39,7 @@ export function LivePage({ state }: { state: ClientSessionState }) {
     if (top.current) root.setProperty("--player-top", `${top.current.offsetHeight}px`);
     return () => void root.removeProperty("--player-top");
   }, []);
+  const back = onBack ?? leavePlayer;
   const listening = useListening({ state, connected, run });
   const { source, isListening, word, error } = listening;
   const { supported, fullscreen, toggle, exit } = usePlayerFullscreen();
@@ -57,9 +65,10 @@ export function LivePage({ state }: { state: ClientSessionState }) {
           variant="ghost"
           size="icon-lg"
           className="-ml-2.5"
+          data-back
           aria-label={backLabel}
           title={backLabel}
-          onClick={leavePlayer}
+          onClick={back}
         >
           <ChevronDown aria-hidden="true" className="size-6" />
         </Button>
@@ -119,7 +128,7 @@ export function LivePage({ state }: { state: ClientSessionState }) {
             autoFocus={tvPresentation}
             className="max-sm:w-full sm:justify-self-start"
             // The bar holds Join from there on.
-            onLeft={leavePlayer}
+            onLeft={back}
           />
           <div className="hidden gap-1 border-t pt-4 has-[[data-playing-now]]:grid">
             <h2 className="text-meta text-muted-foreground">Playing now</h2>

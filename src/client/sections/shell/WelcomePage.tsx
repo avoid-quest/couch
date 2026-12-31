@@ -15,7 +15,10 @@ import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { othersPlayHere } from "@/copy";
 import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
 import { useOnAir } from "@/sections/home/on-air";
+import { LivePage } from "@/sections/live/LivePage";
+import { listeningWords } from "@/sections/live/useListening";
 import {
   deviceId,
   saveLocalDeviceName,
@@ -23,10 +26,12 @@ import {
   useLocalDeviceName,
   useLocalDeviceSharing,
 } from "@/session/device-id";
-import { playsAlong, playsInTheHouse, playStation } from "@/session/first-minute";
+import { liveInTheHouse, playsAlong, playsInTheHouse, playStation } from "@/session/first-minute";
+import { livePlayback } from "@/session/playback-controls";
 import { deviceKind, isTouch, thisDevice } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+import { liveTitle, type LiveSource } from "../../../shared/live-input";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import type { RadioStation } from "../../../shared/radio";
 import { PlayingOn } from "./PlayingOn";
@@ -42,17 +47,24 @@ export function WelcomePage() {
       (output) => output.deviceId === deviceId() && (playback.running || output.error),
     ),
   );
-  return state && own ? <PlayingOn state={state} playback={own} /> : <Joined />;
+  const leave = useLeave();
+  if (!state || !own) return <Joined />;
+  // A Live has its own page: a crowd isn't a list of devices, and nobody turns another one down.
+  if (own.mode === "live" && livePlayback(state)) return <LivePage state={state} onBack={leave} />;
+  return <PlayingOn state={state} playback={own} />;
 }
 
 function Joined() {
   const { state } = useSessionGate();
-  const playback = state && playsInTheHouse(state, deviceId());
+  const live = state && liveInTheHouse(state, deviceId());
+  const playback = !live && state && playsInTheHouse(state, deviceId());
   const leave = useLeave();
   return (
-    <WelcomeStage playback={playback} title="You're in" description={<OwnName />}>
+    <WelcomeStage playback={playback || undefined} title="You're in" description={<OwnName />}>
       {!state ? (
         <StatusLine busy>Loading…</StatusLine>
+      ) : live ? (
+        <JoinLive source={live} />
       ) : playback ? (
         <Join state={state} playback={playback} />
       ) : (
@@ -70,6 +82,33 @@ function Joined() {
         </Button>
       </div>
     </WelcomeStage>
+  );
+}
+
+function JoinLive({ source }: { source: LiveSource }) {
+  const { connected, run } = useSessionGate();
+  const join = useMutation({
+    mutationFn: () => run({ type: "playLive", sourceId: source.id, deviceId: deviceId() }),
+  });
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-1">
+        <p className="text-title font-semibold wrap-anywhere">{liveTitle(source)}</p>
+        <p className="text-meta text-muted-foreground wrap-anywhere">
+          {metaLine("Live", source.metadata?.description)}
+        </p>
+      </div>
+      <Button
+        autoFocus={!isTouch()}
+        size="lg"
+        data-page-first
+        className="w-full lg:w-fit"
+        disabled={!connected || join.isPending}
+        onClick={() => join.mutate()}
+      >
+        {join.isPending ? listeningWords.joining : "Join"}
+      </Button>
+    </div>
   );
 }
 

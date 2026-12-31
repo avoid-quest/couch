@@ -84,6 +84,7 @@ import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
 import { useNativeWindowTitle } from "@/native-window-title";
 import { useTrayStatus } from "./tray-status";
 import { useMediaSession } from "@/session/media-session";
+import { livePlayback } from "@/session/playback-controls";
 import { whenIdle } from "@/session/parts";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { deviceId, showsPicture } from "@/session/device-id";
@@ -478,9 +479,12 @@ function MediaSessionBridge() {
   return null;
 }
 
-// A browser that needs a gesture before it plays sound asks for one on its own screen (#644). A device's first page asks itself.
+// A browser that needs a gesture before it plays sound asks for one on its own screen (#644). A device's first page asks
+// itself, until it is a Live's.
 function useTapToHear() {
-  const isWelcome = useLocation({ select: ({ pathname }) => pathname === welcomePath });
+  const { state } = useSessionGate();
+  const isAtWelcome = useLocation({ select: ({ pathname }) => pathname === welcomePath });
+  const isWelcome = isAtWelcome && !livePlayback(state);
   useEffect(() => {
     if (isWelcome) return;
     const unsubscribe = onBlocked((blocked) => {
@@ -833,7 +837,8 @@ function ShellChrome({ children }: PropsWithChildren) {
             >
               {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
               {hasFooter && <SharingLine className="px-2 pb-1.5" />}
-              {nowPlaying && state && (
+              {/* Hidden on a device's first page, its clock would still tick there. */}
+              {nowPlaying && !isWelcome && state && (
                 <NowPlayingBar
                   line={line}
                   state={state}
