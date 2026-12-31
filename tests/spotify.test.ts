@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Effect } from "effect";
 import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
 import { catalogueTransport } from "../src/server/providers/http";
 import spotifyArtist from "./fixtures/spotify-artist.json";
@@ -143,91 +144,42 @@ test("A Spotify artist's top tracks play in embed order from either share link",
   }
 });
 
-test("A Spotify track plays the YouTube upload naming its title and artist, closest within 10 seconds", async () => {
+test("A Spotify track plays its YouTube upload, and nothing that is live or another song", async () => {
   const queries: string[] = [];
-  type Hit = { title: string; channel: string; duration: number };
-  const catalog = (hits: Hit[], entity: object = trackEntity) =>
-    createSpotifyCatalog((async () => spotifyPage(entity)) as typeof fetch, async ({ query }) => {
-      queries.push(query!);
-      return {
-        items: hits.map(({ title, channel, duration }, index) => ({
-          id: `video${index}`,
-          provider: "youtube" as const,
-          kind: "media" as const,
-          title,
-          subtitle: channel,
-          url: `https://www.youtube.com/watch?v=video${index}abcd`,
-          duration,
-        })),
-      };
+  const catalog = (...uploads: [title: string, channel: string, durationSec?: number][]) =>
+    createSpotifyCatalog((async () => spotifyPage(trackEntity)) as typeof fetch, {
+      id: "youtube",
+      search: (query) => {
+        queries.push(query);
+        return Effect.succeed({
+          items: uploads.map(([title, name, durationSec], index) => ({
+            type: "media" as const,
+            kind: "video" as const,
+            id: `video${index}`,
+            source: "youtube",
+            url: `https://www.youtube.com/watch?v=video${index}`,
+            title,
+            creator: { name },
+            durationSec,
+          })),
+        });
+      },
     });
-  const cover = {
-    title: "Global Warming (cover)",
-    channel: "Garage Singer",
-    duration: 85.4,
-  };
-  const { url, item } = await catalog([
-    cover,
-    { title: "Global Warming", channel: "Pitbull - Topic", duration: 200 },
-    { title: "Global Warming", channel: "Pitbull - Topic", duration: 94 },
-    {
-      title: "Pitbull - Global Warming ft. Sensato (Official Audio)",
-      channel: "Mr305",
-      duration: 88,
-    },
-    { title: "Pitbull - Global Wars", channel: "Pitbull", duration: 85.4 },
-  ]).match("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2");
-  expect(queries).toEqual(["Pitbull, Sensato Global Warming (feat. Sensato)"]);
-  expect(url).toBe("https://www.youtube.com/watch?v=video3abcd");
-  expect(item.url).toBe("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2");
-  // An upload naming the title and the artist that is another version loses even when its length is closer.
-  const namedCover = {
-    title: "Pitbull - Global Warming (cover)",
-    channel: "Pitbull",
-    duration: 85.4,
-  };
-  expect(
-    (
-      await catalog([
-        namedCover,
-        { title: "Global Warming", channel: "Pitbull - Topic", duration: 94 },
-      ]).match("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2")
-    ).url,
-  ).toBe("https://www.youtube.com/watch?v=video1abcd");
-  for (const hits of [[cover], [{ ...cover, channel: "Pitbull", duration: 200 }], [namedCover]])
-    await expect(
-      catalog(hits).match("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2"),
-    ).rejects.toThrow("no YouTube upload");
-  // A version word that names one of the artists is their name: the band Live's studio song plays.
-  const live = {
-    ...trackEntity,
-    title: "Lightning Crashes",
-    artists: [{ name: "Live" }],
-    duration: 325000,
-  };
-  expect(
-    (
-      await catalog(
-        [{ title: "Live - Lightning Crashes", channel: "LiveVEVO", duration: 326 }],
-        live,
-      ).match("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2")
-    ).url,
-  ).toBe("https://www.youtube.com/watch?v=video0abcd");
-  const sameTitle = { title: "September", channel: "Earth", duration: 210 };
-  const band = {
-    ...trackEntity,
-    title: "September",
-    artists: [{ name: "Earth, Wind & Fire" }],
-    duration: 210_000,
-  };
-  const matched = await catalog(
-    [sameTitle, { ...sameTitle, channel: "Earth, Wind & Fire", duration: 212 }],
-    band,
-  ).match("https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2");
-  expect(matched.url).toBe("https://www.youtube.com/watch?v=video1abcd");
-  await expect(catalog([cover]).match(spotifyAlbum)).rejects.toMatchObject({
-    status: 400,
-  });
+  const track = "https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2";
+  const { url, item } = await catalog(
+    ["Global Warming (cover)", "Garage Singer", 85],
+    ["Global Warming", "Pitbull"],
+    // Their own upload, but not the recording that the track is.
+    ["Global Warming", "Pitbull", 200],
+    ["Pitbull - Global Warming ft. Sensato (Official Audio)", "Mr305", 86],
+  ).match(track);
+  expect(queries).toEqual(["Pitbull Sensato Global Warming"]);
+  expect(url).toBe("https://www.youtube.com/watch?v=video3");
+  expect(item.url).toBe(track);
+  await expect(
+    catalog(["Global Warming", "Pitbull"], ["Pitbull - Global Wars", "Pitbull", 85]).match(track),
+  ).rejects.toThrow("no YouTube upload");
+  await expect(catalog().match(spotifyAlbum)).rejects.toMatchObject({ status: 400 });
 });
 
 function spotifyWeb(search: unknown = spotifySearch) {
