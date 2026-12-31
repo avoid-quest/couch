@@ -55,6 +55,7 @@ import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/parts";
 import { deviceId, showsPicture } from "@/session/device-id";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
+import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { placeText } from "@/components/place";
 import { LiveSharingStatus } from "@/sections/shell/LiveSharingStatus";
 import { cn } from "@/lib/utils";
@@ -1184,6 +1185,12 @@ export function PlayerPage({
                 </div>
               </div>
             </div>
+            {/* Who listens to a Live has no mixer, which holds this for everything else. */}
+            {livePlayback(state) && !playerTarget && (
+              <div className="max-h-36 w-full max-w-xl overflow-y-auto pt-1 empty:hidden">
+                <PlayingNow titled={false} />
+              </div>
+            )}
           </div>
         </div>
       )}
