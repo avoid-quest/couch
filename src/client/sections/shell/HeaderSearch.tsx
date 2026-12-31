@@ -151,6 +151,10 @@ export function HeaderSearch({ className }: { className?: string }) {
   useEffect(() => {
     setRecents(installationId ? readSearchRecents(installationId) : []);
   }, [installationId]);
+  const remember = (query: string) => {
+    if (query && !isLink(query) && installationId)
+      setRecents(rememberSearch(installationId, query));
+  };
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
     if (!query && !results) {
       // OK on the TV's magnifier, which stands before the field.
@@ -163,8 +167,7 @@ export function HeaderSearch({ className }: { className?: string }) {
     const href = query
       ? searchLocation({ query, ...(isLink(query) ? { source: "All" } : scope) })
       : "/";
-    if (query && !isLink(query) && installationId)
-      setRecents(rememberSearch(installationId, query));
+    remember(query);
     if (action !== "clear") {
       setOpen(false);
       // The on-screen keyboard would cover the results.
@@ -417,6 +420,10 @@ export function HeaderSearch({ className }: { className?: string }) {
             )}
             value={value}
             onChange={(event) => type(event.target.value)}
+            // The field keeps the focus after a choice, so a press opens the palette again.
+            onClick={() => {
+              if (!open) show();
+            }}
             onCompositionStart={() => {
               composing.current = true;
             }}
@@ -598,6 +605,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                 rowKeys={rowKeys}
                 onSelectRow={setSelected}
                 onRun={(run) => leave(run)}
+                onPlayed={remember}
                 onSearch={() => search(text, "enter")}
                 onRecent={pick}
                 onOpen={(href) => leave(() => details.open(href))}
@@ -861,6 +869,7 @@ function Typed({
   rowKeys,
   onSelectRow,
   onRun,
+  onPlayed,
   onSearch,
   onRecent,
   onOpen,
@@ -880,6 +889,8 @@ function Typed({
   rowKeys: RefObject<RowKeys | null>;
   onSelectRow: (value: string) => void;
   onRun: (run: () => void) => void;
+  /** A search whose result was played, to come back to. */
+  onPlayed: (query: string) => void;
   onSearch: () => void;
   onRecent: (query: string) => void;
   onOpen: (href: string) => void;
@@ -934,6 +945,12 @@ function Typed({
       rowKeys.current = null;
     };
   });
+  const runHit = (run: () => void) => {
+    const verbs = remote.hits.flatMap((hit) => [hit.primary, ...hit.actions]);
+    const label = verbs.find((verb) => verb.run === run)?.label;
+    if (label === "Play" || label === "Play all") onPlayed(remote.query);
+    onRun(run);
+  };
   const toggle = (hit: SearchHit) => () =>
     setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
   const held = useHeld();
@@ -964,10 +981,10 @@ function Typed({
     <>
       {top &&
         (tv ? (
-          <TopHero hit={top} menu={opened === top.id} onMenu={toggle(top)} onRun={onRun} />
+          <TopHero hit={top} menu={opened === top.id} onMenu={toggle(top)} onRun={runHit} />
         ) : (
           <CommandGroup>
-            <HitRow hit={top} large menu={opened === top.id} onMenu={toggle(top)} onRun={onRun} />
+            <HitRow hit={top} large menu={opened === top.id} onMenu={toggle(top)} onRun={runHit} />
           </CommandGroup>
         ))}
       {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
@@ -1028,7 +1045,10 @@ function Typed({
               title={station.name}
               detail={station.groupTitle ?? kindLabels.radio}
               thumbnail={station.logoUrl}
-              onSelect={() => onPlayStation(station)}
+              onSelect={() => {
+                onPlayed(text.trim());
+                onPlayStation(station);
+              }}
             />
           ))}
         </CommandGroup>
@@ -1041,7 +1061,7 @@ function Typed({
               hit={hit}
               menu={opened === hit.id}
               onMenu={toggle(hit)}
-              onRun={onRun}
+              onRun={runHit}
             />
           ))}
         </CommandGroup>
