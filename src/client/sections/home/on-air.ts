@@ -53,14 +53,11 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     ...radioProgrammesQuery(credentials),
     enabled: programmesShown,
     refetchInterval: 60_000,
-    select: (guides) => ({
-      shows: radioShows(guides),
-      slots: Object.values(guides).map(({ programmes }) => ({ programmes, live: null })),
-    }),
+    select: (guides) => radioShows(guides),
   });
   // Tiles say what's on; progress lines keep their own clock (RadioProgress). Ticking for progress here, or in
   // useStationShow, would render all of Home every 15 s.
-  useRadioBoundaryClock(programmes.data?.slots);
+  useRadioBoundaryClock([], programmes.data && { expiresAt: programmes.data.next });
   const show = (id: string) => programmes.data?.shows[id] ?? null;
   const playing = (station: RadioStation) =>
     current?.kind === "radio" &&

@@ -11,7 +11,7 @@ export function useRadioClock(guides: RadioGuide[] = [], programme?: RadioProgra
 /** Changes only at each known broadcast/freshness boundary: enough to tell what's on, not how far it got. */
 export function useRadioBoundaryClock(
   guides: RadioGuide[] = [],
-  programme?: RadioProgrammeDetails | null,
+  programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null,
 ) {
   const [boundaryNow, tick] = useState(Date.now);
   const now = Date.now();
