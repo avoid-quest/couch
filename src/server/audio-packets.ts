@@ -1,3 +1,9 @@
+/**
+ * A packet with memory of its own. Node cuts small buffers from blocks of 64 KB, and a packet that waits until everyone has
+ * played it would keep the whole block, with what others were sent.
+ */
+export const ownMemory = (packet: Buffer) => Buffer.from(new Uint8Array(packet).buffer);
+
 // An Opus packet's length from its TOC byte (RFC 6716 3.1), in microseconds.
 export const opusDuration = (packet: Buffer) => {
   const config = packet[0]! >> 3,
@@ -65,7 +71,7 @@ export function tsOpusPackets(pid: number, onPacket: (packet: Buffer, trim: numb
       }
       if (at + size > payload.length) return;
       const trim = flags & 0x10 ? payload.readUInt16BE(trimAt) & 0x1fff : 0;
-      onPacket(Buffer.from(payload.subarray(at, at + size)), trim);
+      onPacket(ownMemory(payload.subarray(at, at + size)), trim);
       payload = payload.subarray(at + size);
     }
   };

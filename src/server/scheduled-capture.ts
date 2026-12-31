@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { serverNowUs } from "@sonn-audio/node-sendspin";
 import { validateCapturePacket, type CaptureAudioPacket } from "./capture-audio";
-import { opusDuration, tsOpusPackets } from "./audio-packets";
+import { opusDuration, ownMemory, tsOpusPackets } from "./audio-packets";
 
 export type Ffmpeg = () => Promise<string | { path: string; release: () => void }>;
 type Wire = "opus" | "pcm";
@@ -176,7 +176,7 @@ export function createScheduledCapture(
       bytes = 0;
     const send = () => {
       if (!bytes) return;
-      const data = Buffer.concat(parts, bytes);
+      const data = ownMemory(Buffer.concat(parts, bytes));
       emit({ type: "chunk", wire: "pcm", at, duration: (bytes / 192) * 1000, data });
       parts = [];
       bytes = 0;
