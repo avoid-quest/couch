@@ -11,7 +11,7 @@ import { historySearchQuery } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { hasOnlySound } from "@/art-shape";
-import { usePlayOn } from "@/components/PlayOn";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import {
   collectionLocation,
@@ -73,20 +73,123 @@ const heldHit = (hit: Held): SearchHit => ({
   held: true,
 });
 
+/** What a held hit's verbs act with, as it is when one is pressed: the hits don't change with everything that plays. */
+function useActs() {
+  const { connected, credentials, state, run, queue } = useSessionGate();
+  const shell = useShell();
+  const details = useDetailNavigation();
+  const navigate = useNavigate();
+  const { play } = usePlayOn();
+  const api = credentials ?? { origin: "", token: "" };
+  const removals = useRemovals(api);
+  const { isHidden, hide } = useHidden(api, connected);
+  const now = { shell, state, run, queue, play, details, navigate, removals, api, hide };
+  const latest = useRef(now);
+  useLayoutEffect(() => {
+    latest.current = now;
+  });
+  return {
+    ...now,
+    latest,
+    connected,
+    credentials,
+    isHidden,
+    canPlay: connected && shell.available,
+  };
+}
+type Latest = ReturnType<typeof useActs>["latest"];
+
+const attempt = (what: string, about: About, work: () => Promise<unknown>) =>
+  void work().catch((reason) => failed(what, reason, { about }));
+const opens = (latest: Latest, href: string) => ({
+  label: "Details",
+  href,
+  run: () => latest.current.details.open(href),
+});
+
+function fromHistory(item: HistoryItem, latest: Latest, canPlay: boolean): SearchHit {
+  const { title, lead, subtitle } = mediaCaption(item);
+  const isLeft = item.position > 0 && !item.watched;
+  return heldHit({
+    id: `played:${item.mediaId}`,
+    source: item.sourceLabel ?? "",
+    title,
+    url: item.url,
+    meta: metaLine(lead, subtitle),
+    creator: item.creator,
+    context: item.collection,
+    duration: item.duration,
+    position: isLeft ? item.position : undefined,
+    thumbnail: item.thumbnail,
+    images: item.images,
+    primary: opens(latest, itemLocation("history", item.mediaId)),
+    actions: [
+      ...waysToPlay({
+        verb: isLeft ? "Resume" : "Play",
+        disabled: !canPlay || !(item.playable || item.queueEntryId),
+        soundOnly: hasOnlySound(item.sourceLabel),
+        play: (on) =>
+          void latest.current.play(
+            (on) => latest.current.shell.playHistory(item, { fromStart: !isLeft, on }),
+            on,
+          ),
+        queue: (placement) =>
+          attempt("Couldn't queue", item, () =>
+            latest.current.queue(item.title, () =>
+              apiSend(
+                latest.current.api,
+                `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
+                {
+                  profileId: latest.current.state?.activeProfile.id,
+                  placement,
+                },
+              ),
+            ),
+          ),
+      }),
+      ...(isLeft
+        ? [
+            {
+              label: FROM_START,
+              disabled: !canPlay || !item.playable,
+              run: () =>
+                void latest.current.play((on) =>
+                  latest.current.shell.playHistory(item, { fromStart: true, on }),
+                ),
+            },
+          ]
+        : []),
+      ...browserActions(item.url),
+    ],
+  });
+}
+
+/** Things left halfway as hits, a film too going on at a press. */
+export function useHistoryHits(items: HistoryItem[] | undefined) {
+  const { latest, canPlay } = useActs();
+  return useMemo(
+    () =>
+      (items ?? []).map((item) => {
+        const hit = fromHistory(item, latest, canPlay);
+        const [first] = hit.actions;
+        if (!first?.run) return hit;
+        return {
+          ...hit,
+          primary: { label: first.label, run: first.run, disabled: first.disabled },
+          actions: [...hit.actions, hit.primary],
+        };
+      }),
+    [items, latest, canPlay],
+  );
+}
+
 /**
  * What the house has of a search, for `useSearch` to rank and show first: Up next, everything ever played, what is saved
  * (items, channels, stations, lists) and the songs it identified. Each thing once, where it can go on from.
  */
 export function useHouseHits(query: string): SearchHit[] {
-  const { connected, credentials, state, run, queue } = useSessionGate();
-  const shell = useShell();
-  const details = useDetailNavigation();
-  const navigate = useNavigate();
+  const { latest, api, state, connected, credentials, isHidden, canPlay } = useActs();
   const homeVerb = useHomeVerb();
-  const { play } = usePlayOn();
-  const api = credentials ?? { origin: "", token: "" };
-  const removals = useRemovals(api);
-  const { isHidden, hide } = useHidden(api, connected);
   const asked = query.trim();
   const [settled] = useDebouncedValue(asked, { wait: pause });
   const held = { enabled: connected && !!credentials && !!asked };
@@ -100,25 +203,10 @@ export function useHouseHits(query: string): SearchHit[] {
     enabled: held.enabled && !!settled,
     placeholderData: keepPreviousData,
   }).data?.items;
-  // The hits are made anew when what the house has changes, not with every change of what plays.
-  const now = { shell, state, run, queue, play, details, navigate, removals, api, hide };
-  const latest = useRef(now);
-  useLayoutEffect(() => {
-    latest.current = now;
-  });
-  const canPlay = connected && shell.available;
   const cursor = state ? queueCursorIndex(state) : -1;
   const upcoming = useMemo(() => state?.queue.slice(cursor + 1) ?? [], [state?.queue, cursor]);
   return useMemo(() => {
     if (!asked) return [];
-    const attempt = (what: string, about: About, work: () => Promise<unknown>) =>
-      void work().catch((reason) => failed(what, reason, { about }));
-    const opens = (href: string) => ({
-      label: "Details",
-      href,
-      run: () => latest.current.details.open(href),
-    });
-
     const fromQueue = (entry: QueueEntry): SearchHit => {
       const { title, lead, subtitle } = mediaCaption(entry);
       const url = queuePageUrl(entry);
@@ -135,7 +223,7 @@ export function useHouseHits(query: string): SearchHit[] {
         thumbnail: entry.thumbnail,
         images: entry.images,
         ...(entry.kind === "radio" ? { kind: "Radio" } : {}),
-        primary: opens(queueItemLocation(entry)),
+        primary: opens(latest, queueItemLocation(entry)),
         actions: [
           {
             label: "Play",
@@ -148,51 +236,6 @@ export function useHouseHits(query: string): SearchHit[] {
             disabled: !connected,
             run: () => void latest.current.run({ type: "unqueue", entryIds: [entry.id] }),
           },
-        ],
-      });
-    };
-
-    const fromHistory = (item: HistoryItem): SearchHit => {
-      const { title, lead, subtitle } = mediaCaption(item);
-      const isLeft = item.position > 0 && !item.watched;
-      return heldHit({
-        id: `played:${item.mediaId}`,
-        source: item.sourceLabel ?? "",
-        title,
-        url: item.url,
-        meta: metaLine(lead, subtitle),
-        creator: item.creator,
-        context: item.collection,
-        duration: item.duration,
-        position: isLeft ? item.position : undefined,
-        thumbnail: item.thumbnail,
-        images: item.images,
-        primary: opens(itemLocation("history", item.mediaId)),
-        actions: [
-          ...waysToPlay({
-            verb: isLeft ? "Resume" : "Play",
-            disabled: !canPlay || !(item.playable || item.queueEntryId),
-            soundOnly: hasOnlySound(item.sourceLabel),
-            play: (on) =>
-              void latest.current.play(
-                (on) => latest.current.shell.playHistory(item, { fromStart: !isLeft, on }),
-                on,
-              ),
-            queue: (placement) =>
-              attempt("Couldn't queue", item, () =>
-                latest.current.queue(item.title, () =>
-                  apiSend(
-                    latest.current.api,
-                    `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
-                    {
-                      profileId: latest.current.state?.activeProfile.id,
-                      placement,
-                    },
-                  ),
-                ),
-              ),
-          }),
-          ...browserActions(item.url),
         ],
       });
     };
@@ -212,7 +255,7 @@ export function useHouseHits(query: string): SearchHit[] {
         thumbnail: item.thumbnail,
         images: item.images,
         ...(item.kind === "radio" ? { kind: "Radio" } : {}),
-        primary: opens(itemLocation("saved", item.id)),
+        primary: opens(latest, itemLocation("saved", item.id)),
         actions: [
           ...waysToPlay({
             verb: "Play",
@@ -259,7 +302,7 @@ export function useHouseHits(query: string): SearchHit[] {
         ...(item.kind === "media" || hasOnlySound(source) ? {} : { kind: "Channels" }),
         thumbnail: item.thumbnail,
         images: item.images,
-        primary: { ...opens(collectionLocation(item)), label: "Open" },
+        primary: { ...opens(latest, collectionLocation(item)), label: "Open" },
         actions: [
           ...(isWhole || item.kind === "media"
             ? waysToPlay({
@@ -301,7 +344,7 @@ export function useHouseHits(query: string): SearchHit[] {
         meta: metaLine("Station", station.groupTitle),
         radio: { id: station.id, title: station.name, url: station.url, tags: station.tags },
         thumbnail: station.logoUrl,
-        primary: opens(itemLocation("radio", station.id)),
+        primary: opens(latest, itemLocation("radio", station.id)),
         actions: [
           ...waysToPlay({
             verb: "Play",
@@ -417,7 +460,9 @@ export function useHouseHits(query: string): SearchHit[] {
       };
       return { ...hit, actions: [...hit.actions, verb] };
     };
-    const past = (played ?? []).filter(isShown).map((item) => withHide(item, fromHistory(item)));
+    const past = (played ?? [])
+      .filter(isShown)
+      .map((item) => withHide(item, fromHistory(item, latest, canPlay)));
     // The first of these stands for one thing: what comes next, what was left halfway, what was kept, what was played.
     const all = [
       ...upcoming.map(fromQueue),

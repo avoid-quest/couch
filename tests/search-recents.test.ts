@@ -1,5 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { readSearchRecents, rememberSearch } from "../src/client/sections/shell/search-recents";
+import {
+  forgetSearch,
+  readSearchRecents,
+  rememberSearch,
+} from "../src/client/sections/shell/search-recents";
 
 const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 afterEach(() => {
@@ -36,4 +40,12 @@ test("blocked storage leaves searching usable", () => {
   });
   expect(readSearchRecents("test")).toEqual([]);
   expect(rememberSearch("test", "New query")).toEqual(["New query"]);
+});
+
+test("one recent search can go, or all of them", () => {
+  storage('["jazz","nts","blender"]');
+  expect(forgetSearch("test", "nts")).toEqual(["jazz", "blender"]);
+  expect(readSearchRecents("test")).toEqual(["jazz", "blender"]);
+  expect(forgetSearch("test")).toEqual([]);
+  expect(readSearchRecents("test")).toEqual([]);
 });
