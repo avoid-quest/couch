@@ -1,9 +1,15 @@
 import { expect, test } from "bun:test";
-import { playOnToo, playsAlong, playsInTheHouse } from "../src/client/session/first-minute";
+import {
+  playOnToo,
+  playsAlong,
+  playsInTheHouse,
+  playStation,
+} from "../src/client/session/first-minute";
 import { firstChoice } from "../src/client/session/first-choice";
 import { linkedCodeAfter } from "../src/client/session/pairing-link";
 import type { AppMode } from "../src/shared/app-bridge";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
+import type { RadioStation } from "../src/shared/radio";
 
 const here = "here";
 const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
@@ -129,3 +135,14 @@ for (const [name, saved] of [
     expect(await choice).toMatchObject({ choice: { mode: saved.mode ?? null }, isNew: false });
     expect(asked).toEqual([]);
   });
+
+test("the first station is an ordinary Play, so it chooses no place, and the other device joins it", async () => {
+  const sent: unknown[] = [];
+  const keep = async (...args: unknown[]) => sent.push(args) > 0;
+  const station = { id: "station" } as RadioStation;
+  await playStation(station, device("tv"), { enqueueRadio: keep, run: keep });
+  expect(sent).toEqual([
+    [station, true],
+    [{ type: "output", deviceId: "tv", picture: true, level: 50 }],
+  ]);
+});

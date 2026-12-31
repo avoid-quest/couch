@@ -9,8 +9,8 @@ import { playOnTargets } from "./where-it-plays";
 type State = ClientSessionState | null | undefined;
 
 /**
- * The Devices ordinary Play starts on: the one it goes to, then the others that play along there now. A Live source's
- * audience isn't one: each listens for itself.
+ * The Devices ordinary Play starts on: the one it goes to, then the others online that play along there. A Live
+ * source's audience isn't one: each listens for itself.
  */
 export function playPlace(state: State, here: string): string[] {
   const id = state?.playsOn?.deviceId ?? here;
@@ -18,7 +18,9 @@ export function playPlace(state: State, here: string): string[] {
     .filter((playback) => playback.mode !== "live")
     .map(({ outputs, held }) => [...outputs, ...(held ? [held] : [])].map((item) => item.deviceId))
     .find((ids) => ids.includes(id));
-  return [id, ...(mix ?? []).filter((other) => other !== id)];
+  const online = (other: string) =>
+    state?.devices?.some((device) => device.id === other && device.online);
+  return [id, ...(mix ?? []).filter((other) => other !== id && online(other))];
 }
 
 /** Devices as one place, by the first one's name: "Kitchen speaker + 1". */

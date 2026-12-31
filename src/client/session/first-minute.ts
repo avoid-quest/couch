@@ -1,6 +1,7 @@
 import type { ClientSessionState } from "./session";
-import type { Action, PlaybackSummary } from "../../shared/protocol";
+import type { Action, DeviceSummary, PlaybackSummary } from "../../shared/protocol";
 import { heldOutOf } from "../../shared/live-input";
+import type { RadioStation } from "../../shared/radio";
 
 // What a device that just joined is offered, without React: what plays in the house, or a device to play with.
 
@@ -58,3 +59,23 @@ export const playOnToo = (
         ...(picture ? { picture } : {}),
         level: device.volume || 50,
       };
+
+/**
+ * A station starts here and `other` plays along. An ordinary Play, which goes to this device: naming it would choose it
+ * for every Play and Queue from then on, before anybody chose anything.
+ */
+export async function playStation(
+  station: RadioStation,
+  other: DeviceSummary | undefined,
+  {
+    enqueueRadio,
+    run,
+  }: {
+    enqueueRadio: (station: RadioStation, playNow: boolean) => Promise<boolean>;
+    run: (action: Action) => Promise<boolean>;
+  },
+) {
+  // This window looks at what it plays, which the other device then joins.
+  if ((await enqueueRadio(station, true)) && other)
+    await run(playOnToo(other, undefined, other.sharing?.video));
+}

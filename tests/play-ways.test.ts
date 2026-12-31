@@ -36,7 +36,11 @@ const state = (changes: Partial<ClientSessionState> = {}) =>
 
 test("Play starts on every Device that plays along where it goes, that one first", () => {
   expect(playPlace(state({ playsOn: { deviceId: "phone" } }), "phone")).toEqual(["phone"]);
-  expect(playPlace(state({ playsOn: { deviceId: "tv" } }), "phone")).toEqual(["tv", "kitchen"]);
+  const onTv = state({ playsOn: { deviceId: "tv" } });
+  expect(playPlace(onTv, "phone")).toEqual(["tv", "kitchen"]);
+  // One that closed its page keeps its place there, but nothing starts on it.
+  const gone = onTv.devices!.map((item) => ({ ...item, online: item.id !== "kitchen" }));
+  expect(playPlace({ ...onTv, devices: gone }, "phone")).toEqual(["tv"]);
 });
 
 test("a Live source's audience isn't where Play starts", () => {
