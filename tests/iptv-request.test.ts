@@ -15,6 +15,6 @@ test("client deadline gets source-specific safe copy", async () => {
     throw new DOMException("https://private.example/?token=PRIVATE", "TimeoutError");
   }) as typeof fetch);
   await expect(iptvRequest(credentials, "sources/one/refresh", { method: "POST" })).rejects.toThrow(
-    "Live TV took too long to respond. Try refreshing the source again.",
+    "This list took too long to answer. Try again.",
   );
 });

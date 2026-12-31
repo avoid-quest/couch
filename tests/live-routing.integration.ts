@@ -114,7 +114,7 @@ test("ending or replacing a publication cancels queued lists and keeps current u
     publish();
     live.route("programme", "event", load, [receiver("one")]);
     live.upload("event", true);
-    assert.throws(() => live.end("stranger", "event"), /Only the capturing window/);
+    assert.throws(() => live.end("stranger", "event"), /Only the window that shares this/);
     live.end("publisher", "event");
     assert.deepEqual(
       notices().map((message) => ({

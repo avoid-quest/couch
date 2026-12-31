@@ -60,12 +60,11 @@ function station(value: unknown): RadioStation {
   const url = httpUrl(value.url);
   const homepage = value.homepage === null ? null : httpUrl(value.homepage);
   if (!url || (value.homepage !== null && !homepage))
-    throw new RadioError("Radio stations need an HTTP or HTTPS URL without embedded credentials.");
+    throw new RadioError("Couch can't play this station's link.");
   const metadata: Partial<RadioStation> = {};
   if (value.logoUrl !== undefined) {
     const logoUrl = httpUrl(value.logoUrl);
-    if (!logoUrl)
-      throw new RadioError("Station logos need an HTTP or HTTPS URL without embedded credentials.");
+    if (!logoUrl) throw new RadioError("Couch can't load this station's logo.");
     metadata.logoUrl = logoUrl;
   }
   for (const key of ["groupTitle", "tvgId"] as const) {
@@ -163,7 +162,7 @@ export function createRadio({
   // The directory's own error stays as the cause, so a refusal can be told from an outage.
   const unavailable = (cause: unknown) =>
     new RadioError(
-      "Radio Browser is unavailable. Try again shortly. Your saved stations are still available.",
+      "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
       503,
       { cause },
     );
@@ -275,7 +274,7 @@ export function createRadio({
     assertOpen();
     if (!uuid.test(id)) throw new RadioError("Invalid radio playlist ID.");
     const playlist = getPlaylist(id.toLowerCase());
-    if (!playlist) throw new RadioError("Radio playlist not found.", 404);
+    if (!playlist) throw new RadioError("That list is gone.", 404);
     return playlist;
   };
 
@@ -318,12 +317,12 @@ export function createRadio({
       } catch (error) {
         authorize();
         if (closed) throw new RadioError("The radio catalog is closing.", 503);
-        if (controller.signal.aborted) throw new RadioError("Radio playlist removed.", 404);
+        if (controller.signal.aborted) throw new RadioError("That list is gone.", 404);
         const message = signal.aborted
-          ? "The playlist server took too long to respond."
+          ? "The website took too long to answer."
           : error instanceof Error
             ? error.message.slice(0, 300)
-            : "Couldn't load the radio playlist.";
+            : "Couldn't load this list.";
         db.query("UPDATE radio_playlists SET error = ? WHERE id = ?").run(message, id);
         onChange();
         throw new RadioError(message, 502);
@@ -543,7 +542,7 @@ export function createRadio({
         },
       );
       if (current?.id !== id)
-        throw new RadioError("Radio station not found. Refresh its playlist or add it again.", 404);
+        throw new RadioError("That station is gone. Refresh its list or add it again.", 404);
       return current;
     },
     favorites(): RadioStation[] {
@@ -614,11 +613,11 @@ export function createRadio({
         name.length > 200 ||
         /[\u0000-\u001f\u007f]/.test(name)
       )
-        throw new RadioError("Enter a playlist name of 1 to 200 characters.");
+        throw new RadioError("Use a name with 1 to 200 characters.");
       const parsed = httpUrl(typeof url === "string" ? url.trim() : url);
       if (!parsed)
         throw new RadioError(
-          "Enter an HTTP or HTTPS playlist URL without credentials or header directives.",
+          "Enter a link that starts with http:// or https://, without a name or password in it.",
         );
       const canonical = new URL(parsed);
       canonical.hash = "";
@@ -633,13 +632,15 @@ export function createRadio({
           )
           .get(avoidRadioPlaylistId)!.count >= 30
       )
-        throw new RadioError("You can save up to 30 custom radio playlists.");
+        throw new RadioError("Couch keeps up to 30 radio lists. Remove one first.");
       if (typeof explicitGuide === "string" && !explicitGuide.trim()) explicitGuide = null;
       if (explicitGuide !== undefined && explicitGuide !== null) {
         try {
           explicitGuide = guideUrl(explicitGuide);
         } catch {
-          throw new RadioError("Enter an HTTP or HTTPS guide URL without credentials or headers.");
+          throw new RadioError(
+            "Enter a guide link that starts with http:// or https://, without a name or password in it.",
+          );
         }
       }
       db.query(
@@ -683,7 +684,7 @@ export function createRadio({
       if (!uuid.test(id)) throw new RadioError("Invalid radio station ID.");
       const row = known(id.toLowerCase());
       if (!row)
-        throw new RadioError("Radio station not found. Refresh its playlist or add it again.", 404);
+        throw new RadioError("That station is gone. Refresh its list or add it again.", 404);
       const current = station(JSON.parse(row.station));
       return {
         source: current.url,

@@ -40,8 +40,8 @@ export function selectLan(
   if (networks.length === 0)
     throw new Error(
       selected || address
-        ? "No eligible LAN address on the selected network. Reconnect to that network."
-        : "No eligible LAN address. Connect to a private IPv4 LAN before sharing on your network.",
+        ? "This computer isn't on that network. Connect it again."
+        : "This computer isn't on a home network. Connect it to Wi-Fi or a cable first.",
     );
   networks.sort(
     (a, b) =>
@@ -96,11 +96,14 @@ async function lanUrls(
         const answers = await Promise.race([
           resolve(url.hostname, { all: true }),
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("LAN DNS lookup timed out.")), 5_000);
+            timer = setTimeout(
+              () => reject(new Error("Nothing answered for this name. Check it.")),
+              5_000,
+            );
           }),
         ]);
         if (!answers.length || answers.some((answer) => answer.address !== network.address))
-          throw new Error("The name does not resolve only to the selected Couch address.");
+          throw new Error("This name doesn't lead to this Couch.");
         return { url: secureOrigin(url.origin, port) };
       } catch (error) {
         return {
@@ -201,10 +204,11 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
           if (enabled && !active) {
             try {
               active = await options.start(next, options.port);
-            } catch {
-              throw new Error(
-                `Couch cannot listen on ${next.address}:${options.port}. Another process may be using the port.`,
+            } catch (error) {
+              console.warn(
+                `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`,
               );
+              throw new Error(`Couch can't use port ${options.port}. Another app may be using it.`);
             }
           }
           // Port 80 is a best-effort extra listener: platforms that refuse the bind
@@ -243,7 +247,9 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
           await stopAll().catch(() => {});
           network = null;
           const message =
-            error instanceof Error ? error.message : "Couldn't refresh the LAN address.";
+            error instanceof Error
+              ? error.message
+              : "Couldn't find this computer's address. Try again.";
           if (!closed) changed([], message);
           throw error;
         }
@@ -286,11 +292,11 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
       (pending = pending
         .catch(() => {})
         .then(async () => {
-          if (enabled && (!active || !network)) throw new Error("The LAN listener is unavailable.");
+          if (enabled && (!active || !network)) throw new Error("Couch isn't on the network.");
           const selected = enabled ? network! : selectedNetwork();
           const result = await lanUrls(selected, options.port, [value], options.resolve, true);
           if (!result.urls.includes(secureOrigin(value, options.port)))
-            throw new Error(result.error ?? "The network address is unavailable.");
+            throw new Error(result.error ?? "That address isn't available.");
           if (options.port !== 80 && !new URL(value).port && !port80) {
             try {
               const listener = await options.start(selected, 80);

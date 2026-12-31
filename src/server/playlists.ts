@@ -48,10 +48,9 @@ const sourceProviders = [
 
 function playlistName(value: unknown) {
   if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value))
-    throw new PlaylistError("Use a playlist name with 1 to 80 characters.");
+    throw new PlaylistError("Use a name with 1 to 80 characters.");
   const name = value.trim().normalize("NFC");
-  if (!name || name.length > 80)
-    throw new PlaylistError("Use a playlist name with 1 to 80 characters.");
+  if (!name || name.length > 80) throw new PlaylistError("Use a name with 1 to 80 characters.");
   return name;
 }
 
@@ -131,7 +130,7 @@ function resolvedSource(
     throw new PlaylistError(
       reason instanceof Error && reason.message
         ? reason.message
-        : "Couldn't read this source list. Try again.",
+        : "Couldn't read this list. Try again.",
       502,
     );
   });
@@ -141,8 +140,8 @@ function resolvedSource(
 // provider streams belong to player loads and never enter this table.
 export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry[] {
   queue = queue.filter((entry) => !entry.liveSourceId);
-  if (!queue.length) throw new PlaylistError("Add something to the queue before saving it.");
-  if (queue.length > 500) throw new PlaylistError("A playlist can contain up to 500 entries.");
+  if (!queue.length) throw new PlaylistError("Up next is empty. Add something first.");
+  if (queue.length > 500) throw new PlaylistError("A list holds up to 500.");
   const ids = new Set<string>();
   return queue.map((entry) => {
     if (
@@ -153,7 +152,7 @@ export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry
       entry.title.length > 300 ||
       !originalSource(entry.source)
     )
-      throw new PlaylistError("Up next has an item that can't be saved. Queue it again.");
+      throw new PlaylistError("Something in Up next can't be saved. Queue it again.");
     ids.add(entry.id);
     return {
       id: entry.id,
@@ -241,12 +240,12 @@ export function createPlaylists({
     const row = db
       .query<Row, [string]>(`SELECT ${columns} FROM saved_playlists WHERE id = ?`)
       .get(id);
-    if (!row) throw new PlaylistError("Playlist not found.", 404);
+    if (!row) throw new PlaylistError("That list is gone.", 404);
     return row;
   };
   const requireRevision = (row: Row, revision: unknown) => {
     if (!Number.isSafeInteger(revision) || Number(revision) < 1)
-      throw new PlaylistError("Use the current playlist revision.");
+      throw new PlaylistError("Somebody changed this list meanwhile. Try again.");
     if (row.revision !== revision) throw new PlaylistError(CHANGED_ELSEWHERE, 409);
   };
   const uniqueName = (name: string, id = "") => {
@@ -255,7 +254,7 @@ export function createPlaylists({
         .query("SELECT 1 FROM saved_playlists WHERE name_key = ? AND id != ?")
         .get(name.toLowerCase(), id)
     )
-      throw new PlaylistError("A playlist already has that name.", 409);
+      throw new PlaylistError("Another list has that name.", 409);
   };
   const selectedQueue = (scope: unknown, playedBy?: PlaybackActor) => {
     if (scope !== undefined && scope !== "upNext")
@@ -312,7 +311,7 @@ export function createPlaylists({
                 .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
                 .get()!.count >= 100
             )
-              throw new PlaylistError("You can save up to 100 playlists.");
+              throw new PlaylistError("Couch keeps up to 100 lists. Delete one first.");
             uniqueName(name);
             const saved: Row = {
               id: SecureRandom.uuidV4Unsafe(),
@@ -351,14 +350,14 @@ export function createPlaylists({
               )
               .get(token);
             if (!saved || saved.expiresAt <= Date.now())
-              throw new PlaylistError("Undo has expired.", 404);
+              throw new PlaylistError("It's too late to undo this.", 404);
             const playlist = JSON.parse(saved.playlist) as Row;
             if (
               db
                 .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
                 .get()!.count >= 100
             )
-              throw new PlaylistError("You can save up to 100 playlists.");
+              throw new PlaylistError("Couch keeps up to 100 lists. Delete one first.");
             uniqueName(playlist.name);
             db.query("INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)").run(
               playlist.id,
@@ -391,8 +390,7 @@ export function createPlaylists({
           const row = get(id);
           requireRevision(row, input.revision);
           const entries = JSON.parse(row.entries) as QueueEntry[];
-          if (!entries.length)
-            throw new PlaylistError("This playlist is empty. Save a queue before loading it.");
+          if (!entries.length) throw new PlaylistError("This list is empty.");
           if (
             ["append", "next"].includes(input.mode) &&
             queue(playedBy).length + entries.length > 500
@@ -443,8 +441,7 @@ export function createPlaylists({
               );
               if (!identifier(input.entryId)) throw new PlaylistError("Choose a playlist entry.");
               const index = entries.findIndex((entry) => entry.id === input.entryId);
-              if (index < 0)
-                throw new PlaylistError("This entry is no longer in the playlist.", 404);
+              if (index < 0) throw new PlaylistError("It's no longer in this list.", 404);
               if (input.operation === "move") {
                 if (input.beforeEntryId !== null && !identifier(input.beforeEntryId))
                   throw new PlaylistError("Choose a valid playlist position.");
@@ -452,7 +449,7 @@ export function createPlaylists({
                   input.beforeEntryId !== null &&
                   !entries.some((entry) => entry.id === input.beforeEntryId)
                 )
-                  throw new PlaylistError("This destination is no longer in the playlist.", 404);
+                  throw new PlaylistError("This list changed. Try the move again.", 404);
                 if (input.entryId === input.beforeEntryId) break;
               }
               const [entry] = entries.splice(index, 1);
@@ -492,7 +489,7 @@ export function createPlaylists({
             error:
               error instanceof PlaylistError || error instanceof ControllerError
                 ? error.message
-                : "Couldn't update the list or load Up next.",
+                : "Couldn't save the list. Try again.",
           },
           {
             status:

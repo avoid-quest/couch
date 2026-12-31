@@ -60,7 +60,7 @@ export function LiveRelaySettings({
     },
     onSuccess: () =>
       notice(
-        `Relay reachable from ${host ? "this device" : device}. Test playback on the receiving device too.`,
+        `${host ? "This device" : device} reaches the relay. Try it from the device that listens too.`,
       ),
   });
   const save = useMutation({
@@ -91,7 +91,7 @@ export function LiveRelaySettings({
       : local.data?.status === "starting"
         ? "Starting the bundled relay…"
         : local.data?.status === "waiting"
-          ? "Waiting for Share on network and a usable LAN address."
+          ? "It starts once this Couch is shared on the network."
           : local.data && !local.data.enabled && query.data?.relay
             ? query.data.source === "environment"
               ? "Using an external relay from launch settings."
@@ -125,7 +125,7 @@ export function LiveRelaySettings({
         <>
           <SettingsRow
             label="Check from this device"
-            description={`Tests whether ${host ? "this device" : device} can reach the relay. Test playback on the receiving device too.`}
+            description={`Tests whether ${host ? "this device" : device} can reach the relay. Try it from the device that listens too.`}
           >
             <Button
               variant="outline"
@@ -237,7 +237,7 @@ export function LiveRelaySettings({
         <Alert variant="destructive">
           <AlertDescription>
             {query.error?.message ?? save.error?.message ?? check.error?.message}
-            {check.error && " Low-delay playback has not been verified."}
+            {check.error && ""}
           </AlertDescription>
           {query.isError && (
             <AlertAction>

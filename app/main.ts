@@ -364,7 +364,7 @@ async function lanOrigin(input: unknown) {
   try {
     url = new URL(text.includes("://") ? text : `http://${text}`);
   } catch {
-    throw new Error("Enter the LAN address shown on that Couch.");
+    throw new Error("Enter the address that Couch shows.");
   }
   if (
     !["http:", "https:"].includes(url.protocol) ||
@@ -375,7 +375,7 @@ async function lanOrigin(input: unknown) {
     url.search ||
     url.hash
   )
-    throw new Error("Use a Couch LAN address without a path, password or query.");
+    throw new Error("Enter only the address that Couch shows.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host)
     ? [host]
@@ -385,11 +385,9 @@ async function lanOrigin(input: unknown) {
       ]).catch(() => {
         throw new Error("Can't find that address. Check the current address on that Couch.");
       });
-  if (!addresses) throw new Error("Finding that Couch timed out.");
+  if (!addresses) throw new Error("That Couch didn't answer. Check the address.");
   if (!addresses.length || !addresses.every(lan))
-    throw new Error(
-      "App remote control is available only for LAN addresses. Custom domains must resolve to your LAN.",
-    );
+    throw new Error("The app joins only a Couch on your own network.");
   return url.origin;
 }
 
@@ -420,7 +418,9 @@ function served(origin: string) {
     );
     socket
       .once("error", reject)
-      .once("timeout", () => socket.destroy(new Error("Finding that Couch timed out.")));
+      .once("timeout", () =>
+        socket.destroy(new Error("That Couch didn't answer. Check the address.")),
+      );
   });
 }
 async function trust(address: string, again: boolean) {
@@ -787,7 +787,7 @@ handle("prepare-capture", (_event, selection) => capture.prepare(selection));
 handle("live-audio", (_event, action) => liveAudio.action(action));
 handle("native-audio-inputs", () => liveAudio.inputs());
 handle("live-output", (event, open) => {
-  if (!liveOutput) throw new Error("This computer has no short output.");
+  if (!liveOutput) throw new Error("This computer's sound can't be any quicker.");
   const page = event.sender.getOSProcessId();
   return open ? liveOutput.stays(page) : liveOutput.opens(page);
 });

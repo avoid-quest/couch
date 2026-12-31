@@ -54,7 +54,7 @@ const cleanText = (value: unknown, limit = 200) =>
         .slice(0, limit) || undefined
     : undefined;
 
-const INVALID_MEDIA_URL = "Web media must use an HTTP or HTTPS URL without embedded credentials.";
+const INVALID_MEDIA_URL = "Couch can't play this link.";
 
 export function mediaUrl(value: unknown): string {
   if (
@@ -72,12 +72,12 @@ export function mediaUrl(value: unknown): string {
 export function normalizeQuality(quality: VideoQuality = "auto"): QualityChoice {
   if (quality === "auto") return "1080p";
   if (QUALITY_CHOICES.includes(quality)) return quality;
-  throw new Error("Choose an available video quality.");
+  throw new Error("That quality isn't there. Choose another.");
 }
 
 export function rejectHlsDrm(text: string): void {
   if (hasHlsDrm(text))
-    throw new UnavailableError("This item requires DRM playback, which is not supported.");
+    throw new UnavailableError("This is copy-protected, so Couch can't play it.");
 }
 
 function cleanCreator(creator: CollectionLink | undefined): CollectionLink | undefined {
@@ -330,7 +330,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   const primary = delivery?.primary;
   const fallbackUrl = mediaUrl(primary?.url ?? input.url);
   if (primary?.protocol === "dash")
-    throw new ExtractionError("This website's media transport is not supported yet.");
+    throw new ExtractionError("Couch can't play from this website yet.");
   if (input.manifest) rejectHlsDrm(input.manifest.text);
 
   const isHls =

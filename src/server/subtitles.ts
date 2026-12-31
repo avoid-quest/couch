@@ -51,10 +51,7 @@ export function createSubtitles(
       const name = url.searchParams.get("name") ?? "";
       const extension = extname(name).toLowerCase();
       if (!current(playbackId))
-        return json(
-          { error: "The playing item changed. Choose a subtitle for the current item." },
-          409,
-        );
+        return json({ error: "What plays changed. Add the file again." }, 409);
       if (
         !name ||
         name.length > 160 ||
@@ -65,10 +62,7 @@ export function createSubtitles(
       if (request.headers.get("content-type") !== "application/octet-stream")
         return json({ error: "Send the subtitle file as binary data." }, 415);
       if (pending >= 4 || files.size + pending >= 20)
-        return json(
-          { error: "Too many subtitle files. Start another item before adding more." },
-          429,
-        );
+        return json({ error: "This has as many subtitle files as it can." }, 429);
       pending++;
       try {
         if (Number(request.headers.get("content-length")) > subtitleSizeLimit)
@@ -95,13 +89,10 @@ export function createSubtitles(
         if (!bytes.length) return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);
         const content = new TextDecoder().decode(bytes);
         if (content.includes("\0") || !cues.test(content))
-          return json({ error: "This file does not contain supported text subtitles." }, 400);
+          return json({ error: "Couch can't read this file. Choose another." }, 400);
         // Reading the upload yields. Stop or a newer source must win that race.
         if (!current(playbackId))
-          return json(
-            { error: "The playing item changed. Choose a subtitle for the current item." },
-            409,
-          );
+          return json({ error: "What plays changed. Add the file again." }, 409);
         const path = `/api/subtitles/${SecureRandom.uuidV4Unsafe()}.vtt`;
         files.set(path, { playbackId, text: webVtt(content, extension !== ".vtt") });
         attach(playbackId, { source: path, title: name });

@@ -28,9 +28,9 @@ export function StartupSettings({ credentials, connected }: Props) {
     },
   });
   const error = saving.error
-    ? saving.error.message || "Couldn't save. Try again."
+    ? saving.error.message || "Couldn't save this."
     : startup.error
-      ? "Couldn't read startup."
+      ? "This setting didn't load."
       : null;
   const fullscreen =
     state && (state.fullscreenAtLaunch ? "Opens fullscreen." : "Opens in a window.");

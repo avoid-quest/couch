@@ -324,7 +324,7 @@ test("playlist sniffing retains its size limit and public destination guard", as
   );
   await expect(
     prepareSource({ source: "https://media.example/stream" }, channels, signal()),
-  ).rejects.toThrow("size limit");
+  ).rejects.toThrow("too big");
   expect(cancelled).toBe(true);
   request.mockClear();
   expect(

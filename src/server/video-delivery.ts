@@ -134,7 +134,10 @@ export function videoResolver(site: VideoSite) {
         ).toUpperCase();
         const parsed = new URL(url);
         if (!allowed(parsed, "request"))
-          throw new SchemaDrift({ source: site, message: "Unexpected video host." });
+          throw new SchemaDrift({
+            source: site,
+            message: "The website sent something Couch can't play.",
+          });
         // Defer optional thumbnail manifests to the first seek. A slow
         // preview must never consume the remaining player deadline.
         if (site === "animeunity" && method === "GET" && parsed.pathname.endsWith(".vtt")) {
@@ -146,7 +149,10 @@ export function videoResolver(site: VideoSite) {
         const player = site === "movies123" && parsed.hostname === "ployan.me";
         const lookup = player && parsed.pathname.startsWith("/get/");
         if (lookup && !playerAvailable)
-          throw new SchemaDrift({ source: site, message: "Invalid player response." });
+          throw new SchemaDrift({
+            source: site,
+            message: "The website sent something Couch can't play.",
+          });
         if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
         const response = await catalogueFetch(input, init);
         if (lookup) playerAvailable = response.status === 404 || response.status === 410;
@@ -183,13 +189,13 @@ export function videoResolver(site: VideoSite) {
         // These sites list other sources for the same title.
         throw new ExtractionError(
           site === "animeunity"
-            ? "AnimeUnity changed its player or the direct stream is unavailable."
-            : "The direct stream is unavailable. Try another source.",
+            ? "AnimeUnity changed, or this was removed."
+            : "The website doesn't offer this to play. Look for it elsewhere in Search.",
         );
       });
     const { title: name, thumbnail, duration } = sourceItem(site, valueItem);
     const stream = media.primary;
-    if (!stream) throw new ExtractionError("No direct stream is available.");
+    if (!stream) throw new ExtractionError("The website doesn't offer this to play.");
     const allowedStream = (raw: string) => {
       try {
         return allowed(new URL(raw), "stream");
@@ -199,7 +205,8 @@ export function videoResolver(site: VideoSite) {
     };
     // A progressive stream is returned without a manifest request. Check
     // every stream candidate against the host allowlist, not just primary.
-    if (!allowedStream(stream.url)) throw new ExtractionError("The direct stream is unavailable.");
+    if (!allowedStream(stream.url))
+      throw new ExtractionError("The website doesn't offer this to play.");
     const safeDelivery: MediaDelivery = {
       ...media,
       ...(media.video ? { video: media.video.filter((f) => allowedStream(f.url)) } : {}),

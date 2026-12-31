@@ -122,7 +122,7 @@ test("a player that can't load is an error of the item that wants it, and the ne
   answers[1]!.reject(new Error("offline"));
   await settle();
   expect(reports.at(-1)).toMatchObject({
-    error: "Phone couldn't load the player. Check its connection and try again.",
+    error: "Phone couldn't get ready to play. Try again.",
     playbackId: "b",
     status: "error",
   });

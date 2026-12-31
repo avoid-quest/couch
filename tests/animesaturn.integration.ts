@@ -202,7 +202,7 @@ test("invalid inputs and upstream changes cannot become unrelated queue entries"
   ])
     await assert.rejects(
       () => loadAnimeSaturnList(titleUrl, undefined, fixture(html)),
-      /changed this page/,
+      /website changed/,
     );
   await assert.rejects(
     () =>
@@ -211,10 +211,10 @@ test("invalid inputs and upstream changes cannot become unrelated queue entries"
         undefined,
         fixture(episode.replace("http://schema.org/Episode", "http://schema.org/WebPage")),
       ),
-    /changed this page/,
+    /website changed/,
   );
   await assert.rejects(
     () => browseAnimeSaturn({}, undefined, fixture("<html>Challenge page</html>")),
-    /changed this page/,
+    /website changed/,
   );
 });

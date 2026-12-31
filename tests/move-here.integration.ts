@@ -465,8 +465,8 @@ test(
       answer();
       const played = await playing;
       assert.equal(played.ok, false);
-      assert.doesNotMatch(played.error!, /Move here/);
-      await until(() => f.receiver.state.player.error === "Waiting for a Device.");
+      assert.doesNotMatch(played.error!, /Can't move it here/);
+      await until(() => f.receiver.state.player.error === "Waiting for a device.");
       const back = await f.connect(2, "&video=1&audio=1", true);
       const joined = await f.receiver.command({ type: "output", deviceId: back.id, level: 50 });
       assert.ok(joined.ok, joined.error);
@@ -517,7 +517,7 @@ for (const fails of [false, true])
         if (fails) {
           assert.ok(results[0].error);
           assert.equal(results[1].error, results[0].error);
-          await until(() => f.receiver.state.player.error === "Waiting for a Device.");
+          await until(() => f.receiver.state.player.error === "Waiting for a device.");
         } else {
           await until(() => tv.load()?.playbackId !== playbackId);
           assert.equal(tv.load()!.paused, false);

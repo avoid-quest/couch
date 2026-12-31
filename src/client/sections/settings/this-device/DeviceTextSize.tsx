@@ -28,7 +28,7 @@ export function DeviceTextSize() {
       </SettingsRow>
       {unsaved && (
         <Alert>
-          <AlertDescription>Applied, but couldn't save on this device.</AlertDescription>
+          <AlertDescription>It works for now, but this browser didn't keep it.</AlertDescription>
         </Alert>
       )}
     </>

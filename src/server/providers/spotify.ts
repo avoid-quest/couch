@@ -13,7 +13,7 @@ import { browseYouTube } from "./youtube";
 
 const changed = () =>
   new ProviderError("Spotify changed its player page. Couch can't read this link yet.");
-const unavailable = () => new ProviderError("Spotify search is unavailable.");
+const unavailable = () => new ProviderError("Spotify's search didn't answer. Try again.");
 // Spotify plays only in its own DRM player; each track plays from its closest YouTube upload.
 const from = "plays from YouTube";
 // A match is the same recording when its length is within this of Spotify's (live and radio edits differ by more).

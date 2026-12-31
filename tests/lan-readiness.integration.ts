@@ -152,7 +152,7 @@ test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t);
-    await assert.rejects(f.lan.refresh(), /No eligible LAN address/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
     f.arrive();
     await f.ready();
   },
@@ -198,7 +198,7 @@ test(
       blocker.close();
     });
     const f = await fixture(t, { available: true });
-    await assert.rejects(f.lan.refresh(), /cannot listen/);
+    await assert.rejects(f.lan.refresh(), /can't use port/);
     await new Promise<void>((resolve, reject) =>
       blocker.close((error) => (error ? reject(error) : resolve())),
     );
@@ -211,7 +211,7 @@ test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t, { enabled: false });
-    await assert.rejects(f.lan.refresh(), /No eligible LAN address/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
     f.arrive();
     await sleep(1_200);
     assert.equal(f.lan.server, null);
@@ -241,7 +241,7 @@ test(
         return gate;
       },
     });
-    await assert.rejects(f.lan.refresh(), /No eligible LAN address/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
     f.arrive();
     const deadline = performance.now() + 2_500;
     while (!starting && performance.now() < deadline) await sleep(20);

@@ -42,7 +42,7 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
       profileId: session.state.activeProfile.id,
       preferences: { autoplay: false },
     });
-    assert.throws(() => session.command({ type: "play", entryId: "two" }), /no longer exists/);
+    assert.throws(() => session.command({ type: "play", entryId: "two" }), /no longer in Up next/);
     session.command({
       type: "preferences",
       profileId: session.state.activeProfile.id,
@@ -71,7 +71,7 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
     assert.equal(session.state.currentEntryId, "three");
     assert.equal(loads.at(-1), "https://media.example/three.mp4");
     assert.equal(session.state.queue.filter((item) => item.id === "two").length, 1);
-    assert.throws(() => session.command({ type: "play", entryId: "one" }), /no longer exists/);
+    assert.throws(() => session.command({ type: "play", entryId: "one" }), /no longer in Up next/);
   } finally {
     session.close();
     store.close();
@@ -255,14 +255,23 @@ test("a Play waiting for its list outlasts Autoplay moving on, and Stop or Next 
 
     const stopped = session.reservePlay();
     session.command({ type: "stop" });
-    assert.throws(() => session.playNewEntries([entry("late")], { intent: stopped }), /canceled/);
+    assert.throws(
+      () => session.playNewEntries([entry("late")], { intent: stopped }),
+      /something else started/,
+    );
     const reset = session.reservePlay();
     session.viewing(state!.activeProfile, state!.preferences, true);
-    assert.throws(() => session.playNewEntries([entry("late")], { intent: reset }), /canceled/);
+    assert.throws(
+      () => session.playNewEntries([entry("late")], { intent: reset }),
+      /something else started/,
+    );
     session.command({ type: "enqueue", entry: entry("again"), playNow: true });
     const skipped = session.reservePlay();
     session.command({ type: "next", playbackId: state!.player.playbackId! });
-    assert.throws(() => session.playNewEntries([entry("late")], { intent: skipped }), /canceled/);
+    assert.throws(
+      () => session.playNewEntries([entry("late")], { intent: skipped }),
+      /something else started/,
+    );
   } finally {
     session.close();
     store.close();

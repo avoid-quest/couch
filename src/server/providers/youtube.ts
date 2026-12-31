@@ -197,13 +197,13 @@ export function createYouTubeBrowser(load = read) {
       request.cursor !== undefined &&
       (typeof request.cursor !== "string" || !/^(?:0|[1-9]\d{0,3})$/.test(request.cursor))
     )
-      throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
+      throw new ProviderError("This page is too old. Search again.", 400);
     const offset = Number(request.cursor ?? "0");
     if (offset > maxOffset || offset % pageSize !== 0)
-      throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
+      throw new ProviderError("This page is too old. Search again.", 400);
     const query = request.query?.trim() ?? "";
     if (!request.url && !query) {
-      if (offset) throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
+      if (offset) throw new ProviderError("This page is too old. Search again.", 400);
       return { title: "YouTube", items: [] };
     }
     const source = target(
@@ -215,12 +215,11 @@ export function createYouTubeBrowser(load = read) {
             : searchUrl(query)),
     );
     if (source.kind === "channel") {
-      if (offset)
-        throw new ProviderError("Invalid YouTube page. Open a channel section first.", 400);
+      if (offset) throw new ProviderError("This page is too old. Open the channel again.", 400);
       return channelPage(source, load, signal);
     }
     if (source.kind === "media" && offset)
-      throw new ProviderError("Invalid YouTube page. Start a new search.", 400);
+      throw new ProviderError("This page is too old. Search again.", 400);
     const result = await load(source, offset, pageSize, signal);
     signal?.throwIfAborted();
     const parent = result.collection;
@@ -258,7 +257,7 @@ export function createYouTubePlaylistLoader(load = read) {
     const { collection, items: rows, total } = await load(source, 0, 500, signal);
     signal?.throwIfAborted();
     if (!section && collection?.url !== source.url)
-      throw new ProviderError("YouTube returned a different playlist.");
+      throw new ProviderError("YouTube sent another list. Try again.");
     // Nearly every list has videos that are gone: YouTube counts them in its total and leaves them out. The others
     // close ranks, as the list goes on from an item's place in it (continuation.ts).
     const items = rows

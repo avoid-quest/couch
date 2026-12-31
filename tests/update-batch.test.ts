@@ -234,7 +234,7 @@ test("blocked or silently discarded storage prevents any disruptive action", asy
     { getItem: () => null, setItem: () => {} },
   ]) {
     expect(() => saveUpdateBatch(storage, "batch", planned())).toThrow(
-      "Couldn't save update progress",
+      "can't keep track of the update",
     );
     const run = harness();
     run.actions.save = (next) => saveUpdateBatch(storage, "batch", next);
@@ -268,7 +268,7 @@ test("a suspended page cannot use old interruption permission for a later restar
   await runUpdateBatch(batch, run.actions);
   expect(run.events).toEqual(["helpers", "install tv"]);
   expect(run.current().items[0]?.status).toBe("updated");
-  expect(run.current().items[1]?.error).toContain("expired");
+  expect(run.current().items[1]?.error).toContain("took too long");
 });
 
 test("restore rejects expired, malformed, duplicate and reordered intent", () => {

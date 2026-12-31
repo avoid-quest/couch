@@ -65,7 +65,7 @@ test(
       await until(() => !!state);
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /playing item changed/,
+        /isn't playing anymore/,
       );
       // The next command is an ordering barrier after rejection and cleanup.
       await command({ type: "sharing", sharing: { audio: true, video: true } });
@@ -79,7 +79,7 @@ test(
       await command({ type: "stop" });
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /playing item changed/,
+        /isn't playing anymore/,
       );
       // Undo plays the stopped item again, so it stays in its Playback a while.
       await new Promise((resolve) => setTimeout(resolve, 1_000));

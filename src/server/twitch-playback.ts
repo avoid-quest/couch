@@ -120,10 +120,10 @@ export async function resolveTwitch(
   try {
     primaryUrl = new URL(mediaUrl(primary.url));
   } catch {
-    throw new ExtractionError("The direct stream is unavailable.");
+    throw new ExtractionError("Twitch doesn't offer this to play.");
   }
   if (!isTwitchStreamUrl(primaryUrl))
-    throw new ExtractionError("The direct stream is unavailable.");
+    throw new ExtractionError("Twitch doesn't offer this to play.");
 
   const live = target.kind === "channel" || delivery.live === true;
   let manifest: { url: string; text: string } | undefined;
@@ -144,7 +144,7 @@ export async function resolveTwitch(
         return false;
       }
     });
-    if (!safeVideos.length) throw new ExtractionError("The direct stream is unavailable.");
+    if (!safeVideos.length) throw new ExtractionError("Twitch doesn't offer this to play.");
     filtered = { ...delivery, primary: safeVideos[0], video: safeVideos };
   }
   return buildKitWebMedia({

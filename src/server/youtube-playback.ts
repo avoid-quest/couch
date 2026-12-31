@@ -55,7 +55,7 @@ async function probe(url: string, options: Options) {
   }
   await response.body?.cancel().catch(() => {});
   if ([403, 404, 410].includes(response.status)) return false;
-  if (!response.ok) throw new ExtractionError("YouTube refused this stream. Try again shortly.");
+  if (!response.ok) throw new ExtractionError("YouTube refused to send this. Try again shortly.");
   return true;
 }
 
@@ -123,7 +123,8 @@ export async function selectYouTubeMedia(
           (other) => isVp9(other.url) && other.height === size.height && other.fps === size.fps,
         ),
     );
-    if (!sizes.length) throw new ExtractionError("YouTube offers no compatible HLS format.");
+    if (!sizes.length)
+      throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
     const tracks = parsed.renditions.filter(
@@ -132,7 +133,7 @@ export async function selectYouTubeMedia(
     const track =
       tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0];
     if (group && !track?.url)
-      throw new ExtractionError("YouTube offered no compatible audio track.");
+      throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const video = mediaUrl(chosen.url);
     const paired =
       track?.url && !pictureOnly
@@ -233,7 +234,7 @@ export async function selectYouTubeMedia(
     );
   }
   if (hlsError) throw hlsError;
-  throw new ExtractionError("YouTube offers no compatible media format.");
+  throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
 }
 
 export async function resolveYouTube(url: string, options: Options) {
@@ -256,7 +257,7 @@ export async function resolveYouTube(url: string, options: Options) {
 export async function inspectYouTube(source: string, signal?: AbortSignal) {
   const { items } = await browseYouTube({ url: source }, signal);
   const item = items[0];
-  if (!item) throw new ExtractionError("YouTube did not return this video.");
+  if (!item) throw new ExtractionError("YouTube didn't send this video. Try again.");
   return sanitizeMetadata({
     title: item.title,
     duration: item.duration,

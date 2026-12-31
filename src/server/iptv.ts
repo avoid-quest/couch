@@ -149,7 +149,7 @@ export function createGuide({
         "SELECT id, name, playlist_url AS playlistUrl, guide_url AS guideUrl FROM iptv_sources WHERE id = ?",
       )
       .get(id);
-    if (!source) throw new GuideError("Guide source not found.", 404);
+    if (!source) throw new GuideError("That source is gone.", 404);
     return source;
   };
   const channel = (id: string): PrivateChannel => {
@@ -229,7 +229,7 @@ export function createGuide({
           !db.query("SELECT id FROM iptv_sources WHERE id = ?").get(source.id) &&
           sources().length >= guideLimits.sources
         )
-          throw new GuideError("Keep at most eight guide sources.", 409);
+          throw new GuideError("Up to eight sources fit. Remove one first.", 409);
         db.query(
           "INSERT INTO iptv_sources VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name, playlist_url=excluded.playlist_url, guide_url=excluded.guide_url, updated_at=excluded.updated_at, error=NULL",
         ).run(source.id, source.name, source.playlistUrl, source.guideUrl, Date.now());
@@ -259,13 +259,13 @@ export function createGuide({
       assertOpen();
       guard();
       if (controller.signal.aborted || signal.aborted)
-        throw new GuideError("This refresh was canceled by a newer request.", 409);
+        throw new GuideError("Another refresh started.", 409);
       const kept = db
         .query("SELECT 1 FROM iptv_channels WHERE source_id = ? LIMIT 1")
         .get(source.id)
-        ? " Saved channels and guide data were kept."
+        ? " The channels you had are still there."
         : "";
-      const message = `${error instanceof GuideError ? error.message : "Couldn't read the source."}${kept}`;
+      const message = `${error instanceof GuideError ? error.message : "Couldn't load this list."}${kept}`;
       // Never copy parser, fetch, or upstream response text into public errors.
       if (!replacing) {
         db.query("UPDATE iptv_sources SET error = ? WHERE id = ?").run(message, source.id);
@@ -437,7 +437,7 @@ export function createGuide({
           const value = await body(req);
           administrator();
           if (sources().length >= guideLimits.sources)
-            throw new GuideError("Keep at most eight guide sources.", 409);
+            throw new GuideError("Up to eight sources fit. Remove one first.", 409);
           const source = {
             id: SecureRandom.uuidV4Unsafe(),
             name: guideText(value.name, 100),
@@ -622,7 +622,7 @@ export function createGuide({
         return json(
           {
             error:
-              error instanceof GuideError ? error.message : "Couldn't complete the guide request.",
+              error instanceof GuideError ? error.message : "Couch couldn't do that. Try again.",
           },
           error instanceof GuideError ? error.status : 500,
         );

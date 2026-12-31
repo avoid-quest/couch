@@ -40,7 +40,7 @@ export function PlaybackPreferences({
   const save = useMutation({
     mutationFn: async (patch: Partial<ProfilePlaybackPreferences>) => {
       if (!(await onCommand({ type: "preferences", profileId: profile.id, preferences: patch })))
-        throw new Error("Couldn't save. Try again.");
+        throw new Error("Couldn't save this.");
     },
   });
   // Show the pending choice until the session snapshot carries it.

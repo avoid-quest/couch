@@ -116,8 +116,8 @@ export function PlayButton({
               variant="ghost"
               size="icon-sm"
               className="shrink-0 touch:size-11"
-              aria-label="Dismiss"
-              title="Dismiss"
+              aria-label="Close"
+              title="Close"
               onClick={forgetPlace}
             >
               <X aria-hidden="true" />

@@ -4,7 +4,7 @@ import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button, Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
 import { couchApp } from "@/session/native-context";
-import { errorText } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";
 import { updateBusy, updatesPage } from "@/sections/updates/update-presentation";

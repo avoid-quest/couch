@@ -111,10 +111,10 @@ const clockTolerance = 0.25;
 // How long before an item ends the next one is resolved. Sites take up to a second and a half.
 const aheadSeconds = 20;
 const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
-  DUPLICATE_ENTRY: "That queue entry already exists.",
-  ENTRY_NOT_FOUND: "That queue entry no longer exists.",
+  DUPLICATE_ENTRY: "That's already in Up next.",
+  ENTRY_NOT_FOUND: "It's no longer in Up next.",
   QUEUE_FULL,
-  UNDO_MISMATCH: "Up next or playback changed. Try again.",
+  UNDO_MISMATCH: "Up next changed meanwhile. Try again.",
 };
 const checked = <A>(change: Result.Result<A, AudioQueueError>): A =>
   Result.getOrThrowWith(change, ({ code }) => new Error(QUEUE_ERRORS[code]));
@@ -502,8 +502,7 @@ export function createSession(
   };
   const currentPlayback = (playbackId: string) => {
     available();
-    if (playbackId !== state.player.playbackId)
-      throw new Error("The playing item changed. Use the current state and try again.");
+    if (playbackId !== state.player.playbackId) throw new Error("This isn't playing anymore.");
   };
   // Keep the chosen speed until the renderer confirms it. A temporary 2× hold never becomes a reload or profile default.
   let rate: { playbackId: string; speed: number; holds: number } | undefined;
@@ -561,7 +560,7 @@ export function createSession(
       finishProgress();
       state.playedBy = undefined;
       const message =
-        error instanceof Error ? error.message : "The Device playing this disconnected.";
+        error instanceof Error ? error.message : "The device playing this disconnected.";
       state.player = {
         ...state.player,
         lasting: undefined,
@@ -640,9 +639,7 @@ export function createSession(
         lasting: error instanceof UnavailableError || undefined,
         status: "error",
         error:
-          error instanceof Error
-            ? error.message
-            : "Stream recovery failed. Play the track to try again.",
+          error instanceof Error ? error.message : "The website stopped sending this. Try again.",
       };
       broadcast();
     };
@@ -667,10 +664,7 @@ export function createSession(
       .then((fresh) => {
         if (!current()) return;
         if (!fresh)
-          throw new Error(
-            failure.error ||
-              "This stream failed without a confirmed expiry. Play the track to try again.",
-          );
+          throw new Error(failure.error || "The website stopped sending this. Try again.");
         const {
           metadata: _metadata,
           expiry: _expiry,
@@ -737,7 +731,7 @@ export function createSession(
       chapters: [],
       error:
         state.radioRetry && state.radioRetry.retryAt === null
-          ? `${error} Reconnect failed after ${state.radioRetry.maximum} retries. Play the station to try again.`
+          ? `${error} Couch tried ${state.radioRetry.maximum} times.`
           : error,
     };
     try {
@@ -835,7 +829,7 @@ export function createSession(
     if (!preserveContext && context === undefined && reason !== "retry") resolveContinuation(entry);
     const failed = (error: unknown) => {
       if (!admitted() || state.player.playbackId !== playbackId) return;
-      const message = error instanceof Error ? error.message : "Couldn't open this source.";
+      const message = error instanceof Error ? error.message : "Couch couldn't open this.";
       try {
         authorize();
         if (failRadio(message, authorize, playedBy)) return;
@@ -968,7 +962,7 @@ export function createSession(
       started();
     try {
       const fresh = await options.resolveSource!(entry, playbackId, signal);
-      if (!current()) throw new Error("Playback changed. Try again.");
+      if (!current()) throw new Error("What plays changed meanwhile. Try again.");
       authorize();
       options.prepareAudio?.(entry);
       switchOver(fresh);
@@ -1040,10 +1034,9 @@ export function createSession(
     currentPlayback(action.playbackId);
     const entry = state.queue.find((entry) => entry.id === state.currentEntryId);
     if (audioOnly || !supportsCurrentVideoQuality(entry, state.player) || !options.resolveSource)
-      throw new Error("Quality cannot be changed for this item.");
+      throw new Error("This has only one quality.");
     await reopen({ ...entry!, quality: action.quality }, authorize, (fresh) => {
-      if (fresh.audioOnly || fresh.radio)
-        throw new Error("This source has no video quality to change.");
+      if (fresh.audioOnly || fresh.radio) throw new Error("This has only one quality.");
       saveQueue(
         Queue.update(queue, (item) =>
           item.id === entry!.id ? { ...item, quality: action.quality } : item,
@@ -1165,7 +1158,7 @@ export function createSession(
     assertAdmitted();
     authorize();
     if (intent !== undefined) assertCurrentPlay(intent);
-    if (!entries.length) throw new Error("This playlist is empty. Add items before playing it.");
+    if (!entries.length) throw new Error("This list is empty.");
     const added = entries.map((entry) => ({
       ...entry,
       addedBy: playedBy ? { ...playedBy } : entry.addedBy,
@@ -1334,7 +1327,7 @@ export function createSession(
       assertAdmitted();
       const entry = state.queue.find((item) => item.id === state.currentEntryId);
       if (entry && state.player.status === "loading" && !started())
-        throw new Error("Wait for this item to start, then play it there.");
+        throw new Error("Wait until it plays here, then play it there.");
       const opened = loaded?.playbackId === state.player.playbackId;
       if (!entry || !opened || !started() || !options.resolveSource) {
         switchOver();
@@ -1512,8 +1505,7 @@ export function createSession(
       authorize();
       if (mode === "play") {
         available();
-        if (!entries.length)
-          throw new Error("This playlist is empty. Add items before playing it.");
+        if (!entries.length) throw new Error("This list is empty.");
       }
       if (entries.length + (mode === "append" ? state.queue.length : 0) > 500)
         throw new Error(QUEUE_FULL);
@@ -1552,7 +1544,7 @@ export function createSession(
     ) {
       currentPlayback(playbackId);
       if (!["playing", "paused"].includes(state.player.status))
-        throw new Error("Wait for this item to finish loading before adding subtitles.");
+        throw new Error("Wait until it plays, then add subtitles.");
       addedSubtitles = [...addedSubtitles, subtitle];
       send({ type: "addSubtitle", playbackId, ...subtitle });
     },
@@ -1594,7 +1586,7 @@ export function createSession(
         cancelWebRecovery();
         broadcast();
       }
-      if (cancelReconnect("Radio reconnect canceled by a newer playback request.")) broadcast();
+      if (cancelReconnect("Something else started instead.")) broadcast();
       playIntent++;
       return ++reservation;
     },
@@ -1618,7 +1610,7 @@ export function createSession(
     ) {
       authorize();
       available();
-      if (!store.sharedProgress(mediaId)) throw new ViewingError("History item not found.", 404);
+      if (!store.sharedProgress(mediaId)) throw new ViewingError("It's no longer in Played.", 404);
       const place = Queue.current(queue);
       const atPlace = !!place && playbackMediaId(place) === mediaId;
       const existing = atPlace
@@ -1626,7 +1618,7 @@ export function createSession(
         : state.queue.find((entry) => playbackMediaId(entry) === mediaId);
       const saved = existing ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
-        throw new ViewingError("Open this item from its source again.", 409);
+        throw new ViewingError("Couch doesn't know this anymore. Search for it again.", 409);
       if ((!existing || selection) && state.queue.length >= 500)
         throw new ViewingError(QUEUE_FULL, 409);
       const entry =
@@ -1696,7 +1688,7 @@ export function createSession(
         }
         case "restoreRemoved": {
           const undo = removedEntries.get(action.token);
-          if (!undo) throw new Error("Undo expired. Check the current queue.");
+          if (!undo) throw new Error("It's too late to undo this.");
           saveQueue(checked(Queue.undoRemove(queue, undo.removed)));
           clearTimeout(undo.timer);
           removedEntries.delete(action.token);
@@ -1705,7 +1697,7 @@ export function createSession(
         }
         case "move": {
           const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
-          if (Result.isFailure(moved)) throw new Error("The queue changed. Try the move again.");
+          if (Result.isFailure(moved)) throw new Error("Up next changed. Try the move again.");
           saveQueue(moved.success);
           broadcast();
           break;
@@ -1732,7 +1724,7 @@ export function createSession(
         case "preferences":
         case "savePlaybackDefault": {
           if (action.profileId !== state.activeProfile.id)
-            throw new Error("The watching profile changed. Use the current state and try again.");
+            throw new Error("Something changed meanwhile. Try again.");
           if (action.type === "savePlaybackDefault") currentPlayback(action.playbackId);
           const patch =
             action.type === "preferences"
@@ -1792,7 +1784,7 @@ export function createSession(
               (track) => track.kind === action.kind && track.index === action.index,
             )
           )
-            throw new Error("That track is not available for this item.");
+            throw new Error("This doesn't have that audio or subtitle.");
           send(action);
           if (action.kind === "audio") {
             const track = state.player.tracks!.find(
@@ -1804,7 +1796,7 @@ export function createSession(
           break;
         case "seek":
           currentPlayback(action.playbackId);
-          if (!state.player.seekable) throw new Error("This stream does not support seeking.");
+          if (!state.player.seekable) throw new Error("You can't skip in this one.");
           // Controllers can repeat a key before the player reports the previous seek.
           const from =
             pendingSeek?.playbackId === action.playbackId
@@ -1848,7 +1840,7 @@ export function createSession(
         }
         case "undoStop": {
           if (!stopped || stopped.changed || stopped.player.playbackId !== action.stoppedId)
-            throw new Error("Up next or playback changed. Try again.");
+            throw new Error("Up next changed meanwhile. Try again.");
           play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
           break;
         }
@@ -1961,7 +1953,7 @@ export function createSession(
       if (player.status === "error" && webRetried)
         player = {
           ...player,
-          error: "Stream recovery failed after one attempt. Play the track to try again.",
+          error: "The website stopped sending this. Try again.",
         };
       if (["error", "unavailable", "idle", "ended"].includes(player.status)) state.webRetry = null;
       if (
@@ -1969,7 +1961,7 @@ export function createSession(
         isRadio(state.queue.find((entry) => entry.id === state.currentEntryId))
       ) {
         options.observe?.(player);
-        failRadio(player.error || "The radio stream disconnected.");
+        failRadio(player.error || "The station stopped sending.");
         return;
       }
       if ((player.status === "unavailable" && !wasUnavailable) || ended) {

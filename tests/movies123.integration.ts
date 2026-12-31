@@ -152,7 +152,7 @@ test("season lists contain ordered playable episodes and direct episode reads st
   assert.deepEqual(requests, [season.replace(origin, site)]);
   await assert.rejects(
     () => movies123Title(`${season}?episode=4`, undefined, fixture(series)),
-    /does not have this episode/,
+    /doesn't have this/,
   );
 });
 
@@ -175,10 +175,7 @@ test("invalid targets and changed upstream markup fail without queueing unrelate
   await assert.rejects(() => loadMovies123List(`${origin}/movies/`, undefined, never));
   assert.equal(requests, 0);
   for (const body of ["<html>Challenge page</html>", film.replace("data-mid=123", "data-mid=999")])
-    await assert.rejects(
-      () => movies123Title(movie, undefined, fixture(body)),
-      /changed this page/,
-    );
+    await assert.rejects(() => movies123Title(movie, undefined, fixture(body)), /website changed/);
   await assert.rejects(
     () =>
       browseMovies123(
@@ -186,7 +183,7 @@ test("invalid targets and changed upstream markup fail without queueing unrelate
         undefined,
         fixture('{"data":[{"unsupported":true}],"meta":{"total_items":1}}'),
       ),
-    /changed this page/,
+    /website changed/,
   );
 });
 

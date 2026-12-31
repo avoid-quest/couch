@@ -56,7 +56,7 @@ function SubtitleUpload({
     previous?.abort();
     request.current = null;
     setPending(false);
-    setError(previous ? "Playback changed. Choose the file again." : null);
+    setError(previous ? "What plays changed. Choose the file again." : null);
     setNotice(null);
   }, [playbackId, credentials.origin, credentials.token, connected]);
   useEffect(() => () => request.current?.abort(), []);
@@ -282,7 +282,7 @@ function usePlaybackCommands({
                 setting,
               }))
             )
-              setDefaultError("Couldn't save default.");
+              setDefaultError("Couldn't save this for next time.");
           }}
         >
           Save {label} as default

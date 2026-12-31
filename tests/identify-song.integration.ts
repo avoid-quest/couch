@@ -240,8 +240,7 @@ for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"
         assert.deepEqual(actor, requester);
         return () => {
           authorize();
-          if (!permitted)
-            throw new ControllerError("This playback is not sharing its outputs.", 403);
+          if (!permitted) throw new ControllerError("Others can't control what plays there.", 403);
         };
       },
       playing: async (id) => {

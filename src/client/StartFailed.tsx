@@ -8,7 +8,7 @@ export function StartFailed() {
       role="alert"
       className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
     >
-      <p>Couch couldn't load. Check the connection and try again.</p>
+      <p>Couch didn't load. Check that you're on the same Wi-Fi.</p>
       <Button onClick={() => window.location.reload()}>{TRY_AGAIN}</Button>
     </main>
   );

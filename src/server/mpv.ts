@@ -12,6 +12,8 @@ import { volumeFor } from "../shared/volume";
 let nextSocketId = 0;
 // mpv's volume v plays at gain (v/100)^3 (player/audio.c audio_get_gain).
 const mpvVolume = (volume: number) => volumeFor(3, volume);
+/** What a person reads names no error of mpv's: the log keeps it. */
+const logMpv = (detail: string) => console.warn(`${new Date().toISOString()} mpv: ${detail}`);
 
 // Channels Chromium can't decode (MPEG-2 video, AC-3/E-AC-3 or MP2 audio) play in a
 // downloaded mpv on the Device that runs Core, driven over its JSON IPC (#644 ticket 1).
@@ -75,7 +77,7 @@ export function createMpv(report: (state: PlayerState) => void) {
       if (attempt < 50) setTimeout(() => attach(process, source, ipc, attempt + 1), 100);
       else {
         quit();
-        publish({ status: "error", error: "The connection to mpv could not be established." });
+        publish({ status: "error", error: "This channel's player didn't start. Try again." });
       }
     });
     connection.once("connect", () => {
@@ -100,7 +102,7 @@ export function createMpv(report: (state: PlayerState) => void) {
       messages.on("error", () => {
         if (child !== process || finished) return;
         quit();
-        publish({ status: "error", error: "The connection to mpv was lost." });
+        publish({ status: "error", error: "This channel's player stopped. Try again." });
       });
       messages.on("line", (line) => {
         let message: {
@@ -135,7 +137,7 @@ export function createMpv(report: (state: PlayerState) => void) {
             publish({
               status: status(),
               error: compressorRejected
-                ? "mpv couldn't apply the compressor. Turn it off and try again."
+                ? "The compressor doesn't work with this channel. Turn it off and try again."
                 : null,
             });
         }
@@ -144,12 +146,13 @@ export function createMpv(report: (state: PlayerState) => void) {
           publish({ status: status() });
         } else if (message.event === "end-file" && message.reason !== "stop") {
           finished = true;
+          if (message.file_error) logMpv(message.file_error);
           publish(
             message.reason === "eof"
               ? { status: "ended" }
               : {
                   status: "error",
-                  error: `mpv couldn't play this channel${message.file_error ? ` (${message.file_error})` : ""}.`,
+                  error: "This channel can't play right now. Try again.",
                 },
           );
         } else if (message.event === "property-change") {
@@ -234,15 +237,20 @@ export function createMpv(report: (state: PlayerState) => void) {
               );
               child = process;
               process.once("error", (error) => {
-                if (child === process)
-                  publish({ status: "error", error: `mpv didn't start: ${error.message}` });
+                if (child !== process) return;
+                logMpv(error.message);
+                publish({
+                  status: "error",
+                  error: "This channel's player didn't start. Try again.",
+                });
               });
               process.once("exit", () => {
                 if (child === process) {
                   child = null;
                   socket?.destroy();
                   socket = null;
-                  if (!finished) publish({ status: "error", error: "The mpv window was closed." });
+                  if (!finished)
+                    publish({ status: "error", error: "This channel's window was closed." });
                 }
               });
               attach(process, message.source, ipc);

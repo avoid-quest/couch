@@ -103,7 +103,7 @@ bridge.onCommand((command) => {
     .catch((error) => {
       bridge.event({
         request: command.request,
-        error: error instanceof Error ? error.message : "Audio capture failed.",
+        error: error instanceof Error ? error.message : "The sound stopped. Start sharing again.",
       });
     });
 });

@@ -37,7 +37,7 @@ export function StreamingCommunitySettings({
   const error = saving.error
     ? saving.error.message || "Couldn't save the site address."
     : page.error
-      ? "Couldn't read the site address."
+      ? "The site address didn't load."
       : null;
 
   function save(event: FormEvent) {

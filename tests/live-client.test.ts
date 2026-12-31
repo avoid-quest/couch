@@ -153,7 +153,7 @@ test("a receiver that doesn't connect within 10 seconds, or fails, asks Core to 
   assert.equal(unreachable().length, 0);
   advance(1);
   assert.deepEqual(unreachable().map(message => message.peerId), ["peer"]);
-  assert.match(unreachable()[0].error, /10 seconds/);
+  assert.match(unreachable()[0].error, /couldn't connect/);
   assert.equal(peers[0].connectionState, "closed");
   assert.equal(streamReports.filter(report => report.error).length, 0, "Core decides what the player shows next");
   assert.equal(failures.length, 0, "receiver failures belong to normal Now Playing state");
@@ -214,13 +214,13 @@ test("upload backpressure stops the upload instead of growing an unbounded queue
   uploads[0].bufferedAmount = 4 * 1024 * 1024;
   recorders[0].ondataavailable({ data: new Blob(["next frame"]) });
   assert.equal(failures.length, 1);
-  assert.match(failures[0].message, /cannot keep up/);
+  assert.match(failures[0].message, /Some devices can't get what you share/);
   assert.equal(uploads[0].sent.length, 0);
   assert.equal(uploads[0].readyState, 3);
   assert.equal(recorders[0].state, "inactive");
   assert.ok(captures[0].getTracks().every(track => !track.stopped));
   assert.equal(commands.some(action => action.type === "endLive"), false);
-  assert.deepEqual(signals.filter(message => message.type === "liveUploadFailed"), [{ type: "liveUploadFailed", sourceId: source.id, uploadId: "attempt-1", error: failures[0].message }]);
+  assert.deepEqual(signals.filter(message => message.type === "liveUploadFailed"), [{ type: "liveUploadFailed", sourceId: source.id, uploadId: "attempt-1", error: "What's shared doesn't arrive here." }]);
 `));
 
 test("a source Core removed reports failure and releases capture", () =>
@@ -228,7 +228,7 @@ test("a source Core removed reports failure and releases capture", () =>
   await session.start({ kind: "screen" });
   session.observe([]);
   assert.equal(failures.length, 1);
-  assert.match(failures[0].message, /stopped/);
+  assert.match(failures[0].message, /Sharing stopped/);
   assert.ok(captures[0].getTracks().every(track => track.stopped));
   await session.start({ kind: "screen" });
   await session.end();

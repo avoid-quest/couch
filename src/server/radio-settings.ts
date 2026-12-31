@@ -56,7 +56,7 @@ export function createRadioSettings(
               stationCount,
               updatedAt,
               error: error
-                ? "This source needs attention in Settings → Sources. Saved stations still work."
+                ? "This list didn't load. Check it in Settings → Sources. Saved stations still work."
                 : null,
             }));
           return Response.json({ playlists });
@@ -87,7 +87,7 @@ export function createRadioSettings(
             !("url" in value) ||
             typeof value.url !== "string"
           )
-            throw new RadioError("Enter a playlist name and an HTTP or HTTPS M3U URL.");
+            throw new RadioError("Enter a name and the link of an M3U list.");
           const playlist = await radio.addPlaylist(
             {
               name: value.name,
@@ -124,7 +124,7 @@ export function createRadioSettings(
         if (error instanceof ControllerError || error instanceof RadioError)
           return Response.json({ error: error.message }, { status: error.status });
         return Response.json(
-          { error: "Couldn't update radio sources. Try again." },
+          { error: "Couldn't save your radio lists. Try again." },
           { status: 500 },
         );
       }

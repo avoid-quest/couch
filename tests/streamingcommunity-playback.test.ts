@@ -109,7 +109,7 @@ describe("StreamingCommunity playback and inspect", () => {
     }) as typeof fetch;
     await expect(
       resolveKitVideo(watchPage, { streamingCommunityOrigin: SC_ORIGIN, fetch: request }),
-    ).rejects.toThrow("too much playlist data");
+    ).rejects.toThrow("can't play");
     expect(cancelled).toBe(true);
   });
 

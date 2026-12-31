@@ -122,7 +122,7 @@ export function useSession(
         !ready.current ||
         connection?.readyState !== WebSocket.OPEN
       ) {
-        return Promise.reject(new Error("Reconnecting. Try again in a moment."));
+        return Promise.reject(new Error("Couch isn't connected. Try again when it's back."));
       }
       return new Promise<void>((resolve, reject) => {
         const requestId = createId();
@@ -132,7 +132,7 @@ export function useSession(
             ? undefined
             : setTimeout(() => {
                 pending.current.delete(requestId);
-                reject(new Error("No reply from Couch. Check before retrying."));
+                reject(new Error("Couch didn't answer. Look before you try again."));
               }, deadline);
         pending.current.set(requestId, { resolve, reject, timer });
         const message: ClientMessage = {
@@ -229,7 +229,7 @@ export function useSession(
     const rejectPending = () => {
       for (const request of pending.current.values()) {
         clearTimeout(request.timer);
-        request.reject(new Error("Connection lost. Try again."));
+        request.reject(new Error("The connection was lost. Try again."));
       }
       pending.current.clear();
     };
@@ -395,7 +395,7 @@ export function useSession(
         // Loads live sharing for this connection at its first use.
         const openLive = async () => {
           const { createLiveSession } = await loadLive();
-          if (!isCurrent()) throw new Error("Connection lost. Try again.");
+          if (!isCurrent()) throw new Error("The connection was lost. Try again.");
           return (live.current ??= createLiveSession({
             iceServers,
             send: (message) => {
@@ -742,12 +742,12 @@ export function useSession(
 
   const startLive = useCallback(async (selection: LiveSelection) => {
     if (!ready.current || !sharing.current)
-      throw new Error("Reconnect before sharing a live input.");
+      throw new Error("Couch isn't connected. Try again when it's back.");
     return sharing.current.start(selection);
   }, []);
   const liveAudioInputs = useCallback(async (native = false) => {
     if (!ready.current || !sharing.current)
-      throw new Error("Reconnect before choosing an audio input.");
+      throw new Error("Couch isn't connected. Try again when it's back.");
     return sharing.current.audioInputs(native);
   }, []);
   const endLive = useCallback(() => sharing.current?.end() ?? Promise.resolve(), []);

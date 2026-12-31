@@ -69,7 +69,7 @@ async function latest(name: Helper): Promise<Release> {
   if (name === "mpv") {
     if (!mpv)
       throw new Error(
-        "This channel needs mpv, which has no official build for this system. Install the mpv package.",
+        "This channel needs mpv. Install the mpv package on the computer that runs Couch.",
       );
     return github("mpv-player/mpv", (asset) =>
       new RegExp(`^mpv-v[\\d.]+-${mpv}\\.zip$`).test(asset),
@@ -232,9 +232,7 @@ async function install(name: Helper, release: Release) {
   if (!path) throw new Error(`the ${name} download has no program`);
   await verify(name, path);
   if ([...inUse.keys()].some((path) => path.startsWith(target + sep)))
-    throw new Error(
-      `${name} ${release.version} is still in use. Try again after playback finishes.`,
-    );
+    throw new Error(`${name} ${release.version} is still in use. Try again when nothing plays.`);
   await rm(target, { recursive: true, force: true });
   await rename(partial, target);
   console.error(`Couch helpers: installed ${name} ${release.version} (SHA-256 verified)`);
@@ -390,7 +388,7 @@ export async function updateHelper(directory: string, name: Helper): Promise<Hel
       return choice.path;
     });
   } catch (failure) {
-    error = failure instanceof Error ? failure.message : "Couldn't update this helper.";
+    error = failure instanceof Error ? failure.message : "Couldn't update this tool. Try again.";
   }
   const selected = choice ?? (await readStatus(directory)).selected[name];
   error ??= choice?.error ?? null;

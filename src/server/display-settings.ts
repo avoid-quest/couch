@@ -20,7 +20,7 @@ export async function displaySettings(
       const preview = path.endsWith("/preview");
       const value = await settingField(request, preview ? "output" : "token");
       if (typeof value !== "string" || !value.length || value.length > 4200)
-        throw new ControllerError("Choose a current screen or preview.", 400);
+        throw new ControllerError("That screen is gone. Choose another.", 400);
       action = preview
         ? { op: "preview", output: value }
         : { op: path.endsWith("/confirm") ? "confirm" : "cancel", token: value };
@@ -29,6 +29,6 @@ export async function displaySettings(
     if (!invoke) return json({ error: "Only on Couch for Linux TVs." }, 503);
     return json(await invoke(action));
   } catch (error) {
-    return errorAnswer(error, "Display selection failed.", 503);
+    return errorAnswer(error, "Couldn't change the screen. Try again.", 503);
   }
 }

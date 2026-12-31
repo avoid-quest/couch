@@ -119,7 +119,7 @@ test(
           mode,
         });
         assert.equal(api.status, 403, `REST ${mode} cannot mutate the concert queue`);
-        assert.match((await api.json()).error, /Live audio listeners/);
+        assert.match((await api.json()).error, /Only the device that shares this/);
       }
       assert.equal(
         (
@@ -385,7 +385,7 @@ test(
       ] as Action[]) {
         const denied = await f.receiver.command(action);
         assert.equal(denied.ok, false, `listener ${action.type} on another device must reject`);
-        assert.match(denied.error ?? "", /Live audio listeners/);
+        assert.match(denied.error ?? "", /Only the device that shares this/);
       }
       assert.deepEqual(
         { volume: level().volume, muted: level().muted },
@@ -407,7 +407,7 @@ test(
           false,
           `listener fader ${JSON.stringify(action)} on another device must reject`,
         );
-        assert.match(denied.error ?? "", /Live audio listeners/);
+        assert.match(denied.error ?? "", /Only the device that shares this/);
       }
       assert.equal(f.receiver.state.outputs?.length, 2, "the other listener stays in the audience");
     } finally {

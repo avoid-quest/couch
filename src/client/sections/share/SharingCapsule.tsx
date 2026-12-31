@@ -17,7 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { useDesktop } from "@/useDesktop";
 import { LiveListeners, LiveSettings } from "./LiveOperator";
 import { shareKindOf, viewerLine, type Viewer } from "./share";

@@ -180,7 +180,7 @@ test("native replies are correlated and validate untrusted client state", async 
     requestId: sent[0]!.id,
     state: { ...state, version: {} } as unknown as UpdateState,
   });
-  expect((await first).message).toBe("Invalid update reply.");
+  expect((await first).message).toBe("Couch's updater didn't respond. Try again.");
   const pending = updates.request({ op: "read" }).catch((error) => error as Error);
   updates.close();
   expect((await pending).message).toBe("Couch is restarting.");
@@ -207,7 +207,7 @@ test("malformed release strings in native replies cannot reach remote settings",
   ]) {
     const result = updates.request({ op: "read" }).catch((error) => error as Error);
     updates.receive({ requestId: id, state: invalid as UpdateState });
-    expect(((await result) as Error).message).toBe("Invalid update reply.");
+    expect(((await result) as Error).message).toBe("Couch's updater didn't respond. Try again.");
   }
 });
 

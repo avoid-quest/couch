@@ -865,8 +865,7 @@ export function PlayerPage({
           role="status"
           className="absolute left-(--gutter) top-20 z-20 max-w-prose text-sm text-muted-foreground"
         >
-          This browser cannot align this picture with the shared sound. Try another browser or
-          device.
+          This browser can't keep the picture in step with the sound. Try another browser or device.
         </p>
       )}
       {/* The top line shows and hides with the band. Over a video it is one line, as in YouTube's and Netflix's fullscreen:

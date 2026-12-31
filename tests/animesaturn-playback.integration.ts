@@ -137,7 +137,7 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
             return "<html>Challenge page</html>";
           }, requests),
         ),
-      /direct stream is unavailable/,
+      /doesn't offer this to play/,
     );
     assert.ok(
       requests.every((url) => new URL(url).hostname === "animesaturn.ro" || url === liveStream),
@@ -156,7 +156,7 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
       undefined,
       fixture(() => foreign, requested),
     ),
-    /direct stream is unavailable/,
+    /doesn't offer this to play/,
   );
   assert.deepEqual(requested, [page]);
 });

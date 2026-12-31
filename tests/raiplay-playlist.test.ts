@@ -49,9 +49,7 @@ test("RaiPlay search can continue when videos outnumber programmes", async () =>
   catalogueTransport.fetch = request;
   const result = await browseRaiPlay({ query: "show", cursor: "0:24" });
   expect(result.items.map((item) => item.title)).toEqual(["Video 25"]);
-  await expect(browseRaiPlay({ url: season, cursor: "0:24" })).rejects.toThrow(
-    "Invalid RaiPlay page",
-  );
+  await expect(browseRaiPlay({ url: season, cursor: "0:24" })).rejects.toThrow("too old");
 });
 
 test("RaiPlay queue expansion rejects a 501st episode even on the final page", async () => {

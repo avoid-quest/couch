@@ -48,7 +48,7 @@ export async function bluetoothSettings(
         ["pair", "connect", "disconnect", "forget"].includes(action.op) &&
         !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(action.device ?? "")
       )
-        throw new ControllerError("Choose a current Bluetooth device.", 400);
+        throw new ControllerError("That device is gone. Search again.", 400);
     } else return json({ error: "Not found." }, 404);
     if (!invoke) return json({ error: "Bluetooth isn't available on this Couch." }, 503);
     const result = await invoke(action);
@@ -61,6 +61,6 @@ export async function bluetoothSettings(
     }
     return json(result);
   } catch (error) {
-    return errorAnswer(error, "Bluetooth did not answer.", 503);
+    return errorAnswer(error, "Bluetooth didn't answer. Try again.", 503);
   }
 }

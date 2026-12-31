@@ -76,7 +76,7 @@ async function readDetails(
       const item = (await read<{ items: ForLaterItem[] }>("/api/for-later")).items.find(
         (item) => item.id === id,
       );
-      if (!item) throw new ApiError("This item is no longer saved.", 404);
+      if (!item) throw new ApiError("It's no longer in Saved.", 404);
       return { kind, item };
     }
   }
@@ -101,7 +101,7 @@ export function ItemPage() {
 
 /** An item or collection that is gone, or that its address doesn't name: its title, then the ways on, Search (the
  * header's field) and Back. */
-export function ItemNotFound({ title = "Item not found" }: { title?: string }) {
+export function ItemNotFound({ title = "This isn't here anymore" }: { title?: string }) {
   const { focusSearch, section, sectionUrl } = useShell();
   const { history } = useRouter();
   return (
@@ -222,7 +222,7 @@ function useDetailAction() {
   const name = useSessionGate().state?.installationName;
   return useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),
-    onError: (error: Error) => failed(`Couldn't reach ${deviceName(name)}.`, error),
+    onError: (error: Error) => failed(`Can't reach ${deviceName(name)}.`, error),
   });
 }
 

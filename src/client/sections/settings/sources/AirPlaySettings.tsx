@@ -76,7 +76,7 @@ function AirPlayControls({
   const status = !state
     ? null
     : state.status === "receiving"
-      ? `${state.sender} is sending sound. Playback starts automatically on this Couch.`
+      ? `${state.sender} is sending sound. It plays on this Couch by itself.`
       : state.status === "ready"
         ? `Ready. On your device, choose ${state.name} in AirPlay${state.askCode ? ` and enter ${state.code} the first time` : ""}.`
         : state.status === "starting"

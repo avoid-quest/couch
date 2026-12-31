@@ -20,7 +20,8 @@ import { deviceId, useLocalDeviceName } from "./device-id";
 import { couchApp } from "./native-context";
 import { updateApp } from "./native-updates";
 import { notice } from "../toasts";
-import { errorText, useSessionGate } from "./session-context";
+import { useSessionGate } from "./session-context";
+import { errorText } from "../error-text";
 import {
   batchActive,
   batchLifetime,
@@ -300,9 +301,7 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
             next.checkedAt === null ||
             next.checkedAt === previousCheck)
         )
-          throw new Error(
-            "Couldn't confirm media tool maintenance. Check again before restarting Couch.",
-          );
+          throw new Error("Couldn't check the media tools. Try again.");
         const errors = next.items
           .filter((item) => item.status === "error")
           .map((item) => `${item.name}: ${item.error ?? "Update failed"}`);
@@ -381,7 +380,7 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
             await pause(signal);
           }
           throw new Error(
-            `Couldn't confirm Couch ${item.version} after restarting. Reconnect and check before retrying.`,
+            `Couch ${item.version} didn't come back. Look at that device, then try again.`,
           );
         },
       });
@@ -517,8 +516,7 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
           next.helperCheckedAt = before.checkedAt;
         } catch (error) {
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
-          const unsupported =
-            "This Couch version doesn't support media tool maintenance. Update its app, then check the tools again.";
+          const unsupported = "This Couch is too old for this. Update its app first.";
           if (!next.items.length) throw new Error(unsupported);
           next.helpers = "skipped";
           next.helperError = unsupported;

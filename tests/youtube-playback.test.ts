@@ -122,7 +122,7 @@ picture.m3u8`;
       { ...delivery, video: [picture(1280, 720, "avc1")] },
       { ...options, vp9: false },
     ),
-  ).rejects.toThrow("no compatible");
+  ).rejects.toThrow("in a way Couch can play");
 });
 
 test("HLS comes before files, which YouTube sends hardly faster than they play, but not for sound alone", async () => {

@@ -524,7 +524,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .transaction(() => {
           const current = setupStep();
           if (expected !== current || current === "complete")
-            throw new ControllerError("Setup changed. Review the current step and try again.", 409);
+            throw new ControllerError("Something changed meanwhile. Try again.", 409);
           const next = setupSteps[setupSteps.indexOf(current) + 1]!;
           db.query("UPDATE installation_setup SET step = ? WHERE id = 1").run(next);
           return next;
@@ -976,18 +976,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
     },
     restoreSharedProgress(rows: ProgressSnapshot, expected: ProgressSnapshot = []) {
       db.transaction(() => {
-        if (!rows.length)
-          throw new ViewingError("This history item is no longer available to restore.", 410);
+        if (!rows.length) throw new ViewingError("It's too late to undo this.", 410);
         const current = db
           .query<ProgressRow & { profileId: string }, [string]>(
             `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`,
           )
           .all(rows[0]!.mediaId);
         if (JSON.stringify(current) !== JSON.stringify(expected))
-          throw new ViewingError(
-            "This history item changed. Check the current history before trying again.",
-            409,
-          );
+          throw new ViewingError("It changed meanwhile, so Undo can't bring it back.", 409);
         db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(rows[0]!.mediaId);
         const restore = db.query(
           `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1190,7 +1186,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
           throw new ControllerError("This device is already an admin.", 409);
         const claim = claimRow(code);
         if (!claim || claim.consumed || claim.expiresAt <= Date.now())
-          throw new ControllerError("This admin code is wrong or expired.", 401);
+          throw new ControllerError(
+            "That code is wrong or too old. Enter the one Couch shows now.",
+            401,
+          );
         if (!claim.recovery && administratorExists())
           throw new ControllerError("This Couch already has an admin.", 409);
         writeDevices("UPDATE devices SET role = 'administrator' WHERE id = ?").run(id);

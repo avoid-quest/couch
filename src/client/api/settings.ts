@@ -133,8 +133,7 @@ export const streamingCommunityQuery = (credentials: ApiCredentials) =>
         "/api/settings/streamingcommunity",
         { signal },
       );
-      if (!validStreamingCommunityOrigin(origin))
-        throw new Error("Could not read the website origin.");
+      if (!validStreamingCommunityOrigin(origin)) throw new Error("Couch didn't send its address.");
       return { origin: origin! };
     },
   });

@@ -40,7 +40,7 @@ export function guideText(value: unknown, max: number, optional = false): string
     /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value) ||
     (!optional && !value.trim())
   )
-    fail("The guide contains missing or oversized text fields.");
+    fail("Couch can't read this guide: some of its texts are missing or too long.");
   return (value as string).trim();
 }
 function guideIdentifier(value: unknown): string {
@@ -48,6 +48,13 @@ function guideIdentifier(value: unknown): string {
   return value as string; // IDs match exactly; only display text is trimmed.
 }
 export function guideUrl(value: unknown, base?: string): string {
+  // With a base it comes from a list that was read: the person's own link is fine.
+  const refuse = () =>
+    fail(
+      base
+        ? "This list has a channel or guide whose link Couch can't open. It must start with http:// or https://, without a name or password in it."
+        : "Enter a link that starts with http:// or https://, without a name or password in it.",
+    );
   if (
     typeof value !== "string" ||
     !value ||
@@ -55,7 +62,7 @@ export function guideUrl(value: unknown, base?: string): string {
     /[\u0000-\u0020\u007f\\|]/.test(value) ||
     (!base && !/^https?:\/\//i.test(value))
   )
-    fail("Use an HTTP or HTTPS URL without embedded credentials or playback headers.");
+    refuse();
   try {
     const url = new URL(value as string, base);
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
@@ -63,7 +70,7 @@ export function guideUrl(value: unknown, base?: string): string {
     url.hash = "";
     return url.href;
   } catch {
-    return fail("Use an HTTP or HTTPS URL without embedded credentials or playback headers.");
+    return refuse();
   }
 }
 
@@ -76,8 +83,8 @@ export function boundedBytes(
     response,
     maximum,
     signal,
-    new GuideError("The response exceeds its size limit.", 413),
-    new GuideError("The server returned an empty response."),
+    new GuideError("This is too big for Couch.", 413),
+    new GuideError("This is empty."),
   );
 }
 
@@ -96,9 +103,7 @@ export async function guideFetch(
     validateUrl: (next) => {
       const checked = guideUrl(next);
       if (origin && new URL(checked).origin !== origin)
-        fail(
-          "Discovered guides must stay on the playlist origin. Set an explicit guide URL for another host.",
-        );
+        fail("The guide is on another website. Enter its link yourself.");
       return { ok: true, url: checked };
     },
     fetchImpl: async (next, init) => {
@@ -117,15 +122,18 @@ export async function guideFetch(
   });
   if (!result.ok)
     throw result.failure.reason === "too-many-redirects"
-      ? new GuideError("The source redirected too many times.", 502)
+      ? new GuideError("This link leads nowhere. Check it.", 502)
       : new GuideError(
-          "Use an HTTP or HTTPS URL without embedded credentials or playback headers.",
+          "Enter a link that starts with http:// or https://, without a name or password in it.",
         );
   const { response, resolvedUrl } = result;
   if (!response.ok) {
     await response.body?.cancel();
+    console.warn(
+      `${new Date().toISOString()} list host=${new URL(resolvedUrl).host} answered ${response.status}`,
+    );
     throw new GuideError(
-      `The source returned HTTP ${response.status}.`,
+      "The website didn't send this. Check its link.",
       502,
       retryAfter(response.headers.get("retry-after"), Date.now()),
     );
@@ -222,13 +230,15 @@ export function parseGuideChannels(
   sourceId: string,
   base: string,
 ): { channels: PrivateChannel[]; skipped: { headers: number; duplicates: number } } {
-  if (Buffer.byteLength(text) > guideLimits.playlistBytes) fail("The channel list exceeds 2 MiB.");
+  if (Buffer.byteLength(text) > guideLimits.playlistBytes)
+    fail("This list is too big (over 2 MB).");
   const lines = text
     .replace(/^\uFEFF/, "")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.trim());
-  if (!/^#EXTM3U(?:\s|$)/.test(lines[0] ?? "")) fail("Use an extended M3U channel list.");
+  if (!/^#EXTM3U(?:\s|$)/.test(lines[0] ?? ""))
+    fail("This isn't a channel list. Enter the link of an M3U list.");
   const kept = [lines[0]!];
   let entry: string[] = [],
     awaitingUrl = false,
@@ -237,7 +247,8 @@ export function parseGuideChannels(
     headers = 0;
   for (const line of lines.slice(1)) {
     if (!line) continue;
-    if (/^#EXT-X-/i.test(line)) fail("Import a channel list, not an HLS stream manifest.");
+    if (/^#EXT-X-/i.test(line))
+      fail("This is one channel, not a list. Enter the link of an M3U list.");
     if (
       /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/i.test(line) ||
       /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/i.test(line) ||
@@ -246,34 +257,32 @@ export function parseGuideChannels(
       needsHeaders = true;
     if (line.startsWith("#EXTINF:")) {
       if (awaitingUrl || ++count > guideLimits.channels)
-        fail("Use at most 5000 channels, each with one EXTINF and URL.");
+        fail("This list is too long (over 5000 channels), or some channels have no link.");
       awaitingUrl = true;
     }
     if (line.startsWith("#")) {
       entry.push(line);
       continue;
     }
-    if (!awaitingUrl) fail("Each channel needs an EXTINF and URL.");
+    if (!awaitingUrl) fail("Some channels in this list have no name or link.");
     if (needsHeaders) headers++;
     else kept.push(...entry, guideUrl(line, base));
     entry = [];
     awaitingUrl = false;
     needsHeaders = false;
   }
-  if (awaitingUrl || !count) fail("The channel list is empty or incomplete.");
+  if (awaitingUrl || !count) fail("This list is empty or incomplete.");
   if (headers === count)
-    fail(
-      "Every channel in this list needs custom headers or DRM, which Couch doesn't support. Try another list.",
-    );
+    fail("Every channel in this list is protected in a way Couch can't play. Try another list.");
   const parsed = parseChannelPlaylist(kept).entries;
-  if (parsed.length !== count - headers) fail("Some M3U attributes are invalid.");
+  if (parsed.length !== count - headers) fail("Couch can't read some channels in this list.");
   const ids = new Set<string>();
   const channels = parsed.flatMap((channel) => {
     const tvgId = guideIdentifier(channel.attributes?.["tvg-id"]);
     if (ids.has(tvgId)) return [];
     ids.add(tvgId);
     if (["true", "1"].includes(channel.attributes?.radio?.toLowerCase() ?? ""))
-      fail("Import television channels here. Use Radio for radio playlists.");
+      fail("These are radio stations. Add them under Radio.");
     const logoUrl = channel.attributes?.["tvg-logo"]
       ? guideUrl(channel.attributes?.["tvg-logo"], base)
       : null;
@@ -293,6 +302,20 @@ export function parseGuideChannels(
   return { channels, skipped: { headers, duplicates: parsed.length - channels.length } };
 }
 
+// Kit's parser names the cause in XMLTV's own terms.
+const guideProblem = (cause: string) => {
+  if (/exceeds/.test(cause)) return "This guide is too big for Couch.";
+  if (/calendar time|timezone/.test(cause))
+    return "Couch can't read this guide: one of its times is wrong.";
+  if (/stop time/.test(cause))
+    return "Couch can't read this guide: a programme ends before it starts, or lasts over seven days.";
+  if (/unique/.test(cause)) return "Couch can't read this guide: two channels have the same id.";
+  if (/text fields/.test(cause))
+    return "Couch can't read this guide: some of its texts are missing or too long.";
+  if (/DOCTYPE/.test(cause)) return "Couch can't read this guide: it may not have a DOCTYPE.";
+  return "Couch can't read this guide. It must be XMLTV.";
+};
+
 export function parseGuidePrograms(
   text: string,
   channels: Pick<PrivateChannel, "id" | "tvgId">[],
@@ -310,20 +333,22 @@ export function parseGuidePrograms(
       strict: true,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "The XMLTV guide is not valid XML.";
-    if (/DOCTYPE and ENTITY/i.test(message))
-      fail("XMLTV DTD and entity declarations are unsupported.");
-    fail(message);
+    const cause = error instanceof Error ? error.message : String(error);
+    console.warn(`${new Date().toISOString()} guide unreadable: ${cause}`);
+    fail(guideProblem(cause));
   }
   const defined = new Set(guide!.channels.map((channel) => channel.id));
   if (!options.partial && channels.some((channel) => !defined.has(channel.tvgId)))
-    fail("Each M3U tvg-id must match an XMLTV channel id exactly.");
+    fail(
+      "Some of these channels are missing in the guide. Each tvg-id in the list must match an id in the guide.",
+    );
   const ids = new Set<string>();
   return guide!.programmes.flatMap((row) => {
     const channelId = row.channelId ? mapping.get(row.channelId) : undefined;
     if (!channelId || row.start === undefined || row.end === undefined) return [];
     const id = guideId(channelId, String(row.start));
-    if (ids.has(id)) fail("XMLTV repeats a program start for the same channel.");
+    if (ids.has(id))
+      fail("Couch can't read this guide: two programmes start at once on one channel.");
     ids.add(id);
     const categories = row.categories ? radioLabels([...row.categories]) : [];
     const artworkUrl = row.images?.[0]?.url;

@@ -28,9 +28,9 @@ const offsetPattern = /^(?:0|[1-9]\d{0,3})$/;
 const profileCursorPattern =
   /^(0|[1-9]\d{0,3})\/((?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/;
 
-const invalidCatalogMessage = "SoundCloud returned invalid catalog information.";
+const invalidCatalogMessage = "SoundCloud sent something Couch can't read. Try again.";
 const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
-const invalidPage = () => new ProviderError("Invalid SoundCloud page. Start a new search.", 400);
+const invalidPage = () => new ProviderError("This page is too old. Search again.", 400);
 
 function trackUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value))
@@ -260,7 +260,7 @@ export async function browseSoundCloud(
       .catch(providerFailure(signal, invalidCatalogMessage));
     const row = trackRow(track);
     if (!row || row.url !== url)
-      throw new ProviderError("SoundCloud returned invalid track information.");
+      throw new ProviderError("SoundCloud sent something Couch can't read. Try again.");
     return { title: row.title, item: row, items: [row] };
   }
 

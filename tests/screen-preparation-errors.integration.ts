@@ -69,7 +69,7 @@ test(
     );
     assert.equal(
       f.receiver.state.outputs!.find((output) => output.deviceId === f.screen.id)!.error,
-      "YouTube offers no compatible media format.",
+      "YouTube doesn't offer this in a way Couch can play.",
       "retain the resolver's public error rather than exposing raw extractor diagnostics",
     );
     assert.equal(f.receiver.state.player.error, null);
@@ -115,9 +115,12 @@ test(
     const output = () => f.receiver.state.outputs?.find(({ deviceId }) => deviceId === f.screen.id);
     await f.receiver.command({ type: "output", deviceId: f.screen.id, picture: true });
     await until(() => loads(f.screen.messages) === 1);
-    f.screen.report({ status: "error", error: "This media couldn't play here." });
+    f.screen.report({
+      status: "error",
+      error: "This doesn't play here. Try it on another device.",
+    });
     await until(() => output()?.state === "cant-play");
-    assert.equal(output()!.error, "This media couldn't play here.");
+    assert.equal(output()!.error, "This doesn't play here. Try it on another device.");
     assert.equal(f.receiver.state.player.status, "playing");
     f.screen.report({ status: "playing", error: null });
     await until(() => output()?.state === "playing");

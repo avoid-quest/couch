@@ -51,16 +51,14 @@ export function createSound(options: Options) {
         if (path === "/api/sound/profile" && request.method === "POST" && options.routing) {
           const profile = await settingField(request, "profile");
           authorize();
-          if (starting || active)
-            throw new ControllerError("Stop the sound test before changing output.", 409);
+          if (starting || active) throw new ControllerError("Stop the sound test first.", 409);
           await options.routing.profile(profile, authorize);
           return json(await state());
         }
         if (path === "/api/sound/output" && request.method === "POST" && options.routing) {
           const output = await settingField(request, "output");
           authorize();
-          if (starting || active)
-            throw new ControllerError("Stop the sound test before changing output.", 409);
+          if (starting || active) throw new ControllerError("Stop the sound test first.", 409);
           await options.routing.select(output, authorize);
           return json(await state());
         }
@@ -85,7 +83,7 @@ export function createSound(options: Options) {
         const output = await settingField(request, "output");
         authorize();
         if (typeof output !== "string" || !output.length || output.length > 512)
-          throw new ControllerError("Choose an available output.", 400);
+          throw new ControllerError("Choose speakers that are connected.", 400);
         if (starting || active)
           throw new ControllerError("Stop the current sound test first.", 409);
         starting = true;
@@ -93,19 +91,13 @@ export function createSound(options: Options) {
           const inventory = await backend.inventory();
           authorize();
           if (!options.idle())
-            throw new ControllerError(
-              "Stop playback before testing sound. The test will not play over media.",
-              409,
-            );
+            throw new ControllerError("Something is playing. Stop it, then test the sound.", 409);
           const sink = inventory.outputs.find((sink) => sink.id === output);
           if (!sink || sink.availability === "unavailable")
-            throw new ControllerError("That output is unavailable. Refresh the outputs.", 409);
+            throw new ControllerError("Those speakers are gone. Choose others.", 409);
           if (sink.testBlocked) throw new ControllerError(sink.testBlocked, 409);
           if (sink.muted)
-            throw new ControllerError(
-              "That system output is muted. Unmute it before testing.",
-              409,
-            );
+            throw new ControllerError("Those speakers are muted. Unmute them first.", 409);
           const child = backend.start(sink.id);
           const id = SecureRandom.uuidV4Unsafe();
           test = {
@@ -120,7 +112,7 @@ export function createSound(options: Options) {
           const check = async () => {
             if (!active || test?.id !== id || checking) return;
             if (!options.idle()) {
-              finish("stopped", "Playback started; the sound test stopped.");
+              finish("stopped", "Something started playing, so the test stopped.");
               return;
             }
             checking = true;
@@ -128,15 +120,15 @@ export function createSound(options: Options) {
               const route = await backend.route(child.pid);
               if (!active || test?.id !== id) return;
               if (route && route !== sink.id) {
-                finish("error", "The test left the requested output and was stopped.");
+                finish("error", "The sound went to other speakers, so the test stopped.");
                 return;
               }
               if (route) test = { ...test, observedOutput: route, status: "playing" };
               else if (test.status === "playing")
-                finish("error", "The test output disappeared; the test stopped.");
+                finish("error", "The speakers are gone, so the test stopped.");
             } catch {
               if (active && test?.id === id)
-                finish("error", "Couldn't verify the test output. The test stopped.");
+                finish("error", "Couch lost the speakers, so the test stopped.");
             } finally {
               checking = false;
             }
@@ -148,8 +140,8 @@ export function createSound(options: Options) {
                 finish(
                   test?.observedOutput ? "finished" : "error",
                   test?.observedOutput
-                    ? "Sound test ended. Confirm audibility yourself."
-                    : "The audio server never confirmed the test route.",
+                    ? "The test is over. Did you hear it?"
+                    : "The test didn't reach those speakers. Try again.",
                 ),
               3_000,
             ),
@@ -160,7 +152,7 @@ export function createSound(options: Options) {
               finish(
                 code === 0 && test?.observedOutput ? "finished" : "error",
                 code === 0 && test?.observedOutput
-                  ? "Sound test ended. Confirm audibility yourself."
+                  ? "The test is over. Did you hear it?"
                   : "Couldn't finish the sound test.",
               );
           });
@@ -178,7 +170,7 @@ export function createSound(options: Options) {
       }
     },
     interrupt() {
-      if (!options.idle()) finish("stopped", "Playback started; the sound test stopped.");
+      if (!options.idle()) finish("stopped", "Something started playing, so the test stopped.");
     },
     close() {
       closed = true;

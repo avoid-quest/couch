@@ -14,9 +14,7 @@ export function createStreamingCommunitySettings(store: Store) {
           const origin = await settingField(request, "origin");
           authorize();
           if (!validStreamingCommunityOrigin(origin))
-            throw new ControllerError(
-              "Enter the current StreamingCommunity HTTPS origin, without a path, query or credentials.",
-            );
+            throw new ControllerError("Enter only the site's address, starting with https://.");
           store.saveStreamingCommunityOrigin(origin);
         } else if (request.method !== "GET")
           return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });

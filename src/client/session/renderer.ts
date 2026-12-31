@@ -390,19 +390,25 @@ export function streamChanged(id: string, stream: MediaStream, error?: string) {
 
 // What Core hears.
 
-const unavailable = "This media couldn't load. The source may be unavailable or unsupported.";
+const unavailable = "This didn't load. It may be gone, or in a form Couch can't play.";
+let logged: AudioError | undefined;
 const wordsOf = (error: AudioError | undefined) => {
   if (error?._tag !== "AudioPlaybackError") return error?.message ?? unavailable;
   const { cause, code = "unknown", reason, status } = error;
-  if (status) return `The media server refused this stream (HTTP ${status}).`;
+  // What a person reads names no code; this is asked again with every report.
+  if (error !== logged)
+    console.warn(`Playback failed: ${reason} ${code}${status ? ` HTTP ${status}` : ""}`);
+  logged = error;
+  if (status) return "The website refused to send this. Try again.";
   // SRC_NOT_SUPPORTED also covers HTTP/DNS failures before any media was read.
   if (code === "MEDIA_ERR_SRC_NOT_SUPPORTED") return cause || unavailable;
-  if (code.startsWith("MEDIA_")) return cause || "This media couldn't play here.";
+  if (code.startsWith("MEDIA_"))
+    return cause || "This doesn't play here. Try it on another device.";
   // Every window shows the error, so it names this Device.
   if (reason === "unsupported")
     return `${localDeviceName() ?? "This device"} can't play this format. Play it on another device.`;
   if (reason === "network") return unavailable;
-  return `The stream failed (${code.replace(/^HLS_/, "")}).`;
+  return "The website stopped sending this. Try again.";
 };
 const failure = () => streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
 
@@ -467,7 +473,7 @@ const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
     return {
       mapping: "unavailable",
       error:
-        "This browser cannot align this picture with the shared sound. Try another browser or device.",
+        "This browser can't keep the picture in step with the sound. Try another browser or device.",
     };
   return isKnown(item) ? { mapping: needsTimestamps(item.load) ? "hls" : "media" } : undefined;
 };

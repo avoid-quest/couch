@@ -50,7 +50,7 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
       next.origin === url.origin ||
       (next.href !== next.origin + "/" && next.pathname + next.search !== url.pathname + url.search)
     )
-      throw new ProviderError("Invalid catalogue redirect.");
+      throw new ProviderError("The website sent something Couch can't read. Try again.");
     options.headers = {};
     url = new URL(next.origin);
     url.pathname = original.pathname;
@@ -66,28 +66,28 @@ export const withPageCache = Effect.updateService(SourceRequestConfig, (config) 
 
 /** The catalogue's words for a source's failure; a cancelled call keeps its signal's reason. */
 export const providerFailure =
-  (signal?: AbortSignal, drift = "The provider changed this page or it is unavailable.") =>
+  (signal?: AbortSignal, drift = "The website changed, or this page was removed.") =>
   (error: unknown): never => {
     signal?.throwIfAborted();
     if (!isSourceError(error)) throw error;
     switch (error._tag) {
       case "InvalidInput":
-        throw new ProviderError("Invalid provider URL or search.", 400);
+        throw new ProviderError("Couch can't open this.", 400);
       case "NotFound":
-        throw new ProviderError("The provider does not have this episode or page.", 404);
+        throw new ProviderError("The website doesn't have this.", 404);
       case "RateLimited": {
         const ms = error.retryAfterMs;
         throw new ProviderError(
           ms
-            ? `The provider is busy. Try again in ${Math.max(1, Math.ceil(ms / 1000))} s.`
-            : "The provider is busy. Try again shortly.",
+            ? `The website is busy. Try again in ${Math.max(1, Math.ceil(ms / 1000))} s.`
+            : "The website is busy. Try again shortly.",
           429,
         );
       }
       case "SchemaDrift":
         throw new ProviderError(drift);
       default:
-        throw new ProviderError("The provider did not load this page. Try again shortly.");
+        throw new ProviderError("The website didn't load this. Try again shortly.");
     }
   };
 
@@ -101,7 +101,7 @@ function pageUrl(provider: ProviderId, url: string) {
         : provider === "movies123"
           ? movies123PageUrl(url)
           : animeSaturnPageUrl(url);
-    if (!page) throw new ProviderError("Invalid episode page.");
+    if (!page) throw new ProviderError("This page is too old. Open it again.");
     return page.href;
   }
   return url;
@@ -116,7 +116,7 @@ export const cover = ({ images }: Pick<SourceItem, "images">) => ({
 export function sourceItem(provider: ProviderId, value: SourceItem): ProviderItem {
   const url = pageUrl(provider, value.url);
   const title = label(value.title);
-  if (!title) throw new ProviderError("The provider returned an untitled item.");
+  if (!title) throw new ProviderError("The website sent something Couch can't read. Try again.");
   const item: ProviderItem = {
     provider,
     id: providerItemId(provider, url),

@@ -12,7 +12,7 @@ const part = <T>(load: () => Promise<T>) => {
       // Offline, or an update took its files away. Whoever needs it next asks again, in Safari thanks to `lateParts`
       // (vite.config.ts).
       loading = undefined;
-      throw new Error("Couch couldn't load this part. Check the connection and try again.", {
+      throw new Error("This didn't load. Check that you're on the same Wi-Fi, then try again.", {
         cause,
       });
     }));
@@ -133,7 +133,7 @@ export function listen(...wanted: Listen) {
       if (listening !== wanted) return;
       // Core stopped it before it could load.
       if (!on && !watch) return waitForTap(null);
-      failed("Couldn't start sound.", error);
+      failed("The sound didn't start.", error);
       waitForTap(() => listen(...listening!));
     },
   );

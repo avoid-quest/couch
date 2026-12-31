@@ -33,9 +33,7 @@ function resolveUrl(value: string, base: string): string {
     /* Report the same error for malformed and unsupported URLs. */
   }
   if (!url || /[\u0000-\u0020\u007f\\|]/.test(value))
-    throw new Error(
-      "Playlist entries need HTTP or HTTPS URLs without credentials or URL header directives.",
-    );
+    throw new Error("Some stations in this list have links Couch can't open.");
   return url;
 }
 
@@ -46,45 +44,40 @@ function parseStations(text: string, sourceId: string, url: string) {
     .split("\n")
     .map((line) => line.trim());
   if (!/^#EXTM3U(?:\s|$)/.test(lines[0] ?? ""))
-    throw new Error("The feed must be an extended M3U playlist starting with #EXTM3U.");
+    throw new Error("This isn't a list of stations. Enter the link of an M3U list.");
   let count = 0;
   let needsUrl = false;
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
     if (!line) continue;
     if (/^#EXT-X-/i.test(line))
-      throw new Error(
-        "This is an HLS stream manifest. Add its URL directly to the queue instead of importing it as a station list.",
-      );
+      throw new Error("This is one station, not a list. Paste its link into Search to play it.");
     if (
       /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/i.test(line) ||
       /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/i.test(line)
     )
-      throw new Error(
-        "Playlist playback properties and custom HTTP headers are not supported yet.",
-      );
+      throw new Error("Some stations in this list need settings Couch doesn't have yet.");
     if (line.startsWith("#EXTINF:")) {
-      if (needsUrl) throw new Error("Every playlist station must have one stream URL.");
+      if (needsUrl) throw new Error("Some stations in this list have no link.");
       if (++count > maxStations)
-        throw new Error(`A radio playlist can contain at most ${maxStations} stations.`);
+        throw new Error(`This list is too long (over ${maxStations} stations).`);
       needsUrl = true;
     } else if (!line.startsWith("#")) {
-      if (!needsUrl)
-        throw new Error("Every playlist station must have an #EXTINF title and one stream URL.");
+      if (!needsUrl) throw new Error("Some stations in this list have no name or link.");
       lines[index] = resolveUrl(line, url);
       needsUrl = false;
     }
   }
-  if (needsUrl) throw new Error("Every playlist station must have one stream URL.");
+  if (needsUrl) throw new Error("Some stations in this list have no link.");
   const { entries: channels, tvgUrl } = parseChannelPlaylist(lines);
   if (channels.length !== count)
-    throw new Error("Some playlist stations have invalid titles or attributes.");
+    throw new Error("Couch can't read the names of some stations in this list.");
   const stations = new Map<string, RadioStation>();
   for (const channel of channels) {
     if (["false", "0"].includes(channel.attributes?.radio?.toLowerCase() ?? "")) continue;
     const name = (channel.title || channel.attributes?.["tvg-name"] || "").trim();
     if (!name || name.length > 200 || /[\u0000-\u001f\u007f]/.test(name))
-      throw new Error("Station names must contain 1 to 200 characters.");
+      throw new Error("Some station names in this list are missing or too long.");
     const streamUrl = resolveUrl(channel.url!, url);
     const tvgId = channel.attributes?.["tvg-id"];
     const groupTitle = channel.attributes?.["group-title"]?.trim();

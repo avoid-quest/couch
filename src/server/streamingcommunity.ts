@@ -68,7 +68,10 @@ const previewFailure =
       if (error._tag === "NotFound" && error.status === 404)
         throw new ProviderError("StreamingCommunity does not have this page.", 404);
       if (error._tag === "Upstream" && error.maxBytes !== undefined)
-        throw new ProviderError("StreamingCommunity returned too much data.", 502);
+        throw new ProviderError(
+          "StreamingCommunity sent something Couch can't read. Try again.",
+          502,
+        );
       if (
         error._tag === "RateLimited" ||
         error._tag === "Upstream" ||
@@ -277,8 +280,7 @@ function catalogueTarget(value: string, cursor?: string): URL {
   )
     throw new ProviderError("Use a StreamingCommunity catalogue or title link.", 400);
   const page = cursor === undefined ? 1 : integer(Number(cursor) || 0);
-  if (page === undefined || page > 9999)
-    throw new ProviderError("This catalogue page is out of range.", 400);
+  if (page === undefined || page > 9999) throw new ProviderError("There are no more pages.", 400);
   const archive = url.pathname.endsWith("/archive");
   const query = new URLSearchParams();
   for (const [key, entry] of url.searchParams.entries()) {

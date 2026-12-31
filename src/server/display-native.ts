@@ -18,29 +18,27 @@ export function createNativeDisplay(send?: (requestId: string, action: DisplayAc
   return {
     request(action: DisplayAction): Promise<DisplayState> {
       if (!send) return Promise.reject(new Error("Only on Couch for Linux TVs."));
-      if (pending) return Promise.reject(new Error("A display request is pending. Try again."));
+      if (pending)
+        return Promise.reject(new Error("The screen is still changing. Try again in a moment."));
       return new Promise((resolve, reject) => {
         const id = SecureRandom.uuidV4Unsafe();
         pending = {
           id,
           resolve,
           reject,
-          timer: setTimeout(
-            () => fail("The display didn't respond. Unconfirmed changes still revert."),
-            5_000,
-          ),
+          timer: setTimeout(() => fail("The screen didn't answer. It goes back by itself."), 5_000),
         };
         try {
           send(id, action);
         } catch {
-          fail("The display isn't available right now.");
+          fail("Couch can't reach the screen right now. Try again.");
         }
       });
     },
     receive(message: { requestId: string; state?: DisplayState; error?: string }) {
       if (!pending || pending.id !== message.requestId) return;
       if (message.error || !message.state) {
-        fail(message.error ?? "Invalid display reply.");
+        fail(message.error ?? "The screen didn't answer. Try again.");
         return;
       }
       const current = pending;
@@ -49,7 +47,7 @@ export function createNativeDisplay(send?: (requestId: string, action: DisplayAc
       current.resolve(message.state);
     },
     close() {
-      fail("The Couch app disconnected.");
+      fail("The Couch app is closed. Open it again.");
     },
   };
 }

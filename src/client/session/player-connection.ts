@@ -78,7 +78,7 @@ export function connectPlayer(options: {
             playbackId,
             status: "error",
             position: command.startPosition ?? 0,
-            error: `${localDeviceName() ?? "This device"} couldn't load the player. Check its connection and try again.`,
+            error: `${localDeviceName() ?? "This device"} couldn't get ready to play. Try again.`,
           });
         },
       );

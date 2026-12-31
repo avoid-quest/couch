@@ -39,7 +39,31 @@ test("optional malformed categories do not discard radio or television programme
     parseGuidePrograms(xml.replace("<title>Morning</title>", ""), [
       { id: "station", tvgId: "one" },
     ]),
-  ).toThrow("text fields");
+  ).toThrow("can't read this guide");
+});
+
+test("what is wrong with a guide or a list is named, not the person's own link", () => {
+  const guide = (rows: string) => () =>
+    parseGuidePrograms(`<tv><channel id="one"/>${rows}</tv>`, [{ id: "station", tvgId: "one" }]);
+  expect(
+    guide(
+      '<programme channel="one" start="20261323100000 +0000" stop="20261323110000 +0000"><title>Bad</title></programme>',
+    ),
+  ).toThrow("one of its times is wrong");
+  expect(guide('<channel id="one"/>')).toThrow("two channels have the same id");
+  expect(() =>
+    parseGuidePrograms('<tv><channel id="one"/></tv>', [
+      { id: "station", tvgId: "one" },
+      { id: "other", tvgId: "two" },
+    ]),
+  ).toThrow("Some of these channels are missing");
+  expect(() =>
+    parseGuideChannels(
+      '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nrtmp://tv.example/one',
+      "list",
+      "https://tv.example/list.m3u",
+    ),
+  ).toThrow("This list has a channel");
 });
 
 test("a discovered guide stays on its playlist's origin and a redirect loop stops", async () => {
@@ -55,9 +79,7 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
       signal,
       "https://tv.example",
     ),
-  ).rejects.toThrow(
-    "Discovered guides must stay on the playlist origin. Set an explicit guide URL for another host.",
-  );
+  ).rejects.toThrow("The guide is on another website. Enter its link yourself.");
   await expect(
     guideFetch(
       "https://tv.example/guide.xml",
@@ -66,7 +88,7 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
       signal,
       "https://tv.example",
     ),
-  ).rejects.toThrow("The source redirected too many times.");
+  ).rejects.toThrow("This link leads nowhere. Check it.");
   const { url } = await guideFetch(
     "https://tv.example/guide.xml",
     1024,

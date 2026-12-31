@@ -560,7 +560,7 @@ export function parseCommand(message: string): ClientMessage {
     !validAction(value.action) ||
     !(value.targetDeviceId === undefined || id(value.targetDeviceId))
   )
-    throw new Error("Invalid command or unsupported media source.");
+    throw new Error("Couch can't play this.");
   const guard = value.targetDeviceId === undefined ? {} : { targetDeviceId: value.targetDeviceId };
   if (value.action.type === "videoQuality") {
     const { playbackId, quality } = value.action;

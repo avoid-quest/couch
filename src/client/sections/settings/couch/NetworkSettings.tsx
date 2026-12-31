@@ -176,7 +176,7 @@ export function NetworkSettings({
           <Alert variant="destructive">
             <AlertDescription>
               {message(saveHttp.error, "Couldn't save HTTP connections.") ??
-                message(lanHttp.error, "Couldn't read HTTP connections.")}
+                message(lanHttp.error, "This setting didn't load.")}
             </AlertDescription>
             {lanHttp.error && (
               <AlertAction>
@@ -203,7 +203,7 @@ export function NetworkSettings({
           <Alert variant="destructive">
             <AlertDescription>
               {message(saveDomain.error, "Couldn't save the address.") ??
-                message(originDomain.error, "Couldn't read the address.")}
+                message(originDomain.error, "The address didn't load.")}
             </AlertDescription>
             {originDomain.error && !saveDomain.error && (
               <AlertAction>

@@ -65,7 +65,7 @@ test("synced sound starts as Core last asked, also from a tap once it can load",
   isOffline = true;
   listen(true, false, credentials, "Phone");
   await settle();
-  expect(toasts).toEqual(["Couldn't start sound."]);
+  expect(toasts).toEqual(["The sound didn't start."]);
   isOffline = false;
   hear();
   await settle();

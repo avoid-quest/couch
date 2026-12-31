@@ -44,7 +44,7 @@ function offsetOf(cursor?: string) {
     offset > maxOffset ||
     offset % pageSize !== 0
   )
-    throw new ProviderError("Invalid Mixcloud page. Start again.", 400);
+    throw new ProviderError("This page is too old. Search again.", 400);
   return offset;
 }
 
@@ -69,11 +69,11 @@ export async function browseMixcloud(
   const page = mixcloudLink(request.url);
   if (!page) throw new ProviderError("Enter a Mixcloud mix, user or playlist link.", 400);
   if (page.kind === "mix") {
-    if (offset) throw new ProviderError("Invalid Mixcloud page. Start again.", 400);
+    if (offset) throw new ProviderError("This page is too old. Search again.", 400);
     const read = Mixcloud.get(page.url);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
     if (value.type !== "media" || value.url !== page.url)
-      throw new ProviderError("Mixcloud returned invalid mix information.");
+      throw new ProviderError("Mixcloud sent something Couch can't read. Try again.");
     const result = sourcePage("mixcloud", value);
     return { ...result, parent: result.item?.creator };
   }

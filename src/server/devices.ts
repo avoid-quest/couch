@@ -120,7 +120,8 @@ export function createDevices({
         if (path === "/api/devices/pairing-code") {
           if (request.method !== "GET") return methods("GET");
           administrator();
-          if (!pairingCode) throw new ControllerError("Pairing is unavailable.", 503);
+          if (!pairingCode)
+            throw new ControllerError("Pairing isn't possible right now. Try again.", 503);
           return json({ code: pairingCode });
         }
         const target = /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(path);
@@ -153,7 +154,7 @@ export function createDevices({
         if (path === "/api/devices/claim-code") {
           if (request.method !== "GET") return methods("GET");
           if (caller.authority !== "host")
-            throw new ControllerError("The setup code is available on the TV only.", 403);
+            throw new ControllerError("Only the computer that runs Couch shows this code.", 403);
           if (store.administratorExists())
             throw new ControllerError("This Couch already has an admin.", 409);
           if (!setup || setup.expiresAt <= Date.now()) {
@@ -172,13 +173,16 @@ export function createDevices({
             claimAttempts = 0;
           }
           if (++claimAttempts > 20)
-            throw new ControllerError("Too many claim attempts. Try again in a minute.", 429);
+            throw new ControllerError("Too many tries. Try again in a minute.", 429);
           const code = await settingField(request, "code");
           const current = requireIdentity();
           if (!current.device || current.authority !== "controller")
             throw new ControllerError("This device is already an admin.", 409);
           if (typeof code !== "string" || !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code))
-            throw new ControllerError("This admin code is wrong or expired.", 401);
+            throw new ControllerError(
+              "That code is wrong or too old. Enter the one Couch shows now.",
+              401,
+            );
           const device = store.consumeControllerClaim(current.device.id, code);
           onChange();
           return json({ device });

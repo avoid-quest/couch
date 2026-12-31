@@ -62,7 +62,7 @@ export function createSoundRouting(options: Options) {
     observedOutput: null,
     volume: null,
     muted: false,
-    error: "Checking the TV audio session.",
+    error: "Checking this computer's sound.",
   };
   let closed = false,
     busy = false,
@@ -96,7 +96,7 @@ export function createSoundRouting(options: Options) {
     if (closed) return;
     if (!selected) {
       const initial = output(inventory, inventory.defaultOutput);
-      if (!initial) throw new Error("No available system output.");
+      if (!initial) throw new Error("No speakers found. Connect some.");
       options.save(initial.id, profileFor(inventory, initial.id));
       selected = initial.id;
     }
@@ -112,21 +112,17 @@ export function createSoundRouting(options: Options) {
           !profile.active,
       )
     ) {
-      lost("Restoring the saved audio output. Resume playback when it becomes available.");
+      lost("Waiting for your speakers. Press Play when they're back.");
       await backend.profile(savedProfile.card, savedProfile.profile);
       inventory = await backend.inventory();
     }
     const sink = output(inventory);
     if (!sink) {
-      lost(
-        "The selected audio output is unavailable. Reconnect it or choose another output, then resume playback.",
-      );
+      lost("Your speakers are gone. Connect them again or choose others, then press Play.");
       return;
     }
     if (sink.testBlocked) {
-      lost(
-        "This audio server couples stream and system volume. Disable flat volumes before playback.",
-      );
+      lost("This computer ties every volume to its own. Turn off PulseAudio's flat volumes first.");
       return;
     }
     // Older selections may have saved only the sink name before its card metadata was available.
@@ -140,7 +136,7 @@ export function createSoundRouting(options: Options) {
     if (closed) return;
     if (observed && observed !== selected) {
       lost(
-        "Couch left the selected audio output. Playback stopped. Choose an output and resume explicitly.",
+        "The sound went to other speakers, so Couch stopped. Choose your speakers, then press Play.",
       );
       return;
     }
@@ -162,7 +158,7 @@ export function createSoundRouting(options: Options) {
       lost(
         error instanceof SoundError
           ? error.message
-          : "Couldn't verify the audio output. Playback stopped.",
+          : "Couch lost your speakers and stopped. Choose them again, then press Play.",
       );
     } finally {
       busy = false;
@@ -181,10 +177,10 @@ export function createSoundRouting(options: Options) {
   };
   const select = async (name: string, inventory: SoundInventory, authorize: () => void) => {
     if (!output(inventory, name))
-      throw new ControllerError("That audio output is unavailable.", 409);
+      throw new ControllerError("Those speakers are gone. Choose others.", 409);
     if (output(inventory, name)?.testBlocked)
       throw new ControllerError(
-        "This audio server couples stream and system volume. Disable flat volumes before selecting this output.",
+        "This computer ties every volume to its own. Turn off PulseAudio's flat volumes first.",
         409,
       );
     const previous = selected;
@@ -197,17 +193,14 @@ export function createSoundRouting(options: Options) {
         const deadline = Date.now() + 2_000;
         while ((await backend.route()) !== name) {
           if (closed || Date.now() >= deadline)
-            throw new ControllerError(
-              "The audio server did not confirm the requested playback route.",
-              503,
-            );
+            throw new ControllerError("The sound didn't move there. Try again.", 503);
           await sleep(50);
         }
       }
       authorize();
       await backend.default(name);
       if ((await backend.inventory()).defaultOutput !== name)
-        throw new ControllerError("The audio server did not confirm the default output.", 503);
+        throw new ControllerError("The sound didn't move there. Try again.", 503);
       authorize();
       options.save(name, profileFor(inventory, name));
       selected = name;
@@ -264,14 +257,14 @@ export function createSoundRouting(options: Options) {
     prepare() {
       if (changing || closed || !selected || snapshot.error)
         throw new ControllerError(
-          snapshot.error || "The audio output is changing. Try again.",
+          snapshot.error || "The speakers are changing. Try again in a moment.",
           409,
         );
       return selected;
     },
     async select(name: unknown, authorize: () => void) {
       if (typeof name !== "string" || !name || name.length > 512)
-        throw new ControllerError("Choose an available output.", 400);
+        throw new ControllerError("Choose speakers that are connected.", 400);
       await mutate(async () => {
         const inventory = await backend.inventory();
         authorize();
@@ -280,7 +273,7 @@ export function createSoundRouting(options: Options) {
     },
     async profile(value: unknown, authorize: () => void) {
       if (!Predicate.isObjectOrArray(value) || !("card" in value) || !("profile" in value))
-        throw new ControllerError("Choose an available audio output profile.", 400);
+        throw new ControllerError("Choose speakers that are connected.", 400);
       await mutate(async () => {
         const inventory = await backend.inventory();
         authorize();
@@ -291,12 +284,12 @@ export function createSoundRouting(options: Options) {
             profile.available &&
             profile.selectable,
         );
-        if (!requested) throw new ControllerError("That output profile is unavailable.", 409);
+        if (!requested) throw new ControllerError("Those speakers are gone. Choose others.", 409);
         const previous = inventory.profiles?.find(
           (profile) => profile.card === requested.card && profile.active,
         );
         if (options.active())
-          options.lost("The audio output is changing. Resume playback after the output is ready.");
+          options.lost("The speakers are changing. Press Play when they're ready.");
         changing = true;
         try {
           await backend.profile(requested.card, requested.id);
@@ -312,10 +305,7 @@ export function createSoundRouting(options: Options) {
             )
           ) {
             if (closed || Date.now() >= deadline)
-              throw new ControllerError(
-                "The selected profile did not produce an available output.",
-                503,
-              );
+              throw new ControllerError("Nothing is connected there. Choose others.", 503);
             await sleep(50);
             updated = await backend.inventory();
           }
@@ -340,7 +330,10 @@ export function createSoundRouting(options: Options) {
         const inventory = await backend.inventory();
         authorize();
         if (!selected || !output(inventory))
-          throw new ControllerError("The selected output is unavailable.", 409);
+          throw new ControllerError(
+            "Your speakers are gone. Connect them again or choose others.",
+            409,
+          );
         await backend.volume(selected, volume);
       });
     },
@@ -349,7 +342,10 @@ export function createSoundRouting(options: Options) {
         const inventory = await backend.inventory();
         authorize();
         if (!selected || !output(inventory))
-          throw new ControllerError("The selected output is unavailable.", 409);
+          throw new ControllerError(
+            "Your speakers are gone. Connect them again or choose others.",
+            409,
+          );
         await backend.mute(selected, muted);
       });
     },
