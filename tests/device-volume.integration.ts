@@ -420,7 +420,7 @@ test(
       await move(35, b!.id);
       await play(7, 35);
       await shares(false);
-      await assert.rejects(last(35, b!.id), /not sharing/);
+      await assert.rejects(last(35, b!.id), /let others use its speakers/);
       await play(7, 20);
       assert.deepEqual(volumes(), [7, 20]);
       await shares(true);
@@ -431,6 +431,16 @@ test(
       await until(() => volumes().join() === "0,0");
       await b!.command({ type: "volume", volume: 70 });
       await until(() => volumes().join() === "70,40");
+      // One that was left at 0 stays there.
+      a = await f.tab(0);
+      await last(0);
+      await last(70, a!.id);
+      await move(0);
+      await a!.close();
+      await until(() => volumes().join() === "0,0");
+      await b!.command({ type: "volume", volume: 70 });
+      await until(() => volumes().join() === "70,0");
+      await b!.command({ type: "volume", volume: 40, deviceId: b!.id });
       a = await f.tab(0);
       await move(7);
       await play(7, 4);

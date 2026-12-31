@@ -1169,7 +1169,8 @@ export async function createHub(options: HubOptions) {
       ? { volume: common.systemAudio?.volume ?? 0, muted: !!common.systemAudio?.muted }
       : store.deviceSound(deviceId);
   // Levels a finger still moves, and on which page: their speakers play them, and everything else knows the saved ones.
-  const moving = new Map<string, { volume: number; by: Socket<SocketData> }>();
+  // before: what a group's proportion comes from.
+  const moving = new Map<string, { volume: number; by: Socket<SocketData>; before?: number }>();
   const heard = (deviceId: string) => {
     const { volume, muted } = soundOf(deviceId);
     return muted ? 0 : (moving.get(deviceId)?.volume ?? volume);
@@ -3516,12 +3517,17 @@ export async function createHub(options: HubOptions) {
     broadcast();
   };
   // Ten steps a second for every Device in a room would each be written to the disk and to every page.
-  const moveTo = (deviceIds: string[], volumes: number[], by: Socket<SocketData>) => {
+  const moveTo = (
+    deviceIds: string[],
+    volumes: number[],
+    by: Socket<SocketData>,
+    levels?: number[],
+  ) => {
     for (const [index, deviceId] of deviceIds.entries()) {
       requireOutput({ deviceId, picture: false, sound: true }, deviceOf(by));
       // The TV's system tells everyone of each change itself, so it only takes the last.
       if (!systemAudio || deviceId !== hostId())
-        moving.set(deviceId, { volume: volumes[index]!, by });
+        moving.set(deviceId, { volume: volumes[index]!, by, before: levels?.[index] });
     }
     for (const playback of new Set(deviceIds.map(servedBy))) if (playback) level(playback);
   };
@@ -3553,7 +3559,7 @@ export async function createHub(options: HubOptions) {
     const volumes = levels.map((level) =>
       loudest ? Math.round((level * volume) / loudest) : volume,
     );
-    if (movedBy) return moveTo(deviceIds, volumes, movedBy);
+    if (movedBy) return moveTo(deviceIds, volumes, movedBy, playback && levels);
     for (const [index, id] of deviceIds.entries())
       await setSound(id, { volume: volumes[index] }, authorize, actor);
     if (playback && !volume && loudest)
@@ -5864,11 +5870,10 @@ export async function createHub(options: HubOptions) {
         clientUpdates.delete(socket);
         if (closed) return;
         // A finger that was on this page sends no last one, so what it may still move stays where it was.
-        for (const [deviceId, { volume, by }] of moving)
+        for (const [deviceId, { volume, by, before }] of moving)
           if (by === socket && (deviceId === deviceOf(socket) || sharingOf(deviceId).audio)) {
-            const playback = servedBy(deviceId),
-              before = soundOf(deviceId).volume;
-            if (playback && !volume && before)
+            const playback = servedBy(deviceId);
+            if (playback && !volume && before !== undefined)
               (playback.silenced ??= new Map()).set(deviceId, before);
             store.saveDeviceSound(deviceId, { volume });
           }
