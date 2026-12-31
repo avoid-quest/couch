@@ -12,6 +12,7 @@ import {
 } from "../../../shared/radio";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioSearchQuery } from "@/api/radio";
 import { useRadioClock } from "@/radio-clock";
+import { useRemovals } from "@/sections/saved/removals";
 import { createId } from "../../session/session";
 import {
   readSearch,
@@ -39,6 +40,7 @@ function RadioResults(props: Props) {
   const client = useQueryClient();
   const navigation = useDetailNavigation();
   const { busy, action } = useSearchAction(props);
+  const removals = useRemovals(props);
   const title = props.source;
   const directory = title === "Radio directory",
     avoid = title === "avoid radio";
@@ -97,15 +99,11 @@ function RadioResults(props: Props) {
   }
   function save(station: RadioStation, saved: boolean) {
     void action(`Couldn't ${saved ? "remove" : "save"} ${station.name}.`, async (signal) => {
-      await readSearch(
-        props,
-        saved ? `/api/radio/favorites/${encodeURIComponent(station.id)}` : "/api/radio/favorites",
-        signal,
-        {
-          method: saved ? "DELETE" : "POST",
-          ...(saved ? {} : { body: JSON.stringify({ station }) }),
-        },
-      );
+      if (saved) return removals.fromFavorites({ kind: "radio", item: station });
+      await readSearch(props, "/api/radio/favorites", signal, {
+        method: "POST",
+        body: JSON.stringify({ station }),
+      });
       if (!signal.aborted) await client.invalidateQueries({ queryKey: ["radio", "favorites"] });
     });
   }

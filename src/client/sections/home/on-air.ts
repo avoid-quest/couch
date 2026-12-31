@@ -10,6 +10,7 @@ import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { failed } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+import { useRemovals } from "@/sections/saved/removals";
 import {
   isRadio,
   radioNow,
@@ -90,17 +91,12 @@ export function useStationSave() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
+  const removals = useRemovals(credentials);
   const favorites = useQuery({ ...radioFavoritesListQuery(credentials), enabled: connected });
   const toggle = useMutation({
     mutationFn: async ({ station, saved }: { station: RadioStation; saved: boolean }) => {
-      await (saved
-        ? apiSend(
-            credentials,
-            `/api/radio/favorites/${encodeURIComponent(station.id)}`,
-            undefined,
-            "DELETE",
-          )
-        : apiSend(credentials, "/api/radio/favorites", { station }));
+      if (saved) return removals.fromFavorites({ kind: "radio", item: station });
+      await apiSend(credentials, "/api/radio/favorites", { station });
       await client.invalidateQueries({ queryKey: radioFavoritesListQuery(credentials).queryKey });
     },
     onError: (error, { station, saved }) =>
