@@ -1,17 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
 import { History, X } from "lucide-react";
-import { continueQuery } from "@/api/progress";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { useHistoryHits } from "@/sections/find/useHouseHits";
-import { useSessionGate } from "@/session/session-context";
+import { useContinue } from "@/sections/home/continue";
 import { HitRow } from "./PaletteResults";
 
 const shown = 6;
 
 /**
- * The palette before one types, under the chips: this device's recent searches, each with its Remove, and what was left
- * halfway, which goes on at a press as it does anywhere else. One column under the field; on the TV two, which the
- * arrows cross.
+ * The palette before one types, under the chips: this device's recent searches, each with its Remove, and the first of
+ * what Home's Continue holds, which goes on at a press as it does there. One column under the field; on the TV two, which
+ * the arrows cross.
  */
 export function PaletteStart({
   recents,
@@ -30,12 +28,8 @@ export function PaletteStart({
   onForget: (query?: string) => void;
   onRun: (run: () => void) => void;
 }) {
-  const { connected, credentials } = useSessionGate();
-  const unfinished = useQuery({
-    ...continueQuery(credentials ?? { origin: "", token: "" }),
-    enabled: connected && !!credentials,
-  });
-  const halfway = useHistoryHits(unfinished.data?.items).slice(0, shown);
+  const { items } = useContinue(true);
+  const halfway = useHistoryHits(items).slice(0, shown);
   return (
     <div className="grid gap-2 tv:grid-cols-2 tv:gap-x-8">
       {recents.length > 0 && (

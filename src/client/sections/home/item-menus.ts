@@ -1,0 +1,142 @@
+import { useMutation } from "@tanstack/react-query";
+import { apiSend } from "@/api/client";
+import { loadForLater } from "@/api/for-later";
+import { hasOnlySound } from "@/art-shape";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
+import type { MenuAction } from "@/components/RowMenu";
+import { itemLocation, useDetailNavigation } from "@/detail-navigation";
+import { browserActions } from "@/original-page";
+import { savedSourceLabel } from "@/saved-source";
+import { useRemovals } from "@/sections/saved/removals";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+import { wasAnswered } from "@/session/what-failed";
+import { failed, type About } from "@/toasts";
+import type { ForLaterItem } from "../../../shared/for-later";
+import type { PlayOutput } from "../../../shared/play-on";
+import type { HistoryItem } from "../../../shared/viewing";
+import { resumeVerb } from "./continue";
+
+// A tile's menu holds its Details' verbs, and Details itself where the press plays.
+
+function useItemVerbs() {
+  const { queue } = useSessionGate();
+  const queueItem = (about: About, work: () => Promise<unknown>) =>
+    void queue(about.title, work).catch((reason) =>
+      failed("Couldn't queue", reason, {
+        about,
+        retry: wasAnswered(reason) ? () => queueItem(about, work) : undefined,
+      }),
+    );
+  const remove = (about: About, work: () => Promise<unknown>) =>
+    void work().catch((reason) =>
+      failed("Couldn't remove", reason, { about, retry: () => remove(about, work) }),
+    );
+  return { queueItem, remove };
+}
+
+/** What one can do with something played before: `resume` is its press in Continue, and `menu` the rest. */
+export function useHistoryActions() {
+  const shell = useShell();
+  const { credentials, available } = shell;
+  const { state, connected } = useSessionGate();
+  const { play } = usePlayOn();
+  const details = useDetailNavigation();
+  const removals = useRemovals(credentials);
+  const { queueItem, remove } = useItemVerbs();
+  const start = useMutation({
+    mutationFn: ({
+      item,
+      fromStart,
+      on,
+    }: {
+      item: HistoryItem;
+      fromStart: boolean;
+      on?: PlayOutput[];
+    }) => play((on) => shell.playHistory(item, { fromStart, on }), on),
+  });
+  const canPlay = (item: HistoryItem) =>
+    available && !start.isPending && !!(item.playable || item.queueEntryId);
+  const resume = (item: HistoryItem, on?: PlayOutput[]) =>
+    start.mutate({ item, fromStart: item.position === 0, on });
+  const openDetails = (item: HistoryItem) => details.open(itemLocation("history", item.mediaId));
+  const removeFromContinue = (item: HistoryItem) => remove(item, () => removals.fromContinue(item));
+  const menu = (item: HistoryItem, isInContinue: boolean): MenuAction[] => [
+    { label: resumeVerb(item), disabled: !canPlay(item), run: () => resume(item) },
+    ...(isInContinue ? [{ label: "Details", run: () => openDetails(item) }] : []),
+    ...(item.position > 0
+      ? [
+          {
+            label: FROM_START,
+            disabled: !canPlay(item),
+            run: () => start.mutate({ item, fromStart: true }),
+          },
+        ]
+      : []),
+    ...([undefined, "next"] as const).map((placement) => ({
+      label: placement ? "Play next" : "Queue",
+      disabled: !connected,
+      run: () =>
+        queueItem(item, () =>
+          apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+            profileId: state?.activeProfile.id,
+            placement,
+          }),
+        ),
+    })),
+    ...browserActions(item.url),
+    {
+      label: "Play on",
+      disabled: !canPlay(item) || !item.playable,
+      soundOnly: hasOnlySound(item.sourceLabel),
+      playOn: (on) => resume(item, on),
+    },
+    ...(isInContinue
+      ? [
+          {
+            label: "Remove from Continue",
+            disabled: !connected,
+            run: () => removeFromContinue(item),
+          },
+        ]
+      : []),
+  ];
+  return { canPlay, resume, openDetails, removeFromContinue, menu };
+}
+
+export function useSavedMenu() {
+  const { credentials, available } = useShell();
+  const { connected } = useSessionGate();
+  const { play } = usePlayOn();
+  const removals = useRemovals(credentials);
+  const { queueItem, remove } = useItemVerbs();
+  return (item: ForLaterItem): MenuAction[] => {
+    const start = (on?: PlayOutput[]) =>
+      void play((on) => loadForLater(credentials, item.id, "play", on), on).catch((reason) =>
+        failed("Couldn't play", reason, {
+          about: item,
+          retry: wasAnswered(reason) ? () => start(on) : undefined,
+        }),
+      );
+    return [
+      { label: "Play", disabled: !available, run: () => start() },
+      ...(["next", "append"] as const).map((mode) => ({
+        label: mode === "next" ? "Play next" : "Queue",
+        disabled: !connected,
+        run: () => queueItem(item, () => loadForLater(credentials, item.id, mode)),
+      })),
+      {
+        label: "Play on",
+        disabled: !available,
+        soundOnly: hasOnlySound(savedSourceLabel(item)),
+        playOn: start,
+      },
+      ...browserActions(item.url),
+      {
+        label: "Remove",
+        disabled: !connected,
+        run: () => remove(item, () => removals.fromLater(item)),
+      },
+    ];
+  };
+}

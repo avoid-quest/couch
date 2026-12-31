@@ -27,14 +27,13 @@ const wideRatio = 1.3;
 const vector = (src: string | undefined) => /\.svg(\?|#|$)/i.test(src ?? "");
 
 /**
- * The top of Home and of every Details page (docs/design.md, Stage). It reaches up under the header and out to the
+ * The top of every Details page (docs/design.md, Stage). It reaches up under the header and out to the
  * window's edges, in a room painted with the picture's own colours. The picture stands whole at the right at its own
  * shape: an `object` (a frame, a cover, a poster, an avatar, a logo on its own ground) crisp with its shadow, a `mark`
  * (a logo on nothing: a vector, see-through edges) without the shadow, which would outline its box. A wide frame is
  * shown whole too, never as a backdrop, so a thumbnail's own lettering never ghosts beside the title. Without a
  * picture the room stands alone: the title is already set large, so no cover repeats it. The title and its verbs sit
- * at the bottom left. `onPicture` makes the picture a pointer target (Home's playing Stage opens the player), never a
- * focus stop of its own.
+ * at the bottom left.
  */
 export function Stage({
   thumbnail,
@@ -42,10 +41,8 @@ export function Stage({
   shape,
   fit,
   title,
-  size = "details",
   label,
   className,
-  onPicture,
   children,
   ...props
 }: {
@@ -56,10 +53,8 @@ export function Stage({
   fit?: "contain";
   /** For the missing-artwork cover. */
   title: string;
-  size?: "home" | "details";
   label?: string;
   className?: string;
-  onPicture?: () => void;
   children: ReactNode;
 } & Omit<ComponentProps<"section">, "title" | "children">) {
   const art = useArtwork(coverAt(thumbnail, images, 16));
@@ -80,13 +75,11 @@ export function Stage({
   }, []);
   const form = shape !== "round" && (vector(thumbnail) || art?.clear) ? "mark" : "object";
   const wide = fit !== "contain" && shape !== "round" && ratio >= wideRatio;
-  // A Details page's stage is its header; Home's is a section of the board.
-  const Tag = size === "details" ? "header" : "section";
   return (
-    <Tag
-      ref={root as never}
+    <header
+      ref={root}
       {...props}
-      data-stage={size}
+      data-stage="details"
       data-form={thumbnail ? form : undefined}
       aria-label={label}
       className={cn("stage", className)}
@@ -98,11 +91,10 @@ export function Stage({
           ref={picture}
           aria-hidden="true"
           data-stage-picture
-          data-detail-art={size === "details" || undefined}
+          data-detail-art
           data-shape={shape}
           data-wide={wide || undefined}
-          onClick={onPicture}
-          className={cn("stage-picture", onPicture && "cursor-pointer")}
+          className="stage-picture"
         >
           <MediaArtwork
             bare
@@ -115,7 +107,7 @@ export function Stage({
         </div>
       )}
       <div className="stage-copy">{children}</div>
-    </Tag>
+    </header>
   );
 }
 

@@ -15,7 +15,7 @@ export const homeRowLabels = {
   later: "For later",
   recent: "Played recently",
   upNext: "Up next",
-  radio: "Radio",
+  radio: "Live radio",
   "live-tv": "Live TV",
   twitch: "Twitch",
   streamingcommunity: "StreamingCommunity",
@@ -30,14 +30,14 @@ export type HomeRowId = keyof typeof homeRowLabels;
 export type HomePageId = `https://${string}`;
 export const isHomePage = (id: string): id is HomePageId => id.startsWith("https://");
 export type HomeRow = SectionRow<HomeRowId | HomePageId>;
-/** Your own rows, which Home sets as one board of short lists rather than shelves. */
-export const boardRows: readonly HomeRowId[] = ["continue", "later", "recent", "upNext"];
+/** Your own rows come before the sources. */
+const ownRows: readonly HomeRowId[] = ["continue", "later", "recent", "upNext"];
 const sourceRows: HomeRow[] = (Object.keys(homeRowLabels) as HomeRowId[])
-  .filter((id) => !boardRows.includes(id))
+  .filter((id) => !ownRows.includes(id))
   .map((id) => ({ id, shown: true }));
 // A device that ordered or hid Discover's sources before they moved here keeps that choice (couch.discover-rows).
 export const defaultHomeRows: HomeRow[] = [
-  ...boardRows.map((id) => ({ id, shown: id !== "upNext" })),
+  ...ownRows.map((id) => ({ id, shown: id !== "upNext" })),
   ...readSectionRows("couch.discover-rows", sourceRows),
 ];
 const storageKey = "couch.home-rows";

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { providerPageQuery } from "@/api/providers";
 import { artShape, majorityShape } from "@/art-shape";
@@ -10,11 +10,11 @@ import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { useShell } from "@/sections/shell/shell-context";
-import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { shelfLength } from "./HomeSources";
 import { newestLast, newestPart } from "./newest-list";
+import { useLastHeight } from "./RowPlace";
 
 // A TV can show Home all day; four reads an hour are few for the source and soon enough for an episode.
 const refreshEvery = 15 * 60_000;
@@ -34,10 +34,15 @@ export function PageShelf({
 }) {
   const { credentials, available, openProvider } = useShell();
   const { connected, run, videoQualityPreference } = useSessionGate();
-  const root = useRef<HTMLDivElement>(null);
   // Undefined until the browser says so.
   const [near, setNear] = useState<boolean>();
   const [above, setAbove] = useState(false);
+  const [summary, setSummary] = useState<SearchResultSummary>();
+  const report = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
+  const loading = !summary?.page && !summary?.error;
+  // The first time nobody knows how tall it stands, so the rows below wait for it out of sight (index.css) once it comes
+  // near.
+  const { root, lastHeight } = useLastHeight(url, loading || !!summary?.error);
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -56,9 +61,6 @@ export function PageShelf({
     enabled: connected && !!near,
   });
   const part = page.data && newestPart(page.data);
-  const [summary, setSummary] = useState<SearchResultSummary>();
-  const report = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
-  const loading = !summary?.page && !summary?.error;
   // An offline Twitch channel's page lists the channel itself first, which the heading opens.
   const all = summary?.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
   const newestFirst = summary?.page && newestLast(provider, summary.page) ? all.toReversed() : all;
@@ -71,20 +73,6 @@ export function PageShelf({
       primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
-  // Its titles decide how tall it stands, and they arrive after the rows below are drawn. Until then it is as tall as it
-  // last was on this device. The first time nobody knows, so the rows below wait for it out of sight (index.css) once it
-  // comes near.
-  const heightKey = `couch.section-height:${url}`;
-  const lastHeight = Number(storage.getItem(heightKey));
-  const filled = hits.length > 0;
-  useEffect(() => {
-    if (!filled) return;
-    const observer = new ResizeObserver(([entry]) =>
-      storage.setItem(heightKey, String(entry!.borderBoxSize[0]!.blockSize)),
-    );
-    observer.observe(root.current!);
-    return () => observer.disconnect();
-  }, [filled, heightKey]);
   return (
     // Placeholders below the view hold still: their pulse is styled anew in every frame the page draws, such as a scroll's.
     <div
