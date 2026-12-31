@@ -17,10 +17,19 @@ export function rememberSearch(installationId: string, query: string) {
       (entry) => entry.toLocaleLowerCase() !== query.toLocaleLowerCase(),
     ),
   ].slice(0, 8);
+  return write(installationId, next);
+}
+/** Forgets one search, or all of them. */
+export const forgetSearch = (installationId: string, query?: string) =>
+  write(
+    installationId,
+    query === undefined ? [] : readSearchRecents(installationId).filter((entry) => entry !== query),
+  );
+function write(installationId: string, recents: string[]) {
   try {
-    localStorage.setItem(key(installationId), JSON.stringify(next));
+    localStorage.setItem(key(installationId), JSON.stringify(recents));
   } catch {
     /* Recents are best-effort. */
   }
-  return next;
+  return recents;
 }

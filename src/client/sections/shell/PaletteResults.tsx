@@ -3,7 +3,7 @@ import { Ellipsis } from "lucide-react";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
 import { Kbd, Spinner } from "@avoid.quest/ui";
-import { usePlayOn } from "@/components/PlayOn";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
 import type { SearchScope } from "@/search-palette";
@@ -19,6 +19,7 @@ const perKind = 3;
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = [
   "Resume",
+  FROM_START,
   "Play",
   "Play all",
   "Play next",

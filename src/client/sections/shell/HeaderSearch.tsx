@@ -13,7 +13,7 @@ import { Search, Settings, X } from "lucide-react";
 import { DeviceName } from "@/components/DeviceName";
 import { nameOf } from "@/sections/mixer/parts";
 import { settingPlace, useOpenSetting } from "@/sections/find/HouseThings";
-import { useIsFetching, useQuery } from "@tanstack/react-query";
+import { useIsFetching } from "@tanstack/react-query";
 import { useCommandState } from "cmdk";
 import {
   Button,
@@ -51,21 +51,19 @@ import { ScopeChips } from "@/sections/find/ScopeChips";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
-import { MediaArtwork } from "@/components/MediaArtwork";
-import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { historyQuery } from "@/api/progress";
+import { useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
-import { linkTarget, providerForUrl, providerNames } from "../../../shared/providers";
+import { linkTarget } from "../../../shared/providers";
 import { linkAction, useChannelLive, useListCommand, type LinkVerb } from "@/pasted-link";
 import type { RadioStation } from "../../../shared/radio";
-import { readSearchRecents, rememberSearch } from "./search-recents";
+import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recents";
+import { PaletteStart } from "./PaletteStart";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteLink } from "./PaletteLink";
 import { groupLabels, type Group } from "@/sections/find/search-groups";
 import { names } from "@/sections/find/search-hits";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
-import type { CoverSizes } from "../../../shared/media";
 
 /** What a typed palette's rows answer to besides Enter: Shift+Enter queues, → opens a row's menu and ← closes it. */
 type RowKeys = {
@@ -75,11 +73,6 @@ type RowKeys = {
 };
 
 const none = "none";
-const sourceOf = (url?: string) => {
-  const provider = url ? providerForUrl(url) : undefined;
-  return provider && providerNames[provider];
-};
-
 /**
  * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests what Core holds, and what the sources find.
@@ -162,6 +155,10 @@ export function HeaderSearch({ className }: { className?: string }) {
     if (query && !isLink(query) && installationId)
       setRecents(rememberSearch(installationId, query));
   };
+  const forget = (query?: string) => {
+    if (installationId) setRecents(forgetSearch(installationId, query));
+  };
+  const [menu, setMenu] = useState<string | null>(null);
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
     if (!query && !results) {
       // OK on the TV's magnifier, which stands before the field.
@@ -510,6 +507,11 @@ export function HeaderSearch({ className }: { className?: string }) {
                 event.preventDefault();
                 rescope(dropScope(scope));
               }
+              // A recent search goes with Delete, which has no text to take here.
+              else if (event.key === "Delete" && open && !value && selected.startsWith("recent:")) {
+                event.preventDefault();
+                forget(selected.slice("recent:".length));
+              }
               // The field keeps Home and End for its text.
               else if (event.key === "Home" || event.key === "End") event.stopPropagation();
               else if (
@@ -649,10 +651,13 @@ export function HeaderSearch({ className }: { className?: string }) {
                 }
               />
             ) : (
-              <Empty
+              <PaletteStart
                 recents={recents}
+                menu={menu}
+                onMenu={(id) => setMenu(menu === id ? null : id)}
                 onRecent={pick}
-                onOpen={(href) => leave(() => details.open(href))}
+                onForget={forget}
+                onRun={(run) => leave(run)}
               />
             )}
           </CommandList>
@@ -707,116 +712,6 @@ function PaletteInput({
       aria-activedescendant={ids.active}
       {...props}
     />
-  );
-}
-
-/** A title the client already holds: its artwork, then the title over where it comes from. */
-function TitleRow({
-  value,
-  title,
-  detail,
-  thumbnail,
-  images,
-  onSelect,
-}: {
-  value: string;
-  title: string;
-  detail?: string;
-  thumbnail?: string;
-  images?: CoverSizes;
-  onSelect: () => void;
-}) {
-  return (
-    <CommandItem value={value} onSelect={onSelect}>
-      <MediaArtwork
-        thumbnail={thumbnail}
-        images={images}
-        title={title}
-        className="aspect-square size-10 shrink-0 rounded-sm object-cover"
-      />
-      <span className="grid min-w-0 flex-1">
-        <span className="truncate">{title}</span>
-        {detail && (
-          <span className="truncate text-meta text-muted-foreground tv:text-sm">{detail}</span>
-        )}
-      </span>
-    </CommandItem>
-  );
-}
-
-type Placed = {
-  collection?: { title: string; parent?: { title: string } } | null;
-  creator?: { title: string } | null;
-};
-// What a held title belongs to: its series, collection and creator.
-const placeOf = (item: Placed) => [
-  item.collection?.parent?.title,
-  item.collection?.title,
-  item.creator?.title,
-];
-
-// What was played last, whatever became of it.
-function usePlayed() {
-  const { connected, credentials } = useSessionGate();
-  const api = credentials ?? { origin: "", token: "" };
-  const played = useQuery({ ...historyQuery(api), enabled: connected && !!credentials });
-  return (played.data?.items ?? []).map((item) => ({
-    title: item.title,
-    detail: metaLine(...placeOf(item)) || item.sourceLabel || sourceOf(item.url),
-    thumbnail: item.thumbnail,
-    images: item.images,
-    href: itemLocation("history", item.mediaId),
-    key: `played:${item.mediaId}`,
-  }));
-}
-
-/**
- * The empty palette under the chips: recent searches and what was played, one column under the field; on the TV, two
- * columns the arrows cross.
- */
-function Empty({
-  recents,
-  onRecent,
-  onOpen,
-}: {
-  recents: string[];
-  onRecent: (query: string) => void;
-  onOpen: (href: string) => void;
-}) {
-  const played = usePlayed();
-  const recent = recents.slice(0, 6),
-    continuing = played.slice(0, 6);
-  return (
-    <div className="grid gap-2 tv:grid-cols-2 tv:gap-x-8">
-      {recent.length > 0 && (
-        <div data-palette-column>
-          <CommandGroup heading="Recent searches" data-search-recents>
-            {recent.map((query) => (
-              <CommandItem key={query} value={`recent:${query}`} onSelect={() => onRecent(query)}>
-                <span className="truncate">{query}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </div>
-      )}
-      {continuing.length > 0 && (
-        <div data-palette-column>
-          <CommandGroup heading="Continue">
-            {continuing.map((item) => (
-              <TitleRow
-                key={item.key}
-                value={`continue:${item.key}`}
-                title={item.title}
-                detail={item.detail}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                onSelect={() => onOpen(item.href)}
-              />
-            ))}
-          </CommandGroup>
-        </div>
-      )}
-    </div>
   );
 }
 
