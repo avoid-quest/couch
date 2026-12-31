@@ -20,7 +20,8 @@ import { ffmpegErrorLog, logCrash, logPlaybackError, safePlaybackError } from ".
 import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
-import { createScheduledCapture, opusBitrate, toStereo, type Ffmpeg } from "./scheduled-capture";
+import { opusBitrate } from "./capture-encoder";
+import { createScheduledCapture } from "./scheduled-capture";
 import { createLiveLead, ownPlaceMs } from "./live-lead";
 import { sendspinGroup } from "./sendspin-group";
 import type { CaptureAudioPacket } from "./capture-audio";
@@ -86,8 +87,6 @@ type Run = {
   speed: number;
   queues: Record<Wire, Chunk[]>;
   sent: Record<Wire, SentChunk[]>;
-  // A captured source: how long after its capture the latest listener on a wire, if any, plays a sound.
-  playsUs?: Partial<Record<Wire, number>>;
   cursors: Map<SendspinSession, { start: number; since: number; sent?: SentChunk }>;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
@@ -198,6 +197,11 @@ const tempo = (speed: number) =>
     : speed > 2
       ? `atempo=2,atempo=${speed / 2}`
       : `atempo=${speed}`;
+
+export type Ffmpeg = () => Promise<string | { path: string; release: () => void }>;
+// FFmpeg's own conversion plays mono 3 dB quieter than a browser does alone, so mono is copied to both sides.
+// Everything else becomes stereo as FFmpeg mixes it; "downmix" is a stereo pair with other channel names.
+const toStereo = "aformat=channel_layouts=stereo|mono|downmix,pan=stereo|FL<FL+FC+DL|FR<FR+FC+DR";
 
 export function createScheduledAudio(options: {
   serverId?: string;
@@ -715,7 +719,6 @@ export function createScheduledAudio(options: {
             fixed: true,
             live: live || details?.senderTimed ? createLiveLead(log) : undefined,
             senderTimed: details?.senderTimed,
-            playsUs: {},
             start: 0,
             anchored: true,
             speed: 1,
@@ -728,42 +731,39 @@ export function createScheduledAudio(options: {
           };
           if (!next.live) next.captureLead = waitAhead();
           run = next;
-          next.dispose = source.subscribe(
-            (event) => {
-              if (run !== next) return;
-              if (event.type === "error") {
-                fail(event.error);
-                return;
-              }
-              if (event.type === "reset") {
-                next.queues = { opus: [], pcm: [] };
-                next.sent = { opus: [], pcm: [] };
-                next.cursors.clear();
-                next.base = undefined;
-                next.released = 0;
-                next.live?.restart(event.longerUs);
-                if (!next.live) next.captureLead = waitAhead();
-                each((session) => session.sendStreamClear());
-                report();
-                return;
-              }
-              next.live?.arrived(event.wire, event.at, serverNowUs());
-              if (!next.live) next.captureLead = Math.max(next.captureLead!, waitAhead());
-              const at = event.at + (next.live ? 0 : next.captureLead!) * 1000;
-              if (next.base === undefined) {
-                next.base = at;
-                for (const member of members) begin(member.deviceId);
-              }
-              next.queues[event.wire].push({
-                offset: at - next.base,
-                duration: event.duration,
-                data: event.data,
-              });
-              // It goes out as it arrives, to the listeners on its wire; the timer only keeps status.
-              tick(next, event.wire);
-            },
-            (wire) => next.playsUs![wire] ?? -Infinity,
-          );
+          next.dispose = source.subscribe((event) => {
+            if (run !== next) return;
+            if (event.type === "error") {
+              fail(event.error);
+              return;
+            }
+            if (event.type === "reset") {
+              next.queues = { opus: [], pcm: [] };
+              next.sent = { opus: [], pcm: [] };
+              next.cursors.clear();
+              next.base = undefined;
+              next.released = 0;
+              next.live?.restart(event.longerUs);
+              if (!next.live) next.captureLead = waitAhead();
+              each((session) => session.sendStreamClear());
+              report();
+              return;
+            }
+            next.live?.arrived(event.wire, event.at, serverNowUs());
+            if (!next.live) next.captureLead = Math.max(next.captureLead!, waitAhead());
+            const at = event.at + (next.live ? 0 : next.captureLead!) * 1000;
+            if (next.base === undefined) {
+              next.base = at;
+              for (const member of members) begin(member.deviceId);
+            }
+            next.queues[event.wire].push({
+              offset: at - next.base,
+              duration: event.duration,
+              data: event.data,
+            });
+            // It goes out as it arrives, to the listeners on its wire; the timer only keeps status.
+            tick(next, event.wire);
+          });
           report();
           return;
         }
@@ -919,7 +919,7 @@ export function createScheduledAudio(options: {
             "-c:a",
             "libopus",
             "-b:a",
-            opusBitrate,
+            String(opusBitrate),
             "-frame_duration",
             "60",
             "-f",
@@ -1265,17 +1265,6 @@ export function createScheduledAudio(options: {
         // even one whose capture time a clock measured a little ahead puts in the future.
         const unplaced =
           !!current.live && !current.senderTimed && current.live.inputMs(wire) === undefined;
-        if (current.playsUs) {
-          // The longest need in the group: relaxed speakers play by it from the encoder's next sound on, and a Live
-          // listener that has no place yet hardly later.
-          const longestUs = Math.max(current.captureLead ?? 0, waitAhead()) * 1000;
-          current.playsUs[wire] = Math.max(
-            ...[...later].map(
-              ([session, lateUs]) =>
-                (lateUs || current.senderTimed ? lateUs : longestUs) - delayUs(session),
-            ),
-          );
-        }
         // Chunks stay until the latest listener on this wire has played them.
         const kept = Math.max(0, ...later.values());
         latest = Math.max(latest, kept);
@@ -1753,15 +1742,10 @@ export function createScheduledAudio(options: {
       sources.set(id, {
         details,
         listeners: new Set(),
-        capture: createScheduledCapture(
-          options.ffmpeg ?? (() => useHelper("ffmpeg")),
-          (error) => {
-            options.sourceFailed?.(id, error);
-            options.changed();
-          },
-          childStarted,
-          details?.intent !== "live",
-        ),
+        capture: createScheduledCapture((error) => {
+          options.sourceFailed?.(id, error);
+          options.changed();
+        }, details?.intent !== "live"),
       });
     },
     updateSource(details: LiveSource) {

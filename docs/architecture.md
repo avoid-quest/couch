@@ -224,7 +224,7 @@ address, play it with the SDK's own player ([Live audio](live-audio.md)).
 - For ordinary media, one FFmpeg per Playback decodes the audio once and encodes
   once per wire format: Opus in 60 ms packets, or 100 ms PCM chunks for players
   without Opus (Firefox). Captured sources (Live, audio inputs, AirPlay) have one
-  encoder per source with 5 ms Opus frames and 5 ms PCM chunks ([Live audio](live-audio.md)). Every speaker gets the same timestamped chunk and applies its own
+  encoder per source, in the audio worker itself: 5 ms Opus packets for Live, and PCM block by block ([Live audio](live-audio.md)). Every speaker gets the same timestamped chunk and applies its own
   volume and delay.
 - Pause, seek and speed restart FFmpeg where the Playback is.
 - What comes next (`next`) gets an FFmpeg of its own, which decodes its first

@@ -41,7 +41,7 @@ export async function buildCore(identity?: string) {
       entrypoints: [entry],
       target: "node",
       format: "esm",
-      naming: basename(output),
+      naming: { entry: basename(output), asset: "[name].[ext]" },
       sourcemap: identity && output === coreBundle && uploadSourceMaps ? "linked" : "none",
       define: {
         ...sentryDefines("core", identity ? "production" : "development"),
@@ -49,6 +49,9 @@ export async function buildCore(identity?: string) {
       },
     });
     if (!result.success) throw new AggregateError(result.logs, `${entry} build failed`);
+    // The audio worker's resampler, a file beside it.
+    for (const file of result.outputs)
+      if (file.kind === "asset") await Bun.write(join("build", basename(file.path)), file);
     const bundle = await bunBundleText(result, output, "couch-core");
     const changed = bundle !== (await readFile(output, "utf8").catch(() => null));
     if (changed || (output === coreBundle && workerChanged)) await Bun.write(output, bundle);

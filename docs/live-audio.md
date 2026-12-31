@@ -36,8 +36,8 @@ intercept its transport or parse its logs. What people do with it is in
 |---|---|
 | Acquisition: timestamped f32 PCM | The browser SDK has no capture API. Main owns Live capture of inputs: the Mac native helper for **Native** inputs, a hidden capture page otherwise. Live **System audio** is the window's own timestamped capture, as relaxed System audio's. |
 | Upload: validated `CaptureAudioPacket` per source epoch | The Node SDK has no public source start/end to declare a format. Publication tokens and epochs retire stale work. Core authorizes a **Native** input's upload, then redirects it to the audio worker's own loopback address with a ticket for one connection, so its sound never waits for Core's event loop. A browser's WebSocket can't follow a redirect: the capture page's upload passes through Core. |
-| Encoding: 48 kHz stereo PCM16 and Opus | A Live capture at 48 kHz is already at the wire's rate: the worker sends each block's PCM whole as it arrives (a native input's blocks are 120 frames, 2.5 ms, or the buffer size chosen, up to 1024; an upload's can have 4,096). Cut up, a block's tail could be stamped past the next block, and the SDK's player plays by stamp. When the worker falls behind, the blocks waiting for it share chunks of up to 10 ms, so many listeners can't hold the capture up. Mono plays at full level on both sides. One FFmpeg per source does the rest: 64-tap `aresample`, PCM in 5 ms chunks at other rates, and Opus at a constant 320 kbps in 5 ms frames, so a frame's fill adds little to every listener's delay. Two blocks of 120 frames at 48 kHz fill one exactly. Opus goes in MPEG-TS so each frame leaves as it's encoded (Ogg holds a page until the next, and the TS muxer holds packets under 170 bytes). |
-| Capture-time mapping | The Node SDK timestamps at send time; Couch maps encoded offsets (with Opus pre-skip) back to measured capture blocks. |
+| Encoding: 48 kHz stereo PCM16 and Opus | A Live capture at 48 kHz is already at the wire's rate: the worker sends each block's PCM whole as it arrives (a native input's blocks are 120 frames, 2.5 ms, or the buffer size chosen, up to 1024; an upload's can have 4,096). Cut up, a block's tail could be stamped past the next block, and the SDK's player plays by stamp. When the worker falls behind, the blocks waiting for it share chunks of up to 10 ms, so many listeners can't hold the capture up. Mono plays at full level on both sides. The rest happens in the same thread, with libopus and Speex's resampler built for WebAssembly (`capture-encoder.ts`): other sample rates become 48 kHz, and Opus goes at a constant 320 kbps in 5 ms packets, so a packet's fill adds little to every listener's delay; a relaxed share's are 60 ms long. Two blocks of 120 frames at 48 kHz fill a Live one exactly. Where samples are missing, Live gets 0.1 s of silence at most, and what follows is placed by its time; a relaxed share gets silence for all of a hole of up to 0.5 s. |
+| Capture-time mapping | The Node SDK timestamps at send time; Couch stamps each packet with the capture time of its first sample, less what the encoder looks ahead and what the resampler's filter holds. |
 | Group scheduling | Public `getPlayerTiming`, `sendStreamStart`, `sendPcmAudioFrame`, metadata and volume APIs. |
 
 Core's audio worker (`build/audio-worker.mjs`) runs encoding and sessions off
@@ -47,13 +47,8 @@ group. An upload that's rejected or silent for five seconds fails
 only its source. When Core itself stands still for less than that, a share goes
 on without the sound that got over two seconds old or that the native reader or
 the sharing page had no room for. A page that still loses sound four seconds
-later ends its share: its connection is too slow for that input. On a busy
-computer the encoder can fall behind: Core then drops the waiting sound that not
-even the latest listener could still play, and what follows is in time again. If
-sound keeps getting too old though the encoder works, everything that waits is
-dropped, or all of it would come just too late. PCM at 48 kHz doesn't need the
-encoder and goes on. An encoder that gives nothing back for five seconds ends
-the share, as one that crashed does.
+later ends its share: its connection is too slow for that input. An encoder that
+fails ends only its own share.
 
 ## Metadata
 
@@ -194,9 +189,9 @@ wrong clock still shows the right time.
   chunk play whole frames, right after the last one's, at the speed that fits it in
   (`fillWholeFrames`).
 - Core measures its own input-side time per run and wire (Opus and PCM frames
-  fill at their own pace): capture to the chunk reaching Core from the encoder,
-  the highest of each half second. The first doesn't count: it holds what was
-  captured while the encoder started. The next one with chunks in three of its
+  fill at their own pace): capture to the finished chunk, the highest of each half
+  second. The first doesn't count: a capture's first blocks can come late, and so
+  do Core's first packets. The next one with chunks in three of its
   tenths sets it, by what recurred in them as a listener does, so one stall while
   Core starts keeps nobody later; a source that always sends in fewer is measured from
   the third on, by the lowest of three. After ten seconds it follows what nine in ten of the
@@ -282,6 +277,6 @@ wrong clock still shows the right time.
 
 The Live integrations (`sendspin-sdk`, `capture-continuity`, `audio-isolation`,
 `audio-authorization`, `scheduled-capture`, `live-audience`, `live-delivery`,
-`live-lifecycle`) need FFmpeg; run them on Node as [Checks](ci.md#integration-tests)
-describes. Physical timing needs real devices: the SDK's clock agreement isn't
+`live-lifecycle`) run on Node as [Checks](ci.md#integration-tests) describes; all but
+`capture-continuity` need FFmpeg. Physical timing needs real devices: the SDK's clock agreement isn't
 input-to-ear latency.

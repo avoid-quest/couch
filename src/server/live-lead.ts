@@ -12,8 +12,8 @@ import {
 
 type Wire = "opus" | "pcm";
 const logEveryMs = 10_000;
-// The input side is read every half second. Nobody hears anything before the first reading, and only what an
-// encoder sends in its first 100 ms arrives late (up to 70 ms on a busy host, then 8 to 17).
+// The input side is read every half second. Nobody hears anything before the first reading, and only what a
+// source sends in its first 100 ms arrives late.
 const readingUs = 500_000;
 const inputReadings = (windowSeconds * 1_000_000) / readingUs;
 const leastReadings = 20;
@@ -54,8 +54,8 @@ export function createLiveLead(
   const listeners = new Map<string, { playsMs: number; atMs: number }>();
   const logged = new Map<string, { needMs: number; atMs: number }>();
   return {
-    // Capture to sending, for each chunk as Core gets it from the encoder: the sound card's buffer,
-    // the transfer and the encoder, whatever card it is. Each reading keeps its highest time, since
+    // Capture to sending, for each chunk as it's finished: the sound card's buffer, the transfer
+    // and the encoding, whatever card it is. Each reading keeps its highest time, since
     // a typical one would leave the slower chunks late. Negative for sound stamped
     // with a time still to come (sender-timed AirPlay): how early it arrives.
     arrived(wire: Wire, capturedAtUs: number, nowUs: number) {
@@ -65,8 +65,8 @@ export function createLiveLead(
       const reading = Math.floor((nowUs - input.firstUs) / readingUs);
       if (reading !== input.reading) {
         const latest = Object.values(input.tenths);
-        // The first reading holds the encoder's start: what was captured while it started arrives
-        // late, all at once, and would set every step too high for the rest of the run. And one whose chunks came
+        // The first reading holds the source's start: its first blocks and the first packets made of them arrive late, and
+        // would set every step too high for the rest of the run. And one whose chunks came
         // in fewer than three of its tenths, as Core stood still, doesn't show what recurs. That leaves two in a row at
         // most. Three are how the source sends, or two such stops: the lowest of them is right for both.
         input.thin =

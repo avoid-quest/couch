@@ -54,6 +54,7 @@
         "image-size": "^2.4.0",
         "input-otp": "^1.5.0",
         "knip": "^6.58.0",
+        "libopus-wasm": "^0.5.2",
         "lucide-react": "^1.96.0",
         "mpegts.js": "^1.8.2",
         "opus-encdec": "^0.1.1",
@@ -1858,6 +1859,8 @@
     "leven": ["leven@3.1.0", "", {}, "sha512-qsda+H8jTaUaN/x5vzW2rzc+8Rw4TAQ/4KjB46IwK5VH+IlVeeeje/EoZRpiXvIqjFgK84QffqPztGI3VBLG1A=="],
 
     "lib0": ["lib0@0.2.121", "", { "dependencies": { "isomorphic.js": "^0.2.4" }, "bin": { "0serve": "bin/0serve.js", "0gentesthtml": "bin/gentesthtml.js", "0ecdsa-generate-keypair": "bin/0ecdsa-generate-keypair.js" } }, "sha512-w86wgI9XTeaTaqkl7SRAKE18in8zsPsYXmAEZZddCNj2LiqPk8x76w8ukr6Y4SroVdPJ35Bq2JqG+rJW3GR+tQ=="],
+
+    "libopus-wasm": ["libopus-wasm@0.5.2", "", {}, "sha512-RpUCKvSxtWzS3Pd+OUC+f2CzFO0ZtOZe1zCxPfWQZcezlIratXhB3ubF2l0/cEEqLLB/IecyJ1jgQoNoDuqR6g=="],
 
     "lie": ["lie@3.3.0", "", { "dependencies": { "immediate": "~3.0.5" } }, "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ=="],
 

@@ -2,10 +2,7 @@ import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   AudioCodec,
@@ -557,156 +554,6 @@ test(
   },
 );
 
-test(
-  "an encoder that falls behind costs only sound that no listener has time for",
-  { skip: process.platform === "win32", timeout: 30_000 },
-  async (t) => {
-    const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      folder = await mkdtemp(join(tmpdir(), "couch-slow-encoder-"));
-    // After its first three seconds this one encodes half a second of sound a second.
-    await writeFile(
-      join(folder, "slow"),
-      `#!/bin/sh\nexec "${ffmpeg}" -readrate 0.5 -readrate_initial_burst 1.5 "$@"\n`,
-      { mode: 0o755 },
-    );
-    let path = ffmpeg;
-    // How far each one's listeners were moved later as its sound came later, by Core's log (ms).
-    const moved: Record<string, number> = {},
-      last: Record<string, number> = {},
-      print = console.log;
-    t.mock.method(console, "log", (line: string) => {
-      const [, id, ms] = / (\S+) live input side opus: (-?\d+) ms/.exec(line) ?? [];
-      if (id) {
-        moved[id] = (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
-        last[id] = Number(ms);
-      }
-      print(line);
-    });
-    const encoders: ChildProcess[] = [];
-    const audio = createScheduledAudio({
-      name: "Behind",
-      admit: () => true,
-      changed() {},
-      ffmpeg: async () => path,
-      childStarted: (child) => encoders.push(child),
-    });
-    const server = createServer(),
-      sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const clients: SendspinClient[] = [],
-      timers: ReturnType<typeof setInterval>[] = [];
-    t.after(async () => {
-      timers.forEach(clearInterval);
-      for (const encoder of encoders) encoder.kill("SIGKILL");
-      await audio.close();
-      await Promise.all(clients.map((client) => client.disconnect()));
-      sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      await rm(folder, { recursive: true });
-    });
-    const listen = async (
-      id: string,
-      min_buffer_ms: number,
-      { aheadUs = 0, static_delay_ms = 0, relaxed = false, heard = true } = {},
-    ) => {
-      const packets: { at: number; came: number }[] = [],
-        senderTimed = aheadUs > 0,
-        intent = senderTimed ? undefined : relaxed ? "relaxed" : "live";
-      const client = new SendspinClient(id, id, [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [
-            { codec: AudioCodec.OPUS, sample_rate: 48000, channels: 2, bit_depth: 16 },
-          ],
-          buffer_capacity: 1 << 20,
-          supported_commands: [],
-        },
-      });
-      clients.push(client);
-      client.addAudioChunkListener((at) => packets.push({ at, came: serverNowUs() }));
-      await client.connect(url);
-      await client.sendPlayerState({ min_buffer_ms, static_delay_ms });
-      audio.registerSource(id, { ...liveCapture, id, senderTimed, intent });
-      const group = audio.group(id, () => {});
-      group.members([{ deviceId: id, level: 100 }]);
-      group.send({
-        type: "load",
-        playbackId: id,
-        source: "",
-        liveSourceId: id,
-        live: true,
-        captureIntent: intent,
-      });
-      const origin = serverNowUs(),
-        block = 441;
-      let sequence = 0;
-      timers.push(
-        setInterval(() => {
-          for (; origin + (sequence + 1) * 10_000 <= serverNowUs(); sequence++)
-            audio.writeSource(id, {
-              generation: id,
-              sequence,
-              samplePosition: sequence * block,
-              capturedAtUs: origin + sequence * 10_000 + aheadUs,
-              sampleRate: 44_100,
-              channels: 2,
-              pcm: new Float32Array(block * 2),
-            });
-        }, 1),
-      );
-      if (heard) await until(() => packets.length > 20, 10_000);
-      return packets;
-    };
-    // Five seconds is the longest a listener can need. Without its rule each of these loses what is over one.
-    const late = await listen("late", 5000),
-      // AirPlay's sender stamps its sound before it's due.
-      timed = await listen("timed", 100, { aheadUs: 5_000_000 }),
-      relaxed = await listen("relaxed", 100, { relaxed: true });
-    path = join(folder, "slow");
-    const slow = await listen("slow", 200, { static_delay_ms: 700 });
-    path = ffmpeg;
-    // Held up before Core has measured where this one plays.
-    const early = await listen("early", 5000, { heard: false });
-    await sleep(1400);
-    const held = encoders.filter((_, i) => i !== 3);
-    for (const encoder of held) encoder.kill("SIGSTOP");
-    // What the relaxed group needs now, its sound gets once the encoder is back: four seconds later than before.
-    await clients[2]!.sendPlayerState({ min_buffer_ms: 5000, static_delay_ms: 0 });
-    await sleep(1500);
-    for (const encoder of held) encoder.kill("SIGCONT");
-    const back = [late, timed, relaxed, early].map((packets) => ({
-      packets,
-      before: packets.length,
-    }));
-    await until(() => back.every(({ packets, before }) => packets.length > before + 20), 10_000);
-    // Stamps say when sound is due. It may only be missing if what follows it came later than that, as on a very busy
-    // computer. The relaxed group's is due four seconds later since the hold, and Live's as much later as Core moved it.
-    for (const [name, packets, us, laterUs, id] of [
-      ["Live", late, 5000, 0, "late"],
-      ["Live without a place yet", early, 5000, 0, "early"],
-      ["sender-timed", timed, 60_000, 0, "timed"],
-      ["relaxed", relaxed, 60_000, 4e6, "relaxed"],
-    ] as const)
-      assert.deepEqual(
-        packets.slice(1).flatMap(({ at, came }, i) => {
-          const due = packets[i]!.at + us,
-            waitedUs = at - due < laterUs ? 0 : laterUs,
-            missing = at - due - waitedUs;
-          return missing > 2000 + (moved[id] ?? 0) * 1000 && came < due + waitedUs
-            ? [Math.round(missing / 1000)]
-            : [];
-        }),
-        [],
-        `${name}: ms missing that could still be heard`,
-      );
-    // Whoever listens to the slow one, on one of its two formats and with an output that needs its sound earlier, goes on
-    // hearing some of it. What always comes just too late is never sent.
-    const before = slow.length;
-    await until(() => slow.length > before + 200, 10_000);
-  },
-);
-
 test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, async (t) => {
   const delay = 0;
   const frames: number[] = [],
@@ -1237,12 +1084,10 @@ test(
       playbackId: "programme",
       source: `http://127.0.0.1:${(web.address() as { port: number }).port}/tone.wav`,
     });
-    await until(() => failed.length === 2);
+    await until(() => failed.length === 1);
     await sleep(50);
-    assert.deepEqual(failed.sort(), [
-      "Couch could not start the capture encoder.",
-      "Couch couldn't start FFmpeg.",
-    ]);
+    // A capture needs no FFmpeg.
+    assert.deepEqual(failed, ["Couch couldn't start FFmpeg."]);
   },
 );
 

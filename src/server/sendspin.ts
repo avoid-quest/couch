@@ -12,8 +12,7 @@ import { useHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
 import type { PlayerState } from "../shared/protocol";
 import type { CaptureAudioPacket } from "./capture-audio";
-import type { Ffmpeg } from "./scheduled-capture";
-import type { GroupCommand, Member } from "./scheduled-audio";
+import type { Ffmpeg, GroupCommand, Member } from "./scheduled-audio";
 import type { LiveSource } from "../shared/live-input";
 export type { Member, SyncedLoad } from "./scheduled-audio";
 

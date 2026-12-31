@@ -112,10 +112,7 @@ test(
 
 test("an input whose blocks get longer and shorter again leaves listeners where they were", (t) => {
   const lead = createLiveLead(),
-    source = createScheduledCapture(
-      () => new Promise(() => {}),
-      () => {},
-    );
+    source = createScheduledCapture(() => {});
   t.after(() => source.close());
   source.subscribe((event) => {
     if (event.type === "reset") lead.restart(event.longerUs);
@@ -154,60 +151,11 @@ test("an input whose blocks get longer and shorter again leaves listeners where 
 });
 
 test(
-  "Live Opus leaves the encoder frame by frame through silence, so Core's input side doesn't rise",
-  { timeout: 20_000 },
-  async (t) => {
-    const errors: string[] = [];
-    const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      (error) => errors.push(error),
-    );
-    t.after(() => source.close());
-    let encodedUs = -Infinity;
-    source.subscribe((event) => {
-      if (event.type === "chunk" && event.wire === "opus") encodedUs = event.at + event.duration;
-    });
-    // A sound card's 120-frame blocks.
-    const rate = 48_000,
-      block = 120,
-      startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e6;
-    let position = 0;
-    const capture = (seconds: number, level: number) => {
-      for (const end = position + seconds * rate; position < end; position += block)
-        source.write({
-          generation: "silence",
-          sequence: position / block,
-          samplePosition: position,
-          capturedAtUs: Math.round(startUs + (position / rate) * 1e6),
-          sampleRate: rate,
-          channels: 2,
-          pcm: new Float32Array(block * 2).map(() => (Math.random() * 2 - 1) * level),
-        });
-    };
-    const heldMs = () => (startUs + (position / rate) * 1e6 - encodedUs) / 1000;
-    // Nothing follows until the encoder has sent all but a frame. The muxer gathered up to 120 ms
-    // of silence, which never comes then, however long the wait.
-    capture(1, 0.1);
-    for (let i = 0; i < 25; i++) {
-      await until(() => heldMs() < 10, "the encoder held sound back").catch((error) => {
-        throw new Error(`${error.message}: ${heldMs()} ms after ${i * 20} ms of silence`);
-      });
-      capture(0.02, 0);
-    }
-    assert.deepEqual(errors, []);
-  },
-);
-
-test(
   "a chunk of Live keeps only its own memory while it waits for everyone to play it",
   { timeout: 20_000 },
   async (t) => {
-    // FFmpeg makes the PCM of any other rate than 48 kHz.
     for (const sampleRate of [48_000, 44_100]) {
-      const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-        () => {},
-      );
+      const source = createScheduledCapture(() => {});
       t.after(() => source.close());
       const beside = { opus: [] as number[], pcm: [] as number[] };
       source.subscribe((event) => {

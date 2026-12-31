@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { Worker } from "node:worker_threads";
@@ -20,14 +19,11 @@ const until = async (check: () => boolean) => {
 for (const lost of [1, 50])
   test(`a browser's capture gap of ${lost * 10} ms becomes silence without ending the source`, async (t) => {
     const errors: string[] = [],
-      pcm: Buffer[] = [];
-    const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      (error) => errors.push(error),
-    );
+      pcm: { at: number; data: Buffer }[] = [];
+    const source = createScheduledCapture((error) => errors.push(error));
     t.after(() => source.close());
     source.subscribe((event) => {
-      if (event.type === "chunk" && event.wire === "pcm") pcm.push(event.data);
+      if (event.type === "chunk" && event.wire === "pcm") pcm.push(event);
     });
     for (let sequence = 0; sequence < 120 + lost; sequence++) {
       if (sequence >= 2 && sequence < 2 + lost) continue; // The browser worker reports the skipped sample position.
@@ -44,27 +40,25 @@ for (const lost of [1, 50])
         true,
       );
     }
-    const end = 960 + lost * 480;
-    await until(() => errors.length > 0 || Buffer.concat(pcm).length > end * 4 + 1);
+    const fromUs = 1_020_000,
+      untilUs = fromUs + lost * 10_000;
+    await until(() => errors.length > 0 || pcm.some(({ at }) => at >= untilUs));
     assert.deepEqual(errors, []);
-    const bytes = Buffer.concat(pcm);
-    assert.equal(bytes.readInt16LE(960 * 4), 0);
-    assert.equal(bytes.readInt16LE((end - 1) * 4), 0);
-    assert.equal(bytes.readInt16LE(end * 4), 8192);
+    const hole = pcm.filter(({ at }) => at >= fromUs && at < untilUs);
+    assert.ok(hole.length > 0 && hole.every(({ data }) => data.every((byte) => !byte)));
+    const after = pcm.find(({ at }) => at >= untilUs)!;
+    assert.deepEqual([after.at, after.data.readInt16LE(0)], [untilUs, 8192]);
   });
 
 test(
-  "FFmpeg converts native mono/stereo rates to PCM and Opus and retires old capture generations",
+  "native mono/stereo rates become PCM and Opus, and old capture generations retire",
   { timeout: 15_000 },
   async (t) => {
     const errors: string[] = [],
       output: { wire: string; at: number; duration: number; data: Buffer; generation: number }[] =
         [];
     let generation = 0;
-    const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      (error) => errors.push(error),
-    );
+    const source = createScheduledCapture((error) => errors.push(error));
     t.after(() => source.close());
     source.subscribe((event) => {
       if (event.type === "chunk") output.push({ ...event, generation });
@@ -113,21 +107,14 @@ test(
         opus.every((chunk) => chunk.duration === 5_000),
         "Live Opus uses 5 ms frames",
       );
-      assert.ok(
-        opus.every((chunk) => chunk.data.length > 170),
-        "each frame is over the MPEG-TS muxer's 170 bytes, so it leaves FFmpeg at once",
-      );
-      assert.equal(pcm[0]!.at, origin);
-      assert.ok(opus[0]!.at < origin, "Opus pre-skip maps before the first captured sample");
-      const last = pcm.at(-1)!;
-      // Times follow each 10 ms block's measured capture time; at 44.1 kHz a 5 ms chunk may start mid-block.
-      const position = pcm.slice(0, -1).reduce((sum, chunk) => sum + chunk.duration, 0),
-        block = Math.floor(position / 10_000);
-      assert.equal(
-        last.at,
-        origin + block * 10_010 + position - block * 10_000,
+      // Each block's time, less what the resampler's filter holds.
+      const heldUs = sampleRate === 48_000 ? 0 : (64 / sampleRate) * 1e6;
+      assert.deepEqual(
+        pcm.map((chunk) => chunk.at),
+        pcm.map((_, block) => Math.round(origin + block * 10_010 - heldUs)),
         "capture time mapping survives source clock drift",
       );
+      assert.ok(opus[0]!.at < origin, "Opus pre-skip maps before the first captured sample");
       const bytes = Buffer.concat(pcm.map((chunk) => chunk.data));
       // Skip converter startup and inspect native channel order. Mono plays on both sides at its own
       // level, as it does on a lone Device.
@@ -154,12 +141,7 @@ test(
 test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms PCM chunks", async (t) => {
   const errors: string[] = [],
     output: { wire: string; duration: number }[] = [];
-  const source = createScheduledCapture(
-    async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-    (error) => errors.push(error),
-    undefined,
-    true,
-  );
+  const source = createScheduledCapture((error) => errors.push(error), true);
   t.after(() => source.close());
   source.subscribe((event) => {
     if (event.type === "chunk") output.push(event);
@@ -187,12 +169,9 @@ test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms PCM ch
     assert.ok(output.filter((chunk) => chunk.wire === wire).every((c) => c.duration === duration));
 });
 
-test("Live PCM at 48 kHz leaves with its capture block, before the encoder has started", async (t) => {
+test("Live PCM leaves with its capture block", async (t) => {
   const chunks: { at: number; duration: number; data: Buffer }[] = [];
-  const source = createScheduledCapture(
-    () => new Promise(() => {}),
-    () => {},
-  );
+  const source = createScheduledCapture(() => {});
   t.after(() => source.close());
   source.subscribe((event) => {
     if (event.type === "chunk" && event.wire === "pcm") chunks.push(event);
@@ -272,149 +251,6 @@ test("Live PCM at 48 kHz leaves with its capture block, before the encoder has s
   );
 });
 
-// A stopped encoder is one that gets no processor time. The test itself says which sound is too old, so a busy computer
-// changes nothing here.
-for (const [sampleRate, relaxed] of [
-  [48_000, false],
-  [44_100, false],
-  [48_000, true],
-] as const)
-  test(
-    `an encoder held up costs only the sound that is too old (${sampleRate} Hz${relaxed ? ", relaxed" : ""})`,
-    { skip: process.platform === "win32", timeout: 20_000 },
-    async (t) => {
-      const errors: string[] = [],
-        chunks: { wire: string; at: number; end: number; data: Buffer }[] = [],
-        wires = sampleRate === 48_000 && !relaxed ? ["opus"] : ["opus", "pcm"],
-        encoded = (wire: string) => chunks.filter((chunk) => chunk.wire === wire);
-      // A page's blocks can have 4,096 frames. The sound rises over twenty seconds, so a sample tells when it was captured.
-      const frames = 4096,
-        blockUs = (frames * 1e6) / sampleRate;
-      // The start of this block is too old, but its end isn't.
-      let oldest = -Infinity;
-      const reached = (block: number) =>
-        wires.every((wire) => (encoded(wire).at(-1)?.at ?? 0) > block * blockUs);
-      let encoder: ChildProcess | undefined;
-      const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-        (error) => errors.push(error),
-        (child) => (encoder = child),
-        relaxed,
-      );
-      t.after(() => {
-        encoder?.kill("SIGKILL");
-        source.close();
-      });
-      source.subscribe(
-        (event) => {
-          if (event.type !== "chunk") return;
-          chunks.push({ ...event, end: event.at + event.duration });
-          // The encoder is back and has worked through what it held, and what waits gets too old all the same.
-          if (oldest === 30 && reached(35)) oldest = 60;
-        },
-        () => serverNowUs() - (oldest + 0.25) * blockUs,
-      );
-      let sequence = 0;
-      const capture = (blocks: number) => {
-        for (; sequence < blocks; sequence++)
-          source.write({
-            generation: "held",
-            sequence,
-            samplePosition: sequence * frames,
-            capturedAtUs: Math.round(sequence * blockUs),
-            sampleRate,
-            channels: 2,
-            pcm: Float32Array.from(
-              { length: frames * 2 },
-              (_, i) => (sequence * frames + (i >> 1)) / sampleRate / 20,
-            ),
-          });
-      };
-      capture(12);
-      await until(() => reached(8));
-      encoder!.kill("SIGSTOP");
-      capture(79);
-      oldest = 30;
-      capture(80);
-      encoder!.kill("SIGCONT");
-      await until(() => errors.length > 0 || oldest === 60);
-      capture(100);
-      await until(() => errors.length > 0 || reached(95));
-      assert.deepEqual(errors, []);
-      const cuts = (wire: string) =>
-        encoded(wire).flatMap((after, i, all) =>
-          i && after.at - all[i - 1]!.end > 1000 ? [{ before: all[i - 1]!, after }] : [],
-        );
-      if (wires.length === 1) assert.deepEqual(cuts("pcm"), [], "PCM needs no encoder");
-      for (const wire of wires) {
-        const [held, behind] = cuts(wire);
-        assert.equal(cuts(wire).length, 2, `${wire}: sound is missing in two places`);
-        // An Opus packet with sound from both sides of a cut is left out.
-        const starts = ({ after }: { after: { at: number; end: number } }, block: number) => {
-          const late = after.at - block * blockUs;
-          return late > -1000 && late < 1000 + (wire === "opus" ? after.end - after.at : 0);
-        };
-        assert.ok(held!.before.end < 17 * blockUs, `${wire}: it held little when it was stopped`);
-        assert.ok(starts(held!, 30), `${wire}: what can still be heard is there`);
-        assert.ok(starts(behind!, 79), `${wire}: one that can't keep up goes on with the newest`);
-      }
-      if (wires.length === 1) return;
-      for (const [i, opus] of cuts("opus").entries()) {
-        const pcm = cuts("pcm")[i]!;
-        assert.ok(opus.before.end < pcm.before.end + 1000, "no Opus packet runs past the cut");
-        assert.ok(opus.after.at > pcm.after.at - 1000, "nor starts before it");
-      }
-      // Two ms from a chunk's ends the converter's filter has nothing of what is next to it.
-      for (const { at, data } of encoded("pcm"))
-        for (let frame = 96; frame < data.length / 4 - 96; frame += 48) {
-          const capturedUs = (data.readInt16LE(frame * 4) / 32768) * 20e6;
-          assert.ok(
-            Math.abs(capturedUs - at - (frame / 48) * 1000) < 2000,
-            `${frame / 48} ms into a chunk is sound of ${(capturedUs - at) / 1000} ms after its start`,
-          );
-        }
-    },
-  );
-
-test(
-  "an encoder that stands still for good ends the share",
-  { skip: process.platform === "win32", timeout: 20_000 },
-  async (t) => {
-    const errors: string[] = [];
-    let sequence = 0;
-    const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-      (error) => errors.push(error),
-      (child) => {
-        child.kill("SIGSTOP");
-        t.after(() => child.kill("SIGKILL"));
-      },
-    );
-    const timer = setInterval(
-      () =>
-        source.write({
-          generation: "stands",
-          sequence,
-          samplePosition: sequence * 480,
-          capturedAtUs: sequence++ * 10_000,
-          sampleRate: 48_000,
-          channels: 2,
-          pcm: new Float32Array(960),
-        }),
-      10,
-    );
-    t.after(() => {
-      clearInterval(timer);
-      source.close();
-    });
-    const from = performance.now();
-    while (!errors.length && performance.now() - from < 12_000)
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(errors, ["The capture encoder cannot keep up with audio."]);
-    assert.ok(performance.now() - from > 4000, "but not over a busy moment");
-  },
-);
-
 for (const [when, sampleRate, atStart, twice] of [
   ["for a moment", 48_000, false, false],
   ["twice", 48_000, false, true],
@@ -428,10 +264,7 @@ for (const [when, sampleRate, atStart, twice] of [
       const errors: string[] = [],
         stamps: number[] = [];
       let read: number | undefined;
-      const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-        (error) => errors.push(error),
-      );
+      const source = createScheduledCapture((error) => errors.push(error));
       source.subscribe((event) => {
         if (event.type === "chunk") stamps.push(event.at);
       });
