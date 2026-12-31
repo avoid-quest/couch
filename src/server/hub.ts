@@ -828,7 +828,7 @@ export async function createHub(options: HubOptions) {
   const nextLoads = new WeakMap<Socket<SocketData>, Extract<PlaybackCommand, { type: "load" }>>();
   // The transport each tab plays only through Core's relay, after it failed on a direct address.
   const relayedLoads = new WeakMap<Socket<SocketData>, string>();
-  // The transport each tab is being reloaded through the relay; its reports wait until that load is sent.
+  // The transport each tab is being reloaded through the relay, or that Core ended; its reports wait until a load is sent.
   const relaying = new WeakMap<Socket<SocketData>, string>();
   // What each tab last said it can't keep up with (BehindMessage); a device's newest tab speaks for it.
   const behindOf = new WeakMap<Socket<SocketData>, { picture: boolean; sound: boolean }>();
@@ -1264,7 +1264,7 @@ export async function createHub(options: HubOptions) {
     const provider = page && providerForUrl(page);
     return `This doesn't play at ${provider ? providerNames[provider] : "the website"} right now. Try again.`;
   };
-  // A page has nothing left to play of this load, and would ask its source for half a minute more. What it has
+  // A page has nothing left to play of this load, and would ask its source for it a while longer. What it has
   // loaded plays to its end first.
   const sourceFailed = (playbackId: string, source: string) => {
     const playback = playing(playbackId);
@@ -1275,13 +1275,14 @@ export async function createHub(options: HubOptions) {
     );
     const screen = tab && playback.screens.get(tab);
     const waits = screen ? !screen.playing : player.status === "loading" || player.buffering;
-    if (!tab || !waits || !active(player.status) || player.status === "paused") return;
+    if (!tab || !waits || !["loading", "playing"].includes(player.status)) return;
     const error = sourceFailure(playback);
     logPlaybackError(playback.id, `on ${nameOf(deviceOf(tab))}`, playback.media?.source, error);
     if (screen) {
       screen.error = error;
       broadcast();
-    } else playback.session.observe({ ...player, status: "error", buffering: false, error });
+    } else unavailable(playback, error);
+    relaying.set(tab, playbackId);
     send(tab, playerCommand({ type: "stop" }));
   };
   // With no receiver left to report, the playback shows why.
@@ -1405,6 +1406,7 @@ export async function createHub(options: HubOptions) {
       if (command.type === "load") {
         failures.delete(playback.renderer);
         browserLoads.set(playback.renderer, command);
+        relaying.delete(playback.renderer);
       } else if (command.type === "speed") {
         // This is the speed the tab returns to when it stops following the group.
         const load = browserLoads.get(playback.renderer);
@@ -1905,6 +1907,7 @@ export async function createHub(options: HubOptions) {
           }
           failures.delete(tab);
           browserLoads.set(tab, command);
+          relaying.delete(tab);
           send(tab, playerCommand(command));
           send(tab, playerCommand({ type: "volume", volume: 0 }));
           if (previous?.error) broadcast();

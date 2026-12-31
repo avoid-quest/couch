@@ -308,5 +308,9 @@ test(
     assert.match(f.state.player.error!, /^This doesn't play at the website right now\./);
     assert.equal(f.errors().length, 1);
     await until(() => f.commands.some((command) => command.type === "stop"));
+    // What the page said before it heard of that doesn't bring the loading back.
+    f.report({ playbackId, status: "loading" });
+    await f.barrier();
+    assert.equal(f.state.player.status, "error");
   },
 );

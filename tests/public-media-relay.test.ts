@@ -553,28 +553,25 @@ test("an endless stream's failed segment stays the player's to ask for again", a
   expect(f.stuck).toEqual([]);
 });
 
-test("a source that fails the sound's first segment has the rest of the load relayed", async () => {
+test("a subtitle's failed segment is never missing, which would end the film", async () => {
   const f = fixture();
   const url = (name: string) => `https://media.example/${name}`;
   f.manifest(
     source,
-    `#EXTM3U\n${["picture", "sound", "smaller"].map((name) => `#EXT-X-STREAM-INF:BANDWIDTH=1000\n${url(name)}.m3u8\n`).join("")}`,
+    `#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="subs.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000,SUBTITLES="subs"\npicture.m3u8\n`,
   );
-  for (const name of ["picture", "sound", "smaller"]) {
-    f.manifest(url(`${name}.m3u8`), `#EXTM3U\n#EXTINF:6,\n${name}.ts\n#EXT-X-ENDLIST\n`);
-    f.replies.set(url(`${name}.ts`), () =>
-      response(url(`${name}.ts`), "bytes", {
-        status: name === "sound" ? 500 : 200,
-        headers: { "Content-Type": "video/mp2t", "Access-Control-Allow-Origin": "*" },
-      }),
-    );
+  for (const [name, segment] of [
+    ["picture", "1.ts"],
+    ["subs", "words"],
+  ] as const) {
+    f.manifest(url(`${name}.m3u8`), `#EXTM3U\n#EXTINF:6,\n${segment}\n#EXT-X-ENDLIST\n`);
+    f.replies.set(url(segment), () => response(url(segment), "", { status: 500 }));
   }
-  const links = (text: string) => text.split("\n").filter((line) => line && !line.startsWith("#"));
-  const playlists = links(await (await f.serve((await f.prepare()).source)).text());
-  const first = async (index: number) => links(await (await f.serve(playlists[index]!)).text())[0]!;
-  expect(await first(0)).toBe(url("picture.ts"));
-  destination(await first(1), "bytes", url("sound.ts"));
-  destination(await first(2), "bytes", url("smaller.ts"));
+  const master = await (await f.serve((await f.prepare()).source)).text();
+  const subtitles = /URI="([^"]+)"/.exec(master)![1]!;
+  const picture = master.split("\n").find((line) => line && !line.startsWith("#"))!;
+  expect((await f.serve(await firstLink(f, picture))).status).toBe(404);
+  expect((await f.serve(await firstLink(f, subtitles))).status).toBe(500);
 });
 
 test("a source's refusal is kept for its relay, so Core can report it", async () => {

@@ -43,14 +43,17 @@ type Relay = {
   createdAt: number;
   // The address it gave the Device, its own or Core's.
   given?: string;
-  // Shared by every request on this route: a probe of each playlist's first segment.
+  // Shared by every request on this route: one probe of the first segment decides them all.
   // origin: the probed segment's, the only one a web provider's segments may be read from directly.
   // missing: a finished item's segments that the source fails to send, and when the Device last asked for each.
+  // subtitles: the subtitles' playlists and their segments.
   segments: {
-    probes: Map<string, { origin: string; direct: Promise<boolean> }>;
+    direct?: Promise<boolean>;
+    origin?: string;
     answered?: boolean;
     finished?: boolean;
     missing: Map<string, number>;
+    subtitles: Set<string>;
   };
   refused?: number;
   limit?: { url: string; message: string };
@@ -147,8 +150,8 @@ const limitMessage = (error: unknown) => {
     return "The website took too long to send this. Try again.";
 };
 
-// hls.js takes a 5xx for a hiccup and asks for the segment for half a minute before it plays another quality; after a
-// 404 it does at once. So Core reads a failed segment of a finished item once more, a second later as hls.js would, and
+// hls.js takes a 5xx for a hiccup and asks for the segment for 15 s before it plays another quality; after a 404 it
+// does at once. So Core reads a failed segment of a finished item once more, a second later as hls.js would, and
 // then calls it missing. hls.js asks for that one again only when it has nothing else to play, after 8 s at most (its
 // fragLoadPolicy), plus the time a slow source takes to answer. Later than that somebody went back to it.
 const hiccup = 1000;
@@ -344,7 +347,7 @@ async function probePublic(
 export function createPassThrough(
   current: (playbackId: string) => boolean,
   publicRequest: typeof fetch = publicFetch,
-  stuck: (playbackId: string, source: string) => void = () => {},
+  stuck?: (playbackId: string, source: string) => void,
 ) {
   const key = randomBytes(32);
   const relays = new Map<string, Relay>();
@@ -610,7 +613,7 @@ export function createPassThrough(
     return answer;
   };
 
-  // asked: the address the Device has of this playlist, which stays when its source redirects each reload elsewhere.
+  // asked: the address the Device has of this playlist.
   async function rewrite(text: string, base: string, relay: Relay, asked: string) {
     await playlistTurn();
     let lines = text.split(/\r?\n/);
@@ -638,29 +641,28 @@ export function createPassThrough(
     };
     const first = master ? null : lines.find((line) => line.trim() && !line.startsWith("#"));
     const relayed = relay.audioCors || relay.target.relay;
-    if (!master && playlistAge(text) === Infinity) relay.segments.finished = true;
+    const finished = !master && playlistAge(text) === Infinity;
+    if (finished) relay.segments.finished = true;
+    const isSubtitles = finished && relay.segments.subtitles.has(asked);
     // Segments stay direct when the Device may read them (Twitch's allow every Origin).
-    let probed = relay.segments.probes.get(asked);
-    const url = first && absolute(first.trim());
-    if (!relayed && url && !probed) {
-      const direct = probe(url, relay, true, AbortSignal.timeout(5000), publicRequest).then(
-        (answer) => {
-          if (answer.direct) relay.segments.answered = true;
-          return answer.direct;
-        },
-      );
-      probed = { origin: new URL(url).origin, direct };
-      relay.segments.probes.set(asked, probed);
+    if (!relayed && first && absolute(first.trim()) && !relay.segments.direct) {
+      const url = absolute(first.trim())!;
+      relay.segments.origin = new URL(url).origin;
+      relay.segments.direct = probe(
+        url,
+        relay,
+        true,
+        AbortSignal.timeout(5000),
+        publicRequest,
+      ).then((answer) => (relay.segments.answered = answer.direct));
     }
-    // A source that fails one playlist's first segment may fail any of the others', which only a relay sees at once.
-    const probes = probed ? [...relay.segments.probes.values()] : [];
-    const answers = relayed ? [false] : await Promise.all(probes.map(({ direct }) => direct));
-    const segments = answers.length ? answers.every(Boolean) : !relay.publicNetwork;
+    const segments = relayed ? false : ((await relay.segments.direct) ?? !relay.publicNetwork);
     // A web provider's segments elsewhere than the probed origin stay relayed.
     const direct = (url: string) =>
-      segments && (!relay.publicNetwork || new URL(url).origin === probed?.origin);
-    const to = (uri: string, playlist: boolean) => {
+      segments && (!relay.publicNetwork || new URL(url).origin === relay.segments.origin);
+    const to = (uri: string, playlist: boolean, subtitles = isSubtitles) => {
       const url = absolute(uri);
+      if (subtitles && url) relay.segments.subtitles.add(url);
       return !url
         ? uri
         : playlist
@@ -680,7 +682,8 @@ export function createPassThrough(
         throw new Error("This playlist contains an unsupported destination attribute.");
       return line.replace(
         /([:,]URI=)"([^"]+)"/g,
-        (_, name: string, uri: string) => `${name}"${to(uri, playlistTag.test(line))}"`,
+        (_, name: string, uri: string) =>
+          `${name}"${to(uri, playlistTag.test(line), isSubtitles || line.includes("TYPE=SUBTITLES"))}"`,
       );
     };
     // Each piece is made when the Device takes it: none waits in memory, and none is made once it has left.
@@ -817,7 +820,7 @@ export function createPassThrough(
         audioCors,
         audioManifest: media.audioManifest,
         createdAt: Date.now(),
-        segments: { probes: new Map(), missing: new Map() },
+        segments: { missing: new Map(), subtitles: new Set() },
         source: media.source,
         audioSource: media.audioSource,
         hlsSelection: media.hlsSelection,
@@ -1001,7 +1004,9 @@ export function createPassThrough(
           relay.renewal.dead = true;
         if (!file && upstream.ok && relay.renewal) relay.renewal.stale = undefined;
         const asked = relay.segments.missing.get(url);
-        const missing = () => !file && !!relay.segments.finished && upstream.status >= 500;
+        // Subtitles have no other quality, and hls.js ends the film at once over a 404 of theirs.
+        const mayMiss = !file && relay.segments.finished && !relay.segments.subtitles.has(url);
+        const missing = () => mayMiss && upstream.status >= 500;
         if (missing() && asked === undefined) {
           await upstream.body?.cancel().catch(() => {});
           await sleep(hiccup, undefined, { signal: request.signal });
@@ -1013,7 +1018,7 @@ export function createPassThrough(
           await upstream.body?.cancel().catch(() => {});
           relay.segments.missing.set(url, Date.now());
           if (asked !== undefined && Date.now() - asked < asksAgainWithin && relay.given)
-            stuck(playbackId, relay.given);
+            stuck?.(playbackId, relay.given);
           return new Response(null, { status: 404 });
         }
         relay.segments.missing.delete(url);
