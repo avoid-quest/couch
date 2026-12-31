@@ -88,6 +88,8 @@ type ItemProps = Pick<
   | "onClickCapture"
 >;
 
+const queueVerbs = ["Queue", "Queue all", "Play next"];
+
 /**
  * An item's one menu, for a row or a tile. Spread `item` on the item and `target` on its primary target (its press);
  * `ItemMenu` draws the "…" and the menu. Every way in opens it the same way: the "…"; right-click, the keyboard's
@@ -99,7 +101,7 @@ export function useItemMenu(actions: MenuAction[]) {
   // Play on waits for a second online Device, so it alone never makes a menu.
   const shown = actions.filter(
     (action) =>
-      (queueAllowed !== false || (action.label !== "Queue" && action.label !== "Play next")) &&
+      (queueAllowed !== false || !queueVerbs.includes(action.label)) &&
       (!action.playOn ||
         devices.some(
           (device) =>
