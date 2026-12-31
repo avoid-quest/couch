@@ -19,6 +19,7 @@ import {
   type ProviderId,
 } from "../shared/providers";
 import type { PlayOutput } from "../shared/play-on";
+import { language } from "@/time-format";
 import type { MenuAction } from "@/components/RowMenu";
 
 // Couch's queue limit: a longer list queues its first 500.
@@ -119,7 +120,7 @@ export function useChannelLive(
 
 /** "Play all (12)"; over the queue limit, "Play all (4,626)" with the note that the first 500 go. */
 export const listLabel = (verb: "Play all" | "Queue all", count?: number) =>
-  count === undefined ? verb : `${verb} (${count.toLocaleString()})`;
+  count === undefined ? verb : `${verb} (${count.toLocaleString(language)})`;
 /** Play all keeps up to 500 to follow; Queue all and Play next add what Up next (`queued` long) has room for. */
 export function listLimit(count?: number, queued = 0) {
   const room = Math.max(0, Math.min(queueLimit, queueLimit - queued));
@@ -187,7 +188,7 @@ export const listUnit = (provider: ProviderId, count: number) => {
     : ["youtube", "twitch", "raiplay"].includes(provider)
       ? "video"
       : "track";
-  return `${count.toLocaleString()} ${unit}${count === 1 ? "" : "s"}`;
+  return `${count.toLocaleString(language)} ${unit}${count === 1 ? "" : "s"}`;
 };
 
 /**
@@ -216,7 +217,7 @@ export function useListCommand(run: ((action: Action) => Promise<boolean>) | und
       const shown = list.count !== undefined && Math.min(list.count, queueLimit);
       if (ok && action.playNow && loaded && shown && loaded < shown)
         notice(
-          `Playing ${loaded.toLocaleString()} of ${listUnit(action.provider, shown)}`,
+          `Playing ${loaded.toLocaleString(language)} of ${listUnit(action.provider, shown)}`,
           "Some couldn't be read",
         );
       isOver();

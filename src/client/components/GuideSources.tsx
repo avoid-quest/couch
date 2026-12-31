@@ -9,13 +9,14 @@ import { Button, Input } from "@avoid.quest/ui";
 import { deviceName } from "@/copy";
 import { notice } from "@/toasts";
 import { Confirm } from "@/components/Confirm";
+import { language } from "@/time-format";
 import { Advanced } from "@/sections/settings/Advanced";
 
 export type GuideRequest = (path: string, init?: RequestInit) => Promise<Response>;
 type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean };
 const updated = (at: number | null) =>
   at
-    ? `updated ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+    ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
     : "hasn't loaded yet";
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 

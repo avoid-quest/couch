@@ -12,11 +12,12 @@ import { IptvSettings } from "./sources/IptvSettings";
 import { RadioSettings } from "./sources/RadioSettings";
 import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings";
 import { HiddenSettings } from "./sources/HiddenSettings";
+import { language } from "@/time-format";
 import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
 // Sharing this device is on This device; these are the Couch's own sources.
 const plural = (count: number, one: string) =>
-  `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
+  `${count.toLocaleString(language)} ${one}${count === 1 ? "" : "s"}`;
 
 export function SettingsSources({
   source,

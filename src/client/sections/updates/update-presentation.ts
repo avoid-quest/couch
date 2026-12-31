@@ -1,5 +1,6 @@
 import type { SessionState } from "../../../shared/protocol";
 import type { UpdateState } from "../../../shared/updates";
+import { language } from "@/time-format";
 import type { HelperUpdate } from "../../../shared/helper-updates";
 
 /** Older hosts send command banners; keep Core's raw versions for compatibility checks and diagnosis. */
@@ -52,7 +53,7 @@ export function updateInterrupts(
 }
 
 const when = (time: number) =>
-  new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  new Date(time).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
 
 /** The TV's last root update (app/update.ts), or null where the system doesn't update Couch on its own. */
 export function automaticUpdateStatus({ version, automatic }: UpdateState): string | null {
