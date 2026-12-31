@@ -94,6 +94,9 @@ Playback at a time.
   plays everything it may.
   Move here (`solo`) is refused, changing nothing, while another device's private
   output would stay behind.
+- `arrange` sets what a Playback plays on as a whole, as Sound here does: each
+  Device named plays the picture, the sound or both, and the others leave. Core
+  checks the rights to all that changes first, and refuses it whole.
 - Commands for outputs and transport can name a Playback by its id, whatever the
   controller looks at. Core checks the actor's rights on that Playback and
   refuses a private one; without an id they act on the one in view.

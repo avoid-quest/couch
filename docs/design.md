@@ -110,7 +110,7 @@ In `src/client/components`:
 - `DevicesButton` (`src/client/sections/mixer`): where it plays, by name. Its press
   opens the mixer over the button, or from below on a phone: a switch for "plays
   here", then its picture, its sound and how loud. What is rare is a press further,
-  under Sound, and each device has a page there where a setting is one row. While
+  under Sound, and behind each device's name, whose page has a row for each setting. While
   nothing plays it says and chooses where Play goes
 - `DeviceName`: a device's line in every list, and `shownPlace` and `placeText`
   (`components/place.ts`) a group's name, so nothing is named twice
