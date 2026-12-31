@@ -1,8 +1,35 @@
+/*! @license
+MIT License
+
+Copyright (c) 2024 dotX12 (shazamio-core)
+Copyright (c) 2021 dotX12 (ShazamIO)
+Copyright Fedor Indutny, 2017. (fft.js)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 import { AudioRecognizeError } from "@avoid.quest/media";
-import { lookupShazam } from "@avoid.quest/media/recognize";
+import {
+  generateShazamSignature,
+  lookupShazam,
+  type RecognizedSong,
+} from "@avoid.quest/media/recognize";
 import { Schema } from "effect";
-import type { RecognizedSong } from "../shared/identified-song";
-import { generateShazamSignature } from "./shazam-signature";
 import { StatusError } from "./messages";
 import { runtime } from "./runtime";
 
@@ -19,7 +46,8 @@ const statuses: Partial<Record<AudioRecognizeError["code"], number>> = {
   TIMEOUT: 504,
 };
 
-/** Shazam's unofficial protocol, using only the locally generated fingerprint.
+/** PCM16LE, mono, 16 kHz only: FFmpeg owns decoding and resampling before this boundary.
+ * Shazam's unofficial protocol, using only the locally generated fingerprint.
  * Reference: MIT ShazamIO; see vendor/shazam-signature/README.md. */
 export async function recognizeSong(
   pcm: Buffer,
@@ -29,17 +57,14 @@ export async function recognizeSong(
 ): Promise<RecognizedSong | null> {
   signal.throwIfAborted();
   if (pcm.length < 32_000 || pcm.length > 12 * 32_000 || pcm.length % 2) throw audioError();
-  const signature = await generateShazamSignature(pcm, signal);
+  const signature = await runtime.runPromise(generateShazamSignature(pcm), { signal });
   signal.throwIfAborted();
   if (!signature.peakCount) return null;
   // Fingerprinting yields to Core, so a device may have been revoked since sampling.
   beforeRequest();
   try {
     return await runtime.runPromise(
-      lookupShazam(
-        { uri: signature.uri, sampleMs: signature.samplems },
-        { fetch: request, timeoutMs: 20_000 },
-      ),
+      lookupShazam(signature, { fetch: request, timeoutMs: 20_000 }),
       { signal },
     );
   } catch (error) {
