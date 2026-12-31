@@ -24,6 +24,7 @@ import type { WebMediaSource } from "./web-media";
 import { QUEUE_FULL, STORAGE_ERROR, PLAY_CANCELED } from "./messages";
 import { ALREADY_QUEUED } from "../shared/play-on";
 import type { PlaybackContinuation } from "./continuation";
+import { providerForUrl, type ProviderId } from "../shared/providers";
 import * as Queue from "@avoid.quest/media/queue";
 import type { AudioQueueError } from "@avoid.quest/media";
 import { Result } from "effect";
@@ -103,6 +104,16 @@ type SessionOptions = {
 // One Playback (#644 ticket 9): its queue, current item, position, pause state, speed and tracks.
 // `store` is Core's store with this Playback's own saved queue (store.playback(id)).
 export type PlaybackStore = Store & ReturnType<Store["playback"]>;
+// The sources whose lists are series. The next song of an album, or video of a playlist, isn't an episode to continue.
+const seriesSources: (ProviderId | undefined)[] = [
+  "streamingcommunity",
+  "movies123",
+  "animesaturn",
+  "animeunity",
+  "raiplay",
+];
+const isEpisode = ({ source }: QueueEntry) =>
+  seriesSources.includes(providerForUrl(source.replace(/^web:/, "")));
 // Up next shows this many of the entries Autoplay will play with the state; the rest come in pages
 // as people scroll, so a 500-item playlist loads in ten.
 const AUTOPLAY_PREVIEW = 10;
@@ -303,6 +314,8 @@ export function createSession(
   const invalidate = (...domains: Domain[]) => {
     if (admitted()) options.invalidate?.(...domains);
   };
+  // The entry that Autoplay's list goes on after.
+  let listEntryId: string | undefined;
   const progress = createProgress(
     store,
     () => {
@@ -310,6 +323,9 @@ export function createSession(
       invalidate("progress");
     },
     options.now,
+    // Something queued in between isn't of the list that goes on after it.
+    (finished) =>
+      isEpisode(finished) && finished.id === listEntryId ? continuation?.entries[0] : undefined,
   );
   const persistProgress = (save: () => void, required = false) => {
     try {
@@ -773,6 +789,7 @@ export function createSession(
     const entry = Queue.current(playing)!;
     options.prepareAudio?.(entry);
     const endedAt = listEnd(continuation, state.currentEntryId);
+    const isOfList = !preserveContext || (context !== undefined && context !== continuation);
     audioOnly = false;
     progress.finish(true, (save) =>
       saveQueueCursor(
@@ -782,6 +799,7 @@ export function createSession(
         () => persistProgress(save, true),
       ),
     );
+    if (isOfList) listEntryId = entry.id;
     awaitingContinuation = false;
     if (preserveContext && continuationResolution) continuationManualSources.push(entry.source);
     if (!preserveContext)
@@ -1053,6 +1071,8 @@ export function createSession(
   };
   const stop = () => {
     forgetStop();
+    // Before Autoplay's list goes: it names the episode after a finished one.
+    finishProgress(true);
     try {
       store.savePlaybackContinuation(null);
     } catch {
@@ -1071,7 +1091,6 @@ export function createSession(
     playIntent++;
     reservation++;
     cancelRadioRetry();
-    finishProgress(true);
     resolution?.abort();
     qualityResolution?.abort();
     state.playedBy = undefined;

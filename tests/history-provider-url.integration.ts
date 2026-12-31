@@ -197,7 +197,8 @@ test("a half-watched film stays in Continue however much was finished since", as
 
 test("a search finds everything ever played, by its title or by whom it is, however long ago", async () => {
   const store = openStore(":memory:");
-  const plays = 250;
+  // More than Core reads at a time.
+  const plays = 1250;
   for (let index = 0; index < plays; index++)
     store.saveProgress(
       "household",
@@ -224,7 +225,8 @@ test("a search finds everything ever played, by its title or by whom it is, howe
     assert.deepEqual(await titles("maria tambien"), ["Maria También"]);
     assert.deepEqual(await titles("khruang"), ["Maria También"]);
     assert.deepEqual(await titles("kruangbin"), ["Maria También"]);
-    assert.deepEqual(await titles("mix 249"), ["Mix 249"]);
+    for (const number of [499, 500, plays - 1])
+      assert.equal((await titles(`mix ${number}`))[0], `Mix ${number}`);
     assert.deepEqual(await titles("blender"), []);
   } finally {
     store.close();
@@ -251,6 +253,30 @@ test("an old play is found behind many newer ones that are called nearly so", as
     const found = await read(store, "?limit=50&q=heat");
     assert.equal(found[0].title, "Heat");
     assert.equal(found.length, 50);
+  } finally {
+    store.close();
+  }
+});
+
+test("Continue holds what is watched again, not what was skipped in its first minute", async () => {
+  const store = openStore(":memory:");
+  const play = (name: string, position: number, watched: boolean, lastPlayedAt: number) => {
+    const entry = { id: name, title: name, source: `web:https://soundcloud.com/artist/${name}` };
+    const mediaId = playbackMediaId(entry)!;
+    const item = { mediaId, title: name, position, duration: 4000, watched, lastPlayedAt };
+    store.saveProgress("household", item, entry);
+  };
+  const titles = async () =>
+    (await read(store, "?unfinished")).map((item: HistoryItem) => [item.title, item.watched]);
+  try {
+    play("film", 0, true, 1);
+    play("skipped", 59, false, 2);
+    assert.deepEqual(await titles(), []);
+    play("film", 2400, false, 3);
+    assert.deepEqual(await titles(), [["film", false]]);
+    // Finished again, it is what it was.
+    play("film", 0, true, 4);
+    assert.deepEqual(await titles(), []);
   } finally {
     store.close();
   }

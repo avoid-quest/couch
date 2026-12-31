@@ -104,14 +104,16 @@ const recentCaption = (item: HistoryItem) => {
     meta: metaLine(caption.lead, item.creator?.title ?? caption.subtitle),
   };
 };
-// Continue says how much is left where Played recently says how long it is; the line on the artwork shows how far it got.
+// Continue says how much is left (an episode whose turn it is has all of it) where Played recently says how long it is; the line on the artwork shows how far it got.
 const continueCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return {
     title: caption.title,
     meta: metaLine(
       caption.lead,
-      item.duration ? `${formatRuntime(Math.max(0, item.duration - item.position))} left` : null,
+      item.duration
+        ? `${formatRuntime(Math.max(0, item.duration - item.position))}${item.position > 0 ? " left" : ""}`
+        : null,
     ),
   };
 };
@@ -364,14 +366,11 @@ export function HomePage() {
           ...started.filter((item) => elsewhere.has(item.mediaId) || item.mediaId === playingMedia),
         ]
       : []
-    )
-      .map((item) => keyOf(item.url))
-      .filter(Boolean),
+    ).flatMap((item) => [item.mediaId, keyOf(item.url)]),
   );
+  const isContinuing = (url?: string) => !!url && continuing.has(keyOf(url));
   const recent = useKeptOrder(
-    past.filter(
-      (item) => !(item.position > 0 && !item.watched) && !continuing.has(keyOf(item.url)),
-    ),
+    past.filter((item) => !continuing.has(item.mediaId) && !isContinuing(item.url)),
     (item) => item.mediaId,
     hero !== undefined && continueReady && !history.isPending,
     playingMedia,
@@ -392,7 +391,7 @@ export function HomePage() {
       return (
         item.kind !== "radio" &&
         !item.endless &&
-        !continuing.has(keyOf(item.url)) &&
+        !isContinuing(item.url) &&
         (!currentUrl || item.url !== currentUrl) &&
         (!identity || identity !== playingIdentity)
       );
@@ -488,7 +487,7 @@ export function HomePage() {
       meta={heroCaption.meta}
       // Not playing, it has no end time: how much is left, as Details says it.
       progress={
-        hero.item.duration ? (
+        hero.item.duration && hero.item.position > 0 ? (
           <ProgressLine position={hero.item.position} duration={hero.item.duration} />
         ) : undefined
       }
@@ -496,7 +495,7 @@ export function HomePage() {
       <PlayButton
         pageFirst
         title={hero.item.title}
-        label="Resume"
+        label={hero.item.position > 0 ? "Resume" : "Play"}
         disabled={!resumable(hero.item)}
         onPlay={() => playHero(hero.item, false)}
         actions={fromHero(historyMenu(hero.item, true))}
@@ -563,8 +562,10 @@ export function HomePage() {
               source={item.url}
               thumbnail={item.thumbnail}
               images={item.images}
-              progress={item.duration ? item.position / item.duration : undefined}
-              aria-label={`Resume ${item.title}`}
+              progress={
+                item.duration && item.position > 0 ? item.position / item.duration : undefined
+              }
+              aria-label={`${item.position > 0 ? "Resume" : "Play"} ${item.title}`}
               disabled={!resumable(item)}
               onClick={() => resume.mutate({ item, fromStart: false })}
               menu={historyMenu(item, true)}

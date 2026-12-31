@@ -367,3 +367,212 @@ for (const [when, startsAt, reported] of [
       store.close();
     }
   });
+
+const series = "https://www.animeunity.so/anime/12-one-piece";
+const episode = (number: number): QueueEntry => ({
+  id: `episode-${number}`,
+  title: `Episode ${number}`,
+  source: `web:${series}/${number}`,
+  duration: 1500,
+  collection: { title: "One Piece", url: series, index: number - 1 },
+});
+/** A Couch that plays a series, with what its Continue holds. */
+function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
+  let time = 0;
+  const store = openStore(":memory:");
+  store.saveProfilePreferences(store.activeProfile().id, {
+    audioLanguage: "",
+    subtitleLanguage: "",
+    subtitles: "auto",
+    speed: 1,
+    autoplay: false,
+  });
+  const session = createSession(
+    { ...store, ...store.playback("series") },
+    () => {},
+    () => {},
+    {
+      resolveSource: (item) => ({ source: item.source.slice(4) }),
+      resolveContinuation: async (entry) => ({ title: "One Piece", entries: entries(entry) }),
+      now: () => (time += 1000),
+    },
+  );
+  const viewing = Object.assign(session as unknown as Viewing, {
+    editProgress: (mediaId: string, changes: { clearResume?: boolean }) =>
+      store.editSharedProgress("household", mediaId, changes, { title: "" }),
+    restoreProgress: store.restoreSharedProgress,
+  });
+  const catalog = createCatalog({
+    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    viewing: { store, session: viewing },
+  });
+  const ask = async (path: string, body?: unknown) => {
+    const response = await catalog.handle(
+      new Request(`http://couch.local/api/progress/${path}`, {
+        method: body ? "POST" : "GET",
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      }),
+      false,
+    );
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  return {
+    session,
+    ask,
+    play: async (entry: QueueEntry, position: number, end: "ended" | "stop") => {
+      session.command({ type: "enqueue", entry, playNow: true });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const report = { ...session.state.player, duration: 1500, seekable: true };
+      session.observe({ ...report, status: "playing", position });
+      if (end === "ended") session.observe({ ...report, status: "ended", position: 1500 });
+      else session.command({ type: "stop" });
+    },
+    held: async () =>
+      (await ask("history?unfinished")).items.map(
+        ({ title, position }: { title: string; position: number }) => [title, position],
+      ),
+    close: () => {
+      session.close();
+      store.close();
+    },
+  };
+}
+const following = (after: QueueEntry) =>
+  [1, 2, 3, 4, 5].filter((number) => number > after.collection!.index! + 1).map(episode);
+
+for (const [how, position, end] of [
+  ["ended", 1400, "ended"],
+  ["was stopped in its credits", 1450, "stop"],
+] as const)
+  test(`the next episode stands in Continue once one ${how}`, async () => {
+    const couch = seriesCouch(following);
+    try {
+      await couch.play(episode(1), position, end);
+      assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
+      // Left in its first minute it still stands there, where somebody left it.
+      await couch.play(episode(2), 20, "stop");
+      assert.deepEqual(await couch.held(), [["Episode 2", 20]]);
+      // A series stands there once: the turn of episode 2 is over when somebody watches 4.
+      await couch.play(episode(4), 700, "stop");
+      assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    } finally {
+      couch.close();
+    }
+  });
+
+test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
+  const couch = seriesCouch(following);
+  try {
+    await couch.play(episode(1), 1400, "ended");
+    const next = encodeURIComponent(playbackMediaId(episode(2))!);
+    assert.equal((await couch.ask(next)).item.title, "Episode 2");
+    const { undoToken } = await couch.ask(next, { clearResume: true });
+    assert.deepEqual(await couch.held(), []);
+    await couch.ask("undo", { token: undoToken });
+    assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
+  } finally {
+    couch.close();
+  }
+});
+
+test("the next song of an album doesn't stand in Continue", async () => {
+  const album = { title: "Album", url: "https://artist.bandcamp.com/album/album", index: 0 };
+  const song = (name: string): QueueEntry => ({
+    id: name,
+    title: name,
+    source: `web:https://artist.bandcamp.com/track/${name}`,
+    collection: album,
+  });
+  const couch = seriesCouch(() => [song("two")]);
+  try {
+    await couch.play(song("one"), 1400, "ended");
+    assert.deepEqual(await couch.held(), []);
+  } finally {
+    couch.close();
+  }
+});
+
+test("a series that was stopped for something queued stays where it was left, whatever ends meanwhile", async () => {
+  const couch = seriesCouch(following);
+  const other: QueueEntry = {
+    id: "other",
+    title: "Another series",
+    source: "web:https://www.animeunity.so/anime/7-another/70",
+    collection: { title: "Another", url: "https://www.animeunity.so/anime/7-another", index: 3 },
+  };
+  try {
+    const { session } = couch;
+    session.command({ type: "enqueue", entry: episode(1), playNow: true });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position: 700,
+      duration: 1500,
+      seekable: true,
+    });
+    session.command({ type: "enqueue", entry: other, playNow: false });
+    session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const report = { ...session.state.player, duration: 1500, seekable: true };
+    session.observe({ ...report, status: "playing", position: 1400 });
+    session.observe({ ...report, status: "ended", position: 1500 });
+    assert.deepEqual(await couch.held(), [["Episode 1", 700]]);
+  } finally {
+    couch.close();
+  }
+});
+
+test("a series that was finished, or taken out further on, leaves no earlier episode behind", async () => {
+  const couch = seriesCouch(following);
+  try {
+    await couch.play(episode(1), 1400, "ended");
+    await couch.play(episode(5), 1400, "ended");
+    assert.deepEqual(await couch.held(), []);
+    await couch.play({ ...episode(1), id: "again" }, 1400, "ended");
+    await couch.play(episode(4), 700, "stop");
+    const further = encodeURIComponent(playbackMediaId(episode(4))!);
+    const { undoToken } = await couch.ask(further, { clearResume: true });
+    assert.deepEqual(await couch.held(), []);
+    await couch.ask("undo", { token: undoToken });
+    assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+  } finally {
+    couch.close();
+  }
+});
+
+// RaiPlay lists a daily programme from its latest episode, by its date or its number, and a series from its first.
+for (const [kind, titles, next] of [
+  ["daily", ["30/12/2026", "29/12/2026", "28/12/2026"], ["30/12/2026"]],
+  ["daily soap", ["S11E74", "S11E73", "S11E72"], ["S11E74"]],
+  ["series", ["S1E1", "S1E2", "S1E3"], ["S1E3"]],
+  ["long series", ["S2E1", "S2E2", "S2E3", "S1E1", "S1E2"], ["S2E3", "S1E1", "S1E2"]],
+] as const)
+  test(`after an episode of a RaiPlay ${kind} comes the one that aired after it`, async () => {
+    const url = "https://www.raiplay.it/programmi/show/ContentSet-1.json";
+    const items = titles.map((title, index) => ({
+      id: title,
+      provider: "raiplay" as const,
+      kind: "media" as const,
+      title: `Show - Puntata del ${title}`,
+      url: `https://www.raiplay.it/video/2026/12/show-${index}.html`,
+    }));
+    const resolve = createContinuationResolver(async () => ({ title: "Show", items }));
+    const list = await resolve(
+      {
+        id: "playing",
+        title: items[1]!.title,
+        source: `web:${items[1]!.url}`,
+        collection: { title: "Show", url, index: 1 },
+      },
+      new AbortController().signal,
+    );
+    assert.deepEqual(
+      list?.entries.map((entry) => entry.title),
+      next.map((title) => `Show - Puntata del ${title}`),
+    );
+    const place = list?.entries[0]?.collection?.index;
+    assert.equal(items[place ?? -1]?.title, list?.entries[0]?.title);
+  });
