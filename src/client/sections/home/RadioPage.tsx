@@ -5,6 +5,7 @@ import { useSessionGate } from "@/session/session-context";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Button } from "@avoid.quest/ui";
 import { useCallback, useState } from "react";
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import { FilterBar, FilterChoice, FilterInput } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
@@ -43,14 +44,25 @@ export function RadioPage() {
     typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
       ? search.page
       : 1;
+  // The directory lists only its most played stations, so its filter searches it; Core takes at most 100 characters.
+  const directory = source === "Radio directory";
+  const wanted = filter.trim().slice(0, 100);
+  const [asked] = useDebouncedValue(wanted, { wait: 200 });
   const [reported, setReported] = useState<{ source: string; summary: SearchResultSummary } | null>(
     null,
   );
+  // The stations shown stay, filtered, until the directory answers the next search.
   const report = useCallback(
-    (name: string, summary: SearchResultSummary) => setReported({ source: name, summary }),
+    (name: string, summary: SearchResultSummary) =>
+      setReported((current) => {
+        const kept = summary.loading && current?.source === name ? current.summary.hits : undefined;
+        return { source: name, summary: kept ? { ...summary, hits: kept } : summary };
+      }),
     [],
   );
   const summary = reported?.source === source ? reported.summary : null;
+  const loading = !summary || summary.loading || (directory && asked !== wanted);
+  const text = directory && !loading ? "" : filter.trim().toLocaleLowerCase();
   const labels = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
     radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
   const genres = radioLabels((summary?.hits ?? []).flatMap(labels)).sort((a, b) =>
@@ -63,7 +75,7 @@ export function RadioPage() {
         [hit.title, hit.meta, hit.radio?.host, hit.radio?.group, ...labels(hit)]
           .join(" ")
           .toLocaleLowerCase()
-          .includes(filter.trim().toLocaleLowerCase()),
+          .includes(text),
     )
     .map((hit) => ({
       ...hit,
@@ -134,11 +146,9 @@ export function RadioPage() {
         />
       </FilterBar>
       <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
-        {summary && !summary.loading
-          ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}`
-          : ""}
+        {!loading ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}` : ""}
       </p>
-      {connected && (!summary || summary.loading) && !hits.length && (
+      {connected && loading && !hits.length && (
         <MediaRowsSkeleton compact label="Loading stations…" />
       )}
       {hits.length ? (
@@ -157,7 +167,7 @@ export function RadioPage() {
           paging.previous ? radioBrowseLocation(source, paging.page - 1, filter, genre) : undefined
         }
         next={paging.next ? radioBrowseLocation(source, paging.page + 1, filter, genre) : undefined}
-        disabled={!connected || !!summary?.loading}
+        disabled={!connected || loading}
         onSelectPage={goToPage}
         onNavigate={(event, href) => {
           if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -167,8 +177,7 @@ export function RadioPage() {
         }}
       />
       {summary && <SourceProblems summaries={[[source, summary]]} />}
-      {summary &&
-        !summary.loading &&
+      {!loading &&
         !summary.error &&
         !hits.length &&
         (!filter && !genre && source === "Radio playlists" ? (
@@ -213,7 +222,7 @@ export function RadioPage() {
         onCommand={run}
         browse
         source={source}
-        query=""
+        query={directory ? asked : ""}
         onResults={report}
       />
     </section>
