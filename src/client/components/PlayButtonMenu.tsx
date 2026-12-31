@@ -63,8 +63,15 @@ export default function PlayButtonMenu({
       loopFocus={false}
       modal={false}
       open={open}
-      onOpenChange={(next, { reason }) => {
+      onOpenChange={(next, { reason, event }) => {
         outside.current = reason === "outside-press";
+        // Its button closes it by itself: closed here, that press would open it again.
+        if (
+          outside.current &&
+          event.target instanceof Node &&
+          trigger.current?.contains(event.target)
+        )
+          return;
         onOpenChange(next);
       }}
     >

@@ -71,7 +71,13 @@ export default function RowMenuItems({
       // A finger beside it only closes it, as in an app; a mouse also presses what is there.
       modal={open && isTouch()}
       open={open}
-      onOpenChange={(next, { reason }) => onOpenChange(next, reason === "outside-press")}
+      onOpenChange={(next, { reason, event }) => {
+        const outside = reason === "outside-press";
+        // Its button closes it by itself: closed here, that press would open it again.
+        if (outside && event.target instanceof Node && trigger.current?.contains(event.target))
+          return;
+        onOpenChange(next, outside);
+      }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
       <DropdownMenuContent

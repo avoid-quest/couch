@@ -8,9 +8,13 @@ import {
 } from "react";
 import { DidntLoad } from "./Problem";
 
+/** How to make the part ready for a next try, by the error it failed with. */
+const renewals = new WeakMap<Error, () => void>();
+
 /**
- * Loads a part of the page on demand, retrying after a failed fetch: React.lazy keeps a rejection forever, so a failed
- * load replaces its cached lazy wrapper before rethrowing, and `lateParts` (vite.config.ts) makes Safari ask again too.
+ * Loads a part of the page on demand, inside a LoadBoundary. React.lazy keeps a failure forever, so the part is renewed,
+ * but only once the boundary has the error: React first draws again by itself, and would ask Core without end.
+ * `lateParts` (vite.config.ts) makes Safari ask again too.
  */
 function lazyComponent<Props extends object>(load: () => Promise<ComponentType<Props>>) {
   let resolved: ComponentType<Props> | undefined;
@@ -23,10 +27,14 @@ function lazyComponent<Props extends object>(load: () => Promise<ComponentType<P
       },
       (cause: unknown) => {
         loading = undefined;
-        Current = lazy(fetchPart);
-        throw new Error("This didn't load. Check that you're on the same Wi-Fi, then try again.", {
-          cause,
+        const error = new Error(
+          "This didn't load. Check that you're on the same Wi-Fi, then try again.",
+          { cause },
+        );
+        renewals.set(error, () => {
+          Current = lazy(fetchPart);
         });
+        throw error;
       },
     ));
   let Current = lazy(fetchPart);
@@ -73,6 +81,7 @@ export class LoadBoundary extends Component<BoundaryProps, { error: unknown }> {
   }
   override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(error, info.componentStack);
+    renewals.get(error)?.();
     this.props.onError?.(error);
   }
   override render() {

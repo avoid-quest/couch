@@ -21,6 +21,7 @@ import {
   type RefObject,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { ScrollArea } from "@avoid.quest/ui";
 import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, type LucideIcon } from "lucide-react";
 import type { ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
@@ -99,7 +100,6 @@ const TvRest = lazyNamed(
   (loaded) => loaded.TvRest,
 );
 const PairingPage = lazyPart(() => import("./PairingPage"));
-const DesktopScrollArea = lazyPart(() => import("./DesktopScrollArea"));
 
 // The sections in tab order, with their icons in the phone tab bar. Search is the header's field, not a tab.
 const sections: [string, LucideIcon][] = [
@@ -785,19 +785,19 @@ function ShellChrome({ children }: PropsWithChildren) {
 function AppPage({ children }: PropsWithChildren) {
   const { nativeHost, tvPresentation } = useSessionGate();
   const className = "app-page flex min-w-0 flex-1 flex-col";
-  const plain = (
-    <div className={className} data-scroll-restoration-id="app-page">
+  const found = { "data-scroll-restoration-id": "app-page" };
+  return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
+    <ScrollArea
+      className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
+      viewportClassName={className}
+      viewportProps={found}
+    >
+      {children}
+    </ScrollArea>
+  ) : (
+    <div className={className} {...found}>
       {children}
     </div>
-  );
-  return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
-    <LoadBoundary title="Page scrollbar didn't load" fallback={plain} wrapError={() => plain}>
-      <DesktopScrollArea className={className} scrollId="app-page">
-        {children}
-      </DesktopScrollArea>
-    </LoadBoundary>
-  ) : (
-    plain
   );
 }
 

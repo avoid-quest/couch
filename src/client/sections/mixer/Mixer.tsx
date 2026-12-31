@@ -80,16 +80,20 @@ export function Mixer({
     );
   const props = { state, connected, run };
   const pages = usePages(view);
-  // On a cold open, the popover or sheet may take initial focus before Mixer mounts; hand it to the first volume or chosen row.
+  // On a cold open, the popover or sheet may take initial focus before Mixer mounts; hand it to the first volume or chosen
+  // row, a frame later: until then what has just loaded is hidden, and takes none.
   useEffect(() => {
     const panel = pages.current?.closest<HTMLElement>(
       '[data-slot="popover-content"], [data-slot="sheet-content"]',
     );
     if (!panel || document.activeElement !== panel) return;
-    const slider = panel.querySelector<HTMLElement>(sliders);
-    if (isTvPresentation() && slider?.closest("[data-volume]")) adjust(slider);
-    const target = slider ?? panel.querySelector<HTMLElement>("[data-chosen]");
-    target?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => {
+      const slider = panel.querySelector<HTMLElement>(sliders);
+      if (isTvPresentation() && slider?.closest("[data-volume]")) adjust(slider);
+      const target = slider ?? panel.querySelector<HTMLElement>("[data-chosen]");
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
   // Where Play goes is chosen for what comes, whatever was stopped there.
   const { choose, inSync, rows } = picker(

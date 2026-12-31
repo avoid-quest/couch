@@ -84,6 +84,7 @@ export function PlayButton({
             onClick={() => {
               if (wasOpen.current) {
                 wasOpen.current = false;
+                setOpen(false);
                 return;
               }
               openWays();

@@ -81,6 +81,7 @@ export function StopButton({
         onClick={() => {
           if (wasOpen.current) {
             wasOpen.current = false;
+            setOpen(false);
             return;
           }
           openMenu();

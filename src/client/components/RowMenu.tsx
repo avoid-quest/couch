@@ -251,6 +251,7 @@ export function ItemMenu({
             if (event.defaultPrevented) return;
             if (wasOpen.current) {
               wasOpen.current = false;
+              menu.setOpen(false);
               return;
             }
             openFromTrigger();
