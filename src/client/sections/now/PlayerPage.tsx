@@ -7,7 +7,6 @@ import { ContentLink } from "@/components/ContentLink";
 import { RowOptions } from "@/components/RowMenu";
 import { collectionLinks } from "@/collection-target";
 import { SearchNames } from "@/components/SearchNames";
-import { searchLocation } from "@/search";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import {
   useCallback,
@@ -49,6 +48,7 @@ import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { startHold } from "@/hold";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { isAudioOnly } from "./player-presentation";
+import { useWhatPlays } from "./useWhatPlays";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/parts";
@@ -69,7 +69,6 @@ import { useRadioClock } from "@/radio-clock";
 import { linkTarget } from "../../../shared/providers";
 import { canIdentify } from "../../../shared/identified-song";
 import { useHomeVerb } from "@/sections/home/home-rows";
-import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
 import { openLayer } from "@/navigation";
@@ -105,7 +104,7 @@ export function PlayerPage({
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const shell = useShell();
   const { credentials, available, active, current } = shell;
-  const currentProgramme = useStationShow();
+  const { show: currentProgramme, title, showHref, artwork: art, station } = useWhatPlays();
   const {
     state,
     connected,
@@ -465,11 +464,10 @@ export function PlayerPage({
     return () => window.removeEventListener("couch-info", toggleInfo);
   });
   // Beside the artwork the room takes its colours, and the artwork stands at its own shape (docs/design.md, Room).
-  const roomArt = currentProgramme?.artworkUrl || current?.thumbnail;
   const roomLight = useArtworkLight(
-    artworkStage ? coverAt(roomArt, currentProgramme?.images ?? current?.images, 16) : undefined,
+    artworkStage ? coverAt(art.thumbnail, art.images, 16) : undefined,
   );
-  const [artFrame, artRatio] = useArtRatio(roomArt, 1);
+  const [artFrame, artRatio] = useArtRatio(art.thumbnail, 1);
   const radio = isRadio(current);
   const osd = !!current && !artworkStage;
   // iPhone Safari fills the window with the Player but has no document fullscreen.
@@ -618,21 +616,7 @@ export function PlayerPage({
       <Info aria-hidden="true" />
     </Button>
   );
-  const artwork = currentProgramme?.artworkUrl ? (
-    <MediaArtwork
-      priority
-      thumbnail={currentProgramme.artworkUrl}
-      images={currentProgramme.images}
-      title={currentProgramme.title}
-    />
-  ) : current?.thumbnail ? (
-    <MediaArtwork
-      priority
-      thumbnail={current.thumbnail}
-      images={current.images}
-      title={current.title}
-    />
-  ) : undefined;
+  const artwork = art.thumbnail ? <MediaArtwork priority {...art} /> : undefined;
   const setPanel = (value: Panel | null) => {
     if (!value) setPanelState(null);
     else if (player?.playbackId) {
@@ -641,7 +625,6 @@ export function PlayerPage({
     }
   };
   const source = current ? sourceLabel(current.source) : "";
-  const title = currentProgramme?.title || current?.title;
   // As in Home's hero: a show's genre and host (its station is the link above), else the subtitle (series, episode or
   // channel), else the source (a station's is its stream host). A subtitle the relationship links already name isn't
   // said twice.
@@ -671,14 +654,7 @@ export function PlayerPage({
   // collections holding what plays are its trail, above the title as on a Stage.
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
-      <MediaContext
-        creator={current.creator}
-        radio={
-          radio && currentProgramme && current.source.startsWith("radio:")
-            ? { id: current.source.slice(6), title: current.title }
-            : undefined
-        }
-      />
+      <MediaContext creator={current.creator} radio={station} />
       {page && <RowOptions title={page.title} actions={homeVerb(page)} />}
     </span>
   );
@@ -696,10 +672,7 @@ export function PlayerPage({
       className="[&_[data-slot=breadcrumb-list]]:text-base"
     />
   );
-  // A show's title searches for the show; its station's link is under it.
-  const titleHref = currentProgramme?.title
-    ? searchLocation({ query: currentProgramme.title, source: "All" })
-    : detailHref;
+  const titleHref = showHref ?? detailHref;
   const linkedTitle = titleHref ? (
     <ContentLink href={titleHref} className="no-underline hover:underline">
       {title}

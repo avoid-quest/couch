@@ -9,7 +9,7 @@ import { PlaybackMenu, playbackMenuRow } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { isAudioOnly } from "@/sections/now/player-presentation";
 import { UpNextButton } from "@/sections/now/UpNextButton";
-import { useStationShow } from "@/sections/home/on-air";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
 import { useShell } from "./shell-context";
 import { Button, Popover, PopoverTrigger } from "@avoid.quest/ui";
@@ -21,7 +21,6 @@ import { focusPageControl } from "@/navigation";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { WhereItPlays } from "./Outputs";
 import type { Action } from "../../../shared/protocol";
-import { isRadio } from "../../../shared/radio";
 import { coverAt } from "@/cover";
 import { ButtonLink } from "@/components/ButtonLink";
 
@@ -150,13 +149,11 @@ export function NowPlayingBar({
     [router],
   );
   const detailNavigation = useDetailNavigation();
-  const programme = useStationShow();
+  const { title, artwork, station } = useWhatPlays();
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   // The glass takes the playing artwork's colour (docs/design.md, Glass).
-  const light = useArtworkLight(
-    coverAt(programme?.artworkUrl || current?.thumbnail, programme?.images ?? current?.images, 16),
-  );
+  const light = useArtworkLight(coverAt(artwork.thumbnail, artwork.images, 16));
   if (!current) return null;
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   const settings =
@@ -175,22 +172,11 @@ export function NowPlayingBar({
         }
       : null;
   const details = current.liveSourceId ? undefined : queueItemLocation(current);
-  const radio = isRadio(current);
   // The player's words, less the title shown right above them and the plain states the transport already shows.
   // The status line says where it reconnects.
   const { label, quiet } = playbackStatus(state, connected);
   const status = quiet || listeningLive(state) ? "" : label;
   const at = playsOn(state);
-  const title = programme?.title || current.title;
-  const artwork = programme?.artworkUrl ? (
-    <MediaArtwork
-      thumbnail={programme.artworkUrl}
-      images={programme.images}
-      title={programme.title}
-    />
-  ) : (
-    <MediaArtwork thumbnail={current.thumbnail} images={current.images} title={current.title} />
-  );
   // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Where it plays, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
   // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
@@ -229,7 +215,7 @@ export function NowPlayingBar({
             className="relative flex h-14 max-w-28 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-md shadow-[0_.375rem_1rem_rgb(0_0_0/45%)] bg-black/40 max-sm:h-12 max-sm:min-w-12 [&_img]:aspect-auto [&_img]:h-full [&_img]:w-auto [&_img]:max-w-28 [&>span]:aspect-square [&>span]:h-full [&>span]:w-auto"
             onClick={() => onOpen()}
           >
-            {artwork}
+            <MediaArtwork {...artwork} />
           </button>
           <div data-bar-title className="grid min-w-0 flex-1 gap-1">
             <Button
@@ -254,11 +240,7 @@ export function NowPlayingBar({
                 <MediaContext
                   creator={current.creator}
                   collection={current.collection}
-                  radio={
-                    radio && programme && current.source.startsWith("radio:")
-                      ? { id: current.source.slice(6), title: current.title }
-                      : undefined
-                  }
+                  radio={station}
                   className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
                 />
               </PlaysOnLine>
