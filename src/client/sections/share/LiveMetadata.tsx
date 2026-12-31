@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Input } from "@avoid.quest/ui";
 import { Problem } from "@/components/Problem";
 import { useSessionGate } from "@/session/session-context";
@@ -16,29 +16,24 @@ export function LiveMetadataFields({
   disabled?: boolean;
   readOnly?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid min-w-0 gap-2">
       {(
         [
-          ["title", "Title"],
-          ["description", "Now playing"],
+          ["title", "Title", "Title, such as Evening at the Loft"],
+          ["description", "Now playing", "Now playing"],
         ] as const
-      ).map(([key, label]) => (
-        <div key={key} className="grid min-w-0 gap-1.5">
-          <label htmlFor={`${id}-${key}`} className="text-body">
-            {label}
-          </label>
-          <Input
-            id={`${id}-${key}`}
-            value={value[key] ?? ""}
-            placeholder="Optional"
-            maxLength={200}
-            disabled={disabled}
-            readOnly={readOnly}
-            onChange={(event) => onChange({ ...value, [key]: event.target.value })}
-          />
-        </div>
+      ).map(([key, label, placeholder]) => (
+        <Input
+          key={key}
+          aria-label={label}
+          value={value[key] ?? ""}
+          placeholder={placeholder}
+          maxLength={200}
+          disabled={disabled}
+          readOnly={readOnly}
+          onChange={(event) => onChange({ ...value, [key]: event.target.value })}
+        />
       ))}
     </div>
   );

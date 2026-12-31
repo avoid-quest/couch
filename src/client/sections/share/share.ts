@@ -9,121 +9,82 @@ import {
   type LiveVideoFrameRate,
   type LiveVideoQuality,
 } from "../../../shared/live-input";
-import type { DeviceSummary, PlaybackSummary, ReceiverState } from "../../../shared/protocol";
+import type {
+  Action,
+  DeviceSummary,
+  PlaybackSummary,
+  ReceiverState,
+} from "../../../shared/protocol";
 
-// Sources and their capture variants (docs/live-inputs.md). The dialog offers source choices first. On the Couch
-// computer an audio input is always Live, and System audio can be. The capsule also uses the variant to describe a running share.
+/** What can be shared (docs/live-inputs.md); on the Couch computer an audio input is always Live, and its sound can be. */
 export type ShareKind = {
   id: string;
   label: string;
-  description: string;
+  help?: string;
   icon: LucideIcon;
   capture: CaptureKind;
   /** It shares a picture, chosen from the desktop app's screens or windows; a browser's own picker opens on that surface. */
   pictures?: CaptureSource["kind"];
   /** It chooses an audio input: a microphone or an audio interface. */
   inputs?: boolean;
-  intent?: "live";
 };
 
+const screen: ShareKind = {
+  id: "screen",
+  label: "Screen",
+  icon: Monitor,
+  capture: "screen",
+  pictures: "screen",
+};
 export const shareKinds: ShareKind[] = [
+  screen,
+  { id: "window", label: "Window", icon: AppWindow, capture: "screen", pictures: "window" },
+  { id: "sound", label: "This computer's sound", icon: Volume2, capture: "system-audio" },
   {
-    id: "screen",
-    label: "Screen",
-    description: "Share an entire display.",
-    icon: Monitor,
-    capture: "screen",
-    pictures: "screen",
-  },
-  {
-    id: "window",
-    label: "Window",
-    description: "Share one app window.",
-    icon: AppWindow,
-    capture: "screen",
-    pictures: "window",
-  },
-  {
-    id: "sound",
-    label: "System audio",
-    description: "Share this computer's sound without video.",
-    icon: Volume2,
-    capture: "system-audio",
-  },
-  {
-    id: "microphone",
+    id: "input",
     label: "Audio input",
-    description: "Share a microphone, line input or audio interface.",
+    help: "A turntable, a mixing desk, a microphone",
     icon: Cable,
     capture: "microphone",
     inputs: true,
-  },
-  {
-    id: "live-audio",
-    label: "Live audio",
-    description: "Share a microphone, line input or audio interface.",
-    icon: Cable,
-    capture: "microphone",
-    inputs: true,
-    intent: "live",
-  },
-  {
-    id: "live-sound",
-    label: "System audio",
-    description: "Share this computer's sound without video.",
-    icon: Volume2,
-    capture: "system-audio",
-    intent: "live",
   },
 ];
 
 /** The kind a running share was started as, by how it captures. */
-export const shareKindOf = (
-  capture: CaptureKind,
-  surface?: LiveSelection["surface"],
-  intent?: "relaxed" | "live",
-) =>
-  intent === "live"
-    ? (shareKinds.find((kind) => kind.intent === "live" && kind.capture === capture) ??
-      shareKinds.find((kind) => kind.intent === "live")!)
-    : (shareKinds.find(
-        (kind) =>
-          !kind.intent &&
-          kind.capture === capture &&
-          (!kind.pictures || kind.pictures === (surface === "window" ? "window" : "screen")),
-      ) ?? shareKinds[0]!);
+export const shareKindOf = (capture: CaptureKind, surface?: LiveSelection["surface"]) =>
+  shareKinds.find(
+    (kind) =>
+      kind.capture === capture &&
+      (!kind.pictures || kind.pictures === (surface === "window" ? "window" : "screen")),
+  ) ?? screen;
 
 /** What a running share sends, for "Sharing screen". */
 export const sharedWhat = (source: LiveSource) =>
   source.intent === "live"
     ? "live audio"
     : source.kind === "system-audio"
-      ? "system audio"
+      ? "this computer's sound"
       : source.kind === "screen"
         ? "screen"
         : "an audio input";
 
 export const qualityLabels: Record<LiveVideoQuality, string> = {
-  "720p": "720p, less bandwidth",
-  "1080p": "1080p, balanced",
-  original: "Original resolution",
+  "720p": "720p",
+  "1080p": "1080p",
+  original: "Original",
 };
-// The most frames a second the picture asks for; the screen and the encoder may give fewer.
-export const frameRateLabels: Record<LiveVideoFrameRate, string> = {
-  30: "30 FPS",
-  60: "60 FPS",
-  120: "120 FPS",
-};
+export const frameRates: LiveVideoFrameRate[] = [30, 60, 120];
 
-/** Why this browser can't share a kind, in today's words; nothing when it can. */
-export function unavailable(kind: ShareKind, browser: { media: boolean; display: boolean }) {
-  if (!browser.media) return "Open Couch over HTTPS or on localhost to share this device.";
-  if (kind.capture !== "microphone" && !browser.display)
-    return "This browser can share audio inputs. Use the desktop app to share a screen or system audio.";
+/** Why this device can't share a kind; nothing when it can. */
+export function unavailable(kind: ShareKind, can: { display: boolean; systemAudio: boolean }) {
+  if (kind.capture !== "microphone" && !can.display)
+    return "This browser can share only an audio input. For the rest, use the Couch app on a computer.";
+  if (kind.capture === "system-audio" && !can.systemAudio)
+    return "This computer can't share its sound.";
 }
 
 /**
- * The capture a choice asks for. In the desktop app a picture is the chosen screen or window, and System audio takes
+ * The capture a choice asks for. In the desktop app a picture is the chosen screen or window, and this computer's sound takes
  * the first screen's capture for its sound, keeping the picture private; a browser opens its own picker.
  */
 export function selectionOf(
@@ -142,7 +103,6 @@ export function selectionOf(
     : choice.sources?.find((item) => item.kind === "screen");
   return {
     kind: kind.capture,
-    ...(kind.intent ? { intent: kind.intent } : {}),
     ...(kind.capture !== "microphone" && source ? { sourceId: source.id } : {}),
     ...(kind.pictures
       ? {
@@ -164,6 +124,43 @@ export const shareTargets = (state: ClientSessionState | null | undefined, here:
     (device) =>
       device.id !== here && device.online && (device.sharing?.audio || device.sharing?.video),
   );
+
+/** Whether a device lets others play this there: one that keeps its screen to itself still takes a picture's sound. */
+export const takesShare = ({ sharing }: DeviceSummary, kind: ShareKind, sound: boolean) =>
+  kind.pictures ? !!sharing?.video || (!!sharing?.audio && sound) : !!sharing?.audio;
+
+/** What plays on a device now, for whoever would take it over. */
+export const playsThere = (state: ClientSessionState | null | undefined, id: string) =>
+  state?.playbacks?.find(
+    (playback) => playback.running && playback.outputs.some((output) => output.deviceId === id),
+  );
+
+/** Plays a share on a device, heard: one muted before is unmuted, as in the mixer. */
+export const playThere = (
+  { id, muted }: Pick<DeviceSummary, "id" | "muted">,
+  source: Pick<LiveSource, "id" | "audio">,
+): [play: Action, ...unmute: Action[]] => [
+  { type: "playLive", sourceId: source.id, deviceId: id },
+  ...(muted && source.audio ? [{ type: "mute", deviceId: id, muted: false } as const] : []),
+];
+
+/**
+ * Where a share plays unless somebody chooses: where Play goes, else a picture on a TV. Never where something plays
+ * already: that is somebody's evening, and theirs to take.
+ */
+export function firstTargets(
+  state: ClientSessionState | null | undefined,
+  kind: ShareKind,
+  here: string,
+) {
+  const free = shareTargets(state, here).filter(
+    (device) => takesShare(device, kind, true) && !playsThere(state, device.id),
+  );
+  const first =
+    free.find((device) => device.id === state?.playsOn?.deviceId) ??
+    (kind.pictures && free.find((device) => device.tv));
+  return first ? [first.id] : [];
+}
 
 /** A device watching or hearing this device's share, and how it gets it. */
 export type Viewer = {

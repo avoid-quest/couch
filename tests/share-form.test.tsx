@@ -1,0 +1,111 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+import { isValidElement, type ReactNode } from "react";
+import type { ClientSessionState } from "../src/client/session/session";
+import type { Action, DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
+
+// The form's own state over several renders, without a page: as much of React's hooks as it uses.
+let hooks: { current: unknown }[] = [],
+  at = 0;
+const hook = (first: () => unknown) => (hooks[at++] ??= { current: first() });
+const react = await import("react");
+mock.module("react", () => ({
+  ...react,
+  useRef: (first: unknown) => hook(() => ({ current: first })).current,
+  useState: (first: unknown) => {
+    const cell = hook(() => (typeof first === "function" ? first() : first));
+    return [cell.current, (next: unknown) => (cell.current = next)];
+  },
+  useEffect() {},
+  useEffectEvent: (callback: unknown) => callback,
+  useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
+}));
+const router = await import("@tanstack/react-router");
+mock.module("@tanstack/react-router", () => ({ ...router, useNavigate: () => () => {} }));
+const deviceIds = await import("../src/client/session/device-id");
+mock.module("../src/client/session/device-id", () => ({ ...deviceIds, deviceId: () => "here" }));
+let state: Partial<ClientSessionState> = {},
+  sent: Action[] = [];
+mock.module("../src/client/session/session-context", () => ({
+  useSessionGate: () => ({
+    state,
+    connected: true,
+    localHost: false,
+    startLive: async () => ({ id: "share", audio: true, video: true }),
+    endLive: async () => {},
+    liveAudioInputs: async () => [],
+    liveSharing: { current: () => null },
+    run: async (action: Action) => !!sent.push(action),
+    command: async (action: Action) => void sent.push(action),
+  }),
+}));
+const { ShareForm } = await import("../src/client/sections/share/ShareForm");
+const { shareKinds } = await import("../src/client/sections/share/share");
+
+type Props = Record<string, unknown> & { children?: ReactNode };
+const elements = (node: ReactNode): Props[] => {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<Props>(node)) return [];
+  return [node.props, ...elements(node.props.children)];
+};
+const render = () => {
+  at = 0;
+  const all = elements(
+    ShareForm({ kind: shareKinds[0]!, canShareSound: true, head: () => null, onDone() {} }),
+  );
+  const places = all.find((props) => props["aria-labelledby"] === "share-play-on")!;
+  return {
+    chosen: places.value,
+    choose: places.onValueChange as (ids: string[]) => void,
+    canStart: !all.find((props) => props.type === "submit")!.disabled,
+    start: all.find((props) => props.onSubmit)!.onSubmit as (event: object) => void,
+  };
+};
+const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
+  id,
+  name: id,
+  online: true,
+  volume: 40,
+  muted: false,
+  sharing: { audio: true, video: true },
+  ...extra,
+});
+const tv = device("tv", { tv: true });
+const film: PlaybackSummary = {
+  id: "film",
+  title: "Heat",
+  running: true,
+  status: "playing",
+  mode: "direct",
+  plays: "media",
+  outputs: [{ deviceId: "tv", picture: true, sound: true }],
+};
+beforeEach(() => {
+  [hooks, sent] = [[], []];
+  state = { devices: [device("here"), tv, device("phone")], playbacks: [] };
+});
+
+test("a TV that starts to play while the form is open is no longer where the share goes", () => {
+  expect(render()).toMatchObject({ chosen: ["tv"], canStart: true });
+  state = { ...state, playbacks: [film] };
+  expect(render()).toMatchObject({ chosen: [], canStart: false });
+});
+
+test("what somebody chose stays, also busy, and also nothing", () => {
+  render().choose(["tv"]);
+  state = { ...state, playbacks: [film] };
+  expect(render()).toMatchObject({ chosen: ["tv"], canStart: true });
+  render().choose([]);
+  expect(render()).toMatchObject({ chosen: [], canStart: true });
+});
+
+test("a muted device is heard once the share plays there", async () => {
+  state = { ...state, devices: [device("here"), { ...tv, muted: true }, device("phone")] };
+  render().choose(["tv", "phone"]);
+  render().start({ preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(sent).toEqual([
+    { type: "playLive", sourceId: "share", deviceId: "tv" },
+    { type: "mute", deviceId: "tv", muted: false },
+    { type: "playLive", sourceId: "share", deviceId: "phone" },
+  ]);
+});

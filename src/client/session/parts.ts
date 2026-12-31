@@ -30,11 +30,11 @@ export const loadLive = part(() => import("./live"));
 const loadSyncedSound = part(() => import("./sendspin"));
 /** Sharing from this Device. What stops it comes with what starts it, so it is there while it is needed. */
 export const loadShare = part(async () => {
-  const [{ ShareDialog }, { SharingCapsule }] = await Promise.all([
-    import("../sections/share/ShareDialog"),
+  const [{ StartShare }, { SharingCapsule }] = await Promise.all([
+    import("../sections/share/StartShare"),
     import("../sections/share/SharingCapsule"),
   ]);
-  return { ShareDialog, SharingCapsule };
+  return { StartShare, SharingCapsule };
 });
 
 export const loadQr = part(() => import("qrcode.react"));

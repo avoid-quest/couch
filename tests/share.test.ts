@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { routeOf } from "../src/client/session/live-route";
 import type { ClientSessionState } from "../src/client/session/session";
-import { shareTargets, viewersOf } from "../src/client/sections/share/share";
+import {
+  firstTargets,
+  shareKinds,
+  shareTargets,
+  viewersOf,
+} from "../src/client/sections/share/share";
 import type { DeviceSummary } from "../src/shared/protocol";
 
 const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
@@ -26,6 +31,37 @@ describe("Play on", () => {
       ],
     } as ClientSessionState;
     expect(shareTargets(state, "here").map((item) => item.id)).toEqual(["tv", "speaker"]);
+  });
+});
+
+describe("Play on, before anybody chooses", () => {
+  const [screen, , sound] = shareKinds;
+  const tv = device("tv", { tv: true });
+  const home = (extra: Partial<ClientSessionState>) => ({
+    ...({ devices: [device("here"), device("kitchen"), tv] } as ClientSessionState),
+    ...extra,
+  });
+  const plays = (running?: true) =>
+    ({
+      playbacks: [
+        { id: "film", running, outputs: [{ deviceId: "tv", picture: true, sound: true }] },
+      ],
+    }) as Partial<ClientSessionState>;
+  const kitchen = { playsOn: { deviceId: "kitchen" } } as Partial<ClientSessionState>;
+
+  test("is where Play goes", () => {
+    expect(firstTargets(home(kitchen), screen!, "here")).toEqual(["kitchen"]);
+    expect(firstTargets(home(kitchen), sound!, "here")).toEqual(["kitchen"]);
+  });
+
+  test("is else the TV for a picture, but never one that plays something", () => {
+    expect(firstTargets(home({}), screen!, "here")).toEqual(["tv"]);
+    expect(firstTargets(home({}), sound!, "here")).toEqual([]);
+    expect(firstTargets(home(plays()), screen!, "here")).toEqual(["tv"]);
+    expect(firstTargets(home(plays(true)), screen!, "here")).toEqual([]);
+    // Nor where Play goes: a share would end what plays there.
+    const busy = { ...plays(true), playsOn: { deviceId: "tv" } } as Partial<ClientSessionState>;
+    expect(firstTargets(home(busy), screen!, "here")).toEqual([]);
   });
 });
 
