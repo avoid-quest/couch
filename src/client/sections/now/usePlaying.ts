@@ -1,0 +1,48 @@
+import { useShell } from "@/sections/shell/shell-context";
+import { showsPicture } from "@/session/device-id";
+import { livePlayback } from "@/session/playback-controls";
+import { useSessionGate } from "@/session/session-context";
+import { isRadio } from "../../../shared/radio";
+import { isAudioOnly } from "./player-presentation";
+import { useWhatPlays } from "./useWhatPlays";
+
+/** What plays, as every part of the player reads it. */
+export function usePlaying() {
+  const { credentials, available, active, current } = useShell();
+  const { state, connected, run, tvPresentation, playerTarget, localLiveSourceId } =
+    useSessionGate();
+  const { show, title, artwork, station } = useWhatPlays();
+  const player = state?.player;
+  const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
+  // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
+  // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
+  const separate = !!playback?.hostOnly && showsPicture(state);
+  const picture = showsPicture(state) && !separate;
+  const artworkStage = isAudioOnly(playback, current, player?.tracks) || !picture;
+  return {
+    credentials,
+    available,
+    active,
+    current,
+    state,
+    connected,
+    run,
+    tvPresentation,
+    playerTarget,
+    player,
+    show,
+    title,
+    artwork,
+    station,
+    radio: isRadio(current),
+    live: livePlayback(state),
+    separate,
+    picture,
+    /** It stands beside its artwork: sound, or a picture that shows somewhere else. */
+    artworkStage,
+    /** Its picture fills this window, with the controls over it. */
+    osd: !!current && !artworkStage,
+    /** This device shares its own screen or sound. */
+    sharing: !!localLiveSourceId,
+  };
+}

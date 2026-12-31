@@ -39,6 +39,8 @@ export const Route = createRootRouteWithContext<{
   identity: DeviceIdentity | null;
   localHost: boolean;
   connected: boolean;
+  /** Whether this window looks at a Live, once Core has said what plays. */
+  isLive: boolean | undefined;
 }>()({
   component: () => (
     <UpdateCenterProvider>

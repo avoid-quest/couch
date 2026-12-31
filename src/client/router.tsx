@@ -6,7 +6,13 @@ import { routeTree } from "./routeTree.gen";
 // There is deliberately no application-wide credential or QueryClient singleton.
 export const router = createRouter({
   routeTree,
-  context: { queryClient: undefined!, identity: null, localHost: false, connected: false },
+  context: {
+    queryClient: undefined!,
+    identity: null,
+    localHost: false,
+    connected: false,
+    isLive: undefined,
+  },
   scrollRestoration: true,
   getScrollRestorationKey: scrollKey,
   scrollToTopSelectors: [".tv-browser", ".app-page"],

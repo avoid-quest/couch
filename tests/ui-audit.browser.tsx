@@ -368,7 +368,13 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/"] }),
-    context: { queryClient: client, identity: gate.identity, localHost: false, connected: true },
+    context: {
+      queryClient: client,
+      identity: gate.identity,
+      localHost: false,
+      connected: true,
+      isLive: false,
+    },
   });
   let setClock!: (clock: PlaybackClock) => void;
   function Clock({ children }: PropsWithChildren) {

@@ -1,0 +1,166 @@
+import { useRef, type MouseEvent, type RefObject } from "react";
+import { Maximize, Minimize } from "lucide-react";
+import { Button } from "@avoid.quest/ui";
+import { PlaybackGear } from "@/components/PlaybackGear";
+import { PlaybackTimeline, PlaybackTransport, ToolVolume } from "@/components/PlaybackTransport";
+import { cn } from "@/lib/utils";
+import { DevicesButton } from "@/sections/mixer/DevicesButton";
+import { useBottomBar } from "@/sections/shell/NowPlayingBar";
+import { UpNextButton } from "./UpNextButton";
+import type { usePlayerFullscreen } from "./usePlayerFullscreen";
+import { usePlaying } from "./usePlaying";
+
+// The band's controls that open something to take focus (Popovers, Up next); Info shows its part in place.
+const opened = '[aria-expanded="true"]:not([data-info-toggle])';
+
+/**
+ * A pointer leaves the keys to the shortcuts: once a click in the band has done its job, focus returns to the
+ * picture; what it opened returns focus to the picture once it closes, off the TV. A keyboard's click (detail 0)
+ * keeps focus where the keyboard put it, and what it opened returns focus to its control.
+ */
+export function PlayerBand({
+  surface,
+  shown,
+  clickOpened,
+  queueTrigger,
+  queueOpen,
+  setQueueOpen,
+  panel,
+  setPanel,
+  fullscreen,
+}: {
+  surface: () => HTMLElement | null | undefined;
+  shown: boolean;
+  /** The band's control a click opened (a Popover, Up next), whose return of focus hands it to the picture. */
+  clickOpened: RefObject<Element | null>;
+  queueTrigger: RefObject<HTMLButtonElement | null>;
+  queueOpen: boolean;
+  setQueueOpen: (open: boolean) => void;
+  panel: boolean;
+  setPanel: (open: boolean) => void;
+  fullscreen: ReturnType<typeof usePlayerFullscreen>;
+}) {
+  const { state, connected, run, tvPresentation, playerTarget, artworkStage, osd, live } =
+    usePlaying();
+  const band = useRef<HTMLDivElement>(null);
+  useBottomBar(band, shown);
+  // Back returns the TV and a keyboard to the gear they opened Details from; a pointer's Back returns to the picture.
+  const gearFocus = (event: MouseEvent) =>
+    tvPresentation || !event.detail ? '.player-page button[aria-label="Playback"]' : undefined;
+  return (
+    <div
+      ref={band}
+      data-player-band={shown ? "shown" : "hidden"}
+      inert={!shown}
+      onClick={(event) => {
+        if (event.detail)
+          requestAnimationFrame(() => {
+            const at = document.activeElement;
+            clickOpened.current =
+              (!tvPresentation && document.querySelector(`.player-band ${opened}`)) || null;
+            if (at && band.current?.contains(at) && !at.matches(opened))
+              surface()?.focus({ preventScroll: true });
+          });
+        else clickOpened.current = null;
+      }}
+      onFocus={(event) => {
+        if (event.target !== clickOpened.current || event.target.matches(opened)) return;
+        clickOpened.current = null;
+        surface()?.focus({ preventScroll: true });
+      }}
+      className={cn(
+        "player-band z-20 pt-1 transition-opacity duration-200 motion-reduce:transition-none",
+        osd && "player-video-controls",
+        !shown && "opacity-0",
+      )}
+    >
+      {/* The timeline, then the now-playing bar's own row: Play/Pause, Stop and Next in the middle, and at the right the
+        bar's tools in its order, sound first, then content, then view: Volume, Devices, Up next and the Playback
+        gear, then the last slot: fullscreen here, bottom right as on every player, where the bar has Open player. So
+        each sits at the bar's x. Every control is a ghost icon (icon-lg) at the band's target (--player-target); those
+        at the row's ends pull back (-2.5) so their glyphs line up with the timeline's times. */}
+      <div className="grid gap-1">
+        {state && <PlaybackTimeline state={state} connected={connected} pageFirst compact />}
+        <div
+          className="player-controls-scroll"
+          // A menu's focus arrives here too, and the menu isn't in this row.
+          onFocusCapture={(event) =>
+            event.currentTarget.contains(event.target) &&
+            event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
+          }
+        >
+          <div className="player-control-row [&_[data-size=icon-lg]]:size-(--player-target)">
+            {state && (
+              <PlaybackTransport
+                state={state}
+                connected={connected}
+                run={run}
+                pageFirst
+                asksHere={!playerTarget}
+                className="player-transport"
+              />
+            )}
+            <div data-player-tools className="-mr-2.5 flex shrink-0 items-center gap-0.5">
+              {state && <ToolVolume state={state} connected={connected} run={run} />}
+              {state && !live && (
+                <DevicesButton
+                  elsewhere
+                  isRemote={!!playerTarget}
+                  state={state}
+                  connected={connected}
+                  run={run}
+                />
+              )}
+              <UpNextButton
+                ref={queueTrigger}
+                state={state}
+                aria-expanded={queueOpen}
+                onClick={() => setQueueOpen(!queueOpen)}
+              />
+              {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
+                turns subtitles on and off. It opens over the picture above the gear. A capture has none of these. */}
+              {state && (
+                <PlaybackGear
+                  state={state}
+                  connected={connected}
+                  run={run}
+                  open={panel}
+                  onOpenChange={setPanel}
+                  detailsFocus={gearFocus}
+                />
+              )}
+              {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork; an iPhone's
+                pages can't have it. The TV is already fullscreen; only its picture keeps an empty slot so the tools
+                stay in place. */}
+              {fullscreen.supported ? (
+                <Button
+                  data-player-last
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  title={fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  onClick={() => void fullscreen.toggle()}
+                >
+                  {fullscreen.fullscreen ? (
+                    <Minimize aria-hidden="true" />
+                  ) : (
+                    <Maximize aria-hidden="true" />
+                  )}
+                </Button>
+              ) : (
+                tvPresentation &&
+                !artworkStage && (
+                  <span
+                    data-player-last
+                    aria-hidden="true"
+                    className="size-(--player-target) shrink-0"
+                  />
+                )
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
