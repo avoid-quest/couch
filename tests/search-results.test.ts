@@ -256,6 +256,16 @@ test("kinds show from the top down, and a slow source holds up only its own kind
   expect(ids(groups, ["YouTube"], 700)).toEqual(["songs"]);
   expect(ids(groups, [], 0)).toEqual(["songs", "mixes"]);
   expect(ids(groups, ["YouTube"], 1500)).toEqual(["songs", "mixes"]);
+  // The best match is still to come, and may be one of them.
+  expect(ids(groups, [], 700, [], false)).toEqual([]);
+  // What the house has shows as it is read, and nothing stands below it until all of it is.
+  const house = [{ id: "house" as const, hits: [hit("Any", "d")] }, ...groups];
+  expect(ids(house, ["Saved and played"], 0)).toEqual(["house"]);
+  expect(ids(house, [], 0)).toEqual(["house", "songs", "mixes"]);
+  // A film site that hangs holds up neither the mixes nor what is on top.
+  const films = [of("songs", "a"), of("films"), of("mixes", "b")];
+  expect(ids(films, ["StreamingCommunity"], 0)).toEqual(["songs"]);
+  expect(ids(films, ["StreamingCommunity"], 700)).toEqual(["songs", "mixes"]);
   // Late, they come in below what already shows.
   const late = [of("songs", "a"), of("videos", "c"), of("mixes", "b")];
   expect(ids(late, [], 1500, ["songs", "mixes"])).toEqual(["songs", "mixes", "videos"]);
@@ -557,7 +567,8 @@ test("the best match waits for artists and films, and then stays for the search"
   expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 700 })).toBeUndefined();
   expect(bestMatch(all, { query, asking: ["YouTube"], elapsed: 700 })).toBe(artist);
   // A source that hangs doesn't keep the place empty, and coming late it takes nothing away.
-  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 1500 })).toBe(song);
+  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 1500 })).toBeUndefined();
+  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 3000 })).toBe(song);
   const before = { best: song, isHeld: true };
   expect(bestMatch(all, { query, before, asking: [], elapsed: 1500 })).toBe(song);
   // While typing goes on it follows the text.

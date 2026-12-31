@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
   Collapsible,
@@ -37,8 +37,8 @@ const rowLimit = 6,
   shelfLimit = 12;
 const groupSources = { shared: "Shared sources", house: houseSource };
 const isWholeSource = (source: string) => Object.values(groupSources).includes(source);
-// How many of the best match's songs stand beside it, as high as its picture.
-const songsBeside = 4;
+// How many of the best match's songs stand beside it: no higher than its picture, whose room is kept.
+const songsBeside = 3;
 const limitOf = (id: GroupId) => (asShelf.includes(id) ? shelfLimit : rowLimit);
 
 const twoColumns =
@@ -267,18 +267,23 @@ function Rows({
   );
 }
 
+type KindProps = { group: Group; isWhole: boolean; href: string; pageFirst: boolean };
+/** Every answer groups all of it anew; a kind none of whose hits changed isn't drawn again. */
+const isSameKind = (before: KindProps, after: KindProps) =>
+  before.isWhole === after.isWhole &&
+  before.href === after.href &&
+  before.pageFirst === after.pageFirst &&
+  before.group.room === after.group.room &&
+  before.group.hits.length === after.group.hits.length &&
+  before.group.hits.every((hit, index) => hit === after.group.hits[index]);
+
 /** What was found of one kind: a sample whose heading opens all of it, or all of it. */
-function Kind({
-  group: { id, hits },
+const Kind = memo(function Kind({
+  group: { id, hits, room },
   isWhole,
   href,
   pageFirst,
-}: {
-  group: Group;
-  isWhole: boolean;
-  href: string;
-  pageFirst: boolean;
-}) {
+}: KindProps) {
   const label = groupLabels[id];
   if (!asShelf.includes(id))
     return (
@@ -287,7 +292,7 @@ function Kind({
         {!isWhole && <ShelfHeading title={label} href={href} />}
         <Rows
           id={id}
-          hits={isWhole ? hits : hits.slice(0, rowLimit)}
+          hits={isWhole ? hits : hits.slice(0, room)}
           label={label}
           pageFirst={pageFirst}
           // A phone's column is as high as two of these.
@@ -334,7 +339,7 @@ function Kind({
       ))}
     </Shelf>
   );
-}
+}, isSameKind);
 
 /** What came back without every word of the query waits behind one line, so a stray hit never leads. */
 function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {

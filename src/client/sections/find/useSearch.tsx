@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { askAfter, askFrom, canReturn } from "@/search";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { askAfter, askFrom, canReturn, houseSource } from "@/search";
 import { hasScope, type SearchScope } from "@/search-palette";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useSessionGate } from "@/session/session-context";
@@ -14,23 +14,26 @@ import { useHouseThings } from "./useHouseThings";
 import { useLiveTvHits } from "./useLiveTvHits";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 
-// A browser reads about six at a time from Core, so the ones that take a second or more stand first and last: YouTube
-// takes one place meanwhile, and Radio archives waits for nobody but itself.
+// A browser reads about six at a time from Core, and Core about a dozen from the sources, for everybody. So whoever can
+// have the best match stands first (`canOutrank`, all quick), with YouTube, which takes a second; Radio archives takes
+// two and waits for nobody but itself.
 const providerIds: ProviderId[] = [
-  "youtube",
-  "bandcamp",
   "spotify",
+  "streamingcommunity",
+  "movies123",
+  "youtube",
+  "animesaturn",
+  "animeunity",
+  "raiplay",
+  "bandcamp",
   "soundcloud",
   "mixcloud",
   "twitch",
-  "raiplay",
-  "streamingcommunity",
-  "movies123",
-  "animesaturn",
-  "animeunity",
   "archives",
 ];
 const radioSources = ["avoid radio", "Radio playlists", "Radio directory"] as const;
+
+const nothing = () => {};
 
 type Reports = {
   key: string;
@@ -67,9 +70,10 @@ export function useSearch({
   const origin = credentials?.origin ?? "",
     token = credentials?.token ?? "";
   const text = query.trim();
-  const [settled] = useDebouncedValue(text, { wait: askAfter });
+  // As typed: the space between two words is a letter like any other, or slow typists would ask at each word.
+  const [settled] = useDebouncedValue(query, { wait: askAfter });
   const wanted = typing && text.length < askFrom ? "" : text;
-  const isPaused = !typing || settled === text;
+  const isPaused = !typing || settled === query;
   const key = JSON.stringify([wanted, origin, token]);
   const [reports, setReports] = useState<Reports>({
     key: "",
@@ -99,17 +103,19 @@ export function useSearch({
     },
     [connected],
   );
-  const house = useHouseHits(text);
+  const { hits: house, isReading } = useHouseHits(text);
   const shared = useLiveSourceHits(text);
+  // Several sources answer within a few frames of each other: they are drawn together, and never before a key.
+  const answers = useDeferredValue(reports.summaries);
   const channels = useLiveTvHits(reports.query);
   const things = useHouseThings(query, { typing, enabled: !hasScope(scope) });
   const summaries = useMemo<Record<string, SearchResultSummary>>(
     () => ({
-      ...reports.summaries,
+      ...answers,
       ...(channels ? { "Live TV": channels } : {}),
       "Shared sources": { count: shared.length, hits: shared, loading: false, error: false },
     }),
-    [reports.summaries, shared, channels],
+    [answers, shared, channels],
   );
   // Only the sources that can return the kind are asked, waited on, or report a problem.
   const inScope = sourceOrder.filter(
@@ -128,49 +134,66 @@ export function useSearch({
     summaries,
     house,
     query: typing ? query : text,
-    asked: reports.query,
+    // Offline nobody is asked, so no time to answer passes.
+    asked: connected ? reports.query : "",
     scope,
     typing,
-    asking,
+    asking: isReading ? [houseSource, ...asking] : asking,
     frozen,
     carried: (reports.carried || !isAsked) && Object.keys(reports.summaries).length > 0,
     limit,
   });
-  const props = {
-    origin,
-    token,
-    connected,
-    canPlay: shell.available,
-    active,
-    onCommand: run,
-    onResults: report,
-  };
-  const sources = credentials &&
-    reports.query && [
+  // Kept as they are while answers come in, so one source's answer doesn't draw the others again.
+  const { available, openProvider } = shell;
+  const quality = videoQualityPreference?.quality ?? "auto";
+  const last = reports.query;
+  // A browser reads about six things at a time, so what the house has is read a moment before the sources are asked.
+  const isTheirTurn = useDeferredValue(last, "") === last;
+  const names = last && isTheirTurn ? inScope.join() : "";
+  const sources = useMemo(() => {
+    const wantedNow = names.split(",");
+    const props = {
+      origin,
+      token,
+      connected,
+      canPlay: available,
+      active,
+      onCommand: run,
+      onResults: report,
+      query: last,
+    };
+    return [
       ...providerIds
-        .filter((provider) => inScope.includes(providerNames[provider]))
+        .filter((provider) => wantedNow.includes(providerNames[provider]))
         .map((provider) => (
           <SearchOnlineResults
-            key={`${provider}:${reports.query}`}
+            key={`${provider}:${last}`}
             {...props}
             provider={provider}
-            query={reports.query}
-            quality={videoQualityPreference?.quality ?? "auto"}
-            onOpenCollection={shell.openProvider}
-            onEnqueued={() => {}}
+            quality={quality}
+            onOpenCollection={openProvider}
+            onEnqueued={nothing}
           />
         )),
       ...radioSources
-        .filter((source) => inScope.includes(source))
+        .filter((source) => wantedNow.includes(source))
         .map((source) => (
-          <SearchRadioResults
-            key={`${source}:${reports.query}`}
-            {...props}
-            source={source}
-            query={reports.query}
-          />
+          <SearchRadioResults key={`${source}:${last}`} {...props} source={source} />
         )),
     ];
+  }, [
+    origin,
+    token,
+    connected,
+    available,
+    active,
+    run,
+    report,
+    last,
+    names,
+    quality,
+    openProvider,
+  ]);
   return {
     ...found,
     things,
