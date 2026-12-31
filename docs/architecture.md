@@ -138,11 +138,13 @@ each keep theirs, and Undo is a change like any other. A browser that kept a Hom
 of its own before that brings it once (`bringHome`): its shows join, and a row
 stays hidden only if no device that came showed it.
 
-**New** (`src/server/newest.ts`) is the newest from saved channels, artists and
-shows whose source dates what it publishes: YouTube (a channel's feed),
-SoundCloud, Mixcloud and Radio archives. Core reads each at most once an hour,
-four at a time, only while a Home is open, and keeps the last answer of one that
-fails.
+**New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows
+and programmes, each read at most once an hour, four at a time, only while a Home
+is open; one that fails keeps its last answer. An item is new from the day its
+source gives (YouTube's feeds, SoundCloud, Mixcloud, Radio archives). Without one
+(Bandcamp, RaiPlay, and YouTube's Videos while its feeds are down) it is new from
+when Core first saw it, and a page's first read only remembers what is there. A
+real date wins once it comes.
 
 ## Rendering
 

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { createNewest } from "../src/server/newest";
 import { catalogueTransport } from "../src/server/providers/http";
+import { createProviders } from "../src/server/providers";
 import { newestYouTube } from "../src/server/providers/youtube";
 import type { ProviderItem } from "../src/shared/providers";
 
@@ -22,8 +23,15 @@ const track = (name: string, daysAgo: number): ProviderItem => ({
   publishedAt: new Date(today - daysAgo * day).toISOString(),
 });
 
-/** A Couch that follows `follows`, whose sources answer with `answers`. */
-function couch(follows: string[], answers: Record<string, ProviderItem[] | Error>) {
+/** The same without its date. */
+const undated = (name: string): ProviderItem => ({ ...track(name, 0), publishedAt: undefined });
+
+/** A Couch that follows `follows`, whose sources answer with `answers`: whole lists, or the start of longer ones. */
+function couch(
+  follows: string[],
+  answers: Record<string, ProviderItem[] | Error>,
+  isWhole = false,
+) {
   const asked: string[] = [];
   let time = today;
   let settled = Promise.withResolvers<void>();
@@ -34,7 +42,7 @@ function couch(follows: string[], answers: Record<string, ProviderItem[] | Error
       asked.push(id);
       const answer = answers[id];
       if (answer instanceof Error) throw answer;
-      return answer ?? [];
+      return { items: answer ?? [], isWhole };
     },
     onChange: () => settled.resolve(),
     now: () => time,
@@ -42,7 +50,11 @@ function couch(follows: string[], answers: Record<string, ProviderItem[] | Error
   const look = async () => {
     const answer = await newest.handle(new Request("http://couch.test/api/new")).json();
     const { items, isReading } = answer as { items: ProviderItem[]; isReading: boolean };
-    return { titles: items.map((item) => item.title), isReading };
+    return {
+      titles: items.map((item) => item.title),
+      dates: items.map((item) => item.publishedAt),
+      isReading,
+    };
   };
   return {
     asked,
@@ -66,8 +78,8 @@ test("New has the latest from everything followed, and no channel fills it by it
     calm: [track("calm-old", 200), track("calm-new", 2), track("calm-planned", -1)],
     gone: [track("gone-long-ago", 400)],
   });
-  expect(await look()).toEqual({ titles: [], isReading: true });
-  expect(await lookTwice()).toEqual({
+  expect(await look()).toMatchObject({ titles: [], isReading: true });
+  expect(await lookTwice()).toMatchObject({
     titles: ["busy-1", "busy-2", "busy-3", "calm-new"],
     isReading: false,
   });
@@ -106,6 +118,60 @@ test("what nobody follows any more leaves New", async () => {
   close();
 });
 
+const hour = 60 * 60_000;
+test("without dates the first read remembers, a later one shows what appeared, and real dates win once they come", async () => {
+  const answers: Record<string, ProviderItem[] | Error> = {
+    channel: ["c", "b", "a"].map(undated),
+  };
+  const { lookTwice, pass, close } = couch(["channel"], answers);
+  expect(await lookTwice()).toMatchObject({ titles: [], isReading: false });
+  pass(hour);
+  answers.channel = ["e", "d", "c", "b"].map(undated);
+  expect(await lookTwice()).toMatchObject({ titles: ["e", "d"], dates: [undefined, undefined] });
+  // The feed is back: one of them is new, the other was only shown late, and an older one is newer than Couch knew.
+  pass(hour);
+  answers.channel = [track("e", 1), track("d", 90), track("c", 2), track("b", 50)];
+  const dated = await lookTwice();
+  expect(dated.titles).toEqual(["e", "c"]);
+  expect(dated.dates).toEqual([track("e", 1).publishedAt, track("c", 2).publishedAt]);
+  // And away again: the dates stay, and what appears now comes first.
+  pass(hour);
+  answers.channel = ["f", "e", "d", "c", "b"].map(undated);
+  const again = await lookTwice();
+  expect(again.titles).toEqual(["f", "e", "c"]);
+  expect(again.dates).toEqual([undefined, ...dated.dates]);
+  close();
+});
+
+test("an old one that moves up into a list that goes on isn't new; in a whole one everything unknown is", async () => {
+  for (const [isWhole, shown] of [
+    [false, []],
+    [true, ["older"]],
+  ] as const) {
+    const answers = { page: ["c", "b", "a"].map(undated) };
+    const { lookTwice, pass, close } = couch(["page"], answers, isWhole);
+    await lookTwice();
+    pass(hour);
+    answers.page = ["c", "a", "older"].map(undated);
+    expect((await lookTwice()).titles).toEqual([...shown]);
+    // What was away for a while isn't new either.
+    pass(hour);
+    answers.page = ["c", "b", "a"].map(undated);
+    expect((await lookTwice()).titles).toEqual([]);
+    close();
+  }
+});
+
+test("a page that fails at first remembers at its first answer", async () => {
+  const answers: Record<string, ProviderItem[] | Error> = { page: new Error("503") };
+  const { lookTwice, pass, close } = couch(["page"], answers, true);
+  await lookTwice();
+  pass(hour);
+  answers.page = ["b", "a"].map(undated);
+  expect((await lookTwice()).titles).toEqual([]);
+  close();
+});
+
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
   catalogueTransport.fetch = realFetch;
@@ -132,4 +198,49 @@ test("a YouTube channel's feed gives its videos with their dates, without Shorts
     creator: { title: "KEXP" },
   });
   expect(items[0]?.collection).toBeUndefined();
+});
+
+test("with YouTube's feeds down a channel's Videos are read, and no other channel waits for its feed", async () => {
+  const feeds: string[] = [];
+  const lists: string[] = [];
+  catalogueTransport.fetch = Object.assign(
+    async (input: string | URL | Request) => {
+      feeds.push(input instanceof Request ? input.url : String(input));
+      return new Response("Error 503", { status: 503 });
+    },
+    { preconnect: () => {} },
+  );
+  const video = { ...track("video", 0), publishedAt: undefined };
+  const list = async ({ url = "" }) => {
+    lists.push(url);
+    return { items: [video, { ...video, id: "playlist", kind: "collection" as const }] };
+  };
+  const providers = createProviders({
+    databasePath: ":memory:",
+    browse: {
+      youtube: list,
+      twitch: list,
+      raiplay: list,
+      bandcamp: list,
+      soundcloud: list,
+      streamingcommunity: list,
+      movies123: list,
+      animesaturn: list,
+      animeunity: list,
+      mixcloud: list,
+      archives: list,
+      spotify: list,
+    },
+  });
+  const signal = new AbortController().signal;
+  const urls = ["UC3I2GFN_F8WudD_2jUZbojA", "UC4eYXhJI4-7wSWc8UNRwD4A"].map(
+    (id) => `https://www.youtube.com/channel/${id}`,
+  );
+  for (const url of urls) {
+    const page = { ...channel(url), provider: "youtube" as const, url };
+    expect(await providers.latest(page, signal)).toEqual({ items: [video], isWhole: false });
+  }
+  expect(lists).toEqual(urls.map((url) => `${url}/videos`));
+  expect(new Set(feeds).size).toBe(1);
+  providers.close();
 });

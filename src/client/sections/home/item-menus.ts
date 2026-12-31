@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
+import { providerFavoritesQuery } from "@/api/providers";
 import { hasOnlySound } from "@/art-shape";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
@@ -151,28 +152,41 @@ export function useFoundActions() {
   const { play: playOn } = usePlayOn();
   const { isHidden, hide } = useHidden(credentials, connected);
   const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
+  const favorites = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
   const removals = useRemovals(credentials);
   const { remove } = useItemVerbs();
+  // An album is kept as a channel is, whole.
   const save = async (item: ProviderItem) => {
     try {
-      await apiSend(credentials, "/api/for-later", {
-        reference: {
-          kind: "web",
-          url: item.url,
-          title: item.title,
-          thumbnail: item.thumbnail,
-          duration: item.duration,
-        },
-      });
-      await client.invalidateQueries({ queryKey: forLaterQuery(credentials).queryKey });
+      if (item.kind === "media")
+        await apiSend(credentials, "/api/for-later", {
+          reference: {
+            kind: "web",
+            url: item.url,
+            title: item.title,
+            thumbnail: item.thumbnail,
+            duration: item.duration,
+          },
+        });
+      else await apiSend(credentials, "/api/providers/favorites", { item });
+      const { queryKey } =
+        item.kind === "media" ? forLaterQuery(credentials) : providerFavoritesQuery(credentials);
+      await client.invalidateQueries({ queryKey });
     } catch (reason) {
       failed("Couldn't save", reason, { about: item, retry: () => void save(item) });
     }
   };
+  const removalOf = (item: ProviderItem) => {
+    const track = later.data?.items.find((other) => other.url === item.url);
+    if (track) return () => removals.fromLater(track);
+    return favorites.data?.favorites.some((other) => other.id === item.id)
+      ? () => removals.fromFavorites({ kind: "provider", item })
+      : undefined;
+  };
   const play = (item: ProviderItem, on?: PlayOutput[]) =>
     void playOn((on) => enqueueProvider(item, true, { on }), on);
   const menu = (item: ProviderItem): MenuAction[] => {
-    const saved = later.data?.items.find((other) => other.url === item.url);
+    const unsave = removalOf(item);
     return [
       { label: "Play", disabled: !available, run: () => play(item) },
       { label: "Details", run: () => openProvider(item) },
@@ -183,10 +197,10 @@ export function useFoundActions() {
       },
       { label: "Queue", disabled: !connected, run: () => void enqueueProvider(item, false) },
       {
-        label: saved ? "Saved" : "Save",
-        pressed: !!saved,
-        disabled: !connected || !later.data,
-        run: () => (saved ? remove(item, () => removals.fromLater(saved)) : void save(item)),
+        label: unsave ? "Saved" : "Save",
+        pressed: !!unsave,
+        disabled: !connected || !later.data || !favorites.data,
+        run: () => (unsave ? remove(item, unsave) : void save(item)),
       },
       ...browserActions(item.url),
       { label: "Hide", disabled: !connected, run: () => void hide(item) },

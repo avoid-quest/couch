@@ -1,12 +1,15 @@
 import { Predicate } from "effect";
 import { openDatabase } from "../sqlite";
 import {
+  pageSection,
   providerForUrl,
   type BrowseRequest,
   type ProviderId,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
+import type { Latest } from "../newest";
+import { newestPart } from "../../shared/newest-list";
 import { ProviderError, providerItemId, withDeadline } from "./http";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import {
@@ -383,21 +386,43 @@ export function createProviders({
         }
       });
 
+  // YouTube's feeds go down all at once: after one fails the other channels don't ask for theirs in vain that hour.
+  let feedsRestUntil = 0;
+  const feed = (url: string, signal: AbortSignal) =>
+    newestYouTube(url, withDeadline(signal, newestTime)).catch((error): ProviderItem[] => {
+      signal.throwIfAborted();
+      const isGone = error instanceof ProviderError && error.status === 404;
+      if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;
+      return [];
+    });
+
   return {
     cachedItem,
-    /** The saved pages whose source dates what they publish. */
-    datedFavorites: () =>
+    /** The saved pages that publish: a channel, an artist, a show or a programme, not an album or a playlist. */
+    publishers: () =>
       favorites().filter(
-        ({ provider, kind }) =>
-          (provider === "youtube" && kind === "channel") ||
-          (["soundcloud", "mixcloud", "archives"].includes(provider) && kind !== "media"),
+        (item) =>
+          (["youtube", "bandcamp"].includes(item.provider) && item.kind === "channel") ||
+          (["soundcloud", "mixcloud", "archives"].includes(item.provider) &&
+            item.kind !== "media") ||
+          (item.provider === "raiplay" && item.kind === "collection" && !pageSection(item)),
       ),
-    /** What a saved page published last, dated. */
-    newest: async ({ provider, url }: ProviderItem, signal: AbortSignal) => {
-      const deadline = withDeadline(signal, newestTime);
-      return provider === "youtube"
-        ? newestYouTube(url, deadline)
-        : (await browse[provider]({ url }, deadline)).items;
+    /** What a saved page published last. */
+    async latest({ provider, url }: ProviderItem, signal: AbortSignal): Promise<Latest> {
+      const page = (url: string) => browse[provider]({ url }, withDeadline(signal, newestTime));
+      const media = (items: ProviderItem[]) => items.filter((item) => item.kind === "media");
+      if (provider === "youtube") {
+        const dated = feedsRestUntil > Date.now() ? [] : await feed(url, signal);
+        // A feed is shorter than the list, so neither says that the other's are all there is.
+        const items = dated.length ? dated : media((await page(`${url}/videos`)).items);
+        return { items, isWhole: false };
+      }
+      const all = await page(url);
+      // A programme's episodes are in its latest season.
+      const part = provider === "raiplay" ? newestPart(all) : undefined;
+      const { items, nextCursor } = part ? await page(part.url) : all;
+      // An artist on Bandcamp publishes albums.
+      return { items: provider === "bandcamp" ? items : media(items), isWhole: !nextCursor };
     },
     async handle(request: Request, authorize = () => {}): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);

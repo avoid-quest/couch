@@ -4648,8 +4648,8 @@ export async function createHub(options: HubOptions) {
   });
   const whatsNew = createNewest({
     databasePath: options.databasePath,
-    followed: providers.datedFavorites,
-    read: providers.newest,
+    followed: providers.publishers,
+    read: providers.latest,
     onChange: () => invalidate("providers"),
   });
   const hidden = createHidden({

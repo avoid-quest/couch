@@ -1,4 +1,4 @@
-import type { ProviderId, ProviderPage } from "../../../shared/providers";
+import type { ProviderId, ProviderPage } from "./providers";
 
 const season = /\b(?:season|stagione)[\s-]+(\d+)/i;
 const seasonOf = (item: { title: string; url: string }) =>
