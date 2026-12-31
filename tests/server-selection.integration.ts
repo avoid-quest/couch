@@ -581,6 +581,118 @@ test("who queued on the house's list goes on with it once it's stopped, not with
   }
 });
 
+const songs = (page: { state: SessionState }) => page.state.queue.map((entry) => entry.id).join();
+test("after Play on and a Stop, the next song goes to what the house hears, not to a new list on that Device", async () => {
+  const f = await party();
+  try {
+    await f.play(f.phone, "film", hostId);
+    await f.phone.command({ type: "stop" });
+    await f.play(f.guest, "party", speakerId);
+    await f.phone.command({ type: "enqueue", entry: f.entry("song") });
+    await until(() => songs(f.speaker) === "party,song");
+    assert.equal(f.phone.state.playback, f.speaker.state.playback);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Device that has only chosen where its Play goes queues on what plays there", async () => {
+  const f = await party();
+  try {
+    await f.play(f.guest, "party", speakerId);
+    await f.play(f.host, "couch", hostId);
+    await f.visitor.command({ type: "playsOn", deviceId: speakerId });
+    await f.visitor.command({ type: "enqueue", entry: f.entry("song") });
+    await until(() => songs(f.speaker) === "party,song");
+  } finally {
+    await f.close();
+  }
+});
+
+for (const how of ["waits for a Device", "is on a Device that's offline"])
+  test(`a song goes to what the house hears, not to what the window shows while that ${how}`, async () => {
+    const f = await fixture();
+    try {
+      await f.play(f.speaker, "film", speakerId);
+      const film = f.speaker.state.playback!;
+      await f.phone.command({ type: "selectPlayback", playbackId: film });
+      if (how === "waits for a Device")
+        await f.speaker.command({ type: "output", deviceId: speakerId, level: 0, picture: false });
+      else f.speaker.socket.close();
+      await until(
+        () =>
+          !f.phone.state.devices?.some((it) => it.id === speakerId && it.online) ||
+          !f.phone.state.outputs?.length,
+      );
+      await f.play(f.host, "party", hostId);
+      assert.equal(f.phone.state.playback, film);
+      await f.phone.command({ type: "enqueue", entry: f.entry("song") });
+      await until(() => songs(f.host) === "party,song");
+      assert.equal(f.phone.state.playback, f.host.state.playback);
+    } finally {
+      await f.close();
+    }
+  });
+
+test("while the Couch computer is offline, a song goes to the party that plays, not to its Up next", async () => {
+  const f = await party();
+  try {
+    await f.play(f.host, "couch", hostId);
+    await f.play(f.guest, "party", speakerId);
+    f.host.socket.close();
+    await until(() => !f.visitor.state.devices?.some((it) => it.id === hostId && it.online));
+    await f.visitor.command({ type: "enqueue", entry: f.entry("song") });
+    await until(() => songs(f.speaker) === "party,song");
+  } finally {
+    await f.close();
+  }
+});
+
+for (const undone of [false, true])
+  test(`after a Stop, who had looked at the film ${undone ? "sees it again with Undo" : "doesn't go on to what is played there next"}`, async () => {
+    const f = await party();
+    try {
+      await f.play(f.host, "film", hostId);
+      await f.host.command({ type: "enqueue", entry: f.entry("later") });
+      await f.phone.command({ type: "selectPlayback", playbackId: f.host.state.playback! });
+      const stoppedId = f.host.state.player.playbackId!;
+      // One page picked it, the other had just opened.
+      await f.guest.command({ type: "stop" });
+      const looking = [f.phone, f.guest];
+      await until(() => looking.every((page) => page.state.currentEntryId === null));
+      if (undone) {
+        await f.host.command({ type: "undoStop", stoppedId });
+        await until(() => looking.every((page) => page.state.currentEntryId === "film"));
+        return;
+      }
+      await f.play(f.visitor, "next", hostId);
+      await until(() => f.host.state.currentEntryId === "next");
+      for (const page of looking) await staysOn(page, null, "next");
+    } finally {
+      await f.close();
+    }
+  });
+
+test("what a Device picked stays its pick while it waits for a Device, also once its own is stopped", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "own", phoneId);
+    await f.play(f.speaker, "list", speakerId);
+    const list = f.speaker.state.playback!;
+    await f.phone.command({ type: "selectPlayback", playbackId: list });
+    await f.speaker.command({ type: "output", deviceId: speakerId, level: 0, picture: false });
+    await until(() => !f.phone.state.outputs?.length);
+    assert.equal(f.phone.state.playback, list);
+    await f.phone.command({
+      type: "stop",
+      playbackId: f.phone.state.playbacks!.find((item) => item.title === "own")!.id,
+    });
+    await staysOn(f.phone, "list", "list");
+  } finally {
+    await f.close();
+  }
+});
+
 test("a Device goes back to its own film that waits, once what it had picked is stopped", async () => {
   const f = await fixture();
   try {

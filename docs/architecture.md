@@ -74,22 +74,23 @@ Playback at a time.
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
   Remote's Play goes to its TV.
-- **Where Queue goes** (`queued`): to what the window shows, if that plays. Only when
-  it shows nothing that plays, to what the house hears (the Couch computer's
-  Playback, else one waiting for a Device, else the newest running one that isn't on
-  somebody's own Device alone), else to what was stopped there, else to a list that
-  was stopped and has no Device left, else to a new Up next on the Couch computer.
-  The window then looks at the list it added to. A Device whose Play goes to a place
-  it chose elsewhere, a TV and an open Remote queue on what they look at, or start
-  one where their Play goes.
+- **Where Queue goes** (`queued`): to what the window shows, if that plays, or is
+  paused, on a Device that's online. Only when it shows nothing like that, to what
+  the house hears (the Couch computer's Playback, else one waiting for a Device, else
+  the newest running one that isn't on somebody's own Device alone), else to what was
+  stopped there, waits or is offline, else to such a list anywhere, else to a new Up
+  next where its Play goes, or on the Couch computer if it chose no place. It never
+  goes to a share that waits, as nobody hears a song there. The window then looks at
+  the list it added to. A TV and an open Remote queue on what they look at.
 - **What a window looks at** (`lookedAt`): `views` keeps two Playbacks for each
   Device, what it _had_ (it plays there or did last) and what a person there
   _picked_ (chose, started elsewhere or added to). The pick goes first while it
-  plays on a Device that's online, or waits for one while nothing plays here. Once
-  it's over it's over for good, whatever plays there next. Then comes what plays on
+  plays on a Device that's online, or waits for one. Once it's stopped, ended or
+  offline it's over for good, whatever plays there next. Then comes what plays on
   the Device, whoever played it there, then what it had: stopped and empty for its
-  Undo, playing where it moved, or waiting. Without any of it a window shows
-  nothing, and what others play is under Playing now. Who leaves a Live, or is
+  Undo, playing where it moved, or waiting. A new Play that goes on with a stopped
+  Playback takes it out of every other Device's view. Without any of it a window
+  shows nothing, and what others play is under Playing now. Who leaves a Live, or is
   removed from it, no longer has it.
 - A Device that has played, picked and stopped nothing since Core runs, as a phone
   that just opened Couch, has no such entry. It looks at where its Play goes, else at

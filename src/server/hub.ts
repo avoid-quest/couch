@@ -928,14 +928,15 @@ export async function createHub(options: HubOptions) {
     if (actor && on?.length) playOn.set(actor, on);
     return actor;
   };
-  // What a person at the Device picked, while that stands: it plays on a Device that is there, or it waits for one and
-  // nothing plays here.
+  // What a person at the Device picked, while that stands: it plays on a Device that is there, or waits for one. A stopped
+  // list that waits gives way to what plays here.
   const pickOf = (deviceId: string) => {
     const picked = playbacks.get(views.get(deviceId)?.picked ?? "");
     if (!picked || !reaches(picked, deviceId)) return undefined;
-    if (picked.outputs.length) return !isStopped(picked) && isOnline(picked) ? picked : undefined;
-    const own = memberOf(deviceId);
-    return stateOf(picked).queue.length && (!own || isStopped(own)) ? picked : undefined;
+    if (goesOn(picked)) return picked;
+    const own = memberOf(deviceId),
+      waits = !picked.outputs.length && !!stateOf(picked).queue.length;
+    return waits && (!own || isStopped(own)) ? picked : undefined;
   };
   // What plays on a Device, by whoever, is what it has. A pick that is over is over for good, whatever plays there next:
   // the Device goes back to what it had, or stays with the pick if that was stopped too.
@@ -1086,6 +1087,9 @@ export async function createHub(options: HubOptions) {
   };
   const isOnline = (playback: Playback) =>
     mpvPlayback === playback || playback.outputs.some((output) => newest(output.deviceId));
+  // It plays, or is paused, on a Device that is there, or it waits for one.
+  const goesOn = (playback: Playback) =>
+    !isStopped(playback) && (!playback.outputs.length || isOnline(playback));
   const isRunning = (playback: Playback) => {
     const { currentEntryId, player } = stateOf(playback);
     return (
@@ -3090,6 +3094,14 @@ export async function createHub(options: HubOptions) {
     let playback = on ? servedBy(deviceId) : memberOf(deviceId);
     if (playback && stays(playback)) {
       requireProgramme(playback, actorId);
+      // Who had or picked what was stopped here doesn't go on to what plays here now.
+      if (isStopped(playback))
+        for (const [id, { had, picked }] of views)
+          if (id !== actorId)
+            views.set(id, {
+              had: had === playback.id ? undefined : had,
+              picked: picked === playback.id ? undefined : picked,
+            });
       // A shared source takes its outputs only once the Session admits it.
       const next = source ? playback.outputs : (outputs ?? completed(playback, deviceId, actorId));
       if (next !== playback.outputs) assign(playback, next);
@@ -3126,30 +3138,25 @@ export async function createHub(options: HubOptions) {
   };
   // Queue goes to what the window shows, if that plays. Only when it shows nothing that plays, it goes to what the house
   // hears, else to what was stopped there, else to a stopped list that has no Device left. The window then looks at the
-  // list it added to. A Device whose Play goes elsewhere, an open Remote and a TV queue on what they look at.
+  // list it added to. An open Remote and a TV queue on what they look at.
   const queued = (actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId();
-    if (
-      (chosen.has(actorId) && playsOn(actorId).deviceId !== actorId) ||
-      remoteControllers.has(actorId) ||
-      actorId === hostId() ||
-      store.deviceTv(actorId)
-    )
+    if (remoteControllers.has(actorId) || actorId === hostId() || store.deviceTv(actorId))
       return viewed(actor);
-    const inView = views.has(actorId) || memberOf(actorId) ? lookedAt(actorId) : undefined;
+    // One that has done nothing yet has nothing in view but what plays where its Play goes.
+    const inView = views.has(actorId) ? lookedAt(actorId) : memberOf(playsOn(actorId).deviceId);
     // What somebody plays on their own Device alone, but the Couch computer, a window sees and controls, but doesn't add to
     // unasked.
     const isShared = ({ outputs }: Playback) =>
       outputs.length !== 1 || !outputs[0]?.local || outputs[0].deviceId === hostId();
     // Nobody hears a share that waits for a Device, and a Live has no Up next.
+    const isHeard = (playback: Playback) => !!playback.outputs.length || !sourceOf(playback);
     const takesQueue = (playback: Playback) =>
-      isShared(playback) &&
-      intentOf(playback) !== "live" &&
-      (!!playback.outputs.length || !sourceOf(playback));
+      isShared(playback) && isHeard(playback) && intentOf(playback) !== "live";
     const playback =
-      (inView && !isStopped(inView) ? inView : undefined) ??
-      houseHears(actorId, (playback) => !isStopped(playback) && takesQueue(playback)) ??
-      inView ??
+      (inView?.outputs.length && goesOn(inView) ? inView : undefined) ??
+      houseHears(actorId, (playback) => goesOn(playback) && takesQueue(playback)) ??
+      (inView && isHeard(inView) ? inView : undefined) ??
       houseHears(actorId, takesQueue) ??
       own(actor, undefined, queuesOn(actorId));
     requireProgramme(playback, actorId);

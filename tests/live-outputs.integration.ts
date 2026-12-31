@@ -524,6 +524,11 @@ test("a share that waits for a device stays with who shares and who received it,
     assert.equal(queued.ok, true, queued.error);
     await until(() => titles(laptop).join() === "song");
     assert.equal(titles(f.publisher).length, 1);
+    // Nor is what the device queues that still shows it: nobody would hear that song there.
+    const added = await f.receiver.command({ type: "enqueue", entry: ordinary(f, "mine") });
+    assert.equal(added.ok, true, added.error);
+    await until(() => titles(f.receiver).join() === "mine");
+    assert.equal(titles(f.publisher).length, 1);
   } finally {
     await f.close();
   }
