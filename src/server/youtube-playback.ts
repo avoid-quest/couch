@@ -23,7 +23,7 @@ import {
 import { ExtractionError } from "./media-errors";
 import type { WebMediaSource } from "./web-media";
 
-type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean };
+type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean; playlist?: boolean };
 
 function candidates(formats: readonly StreamFormat[]) {
   return formats.flatMap((f) =>
@@ -190,7 +190,7 @@ export async function selectYouTubeMedia(
   };
 
   // YouTube sends HLS as fast as the line goes. A file comes hardly faster than it plays, and is refused at times.
-  if (hls && (delivery.live || !soundOnly || !audio)) {
+  if (hls && (delivery.live || !soundOnly || !audio || options.playlist)) {
     if (delivery.live || !sizes.length) return fromHls(hls);
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;

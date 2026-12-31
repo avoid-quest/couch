@@ -157,6 +157,9 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const refused = await selectYouTubeMedia(delivery, { ...options, fetch: refusing, output });
   expect(refused.source).toBe("https://manifest.googlevideo.com/original.m3u8");
   expect(refused.hls).toBe(true);
+  // Its renewed link is a playlist again, though YouTube sends the file by then.
+  const renewed = await selectYouTubeMedia(delivery, { ...options, fetch, output, playlist: true });
+  expect(renewed.source).toBe(refused.source);
 });
 
 test("HLS gives a device with VP9 that picture, though H.264 of its size has more bits, and others H.264", async () => {
