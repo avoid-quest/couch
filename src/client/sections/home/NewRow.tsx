@@ -35,7 +35,14 @@ export const NewRow = memo(function NewRow() {
   if (newest.error && !newest.data)
     return <DidntLoadShelf title={title} error={newest.error} onRetry={newest.refetch} />;
   return (
-    <RowPlace id="new" title={title} shape="video" loading={isReading && !items.length}>
+    <RowPlace
+      id="new"
+      title={title}
+      shape="video"
+      loading={isReading && !items.length}
+      error={newest.error}
+      onRetry={newest.refetch}
+    >
       {!!items.length && (
         <Shelf title={title}>
           {items.map((item, index) => (

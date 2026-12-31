@@ -420,7 +420,12 @@ export function createProviders({
       const all = await page(url);
       // A programme's episodes are in its latest season.
       const part = provider === "raiplay" ? newestPart(all) : undefined;
-      const { items, nextCursor } = part ? await page(part.url) : all;
+      const list = part ? await page(part.url) : all;
+      // A longer season can have its newest at its end, and RaiPlay gives it whole.
+      const { items, nextCursor } =
+        part && list.nextCursor
+          ? await loadRaiPlayProgramme(part.url, withDeadline(signal, newestTime)).catch(() => list)
+          : list;
       // An artist on Bandcamp publishes albums.
       return { items: provider === "bandcamp" ? items : media(items), isWhole: !nextCursor };
     },

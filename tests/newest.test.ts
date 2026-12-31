@@ -5,7 +5,8 @@ import { createProviders } from "../src/server/providers";
 import { newestYouTube } from "../src/server/providers/youtube";
 import type { ProviderItem } from "../src/shared/providers";
 
-const day = 86_400_000;
+const hour = 60 * 60_000;
+const day = 24 * hour;
 const today = Date.parse("2026-12-31T12:00:00Z");
 const channel = (name: string): ProviderItem => ({
   id: name,
@@ -106,6 +107,26 @@ test("each source is asked at most once an hour, also one that doesn't answer, w
   close();
 });
 
+test("New goes on after the computer's clock was wrong and is put right", async () => {
+  const answers = { page: ["b", "a"].map(undated) };
+  const { asked, lookTwice, pass, close } = couch(["page"], answers);
+  await lookTwice();
+  // A year ahead: something appears there, and is as new as anything can be once the clock is right again.
+  pass(365 * day);
+  answers.page = ["c", "b", "a"].map(undated);
+  expect((await lookTwice()).titles).toEqual(["c"]);
+  pass(-365 * day);
+  expect((await lookTwice()).titles).toEqual(["c"]);
+  expect(asked).toHaveLength(3);
+  // From here on it is asked once an hour again.
+  await lookTwice();
+  expect(asked).toHaveLength(3);
+  pass(hour);
+  await lookTwice();
+  expect(asked).toHaveLength(4);
+  close();
+});
+
 test("what nobody follows any more leaves New", async () => {
   const follows = ["stays", "goes"];
   const { look, lookTwice, close } = couch(follows, {
@@ -118,7 +139,6 @@ test("what nobody follows any more leaves New", async () => {
   close();
 });
 
-const hour = 60 * 60_000;
 test("without dates the first read remembers, a later one shows what appeared, and real dates win once they come", async () => {
   const answers: Record<string, ProviderItem[] | Error> = {
     channel: ["c", "b", "a"].map(undated),
@@ -160,6 +180,52 @@ test("an old one that moves up into a list that goes on isn't new; in a whole on
     expect((await lookTwice()).titles).toEqual([]);
     close();
   }
+});
+
+test("a label's new release is new though it has hundreds, and what it has isn't new again", async () => {
+  const old = Array.from({ length: 500 }, (_, index) => undated(`old-${index}`));
+  const answers = { label: old };
+  const { lookTwice, pass, close } = couch(["label"], answers, true);
+  await lookTwice();
+  pass(hour);
+  answers.label = [undated("release"), ...old];
+  expect((await lookTwice()).titles).toEqual(["release"]);
+  pass(hour);
+  expect((await lookTwice()).titles).toEqual(["release"]);
+  close();
+});
+
+test("a page taken out of Saved and put back within the hour keeps its news, also without dates", async () => {
+  const follows = ["stays", "back"];
+  const answers = { stays: [track("stays", 1)], back: [undated("old")] };
+  const { look, lookTwice, pass, close } = couch(follows, answers);
+  await lookTwice();
+  pass(hour);
+  answers.back = [undated("appeared"), undated("old")];
+  expect((await lookTwice()).titles).toEqual(["appeared", "stays"]);
+  // Long after Core last read it.
+  pass(3 * hour);
+  follows.pop();
+  expect((await lookTwice()).titles).toEqual(["stays"]);
+  pass(hour / 2);
+  follows.push("back");
+  expect((await look()).titles).toEqual(["appeared", "stays"]);
+  // Away for longer it is forgotten.
+  follows.pop();
+  await lookTwice();
+  pass(hour);
+  await lookTwice();
+  follows.push("back");
+  expect((await lookTwice()).titles).toEqual(["stays"]);
+  close();
+});
+
+test("an item twice in one answer is new once, with the date one of them has", async () => {
+  const { lookTwice, close } = couch(["page"], { page: [track("video", 1), undated("video")] });
+  const { titles, dates } = await lookTwice();
+  expect(titles).toEqual(["video"]);
+  expect(dates).toEqual([track("video", 1).publishedAt]);
+  close();
 });
 
 test("a page that fails at first remembers at its first answer", async () => {

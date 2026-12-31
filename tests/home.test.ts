@@ -221,8 +221,8 @@ test("Undo of a move or of Reset leaves a row where somebody else put it since",
 test("a row goes back under the nearest one that is left of those it stood under", () => {
   const moved: HomeChange[] = [{ id: "radio", after: [] }];
   expect(above(start, "radio").slice(0, 3)).toEqual(["upNext", "recent", "later"]);
-  const rows = undone(start, moved, [{ remove: "upNext" }, { remove: "recent" }]);
-  expect(ids(rows).slice(0, 4)).toEqual(["continue", blob.id, "later", "radio"]);
+  const rows = ids(undone(start, moved, [{ remove: "upNext" }, { remove: "recent" }]));
+  expect(rows[rows.indexOf("radio") - 1]).toBe("later");
 });
 
 test("Core refuses what isn't a row", async () => {
@@ -267,6 +267,20 @@ test("a browser brings the Home it had, whatever is left of it, and only once", 
   expect(own).toEqual({ rows: [{ id: "radio", shown: false }, blob], arranged: true });
   ownHomeMoved(storage);
   expect(ownHome(storage)).toBeUndefined();
+});
+
+test("New stands under Continue also for somebody who had arranged their Home before", async () => {
+  const home = house();
+  const [first, ...rest] = defaultHomeRows.filter(({ id }) => id !== "new");
+  const before = [...(first ? [first] : []), ...rest.toReversed()];
+  const own = ownHome({
+    getItem: (key) => (key === "couch.home-rows" ? JSON.stringify(before) : null),
+  });
+  if (own) await home.bring(own.rows, own.arranged);
+  const rows = ids(await home.rows());
+  expect(rows[rows.indexOf("continue") + 1]).toBe("new");
+  expect(rows.filter((id) => id !== "new")).toEqual(ids(before));
+  home.close();
 });
 
 test("rows a browser never had stand at their own place in the Home it brings, not at its end", async () => {
