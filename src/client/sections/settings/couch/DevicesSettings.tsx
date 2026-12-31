@@ -10,12 +10,15 @@ import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { Button, Input } from "@avoid.quest/ui";
 import { formatSeen } from "@/time-format";
-import { Laptop, MonitorSmartphone, Smartphone, Tv } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Laptop, MonitorSmartphone, Plus, Smartphone, Tv } from "lucide-react";
 import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
 import { cn } from "@/lib/utils";
-import { isTouch } from "@/session/presentation";
+import { lineStart } from "@/session/play-ways";
+import { isTouch, thisDevice } from "@/session/presentation";
+import { settingsPages } from "../../../../shared/settings-pages";
+import { SavedField } from "../SavedField";
 import { isToldAt } from "./device-change";
-import { RenameCouch } from "./RenameCouch";
 import { Confirm } from "@/components/Confirm";
 
 /** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
@@ -53,6 +56,7 @@ export function DevicesSettings({
   urls,
   identity,
   remoteControlEnabled,
+  lanError,
   administratorClaimed,
   hostName = "Couch",
   online = new Set(),
@@ -66,6 +70,8 @@ export function DevicesSettings({
   urls: string[];
   identity: DeviceIdentity;
   remoteControlEnabled: boolean;
+  /** Why the network can't be used. */
+  lanError?: string | null;
   administratorClaimed: boolean;
   hostName?: string;
   /** Devices connected now, from the session state. */
@@ -146,30 +152,45 @@ export function DevicesSettings({
     if (!claiming.isPending) claiming.mutate(code.trim());
   }
 
-  // Pairing, then the paired Devices (like Bluetooth), then the rare admin handover. Pairing heads the list's rows:
-  // an untitled section of its own would leave a gap that reads as an empty row.
+  // Pairing, then the Couch and its Devices, then the rare admin handover.
   return (
     <>
       <SettingsSection data-devices>
         {manager && (
-          <SettingsRow
-            label="New device"
-            description={
-              !remoteControlEnabled
-                ? "Turn on Share on network in Network first."
-                : `Show a code to scan or type on the new device.${host && !administratorClaimed && paired === false ? " The first device you pair becomes the admin." : ""}`
-            }
-          >
+          <div className="mt-0! flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
             <Button
               ref={pairingRef}
               data-page-first
-              variant="outline"
+              size="lg"
               disabled={!connected || !pairUrl || !remoteControlEnabled}
               onClick={() => setPairingOpen(true)}
             >
+              <Plus aria-hidden="true" />
               Pair a device
             </Button>
-          </SettingsRow>
+            {!remoteControlEnabled || !pairUrl ? (
+              <p className="text-meta text-pretty text-muted-foreground">
+                {!remoteControlEnabled
+                  ? "First turn on Share on network, in"
+                  : `${lanError ?? "This Couch has no address on your network yet."} More in`}{" "}
+                <Link
+                  to={settingsPages.network.path}
+                  className="text-foreground underline underline-offset-4"
+                >
+                  Network
+                </Link>
+                .
+              </p>
+            ) : (
+              host &&
+              !administratorClaimed &&
+              paired === false && (
+                <p className="text-meta text-muted-foreground">
+                  The first device you pair becomes the admin.
+                </p>
+              )
+            )}
+          </div>
         )}
         {manager && (
           <PairingDialog
@@ -181,26 +202,25 @@ export function DevicesSettings({
             openerRef={pairingRef}
           />
         )}
-        {devices.isSuccess &&
-          !host &&
-          manager &&
-          !devices.data.some((device) => device.role === "host") && (
-            <SettingsRow
-              label={
-                <DeviceName kind={hostTv ? "tv" : "computer"} online>
-                  {hostName}
-                </DeviceName>
-              }
-              description="Runs this Couch"
-            >
-              <RenameCouch
-                credentials={credentials}
-                connected={connected}
-                name={hostName}
-                onRenamed={refreshDevices}
-              />
-            </SettingsRow>
-          )}
+        {manager && !host && (
+          <SavedField
+            id="couch-name"
+            label="Name of this Couch"
+            value={hostName}
+            disabled={!connected}
+            onSave={(name) => apiSend(credentials, "/api/settings", { name }).then(refreshDevices)}
+          />
+        )}
+        {devices.isSuccess && !devices.data.some((device) => device.role === "host") && (
+          <SettingsRow
+            label={
+              <DeviceName kind={hostTv ? "tv" : "computer"} online>
+                {hostName}
+              </DeviceName>
+            }
+            description="Runs this Couch"
+          />
+        )}
         {devices.isPending ? (
           <SettingsRowsSkeleton />
         ) : devices.isError ? (
@@ -228,15 +248,13 @@ export function DevicesSettings({
                     online={device.role === "host" || isOnline(device)}
                   >
                     {device.name}
-                    {device.id === selfId && (
-                      <span className="text-muted-foreground"> (this device)</span>
-                    )}
                   </DeviceName>
                 }
                 description={
                   device.role === "host"
                     ? "Runs this Couch"
                     : [
+                        device.id === selfId && lineStart(thisDevice()),
                         device.role === "administrator" && "Admin",
                         isOnline(device)
                           ? "Online"
@@ -250,21 +268,13 @@ export function DevicesSettings({
                 }
                 problem={problem([device])}
               >
-                {!host && manager && device.role === "host" && (
-                  <RenameCouch
-                    credentials={credentials}
-                    connected={connected}
-                    name={device.name}
-                    onRenamed={refreshDevices}
-                  />
-                )}
                 {/* A left-behind duplicate offers only Forget. */}
                 {manager &&
                   device.role !== "host" &&
                   device.id !== selfId &&
                   (stale.includes(device) ? (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       disabled={pending}
                       onClick={() => setRemoving([device])}
                     >
@@ -291,7 +301,7 @@ export function DevicesSettings({
                 description={`${stale.length} offline devices share a name with a newer one.`}
                 problem={problem(stale)}
               >
-                <Button variant="outline" disabled={pending} onClick={() => setRemoving(stale)}>
+                <Button variant="secondary" disabled={pending} onClick={() => setRemoving(stale)}>
                   Forget all
                 </Button>
               </SettingsRow>
