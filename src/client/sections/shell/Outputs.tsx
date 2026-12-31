@@ -368,7 +368,8 @@ function Mixer({
         )}
       </div>
       {/* Room at the sides for the controls that pull back past the text ("…", Move here) and their focus. */}
-      <div className="-mx-3 min-h-0 overflow-y-auto overscroll-contain px-3">
+      {/* In a sheet the sheet scrolls, not this: containing the scroll here would leave a finger with nothing to move. */}
+      <div className="-mx-3 min-h-0 overflow-y-auto px-3 in-data-[slot=popover-content]:overscroll-contain">
         {state.compressor && state.player.playbackId && (
           <CompressorControls
             key={state.playback}
