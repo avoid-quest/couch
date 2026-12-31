@@ -10,6 +10,7 @@ import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
 import { Confirm } from "@/components/Confirm";
+import { Advanced } from "../Advanced";
 
 const empty: SourceCredentials = { origin: "", token: "" };
 const updated = (at: number | null) =>
@@ -105,7 +106,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
             problem={problem("avoid?refresh=true") || <Problem error={builtIn?.error} />}
           >
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={!canWrite}
               onClick={() => update("avoid?refresh=true", "GET")}
             >
@@ -148,7 +149,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
               }
             >
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={!canWrite}
                 onClick={() => update(refreshPath(source), "POST")}
               >
@@ -170,10 +171,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
         )}
       </SettingsSection>
       <form onSubmit={add}>
-        <SettingsSection
-          title="Add playlist"
-          description="An extended M3U URL. Adding it again refreshes it."
-        >
+        <SettingsSection title="Add a list" description="Adding one again updates it.">
           <SettingsRow label="Name" htmlFor="radio-source-name">
             <Input
               className="w-full"
@@ -186,7 +184,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
               value={name}
             />
           </SettingsRow>
-          <SettingsRow label="M3U URL" htmlFor="radio-source-url">
+          <SettingsRow label="Address of an M3U list" htmlFor="radio-source-url">
             <Input
               className="w-full"
               disabled={!canWrite}
@@ -199,22 +197,26 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
               value={url}
             />
           </SettingsRow>
-          <SettingsRow
-            label="Guide URL"
-            htmlFor="radio-guide-url"
-            description="Optional. Leave it blank to use the guide the playlist names."
-          >
-            <Input
-              className="w-full"
-              disabled={!canWrite}
-              id="radio-guide-url"
-              maxLength={4096}
-              onChange={(event) => setGuideUrl(event.target.value)}
-              placeholder="https://example.com/guide.xml"
-              type="url"
-              value={guideUrl}
-            />
-          </SettingsRow>
+          <Advanced>
+            <SettingsSection>
+              <SettingsRow
+                label="Address of its guide"
+                htmlFor="radio-guide-url"
+                description="Without one, the guide the list names is used."
+              >
+                <Input
+                  className="w-full"
+                  disabled={!canWrite}
+                  id="radio-guide-url"
+                  maxLength={4096}
+                  onChange={(event) => setGuideUrl(event.target.value)}
+                  placeholder="https://example.com/guide.xml"
+                  type="url"
+                  value={guideUrl}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          </Advanced>
           <div>
             <Button type="submit" disabled={!canWrite || !name.trim() || !url.trim()}>
               {mutation.isPending && mutation.variables?.body ? "Adding…" : "Add"}
