@@ -1,34 +1,33 @@
-import { useCallback, type RefObject } from "react";
-import { ArrowLeft, Info } from "lucide-react";
+import { useCallback } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { DigitalClock } from "@/components/DigitalClock";
 import { cn } from "@/lib/utils";
 import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { useShell } from "@/sections/shell/shell-context";
 import { PlayerEndTime } from "./PlayerInfo";
+import { PlayingMenu } from "./PlayingMenu";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
 /**
  * The top line shows and hides with the band. Over a video it is one line, as in YouTube's and Netflix's fullscreen:
- * Back, the title (opening Details) with its relationship links under it, and at the right the end time and, on the
- * TV, the clock and Info. Beside artwork Info sits at the top right, with Back, a Remote's TV status, and Stop
- * sharing while this device shares (docs/live-inputs.md).
+ * Back, the title (opening Details) with its relationship links under it, and at the right the end time, on the TV the
+ * clock, and what one can do with it. Beside artwork that sits at the top right too, with Back, a Remote's TV status,
+ * and Stop sharing while this device shares (docs/live-inputs.md).
  */
 export function PlayerTop({
   shown,
   peek,
-  info,
-  infoToggle,
+  infoShown,
   onInfo,
   identifyControls,
 }: {
   shown: boolean;
   /** A TV's keys act on the picture: the line only says what plays. */
   peek: boolean;
-  info: boolean;
-  infoToggle: RefObject<HTMLButtonElement | null>;
-  onInfo: (byPointer: boolean) => void;
+  infoShown: boolean;
+  onInfo: () => void;
   /** Where Identify song puts its button over a picture. */
   identifyControls: (element: HTMLDivElement | null) => void;
 }) {
@@ -63,21 +62,9 @@ export function PlayerTop({
       <ArrowLeft aria-hidden="true" />
     </Button>
   );
-  const infoButton = (
-    <Button
-      ref={infoToggle}
-      data-info-toggle
-      variant="ghost"
-      size="icon-lg"
-      className="-mr-2.5 size-(--player-target) shrink-0 text-foreground"
-      aria-label="Info"
-      title="Info"
-      aria-expanded={info}
-      aria-controls="player-info"
-      onClick={(event) => onInfo(event.detail > 0)}
-    >
-      <Info aria-hidden="true" />
-    </Button>
+  // What a device shares can't be saved or listed, and a Live's listeners ask Couch for nothing they don't need.
+  const menu = current && !current.liveSourceId && (
+    <PlayingMenu infoShown={infoShown} onInfo={onInfo} />
   );
   return (
     <div
@@ -111,7 +98,7 @@ export function PlayerTop({
 
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <SharingInPlayer />
-            {current && artworkStage && infoButton}
+            {artworkStage && menu}
           </div>
         </div>
       )}
@@ -128,17 +115,12 @@ export function PlayerTop({
           >
             {linkedTitle}
           </h1>
-          <div className="row-start-2 flex shrink-0 items-baseline gap-4 text-base text-muted-foreground tabular-nums">
+          <div className="row-start-2 flex shrink-0 items-center gap-4 text-base text-muted-foreground tabular-nums">
             {sharing && <SharingInPlayer />}
             {!radio && <PlayerEndTime state={state} className="max-sm:hidden" />}
             {tvPresentation && <DigitalClock />}
-            <div
-              ref={identifyControls}
-              className={cn("self-center empty:hidden", peek && "invisible")}
-            />
-            {tvPresentation && (
-              <span className={cn("self-center", peek && "invisible")}>{infoButton}</span>
-            )}
+            <div ref={identifyControls} className={cn("empty:hidden", peek && "invisible")} />
+            <span className={cn(peek && "invisible")}>{menu}</span>
           </div>
           {(byline || context) && (
             <div className="col-start-2 col-end-4 flex min-w-0 items-baseline gap-x-3 text-base text-muted-foreground [&_[data-media-context]]:text-base">

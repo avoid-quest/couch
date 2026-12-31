@@ -4,11 +4,9 @@ import { collectionLinks } from "@/collection-target";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { ContentLink } from "@/components/ContentLink";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
-import { RowOptions } from "@/components/RowMenu";
 import { SearchNames } from "@/components/SearchNames";
 import { queueItemLocation } from "@/detail-navigation";
 import { searchLocation } from "@/search";
-import { useHomeVerb } from "@/sections/home/home-rows";
 import { sourceLabel } from "@/source-label";
 import { linkTarget } from "../../../shared/providers";
 import { radioShowNames } from "../../../shared/radio";
@@ -18,7 +16,6 @@ import { usePlaying } from "./usePlaying";
 export function usePlayerCopy() {
   const { credentials, connected, current, show, title, station, radio, artworkStage } =
     usePlaying();
-  const homeVerb = useHomeVerb();
   const radioGuides = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: connected && radio,
@@ -69,7 +66,6 @@ export function usePlayerCopy() {
         collection={artworkStage ? current.collection : undefined}
         radio={station}
       />
-      {page && <RowOptions title={page.title} actions={homeVerb(page)} />}
     </span>
   );
   const trail = current && (
@@ -90,6 +86,8 @@ export function usePlayerCopy() {
   );
   return {
     detailHref,
+    page,
+    stationInfo: radio ? stationDetails.data : undefined,
     byline,
     context,
     trail,

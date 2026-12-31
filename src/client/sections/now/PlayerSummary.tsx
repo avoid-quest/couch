@@ -1,9 +1,11 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { Music2 } from "lucide-react";
-import { Description } from "@/components/DetailHeader";
+import { Button } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { RadioStationLine } from "@/components/RadioSchedule";
 import { titleFit, titleLength } from "@/components/Stage";
+import { useDetailNavigation } from "@/detail-navigation";
+import { InfoText } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
@@ -19,8 +21,9 @@ export function PlayerSummary({
   /** What one can do with it here. */
   children: ReactNode;
 }) {
-  const { current, player, show, title, artwork, radio, live, separate } = usePlaying();
-  const { byline, context, linkedTitle, stationTags } = usePlayerCopy();
+  const { current, player, show, title, artwork, live, separate } = usePlaying();
+  const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
+  const detailNavigation = useDetailNavigation();
   // The artwork stands at its own shape (docs/design.md, Room).
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
@@ -74,8 +77,16 @@ export function PlayerSummary({
           hidden={!info}
           className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
         >
-          {byline && !live && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
-          {radio && <Description text={show?.description} />}
+          {info && <InfoText />}
+          {info && detailHref && (
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              onClick={() => detailNavigation.open(detailHref)}
+            >
+              Details
+            </Button>
+          )}
         </div>
         {nowPlaying && (
           <p role="status" className="text-sm text-pretty text-muted-foreground">

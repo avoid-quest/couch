@@ -6,8 +6,7 @@ import { usePlaybackClock } from "@/session/playback-clock";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
-import { Button, ButtonGroup, Input, PopoverContent } from "@avoid.quest/ui";
-import { toolPanel } from "@/components/PlaybackTransport";
+import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
 import type {
@@ -292,8 +291,8 @@ function usePlaybackCommands({
   return { disabled, idle: disabled || !player.playbackId, command, saveDefault, messages };
 }
 
-type View = "subtitles" | "audio" | "speed" | "quality" | "chapters" | "audioDelay";
-const viewTitles: Record<View, string> = {
+export type PlaybackView = "subtitles" | "audio" | "speed" | "quality" | "chapters" | "audioDelay";
+const viewTitles: Record<PlaybackView, string> = {
   subtitles: "Subtitles",
   audio: "Audio",
   speed: "Speed",
@@ -301,30 +300,35 @@ const viewTitles: Record<View, string> = {
   chapters: "Chapters",
   audioDelay: "Audio delay",
 };
-export const playbackMenuRow = "h-11 w-full justify-start gap-3 rounded-none px-3 font-normal";
+export const playbackMenuRow = "h-11 w-full justify-start gap-3 px-2 font-normal";
 
 /**
- * The gear's menu, as YouTube's: a small menu above the gear over the picture, each row its setting and current value,
- * and a submenu that replaces it in place under a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and
- * Audio track rows; Details ends it. It is the Popover's content; PlaybackGear owns the Popover and its trigger.
+ * What Options opens: each row its setting and current value, and a page of choices that replaces the rows in place under
+ * a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and Audio track rows. PlaybackGear owns the panel.
  * `tracks` is false where there is no picture (audio), so Subtitles and Audio stay out.
  */
 export function PlaybackMenu({
   details,
   tracks: showTracks = true,
-  trigger,
+  view,
+  setView,
   ...props
-}: PlaybackSettingsProps & { details?: ReactNode; tracks?: boolean; trigger: HTMLElement | null }) {
+}: PlaybackSettingsProps & {
+  details?: ReactNode;
+  tracks?: boolean;
+  /** The setting whose choices show in place of the rows. */
+  view: PlaybackView | null;
+  setView: (view: PlaybackView | null) => void;
+}) {
   const { entry, player, credentials, connected } = props;
   const controls = playbackControls({ controls: props.controls });
   const playbackClock = usePlaybackClock();
   const { disabled, idle, command, saveDefault, messages } = usePlaybackCommands(props);
-  const [view, setView] = useState<View | null>(null);
   // Subtitles and Speed are Video.js's own choices on CouchPlayer's media, which sends them to Core.
   const captions = useCaptionsOptions({ disabled });
   const rate = usePlaybackRateOptions({ disabled: idle, formatRate: speedLabel });
   const content = useRef<HTMLDivElement>(null);
-  const opener = useRef<View | null>(null);
+  const opener = useRef<PlaybackView | null>(null);
   // A submenu lands on its chosen value, as a menu's open state does; Back lands on the row that opened it.
   useEffect(() => {
     const menu = content.current;
@@ -349,7 +353,7 @@ export function PlaybackMenu({
   const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
   const quality = videoQualityOffers(props.videoQualities ?? {}, entry?.quality);
   // Audio is a choice only with more than one track, as YouTube's Audio track row.
-  const rows: { view: View; value: string }[] = [
+  const rows: { view: PlaybackView; value: string }[] = [
     ...(controls.programme && showTracks
       ? [{ view: "subtitles" as const, value: captions?.selectedLabel ?? "Off" }]
       : []),
@@ -396,7 +400,7 @@ export function PlaybackMenu({
           <p className="py-2 text-muted-foreground">None in this video</p>
         )}
         {subtitles.length > 0 && saveDefault("subtitles", "subtitles")}
-        <div className="-mx-3 grid gap-2 border-t px-3 pt-2">
+        <div className="grid gap-2 border-t pt-2">
           <SubtitleUpload
             playbackId={player.playbackId}
             credentials={credentials}
@@ -490,50 +494,29 @@ export function PlaybackMenu({
         }
       />
     ) : null;
-  // The Back row stays while a long list (subtitle languages, chapters) scrolls under it.
   return (
-    <PopoverContent
-      ref={content}
-      data-player-menu
-      {...toolPanel(trigger)}
-      collisionPadding={16}
-      aria-label={view ? viewTitles[view] : "Playback"}
-      flush
-      // A phone on its side has no room for it below the title, so there it may cover the title.
-      className="max-h-[calc(var(--available-height)/var(--interface-scale)-var(--player-top,0px)-1rem)] overflow-hidden [@media(max-height:500px)]:max-h-[calc(var(--available-height)/var(--interface-scale))]"
-      // Back in a submenu returns to the menu, as on YouTube and a TV's own menus; Back on the menu closes it.
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && view) {
-          event.preventBaseUIHandler();
-          event.stopPropagation();
-          setView(null);
-        }
-      }}
-    >
+    <div ref={content} data-player-menu className="grid min-w-0">
       {permittedView ? (
         <>
-          <div className="flex shrink-0 items-center gap-1 border-b px-1 py-1">
+          <div className="mb-1 flex items-center gap-1 border-b pb-1">
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Back to Playback"
-              title="Back to Playback"
+              aria-label="Back to Options"
+              title="Back to Options"
               onClick={() => setView(null)}
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
             <h2 className="text-sm font-medium">{viewTitles[permittedView]}</h2>
           </div>
-          <div
-            data-view-body
-            className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain px-3 py-2"
-          >
+          <div data-view-body className="grid gap-2 py-1">
             {body}
             {messages}
           </div>
         </>
       ) : (
-        <div className="min-h-0 overflow-y-auto py-1">
+        <div className="grid">
           {rows.map((item) => (
             <Button
               key={item.view}
@@ -553,6 +536,6 @@ export function PlaybackMenu({
           {details}
         </div>
       )}
-    </PopoverContent>
+    </div>
   );
 }

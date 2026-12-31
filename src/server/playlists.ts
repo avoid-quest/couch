@@ -261,6 +261,14 @@ export function createPlaylists({
     return upNext(playedBy);
   };
 
+  /** What plays or waits, as an entry of its own: the same thing can be in several lists. */
+  const queuedEntry = (entryId: unknown, playedBy?: PlaybackActor): QueueEntry => {
+    const entry = queue(playedBy).find(({ id }) => id === entryId);
+    if (!entry) throw new PlaylistError("This isn't playing anymore.", 404);
+    if (entry.liveSourceId) throw new PlaylistError("What a device shares can't be saved.");
+    return { ...entry, id: SecureRandom.uuidV4Unsafe() };
+  };
+
   return {
     /** Takes several out at once (saved.ts). */
     take(asked: Parameters<Take>[0]) {
@@ -312,12 +320,18 @@ export function createPlaylists({
           const input = await body(request);
           authorize();
           const source = input.source === undefined ? undefined : playlistSource(input.source);
-          fields(input, source ? ["source"] : ["name", "scope"]);
+          const starts = input.entryId !== undefined;
+          fields(input, source ? ["source"] : starts ? ["name", "entryId"] : ["name", "scope"]);
           // Resolve source lists before opening the write transaction so a vanished
           // playlist or a failed resolver leaves no partial save behind.
           const resolution = source
             ? await resolvedSource(resolveSource, source)
-            : { name: input.name, entries: selectedQueue(input.scope, playedBy) };
+            : {
+                name: input.name,
+                entries: starts
+                  ? [queuedEntry(input.entryId, playedBy)]
+                  : selectedQueue(input.scope, playedBy),
+              };
           if (source) authorize();
           const name = playlistName(resolution.name);
           const entries = capturePlaylistEntries(resolution.entries);
@@ -401,6 +415,14 @@ export function createPlaylists({
                 capturePlaylistEntries(selectedQueue(input.scope, playedBy)),
               );
               break;
+            case "add": {
+              fields(input, ["revision", "operation", "entryId"]);
+              const added = queuedEntry(input.entryId, playedBy);
+              if (entries.some((entry) => entry.source === added.source))
+                throw new PlaylistError("It's already in this list.", 409);
+              row.entries = JSON.stringify(capturePlaylistEntries([...entries, added]));
+              break;
+            }
             case "remove":
             case "move": {
               fields(

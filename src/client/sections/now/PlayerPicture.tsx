@@ -27,6 +27,7 @@ export function PlayerPicture({
   queueOpen,
   queueBeside,
   closeQueue,
+  closeInfo,
   fullscreen,
 }: {
   surface: () => HTMLElement | null | undefined;
@@ -38,6 +39,8 @@ export function PlayerPicture({
   queueOpen: boolean;
   queueBeside: boolean;
   closeQueue: () => void;
+  /** While Info covers the picture, a press beside it only closes it. */
+  closeInfo?: () => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
   const {
@@ -94,7 +97,8 @@ export function PlayerPicture({
   };
   const touchTaps = useTouchTaps(
     () => {
-      if (dismissQueue) closeQueue();
+      if (closeInfo) closeInfo();
+      else if (dismissQueue) closeQueue();
       else if (shownAtTouch.current && autoHide) hide();
       else wake();
     },
@@ -184,8 +188,8 @@ export function PlayerPicture({
       onBlur={() => press.current?.end()}
       onClick={(event) => {
         if (pointer.current === "touch") return;
-        if (dismissQueue) {
-          closeQueue();
+        if (closeInfo || dismissQueue) {
+          (closeInfo ?? closeQueue)();
           return;
         }
         // Beside artwork there is no picture to press: a film may play on another device or in mpv's own window.
@@ -195,7 +199,7 @@ export function PlayerPicture({
         void run({ type: "pause", playbackId, paused: clicked.current });
       }}
       onDoubleClick={() => {
-        if (pointer.current !== "touch" && fullscreen.supported && !dismissQueue)
+        if (pointer.current !== "touch" && fullscreen.supported && !dismissQueue && !closeInfo)
           void fullscreen.toggle();
       }}
     >

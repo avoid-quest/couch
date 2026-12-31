@@ -185,7 +185,7 @@ export function PlayerPage({
     closeInfo: () => info.show(false),
     fullscreen,
   });
-  // Info, from the I key, its button or a remote's Info key (dispatchTvRoute), over Up next shows Info. Over a picture
+  // Info, from the I key, the menu or a remote's Info key (dispatchTvRoute), over Up next shows Info. Over a picture
   // it opens over the bottom of the picture with the controls hidden, focus on its first button.
   const toggleInfo = () => {
     if (!artworkStage) {
@@ -203,7 +203,7 @@ export function PlayerPage({
   });
   useCouchHotkeys([
     { hotkey: "F", enabled: fullscreen.supported, action: fullscreen.toggle },
-    { hotkey: "I", enabled: artworkStage && !!current, action: toggleInfo },
+    { hotkey: "I", enabled: !!current, action: toggleInfo },
   ]);
 
   // Beside the artwork the room takes its colours (docs/design.md, Room).
@@ -272,6 +272,7 @@ export function PlayerPage({
         queueOpen={queueOpen}
         queueBeside={queueBeside}
         closeQueue={closeQueue}
+        closeInfo={info.overPicture ? () => info.show(false) : undefined}
         fullscreen={fullscreen}
       />
       {osd && <PlayerStatus />}
@@ -297,12 +298,8 @@ export function PlayerPage({
       <PlayerTop
         shown={shown}
         peek={peek}
-        info={info.info}
-        infoToggle={info.toggle}
-        onInfo={(byPointer) => {
-          toggleInfo();
-          if (byPointer) surface()?.focus({ preventScroll: true });
-        }}
+        infoShown={info.info && !queueOpen}
+        onInfo={toggleInfo}
         identifyControls={setIdentifyControls}
       />
       <div className={cn("player-workspace", playerTarget && "max-sm:top-22!")}>
@@ -349,7 +346,7 @@ export function PlayerPage({
         )}
       </div>
       {osd && state && !queueOpen && !panel && !info.info && <NextUp state={state} run={run} />}
-      {info.overPicture && <PlayerInfo region={info.region} />}
+      {info.overPicture && <PlayerInfo region={info.region} onClose={() => info.show(false)} />}
       {current && (
         <PlayerBand
           surface={surface}
