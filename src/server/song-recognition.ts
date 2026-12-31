@@ -24,9 +24,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 import { AudioRecognizeError } from "@avoid.quest/media";
-import { generateShazamSignature, lookupShazam } from "@avoid.quest/media/recognize";
+import {
+  generateShazamSignature,
+  lookupShazam,
+  type RecognizedSong,
+} from "@avoid.quest/media/recognize";
 import { Schema } from "effect";
-import type { RecognizedSong } from "../shared/identified-song";
 import { StatusError } from "./messages";
 import { runtime } from "./runtime";
 
