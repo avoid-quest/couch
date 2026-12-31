@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { searchRelevance } from "@/search";
 import { rowName } from "@/sections/mixer/parts";
 import { useSettingsSearch } from "@/sections/settings/settings-list";
@@ -22,21 +23,28 @@ export function useHouseThings(
   const { state } = useSessionGate();
   const text = enabled && query.trim().length >= shortest ? query : "";
   const settings = useSettingsSearch(text);
-  const { match } = searchRelevance(query, typing);
-  const devices = !text || !state ? [] : picker(state, { here: deviceId() }).rows;
-  const named = devices.map((row) => {
-    const name = rowName(row);
-    return { row, names: [name, row.device.name, name.replace(kindOfDevice, "")] };
-  });
-  const found = named.filter(({ names }) => names.some((title) => match({ title }) > 0));
-  return {
-    devices: {
-      found: found.map(({ row }) => row),
-      isNamed: found.some(({ names }) => isCalled(query, names)),
-    },
-    settings: {
-      found: settings,
-      isNamed: settings.some(({ label }) => isCalled(query, [label])),
-    },
-  };
+  return useMemo(() => {
+    const devices = !text || !state ? [] : picker(state, { here: deviceId() }).rows;
+    const found = devices.length
+      ? (() => {
+          const { match } = searchRelevance(text, typing);
+          return devices
+            .map((row) => {
+              const name = rowName(row);
+              return { row, names: [name, row.device.name, name.replace(kindOfDevice, "")] };
+            })
+            .filter(({ names }) => names.some((title) => match({ title }) > 0));
+        })()
+      : [];
+    return {
+      devices: {
+        found: found.map(({ row }) => row),
+        isNamed: found.some(({ names }) => isCalled(text, names)),
+      },
+      settings: {
+        found: settings,
+        isNamed: settings.some(({ label }) => isCalled(text, [label])),
+      },
+    };
+  }, [text, typing, state, settings]);
 }

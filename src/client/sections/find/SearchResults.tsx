@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Collapsible,
@@ -40,6 +40,40 @@ const isWholeSource = (source: string) => Object.values(groupSources).includes(s
 // How many of the best match's songs stand beside it: no higher than its picture, whose room is kept.
 const songsBeside = 3;
 const limitOf = (id: GroupId) => (asShelf.includes(id) ? shelfLimit : rowLimit);
+const metaByGroup: Record<GroupId, (hit: SearchHit) => string> = {
+  shared: (hit) => resultMeta(hit, "shared"),
+  house: (hit) => resultMeta(hit, "house"),
+  songs: (hit) => resultMeta(hit, "songs"),
+  albums: (hit) => resultMeta(hit, "albums"),
+  films: (hit) => resultMeta(hit, "films"),
+  videos: (hit) => resultMeta(hit, "videos"),
+  mixes: (hit) => resultMeta(hit, "mixes"),
+  stations: (hit) => resultMeta(hit, "stations"),
+  channels: (hit) => resultMeta(hit, "channels"),
+};
+const defaultMeta = (hit: SearchHit) => resultMeta(hit);
+const sameStrings = (before?: readonly string[], after?: readonly string[]) =>
+  before === after ||
+  (!!before &&
+    !!after &&
+    before.length === after.length &&
+    before.every((value, index) => value === after[index]));
+const sameHit = (before: SearchHit, after: SearchHit) =>
+  before === after ||
+  (before.id === after.id &&
+    before.primary === after.primary &&
+    before.actions === after.actions &&
+    before.title === after.title &&
+    before.meta === after.meta &&
+    before.duration === after.duration &&
+    before.position === after.position &&
+    sameStrings(before.also, after.also));
+const sameHits = (before: readonly SearchHit[], after: readonly SearchHit[]) =>
+  before.length === after.length &&
+  before.every((hit, index) => {
+    const other = after[index];
+    return !!other && sameHit(hit, other);
+  });
 
 const twoColumns =
   "grid grid-cols-1 gap-x-12 border-t-0 lg:grid-cols-2 [&>li]:border-0 [&>li]:py-1.5";
@@ -88,10 +122,17 @@ export function SearchResults({
     });
   const { devices, settings } = things;
   const isWide = useWide();
-  const beside = isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [];
+  const beside = useMemo(
+    () => (isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : []),
+    [isWide, kind, best, groups],
+  );
   const shown = groups
     .map((group) => ({ ...group, hits: group.hits.filter((hit) => !beside.includes(hit)) }))
     .filter((group) => group.hits.length);
+  const onFilterChange = useCallback(
+    (next: SearchScope) => onSearchChange({ query, kind: next.kind, source: next.source }),
+    [onSearchChange, query],
+  );
   useFirstVerb(panel, !!best && !best.primary.disabled, query);
   // A result that goes (Hide) leaves the focus with what took its place.
   const focusedHit = useRef<string | undefined>(undefined);
@@ -144,10 +185,7 @@ export function SearchResults({
       <h1 className="sr-only">Results for “{query}”</h1>
       {/* On a phone or touch screen it stays under the header while the results scroll. */}
       <div className="touch:sticky touch:top-(--top-bar) touch:z-20 touch:-mx-(--gutter) touch:-mt-7 touch:mb-3 touch:bg-background touch:px-(--gutter) touch:py-2">
-        <SearchFilters
-          scope={scope}
-          onChange={(next) => onSearchChange({ query, kind: next.kind, source: next.source })}
-        />
+        <SearchFilters scope={scope} onChange={onFilterChange} />
       </div>
       <p role="status" className="sr-only">
         {!count && asking.length
@@ -241,31 +279,35 @@ export function SearchResults({
   );
 }
 
-/** Results by name, two to a line where there is room. */
-function Rows({
-  hits,
-  label,
-  id,
-  pageFirst,
-  className,
-}: {
+type RowsProps = {
   hits: SearchHit[];
   label: string;
   id?: GroupId;
   pageFirst?: boolean;
   className?: string;
-}) {
-  return (
-    <HitList
-      compact
-      hits={hits}
-      label={label}
-      meta={(hit) => resultMeta(hit, id)}
-      pageFirst={pageFirst}
-      className={cn(twoColumns, className)}
-    />
-  );
-}
+};
+
+/** Results by name, two to a line where there is room. */
+const Rows = memo(
+  function Rows({ hits, label, id, pageFirst, className }: RowsProps) {
+    return (
+      <HitList
+        compact
+        hits={hits}
+        label={label}
+        meta={id ? metaByGroup[id] : defaultMeta}
+        pageFirst={pageFirst}
+        className={cn(twoColumns, className)}
+      />
+    );
+  },
+  (before, after) =>
+    before.label === after.label &&
+    before.id === after.id &&
+    before.pageFirst === after.pageFirst &&
+    before.className === after.className &&
+    sameHits(before.hits, after.hits),
+);
 
 type KindProps = { group: Group; isWhole: boolean; href: string; pageFirst: boolean };
 /** Every answer groups all of it anew; a kind none of whose hits changed isn't drawn again. */
@@ -274,8 +316,7 @@ const isSameKind = (before: KindProps, after: KindProps) =>
   before.href === after.href &&
   before.pageFirst === after.pageFirst &&
   before.group.room === after.group.room &&
-  before.group.hits.length === after.group.hits.length &&
-  before.group.hits.every((hit, index) => hit === after.group.hits[index]);
+  sameHits(before.group.hits, after.group.hits);
 
 /** What was found of one kind: a sample whose heading opens all of it, or all of it. */
 const Kind = memo(function Kind({

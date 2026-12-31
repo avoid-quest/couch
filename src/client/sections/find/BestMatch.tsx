@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Skeleton, Spinner, Button } from "@avoid.quest/ui";
 import { artAspect } from "@/art-shape";
 import { ButtonLink } from "@/components/ButtonLink";
@@ -25,7 +26,7 @@ const phoneText = "max-md:min-h-27";
  * The hit that answers the search best: its picture whole, its title and one line about it, then its main verb (focused
  * first on the TV) and its menu. On a phone the picture is small, so the first screen holds results too.
  */
-export function BestMatch({ hit }: { hit: SearchHit }) {
+export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   const main = hit.primary,
     // Join and Open have no other place to play: their verbs stay in "…".
     plays = ["Play", "Play all", "Resume"].includes(main.label);
@@ -116,7 +117,7 @@ export function BestMatch({ hit }: { hit: SearchHit }) {
       </div>
     </section>
   );
-}
+});
 
 /** Its place while it is chosen, so nothing below moves when it comes; and here one looks, so it says what is going on. */
 export function BestMatchSkeleton({ searching }: { searching?: string }) {

@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Search, Settings } from "lucide-react";
 import { Kbd, Skeleton } from "@avoid.quest/ui";
 import { DeviceName } from "@/components/DeviceName";
@@ -114,10 +122,38 @@ export default function HeaderSearchPalette({
     const list = listRef.current;
     onIds({
       list: list?.id,
-      active: list?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(selected)}"]`)
-        ?.id,
+      active:
+        selected === none
+          ? undefined
+          : list?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(selected)}"]`)
+              ?.id,
     });
   });
+  const chipActions = useRef({ onRescope, onChoose });
+  useLayoutEffect(() => {
+    chipActions.current = { onRescope, onChoose };
+  });
+  const scopeChips = useMemo(
+    () => [
+      {
+        label: "All",
+        checked: !hasScope(scope),
+        onPress: () => chipActions.current.onRescope({ kind: undefined, source: "All" }),
+      },
+      ...chipScopes(scope).map((item) => ({
+        label: item.label,
+        checked: isChosen(scope, item),
+        hint: completed === item && (
+          <Kbd aria-hidden="true" className="pointer-coarse:hidden tv:hidden">
+            Tab
+          </Kbd>
+        ),
+        onPress: () => chipActions.current.onChoose(item),
+      })),
+    ],
+    [scope.kind, scope.source, completed],
+  );
+  const onMoreChip = useCallback((label: string) => onSelectRow(`chip:${label}`), [onSelectRow]);
   useEffect(() => () => onIds({}), [onIds]);
   return (
     <Command
@@ -143,24 +179,8 @@ export default function HeaderSearchPalette({
       >
         {!link && (
           <ScopeChips
-            chips={[
-              {
-                label: "All",
-                checked: !hasScope(scope),
-                onPress: () => onRescope({ kind: undefined, source: "All" }),
-              },
-              ...chipScopes(scope).map((item) => ({
-                label: item.label,
-                checked: isChosen(scope, item),
-                hint: completed === item && (
-                  <Kbd aria-hidden="true" className="pointer-coarse:hidden tv:hidden">
-                    Tab
-                  </Kbd>
-                ),
-                onPress: () => onChoose(item),
-              })),
-            ]}
-            onMore={(label) => onSelectRow(`chip:${label}`)}
+            chips={scopeChips}
+            onMore={onMoreChip}
             className="px-0.5 pb-2 touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6"
           />
         )}
@@ -320,24 +340,47 @@ function Typed({
     };
   });
   // Playing a hit makes its query a recent search, once its words are whole ones in the hit: "khruan" finds the band too.
+  const relevance = useMemo(() => searchRelevance(remote.query), [remote.query]);
+  const playedRef = useRef({ onPlayed, query: remote.query });
+  useLayoutEffect(() => {
+    playedRef.current = { onPlayed, query: remote.query };
+  });
+  const rememberedHits = useMemo(() => new WeakMap<SearchHit, SearchHit>(), [relevance]);
   const remembering = (hit: SearchHit): SearchHit => {
-    if (!searchRelevance(remote.query).close(hit)) return hit;
+    const cached = rememberedHits.get(hit);
+    if (cached) return cached;
+    if (!relevance.close(hit)) {
+      rememberedHits.set(hit, hit);
+      return hit;
+    }
     const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
       const { label, run } = each;
       if (!run || !["Play", "Play all", "Resume"].includes(label)) return each;
       return {
         ...each,
         run: () => {
-          onPlayed(remote.query);
+          playedRef.current.onPlayed(playedRef.current.query);
           run();
         },
       };
     };
-    return { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
+    const wrapped = { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
+    rememberedHits.set(hit, wrapped);
+    return wrapped;
   };
-  const toggle = (hit: SearchHit) => () =>
-    setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
-  const found = suggest(text, recents);
+  const onToggleMenu = useCallback((id: string) => {
+    setMenu((current) =>
+      current?.query === playedRef.current.query && current.id === id
+        ? null
+        : { query: playedRef.current.query, id },
+    );
+  }, []);
+  const onRunRef = useRef(onRun);
+  useLayoutEffect(() => {
+    onRunRef.current = onRun;
+  });
+  const stableOnRun = useCallback((action: () => void) => onRunRef.current(action), []);
+  const found = useMemo(() => suggest(text, recents), [text, recents]);
   const openSetting = useOpenSetting();
   if (link)
     return (
@@ -392,8 +435,8 @@ function Typed({
           key={hit.id}
           hit={remembering(hit)}
           menu={opened === hit.id}
-          onMenu={toggle(hit)}
-          onRun={onRun}
+          onMenu={onToggleMenu}
+          onRun={stableOnRun}
         />
       ))}
     </CommandGroup>
@@ -408,8 +451,8 @@ function Typed({
           <TopHero
             hit={remembering(top)}
             menu={opened === top.id}
-            onMenu={toggle(top)}
-            onRun={onRun}
+            onMenu={() => onToggleMenu(top.id)}
+            onRun={stableOnRun}
           />
         ) : (
           <CommandGroup>
@@ -417,8 +460,8 @@ function Typed({
               hit={remembering(top)}
               large
               menu={opened === top.id}
-              onMenu={toggle(top)}
-              onRun={onRun}
+              onMenu={onToggleMenu}
+              onRun={stableOnRun}
             />
           </CommandGroup>
         ))}

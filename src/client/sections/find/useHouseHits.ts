@@ -19,6 +19,7 @@ import {
   queueItemLocation,
   useDetailNavigation,
 } from "@/detail-navigation";
+import { errorText } from "@/error-text";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
@@ -33,14 +34,13 @@ import type { ForLaterItem } from "../../../shared/for-later";
 import type { IdentifiedSong } from "../../../shared/identified-song";
 import type { PlaylistLoadMode, SavedPlaylistSummary } from "../../../shared/playlists";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-import type { QueueEntry } from "../../../shared/protocol";
 import { providerForUrl, providerNames, type ProviderItem } from "../../../shared/providers";
 import { queueCursorIndex } from "../../../shared/queue";
 import type { RadioStation } from "../../../shared/radio";
 import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
 import { collectionLabel } from "./collection-label";
-import type { SearchHit } from "./SearchOnlineResults";
+import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 import { pressPlays } from "./search-hits";
 
 // A word in progress reads the history once it pauses; what is already here follows every key.
@@ -193,20 +193,31 @@ export function useHistoryHits(items: HistoryItem[] | undefined) {
   );
 }
 
+export type HouseSearchCatalogs = SharedOnlineCatalogs & {
+  radioFavorites: RadioStation[] | null;
+  radioFavoriteIds: Set<string> | null;
+  radioSaveError: string;
+};
+
 /**
  * What the house has of a search, for `useSearch` to rank and show first: Up next, everything ever played, what is saved
  * (items, channels, stations, lists) and the songs it identified. Each thing once, where it can go on from. `isReading`:
- * Core hasn't said all of it yet.
+ * Core hasn't said all of it yet. Also shares its saved/hidden/home reads with the remote search sources.
  */
-export function useHouseHits(query: string): { hits: SearchHit[]; isReading: boolean } {
-  const { latest, api, state, connected, credentials, isHidden, canPlay } = useActs();
+export function useHouseHits(query: string): {
+  hits: SearchHit[];
+  isReading: boolean;
+  catalogs: HouseSearchCatalogs;
+} {
+  const { latest, api, state, connected, credentials, isHidden, hide, removals, canPlay } =
+    useActs();
   const homeVerb = useHomeVerb();
   const asked = query.trim();
   const [settled] = useDebouncedValue(asked, { wait: pause });
   const held = { enabled: connected && !!credentials && !!asked };
-  const savedItems = useQuery({ ...forLaterQuery(api), ...held }),
-    savedPages = useQuery({ ...providerFavoritesQuery(api), ...held }),
-    savedStations = useQuery({ ...radioFavoritesListQuery(api), ...held }),
+  const savedItems = useQuery({ ...forLaterQuery(api), ...held, retry: false }),
+    savedPages = useQuery({ ...providerFavoritesQuery(api), ...held, retry: false }),
+    savedStations = useQuery({ ...radioFavoritesListQuery(api), ...held, retry: false }),
     savedLists = useQuery({ ...playlistsQuery(api), ...held }),
     identified = useQuery({ ...identifiedSongsQuery(api), ...held }),
     history = useQuery({
@@ -220,6 +231,50 @@ export function useHouseHits(query: string): { hits: SearchHit[]; isReading: boo
     lists = savedLists.data?.playlists,
     songs = identified.data?.items,
     played = history.data?.items;
+  const savedByUrl = useMemo(() => {
+    const map = new Map<string, ForLaterItem>();
+    for (const entry of later ?? []) {
+      if (entry.url) map.set(entry.url, entry);
+    }
+    return map;
+  }, [later]);
+  const favoriteIds = useMemo(
+    () => (savedPages.error || !kept ? null : new Set(kept.map((entry) => entry.id))),
+    [savedPages.error, kept],
+  );
+  const radioFavorites = savedStations.error ? null : (stations ?? null);
+  const radioFavoriteIds = useMemo(
+    () => (radioFavorites ? new Set(radioFavorites.map((entry) => entry.id)) : null),
+    [radioFavorites],
+  );
+  const radioSaveError = savedStations.error ? errorText(savedStations.error) : "";
+  const laterReady = !!savedItems.data;
+  const catalogs = useMemo<HouseSearchCatalogs>(
+    () => ({
+      savedByUrl,
+      laterReady,
+      favoriteIds,
+      isHidden,
+      hide,
+      homeVerb,
+      removals,
+      radioFavorites,
+      radioFavoriteIds,
+      radioSaveError,
+    }),
+    [
+      savedByUrl,
+      laterReady,
+      favoriteIds,
+      isHidden,
+      hide,
+      homeVerb,
+      removals,
+      radioFavorites,
+      radioFavoriteIds,
+      radioSaveError,
+    ],
+  );
   const isReading =
     held.enabled &&
     (settled !== asked ||
@@ -229,41 +284,47 @@ export function useHouseHits(query: string): { hits: SearchHit[]; isReading: boo
       ));
   const cursor = state ? queueCursorIndex(state) : -1;
   const upcoming = useMemo(() => state?.queue.slice(cursor + 1) ?? [], [state?.queue, cursor]);
-  const hits = useMemo(() => {
-    if (!asked) return [];
-    const fromQueue = (entry: QueueEntry): SearchHit => {
+  const hasQuery = asked !== "";
+  const upcomingHits = useMemo(() => {
+    if (!hasQuery) return [];
+    return upcoming.map((entry): SearchHit => {
       const { title, lead, subtitle } = mediaCaption(entry);
       const url = queuePageUrl(entry);
-      return heldHit({
-        id: `up-next:${entry.id}`,
-        source: sourceLabel(entry.source),
-        title,
-        url,
-        meta: byline("Up next", lead, subtitle),
-        creator: entry.creator,
-        context: entry.collection,
-        duration: entry.duration,
-        live: entry.endless,
-        thumbnail: entry.thumbnail,
-        images: entry.images,
-        ...(entry.kind === "radio" ? { kind: "Radio" } : {}),
-        primary: opens(latest, queueItemLocation(entry)),
-        actions: [
-          {
-            label: "Play",
-            disabled: !canPlay,
-            run: () => void latest.current.run({ type: "play", entryId: entry.id }),
-          },
-          ...browserActions(url),
-          {
-            label: "Remove from Up next",
-            disabled: !connected,
-            run: () => void latest.current.run({ type: "unqueue", entryIds: [entry.id] }),
-          },
-        ],
-      });
-    };
+      return pressPlays(
+        heldHit({
+          id: `up-next:${entry.id}`,
+          source: sourceLabel(entry.source),
+          title,
+          url,
+          meta: byline("Up next", lead, subtitle),
+          creator: entry.creator,
+          context: entry.collection,
+          duration: entry.duration,
+          live: entry.endless,
+          thumbnail: entry.thumbnail,
+          images: entry.images,
+          ...(entry.kind === "radio" ? { kind: "Radio" } : {}),
+          primary: opens(latest, queueItemLocation(entry)),
+          actions: [
+            {
+              label: "Play",
+              disabled: !canPlay,
+              run: () => void latest.current.run({ type: "play", entryId: entry.id }),
+            },
+            ...browserActions(url),
+            {
+              label: "Remove from Up next",
+              disabled: !connected,
+              run: () => void latest.current.run({ type: "unqueue", entryIds: [entry.id] }),
+            },
+          ],
+        }),
+      );
+    });
+  }, [hasQuery, upcoming, canPlay, connected]);
 
+  const savedHits = useMemo<{ middle: SearchHit[]; songs: SearchHit[] }>(() => {
+    if (!hasQuery) return { middle: [], songs: [] };
     const fromLater = (item: ForLaterItem): SearchHit => {
       const { title, lead, subtitle } = mediaCaption(item);
       return heldHit({
@@ -439,87 +500,125 @@ export function useHouseHits(query: string): { hits: SearchHit[]; isReading: boo
       const song = [track.artist, track.title].filter(Boolean).join(" ");
       const href = searchLocation({ query: song, source: "All", kind: "audio" });
       return [
-        heldHit({
-          id: `identified:${id}`,
-          source: "",
-          kind: "Music",
-          title: track.title,
-          meta: `heard in ${heardIn.title}`,
-          creator: track.artist ? { title: track.artist, url: "" } : undefined,
-          identified: true,
-          thumbnail: track.artworkUrl,
-          primary: { label: "Find", href, run: () => void latest.current.navigate({ href }) },
-          actions:
-            mediaId && position !== undefined
-              ? [
-                  {
-                    label: "Play where it was heard",
-                    disabled: !canPlay,
-                    run: () =>
-                      void latest.current.shell.playHistory(
-                        { mediaId, playable: true, title: heardIn.title },
-                        { position },
-                      ),
-                  },
-                ]
-              : [],
-        }),
+        pressPlays(
+          heldHit({
+            id: `identified:${id}`,
+            source: "",
+            kind: "Music",
+            title: track.title,
+            meta: `heard in ${heardIn.title}`,
+            creator: track.artist ? { title: track.artist, url: "" } : undefined,
+            identified: true,
+            thumbnail: track.artworkUrl,
+            primary: { label: "Find", href, run: () => void latest.current.navigate({ href }) },
+            actions:
+              mediaId && position !== undefined
+                ? [
+                    {
+                      label: "Play where it was heard",
+                      disabled: !canPlay,
+                      run: () =>
+                        void latest.current.shell.playHistory(
+                          { mediaId, playable: true, title: heardIn.title },
+                          { position },
+                        ),
+                    },
+                  ]
+                : [],
+          }),
+        ),
       ];
     };
 
-    // Hiding reaches what was played and saved; what somebody queued plays anyway, and says so.
-    const candidate = (item: HistoryItem | ForLaterItem) => ({
-      ...item,
-      url: item.url ?? "",
-      provider: providerForUrl(item.url ?? "") ?? "",
-    });
-    const isShown = (item: HistoryItem | ForLaterItem) => !isHidden(candidate(item));
-    const withHide = (item: HistoryItem | ForLaterItem, hit: SearchHit): SearchHit => {
-      const page = candidate(item);
-      if (!page.provider) return hit;
-      const verb = {
-        label: "Hide",
-        disabled: !connected,
-        run: () => void latest.current.hide(page),
+    const laterHits: SearchHit[] = [];
+    for (const item of later ?? []) {
+      const page = {
+        ...item,
+        url: item.url ?? "",
+        provider: providerForUrl(item.url ?? "") ?? "",
       };
-      return { ...hit, actions: [...hit.actions, verb] };
+      if (isHidden(page)) continue;
+      const hit = fromLater(item);
+      laterHits.push(
+        pressPlays(
+          page.provider
+            ? {
+                ...hit,
+                actions: [
+                  ...hit.actions,
+                  {
+                    label: "Hide",
+                    disabled: !connected,
+                    run: () => void latest.current.hide(page),
+                  },
+                ],
+              }
+            : hit,
+        ),
+      );
+    }
+
+    return {
+      middle: [
+        ...laterHits,
+        ...(kept ?? []).filter((item) => !isHidden(item)).map((item) => pressPlays(fromKept(item))),
+        ...(stations ?? []).map((station) => pressPlays(fromStation(station))),
+        ...(lists ?? []).map((list) => pressPlays(fromList(list))),
+      ],
+      songs: (songs ?? []).flatMap(fromSong),
     };
-    const past = (played ?? [])
-      .filter(isShown)
-      .map((item) => withHide(item, fromHistory(item, latest, canPlay)));
+  }, [hasQuery, later, kept, stations, lists, songs, canPlay, connected, homeVerb, isHidden]);
+
+  const pastHits = useMemo<{ left: SearchHit[]; done: SearchHit[] }>(() => {
+    if (!hasQuery) return { left: [], done: [] };
+    const left: SearchHit[] = [];
+    const done: SearchHit[] = [];
+    for (const item of played ?? []) {
+      const page = {
+        ...item,
+        url: item.url ?? "",
+        provider: providerForUrl(item.url ?? "") ?? "",
+      };
+      if (isHidden(page)) continue;
+      const base = fromHistory(item, latest, canPlay);
+      const hit = pressPlays(
+        page.provider
+          ? {
+              ...base,
+              actions: [
+                ...base.actions,
+                {
+                  label: "Hide",
+                  disabled: !connected,
+                  run: () => void latest.current.hide(page),
+                },
+              ],
+            }
+          : base,
+      );
+      if (hit.position) left.push(hit);
+      else done.push(hit);
+    }
+    return { left, done };
+  }, [hasQuery, played, canPlay, connected, isHidden]);
+
+  const hits = useMemo(() => {
+    if (!hasQuery) return [];
     // The first of these stands for one thing: what comes next, what was left halfway, what was kept, what was played.
     const all = [
-      ...upcoming.map(fromQueue),
-      ...past.filter((hit) => hit.position),
-      ...(later ?? []).filter(isShown).map((item) => withHide(item, fromLater(item))),
-      ...(kept ?? []).filter((item) => !isHidden(item)).map(fromKept),
-      ...(stations ?? []).map(fromStation),
-      ...(lists ?? []).map(fromList),
-      ...past.filter((hit) => !hit.position),
-      ...(songs ?? []).flatMap(fromSong),
+      ...upcomingHits,
+      ...pastHits.left,
+      ...savedHits.middle,
+      ...pastHits.done,
+      ...savedHits.songs,
     ];
     const seen = new Set<string>();
-    return all
-      .filter((hit) => {
-        const key = identityOf(hit);
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map(pressPlays);
-  }, [
-    asked === "",
-    upcoming,
-    played,
-    later,
-    kept,
-    stations,
-    lists,
-    songs,
-    canPlay,
-    connected,
-    homeVerb,
-    isHidden,
-  ]);
-  return { hits, isReading };
+    return all.filter((hit) => {
+      const key = identityOf(hit);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [hasQuery, upcomingHits, pastHits, savedHits]);
+  return { hits, isReading, catalogs };
 }

@@ -5,10 +5,11 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
 } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { useIsFetching } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import {
   Button,
@@ -43,6 +44,34 @@ import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recent
 const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 
 const none = "none";
+const providerSearchKey: readonly string[] = ["search", "providers"];
+const notFetching = () => false;
+const noopUnsubscribe = () => {};
+
+/** Only transitions on idle↔busy (and stays unsubscribed off `/search`), avoiding a re-render per source fetch count. */
+function useHasFetchingProviders(enabled: boolean) {
+  const client = useQueryClient();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      enabled
+        ? client.getQueryCache().subscribe((event) => {
+            if (
+              (event.type === "updated" || event.type === "added" || event.type === "removed") &&
+              event.query.queryKey[0] === "search" &&
+              event.query.queryKey[1] === "providers"
+            ) {
+              onStoreChange();
+            }
+          })
+        : noopUnsubscribe,
+    [client, enabled],
+  );
+  const getSnapshot = useCallback(
+    () => enabled && client.isFetching({ queryKey: providerSearchKey }) > 0,
+    [client, enabled],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, notFetching);
+}
 
 // Its scroll padding keeps the selected row clear of the foot (PaletteFoot).
 const paletteSurface =
@@ -88,7 +117,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   const url = linkOf(text);
   const link = !!url;
   // The field spins only while the submitted query's sources answer.
-  const fetching = useIsFetching({ queryKey: ["search", "providers"] });
+  const busy = useHasFetchingProviders(connected && results);
   const [open, setOpen] = useState(false);
   // The palette's selected row: a pasted link's first verb, else none (Enter then opens the results). A result is selected
   // only once the keys, the pointer or the TV's focus choose it, so Enter on what was typed never plays a guess.
@@ -184,7 +213,6 @@ export function HeaderSearch({ className }: { className?: string }) {
     else if (action !== "clear")
       document.querySelector<HTMLElement>("[data-page] [data-page-first]")?.focus();
   };
-  const busy = connected && results && fetching > 0;
   const pick = (query: string) => {
     type(query);
     search(query, "submit");
