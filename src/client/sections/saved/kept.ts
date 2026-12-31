@@ -6,7 +6,6 @@ import {
   type ArtShape,
 } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
-import { reorderedIds } from "@/lib/order";
 import { collectionSubtitle, historyCaption, mediaCaption, metaLine } from "@/media-caption";
 import { savedSourceLabel } from "@/saved-source";
 import { collectionLabel } from "@/sections/find/collection-label";
@@ -20,18 +19,20 @@ import {
   type ProviderItem,
 } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
+import type { KeptId } from "../../../shared/saved";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { SavedTab } from "./saved-tabs";
 
-/** One thing in Saved, from whichever of Core's lists holds it, with when it came there. */
-export type Kept = { key: string; at?: number } & (
+/** What each of Core's lists holds, and what was played. */
+export type KeptItem =
   | { kind: "later"; item: ForLaterItem }
   | { kind: "provider"; item: ProviderItem }
   | { kind: "radio"; item: RadioStation }
   | { kind: "list"; item: SavedPlaylistSummary }
-  | { kind: "played"; item: HistoryItem }
-);
-export const savedSorts = ["newest", "name", "shortest", "own"] as const;
+  | { kind: "played"; item: HistoryItem };
+/** One thing in Saved, from whichever of Core's lists holds it, and its place in the one order: the lowest is first. */
+export type Kept = KeptItem & { key: string; place: number };
+export const savedSorts = ["newest", "name", "shortest"] as const;
 export type SavedSort = (typeof savedSorts)[number];
 
 type Facts = {
@@ -52,7 +53,7 @@ const isChannel = (item: ProviderItem) =>
 const artistLabel = (item: ProviderItem) => (item.provider === "archives" ? "Show" : "Artist");
 
 /** What Saved says about it, and searches and sorts by. */
-export function factsOf(kept: Kept): Facts {
+export function factsOf(kept: KeptItem): Facts {
   switch (kept.kind) {
     case "later": {
       const { item } = kept;
@@ -145,19 +146,15 @@ export function hasWords(text: string, search: string) {
     .every((word) => within.includes(word));
 }
 
-/**
- * The order of one kind once `kept` went past the next one of its kind that is `shown`: what a filter or a search leaves
- * out in between goes along, or a press would do nothing anybody sees.
- */
-export function orderPast(all: Kept[], shown: Kept[], kept: Kept, by: -1 | 1) {
-  const own = (list: Kept[]) => list.filter((other) => other.kind === kept.kind);
-  const visible = own(shown);
-  const next = visible[visible.findIndex((other) => other.key === kept.key) + by];
-  const order = next && reorderedIds(own(all), (other) => other.key, kept.key, next.key);
-  return order?.map(({ item }) => ("mediaId" in item ? item.mediaId : item.id));
-}
+/** What Core knows it by in Saved's order; what was only played isn't in it. */
+export const keptId = (kept: Kept): KeptId | undefined =>
+  kept.kind === "played" ? undefined : { kind: kept.kind, id: kept.item.id };
 
-/** What a tab shows. What has no time or length comes last, as it was. */
+/** What Home's Saved row has: what one plays. Channels feed New, and stations lead Live radio. */
+export const isOnHome = (kept: KeptItem) =>
+  factsOf(kept).tab !== "channels" && !(kept.kind === "later" && kept.item.endless);
+
+/** What a tab shows, in Saved's order unless `sort` says another. What has no length comes last. */
 export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort, search: string) {
   const found = all
     .map((kept) => ({ kept, facts: factsOf(kept) }))
@@ -166,7 +163,6 @@ export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort,
       return hasWords(`${facts.title} ${facts.meta}`, search);
     });
   if (sort === "name") found.sort((a, b) => a.facts.title.localeCompare(b.facts.title));
-  if (sort === "newest") found.sort((a, b) => (b.kept.at ?? 0) - (a.kept.at ?? 0));
   if (sort === "shortest")
     found.sort((a, b) => (a.facts.duration ?? Infinity) - (b.facts.duration ?? Infinity) || 0);
   return found.map(({ kept }) => kept);

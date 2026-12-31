@@ -1,7 +1,7 @@
 import { SecureRandom } from "effect/crypto";
 import { Predicate } from "effect";
 import { takeRows, type Take } from "./saved";
-import { openDatabase } from "./sqlite";
+import { openSaved, placeList, placesIn } from "./saved-order";
 import type {
   PlaylistLoadMode,
   PlaylistSource,
@@ -228,18 +228,7 @@ export function createPlaylists({
   loadQueue,
   resolveSource,
 }: Options) {
-  const db = openDatabase(databasePath);
-  db.exec(`CREATE TABLE IF NOT EXISTS saved_playlists (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
-    revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL, entries TEXT NOT NULL, source TEXT
-  )`);
-  if (
-    !db
-      .query<{ name: string }, []>("PRAGMA table_info(saved_playlists)")
-      .all()
-      .some((column) => column.name === "source")
-  )
-    db.exec("ALTER TABLE saved_playlists ADD COLUMN source TEXT");
+  const db = openSaved(databasePath);
   // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE saved_playlists SET entries = replace(entries, '"live":true', '"endless":true') WHERE entries LIKE '%"live":true%'`,
@@ -331,7 +320,7 @@ export function createPlaylists({
                     : null,
                 };
               });
-            return Response.json({ playlists });
+            return Response.json({ playlists, places: placesIn(db, "list") });
           }
           if (request.method !== "POST") return methods("GET, POST");
           const input = await body(request);
@@ -379,6 +368,7 @@ export function createPlaylists({
               saved.entries,
               saved.source,
             );
+            placeList(db, saved.id);
             return saved;
           })();
           onChange();

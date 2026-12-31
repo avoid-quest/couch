@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
-import { forLaterQuery, loadForLater } from "@/api/for-later";
+import { forLaterQuery } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
 import { providerFavoritesQuery } from "@/api/providers";
 import { hasOnlySound } from "@/art-shape";
@@ -8,32 +8,17 @@ import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { browserActions } from "@/original-page";
-import { savedSourceLabel } from "@/saved-source";
 import { useQueuePlayed } from "@/sections/saved/queue-played";
 import { useRemovals } from "@/sections/saved/removals";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { wasAnswered } from "@/session/what-failed";
-import { failed, type About } from "@/toasts";
-import type { ForLaterItem } from "../../../shared/for-later";
+import { failed } from "@/toasts";
 import type { PlayOutput } from "../../../shared/play-on";
 import { providerNames, type ProviderItem } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import { resumeVerb } from "./continue";
 
 // A tile's menu holds its Details' verbs, and Details itself where the press plays.
-
-function useItemVerbs() {
-  const { queue } = useSessionGate();
-  const queueItem = (about: About, work: () => Promise<unknown>) =>
-    void queue(about.title, work).catch((reason) =>
-      failed("Couldn't queue", reason, {
-        about,
-        retry: wasAnswered(reason) ? () => queueItem(about, work) : undefined,
-      }),
-    );
-  return { queueItem };
-}
 
 /** What one can do with something played before: `resume` is its press in Continue, and `menu` the rest. */
 export function useHistoryActions() {
@@ -95,43 +80,6 @@ export function useHistoryActions() {
       : []),
   ];
   return { canPlay, resume, openDetails, removeFromContinue: removals.fromContinue, menu };
-}
-
-export function useSavedMenu() {
-  const { credentials, available } = useShell();
-  const { connected } = useSessionGate();
-  const { play } = usePlayOn();
-  const removals = useRemovals(credentials);
-  const { queueItem } = useItemVerbs();
-  return (item: ForLaterItem): MenuAction[] => {
-    const start = (on?: PlayOutput[]) =>
-      void play((on) => loadForLater(credentials, item.id, "play", on), on).catch((reason) =>
-        failed("Couldn't play", reason, {
-          about: item,
-          retry: wasAnswered(reason) ? () => start(on) : undefined,
-        }),
-      );
-    return [
-      { label: "Play", disabled: !available, run: () => start() },
-      ...(["next", "append"] as const).map((mode) => ({
-        label: mode === "next" ? "Play next" : "Queue",
-        disabled: !connected,
-        run: () => queueItem(item, () => loadForLater(credentials, item.id, mode)),
-      })),
-      {
-        label: "Play on",
-        disabled: !available,
-        soundOnly: hasOnlySound(savedSourceLabel(item)),
-        playOn: start,
-      },
-      ...browserActions(item.url),
-      {
-        label: "Remove",
-        disabled: !connected,
-        run: () => void removals.fromLater(item),
-      },
-    ];
-  };
 }
 
 /** What one can do with something a source has: `play` is its press, and `menu` holds the rest. */

@@ -1,8 +1,5 @@
 import type { MediaCollection } from "../shared/media";
 import type { HistoryItem } from "../shared/viewing";
-import type { ForLaterItem } from "../shared/for-later";
-import { mediaSubtitle } from "@/components/MediaContext";
-import { savedSourceLabel } from "@/saved-source";
 
 // StreamingCommunity names an episode "S01E01 · Episodio 1" (src/server/streamingcommunity.ts).
 const episodeTitle = /^S(\d{1,3})E(\d{1,4})(?: · (.+))?$/;
@@ -42,18 +39,6 @@ export const historyCaption = (item: HistoryItem) => {
     ),
   };
 };
-export const savedCaption = (item: ForLaterItem) => {
-  const caption = mediaCaption(item);
-  return {
-    title: caption.title,
-    meta: metaLine(
-      caption.lead,
-      mediaSubtitle({ ...item, subtitle: caption.subtitle }),
-      savedSourceLabel(item),
-    ),
-  };
-};
-
 /**
  * One meta line, one separator: its parts (a provider's own "Game · 1,204 viewers" among them) joined by commas, each
  * once (a show named as its collection and its creator reads "One Off", not "One Off, One Off").

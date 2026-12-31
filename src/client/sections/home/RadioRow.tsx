@@ -18,7 +18,7 @@ import { RowPlace } from "./RowPlace";
 const title = homeRowLabels.radio;
 
 /**
- * The stations on air, yours (played here lately, saved) first; the heading opens every station. As Home's lead the first
+ * The stations on air, yours (saved, then played here lately) first; the heading opens every station. As Home's lead the first
  * stands large, with Play, so a Couch where nothing was left halfway opens on something to play.
  */
 export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
@@ -62,7 +62,8 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
       id="radio"
       title={title}
       lead={lead}
-      loading={loading && !first}
+      // Not before the saved ones are there: they lead.
+      loading={favorites.isPending || (loading && !first)}
       error={error}
       onRetry={retry}
     >

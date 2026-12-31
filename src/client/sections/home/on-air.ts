@@ -23,10 +23,10 @@ import {
 import { metaLine } from "@/media-caption";
 
 /**
- * The stations on air: `first` (this device's recents), then the saved stations, then the built-in ones, each once and
+ * The stations on air: the saved ones, then `recent` (what this device played), then the built-in ones, each once and
  * with its current show.
  */
-export function useOnAir(enabled = true, first: RadioStation[] = []) {
+export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   const { credentials, current } = useShell();
   const { connected, state } = useSessionGate();
   const favorites = useQuery({
@@ -42,8 +42,11 @@ export function useOnAir(enabled = true, first: RadioStation[] = []) {
     stations.filter(
       (station, index, all) => all.findIndex((other) => other.id === station.id) === index,
     );
-  const mine = once([...first, ...(favorites.data?.favorites ?? [])]);
-  const stations = once([...mine, ...(builtIn.data?.stations ?? [])]);
+  const stations = once([
+    ...(favorites.data?.favorites ?? []),
+    ...recent,
+    ...(builtIn.data?.stations ?? []),
+  ]);
   const programmesShown = connected && enabled;
   // Only what the tiles say: an answer that says the same renders nothing, where all of Home would hold a phone's main
   // thread, which its sound needs too, for some 60 ms each minute. Made anew at each render, as what's on changes with

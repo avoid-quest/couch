@@ -135,7 +135,10 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
           : {}),
       };
     } else if (path === "/api/providers/favorites")
-      body = { favorites: [{ ...media, kind: "channel", url: creator.url, title: creator.title }] };
+      body = {
+        favorites: [{ ...media, kind: "channel", url: creator.url, title: creator.title }],
+        places: {},
+      };
     else if (path === "/api/updates/targets") body = [];
     else if (path === "/api/updates/helpers") body = { status: "idle", checkedAt: null, items: [] };
     else if (path === "/api/devices")
@@ -159,11 +162,12 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       };
     else if (path.endsWith("/pairing-code") || path.endsWith("/claim-code"))
       body = { code: "123456" };
-    else if (path === "/api/for-later") body = { items: [saved] };
+    else if (path === "/api/for-later") body = { items: [saved], places: {} };
     else if (path === "/api/progress/history") body = { items: [history] };
     else if (path.startsWith("/api/progress/")) body = { item: history };
     else if (path === "/api/playlists")
       body = {
+        places: {},
         playlists: [
           {
             id: "audit-list",
@@ -223,7 +227,7 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
         },
       };
     else if (path === "/api/identified-songs") body = { items: [] };
-    else if (path === "/api/radio/favorites") body = { favorites: [station] };
+    else if (path === "/api/radio/favorites") body = { favorites: [station], places: {} };
     else if (path.startsWith("/api/radio/stations/")) body = { station };
     else if (path === "/api/radio/stations") body = { stations: [station] };
     else if (path === "/api/radio/playlists") body = { playlists: [] };

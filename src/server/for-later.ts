@@ -1,7 +1,6 @@
 import { SecureRandom } from "effect/crypto";
 import { takeRows, type Take } from "./saved";
-import { savedTimes } from "./saved-at";
-import { openDatabase } from "./sqlite";
+import { openSaved, placesIn, topPlace } from "./saved-order";
 import type { ForLaterReference } from "../shared/for-later";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { maxCollectionIndex } from "../shared/providers";
@@ -45,26 +44,7 @@ export function createForLater({
   enqueue,
   webMetadata,
 }: Options) {
-  const db = openDatabase(databasePath);
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS for_later (id TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, entry TEXT NOT NULL, savedAt INTEGER NOT NULL)",
-  );
-  if (
-    !db
-      .query<{ name: string }, []>("PRAGMA table_info(for_later)")
-      .all()
-      .some((column) => column.name === "position")
-  ) {
-    db.transaction(() => {
-      db.exec("ALTER TABLE for_later ADD COLUMN position INTEGER NOT NULL DEFAULT 0");
-      // Existing installs keep their newest-first reading order as the start order.
-      const rows = db
-        .query<{ id: string }, []>("SELECT id FROM for_later ORDER BY savedAt DESC, id")
-        .all();
-      for (const [index, row] of rows.entries())
-        db.query("UPDATE for_later SET position = ? WHERE id = ?").run(index + 1, row.id);
-    })();
-  }
+  const db = openSaved(databasePath);
   // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE for_later SET entry = replace(entry, '"live":true', '"endless":true') WHERE entry LIKE '%"live":true%'`,
@@ -103,7 +83,7 @@ export function createForLater({
                 .query<Row, []>("SELECT id, entry FROM for_later ORDER BY position, id")
                 .all()
                 .map((row) => publicItem(JSON.parse(row.entry))),
-              savedAt: savedTimes(db, "for_later"),
+              places: placesIn(db, "later"),
             });
           if (request.method !== "POST")
             return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
@@ -208,34 +188,12 @@ export function createForLater({
             )
               throw new ControllerError("Saved is full (500). Remove something first.");
             db.query(
-              "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM for_later))",
-            ).run(entry.id, entry.source, JSON.stringify(entry), Date.now());
+              "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, ?)",
+            ).run(entry.id, entry.source, JSON.stringify(entry), Date.now(), topPlace(db));
             return { item: publicItem(entry), changed: true };
           })();
           if (result.changed) onChange();
           return Response.json({ item: result.item }, { status: result.changed ? 201 : 200 });
-        }
-        if (path === "/api/for-later/reorder") {
-          if (request.method !== "POST")
-            return new Response(null, { status: 405, headers: { Allow: "POST" } });
-          // 500 of them don't fit in what a setting takes.
-          const body = await settingField(request, "order", 64 * 1024);
-          authorize();
-          const ids =
-            Array.isArray(body) &&
-            body.every((id): id is string => typeof id === "string" && /^[\w-]{1,80}$/.test(id))
-              ? body
-              : null;
-          if (!ids || !ids.length || ids.length > 500 || new Set(ids).size !== ids.length)
-            throw new ControllerError("Send the saved items in their new order.");
-          if (ids.some((id) => !db.query("SELECT 1 FROM for_later WHERE id = ?").get(id)))
-            throw new ControllerError("Saved items changed. Try the move again.");
-          db.transaction(() => {
-            for (const [index, id] of ids.entries())
-              db.query("UPDATE for_later SET position = ? WHERE id = ?").run(index + 1, id);
-          })();
-          onChange();
-          return Response.json({ ok: true });
         }
         const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path);
         if (!match) throw new ControllerError("For later endpoint not found.", 404);

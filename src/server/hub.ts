@@ -96,6 +96,7 @@ import { createForLater } from "./for-later";
 import { createHidden } from "./hidden";
 import { TOO_LATE } from "../shared/undo";
 import { createSaved, type Take } from "./saved";
+import { savedDomains } from "../shared/saved";
 import { createHome } from "./home";
 import { createNewest } from "./newest";
 import { createPlaylists } from "./playlists";
@@ -4720,28 +4721,32 @@ export async function createHub(options: HubOptions) {
     };
   };
   const saved = createSaved({
-    later: forLater.take,
-    provider: providers.take,
-    radio: radio.takeFavorites,
-    list: playlists.take,
-    played: (asked) =>
-      takeProgress(asked, store.takeSharedProgress, (rows) => {
-        // Played again since, it is in Played already.
-        if (rows[0] && !store.sharedProgress(rows[0].mediaId)) store.restoreSharedProgress(rows);
-      }),
-    continue: (asked) =>
-      takeProgress(
-        asked,
-        (id) => {
-          const rows = store.sharedProgressRows(id);
-          store.clearResume(id);
-          return rows;
-        },
-        (rows, left) => {
-          if (rows[0] && busy(rows[0].mediaId)) throw new ControllerError(PLAYING_NOW, 409);
-          store.restoreSharedProgress(rows, left);
-        },
-      ),
+    databasePath: options.databasePath,
+    onMove: (changed) => invalidate(...changed.map((kind) => savedDomains[kind])),
+    takes: {
+      later: forLater.take,
+      provider: providers.take,
+      radio: radio.takeFavorites,
+      list: playlists.take,
+      played: (asked) =>
+        takeProgress(asked, store.takeSharedProgress, (rows) => {
+          // Played again since, it is in Played already.
+          if (rows[0] && !store.sharedProgress(rows[0].mediaId)) store.restoreSharedProgress(rows);
+        }),
+      continue: (asked) =>
+        takeProgress(
+          asked,
+          (id) => {
+            const rows = store.sharedProgressRows(id);
+            store.clearResume(id);
+            return rows;
+          },
+          (rows, left) => {
+            if (rows[0] && busy(rows[0].mediaId)) throw new ControllerError(PLAYING_NOW, 409);
+            store.restoreSharedProgress(rows, left);
+          },
+        ),
+    },
   });
   // Ends everything a Device's token authorized: its connections, audio, publications and outputs.
   const retireDevice = (id: string, name?: string) => {
@@ -7167,6 +7172,7 @@ export async function createHub(options: HubOptions) {
       subtitles.close();
       playlists.close();
       forLater.close();
+      saved.close();
       hidden.close();
       home.close();
       whatsNew.close();

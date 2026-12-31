@@ -1,7 +1,6 @@
 import { Predicate } from "effect";
 import { takeRows, type Take } from "../saved";
-import { rememberSavedAt, savedTime, savedTimes } from "../saved-at";
-import { openDatabase } from "../sqlite";
+import { openSaved, placesIn, topPlace } from "../saved-order";
 import {
   pageSection,
   providerForUrl,
@@ -222,27 +221,7 @@ export function createProviders({
   browse?: Record<ProviderId, Adapter>;
   liveChannels?: typeof liveTwitchChannels;
 }) {
-  const db = openDatabase(databasePath, { timeout: 2_000 });
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS provider_favorites (id TEXT PRIMARY KEY, item TEXT NOT NULL)",
-  );
-  if (
-    !db
-      .query<{ name: string }, []>("PRAGMA table_info(provider_favorites)")
-      .all()
-      .some((column) => column.name === "position")
-  ) {
-    db.transaction(() => {
-      db.exec("ALTER TABLE provider_favorites ADD COLUMN position INTEGER NOT NULL DEFAULT 0");
-      // Existing installs keep their newest-first reading order as the start order.
-      const rows = db
-        .query<{ id: string }, []>("SELECT id FROM provider_favorites ORDER BY rowid DESC")
-        .all();
-      for (const [index, row] of rows.entries())
-        db.query("UPDATE provider_favorites SET position = ? WHERE id = ?").run(index + 1, row.id);
-    })();
-  }
-  rememberSavedAt(db, "provider_favorites");
+  const db = openSaved(databasePath);
   const cache = new Map<string, { page: ProviderPage; expires: number }>();
   // Saved Twitch channels say whether they are live now. Twitch is asked at most every 20 s and nobody waits for it: the
   // list says what it last answered, and what changed since comes as a change. Unanswered, they are as they were saved.
@@ -330,8 +309,8 @@ export function createProviders({
       return;
     const id = providerItemId(provider, url);
     const row = db
-      .query<{ item: string; position: number; savedAt: number | null }, [string]>(
-        "SELECT item, position, savedAt FROM provider_favorites WHERE id = ?",
+      .query<{ item: string; position: number }, [string]>(
+        "SELECT item, position FROM provider_favorites WHERE id = ?",
       )
       .get(id);
     if (!row) return;
@@ -371,8 +350,8 @@ export function createProviders({
     db.transaction(() => {
       if (item.id !== id) db.query("DELETE FROM provider_favorites WHERE id = ?").run(id);
       db.query(
-        "INSERT INTO provider_favorites (id, item, position, savedAt) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
-      ).run(item.id, JSON.stringify(item), row.position, row.savedAt);
+        "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+      ).run(item.id, JSON.stringify(item), row.position);
     })();
     onChange();
   }
@@ -453,7 +432,7 @@ export function createProviders({
           if (request.method === "GET")
             return Response.json({
               favorites: liveNow(favorites()),
-              savedAt: savedTimes(db, "provider_favorites"),
+              places: placesIn(db, "provider"),
             });
           if (request.method !== "POST") return wrongMethod("GET, POST");
           if (request.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/json")
@@ -473,36 +452,10 @@ export function createProviders({
           )
             throw new ProviderError("Saved is full (500). Remove something first.", 400);
           db.query(
-            "INSERT INTO provider_favorites (id, item, savedAt, position) VALUES (?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM provider_favorites)) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
-          ).run(item.id, JSON.stringify(item), savedTime(body.savedAt));
+            "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+          ).run(item.id, JSON.stringify(item), topPlace(db));
           onChange();
           return Response.json({ item });
-        }
-        if (pathname === "/api/providers/favorites/reorder") {
-          if (request.method !== "POST") return wrongMethod("POST");
-          if (request.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/json")
-            throw new ProviderError("Send a JSON object.", 400);
-          const body: unknown = await request.json().catch(() => {
-            throw new ProviderError("Invalid JSON body.", 400);
-          });
-          authorize();
-          const order = Predicate.isObject(body) && Array.isArray(body.order) ? body.order : null;
-          const ids = order?.every((id): id is string => typeof id === "string" && id.length <= 100)
-            ? order
-            : null;
-          if (!ids || !ids.length || ids.length > 500 || new Set(ids).size !== ids.length)
-            throw new ProviderError("Send the saved items in their new order.", 400);
-          if (ids.some((id) => !db.query("SELECT 1 FROM provider_favorites WHERE id = ?").get(id)))
-            throw new ProviderError("Saved items changed. Try the move again.", 409);
-          db.transaction(() => {
-            for (const [index, id] of ids.entries())
-              db.query("UPDATE provider_favorites SET position = ? WHERE id = ?").run(
-                index + 1,
-                id,
-              );
-          })();
-          onChange();
-          return Response.json({ ok: true });
         }
         const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(pathname);
         if (favorite) {
