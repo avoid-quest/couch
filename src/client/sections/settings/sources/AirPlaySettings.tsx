@@ -24,7 +24,7 @@ export function AirPlaySettings({
   couch: string;
 }) {
   if (!availability || availability === "unsupported") return null;
-  const description = `Play sound from an iPhone, iPad or Mac on this network through ${couch}. It appears in Shared sources while a device plays.`;
+  const description = `Play sound from an iPhone, iPad or Mac on this network through ${couch}. It appears in Home's Playing now while a device plays.`;
   if (!administrator || !credentials)
     return availability === "unavailable" ? (
       <SettingsSection>

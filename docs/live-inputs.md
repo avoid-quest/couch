@@ -11,7 +11,7 @@
   **Play on**, then **Start sharing**. On the Couch computer an **Audio input**
   is always [Live audio](live-audio.md), and **System audio** is Live when
   **Playback** is **Live**. Without a destination the source waits in
-  Home's **Shared sources**. A browser without screen capture offers audio inputs
+  Home's **Playing now**. A browser without screen capture offers audio inputs
   only.
 - **Picture**: 1080p and 60 FPS by default, with 720p or original resolution and
   30/60/120 FPS targets, changeable while sharing. Targets are ceilings, not

@@ -242,14 +242,6 @@ export function DetailFocusRestoration() {
         !homeEntry
       )
         return;
-      // Sharing is intentional, not a delayed catalogue response: its arrival keeps the current tile.
-      if (
-        homeEntry &&
-        document
-          .querySelector('[data-page="Home"] [data-page-first]:not(:disabled)')
-          ?.closest('[aria-label="Shared sources"]')
-      )
-        return;
       // Loading can replace the first control; settle again if it lost focus.
       restoring = true;
       try {

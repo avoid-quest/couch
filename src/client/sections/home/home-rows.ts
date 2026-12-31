@@ -8,14 +8,13 @@ import { readSectionRows, saveSectionRows, useSectionRows, type SectionRow } fro
 
 // Home's sections, in the order a fresh device shows them: yours first (what you were watching, saved for later and
 // played, which share one board), then the sources (Discover folded into Home). Each device keeps its own choice.
-// What plays is not one: it leads Home as its Stage, and a saved "now" row is dropped as unknown. Source IDs stay
+// What plays is not one: it leads Home (its Stage, and Playing now over it), and a saved row of it is dropped as unknown. Source IDs stay
 // independent of their availability, contents and display names.
 export const homeRowLabels = {
   continue: "Continue",
   later: "For later",
   recent: "Played recently",
   upNext: "Up next",
-  shared: "Shared sources",
   radio: "Radio",
   "live-tv": "Live TV",
   twitch: "Twitch",

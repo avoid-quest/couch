@@ -61,7 +61,7 @@ before the work starts.
 | Several Playbacks, Play on, Move here, Stop | My own thing, then onto the TV |
 | Radio, programme guides, Identify song | Radio while I work |
 | Live TV playlists and guide, mpv on the Couch computer | Live TV |
-| Share screen or window with sound; Shared sources | My screen on the TV |
+| Share screen or window with sound; Playing now | My screen on the TV |
 | In sync for shares | Watch a share together |
 | Relaxed audio input and system sound sharing | My computer's or turntable's sound |
 | Receive AirPlay | A friend AirPlays their music in |
