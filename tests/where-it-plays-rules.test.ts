@@ -7,9 +7,9 @@ import {
   counts,
   picker,
   playOnTargets,
-  playsAlongHere,
   reopens,
   soundActions,
+  stopsHere,
 } from "../src/client/session/where-it-plays";
 import type { DeviceSummary, Output, PlaybackSummary } from "../src/shared/protocol";
 import type { LiveSource } from "../src/shared/live-input";
@@ -454,11 +454,23 @@ describe("the chooser", () => {
   });
 });
 
-test("Stop asks where only while this device plays along with another that's on", () => {
+test("Stop asks where only while this device plays along with another that's on, and here leaves the rest in view", () => {
   const plays = (outputs: Output[], tv: Partial<DeviceSummary> = {}) =>
-    playsAlongHere({ outputs, devices: [device(here), device("tv", tv)] }, here);
-  expect(plays([both(here), sound("tv")])).toBe(true);
-  expect(plays([both(here)])).toBe(false);
-  expect(plays([both("tv"), sound("kitchen")])).toBe(false);
-  expect(plays([both(here), sound("tv")], { online: false })).toBe(false);
+    stopsHere(
+      session({ outputs, devices: [device(here, { volume: 30 }), device("tv", tv)] }),
+      here,
+    );
+  const output = { type: "output", playbackId: "film", deviceId: here } as const;
+  // Never "leave", which hands the window something else to control.
+  expect(plays([both(here), sound("tv")])).toEqual({
+    stop: { ...output, picture: false, level: 0 },
+    undo: { ...output, picture: true, level: 30 },
+  });
+  expect(plays([sound(here), both("tv")])).toEqual({
+    stop: { ...output, level: 0 },
+    undo: { ...output, level: 30 },
+  });
+  expect(plays([both(here)])).toBeNull();
+  expect(plays([both("tv"), sound("kitchen")])).toBeNull();
+  expect(plays([both(here), sound("tv")], { online: false })).toBeNull();
 });

@@ -398,13 +398,36 @@ export const rowLevel = (row: Row, sounding: boolean) =>
       ? "moving"
       : "flat";
 
-/** Whether other devices play along with this one, so that it can stop alone. One that's off doesn't count. */
-export const playsAlongHere = (
-  { outputs = [], devices = [] }: Pick<ClientSessionState, "outputs" | "devices">,
+/**
+ * What takes this device out of what plays, and what brings it back, while another that's on plays along with it. The
+ * window goes on looking at it, as after the device's own switch.
+ */
+export function stopsHere(
+  {
+    playback,
+    outputs = [],
+    devices = [],
+  }: Pick<ClientSessionState, "playback" | "outputs" | "devices">,
   here: string,
-) =>
-  outputs.some((output) => output.deviceId === here) &&
-  outputs.some(
+): { stop: Action; undo: Action } | null {
+  const own = outputs.find((output) => output.deviceId === here);
+  const isAlong = outputs.some(
     ({ deviceId }) =>
       deviceId !== here && devices.some((device) => device.id === deviceId && device.online),
   );
+  if (!playback || !own || !isAlong) return null;
+  const output = { type: "output", playbackId: playback, deviceId: here } as const,
+    volume = devices.find((device) => device.id === here)?.volume;
+  return {
+    stop: {
+      ...output,
+      ...(own.picture ? { picture: false } : {}),
+      ...(own.sound ? { level: 0 } : {}),
+    },
+    undo: {
+      ...output,
+      ...(own.picture ? { picture: true } : {}),
+      ...(own.sound ? { level: volume || 50 } : {}),
+    },
+  };
+}

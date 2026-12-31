@@ -1119,7 +1119,7 @@ export function PlayerPage({
                     connected={connected}
                     run={run}
                     pageFirst
-                    stopsHere={!playerTarget}
+                    asksHere={!playerTarget}
                     className="player-transport"
                   />
                 )}

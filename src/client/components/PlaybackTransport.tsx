@@ -17,7 +17,7 @@ import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
-import { playsAlongHere } from "@/session/where-it-plays";
+import { stopsHere } from "@/session/where-it-plays";
 import { LiveClock } from "./LiveClock";
 import { StopButton } from "./StopButton";
 
@@ -280,7 +280,7 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
  * the same ghost icons everywhere (`icon-lg`: a 1.25rem glyph); each place sets only the target's size.
  * The first slot is Replay once ended, Try again after an error, else Play or Pause.
  * With `pageFirst`, a page change's first key lands on the first enabled slot. Keys and the timeline seek.
- * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `stopsHere` lets Stop ask whether only
+ * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `asksHere` lets Stop ask whether only
  * this device stops; a Remote stops what its TV plays.
  */
 export function PlaybackTransport({
@@ -291,13 +291,13 @@ export function PlaybackTransport({
   className,
   moreClassName,
   participation = true,
-  stopsHere = participation,
+  asksHere = participation,
 }: Props & {
   pageFirst?: boolean;
   className?: string;
   moreClassName?: string;
   participation?: boolean;
-  stopsHere?: boolean;
+  asksHere?: boolean;
 }) {
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
@@ -358,8 +358,10 @@ export function PlaybackTransport({
           </Button>
         )}
       />
+      {/* Its question is about what plays now: with something else in view it closes. */}
       <StopButton
-        playback={stopsHere && playsAlongHere(state, deviceId()) ? state.playback : null}
+        key={state.playback}
+        here={asksHere ? stopsHere(state, deviceId()) : null}
         run={run}
         pageFirst={first(1)}
         className={cn(transportInk, moreClassName)}

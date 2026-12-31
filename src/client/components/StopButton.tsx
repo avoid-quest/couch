@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { Square } from "lucide-react";
 import {
   Button,
@@ -8,21 +9,24 @@ import {
 } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { isTouch } from "@/session/presentation";
+import { SessionGateContext } from "@/session/gate-context";
+import type { stopsHere } from "@/session/where-it-plays";
 
-/** Stop, beside Pause. With the `playback` this device plays along in, it asks right there: here, or everywhere. */
+/** Stop, beside Pause. While others play along with this device (`here`) it asks right there: here, or everywhere. */
 export function StopButton({
-  playback,
+  here,
   run,
   pageFirst,
   className,
   disabled,
 }: {
-  playback?: string | null;
+  here: ReturnType<typeof stopsHere>;
   run: (action: Action) => Promise<boolean>;
   pageFirst?: boolean;
   className?: string;
   disabled: boolean;
 }) {
+  const gate = useContext(SessionGateContext);
   const stop = () => void run({ type: "stop" });
   const button = (
     <Button
@@ -33,19 +37,20 @@ export function StopButton({
       aria-label="Stop"
       title="Stop"
       disabled={disabled}
-      onClick={playback ? undefined : stop}
+      onClick={here ? undefined : stop}
     >
       <Square aria-hidden="true" className="fill-current" />
     </Button>
   );
-  if (!playback) return button;
+  if (!here) return button;
+  const stopHere = async () => {
+    if (await run(here.stop)) gate?.offerUndo("Stopped here.", () => gate.command(here.undo));
+  };
   return (
     <DropdownMenu loopFocus={false} modal={isTouch()}>
       <DropdownMenuTrigger render={button} />
       <DropdownMenuContent side="top" align="center">
-        <DropdownMenuItem onClick={() => void run({ type: "leave", playbackId: playback })}>
-          Stop here
-        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void stopHere()}>Stop here</DropdownMenuItem>
         <DropdownMenuItem onClick={stop}>Stop everywhere</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
