@@ -1,6 +1,7 @@
 // Playback commands remain on the session WebSocket. Query owns server reads;
 // SessionGate owns and retires its QueryClient when connection/authority changes.
 import { UNEXPLAINED } from "../error-text";
+import { tabHeader } from "../../shared/play-on";
 
 export type ApiCredentials = { origin: string; token: string };
 
@@ -34,6 +35,9 @@ new PerformanceObserver((requests) => {
   }
 }).observe({ type: "resource" });
 
+/** This window, for what it queues: several of one Device can be open, each with its own Undo. */
+export const thisTab = Math.random().toString(36).slice(2);
+
 export async function apiFetch(
   { origin, token }: ApiCredentials,
   path: string,
@@ -42,6 +46,8 @@ export async function apiFetch(
 ) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
+  // Another Couch may be one that refuses a header it doesn't know.
+  if (origin === globalThis.location?.origin) headers.set(tabHeader, thisTab);
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   signal.throwIfAborted();

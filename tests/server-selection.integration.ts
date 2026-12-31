@@ -12,13 +12,14 @@ import type { Action, ServerMessage, SessionState } from "../src/shared/protocol
 import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
 import {
   applyUndo,
+  emptied,
   leftStands,
   queuedStands,
   undoPlan,
   undoStands,
 } from "../src/client/session/undo";
 import { stopsHere } from "../src/client/session/where-it-plays";
-import { hadHappened } from "../src/client/session/what-failed";
+import { hadHappened, sameItem } from "../src/client/session/what-failed";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -86,10 +87,10 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
         return state!;
       },
       command: (action: Action, targetDeviceId?: string) =>
-        new Promise<void>((resolve, reject) => {
+        new Promise<SessionState["queueRemoval"]>((resolve, reject) => {
           const requestId = String(++sequence);
           pending.set(requestId, (message) =>
-            message.ok ? resolve() : reject(new Error(message.error)),
+            message.ok ? resolve(message.removal) : reject(new Error(message.error)),
           );
           socket.send(JSON.stringify({ type: "command", requestId, action, targetDeviceId }));
         }),
@@ -105,6 +106,7 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
   });
   return {
     connect,
+    tab: (name: string) => connect(phoneToken, phoneId, `&tab=${name}`),
     host,
     phone,
     speaker,
@@ -246,6 +248,84 @@ test("while nothing plays, what was cleared or removed from Up next comes back w
       await applyUndo(undo, f.phone.command, () => f.phone.state);
       await until(() => f.phone.state.queue.length === before.queue.length);
     }
+  } finally {
+    await f.close();
+  }
+});
+
+test("Clear Up next has its Undo also where the page goes on to what plays elsewhere", async () => {
+  const f = await fixture();
+  try {
+    for (const id of ["one", "two"]) {
+      await f.phone.command({
+        type: "enqueue",
+        entry: { id, title: id, source: `https://example.com/${id}` },
+      });
+      await until(() => f.phone.state.queue.some((entry) => entry.id === id));
+    }
+    await f.play(f.speaker, "elsewhere", speakerId);
+    await until(() => f.phone.state.playbacks?.length === 2);
+    const before = f.phone.state;
+    assert.equal(before.queue.length, 2);
+    const removal = await f.phone.command({ type: "clearUpNext" });
+    await until(() => f.phone.state.currentEntryId === "elsewhere");
+    const after = emptied(before, f.phone.state, removal);
+    const undo = undoPlan({ type: "clearUpNext" }, before, after);
+    assert.ok(undo);
+    assert.equal(undoStands(undo, before.playback)(f.phone.state), true);
+    await applyUndo(undo, f.phone.command, () => f.phone.state);
+    // Back in sight, as it was.
+    await until(() => f.phone.state.playback === before.playback);
+    assert.deepEqual(
+      f.phone.state.queue.map((entry) => entry.id),
+      ["one", "two"],
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test("Try again on another device's Pause never pauses the song that follows", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "song", speakerId);
+    await until(() => !!f.phone.state.playbacks?.[0]?.playing);
+    const pause: Action = {
+      type: "pause",
+      playbackId: f.phone.state.playbacks![0]!.id,
+      paused: true,
+    };
+    const again = sameItem(pause, f.phone.state);
+    await f.play(f.speaker, "following", speakerId);
+    await until(() => f.phone.state.playbacks?.[0]?.title === "following");
+    await assert.rejects(f.phone.command(again), /isn't playing anymore/);
+  } finally {
+    await f.close();
+  }
+});
+
+test("what each of a Device's tabs queues is told apart", async () => {
+  const f = await fixture();
+  try {
+    const tabs = [await f.tab("first"), await f.tab("second")];
+    await Promise.all(
+      tabs.map((tab, index) =>
+        tab.command({
+          type: "enqueue",
+          entry: { id: `${index}`, title: "Song", source: `https://example.com/${index}` },
+        }),
+      ),
+    );
+    await until(() => tabs[0]!.state.queue.length === 2);
+    assert.deepEqual(
+      tabs[0]!.state.queue
+        .map((entry) => [entry.id, entry.addedBy?.deviceId, entry.addedBy?.tab])
+        .sort(),
+      [
+        ["0", phoneId, "first"],
+        ["1", phoneId, "second"],
+      ],
+    );
   } finally {
     await f.close();
   }

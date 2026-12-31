@@ -38,7 +38,7 @@ export function PlaybackPreferences({
   preferences: Preferences;
   connected: boolean;
   /** Fails with why, which the row says. */
-  onCommand: (action: Action) => Promise<void>;
+  onCommand: (action: Action) => Promise<unknown>;
   /** What else belongs among the rows, and under Advanced. */
   children?: ReactNode;
   advanced?: ReactNode;

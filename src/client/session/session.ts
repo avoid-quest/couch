@@ -1,5 +1,5 @@
 import { Hex } from "effect/encoding";
-import { forgetCoreAnswers } from "../api/client";
+import { forgetCoreAnswers, thisTab } from "../api/client";
 import { errorText } from "../error-text";
 import { dismissPlaybackFeedback, endUndo, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
@@ -68,8 +68,10 @@ export type ConnectionStatus =
   | "connection-rejected"
   | "build-mismatch";
 type LiveSession = ReturnType<typeof createLiveSession>;
+/** What Core says of an Up next that a command emptied. */
+type Removal = SessionState["queueRemoval"];
 type Pending = {
-  resolve: () => void;
+  resolve: (removal: Removal) => void;
   reject: (error: Error) => void;
   timer?: ReturnType<typeof setTimeout>;
 };
@@ -128,7 +130,7 @@ export function useSession(
       ) {
         return Promise.reject(new Error("Couch isn't connected. Try again when it's back."));
       }
-      return new Promise<void>((resolve, reject) => {
+      return new Promise<Removal>((resolve, reject) => {
         const requestId = createId();
         const deadline = replyDeadline(action);
         const timer =
@@ -353,6 +355,7 @@ export function useSession(
       advertised = localDeviceSharing();
       for (const capability of ["audio", "video"] as const)
         if (advertised[capability]) url.searchParams.set(capability, "1");
+      url.searchParams.set("tab", thisTab);
       url.searchParams.set("edits", "1");
       if (playsVp9()) url.searchParams.set("vp9", "1");
       if (couchApp?.update) url.searchParams.set("updates", "1");
@@ -416,7 +419,7 @@ export function useSession(
               if (isCurrent() && connection.readyState === WebSocket.OPEN)
                 connection.send(JSON.stringify(message));
             },
-            command: (action) => command(action),
+            command: async (action) => void (await command(action)),
             upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
             uploadUrl,
             failed: (error) => {
@@ -610,7 +613,7 @@ export function useSession(
           if (!request) return;
           clearTimeout(request.timer);
           pending.current.delete(message.requestId);
-          if (message.ok) request.resolve();
+          if (message.ok) request.resolve(message.removal);
           else request.reject(new Error(message.error || "Couch couldn't do that."));
         }
       };

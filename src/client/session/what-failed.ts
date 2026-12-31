@@ -66,8 +66,26 @@ function isStillNamed(action: Action, state: Seen) {
   return (
     !named ||
     state?.player.playbackId === named ||
-    !!state?.playbacks?.some((playback) => playback.id === named)
+    !!state?.playbacks?.some(({ id, playing }) => id === named || playing === named)
   );
+}
+
+/**
+ * The action for a second time. A Playback's own id means whatever it plays once the command arrives, so this names the
+ * item that was meant: by then another may play there.
+ */
+export function sameItem(action: Action, state: Seen): Action {
+  switch (action.type) {
+    case "pause":
+    case "seek":
+    case "next":
+    case "stop": {
+      const playing = state?.playbacks?.find(({ id }) => id === action.playbackId)?.playing;
+      return playing ? { ...action, playbackId: playing } : action;
+    }
+    default:
+      return action;
+  }
 }
 
 /**

@@ -25,7 +25,7 @@ afterEach(() => {
 const nothing = () => {};
 
 test("a new line replaces the last, and a list that loads is back once it is gone", () => {
-  loading("A list");
+  const isOver = loading("A list");
   queued({ title: "Film" }, nothing);
   undoable("Removed from Saved", nothing, { title: "Show" });
   expect(currentLine()).toMatchObject({ text: "Removed from Saved", detail: "Show" });
@@ -33,16 +33,26 @@ test("a new line replaces the last, and a list that loads is back once it is gon
   expect(currentLine()?.kind).toBe("loading");
   jest.advanceTimersByTime(60_000);
   expect(currentLine()?.kind).toBe("loading");
-  dismiss("loading");
+  isOver();
+  expect(currentLine()).toBeUndefined();
+});
+
+test("a list that is done takes only its own Loading… away, not a slower one's", () => {
+  const slowIsOver = loading("A long list");
+  const quickIsOver = loading("A short list");
+  expect(currentLine()?.detail).toBe("A short list");
+  quickIsOver();
+  expect(currentLine()?.detail).toBe("A long list");
+  slowIsOver();
   expect(currentLine()).toBeUndefined();
 });
 
 test("nothing covers, replaces or closes Tap to hear: without the tap this device stays silent", () => {
   waitingForTap(nothing);
   failed("The sound didn't start.", new Error("audio context closed"));
-  loading("A list");
+  const isOver = loading("A list");
   expect(currentLine()?.kind).toBe("tap-to-hear");
-  dismiss("loading");
+  isOver();
   close();
   jest.advanceTimersByTime(60_000);
   expect(currentLine()?.kind).toBe("tap-to-hear");

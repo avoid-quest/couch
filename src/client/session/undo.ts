@@ -92,6 +92,19 @@ export function undoPlan(
   return null;
 }
 
+/**
+ * What is left after something was removed. Once that emptied Up next, the page may show another Playback already, and only
+ * Core's answer (`removal`) says how to bring it back. What played would play again there, which only a page on it does.
+ */
+export const emptied = (
+  before: SessionState,
+  after: SessionState,
+  removal: SessionState["queueRemoval"],
+): SessionState =>
+  removal && after.playback !== before.playback && !resume(before)
+    ? { ...before, queue: [], queueRemoval: removal }
+    : after;
+
 /** Whether it can still be done, whatever this page looks at: Core knows what it is about by itself. */
 export function undoStands(plan: UndoPlan, playbackId: string | null | undefined) {
   return (state: SessionState) => {
@@ -190,7 +203,7 @@ function reorderedForPlay(state: SessionState, entryId: string) {
 
 export async function applyUndo(
   plan: UndoPlan,
-  command: (action: Action) => Promise<void>,
+  command: (action: Action) => Promise<unknown>,
   current: () => SessionState | null,
 ) {
   if ("stoppedId" in plan) return command({ type: "undoStop", stoppedId: plan.stoppedId });
