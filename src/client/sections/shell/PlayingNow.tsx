@@ -10,7 +10,7 @@ import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
 import { placeText } from "@/components/place";
 import { cn } from "@/lib/utils";
-import { metaLine } from "@/media-caption";
+import { mediaCaption, metaLine } from "@/media-caption";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
 import { joinHere } from "@/sections/share/share";
 import { deviceId } from "@/session/device-id";
@@ -37,6 +37,9 @@ const useShare = () => {
         : (state?.devices?.find((device) => device.id === source.deviceId)?.name ?? ""),
   });
 };
+/** An episode by its series, and which one it is. */
+const captionOf = ({ title, series }: PlaybackSummary) =>
+  mediaCaption({ title: title ?? "", subtitle: series });
 // A title is cut after a line, or a long one would push everything else aside on a phone.
 const row = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
 
@@ -92,7 +95,8 @@ function PlaybackRow({
   const playHereToo = usePlayHereToo();
   const share = useShare();
   // A share by its short name, and whose it is under it with where it plays: its own title is both.
-  const { title, by } = source ? share(source) : { title: playback.title ?? "", by: "" };
+  const caption = captionOf(playback);
+  const { title, by } = source ? share(source) : { title: caption.title, by: "" };
   const isLive = playback.mode === "live",
     isPaused = playback.status === "paused";
   const pause = {
@@ -125,7 +129,10 @@ function PlaybackRow({
       }
       title={title}
       meta={
-        by ? `${by} on ${placeText(state, playback, thisDevice())}` : placeText(state, playback)
+        by
+          ? `${by} on ${placeText(state, playback, thisDevice())}`
+          : // A phone cuts the line, and where it plays is what one looks for.
+            metaLine(placeText(state, playback), caption.lead)
       }
       primary={{
         label: "Control",
@@ -220,7 +227,7 @@ export function PlayingNowButtons() {
   const all = [
     ...playbacks.map(({ playback, source }) => ({
       id: playback.id,
-      title: source ? nameOf(source).title : (playback.title ?? ""),
+      title: source ? nameOf(source).title : captionOf(playback).title,
       thumbnail: playback.thumbnail,
       sign: source && shareSign(source),
       place: placeText(state, playback),
