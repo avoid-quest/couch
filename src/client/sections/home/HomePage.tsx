@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { Button } from "@avoid.quest/ui";
 import { DidntLoad } from "@/components/Problem";
@@ -6,11 +6,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import type { About } from "@/toasts";
 import type { PlayOutput } from "../../../shared/play-on";
-import { isHomePage, type HomeRow } from "../../../shared/home";
+import { defaultHomeRows, isHomePage, type HomeRow } from "../../../shared/home";
 import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
+import { FollowRow, LinkField, useNothingYet } from "./FirstVisit";
 import { useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
@@ -35,6 +36,10 @@ export type HistoryPlayback = (
 
 const EditHome = lazy(() => import("./EditHome"));
 const route = getRouteApi("/");
+const untouched = defaultHomeRows
+  .filter((row) => row.shown)
+  .map((row) => row.id)
+  .join();
 
 /**
  * Home: what else plays, then the house's rows. The first with something in it leads, large, when it is Continue or Live
@@ -46,10 +51,28 @@ export function HomePage() {
   const navigate = route.useNavigate();
   const home = useHomeRows();
   const rows = home.data?.rows ?? [];
-  const shown = edit ? rows : rows.filter((row) => row.shown);
-  const { holds, ...continued } = useContinue(shown.some((row) => row.id === "continue"));
-  const isFilled = useFilledRows(shown, continued);
-  const lead = edit ? undefined : shown.find((row) => isFilled(row.id) !== false)?.id;
+  const visible = edit ? rows : rows.filter((row) => row.shown);
+  const { holds, ...continued } = useContinue(visible.some((row) => row.id === "continue"));
+  const isFilled = useFilledRows(visible, continued);
+  const nothingYet = useNothingYet();
+  // It stays the first visit until somebody comes back, so nothing goes from under a press on Follow.
+  const [isFirstVisit, setIsFirstVisit] = useState(false);
+  if (
+    !isFirstVisit &&
+    !edit &&
+    home.data &&
+    nothingYet &&
+    visible.map((row) => row.id).join() === untouched
+  )
+    setIsFirstVisit(true);
+  // Then something to play leads, and what one follows shows up under it.
+  const first: (string | undefined)[] = isFirstVisit ? ["radio", "new"] : [];
+  const shown = visible.toSorted(
+    (a, b) =>
+      Number(first.includes(b.id)) - Number(first.includes(a.id)) ||
+      first.indexOf(a.id) - first.indexOf(b.id),
+  );
+  const lead = edit ? undefined : (first[0] ?? shown.find((row) => isFilled(row.id) !== false)?.id);
   // Saved channels fail once, at the first of their rows.
   const firstSource = shown.find(
     (row) => sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false,
@@ -96,7 +119,11 @@ export function HomePage() {
             />
           )}
           {shown.map((item) => (
-            <Fragment key={item.id}>{row(item)}</Fragment>
+            <Fragment key={item.id}>
+              {row(item)}
+              {isFirstVisit && item.id === "radio" && <FollowRow />}
+              {isFirstVisit && item.id === "new" && <LinkField />}
+            </Fragment>
           ))}
           {home.data && (
             <Button
