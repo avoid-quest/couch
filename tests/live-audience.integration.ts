@@ -382,6 +382,7 @@ test(
       for (const action of [
         { type: "volume", deviceId: other.id, volume: before.volume === 20 ? 30 : 20 },
         { type: "mute", deviceId: other.id, muted: !before.muted },
+        { type: "tone", deviceId: other.id, bass: 6, treble: 0 },
       ] as Action[]) {
         const denied = await f.receiver.command(action);
         assert.equal(denied.ok, false, `listener ${action.type} on another device must reject`);
@@ -396,6 +397,14 @@ test(
         true,
         "a listener still sets its own level",
       );
+      const { id } = f.receiver;
+      assert.equal(
+        (await f.receiver.command({ type: "tone", deviceId: id, bass: 6, treble: 0 })).ok,
+        true,
+      );
+      await until(() => !!f.receiver.state.devices!.find((device) => device.id === id)?.tone);
+      const told = f.receiver.messages.findLast((message) => message.type === "sendspin");
+      assert.equal(told?.tone, undefined, "Live plays without Bass and Treble");
       for (const action of [
         { type: "output", deviceId: other.id, level: 0 },
         { type: "output", deviceId: other.id, level: 20 },

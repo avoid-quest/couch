@@ -31,12 +31,14 @@ import {
 import type { SavedSoundProfile } from "../shared/sound";
 import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
 import { readFxSettings } from "./fx";
+import type { Tone } from "../shared/tone";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   watched: number;
   playedBy: string | null;
 };
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
+type SavedSound = { volume: number; muted: number } & Tone;
 const progressView = ({ playedBy, ...row }: ProgressRow): HistoryItem => ({
   ...row,
   watched: !!row.watched,
@@ -244,6 +246,16 @@ export function openStore(path: string, remoteControlEnabled = false) {
         `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${Number(volume)}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`,
       );
     }
+  for (const table of ["devices", "installation"])
+    if (
+      !db
+        .query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+        .all()
+        .some((column) => column.name === "bass")
+    )
+      db.exec(
+        `ALTER TABLE ${table} ADD COLUMN bass INTEGER NOT NULL DEFAULT 0; ALTER TABLE ${table} ADD COLUMN treble INTEGER NOT NULL DEFAULT 0`,
+      );
   // A Device is a TV as it last connected, so it stays one while it's off and across restarts.
   for (const table of ["devices", "installation"])
     if (
@@ -258,18 +270,18 @@ export function openStore(path: string, remoteControlEnabled = false) {
   // Kept in memory: every state sent to every page asks for all of them. Write them only through
   // writeDevices, and read them back after the transaction: one that fails must leave nothing here.
   let paired:
-    | Map<string, { device: Device; tokenHash: string; volume: number; muted: number; tv: number }>
+    | Map<string, { device: Device; tokenHash: string; tv: number } & SavedSound>
     | undefined;
   const pairedDevices = () =>
     (paired ??= new Map(
       db
-        .query<Device & { tokenHash: string; volume: number; muted: number; tv: number }, []>(
-          "SELECT id, name, role, createdAt, lastSeenAt, token_hash AS tokenHash, volume, muted, tv FROM devices ORDER BY createdAt, id",
+        .query<Device & { tokenHash: string; tv: number } & SavedSound, []>(
+          "SELECT id, name, role, createdAt, lastSeenAt, token_hash AS tokenHash, volume, muted, bass, treble, tv FROM devices ORDER BY createdAt, id",
         )
         .all()
-        .map(({ tokenHash, volume, muted, tv, ...device }) => [
+        .map(({ tokenHash, volume, muted, bass, treble, tv, ...device }) => [
           device.id,
-          { device, tokenHash, volume, muted, tv },
+          { device, tokenHash, volume, muted, bass, treble, tv },
         ]),
     ));
   const writeDevices = (sql: string) => {
@@ -1007,34 +1019,34 @@ export function openStore(path: string, remoteControlEnabled = false) {
         }
       }).immediate();
     },
-    // The app window that runs this Couch keeps its volume with the installation; "host" until it has an ID.
-    deviceSound(id: string): { volume: number; muted: boolean } {
+    // The app window that runs this Couch keeps its sound with the installation; "host" until it has an ID.
+    deviceSound(id: string): { volume: number; muted: boolean; tone?: Tone } {
       const row =
         id === (installation().deviceId ?? "host")
           ? db
-              .query<{ volume: number; muted: number }, []>(
-                "SELECT volume, muted FROM installation WHERE id = 1",
+              .query<SavedSound, []>(
+                "SELECT volume, muted, bass, treble FROM installation WHERE id = 1",
               )
               .get()
           : pairedDevices().get(id);
-      return { volume: row?.volume ?? 0, muted: !!row?.muted };
+      const { volume = 0, muted, bass = 0, treble = 0 } = row ?? {};
+      return { volume, muted: !!muted, ...(bass || treble ? { tone: { bass, treble } } : {}) };
     },
     saveDeviceSound(
       id: string,
-      { volume = null, muted = null }: { volume?: number | null; muted?: boolean | null },
+      { volume, muted, tone }: { volume?: number; muted?: boolean; tone?: Tone },
     ) {
-      const sql = "SET volume = coalesce(?, volume), muted = coalesce(?, muted)";
+      const sql =
+        "SET volume = coalesce(?, volume), muted = coalesce(?, muted), bass = coalesce(?, bass), treble = coalesce(?, treble)";
+      const values = [
+        volume ?? null,
+        muted === undefined ? null : Number(muted),
+        tone?.bass ?? null,
+        tone?.treble ?? null,
+      ];
       if (id === (installation().deviceId ?? "host"))
-        db.query(`UPDATE installation ${sql} WHERE id = 1`).run(
-          volume,
-          muted === null ? null : Number(muted),
-        );
-      else
-        writeDevices(`UPDATE devices ${sql} WHERE id = ?`).run(
-          volume,
-          muted === null ? null : Number(muted),
-          id,
-        );
+        db.query(`UPDATE installation ${sql} WHERE id = 1`).run(...values);
+      else writeDevices(`UPDATE devices ${sql} WHERE id = ?`).run(...values, id);
     },
     deviceTv(id: string) {
       const row =

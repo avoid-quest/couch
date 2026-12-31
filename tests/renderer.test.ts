@@ -5,6 +5,7 @@ import { AudioScheduler } from "@sendspin/sendspin-js";
 import { Effect } from "effect";
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
+import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
 
 // The renderer turns Core's commands into a mix, and what kit's player says of it into Core's reports. Kit tests that
@@ -521,6 +522,33 @@ test("the compressor comes before FX, and neither is asked for where the sound p
   expect(effects()).toEqual([]);
   load({ compressor, fx, liveSourceId: "screen" });
   expect(effects()).toEqual([]);
+});
+
+test("a volume held back for Bass and Treble always rises, and leaves room for all they raise", () => {
+  for (let raised = 1; raised <= 6; raised++) {
+    const levels = Array.from({ length: 101 }, (_, volume) =>
+      heldBack(volume, { bass: -6, treble: raised }),
+    );
+    expect(levels.every((level, volume) => !volume || level > levels[volume - 1]!)).toBe(true);
+    expect(Math.max(...levels) * 10 ** (raised / 20)).toBeLessThanOrEqual(100.001);
+  }
+  expect(heldBack(80, { bass: -6, treble: -1 })).toBe(80);
+});
+
+test("Bass and Treble are the last thing a Device that plays by itself does to the sound", () => {
+  const bands = () =>
+    channel()?.effects?.map((effect) => [effect.type, "gain" in effect && effect.gain]);
+  load({ compressor, tone: { bass: 3, treble: -2 } });
+  expect(bands()?.slice(1)).toEqual([
+    ["nativeFilter", 3],
+    ["nativeFilter", -2],
+  ]);
+  tell({ type: "tone" });
+  expect(bands()?.length).toBe(1);
+  tell({ follow: null, tone: { bass: 1, treble: 0 }, type: "follow" });
+  expect(bands()?.length).toBe(3);
+  tell({ follow: follow(), type: "follow" });
+  expect(bands()).toEqual([]);
 });
 
 test("Pause silences what FX still ring with, whoever paused, and Play is heard from its start", () => {

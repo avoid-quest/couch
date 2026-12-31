@@ -7,6 +7,7 @@ import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { helper } from "./helpers";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import { compressorFilter } from "../shared/compressor";
+import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
 
 let nextSocketId = 0;
@@ -25,13 +26,17 @@ export function createMpv(report: (state: PlayerState) => void) {
   let socket: Socket | null = null;
   let volume = 100;
   let compressor: CompressorSettings | undefined;
+  let tone: Tone | undefined;
   let liveInput = false,
-    compressorRejected = false,
+    filtersRejected = false,
     // Play waits for mpv to say whether what it plays has an end (pause).
     resuming = false;
   const audioFilter = () =>
-    compressor?.enabled ? `@couch-compressor:lavfi=[${compressorFilter(compressor)}]` : "";
-  const applyCompressor = () =>
+    [
+      ...(compressor?.enabled ? [`@couch-compressor:lavfi=[${compressorFilter(compressor)}]`] : []),
+      ...(tone ? [`@couch-tone:lavfi=[${toneFilter(tone)}]`] : []),
+    ].join(",");
+  const applyFilters = () =>
     socket?.write(`${JSON.stringify({ command: ["af", "set", audioFilter()], request_id: 1 })}\n`);
   let state: PlayerState = {
     playbackId: null,
@@ -55,7 +60,7 @@ export function createMpv(report: (state: PlayerState) => void) {
     report(state);
   };
   const status = () => {
-    if (compressorRejected) return "error";
+    if (filtersRejected) return "error";
     if (!loaded) return "loading";
     if (paused) return "paused";
     return buffering ? "loading" : "playing";
@@ -86,7 +91,7 @@ export function createMpv(report: (state: PlayerState) => void) {
         return;
       }
       socket = connection;
-      applyCompressor();
+      applyFilters();
       // The volume may have changed since the launch: it's set again before the file loads.
       command("set_property", "volume", mpvVolume(volume));
       for (const [id, name] of [
@@ -131,13 +136,13 @@ export function createMpv(report: (state: PlayerState) => void) {
           command("set_property", "pause", false);
         }
         if (message.request_id === 1 && message.error) {
-          const previouslyRejected = compressorRejected;
-          compressorRejected = message.error !== "success";
-          if (compressorRejected || previouslyRejected)
+          const previouslyRejected = filtersRejected;
+          filtersRejected = message.error !== "success";
+          if (filtersRejected || previouslyRejected)
             publish({
               status: status(),
-              error: compressorRejected
-                ? "The compressor doesn't work with this channel. Turn it off and try again."
+              error: filtersRejected
+                ? "The compressor, Bass and Treble don't work with this channel. Turn them off and try again."
                 : null,
             });
         }
@@ -194,7 +199,8 @@ export function createMpv(report: (state: PlayerState) => void) {
             process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
           liveInput = !!message.liveSourceId;
           compressor = liveInput ? undefined : message.compressor;
-          compressorRejected = false;
+          tone = message.tone;
+          filtersRejected = false;
           loaded = false;
           finished = false;
           paused = !!message.paused;
@@ -285,8 +291,12 @@ export function createMpv(report: (state: PlayerState) => void) {
         case "compressor":
           if (!liveInput) {
             compressor = message.settings;
-            applyCompressor();
+            applyFilters();
           }
+          break;
+        case "tone":
+          tone = message.tone;
+          applyFilters();
           break;
         case "volume":
           volume = message.volume;

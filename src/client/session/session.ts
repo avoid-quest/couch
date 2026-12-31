@@ -598,6 +598,7 @@ export function useSession(
               "Couch",
             message.live,
             syncedStatus === "playing",
+            message.tone,
           );
         } else if (message.type === "text") {
           void (textInput?.receive(message) ?? Promise.resolve(false)).then((ok) => {

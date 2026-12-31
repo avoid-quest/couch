@@ -21,6 +21,7 @@ import { checkHelper, helper, startHelpers } from "../src/server/helpers";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
+import { toneFilter } from "../src/shared/tone";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
   const deadline = Date.now() + timeout;
@@ -46,7 +47,7 @@ const nativeRecords = (path: string) =>
         .split("\n")
         .slice(0, -1)
         .filter((line) => line.trim())
-        .map((line) => JSON.parse(line) as { pid: number; source: string })
+        .map((line) => JSON.parse(line) as { pid: number; source: string; filter?: string })
     : [];
 
 async function fixture(raw = false) {
@@ -94,7 +95,7 @@ async function fixture(raw = false) {
           for (const line of lines) {
             const { command } = JSON.parse(line);
             if (command[0] !== "loadfile") continue;
-            appendFileSync(${JSON.stringify(nativeLog)}, JSON.stringify({ pid: process.pid, source: command[1] }) + "\\n");
+            appendFileSync(${JSON.stringify(nativeLog)}, JSON.stringify({ pid: process.pid, source: command[1], filter: process.argv.find(arg => arg.startsWith("--af=")) }) + "\\n");
             appendFileSync(${JSON.stringify(readyLog)}, process.pid + "\\n");
           }
         });
@@ -360,6 +361,9 @@ for (const name of ["H264", "HEVC"]) {
       const f = await fixture();
       try {
         await started(f, name);
+        const tone = { bass: 2, treble: -1 };
+        await f.host.command({ type: "tone", deviceId: f.hostId, ...tone });
+        await f.remote.command({ type: "tone", deviceId: f.remoteId, bass: 6, treble: 0 });
         assert.equal(
           (await f.remote.command({ type: "output", deviceId: f.hostId, picture: true })).ok,
           true,
@@ -368,7 +372,11 @@ for (const name of ["H264", "HEVC"]) {
         await until(() => f.nativeLoads().length > 0 || loads(f.host).length > 0);
         assert.equal(f.nativeLoads().length, Number(native));
         assert.equal(loads(f.host).length, Number(!native));
-        if (native) await f.nativeReady();
+        if (native) {
+          await f.nativeReady();
+          // Its own Bass and Treble, not those of the device it takes the channel from.
+          assert.ok(f.nativeLoads()[0]!.filter?.includes(toneFilter(tone)));
+        }
         await until(() => f.remote.state.outputs?.length === (native ? 1 : 2));
         assert.deepEqual(
           f.remote.state.outputs?.map((output) => output.deviceId),

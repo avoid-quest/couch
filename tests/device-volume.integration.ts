@@ -14,7 +14,8 @@ import {
 } from "@sonn-audio/node-sendspin";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import type { Action, PlayerState, ServerMessage, SessionState } from "../src/shared/protocol";
+import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
 import { withState } from "./whole-state.fixture";
 
@@ -64,6 +65,13 @@ async function fixture() {
       get state() {
         return state!;
       },
+      report: (player: Partial<PlayerState>) =>
+        socket.send(
+          JSON.stringify({
+            type: "player",
+            state: { ...state!.player, status: "playing", speed: 1, buffering: false, ...player },
+          }),
+        ),
       close: () => {
         const closed = new Promise((resolve) => socket.once("close", resolve));
         socket.close();
@@ -457,6 +465,63 @@ test(
       await a!.close();
       await until(() => !elsewhere!.state.devices?.some(({ id }) => id === b!.id));
       await elsewhere!.command({ type: "volume", volume: 30 });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "Bass and Treble stay with their Device, reach its page in a group, and what they raise isn't cut off",
+  { timeout: 15_000 },
+  async () => {
+    const f = await fixture();
+    let [a, b, , elsewhere] = f.devices;
+    const soundOf = (page = elsewhere) => {
+      const { volume, tone } = page!.state.devices!.find((item) => item.id === b!.id)!;
+      return { volume, tone };
+    };
+    const playsWith = (page = b) =>
+      page!.messages.findLast((message) => message.type === "sendspin")?.tone;
+    const turn = (bass: number, treble: number) =>
+      a!.command({ type: "tone", deviceId: b!.id, bass, treble });
+    try {
+      await a!.command(f.queue("mix"));
+      await a!.command({ type: "output", deviceId: b!.id, level: 100 });
+      const levels = await f.speaker(1);
+      await until(() => levels.at(-1) === 100);
+      await turn(6, -2);
+      await until(() => levels.at(-1) === sendspinVolume(heldBack(100, { bass: 6, treble: -2 })));
+      await until(() => playsWith()?.bass === 6);
+      assert.equal(playsWith(a), undefined);
+      await until(() => !!soundOf().tone);
+      assert.deepEqual(soundOf(), { volume: 100, tone: { bass: 6, treble: -2 } });
+      // All's trim leaves more room, too.
+      await a!.command({ type: "allSpeakers", level: 40 });
+      await until(() => levels.at(-1) === sendspinVolume(heldBack(40, { bass: 6, treble: 0 })));
+      await a!.command({ type: "allSpeakers", level: 100 });
+      await turn(-6, 0);
+      await until(() => levels.at(-1) === 100);
+      [a, b] = await f.restart();
+      assert.deepEqual(soundOf(a), { volume: 100, tone: { bass: -6, treble: 0 } });
+      // A Play that starts on several Devices starts with each one's own.
+      const outputs = [{ deviceId: a!.id }, { deviceId: b!.id }];
+      await a!.command({ ...f.queue("both"), playNow: true, outputs } as Action);
+      await until(() => playsWith()?.bass === -6);
+      assert.equal(playsWith(a), undefined);
+      await turn(0, 0);
+      await until(() => soundOf(a).tone === undefined);
+      // Alone, a browser may not have them, and nothing is held back then. In a group each has.
+      const tone = { bass: 6, treble: 0 };
+      await a!.command({ type: "volume", deviceId: a!.id, volume: 100 });
+      await a!.command({ type: "tone", deviceId: a!.id, ...tone });
+      await a!.command({ ...f.queue("alone"), playNow: true, deviceId: a!.id } as Action);
+      await until(() => a!.state.outputs?.length === 1 && !!a!.state.player.playbackId);
+      a!.report({ cantMix: true });
+      await until(() => level(a!.messages) === 100);
+      const own = await f.speaker(0);
+      await a!.command({ type: "output", deviceId: b!.id, level: 50 });
+      await until(() => own.at(-1) === sendspinVolume(heldBack(100, tone)));
     } finally {
       await f.close();
     }

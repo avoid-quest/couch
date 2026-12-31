@@ -19,10 +19,13 @@ import { isPlayOn, type PlayOutput } from "../shared/play-on";
 import { isCompressorPatch } from "@avoid.quest/media/effects";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
+import { MAX_TONE } from "../shared/tone";
 
 const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
 const optionalId = (value: unknown) => value === undefined || id(value);
+const toneStep = (value: unknown) =>
+  Number.isInteger(value) && Math.abs(value as number) <= MAX_TONE;
 const number = (value: unknown, max: number): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
 const liveMetadata = (value: unknown) =>
@@ -255,6 +258,8 @@ function validAction(value: unknown): value is Action {
         (value.deviceId === undefined || id(value.deviceId)) &&
         (value.moving === undefined || value.moving === true)
       );
+    case "tone":
+      return id(value.deviceId) && toneStep(value.bass) && toneStep(value.treble);
     case "preferences":
       return (
         id(value.profileId) &&
@@ -499,6 +504,7 @@ export function parsePlayer(message: string): PlayerState | null {
     seekable,
     error,
     broken,
+    cantMix,
     speed,
     tracks,
     audioDelay,
@@ -535,6 +541,7 @@ export function parsePlayer(message: string): PlayerState | null {
     seekable,
     error: error === null ? null : safePlaybackError(error),
     ...(broken === true ? { broken } : {}),
+    ...(cantMix === true ? { cantMix } : {}),
     speed,
     tracks: tracks?.map(({ id, index, kind, label, language, selected }) => ({
       id,

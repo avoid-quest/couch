@@ -147,6 +147,8 @@ export function getReady() {
 }
 
 export class LivePlayer {
+  // Told of what leads a group's sound to its output, so its owner can put Bass and Treble there.
+  onOutput: ((context: AudioContext, gain: AudioNode) => void) | undefined;
   // Told when the Worker fails, so its owner can start a new player.
   onStopped: ((reason: Error) => void) | undefined;
   private worker: Worker;
@@ -373,6 +375,7 @@ export class LivePlayer {
     this.gain = gain;
     this.updateVolume();
     gain.connect(context.destination);
+    this.onOutput?.(context, gain);
     // Chunks and the player's reports pass between it and the feed directly.
     const { port1, port2 } = new MessageChannel(),
       ring = this.hasWorklet ? createLiveRing() : undefined;
