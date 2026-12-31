@@ -73,15 +73,24 @@ Playback at a time.
   window looks at never does, nor does a shared source's Play on. It's kept in
   the `device_plays_on` table. While the chosen Device is offline, private or
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
-  Remote's Play goes to its TV. Queue with nothing in view starts one Up next on
-  the Couch computer, unless the Device chose a place, is a TV or has a Remote
-  open; what merely runs on another Device isn't joined.
+  Remote's Play goes to its TV.
+- **Where Queue goes** is another question than what a window shows: to what plays
+  on its own Device, else to what it looks at, as a pick, while that plays, else to
+  what the house hears (the Couch computer's Playback, else one waiting for a
+  Device, else the newest running one that isn't on somebody's own Device alone),
+  else to what was just stopped there, else to a new Up next on the Couch computer.
+  The window then looks at the list it added to. A Device whose Play goes
+  to a place it chose elsewhere, a TV and an open Remote queue on what they look at, or start one where
+  their Play goes.
 - Each controller looks at the Playback its selected Device serves. What its own
   Device plays comes first, whoever played it there, unless a person at the
   controller picked another that still plays. After a Stop it stays with what was
   stopped, empty, for its Undo; once that is gone it is on its own Device, or
   where its Play goes. It never goes on to what others play: that is under
-  Playing now. Only a controller that never had a Device, as a page that just
+  Playing now. What waits for a Device stays with the windows that had it or added
+  to it, and any TV can go on with it; a share that waits asks only there and on
+  the Device that shares it. Who
+  leaves a Live, or is removed from it, is on its own Device. Only a controller that never had a Device, as a page that just
   opened, looks at the Couch computer's Playback, else one waiting for a Device,
   else the newest running one, of those it may control; a TV never does. Remote
   and its Up next select the TV only while open: leaving them or disconnecting

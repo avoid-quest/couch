@@ -1,4 +1,4 @@
-import type { Action, SessionState } from "../../shared/protocol";
+import type { Action, QueueEntry, SessionState } from "../../shared/protocol";
 import type { About } from "../toasts";
 
 type Resume = {
@@ -142,6 +142,27 @@ export const leftStands = (playbackId: string | null | undefined, deviceId: stri
     const left = state.playbacks?.find(({ id }) => id === playbackId);
     return !isIn && !!left && left.status !== "idle";
   };
+};
+
+/**
+ * What this tab just queued, of the Up next in view `now`: that may be another one than before, which the window went to
+ * with its Queue. `known` is every entry the tab has seen so far, since that Up next may hold older ones of its own.
+ */
+export const justQueued = (
+  before: SessionState,
+  now: SessionState,
+  known: ReadonlySet<string>,
+  isOwn: (by: NonNullable<QueueEntry["addedBy"]>) => boolean,
+) => {
+  const isSame =
+    now.controlling === before.controlling &&
+    (!before.playback || now.playback === before.playback);
+  return now.queue.filter(
+    ({ id, addedBy }) =>
+      !known.has(id) &&
+      !before.queue.some((entry) => entry.id === id) &&
+      (addedBy ? isOwn(addedBy) : isSame),
+  );
 };
 
 /** Whether something that was queued still waits to be taken back. */

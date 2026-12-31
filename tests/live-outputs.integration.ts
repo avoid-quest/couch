@@ -489,6 +489,46 @@ test("a page plays elsewhere at once as the device it would play on opens or clo
   }
 });
 
+test("a share that waits for a device stays with who shares and who received it, not with who stopped something else", async () => {
+  const f = await liveFixture({ askEveryDevice: false });
+  try {
+    const laptop = await f.connect(2, "&audio=1&video=1");
+    await f.publish("screen");
+    const to = { type: "playLive", sourceId: "screen", deviceId: f.receiver.id } as const;
+    assert.equal((await f.receiver.command(to)).ok, true);
+    await until(() => receivers(f.receiver)?.join() === f.receiver.id);
+    const share = f.receiver.state.playback;
+    const played = await laptop.command({
+      type: "enqueue",
+      entry: ordinary(f, "film"),
+      playNow: true,
+    });
+    assert.equal(played.ok, true, played.error);
+    await until(() => !!laptop.load());
+    // The one device that received it is switched off, and the share takes the next.
+    const off = { type: "output", deviceId: f.receiver.id, picture: false, level: 0 } as const;
+    assert.equal((await f.receiver.command({ ...off, playbackId: share! })).ok, true);
+    await until(() => sharedPlaybacks(laptop)[0]?.outputs.length === 0);
+    for (const client of [f.publisher, f.receiver]) assert.equal(client.state.playback, share);
+
+    laptop.report({
+      playbackId: laptop.load()!.playbackId,
+      status: "ended",
+      position: 9,
+      duration: 9,
+    });
+    await until(() => laptop.state.playbacks?.length === 1);
+    assert.equal(laptop.state.playback, null);
+    // What it queues is no matter of the share's.
+    const queued = await laptop.command({ type: "enqueue", entry: ordinary(f, "song") });
+    assert.equal(queued.ok, true, queued.error);
+    await until(() => titles(laptop).join() === "song");
+    assert.equal(titles(f.publisher).length, 1);
+  } finally {
+    await f.close();
+  }
+});
+
 test("who plays in a group hears at once that one of its speakers went", async () => {
   const f = await liveFixture();
   try {

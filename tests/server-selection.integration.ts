@@ -15,6 +15,7 @@ import {
   applyUndo,
   emptied,
   leftStands,
+  justQueued,
   queuedStands,
   undoPlan,
   undoStands,
@@ -28,8 +29,8 @@ const hostId = "h".repeat(43),
   speakerId = "s".repeat(43),
   hostToken = "h".repeat(64);
 
-async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 3_000;
+async function until(predicate: () => boolean, ms = 3_000) {
+  const deadline = Date.now() + ms;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error("Expected server selection was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -460,6 +461,25 @@ test("a Device that left a group goes on showing it, until something is played o
   }
 });
 
+test("what waits for a Device shows where it was, and on a TV, not on a Device that stopped something else", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.phone, "own", phoneId);
+    await until(() => f.phone.state.currentEntryId === "own");
+    await f.phone.command({ type: "stop" });
+    await f.play(f.speaker, "film", speakerId);
+    await until(() => f.speaker.state.currentEntryId === "film");
+    const film = f.speaker.state.playback;
+    await f.speaker.command({ type: "output", deviceId: speakerId, picture: false, level: 0 });
+    await until(() => f.speaker.state.outputs?.length === 0);
+    for (const page of [f.speaker, f.host]) await until(() => page.state.playback === film);
+    await until(() => f.phone.state.playbacks?.length === 1, 12_000);
+    assert.equal(f.phone.state.playback, null);
+  } finally {
+    await f.close();
+  }
+});
+
 test("what a person at a Device chose to look at stays while it plays, whatever is played there meanwhile", async () => {
   const f = await fixture();
   try {
@@ -832,6 +852,147 @@ test("an idle Device queues on what somebody plays on a speaker they chose, whic
     await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
     await until(() => guest.state.queue.map((entry) => entry.id).join() === "music,mine");
     assert.deepEqual(outputsOf(f.phone.state), [[speakerId, true, true]]);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const when of ["while its Undo stands", "later", "and the place it chose is off"] as const)
+  test(`a Device that stopped its own queues on what the house hears, ${when}`, async () => {
+    let guestToken = "";
+    const guestId = "g".repeat(43);
+    const f = await fixture((store) => {
+      guestToken = store.pair(guestId, "Guest");
+    });
+    try {
+      const guest = await f.connect(guestToken, guestId);
+      await guest.command({
+        type: "enqueue",
+        entry: f.entry("music"),
+        playNow: true,
+        outputs: [{ deviceId: speakerId }],
+      });
+      if (when === "and the place it chose is off") {
+        await f.phone.command({ type: "playsOn", deviceId: hostId });
+        f.host.socket.close();
+        await until(() => f.phone.state.playsOn?.missing?.reason === "offline");
+        await f.phone.command({ type: "enqueue", entry: f.entry("own"), playNow: true });
+      } else await f.play(f.phone, "own", phoneId);
+      await until(() => f.phone.state.currentEntryId === "own");
+      const own = f.phone.state.playback;
+      await f.phone.command({ type: "stop" });
+      if (when === "later") {
+        await until(() => !f.phone.state.playbacks?.some((item) => item.id === own), 12_000);
+        // What it saves in Settings meanwhile brings nothing into view.
+        await f.phone.command({
+          type: "preferences",
+          profileId: "household",
+          preferences: { autoplay: false },
+        });
+        await until(() => f.phone.state.preferences?.profile.autoplay === false);
+        assert.equal(f.phone.state.playback, null);
+        assert.equal(f.phone.state.playbacks?.length, 1);
+      }
+      await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
+      await until(() => guest.state.queue.map((entry) => entry.id).join() === "music,mine");
+      // It looks at the list it added to.
+      await until(() => f.phone.state.playback === guest.state.playback);
+      assert.equal(f.phone.state.currentEntryId, "music");
+    } finally {
+      await f.close();
+    }
+  });
+
+test("what a Device queues goes to its own, then to its pick, then to the house, then to what it just stopped", async () => {
+  const f = await fixture();
+  try {
+    const queue = async (id: string) => {
+      await f.phone.command({ type: "enqueue", entry: f.entry(id) });
+      await until(() => f.phone.state.queue.some((entry) => entry.id === id));
+      return f.phone.state.currentEntryId;
+    };
+    // The house hears the Couch computer before a speaker that started later.
+    await f.play(f.host, "couch", hostId);
+    await f.play(f.speaker, "radio", speakerId);
+    const radio = f.speaker.state.playback!;
+    await f.play(f.phone, "own", phoneId);
+    await until(() => f.phone.state.currentEntryId === "own");
+    await f.phone.command({ type: "selectPlayback", playbackId: radio });
+    await until(() => f.phone.state.currentEntryId === "radio");
+    assert.equal(await queue("for-own"), "own");
+
+    await f.phone.command({ type: "stop" });
+    await f.phone.command({ type: "selectPlayback", playbackId: radio });
+    assert.equal(await queue("for-pick"), "radio");
+    await f.speaker.command({ type: "stop" });
+    assert.equal(await queue("for-house"), "couch");
+
+    // Nobody hears anything any more: it goes back to what this Device stopped last.
+    await f.phone.command({ type: "stop" });
+    await until(() => f.phone.state.currentEntryId === null);
+    const stopped = f.phone.state.playback;
+    assert.equal(await queue("for-stopped"), null);
+    assert.equal(f.phone.state.playback, stopped);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Undo of a Queue that went to another list takes back only that, not what this page queued there before", async () => {
+  const f = await fixture();
+  try {
+    const ids = () => f.host.state.queue.map((entry) => entry.id).join();
+    await f.play(f.host, "couch", hostId);
+    await until(() => f.phone.state.currentEntryId === "couch");
+    const known = new Set<string>();
+    const queue = async (id: string) => {
+      const before = f.phone.state;
+      for (const entry of before.queue) known.add(entry.id);
+      await f.phone.command({ type: "enqueue", entry: f.entry(id) });
+      await until(() => f.phone.state.queue.some((entry) => entry.id === id));
+      return justQueued(before, f.phone.state, known, (by) => by.deviceId === phoneId);
+    };
+    assert.deepEqual(
+      (await queue("earlier")).map((entry) => entry.id),
+      ["earlier"],
+    );
+    await f.play(f.phone, "own", phoneId);
+    await until(() => f.phone.state.currentEntryId === "own");
+    known.add("earlier");
+    await f.phone.command({ type: "stop" });
+    await until(() => f.phone.state.currentEntryId === null);
+    const added = await queue("mine");
+    assert.equal(ids(), "couch,earlier,mine");
+    assert.deepEqual(
+      added.map((entry) => entry.id),
+      ["mine"],
+    );
+    assert.equal(queuedStands(["mine"], f.phone.state.playback)(f.phone.state), true);
+    await f.phone.command({ type: "unqueue", entryIds: added.map((entry) => entry.id) });
+    await until(() => ids() === "couch,earlier");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a Device that stopped its own queues on what waits for a Device, and sees it", async () => {
+  const f = await fixture();
+  try {
+    await f.play(f.speaker, "waits", speakerId);
+    await until(() => f.speaker.state.currentEntryId === "waits");
+    const waits = f.speaker.state.playback;
+    await f.speaker.command({ type: "output", deviceId: speakerId, picture: false, level: 0 });
+    await until(() => f.speaker.state.outputs?.length === 0);
+    await f.play(f.phone, "own", phoneId);
+    await until(() => f.phone.state.currentEntryId === "own");
+    await f.phone.command({ type: "stop" });
+    await until(() => f.phone.state.currentEntryId === null);
+    await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
+    await until(() => f.phone.state.playback === waits);
+    assert.deepEqual(
+      f.phone.state.queue.map((entry) => entry.id),
+      ["waits", "mine"],
+    );
   } finally {
     await f.close();
   }

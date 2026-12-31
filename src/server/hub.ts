@@ -884,7 +884,10 @@ export async function createHub(options: HubOptions) {
   const targets = new Map<string, string>();
   // Those that a person at the window chose, by a pick or a Play. The others only followed what played on their Device.
   const picked = new Set<string>();
+  // What waits for a Device and is a window's own: it added to it, or was on the Device that left it last.
+  const kept = new Map<string, string>();
   const pick = (actor: string, device: string) => {
+    kept.delete(actor);
     targets.set(actor, device);
     if (device === actor) picked.delete(actor);
     else picked.add(actor);
@@ -950,8 +953,10 @@ export async function createHub(options: HubOptions) {
     if (target && shares(target, actorId) && (memberOf(target) || newest(target))) {
       const own = memberOf(actorId),
         there = memberOf(target);
-      const isOver = !picked.has(actorId) || !there || !isRunning(there);
-      return own && own !== there && isOver ? actorId : target;
+      const yields = picked.has(actorId)
+        ? own && !isOver(own) && !(there && isRunning(there))
+        : own && own !== there;
+      return yields ? actorId : target;
     }
     return memberOf(actorId) ? actorId : playsOn(actorId).deviceId;
   };
@@ -962,24 +967,34 @@ export async function createHub(options: HubOptions) {
     return actor;
   };
   // A window looks at the Playback in whose mix its selected Device is (a held publisher included). An idle
-  // one that has a Device (targets), and a TV, keep to it: only the newest Playback waiting for a Device (a saved Up
-  // next, or one whose last output was switched off) shows there. Any other looks at the Couch computer's, else at one
-  // that waits, else at the newest one running, of those it may control. What somebody plays on their own Device alone
-  // (`theirs`) it sees and controls, but doesn't add to unasked.
-  const lookedAt = (deviceId: string, theirs = true) => {
+  // one that has a Device (targets) keeps to it, and to what waits for a Device and is its own (kept). Any other looks at
+  // what the house hears. A TV never does: it offers whatever waits, a saved Up next or one whose last output was
+  // switched off, to go on there.
+  const lookedAt = (deviceId: string) => {
     const own = memberOf(selected(deviceId));
-    if (own || remoteControllers.has(deviceId)) return own;
-    const waiting = all().findLast((playback) => !playback.outputs.length);
-    if (deviceId === hostId() || store.deviceTv(deviceId) || targets.has(deviceId)) return waiting;
+    if (remoteControllers.has(deviceId)) return own;
+    const waiting = playbacks.get(kept.get(deviceId) ?? "");
+    if (waiting && !waiting.outputs.length && (!own || isOver(own))) return waiting;
+    if (own) return own;
+    const isTv = deviceId === hostId() || store.deviceTv(deviceId),
+      isNew = !targets.has(deviceId);
+    if (isNew && !isTv) return houseHears(deviceId);
+    return all().findLast((playback) => {
+      if (playback.outputs.length) return false;
+      // A share asks where it plays on the Device that shares it, and AirPlay, which has none, on all.
+      const source = live.source(sourceOf(playback) ?? "");
+      return source ? isNew || source.deviceId === deviceId || live.hosted(source.id) : isTv;
+    });
+  };
+  // What the house hears, of what this Device may control: the Couch computer's, else the newest that waits for a Device,
+  // else the newest running.
+  const houseHears = (deviceId: string, counts: (playback: Playback) => boolean = () => true) => {
     const host = memberOf(hostId());
-    if (host && controls(host, deviceId)) return host;
+    if (host && controls(host, deviceId) && counts(host)) return host;
     return (
-      waiting ??
+      all().findLast((playback) => !playback.outputs.length && counts(playback)) ??
       all().findLast(
-        (playback) =>
-          isRunning(playback) &&
-          controls(playback, deviceId) &&
-          (theirs || playback.outputs.length > 1 || !playback.outputs[0]?.local),
+        (playback) => isRunning(playback) && controls(playback, deviceId) && counts(playback),
       )
     );
   };
@@ -1092,6 +1107,13 @@ export async function createHub(options: HubOptions) {
   const selectDevice = (actor: string, device: string) => {
     remoteControllers.delete(actor);
     pick(actor, device);
+  };
+  // Nothing is left to hear of it: it was stopped, or its Up next emptied. One that waits for a Device isn't.
+  const isOver = (playback: Playback) => {
+    const { currentEntryId, queue, queueCursorEntryId } = stateOf(playback);
+    return (
+      !currentEntryId && (!queue.length || (!!playback.outputs.length && !!queueCursorEntryId))
+    );
   };
   const isRunning = (playback: Playback) => {
     const state = stateOf(playback);
@@ -1771,11 +1793,15 @@ export async function createHub(options: HubOptions) {
       playback.session.wait(waitingForDevice);
   };
   // A Device that stops serving anything (its fader to 0, consent withdrawn, unpaired) leaves its
-  // controllers, away ones too, on the rest of the mix. One that moves to another Playback keeps them.
+  // controllers, away ones too, on the rest of the mix, or on what then waits for a Device. One that moves to another
+  // Playback keeps them.
   const leave = (playback: Playback, deviceId: string) => {
     release(playback, deviceId);
     const remaining = playback.outputs.find((output) => output.picture) ?? playback.outputs[0];
     if (remaining) follow([deviceId], remaining.deviceId);
+    else if (intentOf(playback) !== "live")
+      for (const [id, target] of [[deviceId, deviceId] as const, ...targets])
+        if (target === deviceId) kept.set(id, playback.id);
   };
   // The newest tab of an output Device plays (#644 Tabs); an output back online resumes, paused.
   // In a synced Playback the picture Devices' newest tabs show the picture.
@@ -3165,17 +3191,54 @@ export async function createHub(options: HubOptions) {
     shares(hostId(), actorId)
       ? hostId()
       : undefined;
-  // Queue and control act on the looked-at Playback; with none, they start one. What an idle window queues (`queues`)
-  // goes to what the house hears, and to the Couch computer rather than to somebody's own phone.
-  const viewed = (actor: PlaybackActor | undefined, queues = false) => {
+  // Control acts on the looked-at Playback; with none, it starts one.
+  const viewed = (actor: PlaybackActor | undefined) => {
     const actorId = actor?.deviceId ?? hostId(),
-      place = queuesOn(actorId),
-      playback = lookedAt(actorId, !(queues && place)) ?? own(actor, undefined, place);
+      playback = lookedAt(actorId) ?? own(actor, undefined, queuesOn(actorId));
     requireProgramme(playback, actorId);
     return playback;
   };
+  // Where Queue goes is another question than what the window shows: to what plays on this Device, else to what it looks
+  // at, as a pick, else to what the house hears, and only then to what was stopped there. The window then looks at the list
+  // it added to. A Device whose Play goes elsewhere, an open Remote and a TV queue on what they look at.
+  const queued = (actor: PlaybackActor | undefined) => {
+    const actorId = actor?.deviceId ?? hostId();
+    if (
+      (chosen.has(actorId) && playsOn(actorId).deviceId !== actorId) ||
+      remoteControllers.has(actorId) ||
+      actorId === hostId() ||
+      store.deviceTv(actorId)
+    )
+      return viewed(actor);
+    const mine = memberOf(actorId),
+      inView = targets.has(actorId) || mine ? lookedAt(actorId) : undefined;
+    // What somebody plays on their own Device alone, but the Couch computer, a window sees and controls, but doesn't add to
+    // unasked.
+    const isShared = ({ outputs }: Playback) =>
+      outputs.length !== 1 || !outputs[0]?.local || outputs[0].deviceId === hostId();
+    // Nobody hears a share that waits for a Device, and a Live has no Up next.
+    const takesQueue = (playback: Playback) =>
+      intentOf(playback) !== "live" && (!!playback.outputs.length || !sourceOf(playback));
+    const playback =
+      [intentOf(mine) === "live" ? undefined : mine, inView].find(
+        (playback) => playback && !isOver(playback),
+      ) ??
+      houseHears(
+        actorId,
+        (playback) => !isOver(playback) && isShared(playback) && takesQueue(playback),
+      ) ??
+      inView ??
+      own(actor, undefined, queuesOn(actorId));
+    requireProgramme(playback, actorId);
+    if (lookedAt(actorId) !== playback) {
+      const device = controlDevice(playback, actorId);
+      pick(actorId, device ?? actorId);
+      if (!device) kept.set(actorId, playback.id);
+    }
+    return playback;
+  };
   const mediaPlayback = (actor: PlaybackActor | undefined, playNow: boolean) =>
-    playNow ? own(actor) : viewed(actor, true);
+    playNow ? own(actor) : queued(actor);
   // A saved Playback with no outputs starts where ordinary Play would: on that Device's whole mix,
   // moved at once so none of it reloads on the way, or only on the Devices Play on names.
   const present = (playback: Playback, actor: PlaybackActor | undefined) => {
@@ -6387,7 +6450,11 @@ export async function createHub(options: HubOptions) {
               action.deviceId,
             );
             flush();
+            // As one that leaves by itself, it never looks on through another listener's Device.
+            const inView = lookedAt(action.deviceId) === playback;
             leave(playback, action.deviceId);
+            if (inView && !remoteControllers.has(action.deviceId))
+              pick(action.deviceId, action.deviceId);
             reconcile(playback);
             broadcast();
           } else if (action.type === "leave") {
@@ -6399,8 +6466,7 @@ export async function createHub(options: HubOptions) {
             // A listener leaving selects itself, never a remaining audience device. A window that looks at another
             // Playback keeps it.
             if (inView) {
-              remoteControllers.delete(deviceId);
-              targets.set(deviceId, deviceId);
+              selectDevice(deviceId, deviceId);
             }
             reconcile(playback);
             broadcast();
@@ -6898,7 +6964,10 @@ export async function createHub(options: HubOptions) {
             playback ??=
               action.type === "enqueue"
                 ? mediaPlayback(playedBy, !!action.playNow)
-                : viewed(playedBy);
+                : action.type === "preferences"
+                  ? // Settings save them also while nothing is in view, and that shows the window nothing.
+                    (lookedAt(deviceId) ?? createPlayback())
+                  : viewed(playedBy);
             // Queue entries can outlive their TV assignment. Recheck the resolved Playback at
             // dispatch (and async authorization), even for an older client without an envelope guard.
             const permitted = authorizePlayback(

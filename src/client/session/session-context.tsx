@@ -31,7 +31,7 @@ import type { VideoQuality } from "../../shared/providers";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
 import { choosesHere, resumesSomewhere } from "./where-it-plays";
-import { applyUndo, emptied, queuedStands, undoPlan, undoStands } from "./undo";
+import { applyUndo, emptied, justQueued, queuedStands, undoPlan, undoStands } from "./undo";
 import { undoMs } from "../../shared/undo";
 import { PlaybackClockContext } from "./playback-clock";
 import { SessionGateContext } from "./gate-context";
@@ -385,7 +385,12 @@ export function SessionGate({ children }: PropsWithChildren) {
     [],
   );
 
-  // Confirm the requesting action, including REST callers, under its original connection and target.
+  // Every entry this tab has seen: what it queues next is none of these.
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { id } of state?.queue ?? []) seen.current.add(id);
+  }, [state?.queue]);
+  // Confirm the requesting action, including REST callers, under its original connection.
   const queue = useCallback(
     async <T,>(
       title: string | undefined,
@@ -393,34 +398,35 @@ export function SessionGate({ children }: PropsWithChildren) {
       attempt = ++commandAttempt.current,
     ) => {
       const owner = currentCredentials.current;
-      const before = readObservation();
+      const before = readObservation(),
+        known = new Set(seen.current);
       const result = await work();
-      const after = readObservation();
       if (
         result !== false &&
         result !== null &&
         owner &&
         owner === currentCredentials.current &&
         attempt === commandAttempt.current &&
-        before &&
-        after &&
-        after.controlling === before.controlling
+        before
       ) {
         const isCurrent = () =>
           owner === currentCredentials.current && attempt === commandAttempt.current;
         // Its own entries: meanwhile somebody else may have queued too. The answer can come before their snapshot.
         const own = () => {
           const now = readObservation();
-          if (!now || (before.playback && now.playback !== before.playback)) return [];
-          return now.queue.filter(
-            ({ id, addedBy }) =>
-              (!addedBy ||
-                (addedBy.deviceId === deviceId() && (addedBy.tab ?? thisTab) === thisTab)) &&
-              !before.queue.some((entry) => entry.id === id),
-          );
+          return now
+            ? justQueued(
+                before,
+                now,
+                known,
+                (by) => by.deviceId === deviceId() && (by.tab ?? thisTab) === thisTab,
+              )
+            : [];
         };
         const added = await untilFound(own, isCurrent);
         if (!isCurrent()) return result;
+        // Somebody here has gone on to another device meanwhile, where it isn't.
+        if (!added.length && readObservation()?.controlling !== before.controlling) return result;
         const about =
           added.length === 1
             ? added[0]

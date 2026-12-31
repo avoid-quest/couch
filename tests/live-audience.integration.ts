@@ -555,6 +555,43 @@ test("while people keep coming every page hears of each within a second, and not
   }
 });
 
+test("who left a Live, or was taken out of it, shows nothing of it, and queues without it", async () => {
+  const f = await liveFixture();
+  try {
+    const host = await f.connect(-1),
+      stays = await f.connect(0, "&audio=1"),
+      leaves = await f.connect(1, "&audio=1"),
+      removed = await f.connect(2, "&audio=1");
+    assert.equal((await host.command(publication)).ok, true);
+    for (const page of [stays, leaves, removed]) {
+      const join = { type: "playLive", sourceId: "concert", deviceId: page.id } as const;
+      assert.equal((await page.command(join)).ok, true);
+      await until(() => page.state.playbacks!.some(({ mode }) => mode === "live"));
+    }
+    await until(() => host.state.playbacks![0]?.outputs.length === 3);
+    const live = host.state.playbacks![0]!.id;
+    assert.equal((await leaves.command({ type: "leave", playbackId: live })).ok, true);
+    const out = { type: "removeLiveListener", playbackId: live, deviceId: removed.id } as const;
+    assert.equal((await host.command(out)).ok, true);
+    await until(() => stays.state.playbacks![0]?.outputs.length === 1);
+    for (const page of [leaves, removed]) {
+      await until(() => page.state.playback !== live);
+      assert.equal(page.state.currentEntryId, null);
+      const entry = { id: page.id, title: "Song", source: `${f.hub.origin}/api/health` };
+      const queued = await page.command({ type: "enqueue", entry });
+      assert.equal(queued.ok, true, queued.error);
+      await until(() => page.state.queue.some(({ id }) => id === page.id));
+    }
+    assert.equal(stays.state.playback, live);
+    assert.equal(stays.state.queue.length, 1);
+    // The last one, too, though the Live goes on without anybody.
+    assert.equal((await stays.command({ type: "leave", playbackId: live })).ok, true);
+    await until(() => stays.state.playback !== live);
+  } finally {
+    await f.close();
+  }
+});
+
 test("a device that someone else adds to a Live hears it at once, and so does whoever added it", async () => {
   const f = await liveFixture();
   try {
