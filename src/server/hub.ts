@@ -1168,9 +1168,12 @@ export async function createHub(options: HubOptions) {
     systemAudio && deviceId === hostId()
       ? { volume: common.systemAudio?.volume ?? 0, muted: !!common.systemAudio?.muted }
       : store.deviceSound(deviceId);
+  // Levels a finger still moves, and on which page: their speakers play them, and everything else knows the saved ones.
+  // before: what a group's proportion comes from.
+  const moving = new Map<string, { volume: number; by: Socket<SocketData>; before?: number }>();
   const heard = (deviceId: string) => {
     const { volume, muted } = soundOf(deviceId);
-    return muted ? 0 : volume;
+    return muted ? 0 : (moving.get(deviceId)?.volume ?? volume);
   };
   const trimOf = (playback: Playback, deviceId: string) =>
     intentOf(playback) === "live" ? 100 : (playback.privateTrims.get(deviceId) ?? playback.mixTrim);
@@ -3496,7 +3499,10 @@ export async function createHub(options: HubOptions) {
       return;
     }
     const previous = soundOf(deviceId);
+    // A finger may end where it began, with its speaker still at the step before.
+    const moved = change.volume !== undefined && moving.delete(deviceId);
     if (
+      !moved &&
       (change.volume === undefined || change.volume === previous.volume) &&
       (change.muted === undefined || change.muted === previous.muted)
     )
@@ -3510,6 +3516,30 @@ export async function createHub(options: HubOptions) {
     }
     broadcast();
   };
+  // Ten steps a second for every Device in a room would each be written to the disk and to every page.
+  const moveTo = (
+    deviceIds: string[],
+    volumes: number[],
+    by: Socket<SocketData>,
+    levels?: number[],
+  ) => {
+    for (const [index, deviceId] of deviceIds.entries()) {
+      requireOutput({ deviceId, picture: false, sound: true }, deviceOf(by));
+      // The TV's system tells everyone of each change itself, so it only takes the last.
+      if (!systemAudio || deviceId !== hostId())
+        moving.set(deviceId, { volume: volumes[index]!, by, before: levels?.[index] });
+    }
+    for (const playback of new Set(deviceIds.map(servedBy))) if (playback) level(playback);
+  };
+  // What the last volume was refused for, or no longer reached, plays at its saved level again, as every page shows it.
+  const endMoving = (by: Socket<SocketData>, deviceId?: string) => {
+    for (const [id, step] of moving)
+      if (step.by === by && (deviceId ?? id) === id) {
+        moving.delete(id);
+        const playback = servedBy(id);
+        if (playback) level(playback);
+      }
+  };
   // Several Devices move together: the loudest reaches `volume`, the others keep their proportion.
   // In a Playback they move from what they play at, its trim included, and keep their proportion even from a trim at 0,
   // or from a Volume at 0: that remembers the levels it silenced, since the 0 it gives each Device holds no proportion.
@@ -3518,6 +3548,7 @@ export async function createHub(options: HubOptions) {
     volume: number,
     authorize: () => void,
     actor: string,
+    movedBy?: Socket<SocketData>,
     playback?: Playback,
   ) => {
     const at = deviceIds.map((id) => playsAt(playback, id)),
@@ -3528,6 +3559,7 @@ export async function createHub(options: HubOptions) {
     const volumes = levels.map((level) =>
       loudest ? Math.round((level * volume) / loudest) : volume,
     );
+    if (movedBy) return moveTo(deviceIds, volumes, movedBy, playback && levels);
     for (const [index, id] of deviceIds.entries())
       await setSound(id, { volume: volumes[index] }, authorize, actor);
     if (playback && !volume && loudest)
@@ -5837,6 +5869,15 @@ export async function createHub(options: HubOptions) {
         clientUpdates.get(socket)?.close();
         clientUpdates.delete(socket);
         if (closed) return;
+        // A finger that was on this page sends no last one, so what it may still move stays where it was.
+        for (const [deviceId, { volume, by, before }] of moving)
+          if (by === socket && (deviceId === deviceOf(socket) || sharingOf(deviceId).audio)) {
+            const playback = servedBy(deviceId);
+            if (playback && !volume && before !== undefined)
+              (playback.silenced ??= new Map()).set(deviceId, before);
+            store.saveDeviceSound(deviceId, { volume });
+          }
+        endMoving(socket);
         try {
           socket.data.speedHold?.release();
         } catch {
@@ -6658,10 +6699,13 @@ export async function createHub(options: HubOptions) {
                 !!target && targets.some((id) => inSound(id) && trimOf(target, id) !== 100);
               // Folding the trim changes the Playback too, so it must be allowed before any level moves.
               if (trimmed) authorizePlayback(target!, authorize, deviceId)();
-              await setVolume(targets, action.volume, permitted, deviceId, target);
+              // A step that folds the trim in is saved with it, or every page would show the Devices without either.
+              const movedBy = action.moving && !trimmed ? socket : undefined;
+              await setVolume(targets, action.volume, permitted, deviceId, movedBy, target);
               if (trimmed) setTrim(target!, 100, deviceId);
             } else if (action.type === "volume") {
-              await setVolume(targets, action.volume, permitted, deviceId);
+              const movedBy = action.moving && socket;
+              await setVolume(targets, action.volume, permitted, deviceId, movedBy);
               if (action.volume > 0 && targets.some(inSound)) unsilence(target, deviceId);
             } else {
               const unmuted = action.muted ? [] : targets.filter((id) => soundOf(id).muted);
@@ -6815,6 +6859,9 @@ export async function createHub(options: HubOptions) {
             error: error instanceof Error ? error.message : "Couch couldn't do that. Try again.",
           };
         } finally {
+          const { action } = command;
+          if (action.type === "output" || (action.type === "volume" && !action.moving))
+            endMoving(socket, action.deviceId);
           // A Playback started for a command that failed ends with it.
           for (const playback of all())
             if (playedBy && playback.createdFor === playedBy) {

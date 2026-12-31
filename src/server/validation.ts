@@ -250,7 +250,11 @@ function validAction(value: unknown): value is Action {
         typeof value.muted === "boolean" && (value.deviceId === undefined || id(value.deviceId))
       );
     case "volume":
-      return number(value.volume, 100) && (value.deviceId === undefined || id(value.deviceId));
+      return (
+        number(value.volume, 100) &&
+        (value.deviceId === undefined || id(value.deviceId)) &&
+        (value.moving === undefined || value.moving === true)
+      );
     case "preferences":
       return (
         id(value.profileId) &&

@@ -385,8 +385,9 @@ export type Action =
   | { type: "seek"; playbackId: string; position: number; relative?: boolean }
   // A Device's volume or mute. Without deviceId, the one Volume: every Device in the controlled Playback's sound
   // you may control, scaled so the loudest plays at `volume` with any trim folded in, or the controlled Device when none is.
+  // moving: a finger still moves it, so only its speakers hear of it. The last one goes without, also to take it back.
   | { type: "mute"; muted: boolean; deviceId?: string }
-  | { type: "volume"; volume: number; deviceId?: string }
+  | { type: "volume"; volume: number; deviceId?: string; moving?: true }
   | { type: "preferences"; profileId: string; preferences: Partial<ProfilePlaybackPreferences> }
   | {
       type: "savePlaybackDefault";

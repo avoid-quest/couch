@@ -219,7 +219,8 @@ export function createSession(
   let reported = { position: NaN, at: 0 };
   const publishState = (observation = false, suppressClock = false) => {
     const { player, ...rest } = state;
-    const { position, duration, ...details } = player;
+    // Windows show their Devices' levels, so a player that tells its new volume is no news.
+    const { position, duration, volume: _volume, ...details } = player;
     const playerDetails = JSON.stringify(details);
     // Session fields are replaced by their owners; reported track arrays can be
     // freshly allocated but equal. Never walk or serialize this Playback's queue.
