@@ -320,6 +320,14 @@ export class LivePlayer {
     return this.ahead === undefined ? undefined : this.ahead * 1000;
   }
 
+  // What the browser reports of its output (ms): 0 until it runs, and where it never tells.
+  reportedMs() {
+    return (this.context?.outputLatency || 0) * 1000;
+  }
+  setSyncDelay(ms: number) {
+    this.send({ type: "delay", ms });
+  }
+
   // Once a second, in a group: how late the latest chunk since the last sample arrived.
   sampleArrival() {
     const arrival = this.arrival;
