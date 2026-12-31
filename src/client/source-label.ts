@@ -1,5 +1,4 @@
-import { providerForUrl } from "../shared/providers";
-import { providerNames } from "@/sections/find/SearchOnlineResults";
+import { providerForUrl, providerNames } from "../shared/providers";
 
 /** Where an item comes from, as people know it: the provider's name ("Twitch"), Live TV or Radio, never a hostname. A share says itself whose it is. */
 export function sourceLabel(source: string) {

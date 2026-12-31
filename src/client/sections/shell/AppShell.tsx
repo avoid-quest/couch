@@ -18,7 +18,6 @@ import {
   useState,
   type ErrorInfo,
   type PropsWithChildren,
-  type ReactNode,
   type RefObject,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -27,11 +26,11 @@ import type { ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
-import { DigitalClock } from "@/components/DigitalClock";
 import { CouchMark } from "@/components/CouchMark";
-import { FirstRun, useFirstRun } from "@/sections/shell/FirstRun";
+import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import {
+  useFirstRun,
   usePlaybackDevice,
   useRememberCouchName,
   useShellReady,
@@ -43,11 +42,9 @@ import { PlayingNowButtons } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { HeaderSearch } from "./HeaderSearch";
-import { TvAppearancePreview } from "./TvAppearancePreview";
-import { readSearchState, searchLocation, type SearchRouteState } from "@/search";
-import type { SearchScope } from "@/search-palette";
+import { readSearchState, searchLocation, type SearchRouteState } from "@/search-route";
+import type { SearchScope } from "@/search-scope";
 import { providerAction, radioAction } from "@/session/enqueue";
-import { knownConnections } from "@/session/connection";
 import {
   browsePaths,
   pathForSection,
@@ -59,10 +56,9 @@ import {
   settingsPagePath,
   type SettingsPage,
 } from "../../../shared/settings-pages";
-import { Button, ScrollArea } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
 import { useIdleCursor } from "@/useIdleCursor";
-import { TvRest, useTvName } from "./TvRest";
+import { useTvName } from "./tv-name";
 import { useNavigation } from "@/navigation";
 import {
   collectionLocation,
@@ -74,9 +70,6 @@ import { dismiss, failed, waitingForTap } from "@/toasts";
 import { deviceName } from "@/copy";
 import { ShellContext } from "./shell-context";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
-import { PairForm, usePairing } from "./PairForm";
-import { TvPairing } from "./TvPairing";
-import { Onboarding } from "./Onboarding";
 import { NoticeAlone, useLine } from "./NoticeLine";
 import { StatusLine } from "./StatusLine";
 import { UpdateCue } from "@/sections/updates/UpdateCue";
@@ -88,6 +81,25 @@ import { livePlayback } from "@/session/playback-controls";
 import { whenIdle } from "@/session/parts";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { deviceId, showsPicture } from "@/session/device-id";
+
+const DigitalClock = lazyNamed(
+  () => import("@/components/DigitalClock"),
+  (loaded) => loaded.DigitalClock,
+);
+const FirstRun = lazyNamed(
+  () => import("@/sections/shell/FirstRun"),
+  (loaded) => loaded.FirstRun,
+);
+const TvAppearancePreview = lazyNamed(
+  () => import("./TvAppearancePreview"),
+  (loaded) => loaded.TvAppearancePreview,
+);
+const TvRest = lazyNamed(
+  () => import("./TvRest"),
+  (loaded) => loaded.TvRest,
+);
+const PairingPage = lazyPart(() => import("./PairingPage"));
+const DesktopScrollArea = lazyPart(() => import("./DesktopScrollArea"));
 
 // The sections in tab order, with their icons in the phone tab bar. Search is the header's field, not a tab.
 const sections: [string, LucideIcon][] = [
@@ -518,116 +530,10 @@ function ConnectionStatus() {
   return null;
 }
 
-// Unpaired, the page stands alone: no header, its own mark and title the only brand, and the window drags by it. The
-// header's Couch switch becomes one line under the description, where there is somewhere else to go: the app (this
-// computer or another), or a browser that knew a Couch before. The TV picks its Couch in Settings, as when paired.
-function PairingPage({ status }: { status: ReactNode }) {
-  const {
-    nativeHost,
-    localHost,
-    tvPresentation,
-    credentials,
-    details,
-    booting,
-    retryHost,
-    connected,
-  } = useSessionGate();
-  const { statusLabel } = useShell();
-  const pairing = usePairing();
-  const [typing, setTyping] = useState(false);
-  const device = usePlaybackDevice();
-  const origin = credentials?.origin ?? device?.address ?? location.origin;
-  const switchable =
-    !tvPresentation &&
-    (nativeHost || !!credentials || knownConnections().some((item) => item.origin !== origin));
-  const couch = switchable && (
-    <span className="mt-1 flex flex-wrap items-baseline gap-x-3">
-      <span className="min-w-0 whitespace-nowrap">
-        {localHost ? "This computer" : new URL(origin).host}
-      </span>
-      <CouchSwitch
-        inline
-        credentials={credentials}
-        connected={connected}
-        status={statusLabel}
-        installationName={details?.name}
-      />
-    </span>
-  );
-  if (localHost)
-    return (
-      <Onboarding title="Starting Couch" description={couch || undefined}>
-        {status}
-        {booting ? (
-          <StatusLine busy>Starting…</StatusLine>
-        ) : (
-          <DidntLoad
-            first
-            title="Couch didn't start on this computer"
-            error="If it keeps failing, restart the computer."
-            onRetry={retryHost}
-          />
-        )}
-      </Onboarding>
-    );
-  const replaced =
-    !!credentials?.installationId &&
-    !!details?.installationId &&
-    credentials.installationId !== details.installationId;
-  const name = deviceName(details?.name);
-  const lost = credentials && (
-    <Problem
-      error={
-        replaced
-          ? "A different Couch is at this address. Pair again."
-          : "This device was removed. Pair again."
-      }
-    />
-  );
-  // A TV shows a code a phone approves; typing the host's code with a remote stays one press away.
-  if (tvPresentation && !typing)
-    return (
-      <TvPairing
-        status={
-          <>
-            {status}
-            {lost}
-          </>
-        }
-        onEnterCode={() => setTyping(true)}
-      />
-    );
-  return (
-    <Onboarding
-      title={`Pair with ${details?.name ?? new URL(origin).host}`}
-      description={
-        pairing.isByItself ? undefined : (
-          <>
-            On {name}, choose Pair a device, then enter the code it shows.{couch}
-          </>
-        )
-      }
-    >
-      {status}
-      {lost}
-      {pairing.isByItself ? <StatusLine busy>Pairing…</StatusLine> : <PairForm pairing={pairing} />}
-      {tvPresentation && (
-        <Button
-          variant="ghost"
-          data-back
-          className="-ml-3 justify-self-start"
-          onClick={() => setTyping(false)}
-        >
-          Scan with a phone instead
-        </Button>
-      )}
-    </Onboarding>
-  );
-}
-
 function ShellChrome({ children }: PropsWithChildren) {
   const shell = useShell();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [previewMounted, setPreviewMounted] = useState(false);
   const shortcutsOpener = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const {
@@ -698,11 +604,14 @@ function ShellChrome({ children }: PropsWithChildren) {
 
   const line = useLine();
   const status = <ConnectionStatus />;
+  if (tvPresentation && state?.appearance?.preview && !previewMounted) setPreviewMounted(true);
 
   if (credentials && setupPending)
     return (
       <div className="app-shell drag-region flex flex-col bg-background">
-        <FirstRun credentials={credentials} />
+        <LoadBoundary page title="Setup didn't load">
+          <FirstRun credentials={credentials} />
+        </LoadBoundary>
         <NoticeAlone line={line} at="top" />
       </div>
     );
@@ -717,14 +626,24 @@ function ShellChrome({ children }: PropsWithChildren) {
     >
       <main id="main" className="flex flex-1 flex-col">
         {tvPresentation && paired && (
-          <TvRest playing={player?.status === "playing" || player?.status === "loading"} />
+          <LoadBoundary title="Rest screen didn't load" onError={() => {}}>
+            <TvRest playing={player?.status === "playing" || player?.status === "loading"} />
+          </LoadBoundary>
         )}
-        {tvPresentation && state?.appearance && (
-          <TvAppearancePreview
-            appearance={state.appearance}
-            credentials={credentials}
-            connected={connected}
-          />
+        {tvPresentation && previewMounted && state?.appearance && (
+          <LoadBoundary
+            title="Display size preview didn't load"
+            onError={(error) => {
+              setPreviewMounted(false);
+              failed("Display size preview didn't load", error);
+            }}
+          >
+            <TvAppearancePreview
+              appearance={state.appearance}
+              credentials={credentials}
+              connected={connected}
+            />
+          </LoadBoundary>
         )}
         <div
           className="tv-browser flex flex-1 flex-col"
@@ -783,7 +702,9 @@ function ShellChrome({ children }: PropsWithChildren) {
                   <ShareControl />
                 </div>
                 {tvPresentation && (
-                  <DigitalClock className="app-header-tools text-muted-foreground" />
+                  <LoadBoundary title="Clock didn't load" onError={() => {}}>
+                    <DigitalClock className="app-header-tools text-muted-foreground" />
+                  </LoadBoundary>
                 )}
               </div>
               <div
@@ -802,7 +723,9 @@ function ShellChrome({ children }: PropsWithChildren) {
           )}
           <AppPage>
             {!paired ? (
-              <PairingPage status={status} />
+              <LoadBoundary page title="Pairing didn't load">
+                <PairingPage status={status} />
+              </LoadBoundary>
             ) : (
               <>
                 {!tvPresentation && section !== "Remote" && (
@@ -862,19 +785,19 @@ function ShellChrome({ children }: PropsWithChildren) {
 function AppPage({ children }: PropsWithChildren) {
   const { nativeHost, tvPresentation } = useSessionGate();
   const className = "app-page flex min-w-0 flex-1 flex-col";
-  const found = { "data-scroll-restoration-id": "app-page" };
-  return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
-    <ScrollArea
-      className="app-page-scroll flex min-h-0 min-w-0 flex-1 flex-col"
-      viewportClassName={className}
-      viewportProps={found}
-    >
-      {children}
-    </ScrollArea>
-  ) : (
-    <div className={className} {...found}>
+  const plain = (
+    <div className={className} data-scroll-restoration-id="app-page">
       {children}
     </div>
+  );
+  return nativeHost && !tvPresentation && !/Mac/.test(navigator.platform) ? (
+    <LoadBoundary title="Page scrollbar didn't load" fallback={plain} wrapError={() => plain}>
+      <DesktopScrollArea className={className} scrollId="app-page">
+        {children}
+      </DesktopScrollArea>
+    </LoadBoundary>
+  ) : (
+    plain
   );
 }
 

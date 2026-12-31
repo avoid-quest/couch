@@ -1,19 +1,27 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
+import { adjust, sliders } from "@/navigation";
 import { deviceId } from "@/session/device-id";
+import { isTvPresentation } from "@/session/presentation";
 import { picker } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
 import { DeviceList } from "./DeviceList";
 import { Device, Here, InSync } from "./DeviceRow";
 import { PlaceList } from "./PlaceList";
-import { DevicePage, SoundPage } from "./SoundPage";
-import { pageLine, rowName, type MixerProps } from "./parts";
+import { pageLine, parentOf, rowName, type MixerProps, type View } from "./parts";
 
-/** The list of devices, the Sound page, or a device's own page and where its name was pressed. */
-export type View = "devices" | "sound" | { device: string; from: "devices" | "sound" };
-export const parentOf = (view: View): View => (typeof view === "object" ? view.from : "devices");
+const SoundPage = lazyNamed(
+  () => import("./SoundPage"),
+  (loaded) => loaded.SoundPage,
+);
+const DevicePage = lazyNamed(
+  () => import("./SoundPage"),
+  (loaded) => loaded.DevicePage,
+);
+
 const depthOf = (view: View): number => (view === "devices" ? 0 : 1 + depthOf(parentOf(view)));
 
 /** A page starts at its top, on what leads back; back from one, the focus is on what opened it. */
@@ -72,12 +80,28 @@ export function Mixer({
     );
   const props = { state, connected, run };
   const pages = usePages(view);
+  // On a cold open, the popover or sheet may take initial focus before Mixer mounts; hand it to the first volume or chosen row.
+  useEffect(() => {
+    const panel = pages.current?.closest<HTMLElement>(
+      '[data-slot="popover-content"], [data-slot="sheet-content"]',
+    );
+    if (!panel || document.activeElement !== panel) return;
+    const slider = panel.querySelector<HTMLElement>(sliders);
+    if (isTvPresentation() && slider?.closest("[data-volume]")) adjust(slider);
+    const target = slider ?? panel.querySelector<HTMLElement>("[data-chosen]");
+    target?.focus({ preventScroll: true });
+  }, []);
   // Where Play goes is chosen for what comes, whatever was stopped there.
   const { choose, inSync, rows } = picker(
     choosesPlace ? { ...state, playback: null, outputs: [] } : state,
     { here: deviceId() },
   );
-  if (choosesPlace) return <PlaceList {...props} rows={rows} onChosen={onClose} />;
+  if (choosesPlace)
+    return (
+      <div ref={pages}>
+        <PlaceList {...props} rows={rows} onChosen={onClose} />
+      </div>
+    );
   const row =
     typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;
   const sounding = rows.filter((item) => item.output && item.level.sound);
@@ -85,7 +109,7 @@ export function Mixer({
   return (
     <div ref={pages} className="grid">
       {/* The list stays behind its pages, with its order, its search and what was opened in it. */}
-      <div data-page-at hidden={!isList}>
+      <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
         {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
         {/* Where the bar has no volume of its own. With one device its own is the same. */}
         {volume && sounding.length > 1 && (
@@ -109,6 +133,8 @@ export function Mixer({
             variant="ghost"
             data-opens="sound"
             className={pageLine}
+            onPointerEnter={SoundPage.preload}
+            onFocus={SoundPage.preload}
             onClick={() => onView("sound")}
           >
             <SlidersHorizontal aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -119,16 +145,20 @@ export function Mixer({
       </div>
       {view === "sound" && (
         <Page title="Sound" onBack={() => onView("devices")}>
-          <SoundPage
-            {...props}
-            rows={rows}
-            onDevice={(device) => onView({ device, from: "sound" })}
-          />
+          <LoadBoundary title="Sound didn't load">
+            <SoundPage
+              {...props}
+              rows={rows}
+              onDevice={(device) => onView({ device, from: "sound" })}
+            />
+          </LoadBoundary>
         </Page>
       )}
       {row && (
         <Page title={rowName(row)} onBack={() => onView(parentOf(view))}>
-          <DevicePage {...props} row={row} />
+          <LoadBoundary title="Device settings didn't load">
+            <DevicePage {...props} row={row} />
+          </LoadBoundary>
         </Page>
       )}
     </div>

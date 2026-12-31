@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
+import { playbackMenuRow } from "@/components/PlaybackGear";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { WatchingProfile } from "../../shared/viewing";
 import type {
@@ -300,7 +301,6 @@ const viewTitles: Record<PlaybackView, string> = {
   chapters: "Chapters",
   audioDelay: "Audio delay",
 };
-export const playbackMenuRow = "h-11 w-full justify-start gap-3 px-2 font-normal";
 
 /**
  * What Options opens: each row its setting and current value, and a page of choices that replaces the rows in place under

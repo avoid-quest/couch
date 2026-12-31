@@ -16,7 +16,7 @@ import { notice } from "@/toasts";
 import type { Device } from "../../../shared/devices";
 import { useShell } from "./shell-context";
 import { Onboarding } from "./Onboarding";
-import { groupedCode } from "./TvPairing";
+import { groupedCode } from "./pairing-code";
 
 const slot = "h-14 min-w-0 w-auto flex-1 text-2xl font-medium tabular-nums";
 

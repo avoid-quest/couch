@@ -7,12 +7,11 @@ import { shapeRatio } from "@/components/Stage";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
-import { deviceId } from "@/session/device-id";
-import { playOnToo } from "@/session/first-minute";
 import { useSessionGate } from "@/session/session-context";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { Onboarding } from "./Onboarding";
 import { useShell } from "./shell-context";
+export { usePlayHereToo } from "./play-here-too";
 
 /** The page's one layout: what plays stands at the right, or under the title on a narrow screen, and lights the room. */
 export function WelcomeStage({
@@ -93,14 +92,4 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
 export const useLeave = () => {
   const navigate = useNavigate();
   return () => void navigate({ to: "/", replace: true });
-};
-
-/** Puts this device into a Playback, heard: one muted before is unmuted. */
-export const usePlayHereToo = () => {
-  const { state, run } = useSessionGate();
-  return async (playback: PlaybackSummary) => {
-    const device = state?.devices?.find((item) => item.id === deviceId());
-    if (!device || !(await run(playOnToo(device, playback)))) return;
-    if (device.muted) await run({ type: "mute", deviceId: device.id, muted: false });
-  };
 };

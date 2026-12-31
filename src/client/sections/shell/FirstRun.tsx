@@ -12,12 +12,6 @@ import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
 import { usePlaybackDevice } from "./PlaybackDevice";
 
-/** A computer that just became a Couch shows its first page until somebody starts it. */
-export function useFirstRun(credentials: Credentials | null) {
-  const device = usePlaybackDevice();
-  return !!credentials && device?.mode === "local" && !device.localSetupComplete;
-}
-
 // How often a Couch that couldn't go on the network tries again, as Main does for one it can't reach.
 const againMs = 5_000;
 // One after another, so a try still on its way never undoes Only this computer.

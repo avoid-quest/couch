@@ -3,7 +3,7 @@ import { DidntLoad } from "@/components/Problem";
 import { pairingCodeQuery } from "@/api/devices";
 import { Qr } from "@/components/Qr";
 import { Spinner } from "@avoid.quest/ui";
-import { groupedCode } from "@/sections/shell/TvPairing";
+import { groupedCode } from "@/sections/shell/pairing-code";
 
 export function SetupQr({
   url,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Problem } from "@/components/Problem";
-import { ChoiceRow, SettingsSection } from "@/components/SettingsRow";
+import { ChoiceRow } from "@/components/ChoiceRow";
+import { SettingsSection } from "@/components/SettingsRow";
 import { errorText } from "@/error-text";
 import { useUpdateCenter } from "@/session/update-center";
 import { UpdateReview } from "@/sections/updates/UpdateReview";

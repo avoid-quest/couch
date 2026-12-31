@@ -1,5 +1,5 @@
 import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { providerNames } from "../../shared/providers";
 import type { ProviderId } from "../../shared/providers";
 import { collectionLinks } from "@/collection-target";

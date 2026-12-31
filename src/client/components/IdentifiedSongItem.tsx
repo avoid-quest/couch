@@ -1,7 +1,7 @@
 import { Play, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { IdentifiedSong } from "../../shared/identified-song";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { metaLine } from "@/media-caption";
 import { formatClock, formatDay, formatDuration, isToday } from "@/time-format";
 import { MediaArtwork } from "./MediaArtwork";

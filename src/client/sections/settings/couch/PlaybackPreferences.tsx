@@ -3,7 +3,8 @@ import { playbackControls } from "@/session/playback-controls";
 import type { PlaybackControls } from "../../../../shared/protocol";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { ChoiceRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { ChoiceRow } from "@/components/ChoiceRow";
+import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { Advanced } from "../Advanced";
 import type { WatchingProfile } from "../../../../shared/viewing";
 import type {

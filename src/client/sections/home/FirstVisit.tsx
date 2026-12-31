@@ -12,7 +12,7 @@ import { radioFavoritesListQuery } from "@/api/radio";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { Shelf } from "@/components/Shelf";
 import { useRemovals } from "@/sections/saved/removals";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";

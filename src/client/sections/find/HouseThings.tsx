@@ -1,30 +1,21 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
 import { Device } from "@/sections/mixer/DeviceRow";
 import { PlaceList } from "@/sections/mixer/PlaceList";
-import { DevicePage } from "@/sections/mixer/SoundPage";
 import type { Setting } from "@/sections/settings/settings-list";
-import { pageLabel } from "@/sections/settings/settings-scope";
+import { settingPlace, useOpenSetting } from "@/sections/settings/open-setting";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { choosesPlace, type Row } from "@/session/where-it-plays";
 import { settingsPages } from "../../../shared/settings-pages";
 
-/** The page a setting is on, unless it has its name. */
-export const settingPlace = ({ label, page }: Setting) =>
-  pageLabel(page) === label ? undefined : pageLabel(page);
-
-/** Opens a setting's page at its row, or Home in its editor. */
-export function useOpenSetting() {
-  const navigate = useNavigate();
-  return ({ label, page, advanced }: Setting) =>
-    void (page === "home"
-      ? navigate({ to: "/", search: { edit: true } })
-      : navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } }));
-}
+const DevicePage = lazyNamed(
+  () => import("@/sections/mixer/SoundPage"),
+  (loaded) => loaded.DevicePage,
+);
 
 /** A device as in the mixer, so it plays or stops from here; its name opens its page. */
 export function FoundDevices({ rows }: { rows: Row[] }) {
@@ -41,7 +32,7 @@ export function FoundDevices({ rows }: { rows: Row[] }) {
         ) : (
           <ul aria-label="Devices" className="grid">
             {rows.map((row) => (
-              <li key={row.device.id}>
+              <li key={row.device.id} onPointerEnter={DevicePage.preload}>
                 <Device
                   {...props}
                   row={row}
@@ -50,7 +41,9 @@ export function FoundDevices({ rows }: { rows: Row[] }) {
                 {/* Its own page has the room to stand right under it here. */}
                 {opened === row.device.id && (
                   <div className="grid gap-1 pl-6">
-                    <DevicePage {...props} row={row} />
+                    <LoadBoundary title="Device settings didn't load">
+                      <DevicePage {...props} row={row} />
+                    </LoadBoundary>
                   </div>
                 )}
               </li>

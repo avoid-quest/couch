@@ -1,13 +1,22 @@
 import { useRef, useState } from "react";
 import { Keyboard, Plus } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
-import { PairingDialog } from "@/components/PairingDialog";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { useSessionGate } from "@/session/session-context";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
-import { CouchChoice } from "@/sections/settings/this-device/CouchChoice";
 import { deviceName } from "@/copy";
 import type { Credentials } from "@/session/session";
 import { CouchMark } from "@/components/CouchMark";
+import { failed } from "@/toasts";
+
+const CouchChoice = lazyNamed(
+  () => import("@/sections/settings/this-device/CouchChoice"),
+  (loaded) => loaded.CouchChoice,
+);
+const PairingDialog = lazyNamed(
+  () => import("@/components/PairingDialog"),
+  (loaded) => loaded.PairingDialog,
+);
 
 /**
  * The header switches the Couch this window shows, from where the TV names itself and muted like that name. Playback
@@ -31,6 +40,7 @@ export function CouchSwitch({
 }) {
   const [open, setOpen] = useState(false);
   const [pairing, setPairing] = useState(false);
+  const [pairingMounted, setPairingMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { host, details, remoteControlEnabled } = useSessionGate();
@@ -42,6 +52,8 @@ export function CouchSwitch({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           ref={trigger}
+          onPointerEnter={CouchChoice.preload}
+          onFocus={CouchChoice.preload}
           render={
             inline ? (
               <Button
@@ -73,13 +85,20 @@ export function CouchSwitch({
           className="w-96 gap-4 p-3 [&_[data-slot=field]]:grid-cols-1"
           initialFocus={panel}
         >
-          <CouchChoice credentials={credentials} installationName={installationName} />
+          {open && (
+            <LoadBoundary title="Couch options didn't load">
+              <CouchChoice credentials={credentials} installationName={installationName} />
+            </LoadBoundary>
+          )}
           {canPair && (
             <Button
               variant="ghost"
               className="h-auto w-full justify-start gap-3 px-2.5 py-2 font-normal text-foreground"
+              onPointerEnter={PairingDialog.preload}
+              onFocus={PairingDialog.preload}
               onClick={() => {
                 setOpen(false);
+                setPairingMounted(true);
                 setPairing(true);
               }}
             >
@@ -105,15 +124,29 @@ export function CouchSwitch({
           )}
         </PopoverContent>
       </Popover>
-      {canPair && (
-        <PairingDialog
-          credentials={credentials}
-          urls={host?.urls ?? details?.urls ?? []}
-          connected={connected}
-          open={pairing}
-          onOpenChange={setPairing}
-          openerRef={trigger}
-        />
+      {canPair && pairingMounted && (
+        <LoadBoundary
+          title="Pairing didn't load"
+          onError={(error) => {
+            setPairingMounted(false);
+            setPairing(false);
+            failed("Pairing didn't load", error, {
+              retry: () => {
+                setPairingMounted(true);
+                setPairing(true);
+              },
+            });
+          }}
+        >
+          <PairingDialog
+            credentials={credentials}
+            urls={host?.urls ?? details?.urls ?? []}
+            connected={connected}
+            open={pairing}
+            onOpenChange={setPairing}
+            openerRef={trigger}
+          />
+        </LoadBoundary>
       )}
     </>
   );

@@ -7,6 +7,7 @@ import { CouchMark } from "@/components/CouchMark";
 import { Button, Spinner } from "@avoid.quest/ui";
 import { useSessionGate } from "@/session/session-context";
 import { useJoin } from "./PairForm";
+import { groupedCode } from "./pairing-code";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { defaultDeviceName } from "../../../shared/devices";
 
@@ -24,9 +25,6 @@ async function pairingPost<T>(origin: string, path: string, body: unknown) {
     throw new ApiError(result.error || "Pairing didn't work. Try again.", response.status);
   return result as T;
 }
-
-/** "482913" as "482 913", read from the sofa. */
-export const groupedCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /**
  * An unpaired TV shows a code and its QR; a paired admin's phone approves it (/pair/tv), and the TV, polling with the

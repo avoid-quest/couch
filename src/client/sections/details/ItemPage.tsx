@@ -7,7 +7,7 @@ import { DetailSkeleton } from "@/components/LoadingMedia";
 import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { SearchNames } from "@/components/SearchNames";
-import { searchLocation } from "@/search";
+import { searchLocation } from "@/search-route";
 import { browserActions, queuePageUrl } from "@/original-page";
 import type { ComponentProps } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -48,7 +48,7 @@ import {
   useOwnSearch,
   type ItemKind,
 } from "@/detail-navigation";
-import { reorderedIds } from "@/lib/dnd";
+import { reorderedIds } from "@/lib/order";
 import type { PlayOutput } from "../../../shared/play-on";
 
 type ItemDetails =

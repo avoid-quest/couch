@@ -1,20 +1,15 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
-  type RefObject,
 } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { Search, Settings, X } from "lucide-react";
-import { DeviceName } from "@/components/DeviceName";
-import { nameOf } from "@/sections/mixer/parts";
-import { settingPlace, useOpenSetting } from "@/sections/find/HouseThings";
 import { useIsFetching } from "@tanstack/react-query";
-import { useCommandState } from "cmdk";
+import { Search, X } from "lucide-react";
 import {
   Button,
   InputGroup,
@@ -22,57 +17,48 @@ import {
   InputGroupButton,
   InputGroupInput,
   Kbd,
-  Skeleton,
   Spinner,
 } from "@avoid.quest/ui";
-import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { useDetailNavigation } from "@/detail-navigation";
+import { cn } from "@/lib/utils";
 import { focusPageControl, openLayer } from "@/navigation";
+import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search-route";
 import {
-  isLink,
-  linkOf,
-  readSearchState,
-  searchLocation,
-  searchRelevance,
-  typedRow,
-} from "@/search";
-import {
-  chipScopes,
   chooseScope,
   completeScope,
   dropScope,
   hasScope,
   isChosen,
   scopeLabels,
-  suggest,
   type Scope,
   type SearchScope,
-} from "@/search-palette";
-import { ScopeChips } from "@/sections/find/ScopeChips";
+} from "@/search-scope";
+import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { useShell } from "@/sections/shell/shell-context";
-import { useDetailNavigation } from "@/detail-navigation";
-import { cn } from "@/lib/utils";
-import { metaLine } from "@/media-caption";
-import { linkTarget } from "../../../shared/providers";
-import { linkAction, useChannelLive, useListCommand, type LinkVerb } from "@/pasted-link";
-import type { RadioStation } from "../../../shared/radio";
+import type { RowKeys } from "./HeaderSearchPalette";
 import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recents";
-import { PaletteStart } from "./PaletteStart";
-import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
-import { PaletteLink } from "./PaletteLink";
-import { groupLabels, type Group } from "@/sections/find/search-groups";
-import { names } from "@/sections/find/search-hits";
-import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 
-/** What a typed palette's rows answer to besides Enter: Shift+Enter queues, → opens a row's menu and ← closes it. */
-type RowKeys = {
-  queue: (value: string) => boolean;
-  menu: (value: string, open: boolean) => boolean;
-  hint: (value: string) => { enter: string; queue?: string; menu: boolean } | undefined;
-};
+const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 
 const none = "none";
+
+// Its scroll padding keeps the selected row clear of the foot (PaletteFoot).
+const paletteSurface =
+  "absolute inset-x-0 top-full z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] scroll-pb-11 tv:scroll-pb-16 rounded-lg bg-popover p-2 **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
+
+/** Scrolls the selected row (and its group heading when it is first in its group) into view, as cmdk does. */
+function scrollSelected(item: HTMLElement) {
+  if (item.parentElement?.firstChild === item) {
+    item
+      .closest('[cmdk-group=""]')
+      ?.querySelector('[cmdk-group-heading=""]')
+      ?.scrollIntoView({ block: "nearest" });
+  }
+  item.scrollIntoView({ block: "nearest" });
+}
+
 /**
  * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
  * in, recent searches and what was played; typing suggests what Core holds, and what the sources find.
@@ -85,7 +71,7 @@ const none = "none";
 export function HeaderSearch({ className }: { className?: string }) {
   const router = useRouter();
   const { pathname, searchStr } = useLocation();
-  const { connected, credentials, run, videoQualityPreference } = useSessionGate();
+  const { connected, credentials } = useSessionGate();
   const shell = useShell();
   const details = useDetailNavigation();
   const installationId = credentials?.installationId ?? "";
@@ -101,13 +87,18 @@ export function HeaderSearch({ className }: { className?: string }) {
   const completed = completeScope(text);
   const url = linkOf(text);
   const link = !!url;
-  const listCommand = useListCommand(run);
   // The field spins only while the submitted query's sources answer.
   const fetching = useIsFetching({ queryKey: ["search", "providers"] });
   const [open, setOpen] = useState(false);
   // The palette's selected row: a pasted link's first verb, else none (Enter then opens the results). A result is selected
   // only once the keys, the pointer or the TV's focus choose it, so Enter on what was typed never plays a guess.
   const [selected, setSelected] = useState(none);
+  const [ariaIds, setAriaIds] = useState<{ list?: string; active?: string }>({});
+  const onIds = useCallback((next: { list?: string; active?: string }) => {
+    setAriaIds((current) =>
+      current.list === next.list && current.active === next.active ? current : next,
+    );
+  }, []);
   // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row holds still.
   const moved = useRef(false);
   const rowKeys = useRef<RowKeys | null>(null);
@@ -120,9 +111,11 @@ export function HeaderSearch({ className }: { className?: string }) {
       setSelected(first(next));
     }
     setDraft((current) => ({ ...current, value: next }));
+    HeaderSearchPalette.preload();
     setOpen(true);
   };
   const show = () => {
+    HeaderSearchPalette.preload();
     setSelected(first(value));
     setOpen(true);
   };
@@ -141,6 +134,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   }, [results]);
   // A source that scopes the field (Home's YouTube) opens it, on the TV too.
   useEffect(() => {
+    if (shell.searchScope) HeaderSearchPalette.preload();
     if (shell.searchScope && !open && document.activeElement === input.current) show();
   }, [shell.searchScope]);
   // The palette belongs to the focused field: a page that changes under it closes it, and so does the player, which hides
@@ -159,7 +153,6 @@ export function HeaderSearch({ className }: { className?: string }) {
   const forget = (query?: string) => {
     if (installationId) setRecents(forgetSearch(installationId, query));
   };
-  const [menu, setMenu] = useState<string | null>(null);
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
     if (!query && !results) {
       // OK on the TV's magnifier, which stands before the field.
@@ -260,23 +253,12 @@ export function HeaderSearch({ className }: { className?: string }) {
       (item) => item.getAttribute("aria-selected") === "true",
     );
     const next = items(columns[at + step]).at(Math.min(row, items(columns[at + step]).length - 1));
-    if (at < 0 || !next) return false;
-    setSelected(next.getAttribute("data-value")!);
+    const nextValue = next?.getAttribute("data-value");
+    if (at < 0 || !next || !nextValue) return false;
+    setSelected(nextValue);
+    scrollSelected(next);
     return true;
   };
-  // A pasted link's first verb can come later (a station's Play, once Couch finds the station): until it shows, the
-  // first row that does takes the selection, so Enter always does something; it comes back unless the keys or pointer
-  // moved the selection.
-  // A Twitch channel found live leads with Play, as a video does, so Enter plays it.
-  const live = useChannelLive(credentials, url ?? "", url ? linkTarget(url) : undefined);
-  useLayoutEffect(() => {
-    if (!open || !link || moved.current) return;
-    const preferred = live && first(value) === "link:open" ? "link:play" : first(value);
-    const next = list.current?.querySelector(`[cmdk-item][data-value="${CSS.escape(preferred)}"]`)
-      ? preferred
-      : list.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset.value;
-    if (next && next !== selected) setSelected(next);
-  });
   // The chips and the TV hero's verbs are lines: Left and Right move along one, Up and Down leave it, and a line is entered
   // on its chosen chip, else its first.
   const line = (key: string) => {
@@ -284,30 +266,50 @@ export function HeaderSearch({ className }: { className?: string }) {
       ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
         []),
     ];
-    const values = items.map((item) => item.dataset.value!);
-    const lineOf = (value?: string) =>
-      ["chip:", "top:"].find((prefix) => value?.startsWith(prefix));
-    const enter = (value?: string) => {
-      const prefix = lineOf(value);
-      const members = items.filter((item) => prefix && item.dataset.value!.startsWith(prefix));
+    const values = items.map((item) => item.dataset.value ?? "");
+    const lineOf = (itemValue?: string) =>
+      ["chip:", "top:"].find((prefix) => itemValue?.startsWith(prefix));
+    const enter = (itemValue?: string) => {
+      const prefix = lineOf(itemValue);
+      const members = items.filter(
+        (item) => prefix && (item.dataset.value ?? "").startsWith(prefix),
+      );
       const landing = members.find((item) => item.dataset.checked === "true") ?? members[0];
-      return landing ? landing.dataset.value : value;
+      return landing ? landing.dataset.value : itemValue;
     };
     const at = values.indexOf(selected);
     const own = lineOf(selected);
-    const members = own ? values.filter((value) => value.startsWith(own)) : [];
+    const members = own ? values.filter((itemValue) => itemValue.startsWith(own)) : [];
     let next: string | undefined;
     if (own && (key === "ArrowLeft" || key === "ArrowRight"))
       next = members[members.indexOf(selected) + (key === "ArrowLeft" ? -1 : 1)] ?? selected;
     else if (own && key === "ArrowDown")
-      next = enter(values.slice(at + 1).find((value) => !value.startsWith(own))) ?? selected;
+      next =
+        enter(values.slice(at + 1).find((itemValue) => !itemValue.startsWith(own))) ?? selected;
     else if (own && key === "ArrowUp")
-      next = enter(values.slice(0, at).findLast((value) => !value.startsWith(own))) ?? selected;
+      next =
+        enter(values.slice(0, at).findLast((itemValue) => !itemValue.startsWith(own))) ?? selected;
     else if (key === "ArrowUp" && lineOf(values[at - 1])) next = enter(values[at - 1]);
     else if (key === "ArrowDown" && lineOf(values[at + 1])) next = enter(values[at + 1]);
     if (!next) return false;
     setSelected(next);
+    const nextItem = items.find((item) => item.dataset.value === next);
+    if (nextItem) scrollSelected(nextItem);
     return true;
+  };
+  // Moves selection one row down or up in the mounted palette list (matches cmdk's non-looping navigation).
+  const stepSelection = (delta: 1 | -1) => {
+    const items = [
+      ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
+        []),
+    ];
+    if (!items.length) return;
+    const at = items.findIndex((item) => item.getAttribute("aria-selected") === "true");
+    const next = items[at + delta];
+    const nextValue = next?.getAttribute("data-value");
+    if (!next || !nextValue) return;
+    setSelected(nextValue);
+    scrollSelected(next);
   };
   // A link plays as itself, outside any scope.
   const labels = link ? [] : scopeLabels(scope);
@@ -320,13 +322,18 @@ export function HeaderSearch({ className }: { className?: string }) {
       data-search-open={open || undefined}
       data-search-filled={!!(value || labels.length) || undefined}
       className={cn("flex min-w-0 items-center gap-1", className)}
+      onPointerEnter={HeaderSearchPalette.preload}
       onSubmit={(event) => {
         event.preventDefault();
         if (!composing.current)
-          search(text, (event.nativeEvent as SubmitEvent).submitter ? "submit" : "enter");
+          search(
+            text,
+            "submitter" in event.nativeEvent && event.nativeEvent.submitter ? "submit" : "enter",
+          );
       }}
       onFocus={(event) => {
-        if ((event.target as Node) === input.current && !open && !isTvPresentation()) show();
+        HeaderSearchPalette.preload();
+        if (event.nativeEvent.target === input.current && !open && !isTvPresentation()) show();
       }}
       onBlur={(event) => {
         if (!(
@@ -335,15 +342,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           setOpen(false);
       }}
     >
-      <Command
-        label="Search or paste a link"
-        shouldFilter={false}
-        loop={false}
-        vimBindings={false}
-        value={selected}
-        onValueChange={setSelected}
-        className="relative min-w-0 flex-1"
-      >
+      <div className="relative min-w-0 flex-1">
         {/* InputGroup keeps its input/addon behavior; the header gives search a quiet filled surface. Focused, it inverts
           at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
         <InputGroup
@@ -411,6 +410,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           <PaletteInput
             ref={input}
             open={open}
+            ariaIds={ariaIds}
             id="media-search"
             data-remote-field="find"
             type="search"
@@ -471,19 +471,30 @@ export function HeaderSearch({ className }: { className?: string }) {
                 event.stopPropagation();
                 return;
               }
-              // cmdk consumes modified Up/Down too; keep text selection and caret shortcuts native.
+              // Keep modified arrow shortcuts for native text selection and caret moves.
               if (!plain && event.key.startsWith("Arrow")) {
                 event.stopPropagation();
                 return;
               }
               if (event.key === "Enter") {
+                event.preventDefault();
                 // Closed, Enter submits without the Search button, as Type on TV does; the TV's OK opens the palette instead.
-                // Open, it does the selected row (the palette's own Enter), or submits while none is.
-                if (!open || selected === none) {
-                  event.preventDefault();
-                  if (!open && isTvPresentation()) show();
+                // Open, it does the selected row, or submits while none is (or while suggestions are still loading).
+                if (!open) {
+                  if (isTvPresentation()) show();
                   else event.currentTarget.form?.requestSubmit();
+                } else if (selected !== none) {
+                  const chosen = list.current?.querySelector<HTMLElement>(
+                    '[cmdk-item][aria-selected="true"]',
+                  );
+                  if (chosen) chosen.click();
+                  else event.currentTarget.form?.requestSubmit();
+                } else {
+                  event.currentTarget.form?.requestSubmit();
                 }
+              } else if (open && plain && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                event.preventDefault();
+                stepSelection(event.key === "ArrowDown" ? 1 : -1);
               }
               // Off the TV, Esc clears the open palette's field, then closes it and leaves; a closed palette's field (after a
               // search) it just leaves. The TV's Back closes the palette, then stays Back.
@@ -565,105 +576,58 @@ export function HeaderSearch({ className }: { className?: string }) {
           the TV, the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
           it first and take the list away). */}
         {open && (
-          <CommandList
-            ref={list}
-            label="Suggestions"
-            onPointerDown={(event) => event.preventDefault()}
-            onPointerMove={(event) => {
-              if (event.pointerType === "mouse" && !isTvPresentation()) {
-                moved.current = true;
-                event.currentTarget.setAttribute("data-pointer", "");
-              }
-            }}
-            // Its scroll padding keeps the selected row clear of the foot (PaletteFoot).
-            className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] scroll-pb-11 tv:scroll-pb-16 rounded-lg bg-popover p-2 **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+          <LoadBoundary
+            title="Suggestions didn't load"
+            fallback={
+              <div
+                aria-hidden="true"
+                onPointerDown={(event) => event.preventDefault()}
+                className={cn(paletteSurface, "hidden touch:block tv:block")}
+              />
+            }
+            wrapError={(content) => (
+              <div onPointerDown={(event) => event.preventDefault()} className={paletteSurface}>
+                {content}
+              </div>
+            )}
           >
-            {!link && (
-              <ScopeChips
-                chips={[
-                  {
-                    label: "All",
-                    checked: !hasScope(scope),
-                    onPress: () => rescope({ kind: undefined, source: "All" }),
-                  },
-                  ...chipScopes(scope).map((item) => ({
-                    label: item.label,
-                    checked: isChosen(scope, item),
-                    hint: completed === item && (
-                      <Kbd aria-hidden="true" className="pointer-coarse:hidden tv:hidden">
-                        Tab
-                      </Kbd>
-                    ),
-                    onPress: () => choose(item),
-                  })),
-                ]}
-                onMore={(label) => setSelected(`chip:${label}`)}
-                className="px-0.5 pb-2 touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6"
-              />
-            )}
-            {text ? (
-              <Typed
-                text={url ?? value}
-                link={link}
-                scope={scope}
-                labels={labels}
-                recents={recents}
-                connected={connected}
-                selected={selected}
-                moved={moved.current}
-                rowKeys={rowKeys}
-                onSelectRow={setSelected}
-                onRun={(run) => leave(run)}
-                onPlayed={remember}
-                onSearch={() => search(text, "enter")}
-                onRecent={pick}
-                onOpen={(href) => leave(() => details.open(href))}
-                onPlayStation={(station) => leave(() => void shell.enqueueRadio(station, true))}
-                onLink={(verb, list) =>
-                  leave(() => {
-                    // The link stays in the field until it plays, so a failed one can be tried again; a field
-                    // edited meanwhile keeps its edit.
-                    const submitted = value;
-                    void listCommand(
-                      linkAction(
-                        url!,
-                        linkTarget(url!),
-                        verb,
-                        videoQualityPreference?.quality ?? "auto",
-                        list,
-                      ),
-                      list,
-                      url!.replace(/^https?:\/\//i, ""),
-                    ).then((ok) => {
-                      if (ok)
-                        setDraft((current) =>
-                          current.value === submitted ? { ...current, value: "" } : current,
-                        );
-                    });
-                    input.current?.blur();
-                  })
-                }
-                onHome={(run) =>
-                  leave(() => {
-                    run();
-                    setDraft((current) => ({ ...current, value: "" }));
-                    input.current?.blur();
-                  })
-                }
-              />
-            ) : (
-              <PaletteStart
-                recents={recents}
-                menu={menu}
-                onMenu={(id) => setMenu(menu === id ? null : id)}
-                onRecent={pick}
-                onForget={forget}
-                onRun={(run) => leave(run)}
-              />
-            )}
-          </CommandList>
+            <HeaderSearchPalette
+              value={value}
+              text={text}
+              url={url}
+              link={link}
+              scope={scope}
+              labels={labels}
+              completed={completed}
+              recents={recents}
+              connected={connected}
+              selected={selected}
+              moved={moved}
+              rowKeys={rowKeys}
+              listRef={list}
+              surfaceClassName={paletteSurface}
+              onSelectRow={setSelected}
+              onIds={onIds}
+              onRescope={rescope}
+              onChoose={(item) => choose(item)}
+              onRun={leave}
+              onPlayed={remember}
+              onSearch={() => search(text, "enter")}
+              onRecent={pick}
+              onForget={forget}
+              onOpen={(href) => leave(() => details.open(href))}
+              onPlayStation={(station) => leave(() => void shell.enqueueRadio(station, true))}
+              onClearDraftIfSame={(submitted) =>
+                setDraft((current) =>
+                  current.value === submitted ? { ...current, value: "" } : current,
+                )
+              }
+              onClearDraft={() => setDraft((current) => ({ ...current, value: "" }))}
+              onBlurInput={() => input.current?.blur()}
+            />
+          </LoadBoundary>
         )}
-      </Command>
+      </div>
       {/* A phone has no Esc: Cancel closes the open palette. */}
       {open && (
         <Button
@@ -686,273 +650,22 @@ export function HeaderSearch({ className }: { className?: string }) {
  */
 function PaletteInput({
   open,
+  ariaIds,
   ref,
   ...props
-}: ComponentProps<typeof InputGroupInput> & { open: boolean }) {
-  // The selected row by its value: cmdk's own id lags a controlled selection.
-  const value = useCommandState((state) => state.value);
-  const [ids, setIds] = useState<{ list?: string; active?: string }>({});
-  useLayoutEffect(() => {
-    const list = open ? document.querySelector<HTMLElement>("[cmdk-list]") : null;
-    const next = {
-      list: list?.id,
-      active: list?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(value)}"]`)
-        ?.id,
-    };
-    setIds((current) =>
-      current.list === next.list && current.active === next.active ? current : next,
-    );
-  });
+}: ComponentProps<typeof InputGroupInput> & {
+  open: boolean;
+  ariaIds: { list?: string; active?: string };
+}) {
   return (
     <InputGroupInput
       ref={ref}
       role="combobox"
       aria-expanded={open}
       aria-autocomplete="list"
-      aria-controls={ids.list}
-      aria-activedescendant={ids.active}
+      aria-controls={open ? ariaIds.list : undefined}
+      aria-activedescendant={open ? ariaIds.active : undefined}
       {...props}
     />
-  );
-}
-
-/**
- * While typing: the best match as the top row (a hero on the TV), then recent searches that match, what the house has and
- * the first of each kind, as the results page orders them, and See all results last, with the kinds that have more. Nothing moves once shown (useSearchGroups).
- */
-function Typed({
-  text,
-  link,
-  scope,
-  labels,
-  recents,
-  connected,
-  selected,
-  moved,
-  rowKeys,
-  onSelectRow,
-  onRun,
-  onPlayed,
-  onSearch,
-  onRecent,
-  onOpen,
-  onPlayStation,
-  onLink,
-  onHome,
-}: {
-  text: string;
-  link: boolean;
-  scope: SearchScope;
-  labels: string[];
-  recents: string[];
-  connected: boolean;
-  selected: string;
-  /** Whether the keys or the pointer moved the selection since the last edit. */
-  moved: boolean;
-  rowKeys: RefObject<RowKeys | null>;
-  onSelectRow: (value: string) => void;
-  onRun: (run: () => void) => void;
-  /** A search whose result was played, to come back to. */
-  onPlayed: (query: string) => void;
-  onSearch: () => void;
-  onRecent: (query: string) => void;
-  onOpen: (href: string) => void;
-  onPlayStation: (station: RadioStation) => void;
-  onLink: (verb: LinkVerb, list: { title?: string; count?: number }) => void;
-  onHome: (run: () => void) => void;
-}) {
-  const remote = usePaletteHits(link ? "" : text, scope, moved);
-  const tv = isTvPresentation();
-  const { top } = remote;
-  // The row whose menu is open, for this query.
-  const [menu, setMenu] = useState<{ query: string; id: string } | null>(null);
-  const opened = menu?.query === remote.query ? menu.id : null;
-  const rowOf = (value: string): SearchHit | undefined =>
-    value.startsWith("top:")
-      ? top
-      : remote.hits.find((hit) => value === `hit:${hit.id}` || value.startsWith(`menu:${hit.id}:`));
-  const queueOf = (hit?: SearchHit) =>
-    hit?.actions.find(
-      (action) => action.label.startsWith("Queue") && action.run && !action.disabled,
-    );
-  const keys: RowKeys = {
-    // Shift+Enter on a result only ever queues; where there is nothing to queue it does nothing.
-    queue: (value) => {
-      const hit = rowOf(value);
-      const queue = queueOf(hit);
-      if (queue) onRun(queue.run!);
-      return !!hit;
-    },
-    menu: (value, open) => {
-      const hit = rowOf(value);
-      if (!hit || !rowMenu(hit).length || open === (opened === hit.id)) return false;
-      setMenu(open ? { query: remote.query, id: hit.id } : null);
-      if (!open) onSelectRow(hit === top && tv ? "top:more" : `hit:${hit.id}`);
-      return true;
-    },
-    hint: (value) => {
-      if (value === "query" || value === none) return { enter: "See all", menu: false };
-      const hit = rowOf(value);
-      if (!hit || value.startsWith("menu:")) return;
-      return {
-        enter: hit.primary.label,
-        queue: queueOf(hit)?.label,
-        menu: rowMenu(hit).length > 0,
-      };
-    },
-  };
-  // The field's keys reach the rows that show: a render React sets aside never publishes its own.
-  useLayoutEffect(() => {
-    rowKeys.current = keys;
-    return () => {
-      rowKeys.current = null;
-    };
-  });
-  // Playing a hit makes its query a recent search, once its words are whole ones in the hit: "khruan" finds the band too.
-  const remembering = (hit: SearchHit): SearchHit => {
-    if (!searchRelevance(remote.query).close(hit)) return hit;
-    const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
-      const { label, run } = each;
-      if (!run || !["Play", "Play all", "Resume"].includes(label)) return each;
-      return {
-        ...each,
-        run: () => {
-          onPlayed(remote.query);
-          run();
-        },
-      };
-    };
-    return { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
-  };
-  const toggle = (hit: SearchHit) => () =>
-    setMenu(opened === hit.id ? null : { query: remote.query, id: hit.id });
-  const found = suggest(text, recents);
-  if (link)
-    return (
-      <PaletteLink
-        url={text}
-        connected={connected}
-        onOpen={onOpen}
-        onLink={onLink}
-        onPlayStation={onPlayStation}
-        onHome={onHome}
-        onSearch={onSearch}
-      />
-    );
-  const { devices, settings } = remote.things;
-  const openSetting = useOpenSetting();
-  // A device is used on the results page, where its controls have room.
-  const deviceRows = devices.found.length > 0 && (
-    <CommandGroup heading="Devices">
-      {devices.found.map((row) => (
-        <CommandItem
-          key={row.device.id}
-          value={`device:${row.device.id}`}
-          onSelect={() => onRecent(row.device.name)}
-        >
-          <DeviceName {...nameOf(row)} />
-        </CommandItem>
-      ))}
-    </CommandGroup>
-  );
-  const settingRows = settings.found.length > 0 && (
-    <CommandGroup heading="Settings">
-      {settings.found.slice(0, 3).map((setting) => (
-        <CommandItem
-          key={`${setting.page}:${setting.label}`}
-          value={`setting:${setting.page}:${setting.label}`}
-          onSelect={() => onRun(() => openSetting(setting))}
-        >
-          <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
-          <span className="grid min-w-0 flex-1">
-            <span className="truncate">{setting.label}</span>
-            <span className="truncate text-meta text-muted-foreground tv:text-sm">
-              {metaLine("Settings", settingPlace(setting))}
-            </span>
-          </span>
-        </CommandItem>
-      ))}
-    </CommandGroup>
-  );
-  const rowsOf = (group: Group) => (
-    <CommandGroup key={group.id} heading={groupLabels[group.id]}>
-      {group.hits.map((hit) => (
-        <HitRow
-          key={hit.id}
-          hit={remembering(hit)}
-          menu={opened === hit.id}
-          onMenu={toggle(hit)}
-          onRun={onRun}
-        />
-      ))}
-    </CommandGroup>
-  );
-  const ofTheHouse = remote.groups.filter(({ id }) => id === "shared" || id === "house");
-  return (
-    <>
-      {devices.isNamed && deviceRows}
-      {settings.isNamed && settingRows}
-      {top &&
-        (tv ? (
-          <TopHero
-            hit={remembering(top)}
-            menu={opened === top.id}
-            onMenu={toggle(top)}
-            onRun={onRun}
-          />
-        ) : (
-          <CommandGroup>
-            <HitRow
-              hit={remembering(top)}
-              large
-              menu={opened === top.id}
-              onMenu={toggle(top)}
-              onRun={onRun}
-            />
-          </CommandGroup>
-        ))}
-      {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
-      {remote.awaitsTop && (
-        <div aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4">
-          <Skeleton className="size-14 tv:size-48" />
-          <div className="grid gap-2">
-            <Skeleton className="h-4 w-48 tv:h-8 tv:w-96" />
-            <Skeleton className="h-3 w-32 tv:h-5 tv:w-64" />
-          </div>
-        </div>
-      )}
-      {found.length > 0 && (
-        <CommandGroup heading="Recent searches" data-search-recents>
-          {found.map((query) => (
-            <CommandItem key={query} value={`recent:${query}`} onSelect={() => onRecent(query)}>
-              <span className="truncate">{query}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      )}
-      {ofTheHouse.map(rowsOf)}
-      {!devices.isNamed && deviceRows}
-      {remote.groups.filter((group) => !ofTheHouse.includes(group)).map(rowsOf)}
-      {/* Once nothing can come above them, or they would jump away under a finger. */}
-      {!settings.isNamed && remote.isComplete && settingRows}
-      <CommandGroup>
-        <CommandItem value="query" onSelect={onSearch}>
-          <Search aria-hidden="true" className="text-muted-foreground" />
-          <span className="min-w-0 truncate">See all results for “{text.trim()}”</span>
-          {labels.length > 0 && (
-            <span className="max-w-1/2 shrink-0 truncate text-muted-foreground">
-              in {labels.join(", ")}
-            </span>
-          )}
-          {remote.more.length > 0 && (
-            <span className="min-w-0 flex-1 truncate text-right text-meta text-muted-foreground max-sm:hidden">
-              More {names(remote.more)}
-            </span>
-          )}
-        </CommandItem>
-      </CommandGroup>
-      <PaletteFoot asking={remote.asking} failed={remote.failed} keys={keys.hint(selected)} />
-      {remote.sources}
-    </>
   );
 }

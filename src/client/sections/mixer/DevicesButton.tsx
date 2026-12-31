@@ -12,6 +12,7 @@ import {
   SheetTrigger,
 } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
+import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { NoticePlace } from "@/sections/shell/NoticeLine";
 import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
@@ -26,7 +27,12 @@ import type { ClientSessionState } from "@/session/session";
 import { chooserFor, chooserRequest, choosesPlace, reopens } from "@/session/where-it-plays";
 import { useDesktop, useWideDesktop } from "@/useDesktop";
 import type { Action } from "../../../shared/protocol";
-import { Mixer, parentOf, type View } from "./Mixer";
+import { parentOf, type View } from "./parts";
+
+const Mixer = lazyNamed(
+  () => import("./Mixer"),
+  (loaded) => loaded.Mixer,
+);
 
 type Props = {
   state: ClientSessionState;
@@ -104,6 +110,8 @@ function Panel({
       )}
       aria-label={`Devices: ${place}`}
       title={`Devices: ${place}`}
+      onPointerEnter={Mixer.preload}
+      onFocus={Mixer.preload}
     >
       <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
       <span className={cn("truncate", isSign && "max-sm:hidden")}>{label ?? place}</span>
@@ -125,16 +133,18 @@ function Panel({
     return slider ?? panel.current?.querySelector<HTMLElement>("[data-chosen]") ?? true;
   };
   const mixer = (volume: boolean) => (
-    <Mixer
-      state={state}
-      connected={connected}
-      run={run}
-      view={view}
-      onView={setView}
-      volume={volume}
-      choosesPlace={openedToChoose && chooses}
-      onClose={() => change(false)}
-    />
+    <LoadBoundary title="Devices didn't load">
+      <Mixer
+        state={state}
+        connected={connected}
+        run={run}
+        view={view}
+        onView={setView}
+        volume={volume}
+        choosesPlace={openedToChoose && chooses}
+        onClose={() => change(false)}
+      />
+    </LoadBoundary>
   );
   const others = view === "devices" && !isRemote && (
     <div className="mt-2 border-t pt-2 empty:hidden">
@@ -188,7 +198,7 @@ function Panel({
               />
             )}
           </div>
-          {mixer(true)}
+          {open && mixer(true)}
           {others}
         </div>
       </SheetContent>

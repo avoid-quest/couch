@@ -2,26 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CouchMark } from "@/components/CouchMark";
 import { DigitalClock } from "@/components/DigitalClock";
-import { deviceName } from "@/copy";
-import { deviceId, useLocalDeviceName } from "@/session/device-id";
 import { claimKeyPresses } from "@/key-presses";
 import { useSessionGate } from "@/session/session-context";
 import { setTvRestWake } from "@/tv-rest";
+import { useTvName } from "./tv-name";
 
 /** How long the TV waits, with nothing playing and no input, before it rests on its clock. */
 const TV_REST_AFTER_MS = 5 * 60_000;
-
-/** The name the TV goes by: its own device name, else its Couch's. */
-export function useTvName() {
-  const { state, details } = useSessionGate();
-  const localName = useLocalDeviceName();
-  return deviceName(
-    localName ??
-      state?.devices?.find((device) => device.id === deviceId())?.name ??
-      state?.installationName ??
-      details?.name,
-  );
-}
 
 /** When nothing plays and nobody has pressed anything for a while, the TV shows Couch's mark, the time and its name. */
 export function TvRest({ playing }: { playing: boolean }) {
