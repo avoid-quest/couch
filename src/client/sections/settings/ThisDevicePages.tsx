@@ -30,6 +30,7 @@ export function ThisDevicePage() {
   const { credentials } = useShell();
   const {
     nativeHost,
+    localHost,
     tvPresentation,
     connected,
     details,
@@ -114,7 +115,8 @@ export function ThisDevicePage() {
           <AlertDescription>{screenWakeLock.error}</AlertDescription>
         </Alert>
       )}
-      <ClientAudioSettings capture={nativeHost} />
+      {/* The rate is a Live input's, which only the computer that runs the Couch can share. */}
+      <ClientAudioSettings capture={localHost} />
       <CouchChoice
         credentials={credentials}
         installationName={state?.installationName ?? details?.name}
