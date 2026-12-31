@@ -824,7 +824,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         )
         .all(mediaId);
     },
-    sharedHistory(limit = 40, include: (item: HistoryItem) => boolean = () => true): HistoryItem[] {
+    sharedHistory(limit = 40, include: (mediaId: string) => boolean = () => true): HistoryItem[] {
       const items: HistoryItem[] = [];
       const maximum = Math.max(1, Math.min(100, Math.floor(limit) || 40));
       const statement = db.query<ProgressRow, []>(`SELECT ${progressColumns} FROM (
@@ -832,11 +832,30 @@ export function openStore(path: string, remoteControlEnabled = false) {
         FROM viewing_progress WHERE lastPlayedAt IS NOT NULL
       ) WHERE latest = 1 ORDER BY lastPlayedAt DESC, mediaId`);
       for (const row of statement.iterate()) {
-        const item = progressView(row);
-        if (include(item)) items.push(item);
+        if (include(row.mediaId)) items.push(progressView(row));
         if (items.length === maximum) break;
       }
       return items;
+    },
+    /** What Continue holds: a position, and not watched, by its latest play. */
+    unfinishedHistory(limit: number): HistoryItem[] {
+      return db
+        .query<ProgressRow, [number]>(
+          `SELECT ${progressColumns} FROM viewing_progress AS play
+          WHERE position > 0 AND watched = 0 AND lastPlayedAt IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM viewing_progress AS newer WHERE newer.mediaId = play.mediaId AND
+              (newer.lastPlayedAt > play.lastPlayedAt OR (newer.lastPlayedAt = play.lastPlayedAt AND newer.rowid > play.rowid))
+          ) ORDER BY lastPlayedAt DESC, mediaId LIMIT ?`,
+        )
+        .all(limit)
+        .map(progressView);
+    },
+    playedSince(time: number) {
+      return db
+        .query<{ mediaId: string; lastPlayedAt: number }, [number]>(
+          "SELECT mediaId, MAX(lastPlayedAt) AS lastPlayedAt FROM viewing_progress WHERE lastPlayedAt > ? GROUP BY mediaId",
+        )
+        .all(time);
     },
     historySource(mediaId: string): QueueEntry | null {
       const row = db

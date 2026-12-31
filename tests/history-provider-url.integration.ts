@@ -144,10 +144,16 @@ test("live and radio history cannot expose a finite provider identity", async ()
 
 test("a half-watched film stays in Continue however much was finished since", async () => {
   const store = openStore(":memory:");
-  const play = (link: string, position: number, watched: boolean, lastPlayedAt: number) => {
+  const play = (
+    link: string,
+    position: number,
+    watched: boolean,
+    lastPlayedAt: number,
+    profile = "household",
+  ) => {
     const entry = { id: `entry-${lastPlayedAt}`, title: link, source: `web:${link}` };
     store.saveProgress(
-      "household",
+      profile,
       {
         mediaId: playbackMediaId(entry)!,
         title: entry.title,
@@ -164,6 +170,10 @@ test("a half-watched film stays in Continue however much was finished since", as
   const finished = "https://www.youtube.com/watch?v=finished001";
   const left = "https://www.youtube.com/watch?v=leftagain01";
   play(film, 183, false, 1);
+  // Left by one person, then finished by another.
+  const shared = "https://www.raiplay.it/video/2026/09/shared.html";
+  play(shared, 90, false, 4);
+  play(shared, 0, true, 5, "guest");
   play(finished, 50, false, 2);
   play(left, 60, false, 3);
   for (let song = 0; song < 45; song++)

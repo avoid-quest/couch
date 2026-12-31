@@ -28,7 +28,6 @@ import { QueuePanel, entryShape, knownLength } from "@/sections/now/QueuePanel";
 import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
-import { mediaIdentity } from "@/sections/find/provider-progress";
 import { sourceLabel } from "@/source-label";
 import { playsOn } from "@/session/device-id";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
@@ -44,7 +43,7 @@ import {
   type RadioProgrammeDetails,
   type RadioStation,
 } from "../../../shared/radio";
-import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
+import { continueShown, type HistoryItem, type HistorySelection } from "../../../shared/viewing";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { QueueEntry } from "../../../shared/protocol";
 import { RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
@@ -72,7 +71,12 @@ import { MediaRow } from "@/components/MediaRow";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
-import { providerForUrl, providerMediaPage, type ProviderId } from "../../../shared/providers";
+import {
+  mediaIdentity,
+  providerForUrl,
+  providerMediaPage,
+  type ProviderId,
+} from "../../../shared/providers";
 import type { CoverSizes } from "../../../shared/media";
 
 /** From where people left it, from the start, or from a second of it. */
@@ -291,10 +295,19 @@ export function HomePage() {
     (item) => item.mediaId,
     hero !== undefined && continueReady,
     hero?.kind === "continue" ? hero.item.mediaId : playingMedia,
-  );
-  // Played recently and For later leave out what Continue shows, or would if it weren't playing elsewhere.
+  ).slice(0, continueShown - 1);
+  // Played recently and For later leave out what Continue shows, or would if it weren't playing here or elsewhere.
   const continuing = new Set(
-    (hasRow("continue") ? started : []).map((item) => keyOf(item.url)).filter(Boolean),
+    (hasRow("continue")
+      ? [
+          ...(hero?.kind === "continue" ? [hero.item] : []),
+          ...continued,
+          ...started.filter((item) => elsewhere.has(item.mediaId) || item.mediaId === playingMedia),
+        ]
+      : []
+    )
+      .map((item) => keyOf(item.url))
+      .filter(Boolean),
   );
   const recent = useKeptOrder(
     past.filter(
@@ -485,7 +498,7 @@ export function HomePage() {
   // A list takes its items' majority shape; an item of another shape is contained in that frame.
   const shelfShape = (shapes: ArtShape[]) =>
     shapes.every((shape) => shape === shapes[0]) ? (shapes[0] ?? "video") : "square";
-  const continueShape = shelfShape(continued.slice(0, shelfLength).map(historyShape));
+  const continueShape = shelfShape(continued.map(historyShape));
   const laterShape = shelfShape(savedMedia.slice(0, shelfLength).map(savedShape));
   const recentShape = shelfShape(recent.slice(0, shelfLength).map(historyShape));
   // With no Stage, a remote starts on the board's first row.
@@ -494,7 +507,7 @@ export function HomePage() {
   const lists: Partial<Record<HomeRow["id"], ReactNode>> = {
     continue: !!continued.length && (
       <Shelf title="Continue" href="/saved?tab=played">
-        {continued.slice(0, shelfLength).map((item, index) => (
+        {continued.map((item, index) => (
           <li key={item.mediaId} className="flex shrink-0">
             <MediaTile
               natural

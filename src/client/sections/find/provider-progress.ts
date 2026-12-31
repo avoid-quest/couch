@@ -9,8 +9,6 @@ import { animeUnityPageUrl } from "../../../shared/animeunity";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "../../collection-target";
 
-export { mediaIdentity };
-
 export function progressFor(item: ProviderItem, history: HistoryItem[]) {
   const key = item.kind === "media" && !item.live ? mediaIdentity(item.url) : undefined;
   return key

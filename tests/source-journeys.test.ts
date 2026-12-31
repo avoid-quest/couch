@@ -1,9 +1,13 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { providerPageQuery } from "../src/client/api/providers";
-import { providerMediaPage, type ProviderId, type ProviderPage } from "../src/shared/providers";
 import {
   mediaIdentity,
+  providerMediaPage,
+  type ProviderId,
+  type ProviderPage,
+} from "../src/shared/providers";
+import {
   listsPlaying,
   nextEpisode,
   progressFor,
