@@ -28,8 +28,9 @@ is scarce, their tabs stand in the header.
 - **One primary target per item, one menu.** Pressing a row or tile does its main
   verb; its other verbs live in its one menu (`useItemMenu` / `ItemMenu`,
   opened by "…", right-click, long press, the menu key or OK held on a TV).
-- **Undo, not confirm**, for shared actions; destructive admin actions confirm in
-  an AlertDialog.
+- **Undo, not confirm.** Only what Undo can't take back asks first (`Confirm`), at the
+  button that asked, from below where there is no mouse. The focus starts on Cancel, and
+  the other button says what it does.
 - **Disabled keeps its place**: half ink (`disabled:opacity-50`), nothing moves.
 
 ## Room, glass and stage
@@ -128,7 +129,7 @@ should be, with Try again, while the rest stays; **Problem** under a field that 
 which keeps what was typed; **NotSaved** at the row of a setting that couldn't be saved.
 All of them say an error through `errorText`, so a browser's own words, an address or a code
 reach only the log. **CantPlay** is the player's: why, big, with Try again and the next
-item. **Empty** for empty states, **Dialog** for short tasks, **AlertDialog** for confirmations, **Popover**
+item. **Empty** for empty states, **Dialog** for short tasks, **Confirm** for a question, **Popover**
 for panels over the picture, **Sheet** for longer panels on phones and the TV.
 Portalled surfaces share `z-50`; later portals cover earlier ones.
 
