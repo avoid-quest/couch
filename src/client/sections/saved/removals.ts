@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { apiSend, type ApiCredentials } from "@/api/client";
+import { apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { removeFromContinue, undoProgressAction } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
@@ -14,6 +14,16 @@ import type { HistoryItem } from "../../../shared/viewing";
 export type Favorite =
   | { kind: "provider"; item: ProviderItem }
   | { kind: "radio"; item: RadioStation };
+
+/** `now` with `id` after the nearest one that came before it and is still there, else before the nearest that came after. */
+function backInPlace(now: string[], before: string[], id: string) {
+  const others = now.filter((other) => other !== id);
+  const place = before.indexOf(id);
+  const previous = before.slice(0, place).findLast((other) => others.includes(other));
+  const next = before.slice(place + 1).find((other) => others.includes(other));
+  if (place < 0 || (!previous && !next)) return;
+  return others.toSpliced(previous ? others.indexOf(previous) + 1 : others.indexOf(next!), 0, id);
+}
 
 /** Takes something out of Continue or Saved, with the Undo that puts it back in its place: the same from every screen. */
 export function useRemovals(credentials: ApiCredentials) {
@@ -58,12 +68,10 @@ export function useRemovals(credentials: ApiCredentials) {
           ? providerFavoritesQuery(credentials).queryKey
           : radioFavoritesListQuery(credentials).queryKey;
       const refresh = () => client.invalidateQueries({ queryKey });
-      // Undo saves again what was saved, which a result or a tile may describe otherwise, then puts its store back in
-      // the order it had.
-      const favorites =
+      const before =
         client.getQueryData<{ favorites: Favorite["item"][] }>(queryKey)?.favorites ?? [];
-      const kept = favorites.find(({ id }) => id === item.id) ?? item;
-      const order = favorites.map(({ id }) => id);
+      // Undo saves again what was saved, which a result or a tile may describe otherwise.
+      const kept = before.find(({ id }) => id === item.id) ?? item;
       await apiSend(credentials, `${path}/${encodeURIComponent(item.id)}`, undefined, "DELETE");
       session?.offerUndo(
         savedNotice(kind === "provider" ? item.title : item.name, false),
@@ -73,7 +81,14 @@ export function useRemovals(credentials: ApiCredentials) {
             path,
             kind === "provider" ? { item: kept } : { station: kept },
           );
-          if (order.includes(item.id)) await apiSend(credentials, `${path}/reorder`, { order });
+          // Someone may have changed the list since, so its place is found in the list as it is.
+          const { favorites } = await apiJson<{ favorites: Favorite["item"][] }>(credentials, path);
+          const order = backInPlace(
+            favorites.map(({ id }) => id),
+            before.map(({ id }) => id),
+            item.id,
+          );
+          if (order) await apiSend(credentials, `${path}/reorder`, { order });
           await refresh();
         },
       );
