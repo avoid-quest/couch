@@ -98,8 +98,7 @@ test(
         { type: "move", entryId, beforeEntryId: null },
         {
           type: "enqueue",
-          entry: { id: "attack", title: "Replace concert", source: `${f.hub.origin}/api/health` },
-          playNow: true,
+          entry: { id: "attack", title: "Queue on it", source: `${f.hub.origin}/api/health` },
         },
       ];
       for (const action of actions)
@@ -114,7 +113,7 @@ test(
       );
       assert.equal(f.receiver.state.playback, playback);
       assert.equal(f.receiver.state.currentEntryId, entryId);
-      for (const mode of ["append", "replace", "play"]) {
+      for (const mode of ["append", "replace"]) {
         const api = await post(`/api/playlists/${playlist.id}/load`, {
           revision: playlist.revision,
           mode,
@@ -175,6 +174,15 @@ test(
       assert.equal(
         other.state.playbacks?.find((item) => item.id === playback)?.delivery,
         "scheduled",
+      );
+      // Its own Play leaves the Live for what it plays, and the Live goes on.
+      const own = { id: "own", title: "Own", source: `${f.hub.origin}/api/health` };
+      assert.equal((await other.command({ type: "enqueue", entry: own, playNow: true })).ok, true);
+      await until(() => other.state.currentEntryId === "own");
+      assert.notEqual(other.state.playback, playback);
+      assert.deepEqual(
+        other.state.outputs?.map((output) => output.deviceId),
+        [other.id],
       );
       assert.ok(host.state.liveSources?.some((source) => source.id === "concert"));
       assert.equal((await other.command({ type: "endLive", sourceId: "concert" })).ok, false);

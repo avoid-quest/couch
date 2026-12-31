@@ -500,6 +500,75 @@ test("everyone who queues before anything plays fills one Up next on the Couch, 
   }
 });
 
+test("an idle Device queues on the Couch, not on what somebody plays on a Device of their own, unless it opened that", async () => {
+  const f = await fixture();
+  try {
+    await f.speaker.command({ type: "enqueue", entry: f.entry("theirs"), playNow: true });
+    await f.speaker.command({ type: "enqueue", entry: f.entry("waits") });
+    await until(() => f.phone.state.queue.length === 2);
+    const theirs = f.phone.state.playback!;
+    // It still controls what it sees.
+    await f.phone.command({ type: "clearUpNext" });
+    await until(() => f.speaker.state.queue.length === 1);
+    await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
+    await until(() => f.phone.state.queue[0]?.id === "mine");
+    assert.deepEqual(outputsOf(f.phone.state), [[hostId, true, true]]);
+    assert.equal(f.speaker.state.queue.length, 1);
+
+    await f.phone.command({ type: "selectPlayback", playbackId: theirs });
+    await f.phone.command({ type: "enqueue", entry: f.entry("for-them") });
+    await until(() => f.speaker.state.queue.length === 2);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const [how, gone] of [
+  [
+    "leaves",
+    (f: Awaited<ReturnType<typeof fixture>>) =>
+      f.phone.command({ type: "output", deviceId: phoneId, level: 0 }),
+  ],
+  [
+    "plays something else",
+    (f: Awaited<ReturnType<typeof fixture>>) => f.play(f.phone, "other", phoneId),
+  ],
+  [
+    "closes its page",
+    async (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.phone.socket.close();
+      await until(() => !f.speaker.state.devices?.find((device) => device.id === phoneId)?.online);
+    },
+  ],
+] as const)
+  test(`once the Device with a split's sound ${how}, a plain Play has its sound on the one that's left`, async () => {
+    const f = await fixture();
+    try {
+      await f.phone.command({
+        type: "enqueue",
+        entry: f.entry("film"),
+        playNow: true,
+        outputs: [
+          { deviceId: speakerId, picture: true, sound: false },
+          { deviceId: phoneId, picture: false, sound: true },
+        ],
+      });
+      const play = async (id: string) => {
+        await f.speaker.command({ type: "enqueue", entry: f.entry(id), playNow: true });
+        await until(() => f.speaker.state.currentEntryId === id);
+        return outputsOf(f.speaker.state)!.find(([id]) => id === speakerId);
+      };
+      assert.deepEqual(await play("second"), [speakerId, true, false], "the split goes on");
+      await gone(f);
+      assert.deepEqual(await play("third"), [speakerId, true, true]);
+      // Turned off on purpose, it stays off.
+      await f.speaker.command({ type: "output", deviceId: speakerId, level: 0 });
+      assert.deepEqual(await play("fourth"), [speakerId, true, false]);
+    } finally {
+      await f.close();
+    }
+  });
+
 test("a split of picture and sound is for its own Play: the next one plays everything it may", async () => {
   let mediaId = "";
   const f = await fixture((store, source) => {
@@ -580,6 +649,8 @@ test("Play on several Devices changes nothing when one of them isn't shared, is 
     await assert.rejects(playOn([{ deviceId: phoneId }, { deviceId: hostId }]), /offline/);
     const twice = `/api/progress/x/play?on=${phoneId}&on=${phoneId}.sound`;
     await assert.rejects(f.rest(twice, { profileId: "household" }), /once/);
+    const misspelled = `/api/progress/x/play?on=${phoneId}.picutre`;
+    await assert.rejects(f.rest(misspelled, { profileId: "household" }), /picutre/);
     assert.equal(f.phone.state.currentEntryId, "here");
   } finally {
     await f.close();

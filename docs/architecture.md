@@ -75,7 +75,7 @@ Playback at a time.
   unpaired, Play goes to the default and `playsOn.missing` says why. An open
   Remote's Play goes to its TV. Queue with nothing in view starts one Up next on
   the Couch computer, unless the Device chose a place, is a TV or has a Remote
-  open.
+  open; what merely runs on another Device isn't joined.
 - Each controller looks at the Playback its selected Device serves. When that
   Playback stops or ends, Core moves the controller to the Playback running on
   its own Device, else the newest running Playback it may control, else to where
@@ -85,9 +85,11 @@ Playback at a time.
   leaving them or disconnecting restores the previous Playback when it still
   runs and may be controlled, else the same fallback. A restart restores queues
   without outputs; Resume of the item a queue stopped at goes on with that queue.
+- A listener's ordinary Play on its own Device leaves the Live, as Play on does.
 - **Play on** isolates the Devices it names, each with picture, sound or both, in
   one Playback; it's refused, changing nothing, unless every one of them allows
-  it. Ordinary Play keeps the mix of the Device it goes to. REST names them as
+  it. Ordinary Play keeps the mix of the Device it goes to; once a split left
+  nobody online for its picture or sound, that Device plays everything it may. REST names them as
   `?on=<id>`, once per Device, with `.picture`, `.sound` or both; without them it
   plays everything it may.
   Move here (`solo`) is refused, changing nothing, while another device's private
