@@ -4,11 +4,12 @@ import { Button } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
+import { SharePanel } from "./SharePanel";
 import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
 /**
- * The header's Share (docs/live-inputs.md): a button that opens the Share dialog on a device that can capture, and,
+ * The header's Share (docs/live-inputs.md): a button on a device that can capture, and,
  * while this device shares, a separate row showing what goes out, who watches, and Stop sharing. Both stay this
  * device's own: another device's Remote never reaches them on a TV. Settings can hide the button (a TV does by
  * default), never the capsule.
@@ -71,7 +72,7 @@ export function ShareControl() {
   );
 }
 
-/** A button that opens the Share dialog: the header's, or Settings' while the header hides it. */
+/** Share: the header's, or Settings' while the header hides it. */
 export function ShareButton({
   className,
   tv,
@@ -82,26 +83,30 @@ export function ShareButton({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
   const [share, askForShare] = usePart(loadShare);
   return (
-    <>
-      <Button
-        ref={opener}
-        data-tv-local-only
-        variant="secondary"
-        className={className}
-        aria-label="Share screen or sound"
-        title="Share screen or sound"
-        onClick={() => {
-          setOpen(true);
-          askForShare();
-        }}
-      >
-        {children}
-      </Button>
-      {share && <share.ShareDialog open={open} onOpenChange={setOpen} tv={tv} openerRef={opener} />}
-    </>
+    <SharePanel
+      label="Share screen or sound"
+      tv={tv}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) askForShare();
+      }}
+      trigger={
+        <Button
+          data-tv-local-only
+          variant="secondary"
+          className={className}
+          aria-label="Share screen or sound"
+          title="Share screen or sound"
+        >
+          {children}
+        </Button>
+      }
+    >
+      {open && share && <share.StartShare onDone={() => setOpen(false)} />}
+    </SharePanel>
   );
 }
 

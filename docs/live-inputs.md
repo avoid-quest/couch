@@ -7,12 +7,14 @@
   device can. The hosting app shares its own while **Share on network** is
   on.
 - **Publishing**: press **Share** in the header and choose **Screen**,
-  **Window**, **System audio** or **Audio input**, optionally devices under
-  **Play on**, then **Start sharing**. On the Couch computer an **Audio input**
-  is always [Live audio](live-audio.md), and **System audio** is Live when
-  **Playback** is **Live**. Without a destination the source waits in
-  Home's **Playing now**. A browser without screen capture offers audio inputs
-  only.
+  **Window**, **This computer's sound** or **Audio input**, then which one, the
+  devices under **Play on** and **Start sharing**. What the device can't share is
+  grey and says why; a browser without screen capture has only audio inputs. **Play
+  on** starts with the device Play goes to, else a picture with a TV, never with one
+  that plays something: with none free, **Start sharing** waits for a choice. On the
+  Couch computer an **Audio input** is always [Live audio](live-audio.md), and **This
+  computer's sound** is with **Live** on.
+  Without a destination the source waits in Home's **Playing now**.
 - **Picture**: 1080p and 60 FPS by default, with 720p or original resolution and
   30/60/120 FPS targets, changeable while sharing. Targets are ceilings, not
   guarantees. Captured audio turns off echo cancellation, noise suppression and
@@ -39,7 +41,7 @@ send H.264, or can't reach the Couch computer, encodes once per receiver instead
 - **Through Couch**: a receiver that can't connect directly within 10 seconds
   plays the buffered stream alone; `couch.log` lists it as `(buffered)` with the
   reason. It stays buffered for that source until sharing ends.
-- A timestamped **Audio input** or **System audio** shared Relaxed plays through
+- A timestamped **Audio input** or **This computer's sound** shared Relaxed plays through
   Sendspin's scheduler a second after the original, also on one speaker, so a
   speaker that joins or leaves doesn't interrupt the others. AirPlay uses it too.
   It reads the share's timestamped upload; if that fails, the share ends. **Live

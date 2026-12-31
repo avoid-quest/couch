@@ -269,7 +269,7 @@ export function createCapture(
           (process.platform === "darwin"
             ? "Sharing this computer's sound needs macOS 14.2 or later."
             : "This computer can't share its sound.") +
-            " Turn off Include system audio to share only the picture, or choose an audio input.",
+            " Share the picture without it, or choose an audio input.",
         );
       const requesting = origin()!;
       if (choice.kind === "microphone" && requesting !== localOrigin) {

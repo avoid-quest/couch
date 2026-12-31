@@ -22,7 +22,7 @@ import { useSessionGate } from "@/session/session-context";
 import { useDesktop } from "@/useDesktop";
 import { LiveListeners, LiveSettings } from "./LiveOperator";
 import { shareKindOf, viewerLine, type Viewer } from "./share";
-import { PictureSelects } from "./ShareDialog";
+import { Quality } from "./Fold";
 import { liveTitle } from "../../../shared/live-input";
 import { LiveClock } from "@/components/LiveClock";
 import { LiveMetadataEditor } from "./LiveMetadata";
@@ -33,7 +33,6 @@ function Preview({ sharing, className }: { sharing: LiveSharing; className?: str
   const kind = shareKindOf(
     sharing.source.kind === "airplay" ? "screen" : sharing.source.kind,
     sharing.surface,
-    sharing.source.intent,
   );
   if (!sharing.stream.getVideoTracks().length)
     return (
@@ -192,7 +191,6 @@ function SharingPanel({
   const kind = shareKindOf(
     sharing.source.kind === "airplay" ? "screen" : sharing.source.kind,
     sharing.surface,
-    sharing.source.intent,
   );
   const what =
     kind.pictures && sharing.source.audio
@@ -284,9 +282,8 @@ function SharingPanel({
         </ul>
       )}
       {sharing.source.kind === "screen" && (
-        <div className="flex items-center justify-between gap-4 border-t pt-3">
-          <label className="text-body">Picture</label>
-          <PictureSelects
+        <div className="border-t pt-1">
+          <Quality
             quality={sharing.quality}
             frameRate={sharing.frameRate}
             onQuality={(quality) =>
