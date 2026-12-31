@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AirPlaySettings } from "../src/client/sections/settings/sources/AirPlaySettings";
+import { AirPlaySettings } from "../src/client/sections/settings/couch/AirPlaySettings";
 import type { AirPlayState } from "../src/shared/airplay";
 
 const credentials = { origin: "http://127.0.0.1:44340", token: "test" };
@@ -22,7 +22,6 @@ function render(client: QueryClient, administrator: boolean) {
         credentials={credentials}
         connected
         administrator={administrator}
-        couch="Test Couch"
       />
     </QueryClientProvider>,
   );

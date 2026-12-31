@@ -110,7 +110,7 @@ export function BluetoothSettings({
             problem={!mutation.variables?.device && problem}
           >
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={!connected || pending || (active && !(own && searching))}
               onClick={() =>
                 change(own && searching ? { op: "cancel", token: current.id } : { op: "scan" })
@@ -131,7 +131,7 @@ export function BluetoothSettings({
             <span className="text-muted-foreground">{status}</span>
             {active && own && !searching && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={!connected || pending}
                 onClick={() => change({ op: "cancel", token: current.id })}
@@ -184,7 +184,7 @@ export function BluetoothSettings({
                 problem={mutation.variables?.device === device.address && problem}
               >
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={disabled}
                   aria-label={`${device.connected ? "Disconnect" : "Connect"} ${device.name}`}
                   onClick={() =>

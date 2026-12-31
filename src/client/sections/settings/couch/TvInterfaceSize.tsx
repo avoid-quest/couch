@@ -3,7 +3,6 @@ import { Problem } from "@/components/Problem";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
-import { ADMIN_ONLY } from "@/copy";
 import {
   interfaceSizes,
   type InterfaceSize,
@@ -18,13 +17,12 @@ const sizeChoices = interfaceSizes.map((size) => ({
   label: size.label,
 }));
 
-/** The TV's shared text size: try a size there, then keep or revert it within 20 seconds. */
+/** The TV's shared text size, an admin's to change: try a size there, then keep or revert it within 20 seconds. */
 export function TvInterfaceSize({
   label = "Text size",
   appearance,
   credentials,
   connected,
-  administrator,
   native,
   previewOnly = false,
 }: {
@@ -32,7 +30,6 @@ export function TvInterfaceSize({
   appearance: TvAppearance;
   credentials: Credentials | null;
   connected: boolean;
-  administrator: boolean;
   native: boolean;
   previewOnly?: boolean;
 }) {
@@ -46,42 +43,29 @@ export function TvInterfaceSize({
   const change = (path: string, input: object) => {
     if (credentials && !pending) mutation.mutate({ path, input });
   };
-  const canWrite = administrator && connected && !pending;
+  const canWrite = connected && !pending;
   const previewing = !!appearance.preview && seconds > 0;
   const countdown = `Reverting in ${seconds} s.`;
-  const confirmed = interfaceSizes.find((size) => size.value === appearance.confirmedSize)?.label;
 
   return (
     <>
       <SettingsRow
         data-tv-local-only={native ? "" : undefined}
         label={label}
-        description={
-          administrator
-            ? previewOnly
-              ? undefined
-              : "Try a size, then confirm within 20 seconds."
-            : ADMIN_ONLY
-        }
+        description={previewOnly ? undefined : "Try a size, then confirm within 20 seconds."}
         problem={
           !previewing && <Problem what="Couldn't change the text size." error={mutation.error} />
         }
       >
-        {administrator ? (
-          <>
-            <ChoiceGroup
-              label="TV interface size"
-              value={String(
-                seconds || !appearance.preview ? appearance.size : appearance.confirmedSize,
-              )}
-              options={sizeChoices}
-              disabled={!canWrite}
-              onValueChange={(size) => change("", { size: Number(size) as InterfaceSize })}
-            />
-          </>
-        ) : (
-          <span className="text-sm">{confirmed}</span>
-        )}
+        <ChoiceGroup
+          label="TV interface size"
+          value={String(
+            seconds || !appearance.preview ? appearance.size : appearance.confirmedSize,
+          )}
+          options={sizeChoices}
+          disabled={!canWrite}
+          onValueChange={(size) => change("", { size: Number(size) as InterfaceSize })}
+        />
       </SettingsRow>
       {previewing && (
         <SettingsRow
@@ -91,23 +75,19 @@ export function TvInterfaceSize({
           problem={<Problem what="Couldn't save this size." error={mutation.error} />}
           data-tv-local-only={native ? "" : undefined}
         >
-          {administrator && (
-            <>
-              <Button
-                disabled={!canWrite}
-                onClick={() => change("/confirm", { previewId: appearance.preview!.id })}
-              >
-                Keep
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!canWrite}
-                onClick={() => change("/cancel", { previewId: appearance.preview!.id })}
-              >
-                Revert
-              </Button>
-            </>
-          )}
+          <Button
+            disabled={!canWrite}
+            onClick={() => change("/confirm", { previewId: appearance.preview!.id })}
+          >
+            Keep
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={!canWrite}
+            onClick={() => change("/cancel", { previewId: appearance.preview!.id })}
+          >
+            Revert
+          </Button>
         </SettingsRow>
       )}
     </>

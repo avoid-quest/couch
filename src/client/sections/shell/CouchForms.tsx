@@ -53,7 +53,7 @@ export function AnotherCouchForm({
           aria-describedby={error ? "another-couch-problem" : undefined}
         />
         {children ?? (
-          <Button type="submit" variant="outline" disabled={pending || !address.trim()}>
+          <Button type="submit" variant="secondary" disabled={pending || !address.trim()}>
             {pending ? "Connecting…" : "Connect"}
           </Button>
         )}

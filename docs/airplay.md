@@ -7,7 +7,7 @@ Windows. Not yet checked with real Apple devices.
 
 ## Use it
 
-An admin turns on **Settings → Sources → Receive AirPlay**; it runs only while
+An admin turns on **Settings → TV and sound → Receive AirPlay**; it runs only while
 **Share on network** is on. The first time a device plays here it asks for an
 AirPlay password: the **Code** below the switch, with its dashes. **New code**
 restarts AirPlay and makes every device enter it again. With **Ask for a code**

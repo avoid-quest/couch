@@ -243,7 +243,7 @@ function DeviceForm() {
                   )}
                 </span>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={device.pending}
                   onClick={() => void selectRemote(target)}
                 >
@@ -360,7 +360,7 @@ export function AppCouchChoice({ installationName }: { installationName?: string
             inUse
           ) : (
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={device.pending}
               onClick={() => void select("local")}
             >
@@ -394,7 +394,7 @@ export function AppCouchChoice({ installationName }: { installationName?: string
               ) : (
                 <>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={device.pending}
                     onClick={() => void select("remote", target)}
                   >

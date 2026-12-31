@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
-import { SettingsRow } from "@/components/SettingsRow";
-import { Switch } from "@avoid.quest/ui";
+import { SwitchRow } from "@/components/SettingsRow";
 import { Confirm } from "@/components/Confirm";
 
 type Props = {
@@ -11,34 +10,29 @@ type Props = {
   connected: boolean;
   couch: string;
   enabled: boolean;
-  locked: boolean;
 };
 
-/** The Couch app's TV mode. Core asks the app to save it and restart; a TV launcher keeps it on. */
-export function TvModeSettings({ credentials, connected, couch, enabled, locked }: Props) {
+/** The Couch app's TV mode. Core asks the app to save it and restart. Where a TV launcher keeps it on, there is nothing to change. */
+export function TvModeSettings({ credentials, connected, couch, enabled }: Props) {
   const [requested, setRequested] = useState<boolean | null>(null);
   const saving = useMutation({
     mutationFn: (value: boolean) =>
       apiSend(credentials, "/api/settings/tv-mode", { enabled: value }),
   });
   const busy = saving.isPending || saving.isSuccess;
-  const description = locked
-    ? `Set by ${couch}'s launcher.`
-    : `${couch} opens fullscreen and paired devices can use Remote. Changing it restarts Couch and briefly disconnects devices.`;
   return (
     <>
-      <SettingsRow data-tv-local-only label="TV mode" description={description}>
-        <Switch
-          size="sm"
-          aria-label="TV mode"
-          checked={enabled}
-          disabled={locked || !connected || busy}
-          onCheckedChange={(value) => {
-            saving.reset();
-            setRequested(value);
-          }}
-        />
-      </SettingsRow>
+      <SwitchRow
+        data-tv-local-only
+        label="TV mode"
+        description="Fullscreen, for a remote. Changing it restarts Couch."
+        checked={enabled}
+        disabled={!connected || busy}
+        onCheckedChange={(value) => {
+          saving.reset();
+          setRequested(value);
+        }}
+      />
       <Confirm
         data-tv-local-only
         open={requested !== null}

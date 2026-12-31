@@ -68,7 +68,7 @@ export function DisplaySettings({
           }
         >
           <Button
-            variant="outline"
+            variant="secondary"
             aria-label={`Try ${output.name}`}
             disabled={
               !connected || pending || !!state.preview || !output.connected || !output.width
@@ -93,7 +93,7 @@ export function DisplaySettings({
             Keep
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={pending || !connected}
             onClick={() => change("cancel", { token: state.preview!.token })}
           >

@@ -10,12 +10,14 @@ import type { SettingsPage } from "../../../shared/settings-pages";
 import { SettingsLayout } from "./SettingsLayout";
 import { SettingsSources } from "./SettingsSources";
 import { useHasTv, useSettingsScope } from "./settings-scope";
+import { Advanced } from "./Advanced";
+import { AirPlaySettings } from "./couch/AirPlaySettings";
 import { BluetoothSettings } from "./couch/BluetoothSettings";
 import { DevicesSettings } from "./couch/DevicesSettings";
 import { DisplaySettings } from "./couch/DisplaySettings";
 import { NetworkSettings } from "./couch/NetworkSettings";
 import { PlaybackPreferences } from "./couch/PlaybackPreferences";
-import { SoundSettings } from "./couch/SoundSettings";
+import { SoundDelay, SoundSettings } from "./couch/SoundSettings";
 import { StartupSettings } from "./couch/StartupSettings";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
 import { TvModeSettings } from "./couch/TvModeSettings";
@@ -148,51 +150,65 @@ export function SourcesPage({ section }: { section: SettingsPage }) {
   );
 }
 
-/** The TV and the speakers of the computer that runs the Couch: what it plays through, its screen and its mode. */
+/** The speakers and the TV of the computer that runs the Couch. */
 export function TvAndSoundPage() {
   const { credentials } = useShell();
   const { connected, details, state, tvPresentation } = useSessionGate();
   const { couch } = useSettingsScope();
   const hasTv = useHasTv();
-  const isAppliance = details?.tvAppliance ?? details?.tvPresentation;
-  const hasMode = details?.tvModeChangeable || details?.tvAppliance;
+  if (!credentials || !details) return <SettingsLayout section="tv">{null}</SettingsLayout>;
+  const isTv = !!details.tvPresentation;
+  const isAppliance = details.tvAppliance ?? isTv;
   return (
     <SettingsLayout section="tv">
-      {credentials && details?.systemAudio && (
+      {details.systemAudio && (
         <>
           <SoundSettings credentials={credentials} connected={connected} hostName={couch} />
           <BluetoothSettings credentials={credentials} connected={connected} />
         </>
       )}
-      {credentials && (hasMode || isAppliance) && (
-        <SettingsSection>
-          {hasMode && (
+      <AirPlaySettings
+        availability={details.airplay}
+        credentials={credentials}
+        connected={connected}
+        administrator
+      />
+      {(hasTv || details.tvModeChangeable) && (
+        <SettingsSection title={details.systemAudio ? "TV" : undefined}>
+          {hasTv && state?.appearance && (
+            <TvInterfaceSize
+              label="Text size on TVs"
+              appearance={state.appearance}
+              credentials={credentials}
+              connected={connected}
+              native={tvPresentation}
+            />
+          )}
+          {details.tvModeChangeable && (
             <TvModeSettings
-              key={String(details.tvPresentation)}
+              key={String(isTv)}
               credentials={credentials}
               connected={connected}
               couch={couch}
-              enabled={!!details.tvPresentation}
-              locked={!!details.tvAppliance}
+              enabled={isTv}
             />
           )}
-          {isAppliance && <StartupSettings credentials={credentials} connected={connected} />}
         </SettingsSection>
       )}
-      {credentials && details?.tvPresentation && (
-        <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
-      )}
-      {hasTv && state?.appearance && (
-        <SettingsSection>
-          <TvInterfaceSize
-            label="Text size on TVs"
-            appearance={state.appearance}
-            credentials={credentials}
-            connected={connected}
-            administrator
-            native={tvPresentation}
-          />
-        </SettingsSection>
+      {(details.systemAudio || isTv || isAppliance) && (
+        <Advanced>
+          {(details.systemAudio || isAppliance) && (
+            <SettingsSection>
+              {details.systemAudio && (
+                <SoundDelay credentials={credentials} connected={connected} />
+              )}
+              {isAppliance && <StartupSettings credentials={credentials} connected={connected} />}
+            </SettingsSection>
+          )}
+          {isTv && (
+            <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
+          )}
+        </Advanced>
       )}
     </SettingsLayout>
   );
