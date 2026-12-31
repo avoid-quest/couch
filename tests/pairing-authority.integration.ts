@@ -64,6 +64,26 @@ test(
   },
 );
 
+test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) => {
+  const f = await authorityFixture(t);
+  t.after(() => f.close());
+  // All at once, as when everybody scans the code at a concert, or somebody tries many codes.
+  const pair = async (count: number, code: string) =>
+    (
+      await Promise.all(
+        Array.from({ length: count }, (_, index) =>
+          f.api("/api/pair", undefined, { code, id: String(100 + index).padEnd(43, "c") }),
+        ),
+      )
+    ).map((response) => response.status);
+  const wrong = f.hub.pairingCode === "123456" ? "654321" : "123456";
+  assert.deepEqual(await pair(50, f.hub.pairingCode), Array(50).fill(200));
+  const tried = await pair(50, wrong);
+  assert.equal(tried.filter((status) => status === 401).length, 20);
+  assert.equal(tried.filter((status) => status === 429).length, 30);
+  assert.deepEqual(await pair(1, f.hub.pairingCode), [429], "a guess learns nothing meanwhile");
+});
+
 test("a name set in the app reaches every page, for Couch and for its host", async (t) => {
   const f = await authorityFixture(t);
   t.after(() => f.close());

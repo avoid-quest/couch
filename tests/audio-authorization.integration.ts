@@ -330,7 +330,7 @@ test(
   },
 );
 
-test("pairing retains the twenty-attempt global throttle", { timeout: 10_000 }, async (t) => {
+test("after twenty wrong codes pairing waits, whoever tries", { timeout: 10_000 }, async (t) => {
   const f = await liveFixture();
   t.after(() => f.close());
   const body = { code: "wrong", id: Identity.generate().peerId, name: "Unpaired" };
