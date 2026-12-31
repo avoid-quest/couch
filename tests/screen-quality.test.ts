@@ -47,6 +47,21 @@ test("what a phone queues for the film on the TV is for the TV", () => {
   expect(asked({ ...film, playNow: true }, state)).toMatchObject({ quality: "480p" });
 });
 
+test("what a phone plays from the player it looks at is for the screen that shows it", () => {
+  const outputs = [picture("tv")];
+  const state = { devices, outputs, playbacks: [playing(outputs)], playsOn: { deviceId: "phone" } };
+  const pressed = {
+    type: "enqueueProvider" as const,
+    provider: "youtube" as const,
+    url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    shape: "atom" as const,
+    quality: "480p" as const,
+    playNow: true,
+  };
+  expect(asked(pressed, state)).toMatchObject({ quality: "480p" });
+  expect(asked({ ...pressed, playbackId: "film" }, state)).toMatchObject({ quality: "best" });
+});
+
 test("Play after Sound here is for the screen that keeps the picture", () => {
   const outputs = [sound("phone"), { ...picture("tv"), sound: false }];
   const state = { devices, outputs, playbacks: [playing(outputs)], playsOn: { deviceId: "phone" } };

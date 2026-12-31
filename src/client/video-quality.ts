@@ -131,7 +131,10 @@ export function forItsScreen(
   if (action.type !== "enqueueProvider" && action.type !== "enqueueWeb") return action;
   if (action.quality !== usual) return action;
   const named = action.outputs?.find((output) => output.picture !== false) ?? action.outputs?.[0];
-  const screen = named?.deviceId ?? action.deviceId ?? screenFor(state, here, !!action.playNow);
+  // What is pressed in the player goes where that plays, as what is queued does.
+  const isShown = action.type === "enqueueProvider" && !!action.playbackId;
+  const screen =
+    named?.deviceId ?? action.deviceId ?? screenFor(state, here, !!action.playNow && !isShown);
   return { ...action, quality: qualityOn(state?.devices, screen, here, own) };
 }
 

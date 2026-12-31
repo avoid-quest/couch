@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { playbackMediaId } from "../src/server/progress";
+import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
@@ -1026,6 +1027,56 @@ test(
           [[hostId, speakerId]],
         );
       }
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test(
+  "what is pressed in the player goes to what it shows, wherever this Device's own Play goes",
+  { timeout: 15_000 },
+  async (t) => {
+    // Bandcamp never answers: nothing here depends on what the song is.
+    t.mock.method(catalogueTransport, "fetch", () => new Promise<Response>(() => {}));
+    const f = await fixture();
+    try {
+      await f.play(f.speaker, "album", speakerId);
+      await until(() => f.phone.state.playbacks?.length === 1);
+      const { id } = f.phone.state.playbacks![0]!;
+      await f.phone.command({ type: "selectPlayback", playbackId: id });
+      const song = (title: string, how: Partial<Extract<Action, { type: "enqueueProvider" }>>) =>
+        f.phone.command({
+          type: "enqueueProvider",
+          provider: "bandcamp",
+          url: `https://band.bandcamp.com/track/${title}`,
+          shape: "atom",
+          title,
+          playbackId: id,
+          ...how,
+        });
+      const titles = () => f.speaker.state.queue.map((entry) => entry.title);
+      await song("waits", {});
+      await song("next", { placement: "next" });
+      await until(() => titles().length === 3);
+      assert.deepEqual(titles(), ["album", "next", "waits"]);
+      await song("now", { playNow: true });
+      const current = () =>
+        f.speaker.state.queue.find((entry) => entry.id === f.speaker.state.currentEntryId)?.title;
+      await until(() => current() === "now");
+      assert.deepEqual(
+        f.phone.state.playbacks?.map((playback) => [
+          playback.id,
+          playback.outputs.map((output) => output.deviceId),
+        ]),
+        [[id, [speakerId]]],
+      );
+      // Unlike Play on, it doesn't move where this phone's next Play goes.
+      assert.equal(f.phone.state.playsOn?.deviceId, phoneId);
+      await f.phone.command({ type: "enqueue", entry: f.entry("mine"), playNow: true });
+      await until(() => f.phone.state.playbacks?.length === 2);
+      assert.equal(current(), "now");
+      await assert.rejects(song("late", { playbackId: "gone" }), /isn't playing anymore/);
     } finally {
       await f.close();
     }

@@ -193,6 +193,8 @@ function validAction(value: unknown): value is Action {
         mediaShapes.has(String(value.shape)) &&
         httpUrl(value.url) &&
         playOptions(value) &&
+        (value.playbackId === undefined ||
+          (id(value.playbackId) && value.deviceId === undefined && value.outputs === undefined)) &&
         videoQuality(value.quality) &&
         (value.collection === undefined ||
           (validProviderCollection(value.collection, value.provider) &&
@@ -627,6 +629,7 @@ export function parseCommand(message: string): ClientMessage {
       collection,
       deviceId,
       outputs,
+      playbackId,
     } = value.action;
     return {
       type: "command",
@@ -657,6 +660,7 @@ export function parseCommand(message: string): ClientMessage {
         ...(placement === undefined ? {} : { placement }),
         ...(deviceId === undefined ? {} : { deviceId }),
         ...(outputs === undefined ? {} : { outputs }),
+        ...(playbackId === undefined ? {} : { playbackId }),
       },
     };
   }

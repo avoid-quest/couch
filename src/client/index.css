@@ -1070,6 +1070,75 @@ html:has([data-slot="popover-content"]) .player-next-up {
     padding-inline: 0;
   }
 }
+/* With something beside it (an album's songs), the artwork and its title stand in a column of their own at the left, and
+   the list scrolls at the right. On phones the artwork is small, its title beside it, and all of it scrolls. */
+[data-beside] .player-main {
+  grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
+  gap: clamp(2rem, 4.5cqi, 5rem);
+  place-items: stretch;
+}
+[data-beside] .player-summary {
+  --art-h: calc(100cqh - 9rem);
+  --title-short: 2.5rem;
+  --title-medium: 2rem;
+  --title-long: 1.625rem;
+  --title-xlong: 1.375rem;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  justify-items: start;
+  gap: 1.25rem;
+}
+[data-beside] :is(.player-art > :not(svg), .player-art img) {
+  width: min(100cqi, calc(var(--art-h) * var(--art-ratio, 1)));
+}
+[data-beside] [data-player-audio-copy] {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  gap: 0.5rem;
+}
+.player-beside {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  pointer-events: auto;
+  /* Room for a row's own inset and its focus. */
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+}
+@media (max-width: 959px), (max-aspect-ratio: 5/4) {
+  [data-beside] .player-main {
+    display: block;
+    container-type: inline-size;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+  }
+  [data-beside] .player-summary {
+    container-type: normal;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    align-items: end;
+    height: auto;
+    padding-bottom: 1.25rem;
+    --title-short: 1.75rem;
+    --title-medium: 1.5rem;
+    --title-long: 1.25rem;
+    --title-xlong: 1.125rem;
+  }
+  [data-beside] :is(.player-art > :not(svg), .player-art img) {
+    width: 8rem;
+  }
+  .player-beside {
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
 .player-timeline:has([role="slider"]) {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -1135,7 +1204,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
     box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 70%);
   }
   /* The copy steps aside under it, so the panel never cuts its title in two. */
-  .player-page[data-artwork-stage][data-queue-open] [data-player-audio-copy] {
+  .player-page[data-artwork-stage][data-queue-open]:not([data-beside]) [data-player-audio-copy] {
     visibility: hidden;
   }
 }
@@ -1190,6 +1259,13 @@ html:has([data-slot="popover-content"]) .player-next-up {
 @media (max-height: 500px) {
   [data-artwork-stage] .player-workspace {
     inset-block: 3.5rem calc(var(--bottom-bar, 10rem) + 0.5rem);
+  }
+  /* What stands at the top there starts under Back, and leaves room for the song that plays. */
+  [data-artwork-stage][data-beside] .player-workspace {
+    top: 4.25rem;
+  }
+  [data-artwork-stage][data-beside] .player-summary {
+    padding-bottom: 0.5rem;
   }
   [data-artwork-stage] .player-main,
   .player-summary {

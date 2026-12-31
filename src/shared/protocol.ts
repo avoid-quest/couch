@@ -355,6 +355,8 @@ export type Action =
       collection?: PlaybackCollection;
       deviceId?: string;
       outputs?: PlayOutput[];
+      // The PlaybackSummary id of what the player showed: it goes there, wherever this Device's own Play goes.
+      playbackId?: string;
     }
   | {
       type: "enqueueRadio";

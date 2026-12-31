@@ -24,7 +24,7 @@ export function PlayerSummary({
   identifySong: ReactNode;
 }) {
   const { state, current, player, show, title, artwork, radio, live, separate } = usePlaying();
-  const { byline, context, trail, linkedTitle, stationTags, guide } = usePlayerCopy();
+  const { byline, context, linkedTitle, stationTags, guide } = usePlayerCopy();
   // The artwork stands at its own shape (docs/design.md, Room).
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
@@ -59,7 +59,6 @@ export function PlayerSummary({
       </div>
       {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
       <div data-player-audio-copy className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base">
-        {info && trail}
         {/* Set whole in the display face, its size and width by its length, as the Stage's title. */}
         {title && (
           <h1
