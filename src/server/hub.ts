@@ -2927,7 +2927,16 @@ export async function createHub(options: HubOptions) {
       playback.session.prepared(playbackId, media);
     };
     playback.session = createSession(
-      { ...store, ...saved },
+      {
+        ...store,
+        ...saved,
+        saveProgress(...progress) {
+          const isWatched = store.saveProgress(...progress);
+          // The session may be in the middle of a write that goes with it.
+          if (isWatched) queueMicrotask(() => invalidate("for-later"));
+          return isWatched;
+        },
+      },
       (command) => sendPlayer(playback, command),
       (state, clock) => publish(playback, state, clock),
       {
@@ -4678,6 +4687,7 @@ export async function createHub(options: HubOptions) {
         throw new ControllerError("What a device shares can't be saved.", 400);
       return entry;
     },
+    isLiked: (mediaId) => busy(mediaId) || !!store.sharedProgress(mediaId)?.watched,
     prepare: async (entry) => {
       if (entry.source.startsWith("radio:")) radio.getPlayable(entry.source.slice(6));
     },

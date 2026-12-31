@@ -7,7 +7,7 @@ import { openSaved } from "../src/server/saved-order";
 import { playbackMediaId } from "../src/server/progress";
 import { openDatabase } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
-import { authorityFixture } from "./hub-authority.fixture";
+import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 const count = 60;
 const numbers = Array.from({ length: count }, (_, index) => index);
@@ -172,6 +172,8 @@ test("what leaves Continue stays in Played, and Undo brings back where it was le
   await ask("/api/saved/restore", { token });
   assert.deepEqual(await held(), [700]);
 });
+
+const video = (id: string) => `https://www.youtube.com/watch?v=${id.padStart(11, "x")}`;
 
 /** What Core's lists hold, in the one order the pages show it in. */
 async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
@@ -360,4 +362,107 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
 
   const { error } = await ask("/api/saved/move", { item: { ...a, id: "gone" }, past: b, by: 1 });
   assert.equal(error, "Somebody removed it meanwhile.");
+});
+
+test("a film seen to the end after it was saved is watched; one saved once it was seen stays", async (t) => {
+  const couch = await authorityFixture(t);
+  t.after(couch.close);
+  const ask = async (path: string, body?: unknown) => {
+    const answer = await couch.api(path, couch.devices[1]!.token, body);
+    assert.ok(answer.ok, await answer.clone().text());
+    return answer.json();
+  };
+  const save = (title: string, url = video(title)) =>
+    ask("/api/for-later", { reference: { kind: "web", url, title } });
+  const watched = async () =>
+    (await ask("/api/for-later")).items
+      .filter((item: { watched?: true }) => item.watched)
+      .map(({ title }: { title: string }) => title);
+  const order = async () =>
+    (await ask("/api/for-later")).items.map(({ title }: { title: string }) => title);
+  const see = (title: string, page = video(title), duration = 600, by?: string) => {
+    const store = openStore(couch.databasePath);
+    const creator = by ? { creator: { title: by, url: "https://www.youtube.com/@by" } } : {};
+    const entry = { id: title, title, source: `web:${page}`, ...creator };
+    const mediaId = playbackMediaId(entry)!;
+    const progress = { position: 0, duration, watched: true, lastPlayedAt: Date.now() };
+    const isWatched = store.saveProgress("household", { mediaId, title, ...progress }, entry);
+    store.close();
+    return isWatched;
+  };
+  await save("first");
+  await save("second");
+  assert.equal(see("first"), true);
+  assert.deepEqual(await watched(), ["first"]);
+  see("liked");
+  await save("liked");
+  assert.equal(see("liked"), false, "Seen before it was saved, it stays.");
+  assert.deepEqual(await watched(), ["first"]);
+
+  // Undo brings it back as it was, among the watched ones.
+  const [first] = (await ask("/api/for-later")).items.filter(
+    (item: { watched?: true }) => item.watched,
+  );
+  const token = crypto.randomUUID();
+  await ask("/api/saved/remove", { items: [{ kind: "later", id: first.id }], token });
+  assert.deepEqual(await watched(), []);
+  await ask("/api/saved/restore", { token });
+  assert.deepEqual(await watched(), ["first"]);
+  assert.deepEqual(await order(), ["liked", "second", "first"]);
+
+  // Music and links are there to be had again.
+  const minute = 60;
+  for (const [title, page, duration, by, isWatched] of [
+    ["track", "https://soundcloud.com/artist/song", 4 * minute, "Artist", false],
+    ["song", video("song"), 4 * minute, "M83 - Topic", false],
+    ["link", "https://example.org/episode.mp3", 40 * minute, undefined, false],
+    ["concert", video("concert"), 90 * minute, "KEXP", true],
+    ["film", "https://www.raiplay.it/video/2024/01/film.html", 90 * minute, undefined, true],
+  ] as const) {
+    await save(title, page);
+    assert.equal(see(title, page, duration, by), isWatched, title);
+  }
+});
+
+test("a film that plays as somebody saves it stays where it is; one that waited is watched at its end", async (t) => {
+  const couch = await authorityFixture(t);
+  t.after(couch.close);
+  const { token } = couch.devices[1]!;
+  const phone = await couch.connect(couch.devices[1], "&audio=1&video=1");
+  const film = async (id: string) => {
+    const entry = { id, title: id, source: video(id) };
+    resultOk(await phone.command({ type: "enqueue", entry }));
+  };
+  const save = async (id: string) => {
+    const answer = await couch.api("/api/for-later", token, { reference: { kind: "queue", id } });
+    assert.equal(answer.status, 201, await answer.text());
+  };
+  const watch = async (id: string, meanwhile = async () => {}) => {
+    resultOk(await phone.command({ type: "play", entryId: id }));
+    await until(() => phone.state.currentEntryId === id && !!phone.state.player.playbackId);
+    const { playbackId } = phone.state.player;
+    phone.report({ playbackId, status: "playing", position: 30 });
+    await until(() => phone.state.player.status === "playing");
+    await meanwhile();
+    const { "for-later": before } = phone.state.versions ?? {};
+    phone.report({ playbackId, status: "ended", position: 60 });
+    await until(
+      () => phone.state.player.playbackId !== playbackId || phone.state.player.status !== "playing",
+    );
+    return before;
+  };
+  await film("waited");
+  await film("playing");
+  await save("waited");
+  const before = await watch("waited");
+  await until(() => phone.state.versions?.["for-later"] !== before);
+  await watch("playing", () => save("playing"));
+  const { items } = await (await couch.api("/api/for-later", token)).json();
+  assert.deepEqual(
+    items.map(({ title, watched }: { title: string; watched?: true }) => [title, !!watched]),
+    [
+      ["playing", false],
+      ["waited", true],
+    ],
+  );
 });

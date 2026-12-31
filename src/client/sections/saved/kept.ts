@@ -150,11 +150,19 @@ export function hasWords(text: string, search: string) {
 export const keptId = (kept: Kept): KeptId | undefined =>
   kept.kind === "played" ? undefined : { kind: kept.kind, id: kept.item.id };
 
+/** Whether it is a film or video that was seen to the end since it was saved: those stand last. */
+export const isWatched = (kept: KeptItem) => kept.kind === "later" && !!kept.item.watched;
+
 /** What Home's Saved row has: what one plays. Channels feed New, and stations lead Live radio. */
 export const isOnHome = (kept: KeptItem) =>
-  factsOf(kept).tab !== "channels" && !(kept.kind === "later" && kept.item.endless);
+  factsOf(kept).tab !== "channels" &&
+  !(kept.kind === "later" && kept.item.endless) &&
+  !isWatched(kept);
 
-/** What a tab shows, in Saved's order unless `sort` says another. What has no length comes last. */
+/**
+ * What a tab shows, in Saved's order unless `sort` says another. What has no length comes after what has one, and what was
+ * watched after everything.
+ */
 export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort, search: string) {
   const found = all
     .map((kept) => ({ kept, facts: factsOf(kept) }))
@@ -165,5 +173,6 @@ export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort,
   if (sort === "name") found.sort((a, b) => a.facts.title.localeCompare(b.facts.title));
   if (sort === "shortest")
     found.sort((a, b) => (a.facts.duration ?? Infinity) - (b.facts.duration ?? Infinity) || 0);
+  found.sort((a, b) => Number(isWatched(a.kept)) - Number(isWatched(b.kept)));
   return found.map(({ kept }) => kept);
 }

@@ -7,7 +7,8 @@ import {
 import type { LiveRelay } from "../shared/live-relay";
 import { streamingCommunityOrigin } from "../shared/streamingcommunity";
 import { setupSteps, type SetupStep } from "../shared/setup";
-import { openDatabase } from "./sqlite";
+import { openSaved } from "./saved-order";
+import { markWatched } from "./watched";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
@@ -63,7 +64,7 @@ function profileName(value: unknown) {
 
 export function openStore(path: string, remoteControlEnabled = false) {
   // Main may save the name at the same time (app/device-name.ts).
-  const db = openDatabase(path, { timeout: 5_000 });
+  const db = openSaved(path, 5_000);
   db.exec(`
     CREATE TABLE IF NOT EXISTS session (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -927,9 +928,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
       );
       return true;
     },
-    /** `next` is the episode after one that was finished. */
+    /** `next` is the episode after one that was finished. Whether a film that waited in Saved is watched with it. */
     saveProgress(profileId: string, item: HistoryItem, entry?: QueueEntry, next?: QueueEntry) {
-      db.transaction(() => {
+      return db.transaction(() => {
         db.query(`INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(profileId, mediaId) DO UPDATE SET
           title=excluded.title, position=excluded.position, duration=excluded.duration,
@@ -1003,6 +1004,11 @@ export function openStore(path: string, remoteControlEnabled = false) {
             JSON.stringify(next),
           );
         }
+        if (!item.watched || !entry) return false;
+        return markWatched(db, {
+          ...entry,
+          duration: entry.duration ?? item.duration ?? undefined,
+        });
       })();
     },
     clearResume(mediaId: string) {

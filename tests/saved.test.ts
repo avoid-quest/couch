@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { hasWords, isOnHome, keptFor, keptId, type Kept } from "../src/client/sections/saved/kept";
+import {
+  hasWords,
+  isOnHome,
+  keptFor,
+  keptId,
+  savedSorts,
+  type Kept,
+} from "../src/client/sections/saved/kept";
 import { createProviders } from "../src/server/providers";
 import type { ProviderId, ProviderItem } from "../src/shared/providers";
 import { moved } from "../src/shared/saved";
@@ -88,6 +95,18 @@ test("Home's Saved row has what one plays, without channels, stations and stream
     "https://www.animeunity.so/anime/12-one-piece",
     "list",
   ]);
+});
+
+test("what was watched stands last, however it is sorted, and leaves Home", () => {
+  const seen: Kept = {
+    key: "Seen",
+    kind: "later",
+    item: { id: "Seen", title: "A film", duration: 1, watched: true },
+    place: -1,
+  };
+  for (const sort of savedSorts)
+    expect(keptFor([seen, ...all], undefined, sort, "").at(-1)?.key).toBe("Seen");
+  expect(isOnHome(seen)).toBe(false);
 });
 
 test("a search finds every word, wherever it stands and without its accents", () => {

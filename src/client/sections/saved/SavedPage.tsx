@@ -11,13 +11,14 @@ import { MediaList, MediaRow } from "@/components/MediaRow";
 import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
+import { ShelfHeading } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { stationSources } from "../../../shared/radio";
 import { IdentifiedSection } from "./IdentifiedSection";
-import { factsOf, keptFor, savedSorts, type Kept, type SavedSort } from "./kept";
+import { factsOf, isWatched, keptFor, savedSorts, type Kept, type SavedSort } from "./kept";
 import { useKeptActions } from "./kept-actions";
 import { SaveUpNext } from "./SaveUpNext";
 import { SavedEmpty, useRemovalFocus } from "./SavedStatus";
@@ -97,7 +98,7 @@ function SavedList() {
   const { all, move, moveError, isPending, failed, listCount } = useKept(tab);
   const actions = useKeptActions((id) => void navigate({ search: { list: id } }));
   const shown = useMemo(() => keptFor(all, tab, sort, q), [all, tab, sort, q]);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const chips = useRef<HTMLDivElement>(null);
   const removing = useRemovalFocus(
     shown.map((kept) => kept.key),
@@ -111,10 +112,10 @@ function SavedList() {
   };
   const isIdentified = tab === "identified";
   const chosen = shown.filter((kept) => picked?.has(kept.key));
-  const what = {
-    title: chosen.length === 1 && chosen[0] ? factsOf(chosen[0]).title : `${chosen.length} items`,
-    several: chosen.length > 1,
-  };
+  const what = severalOf(chosen);
+  // They stand last.
+  const watched = shown.filter(isWatched);
+  const waiting = shown.length - watched.length;
   const toggle = (key: string) => {
     const next = new Set(picked);
     if (!next.delete(key)) next.add(key);
@@ -125,7 +126,7 @@ function SavedList() {
     void run(all);
   };
   const moves = (kept: Kept): MenuAction[] =>
-    sort !== "newest" || kept.kind === "played"
+    sort !== "newest" || kept.kind === "played" || isWatched(kept)
       ? []
       : ([-1, 1] as const).map((by) => {
           const run = move(kept, by, shown);
@@ -140,6 +141,31 @@ function SavedList() {
     "Nothing here yet",
     "Choose Save on anything you find, and it waits here.",
   ];
+
+  /** `start` is how many rows stand above them. */
+  const rows = (some: Kept[], label: string, start = 0) => (
+    <MediaList
+      aria-label={label}
+      className="grid border-t-0 gap-x-section lg:grid-cols-2 tv:grid-cols-2"
+    >
+      {some.map((kept, offset) => (
+        <KeptRow
+          key={kept.key}
+          kept={kept}
+          pageFirst={start + offset === 0}
+          primary={actions.primary(kept)}
+          menu={actions
+            .menu(kept, moves(kept))
+            .map((action) =>
+              action.label.startsWith("Remove") || action.label === "Delete"
+                ? { ...action, run: () => (removing(kept.key, start + offset), action.run?.()) }
+                : action,
+            )}
+          pick={picked && { isPicked: picked.has(kept.key), toggle: () => toggle(kept.key) }}
+        />
+      ))}
+    </MediaList>
+  );
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
@@ -202,30 +228,31 @@ function SavedList() {
             <MediaRowsSkeleton compact shape="video" />
           ) : shown.length ? (
             <>
-              <MediaList
-                ref={list}
-                aria-label={tabLabels[tab ?? "all"]}
-                className="grid border-t-0 gap-x-section lg:grid-cols-2 tv:grid-cols-2"
-              >
-                {shown.slice(0, length).map((kept, index) => (
-                  <KeptRow
-                    key={kept.key}
-                    kept={kept}
-                    pageFirst={index === 0}
-                    primary={actions.primary(kept)}
-                    menu={actions
-                      .menu(kept, moves(kept))
-                      .map((action) =>
-                        action.label.startsWith("Remove") || action.label === "Delete"
-                          ? { ...action, run: () => (removing(kept.key, index), action.run?.()) }
-                          : action,
+              <div ref={list} className="grid min-w-0 gap-section">
+                {!!waiting &&
+                  rows(shown.slice(0, Math.min(waiting, length)), tabLabels[tab ?? "all"])}
+                {length > waiting && !!watched.length && (
+                  <section aria-label="Watched" className="grid min-w-0 gap-stack">
+                    <div className="flex items-center justify-between gap-2">
+                      <ShelfHeading title="Watched" />
+                      {!picked && (
+                        <Button
+                          variant="ghost"
+                          disabled={!connected}
+                          onClick={() => {
+                            const [first] = watched;
+                            if (first) removing(first.key, waiting);
+                            void actions.remove(watched, severalOf(watched));
+                          }}
+                        >
+                          Remove all
+                        </Button>
                       )}
-                    pick={
-                      picked && { isPicked: picked.has(kept.key), toggle: () => toggle(kept.key) }
-                    }
-                  />
-                ))}
-              </MediaList>
+                    </div>
+                    {rows(watched.slice(0, length - waiting), "Watched", waiting)}
+                  </section>
+                )}
+              </div>
               {shown.length > length && (
                 <More key={length} onNear={() => setLength(length + pageLength)} />
               )}
@@ -289,6 +316,12 @@ function SavedList() {
     </div>
   );
 }
+
+/** What a line says several things are, or the one. */
+const severalOf = (all: Kept[]) => ({
+  title: all.length === 1 && all[0] ? factsOf(all[0]).title : `${all.length} items`,
+  several: all.length > 1,
+});
 
 function KeptRow({
   kept,

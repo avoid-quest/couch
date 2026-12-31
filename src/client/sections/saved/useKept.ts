@@ -9,7 +9,7 @@ import { radioFavoritesListQuery } from "@/api/radio";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { moved, type SavedMove } from "../../../shared/saved";
-import { keptId, type Kept } from "./kept";
+import { isWatched, keptId, type Kept } from "./kept";
 import type { SavedTab } from "./saved-tabs";
 
 /** Everything somebody saved, from Core's lists in their one order, and a way to change that order. */
@@ -59,10 +59,12 @@ export function useSaved() {
   }, [later.data, favorites.data, stations.data, lists.data, moving]);
   /** Past the next one that is `shown`, up or down, whatever a filter or a search leaves out in between; undefined where it can't go. */
   const move = (kept: Kept, by: -1 | 1, shown = saved) => {
-    const next = shown[shown.findIndex((other) => other.key === kept.key) + by];
+    if (isWatched(kept) || !connected || moving) return;
+    const waiting = shown.filter((other) => !isWatched(other));
+    const next = waiting[waiting.findIndex((other) => other.key === kept.key) + by];
     const item = keptId(kept);
     const past = next && keptId(next);
-    if (!item || !past || !connected || moving) return;
+    if (!item || !past) return;
     return () => reorder.mutateAsync({ item, past, by });
   };
   return {
