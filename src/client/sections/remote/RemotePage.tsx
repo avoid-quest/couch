@@ -5,7 +5,7 @@ import { queueItemLocation } from "@/detail-navigation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { devicesQuery } from "@/api/devices";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
@@ -45,7 +45,8 @@ export function RemotePage() {
     enabled: connected && !!credentials && tvs.length > 1 && !tvs.some((tv) => tv.online),
   });
   const lastSeen = (id: string) => seen.data?.find((device) => device.id === id)?.lastSeenAt ?? 0;
-  const [chosen, setChosen] = useState<string | null>(null);
+  const asked = useSearch({ from: "/remote" }).tv;
+  const [chosen, setChosen] = useState(asked ?? null);
   const targetId =
     tvs.find((tv) => tv.id === chosen)?.id ??
     tvs.find((tv) => tv.id === state?.controlling)?.id ??

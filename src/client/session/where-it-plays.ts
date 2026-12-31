@@ -1,10 +1,18 @@
 import type { ClientSessionState } from "./session";
-import type { Action, DeviceSummary, Output, ReceiverState } from "../../shared/protocol";
+import type {
+  Action,
+  DeviceSummary,
+  Output,
+  PlaybackSummary,
+  ReceiverState,
+} from "../../shared/protocol";
+import { placeOf } from "./playing-now";
 import { heldOutOf } from "../../shared/live-input";
+import type { PlayOutput } from "../../shared/play-on";
 
-// Where it plays' rules, without React: which devices the picker lists and in what
-// order, what each row says, which controls it offers, and when the chooser opens. Core decides; these rules
-// offer only what Core would accept, so a control is never enabled for a change Core refuses.
+// The mixer's rules, without React: which devices it lists and in what order, what each row says, which controls it
+// offers, and when it opens by itself. Core decides; these rules offer only what Core would accept, so a control is
+// never enabled for a change Core refuses.
 
 type State = ClientSessionState | null | undefined;
 const served = (state: State, id: string) =>
@@ -15,10 +23,10 @@ export const chooserRequest = (state: ClientSessionState) => {
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   return playback?.choosing ? `${playback.id}:${playback.choosing}` : null;
 };
-/** Where it plays opens for each new request and otherwise stays as the user left it. */
+/** The mixer opens for each new request and otherwise stays as the user left it. */
 export const reopens = (dismissed: string | null, request: string | null) =>
   !!request && request !== dismissed;
-/** The request a window's Where it plays answers: Core's, else this window's own while it views that playback. */
+/** The request a window's mixer answers: Core's, else this window's own while it views that playback. */
 export const chooserFor = (
   request: string | null,
   playback: string | null,
@@ -26,7 +34,7 @@ export const chooserFor = (
 ) => request ?? (playback && requested?.startsWith(`${playback}:`) ? requested : null);
 /**
  * Play on a source's publisher, explicit or as primary Play's destination, while the source already plays:
- * Core keeps that playback, and only the requesting window opens its Where it plays. A waiting one
+ * Core keeps that playback, and only the requesting window opens its mixer. A waiting one
  * also opens here unless Core already asks every device (the shared, opt-in setting).
  */
 export const choosesHere = (
@@ -66,9 +74,9 @@ export const resumesSomewhere = (action: Action, before: ClientSessionState | nu
 
 /** Why a control is disabled, in one word where it can be: Core's refusal, or what the media lacks. */
 type Reason =
-  | "Offline"
+  | "Off"
   | "Private"
-  | "Sharing this source"
+  | "Listening live"
   | "Can't play this channel"
   | "No picture"
   | "No sound";
@@ -81,17 +89,21 @@ export type Row = {
   output?: Output;
   /** This device, whose own controls stay its own. */
   mine: boolean;
-  /** Only what matters: "This device", then an exception ("Joining", "Behind", "Can't play: {Core's reason}", "Muted"…). */
+  /** Only what its controls don't show: "Joining", "Weak connection", "Can't play: {Core's reason}", what else it plays… */
   status: string;
-  /** The status is a failure, said in destructive red. */
+  /** The status is a failure. */
   failed: boolean;
+  /** Whether it plays this at all, with all it may use; off takes it out. */
+  plays: Channel;
+  /** What plays has a picture, and this device can show it. */
+  showsPictures: boolean;
   picture: Channel;
   sound: Channel;
   /** The fader, shown while its sound is in: its volume while its sound is in, else 0. */
   level: Control & { value: number; sound: boolean };
-  /** Move here (Core's solo): it alone keeps the playback. Absent where it would change nothing. */
+  /** Move to this device (Core's solo): it alone keeps the playback. Absent where it would change nothing. */
   move?: Control;
-  /** Sync … ms earlier, only while its sound plays in sync with other devices. */
+  /** How many ms earlier it plays, only while its sound plays in sync with other devices. */
   sync?: { delay: number };
 };
 export type Picker = {
@@ -99,24 +111,32 @@ export type Picker = {
   choose?: string;
   /** Optional buffered synchronization for captured video/legacy input delivery. */
   inSync?: boolean;
-  /** Every device, the playback's first. */
+  /** Every device that can receive it, so not the one that shares it: the playback's first, in the order its name
+   * gives them, then this one. */
   rows: Row[];
 };
 
 /** A receiver's state as its row says it; playing says nothing, and can't play says Core's reason. */
 const receiverWords: Partial<Record<ReceiverState, string>> = {
   joining: "Joining",
-  behind: "Behind",
-  stalled: "Stalled",
+  behind: "Weak connection",
+  stalled: "Weak connection",
   relayed: "Through Couch",
 };
+/** What a Device plays, for whoever would take it away. */
+export const playsNow = ({ mode, status, title }: PlaybackSummary) =>
+  status === "paused"
+    ? "Paused"
+    : ["loading", "playing"].includes(status)
+      ? `${mode === "live" ? "Listening to" : "Playing"} ${title ?? "something"}`
+      : "";
 /** What a receiver's row says of it: nothing while it plays. */
 export const receiverStatus = ({ error, state }: Pick<Output, "error" | "state">) =>
   error ? `Can't play: ${error}` : ((state && receiverWords[state]) ?? "");
 const control = (reason: Reason | false | undefined): Control =>
   reason ? { enabled: false, reason } : { enabled: true };
 
-/** Where it plays for the playback `state` looks at, as seen from device `here`. */
+/** The mixer for the playback `state` looks at, as seen from device `here`. */
 export function picker(state: ClientSessionState, { here }: { here: string }): Picker {
   const outputs = state.outputs ?? [];
   const output = (id: string) => outputs.find((item) => item.deviceId === id);
@@ -126,6 +146,8 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
   const audioOnly = !!playback?.audioOnly,
     silent = source?.audio === false;
   const sharingOf = (id: string) => state.devices?.find((device) => device.id === id)?.sharing;
+  // Only the Couch computer moves somebody else's device out of a Live.
+  const isHost = state.devices?.find((device) => device.id === here)?.host === true;
   // Move here is exclusive, so another device's private output in this playback, or a held publisher's
   // that returns after its source, makes it unavailable.
   const privately = [...outputs, ...(playback?.held ? [playback.held] : [])].filter(
@@ -135,21 +157,27 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
         (item.sound && sharingOf(item.deviceId)?.audio !== true)),
   );
   const waiting = !!source && !outputs.length;
-  // Every device, once: the playback's first, then the others.
-  const devices = [...(state.devices ?? [])].sort(
-    (a, b) => Number(!output(a.id)) - Number(!output(b.id)),
-  );
+  // In the order of the group's name, then this one, then the others.
+  const named = placeOf(state, { outputs }, here);
+  const rank = (id: string) =>
+    output(id)
+      ? named.includes(id)
+        ? named.indexOf(id)
+        : named.length
+      : outputs.length + (id === here ? 0 : 1);
+  // The one that shares controls its capture and never plays it, except a Live audio input (docs/live-inputs.md).
+  const devices = (state.devices ?? [])
+    .filter((device) => !source || heldOutOf(source) !== device.id)
+    .sort((a, b) => rank(a.id) - rank(b.id));
   const title = state.queue.find((entry) => entry.id === state.currentEntryId)?.title;
   const rows = devices.map((device): Row => {
     const current = output(device.id);
     // Ownership permits local controls even while viewing another playback.
     const mine = device.id === here;
-    // The publisher controls its capture and never plays it, except a Live audio input (docs/live-inputs.md).
-    const capturing = !!source && heldOutOf(source) === device.id;
     const speakers = mine || device.sharing?.audio === true,
       screen = mine || device.sharing?.video === true;
-    const audio = !silent && !capturing && speakers,
-      video = !capturing && screen && !audioOnly;
+    const audio = !silent && speakers,
+      video = screen && !audioOnly;
     // An mpv channel plays only on the server's own Device, its one output.
     const hostOnly = !!playback?.hostOnly && !current;
     // A held publisher's output is its place in that playback, here or elsewhere, as Core's replacement check counts it.
@@ -162,10 +190,11 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       (!!channel?.sound && device.sharing?.audio !== true);
     // Moving a device from another playback would replace its private channel there.
     const elsewhere = !!occupied && occupied.id !== state.playback,
-      moved = elsewhere && privateOutput && !mine && "Private";
-    const offline = !device.online && "Offline",
-      lock = offline || (hostOnly && "Can't play this channel"),
-      sharing = capturing && "Sharing this source";
+      listening = elsewhere && !mine && occupied.mode === "live" && "Listening live",
+      moved =
+        (elsewhere && privateOutput && !mine && "Private") || (listening && !isHost && listening);
+    const offline = !device.online && "Off",
+      lock = offline || (hostOnly && "Can't play this channel");
     // A channel the media lacks plays nothing, so its toggle isn't pressed.
     const pictureOn = !!current?.picture && !audioOnly,
       soundOn = !!current?.sound && !silent;
@@ -178,10 +207,8 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
     };
     const leaving =
       !!current && ((current.picture && !screen) || (current.sound && !speakers)) && "Private";
-    const pictureReason =
-      lock || sharing || (audioOnly && "No picture") || (!screen && "Private") || moved;
-    const soundReason =
-      lock || sharing || (silent && "No sound") || (!speakers && "Private") || moved;
+    const pictureReason = lock || (audioOnly && "No picture") || (!screen && "Private") || moved;
+    const soundReason = lock || (silent && "No sound") || (!speakers && "Private") || moved;
     const picture: Channel = pictureOn
       ? {
           on: true,
@@ -196,7 +223,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
     // Sound joins at the device's own level; a level of 0 would leave it out. While what plays has no picture (a
     // station), its Picture key can't be pressed, so a device that lends its screen joins with it, as Play on
     // starts one: a video played next shows there.
-    const withScreen = audioOnly && screen && !capturing && !current?.picture;
+    const withScreen = audioOnly && screen && !current?.picture;
     const sound: Channel = soundOn
       ? {
           on: true,
@@ -213,13 +240,23 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
             level: device.volume || 50,
           },
         };
+    const plays: Channel = current
+      ? { on: true, ...control(lock || leaving), action: leave }
+      : {
+          on: false,
+          ...control(lock || (!audio && !video && "Private") || moved),
+          action: {
+            type: "output",
+            deviceId: device.id,
+            ...(screen ? { picture: true } : {}),
+            ...(audio ? { level: device.volume || 50 } : {}),
+          },
+        };
     // Move here changes nothing for the only output, unless a held publisher would return after its source.
     const alone =
       outputs.length > 0 && outputs.every((item) => item.deviceId === device.id) && !playback?.held;
     const busy =
-      elsewhere &&
-      occupied.outputs.some((item) => item.deviceId === device.id) &&
-      occupied.status !== "idle"
+      elsewhere && occupied.outputs.some((item) => item.deviceId === device.id)
         ? occupied
         : undefined;
     // Private only where consent leaves you nothing to change on it.
@@ -229,24 +266,15 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       (picture.reason === "Private" || sound.reason === "Private") &&
       "Private";
     const status =
-      (current && offline) ||
-      sharing ||
-      (hostOnly && lock) ||
-      (current && receiverStatus(current)) ||
-      locked ||
-      (soundOn && device.muted
-        ? "Muted"
-        : busy
-          ? busy.status === "paused"
-            ? "Paused"
-            : `Playing ${busy.title ?? "something else"}`
-          : "");
+      lock || (current && receiverStatus(current)) || locked || (busy ? playsNow(busy) : "");
     return {
       device,
       output: current,
       mine,
-      status: mine ? ["This device", status].filter(Boolean).join(", ") : status,
+      status,
       failed: !!current?.error,
+      plays,
+      showsPictures: !audioOnly && (screen || pictureOn),
       picture,
       sound,
       level: { value: soundOn ? device.volume : 0, sound: soundOn, ...control(soundReason) },
@@ -254,7 +282,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
         ? undefined
         : control(
             lock ||
-              sharing ||
+              moved ||
               (((!audio && !video) ||
                 (privateOutput && !mine) ||
                 privately.some((item) => item.deviceId !== device.id)) &&
@@ -278,13 +306,22 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
 }
 
 /**
- * What a row's Sound or fader sends: Core's level leaves a device's Mute as it is, so one muted elsewhere (still "Muted")
- * unmutes as its Sound turns on or its fader moves up. The row has no Mute of its own; the Volume does.
+ * What a row's switch or Sound sends: Core's level leaves a device's Mute as it is, so one muted elsewhere unmutes as
+ * its sound comes in.
  */
 export const soundActions = (row: Row, action: Action): Action[] =>
   row.device.muted && action.type === "output" && !!action.level
     ? [action, { type: "mute", deviceId: row.device.id, muted: false }]
     : [action];
+
+/**
+ * What a row's slider sends. At 0 the device is only silent: its sound stays in, so the slider stays, as it does for the
+ * volume of all. Its Sound sign takes the sound out (Core's level of 0).
+ */
+export const volumeActions = (row: Row, volume: number): Action[] =>
+  volume
+    ? soundActions(row, { type: "output", deviceId: row.device.id, level: volume })
+    : [{ type: "volume", deviceId: row.device.id, volume }];
 
 /** The summary's counts and the filters they become, in the order the summary says them. */
 export type Filter = "picture" | "sound" | "sync" | "behind" | "error" | "offline";
@@ -292,9 +329,9 @@ const filterLabels: Record<Filter, string> = {
   picture: "Picture",
   sound: "Sound",
   sync: "In sync",
-  behind: "Behind",
+  behind: "Weak connection",
   error: "Can't play",
-  offline: "Offline",
+  offline: "Off",
 };
 const filtersOf = (row: Row): Filter[] => [
   ...(row.picture.on ? ["picture" as const] : []),
@@ -304,7 +341,7 @@ const filtersOf = (row: Row): Filter[] => [
   ...(row.output?.error || row.output?.state === "cant-play" ? ["error" as const] : []),
   ...(!row.device.online ? ["offline" as const] : []),
 ];
-/** Each count over every device, zeros left out: Picture 2 · Sound 3 · Offline 1. */
+/** Each count over every device, zeros left out: Picture 2, Sound 3, Off 1. */
 export const counts = (rows: Row[]) =>
   (Object.keys(filterLabels) as Filter[])
     .map((filter) => ({
@@ -356,17 +393,41 @@ export function arrange(
   };
 }
 
-/** The one device sounding, while only one does and its fader moves: the Volume is its level, so its row has no fader. */
-export function soleSound(rows: Row[]) {
-  const sounding = rows.filter((row) => row.output && row.level.sound);
-  return sounding.length === 1 && sounding[0]!.level.enabled ? sounding[0]!.device.id : null;
-}
-
-/** The folded offline line's names, each once, counted where several devices share one: "Desk, Living room TV ×4". */
-export function offlineNames(rows: Row[]) {
-  const named = new Map<string, number>();
-  for (const row of rows) named.set(row.device.name, (named.get(row.device.name) ?? 0) + 1);
-  return [...named].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(", ");
+/**
+ * This device while it isn't in it: Play here too joins, Sound here brings only the sound and takes it from the others,
+ * whose pictures stay, Move here takes it all. Sound here only for something with a picture that others hear now; it's one
+ * arrangement, so it happens whole or not at all.
+ */
+export function hereToo(rows: Row[]) {
+  const mine = rows.find((row) => row.mine);
+  if (!mine || mine.output) return null;
+  const { device } = mine,
+    others = rows.filter((row) => row.output);
+  const heard = others.filter((row) => row.sound.on && row.device.online);
+  const kept = heard.find((row) => !row.sound.enabled);
+  // One that's off leaves with the rest, or it would sound again once it's back, unless it is its owner's own.
+  const leaves = ({ device: { online, sharing }, output }: Row) =>
+    !online && (!output?.picture || !!sharing?.video) && (!output?.sound || !!sharing?.audio);
+  const outputs: PlayOutput[] = [
+    { deviceId: device.id, picture: false, sound: true },
+    ...others
+      .filter((row) => !leaves(row))
+      .map((row) => ({
+        deviceId: row.device.id,
+        ...(row.sound.on && row.device.online ? { sound: false } : {}),
+      })),
+  ];
+  const actions: Action[] = [
+    // First its own level, which touches nobody else.
+    ...(device.muted ? [{ type: "mute", muted: false, deviceId: device.id } as const] : []),
+    ...(device.volume ? [] : [{ type: "volume", volume: 50, deviceId: device.id } as const]),
+    { type: "arrange", outputs },
+  ];
+  return {
+    mine,
+    sound: mine.showsPictures &&
+      heard.length > 0 && { ...control(mine.sound.reason ?? kept?.sound.reason), actions },
+  };
 }
 
 /** Play on's targets: this device first, then the other online devices that share; none while this is the only one. */
@@ -382,21 +443,13 @@ export function playOnTargets(state: State, here: string) {
 }
 
 /**
- * A row's level (Level.tsx): none unless its sound is in the playback; moving while the playback sounds (`sounding`)
- * and this device's sound comes out (online, not muted, and its speaker playing), else flat.
+ * Whether the mixer chooses where Play goes: nothing plays, or what waits lost its last device, and Play goes on with it
+ * there. A share asks where it plays instead, and on a TV what waits goes on on that TV.
  */
-export const rowLevel = (row: Row, sounding: boolean) =>
-  !row.output || !row.level.sound
-    ? null
-    : sounding &&
-        row.level.value > 0 &&
-        row.device.online &&
-        !row.device.muted &&
-        !row.output.error &&
-        row.output.state !== "joining" &&
-        row.output.state !== "stalled"
-      ? "moving"
-      : "flat";
+export function choosesPlace(state: ClientSessionState, isTv: boolean) {
+  const waiting = state.queue.find((entry) => entry.id === state.currentEntryId);
+  return !state.outputs?.length && !waiting?.liveSourceId && !(isTv && waiting);
+}
 
 /**
  * What takes this device out of what plays, and what brings it back, while another that's on plays along with it. The

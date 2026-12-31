@@ -281,7 +281,7 @@ const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean)
  * The first slot is Replay once ended, Try again after an error, else Play or Pause.
  * With `pageFirst`, a page change's first key lands on the first enabled slot. Keys and the timeline seek.
  * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `asksHere` lets Stop ask whether only
- * this device stops; a Remote stops what its TV plays.
+ * this device stops; a Remote stops what its TV plays. Without `skips` there is no Next, over the mixer on a phone.
  */
 export function PlaybackTransport({
   state,
@@ -292,12 +292,14 @@ export function PlaybackTransport({
   moreClassName,
   participation = true,
   asksHere = participation,
+  skips = true,
 }: Props & {
   pageFirst?: boolean;
   className?: string;
   moreClassName?: string;
   participation?: boolean;
   asksHere?: boolean;
+  skips?: boolean;
 }) {
   const player = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
@@ -367,20 +369,22 @@ export function PlaybackTransport({
         className={cn(transportInk, moreClassName)}
         disabled={!enabled[1]}
       />
-      <Button
-        data-page-first={first(2)}
-        variant="ghost"
-        size="icon-lg"
-        className={cn(transportInk, moreClassName)}
-        aria-label="Next"
-        title="Next"
-        disabled={!enabled[2]}
-        onClick={() => {
-          if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
-        }}
-      >
-        <SkipForward aria-hidden="true" className="fill-current" />
-      </Button>
+      {skips && (
+        <Button
+          data-page-first={first(2)}
+          variant="ghost"
+          size="icon-lg"
+          className={cn(transportInk, moreClassName)}
+          aria-label="Next"
+          title="Next"
+          disabled={!enabled[2]}
+          onClick={() => {
+            if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
+          }}
+        >
+          <SkipForward aria-hidden="true" className="fill-current" />
+        </Button>
+      )}
     </div>
   );
 }
@@ -540,9 +544,12 @@ export function PlaybackVolume({
           disabled={!ready}
           // A remote's press moves Volume 2, fine enough for a level between quiet and loud.
           keyboardStep={isTvPresentation() ? 2 : 1}
-          onCommit={(volume) =>
-            run({ type: "volume", volume, ...(target ? { deviceId: target } : {}) })
-          }
+          // Turned up it is heard again, as a device's own is (soundActions).
+          onCommit={async (volume) => {
+            const on = target ? { deviceId: target } : {};
+            if (!(await run({ type: "volume", volume, ...on }))) return false;
+            return !silent || !volume || run({ type: "mute", muted: false, ...on });
+          }}
         />
       )}
       {/* Its number reads like each device fader's, with no "%". */}
@@ -556,7 +563,7 @@ export function PlaybackVolume({
 }
 
 /**
- * Where the band's and the now-playing bar's panels open (Volume, Where it plays, the gear's menu): above the whole row,
+ * Where the band's and the now-playing bar's panels open (Volume, Devices, the gear's menu): above the whole row,
  * clear of its timeline, and ending at the tools' right edge (the gutter, as Up next does) whichever tool opened them,
  * so they line up as one family. Elsewhere a panel just sits above its trigger. Read as the panel opens.
  */

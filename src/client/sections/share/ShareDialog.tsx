@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -34,7 +27,7 @@ import { couchApp } from "@/session/native-context";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
 import { errorText, useSessionGate } from "@/session/session-context";
 import { loadLive, prepare } from "@/session/parts";
-import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
+import { useDesktop } from "@/useDesktop";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveOperator";
 import {
   nativeInputChannelMap,
@@ -103,7 +96,7 @@ export function ShareDialog({
   tv: boolean;
   openerRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useDesktop();
   const title = "Share this device";
   // Its choices reset each time it opens, and capture is asked for only from the device in hand.
   const body = open && <ShareForm onDone={() => onOpenChange(false)} />;

@@ -15,7 +15,7 @@ mock.module("@avoid.quest/ui", () => ({
     return real.Sheet(props);
   },
 }));
-const { WhereItPlays } = await import("../src/client/sections/shell/Outputs");
+const { DevicesButton } = await import("../src/client/sections/mixer/DevicesButton");
 const { PlaysOnLine } = await import("../src/client/sections/shell/PlaysOnLine");
 const { ShellContext } = await import("../src/client/sections/shell/shell-context");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
@@ -55,7 +55,7 @@ const waiting = (choosing: number, sharing = devices) =>
     liveSources: [{ id: "s", deviceId: "mac", name: "Mac · Screen", audio: true, video: true }],
   }) as unknown as ClientSessionState;
 
-test("a closed Where it plays stays closed when Now Playing replaces the mini player, and a new request opens it once", () => {
+test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", () => {
   // SessionGate's state: each mount reads the provider's current value, as after a re-render.
   let gate = {
     dismissedChooser: null as string | null,
@@ -68,13 +68,13 @@ test("a closed Where it plays stays closed when Now Playing replaces the mini pl
     sheets.length = 0;
     renderToStaticMarkup(
       <SessionGateContext.Provider value={gate as unknown as SessionGateValue}>
-        <WhereItPlays state={state} run={async () => true} className={className} />
+        <DevicesButton state={state} run={async () => true} className={className} />
       </SessionGateContext.Provider>,
     );
     expect(sheets.length).toBe(1);
     return sheets[0]!;
   };
-  // Find → Play on the publisher: the mini player's Where it plays opens; Close dismisses it.
+  // Find → Play on the publisher: the mini player's mixer opens; Close dismisses it.
   const mini = mount(waiting(1));
   expect(mini.open).toBe(true);
   mini.onOpenChange!(false);
@@ -148,7 +148,7 @@ test("with shared requests off, a waiting source opens only in the window that p
     } as unknown as SessionGateValue;
     renderToStaticMarkup(
       <SessionGateContext.Provider value={gate}>
-        <WhereItPlays state={state} run={async () => true} />
+        <DevicesButton state={state} run={async () => true} />
       </SessionGateContext.Provider>,
     );
     return sheets[0]!.open;

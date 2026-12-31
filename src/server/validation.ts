@@ -308,6 +308,8 @@ function validAction(value: unknown): value is Action {
       return isDeviceSharing(value.sharing);
     case "solo":
       return id(value.deviceId) && optionalId(value.playbackId);
+    case "arrange":
+      return playOutputs(value.outputs) && optionalId(value.playbackId);
     case "allSpeakers":
       return number(value.level, 100) && Number.isInteger(value.level);
     case "output":

@@ -15,7 +15,7 @@ off, AirPlay restarts without a password and any device that reaches it plays.
 
 While a device plays, **AirPlay · {name}** stands in Home's **Playing now** and
 plays automatically on the Couch computer; other devices join it with **Play on**
-or **Where it plays**. AirPlay audio plays when the sender means it to be heard
+or in **Devices**. AirPlay audio plays when the sender means it to be heard
 (about 1.75 s after it sends it), so a Mac's own video stays in step, and a
 speaker joining doesn't move it; a speaker that can't be that early plays a
 little later on its own. Screen Mirroring's sound, whose picture Couch discards,

@@ -1,6 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { SlidersVertical, Square, Users, X } from "lucide-react";
+import { MonitorSpeaker, Square, Users, X } from "lucide-react";
 import { Level } from "@/components/Level";
 import {
   Button,
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
 import { errorText, useSessionGate } from "@/session/session-context";
-import { isDesktop, subscribeDesktop } from "@/sections/shell/Outputs";
+import { useDesktop } from "@/useDesktop";
 import { LiveListeners, LiveSettings } from "./LiveOperator";
 import { shareKindOf, viewerLine, type Viewer } from "./share";
 import { PictureSelects } from "./ShareDialog";
@@ -72,7 +72,7 @@ export function SharingCapsule({
   tv: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useDesktop();
   const label = `Sharing ${liveTitle(sharing.source)}`;
   const trigger = (
     <button
@@ -156,7 +156,7 @@ export function SharingCapsule({
 }
 
 /**
- * Who watches, how each gets it, the picture's quality or the microphone's mute, then Where it plays; Stop sharing stays
+ * Who watches, how each gets it, the picture's quality or the microphone's mute, then its devices; Stop sharing stays
  * on the capsule.
  * Core's scheduled delivery names sync status; WebRTC names its selected candidate route.
  */
@@ -169,7 +169,7 @@ function SharingPanel({
   viewers: Viewer[];
   onClose: () => void;
 }) {
-  const { state, connected, liveSharing, openWhereItPlays, setError } = useSessionGate();
+  const { state, connected, liveSharing, openMixer, setError } = useSessionGate();
   // Read again on each render: quality and mute change the capture, not the session's state.
   const sharing = liveSharing.current() ?? shown;
   const [routes, setRoutes] = useState<Record<string, LiveRoute>>({});
@@ -348,11 +348,11 @@ function SharingPanel({
           className="-ml-2.5 justify-self-start"
           onClick={() => {
             onClose();
-            openWhereItPlays();
+            openMixer();
           }}
         >
-          <SlidersVertical aria-hidden="true" />
-          Where it plays
+          <MonitorSpeaker aria-hidden="true" />
+          Devices
         </Button>
       )}
     </div>

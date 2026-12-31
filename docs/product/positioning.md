@@ -70,7 +70,7 @@ nothing to pay: Couch is free and open source.
 - Join by scanning a QR code or typing six digits, in the phone's browser.
 - Everyone paired can search, play, queue and control; an admin looks after
   the Couch.
-- **Where it plays** puts picture and sound on any mix of the devices that
+- **Devices** puts picture and sound on any mix of the devices that
   allow it; sound plays in sync across them.
 - **Share** sends a screen, a window, a computer's sound or an audio input to
   other devices, fast.

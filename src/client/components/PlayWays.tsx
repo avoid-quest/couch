@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@avoid.quest/ui";
+import { DeviceName } from "./DeviceName";
 import type { MenuAction } from "./RowMenu";
 import { usePlayOn, waysOf } from "./PlayOn";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ import {
   tickChannel,
   tickDevice,
   tickedOutputs,
+  type PlayDevice,
   type Ticks,
 } from "@/session/play-ways";
 
@@ -170,7 +172,7 @@ function Several({
         return (
           <div key={device.id} data-line className="flex items-center">
             <Tick checked={!!ticked} onChange={() => setTicks((now) => tickDevice(now, device))}>
-              <DeviceName {...device} />
+              <DeviceName {...nameOf(device)} />
             </Tick>
             {ticked &&
               picture &&
@@ -241,20 +243,7 @@ const Back = ({
   </Verb>
 );
 
-/** A Device with what plays there now, so nobody interrupts it unknowingly. */
-const DeviceName = ({ name, playing }: { name: string; playing?: string }) => (
-  <span className="grid min-w-0 flex-1 gap-0.5 text-left leading-tight">
-    <span className="break-words">{name}</span>
-    {playing && (
-      <span
-        title={playing}
-        className="truncate text-meta text-muted-foreground in-data-highlighted:text-accent-foreground"
-      >
-        {playing}
-      </span>
-    )}
-  </span>
-);
+const nameOf = ({ id, tv, name, status }: PlayDevice) => ({ id, tv, name, status });
 
 /** One press on a Device plays there; Several devices… chooses more. */
 function PlayDevices({
@@ -274,8 +263,8 @@ function PlayDevices({
           onPress={() => act(() => action.playOn!([{ deviceId: device.id }]))}
         >
           <DeviceName
-            {...device}
-            playing={device.id === action.sharingDeviceId ? "Sharing this source" : device.playing}
+            {...nameOf(device)}
+            status={device.id === action.sharingDeviceId ? "Sharing this source" : device.status}
           />
         </Verb>
       ))}

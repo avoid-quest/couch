@@ -4,7 +4,7 @@ Status: preview
 
 The kids are watching cartoons on the TV. Alessio taps **Play** on his phone for
 a match and watches it there, on the sofa, while the cartoons carry on. When they
-finish, he opens **Where it plays** and taps **Move here** on the TV's row: the
+finish, he opens **Devices**, switches on the TV and switches off his phone: the
 match picks up on the TV where it was, with its **Up next**, and his phone
 stops.
 

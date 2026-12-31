@@ -956,7 +956,7 @@ html:has(.player-page[data-osd]) [data-slot="popover-content"],
   background: var(--player-surface);
   box-shadow: none;
 }
-/* Next Up hides while a panel is open; Volume and Where it plays keep their open state to themselves. */
+/* Next Up hides while a panel is open; Volume and Devices keep their open state to themselves. */
 html:has([data-slot="popover-content"]) .player-next-up {
   visibility: hidden;
 }
@@ -986,7 +986,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   min-height: 0;
   pointer-events: auto;
 }
-/* It is one of the band's panels (Volume, Where it plays, the gear's menu): their surface and corner, their wide width,
+/* It is one of the band's panels (Volume, Devices, the gear's menu): their surface and corner, their wide width,
    their .75rem inset, and the same place, 8px above the band and ending at the gutter. */
 .player-page[data-osd][data-queue-open] .player-queue {
   display: flex;
@@ -1132,7 +1132,7 @@ html:has([data-slot="popover-content"]) .player-next-up {
   grid-row: 1;
 }
 /* The timeline takes its own row above (it comes first in the DOM, so focus lands on it). Under it the transport sits
-   in the middle and the tools at the right exactly as the now-playing bar's (Volume, Where it plays, Up next, the gear,
+   in the middle and the tools at the right exactly as the now-playing bar's (Volume, Devices, Up next, the gear,
    then the last slot: fullscreen here, Open player there), so nothing moves as the bar grows into the band. */
 .player-control-row {
   display: grid;

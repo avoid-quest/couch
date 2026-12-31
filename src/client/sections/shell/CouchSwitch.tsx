@@ -11,7 +11,7 @@ import { CouchMark } from "@/components/CouchMark";
 
 /**
  * The header switches the Couch this window shows, from where the TV names itself and muted like that name. Playback
- * outputs stay in Where it plays. The same Couch choice is in Settings, and before pairing (`inline`) it is the
+ * outputs stay in Devices. The same Couch choice is in Settings, and before pairing (`inline`) it is the
  * pairing page's Change, after the address.
  */
 export function CouchSwitch({

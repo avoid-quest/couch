@@ -38,7 +38,7 @@ const useShare = () => {
 const row = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
 
 /**
- * What else plays in the house and what somebody shares, on Home. What this window controls is in the bar, so it isn't
+ * What else plays in the house and what somebody shares, on Home, and under a phone's mixer. What this window controls is in the bar, so it isn't
  * said here; a press on one takes control of it, and the bar shows that one.
  */
 export function PlayingNow({ titled = true }: { titled?: boolean }) {

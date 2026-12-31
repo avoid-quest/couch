@@ -5,7 +5,7 @@ Status: preview
 Sara arrives with a playlist on her iPhone. She picks the Couch in her AirPlay
 picker, types the **Code** Luca reads out from **Settings → Sources → Receive
 AirPlay**, and her music fills the living room. Luca adds the kitchen speaker in
-**Where it plays**, and the film queued on the TV is still waiting when she
+**Devices**, and the film queued on the TV is still waiting when she
 stops.
 
 ## Good to know

@@ -24,9 +24,7 @@ export function playbackStatus(
   if (player.status === "unavailable")
     return {
       label: "Player unavailable",
-      detail:
-        player.error ||
-        "Check the playing device's connection, or choose another device in Where it plays.",
+      detail: player.error || "Check the playing device's connection, or choose another device.",
       busy: false,
     };
   if (player.status === "error")
@@ -81,7 +79,7 @@ export function playbackStatus(
  * Whether sound is coming out of the looked-at Playback, which moves the level (Level.tsx): only while it plays. Paused,
  * buffering, loading or offline, it lies flat. It says what the player reports, not how loud the sound is.
  */
-export const sounding = (state: ClientSessionState | null | undefined, connected: boolean) =>
+const sounding = (state: ClientSessionState | null | undefined, connected: boolean) =>
   connected && state?.player?.status === "playing" && !state.player.buffering;
 
 /** The address an item and a queue entry share: a page's URL, without the `web:` a pasted link carries. */

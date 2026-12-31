@@ -133,17 +133,16 @@ export function FxControls({
         if (!next) sharedFxSaves.flush();
         setOpen(next);
       }}
-      className="mb-2"
+      className="px-1"
     >
       <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
-        <Label htmlFor={id} className="flex-1 text-base font-normal">
+        <Label htmlFor={id} className="flex-1 text-body font-normal">
           FX
         </Label>
         <CollapsibleTrigger render={<Button variant="ghost" size="sm" />} aria-label="FX effects">
           Effects <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </CollapsibleTrigger>
         <Switch
-          size="sm"
           id={id}
           disabled={disabled || (!shown.enabled && !shown.effects.length)}
           checked={shown.enabled}
