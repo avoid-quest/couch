@@ -235,3 +235,21 @@ test("a picture without sound still plays its last second when a room joins", as
   await until(() => states.at(-1)?.status !== "loading");
   assert.equal(states.at(-1)?.status, "playing");
 });
+
+// Core sends what is ready within the report of the end.
+test("a group without sound goes on with an item that is ready at once", async (t) => {
+  const states: PlayerState[] = [],
+    source = "https://media.example/film.mp4";
+  const audio = createScheduledAudio({ name: "Couch", admit: () => false, changed() {} });
+  const group = audio.group("film", (state) => {
+    states.push(state);
+    if (state.status === "ended")
+      group.send({ type: "load", playbackId: "next", source, duration: 60 });
+  });
+  t.after(async () => {
+    group.close();
+    await audio.close();
+  });
+  group.send({ type: "load", playbackId: "last", source, duration: 0.3 });
+  await until(() => states.at(-1)?.playbackId === "next" && states.at(-1)?.status === "playing");
+});

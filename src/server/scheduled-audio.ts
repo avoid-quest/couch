@@ -1141,15 +1141,17 @@ export function createScheduledAudio(options: {
           contained(() => session.sendStreamStart(wireFormat(firstWire(session)!)))(session);
       if (current.timelineOnly) {
         const ended = state.duration !== null && position() >= state.duration;
-        const status = ended ? "ended" : now >= current.base! ? "playing" : "loading";
+        if (ended) {
+          const at = position();
+          // Before anybody hears of it: Core answers at once with what is ready, and that would be halted.
+          halt("end");
+          state = { ...state, position: at, status: "ended", buffering: false };
+          return report();
+        }
+        const status = now >= current.base! ? "playing" : "loading";
         if (status !== state.status || Date.now() - reportedAt >= 1000) {
           state = { ...state, status, buffering: false };
           report();
-        }
-        if (ended) {
-          const at = position();
-          halt("end");
-          state = { ...state, position: at };
         }
         return;
       }
