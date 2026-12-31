@@ -467,11 +467,13 @@ export function createScheduledAudio(options: {
       if (!load || (run ? !run.anchored : load.live && !load.radio && !state.position)) return null;
       const speed = run?.speed ?? 1,
         early = run?.joins === undefined && run?.base !== undefined ? run.base - serverNowUs() : 0,
-        isDue = state.status === "loading" && early > 0;
+        isDue = state.status === "loading" && early > 0,
+        // Ended, it still plays until what comes next has its turn: a page told to stop would drop the picture it has ready.
+        isPlaying = state.status === "playing" || isDue || !!run?.followed;
       return {
         track_progress: Math.round((position() - (isDue ? (early / 1e6) * speed : 0)) * 1000),
         track_duration: Math.round((state.duration ?? 0) * 1000),
-        playback_speed: state.status === "playing" || isDue ? Math.round(speed * 1000) : 0,
+        playback_speed: isPlaying ? Math.round(speed * 1000) : 0,
       };
     };
     const metadata = () => {
@@ -1557,7 +1559,9 @@ export function createScheduledAudio(options: {
           clearFrom(session, from);
           cursor.sent = run.sent[wireOf(session)!]?.at(-1);
         }
-        if (state.status === "ended") halt("end");
+        if (state.status !== "ended") return;
+        halt("end");
+        report();
       },
       // Another item takes its place. Gives its run if that plays already.
       leave() {

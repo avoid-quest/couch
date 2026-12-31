@@ -237,6 +237,28 @@ test("a group's next picture is loaded ahead where somebody sees it, and starts 
   expect(channel()).toMatchObject({ muted: true, queue: undefined, source: { id: "next" } });
 });
 
+test("a group's last picture plays on where the next one's clock comes before its load", () => {
+  let at = 0;
+  const now = spyOn(performance, "now").mockImplementation(() => at),
+    output = { picture: true, sound: false },
+    clocked = { ...follow(), group: "early clock" };
+  const second = { ...next, follow: clocked, output };
+  load({ follow: clocked, output });
+  renderer.play({ type: "next", load: second });
+  renderer.play(second);
+  // What plays now was ready itself once.
+  shared = { position: 0, speed: 1 };
+  clock?.();
+  shared = { position: 50, speed: 1 };
+  expect(clock?.()).toMatchObject({ position: 50 });
+  renderer.play({ type: "next", load: { ...second, playbackId: "third" } });
+  at = 100;
+  shared = { position: -0.1, speed: 1 };
+  // Held still, the player would drop what it has ready.
+  expect(clock?.()).toMatchObject({ position: 50.1, speed: 1 });
+  now.mockRestore();
+});
+
 test("a group's next picture plays though the browser has stopped the last one", () => {
   const output = { picture: true, sound: false },
     picture = { ...next, follow: follow(), output };
