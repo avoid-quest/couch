@@ -38,9 +38,7 @@ function storedPreference<T extends string>(
         setError(undefined);
         listeners.forEach((listener) => listener());
       } catch {
-        setError(
-          "Couldn’t save this device’s audio preference. Allow local storage and try again.",
-        );
+        setError("This browser didn't keep it. Allow this page to store data, then try again.");
       }
     };
     return { value, save, error };

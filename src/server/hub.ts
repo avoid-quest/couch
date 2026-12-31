@@ -371,7 +371,7 @@ export async function createHub(options: HubOptions) {
     if (id === "host" && options.nativeUpdates) return options.nativeUpdates(action);
     const socket = updateSocket(id);
     if (!socket)
-      return Promise.reject(new Error("This Couch app is offline. Wait for it to reconnect."));
+      return Promise.reject(new Error("That device is offline. Try again when it's back."));
     return clientUpdates.get(socket)!.request(action);
   };
   // A client that stops reading is dropped rather than buffered without limit. A pending state goes
@@ -1009,7 +1009,7 @@ export async function createHub(options: HubOptions) {
       ? soundRouting!.prepare()
       : "";
   const sharingSource = (deviceId: string) =>
-    `${nameOf(deviceId)} is sharing this source. Choose where it plays.`;
+    `${nameOf(deviceId)} shares this. Choose another device to play it.`;
   const requireReceiver = (playback: Playback, deviceId: string) => {
     if (capturing(playback, deviceId)) throw new ControllerError(sharingSource(deviceId), 409);
   };
@@ -1030,7 +1030,7 @@ export async function createHub(options: HubOptions) {
   const requireOutput = (output: Output, actor: string) => {
     if (!allows(output, actor))
       throw new ControllerError(
-        `${nameOf(output.deviceId)} is not sharing ${output.picture && !outputFor(output.deviceId, actor).picture ? "video" : "audio"}.`,
+        `${nameOf(output.deviceId)} doesn't let others use its ${output.picture && !outputFor(output.deviceId, actor).picture ? "screen" : "speakers"}.`,
         403,
       );
   };
@@ -1043,14 +1043,14 @@ export async function createHub(options: HubOptions) {
   const requireControl = (id: string, actor: string) => {
     const output = outputFor(id, actor);
     if (!output.picture && !output.sound)
-      throw new ControllerError(`${nameOf(id)} is not sharing its outputs.`, 403);
+      throw new ControllerError(`${nameOf(id)} doesn't let others play there.`, 403);
   };
   // A held publisher output keeps the control it established; capture alone gives none over another Playback.
   const controls = (playback: Playback, actor: string) =>
     !playback.outputs.length || mixOf(playback).some((output) => allows(output, actor));
   const requirePlayback = (playback: Playback, actor: string) => {
     if (!controls(playback, actor))
-      throw new ControllerError("This playback is not sharing its outputs.", 403);
+      throw new ControllerError("Others can't control what plays there.", 403);
   };
   const controlDevice = (playback: Playback, actor: string) => {
     const outputs = mixOf(playback).filter((output) => allows(output, actor));
@@ -1141,7 +1141,7 @@ export async function createHub(options: HubOptions) {
       return playback;
     }
     const playback = playbacks.get(playbackId);
-    if (!playback) throw new ControllerError("That playback has ended.", 409);
+    if (!playback) throw new ControllerError("That isn't playing anymore.", 409);
     requirePlayback(playback, actor);
     return playback;
   };
@@ -1150,12 +1150,12 @@ export async function createHub(options: HubOptions) {
       action.type === "track" &&
       (mpvPlayback === playback || (playback.synced && action.kind === "audio"))
     )
-      throw new ControllerError("Track selection is unavailable on this output.", 409);
+      throw new ControllerError("Audio and subtitles can't be changed here.", 409);
     if (!playbackActionAllowed(action, capabilities(playback, actor)))
       throw new ControllerError(
         intentOf(playback) === "live"
           ? LIVE_AUDIENCE_ONLY
-          : "This control is unavailable for this playback.",
+          : "That doesn't work with what's playing.",
         403,
       );
   };
@@ -1469,7 +1469,7 @@ export async function createHub(options: HubOptions) {
           ]
         : [];
       if (source?.audioDelivery === "pcm" && !sendspin.hasSource(source.id))
-        throw new Error("This audio source is no longer available. Start sharing again.");
+        throw new Error("That sound is gone. Start sharing again.");
       if (
         source &&
         kept.length &&
@@ -1507,7 +1507,7 @@ export async function createHub(options: HubOptions) {
               ? playback.media.source
               : command.source,
         };
-      if (!playback.outputs.length) throw new Error("Choose a shared output to play it.");
+      if (!playback.outputs.length) throw new Error("Choose a device to play it.");
       if (command.mpv && !playback.outputs.some((output) => output.deviceId === hostId()))
         throw new Error(`This channel plays only on ${nameOf(hostId())}.`);
       for (const output of playback.outputs)
@@ -1594,7 +1594,7 @@ export async function createHub(options: HubOptions) {
         throw new Error(
           playback.outputs[0]
             ? `${nameOf(playback.outputs[0].deviceId)} is offline.`
-            : "Send this to a Device to play it.",
+            : "Choose a device to play it.",
         );
       return; // The Playback waits for an output.
     }
@@ -1639,7 +1639,7 @@ export async function createHub(options: HubOptions) {
           (output) => (output.picture && source.video) || (output.sound && source.audio),
         )
       )
-        throw new Error("Choose an output this source uses.");
+        throw new Error("Choose a device that can play this.");
     }
     for (const output of outputs) {
       claim(playback, output.deviceId);
@@ -1700,7 +1700,7 @@ export async function createHub(options: HubOptions) {
         source,
       );
   };
-  const waitingForDevice = "Waiting for a Device.";
+  const waitingForDevice = "Waiting for a device.";
   const release = (playback: Playback, deviceId: string, wait = true) => {
     live.closePlayback(playback.id, deviceId);
     if (playback.leaving?.deviceId === deviceId) playback.leaving.end();
@@ -1854,7 +1854,7 @@ export async function createHub(options: HubOptions) {
           if (!isCurrent()) return superseded();
           screen.error =
             safePlaybackError(error instanceof Error ? error.message : "").trim() ||
-            "Couch couldn't prepare this picture.";
+            "The picture didn't load.";
           send(tab, playerCommand({ type: "stop" }));
           logPlaybackError(
             playback.id,
@@ -1951,7 +1951,7 @@ export async function createHub(options: HubOptions) {
     const state = stateOf(playback),
       entry = state.queue.find((item) => item.id === state.currentEntryId);
     if (!entry || entry.liveSourceId || state.player.playbackId !== playbackId)
-      throw new Error("This source is no longer playing.");
+      throw new Error("This isn't playing anymore.");
     const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(30_000)]);
     const resolved = cachedResolution(playback, playbackId, output, tab) ?? {
       playbackId,
@@ -2266,7 +2266,7 @@ export async function createHub(options: HubOptions) {
     const state = stateOf(playback),
       entry = state.queue.find((item) => item.id === state.currentEntryId);
     if (!entry || state.player.playbackId !== playbackId)
-      throw new Error("This source is no longer playing.");
+      throw new Error("This isn't playing anymore.");
     const output = {
         picture: playback.outputs.some((output) => output.picture),
         sound: playback.outputs.some((output) => output.sound),
@@ -2455,8 +2455,7 @@ export async function createHub(options: HubOptions) {
                   ...stateOf(playback).player,
                   status: "error",
                   buffering: false,
-                  error:
-                    error instanceof Error ? error.message : "This live source is unavailable.",
+                  error: error instanceof Error ? error.message : "This isn't shared anymore.",
                 });
             },
           );
@@ -2487,7 +2486,7 @@ export async function createHub(options: HubOptions) {
               for (const output of playback.outputs)
                 requireOutput(output, output.local ? output.deviceId : "");
               if (media.playbackId !== loaded.playbackId)
-                throw new Error("Playback changed while preparing the group.");
+                throw new Error("What plays changed meanwhile. Try again.");
               playback.resolved = resolved;
               playback.media = media;
               const current = stateOf(playback).player,
@@ -2527,7 +2526,7 @@ export async function createHub(options: HubOptions) {
                 relieve(playback);
                 unavailable(
                   playback,
-                  error instanceof Error ? error.message : "The audio couldn't be prepared.",
+                  error instanceof Error ? error.message : "The sound didn't start. Try again.",
                 );
               }
             });
@@ -2611,7 +2610,7 @@ export async function createHub(options: HubOptions) {
               )
                 unavailable(
                   playback,
-                  error instanceof Error ? error.message : "The audio couldn't be prepared.",
+                  error instanceof Error ? error.message : "The sound didn't start. Try again.",
                 );
             },
           );
@@ -2785,7 +2784,7 @@ export async function createHub(options: HubOptions) {
           playback.outputs.length
         )
           return null;
-        throw new Error("Playback outputs changed while preparing this source. Try again.");
+        throw new Error("The devices changed meanwhile. Try again.");
       }
       for (const output of playback.joining ? [playback.joining] : playback.outputs)
         requireOutput(output, output.local ? output.deviceId : "");
@@ -2846,7 +2845,7 @@ export async function createHub(options: HubOptions) {
               break;
             const state = stateOf(playback),
               entry = state.queue.find((item) => item.id === state.currentEntryId);
-            if (!entry) throw new Error("This source is no longer playing.");
+            if (!entry) throw new Error("This isn't playing anymore.");
             pending.resolved = {
               playbackId: resolved.playbackId,
               vp9: pending.tab?.data.vp9 ?? true,
@@ -3136,7 +3135,7 @@ export async function createHub(options: HubOptions) {
     const permitted = () => {
       authorize();
       if (!output.picture && !output.sound)
-        throw new Error("Playback destination was withdrawn. Try again.");
+        throw new Error("That device isn't available anymore. Choose another.");
       requireOutput(output, actor);
       requireReplacement(output.deviceId, actor);
       requireReceiver(playback, output.deviceId);
@@ -3144,10 +3143,7 @@ export async function createHub(options: HubOptions) {
     };
     permitted();
     if (playback.moving)
-      throw new ControllerError(
-        "A playback move is already being prepared. Try again in a moment.",
-        409,
-      );
+      throw new ControllerError("It's already moving. Try again in a moment.", 409);
     const tab = newest(output.deviceId);
     if (!tab) throw new Error(`${nameOf(output.deviceId)} is offline.`);
     if (mpvPlayback === playback)
@@ -3190,7 +3186,7 @@ export async function createHub(options: HubOptions) {
         !sockets.has(tab) ||
         newest(output.deviceId) !== tab
       )
-        throw new Error("Playback or destination changed. Try again.");
+        throw new Error("Something changed meanwhile. Try again.");
     };
     playback.next = tab;
     playback.joining = output;
@@ -3330,7 +3326,7 @@ export async function createHub(options: HubOptions) {
         stateOf(playback).player.playbackId !== playbackId ||
         !playback.outputs.includes(current)
       )
-        throw new Error("Playback or destination changed while preparing its outputs. Try again.");
+        throw new Error("Something changed meanwhile. Try again.");
       requireOutput(next, next.local ? deviceId : actor);
     }
     if (!current) {
@@ -3438,10 +3434,7 @@ export async function createHub(options: HubOptions) {
       return next;
     };
     if (playback.moving)
-      throw new ControllerError(
-        "A playback move is already being prepared. Try again in a moment.",
-        409,
-      );
+      throw new ControllerError("It's already moving. Try again in a moment.", 409);
     if (!playback.outputs.length) throw new ControllerError("Play it somewhere first.", 409);
     const next = allowed(),
       left = playback.outputs
@@ -3602,7 +3595,10 @@ export async function createHub(options: HubOptions) {
                 ...player,
                 playbackId: null,
                 status: "unavailable",
-                error: error instanceof Error ? error.message : "This output is no longer shared.",
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : "That device doesn't let others play there anymore.",
               });
             }
           }
@@ -3628,7 +3624,7 @@ export async function createHub(options: HubOptions) {
           choose(
             playback,
             changed!,
-            `${nameOf(changed!)} is not sharing an output this source uses. Choose where it plays.`,
+            `${nameOf(changed!)} doesn't let others play this there. Choose another device.`,
           );
       }
       const trimChanged = refreshTrims(playback);
@@ -4183,23 +4179,22 @@ export async function createHub(options: HubOptions) {
     },
     editProgress(mediaId, changes, item) {
       if (changes.clearResume && busy(mediaId))
-        throw new ViewingError("Stop this item before clearing its resume position.", 409);
+        throw new ViewingError("It's playing now. Stop it first.", 409);
       store.editSharedProgress(common.activeProfile.id, mediaId, changes, item);
       for (const playback of all()) playback.session.forget(mediaId);
       invalidate("progress");
     },
     removeHistory(mediaId) {
-      if (busy(mediaId))
-        throw new ViewingError("Stop this item before removing it from history.", 409);
+      if (busy(mediaId)) throw new ViewingError("It's playing now. Stop it first.", 409);
       const removed = store.takeSharedProgress(mediaId);
-      if (!removed.length) throw new ViewingError("History item not found.", 404);
+      if (!removed.length) throw new ViewingError("It's no longer in Played.", 404);
       for (const playback of all()) playback.session.forget(mediaId);
       invalidate("progress");
       return removed;
     },
     restoreProgress(removed, expected = []) {
       if (removed[0] && busy(removed[0].mediaId))
-        throw new ViewingError("Stop this item before restoring its history.", 409);
+        throw new ViewingError("It's playing now. Stop it first.", 409);
       store.restoreSharedProgress(removed, expected);
       invalidate("progress");
     },
@@ -4215,13 +4210,13 @@ export async function createHub(options: HubOptions) {
     },
     playHistory: (mediaId, startAt, authorize, playedBy, selection) => {
       // Checked before Play on moves its Device; the Session checks the rest.
-      if (!store.sharedProgress(mediaId)) throw new ViewingError("History item not found.", 404);
+      if (!store.sharedProgress(mediaId)) throw new ViewingError("It's no longer in Played.", 404);
       const saved =
         all()
           .flatMap((playback) => stateOf(playback).queue)
           .find((entry) => playbackMediaId(entry) === mediaId) ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
-        throw new ViewingError("Open this item from its source again.", 409);
+        throw new ViewingError("Couch doesn't know this anymore. Search for it again.", 409);
       // The item a waiting list stopped at goes on with that list.
       const waiting = selection
         ? undefined
@@ -4301,10 +4296,10 @@ export async function createHub(options: HubOptions) {
   ): Promise<MediaSource & { headers?: Record<string, string> }> {
     if (entry.liveSourceId) {
       const source = live.source(entry.liveSourceId);
-      if (!source) throw new Error("That live source has ended.");
+      if (!source) throw new Error("That isn't shared anymore.");
       if (grouped(playback) && !playback.joining) await buffer(source, signal);
       signal.throwIfAborted();
-      if (live.source(source.id) !== source) throw new Error("That live source has ended.");
+      if (live.source(source.id) !== source) throw new Error("That isn't shared anymore.");
       return {
         source: source.audioDelivery === "pcm" ? "" : liveUrl(source.id, playbackId, "core", "av"),
         ...(source.audioDelivery === "pcm" ? { liveSourceId: source.id } : { hls: true }),
@@ -4339,7 +4334,9 @@ export async function createHub(options: HubOptions) {
         );
       } catch (error) {
         if (playbackId === AHEAD) throw error;
-        const message = safePlaybackError(error instanceof Error ? error.message : "Unknown error");
+        const message = safePlaybackError(
+          error instanceof Error ? error.message : "Couch couldn't open this.",
+        );
         logMediaDiagnostic("resolve-failed", playbackId, {
           canceled: signal.aborted,
           error: message,
@@ -4383,7 +4380,7 @@ export async function createHub(options: HubOptions) {
     }
     // Local files, the library and Jellyfin were removed; their saved entries stay readable but unplayable.
     if (!/^https?:/.test(entry.source))
-      throw new Error("This source is no longer supported. Remove it from the queue.");
+      throw new Error("Couch can't play this anymore. Remove it from Up next.");
     return { source: entry.source };
   }
   const subtitles = createSubtitles(
@@ -4559,9 +4556,9 @@ export async function createHub(options: HubOptions) {
       const entry =
         holding(reference.id) &&
         stateOf(holding(reference.id)!).queue.find((item) => item.id === reference.id);
-      if (!entry) throw new ControllerError("This item is no longer in the queue.", 404);
+      if (!entry) throw new ControllerError("It's no longer in Up next.", 404);
       if (entry.liveSourceId)
-        throw new ControllerError("Live inputs cannot be saved for later.", 400);
+        throw new ControllerError("What a device shares can't be saved.", 400);
       return entry;
     },
     prepare: async (entry) => {
@@ -4731,10 +4728,10 @@ export async function createHub(options: HubOptions) {
       authenticated();
       if (!remoteTarget) return;
       if (selected(actor) !== remoteTarget)
-        throw new Error("The controlled TV changed. Select it again before using Remote.");
+        throw new Error("Remote moved to another TV. Choose this one again.");
       requireControl(remoteTarget, actor);
       if (!tvSocket(remoteTarget))
-        throw new Error("The TV interface is disconnected. Try again when it reconnects.");
+        throw new Error("The TV isn't connected. Try again when it's back.");
     };
     const authorized = () => {
       if (closed) return false;
@@ -4837,7 +4834,7 @@ export async function createHub(options: HubOptions) {
         () => {
           bound();
           if (remoteTarget && servedBy(remoteTarget) !== playback)
-            throw new Error("The TV's queue or playing item changed. Try again.");
+            throw new Error("What plays on the TV changed. Try again.");
         },
         actor,
       );
@@ -4971,7 +4968,7 @@ export async function createHub(options: HubOptions) {
                 const total = entries.length + later.length;
                 session.notice(
                   playedBy ?? playbackActor(null)!,
-                  `Playing ${total} tracks from ${prepared.title}; the rest stay on its page`,
+                  `Playing ${total} tracks, the rest stay on the list's page`,
                   "list-short",
                   actor,
                 );
@@ -5029,12 +5026,15 @@ export async function createHub(options: HubOptions) {
       throttled = () => false,
     ) =>
     async (request: Request) => {
-      if (!allowed(request, true)) return json({ error: "Unrecognized host or origin." }, 403);
+      if (!allowed(request, true))
+        return json(
+          { error: "This address doesn't work. Open Couch at the address it shows." },
+          403,
+        );
       const respond: Respond = (body, status = 200) => cors(request, json(body, status));
       if (!store.remoteControlEnabled())
         return respond({ error: REMOTES_OFF(store.installationName()) }, 503);
-      if (throttled())
-        return respond({ error: "Too many pairing attempts. Try again in a minute." }, 429);
+      if (throttled()) return respond({ error: "Too many tries. Try again in a minute." }, 429);
       if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
         return respond({ error: "Send a JSON pairing request." }, 415);
       let body: unknown;
@@ -5057,7 +5057,7 @@ export async function createHub(options: HubOptions) {
     "/api/health": (request) =>
       allowed(request, false)
         ? json({ ok: true, player: status() })
-        : json({ error: "Unrecognized host or origin." }, 403),
+        : json({ error: "This address doesn't work. Open Couch at the address it shows." }, 403),
     "/api/connection": (request) =>
       allowed(request, false)
         ? cors(
@@ -5077,11 +5077,11 @@ export async function createHub(options: HubOptions) {
               updates: !!options.nativeUpdates,
             }),
           )
-        : json({ error: "Unrecognized host or origin." }, 403),
+        : json({ error: "This address doesn't work. Open Couch at the address it shows." }, 403),
     "POST /api/pair": publicPairing(
       async (body, respond) => {
         if (!("code" in body) || body.code !== pairingCode)
-          return respond({ error: "The pairing code is incorrect." }, 401);
+          return respond({ error: "That code is wrong. Enter the one Couch shows now." }, 401);
         const previous = typeof body.id === "string" ? store.device(body.id) : null;
         const token = store.pair(
           "id" in body ? body.id : undefined,
@@ -5115,7 +5115,8 @@ export async function createHub(options: HubOptions) {
     const url = new URL(request.url);
     const upload = url.pathname === "/api/live/upload";
     const websocket = url.pathname === "/api/ws" || upload;
-    if (!allowed(request, websocket)) return json({ error: "Unrecognized host or origin." }, 403);
+    if (!allowed(request, websocket))
+      return json({ error: "This address doesn't work. Open Couch at the address it shows." }, 403);
     if (request.method === "OPTIONS")
       return cors(
         request,
@@ -5450,7 +5451,7 @@ export async function createHub(options: HubOptions) {
             await lan?.validateAlias(alias);
           } catch (error) {
             throw new ControllerError(
-              error instanceof Error ? error.message : "The network address is unavailable.",
+              error instanceof Error ? error.message : "That address isn't available.",
             );
           }
         if (identity()?.authority === "controller" || !identity())
@@ -5631,10 +5632,7 @@ export async function createHub(options: HubOptions) {
                 if (playback) {
                   requireProgramme(playback, playedBy?.deviceId ?? hostId());
                   if (mpvPlayback === playback)
-                    throw new ControllerError(
-                      "External subtitles are unavailable on this output.",
-                      409,
-                    );
+                    throw new ControllerError("Subtitle files don't work here.", 409);
                 }
               }),
             );
@@ -5684,7 +5682,10 @@ export async function createHub(options: HubOptions) {
     fetch: async (request: Request, upgrade: Upgrade<SocketData>) => {
       // Compatibility serves even public pages only to the selected LAN and admitted origins.
       if (allowLanHttp && !loopbackPeer(requestPeer(request)) && !allowed(request, false))
-        return json({ error: "Unrecognized host or origin." }, 403);
+        return json(
+          { error: "This address doesn't work. Open Couch at the address it shows." },
+          403,
+        );
       const { pathname } = new URL(request.url);
       const route = routes[pathname] ?? routes[`${request.method} ${pathname}`];
       if (route) return route(request);
@@ -5694,7 +5695,11 @@ export async function createHub(options: HubOptions) {
           ? /(?:^|;\s*)couch_audio=([^;]*)/.exec(request.headers.get("cookie") ?? "")?.[1]
           : undefined);
       if (audioToken || pathname === "/sendspin") {
-        if (!allowed(request, false)) return json({ error: "Unrecognized host or origin." }, 403);
+        if (!allowed(request, false))
+          return json(
+            { error: "This address doesn't work. Open Couch at the address it shows." },
+            403,
+          );
         const host = audioToken === options.hostToken && loopbackPeer(requestPeer(request));
         const device = host
           ? store.hostDevice()
@@ -5990,7 +5995,7 @@ export async function createHub(options: HubOptions) {
                   ? passThrough.refused(player.playbackId, loaded.audioSource)
                   : undefined))
               : undefined;
-          if (refused) player.error = `The media server refused this stream (HTTP ${refused}).`;
+          if (refused) player.error = "The website refused to send this. Try again.";
           const playback = all().find(
             (item) =>
               item.renderer === socket || item.carrying === socket || item.screens.has(socket),
@@ -6008,7 +6013,7 @@ export async function createHub(options: HubOptions) {
               playback.id,
               `on ${nameOf(deviceOf(socket))}`,
               playback.media?.source,
-              player.error ?? "",
+              `${player.error ?? ""}${refused ? ` HTTP ${refused}` : ""}`,
             );
             if (!failures.has(socket)) failures.set(socket, new Set());
             failures.get(socket)!.add(failure);
@@ -6056,7 +6061,7 @@ export async function createHub(options: HubOptions) {
         try {
           command = parseCommand(message);
         } catch {
-          socket.close(1008, "Invalid command or unsupported media source.");
+          socket.close(1008, "Couch can't play this.");
           return;
         }
         let result: ServerMessage = { type: "result", requestId: command.requestId, ok: true };
@@ -6078,10 +6083,10 @@ export async function createHub(options: HubOptions) {
           const releasing = action.type === "holdSpeed" && !action.held;
           if (guardedTarget && !releasing) {
             if (selected(deviceId) !== guardedTarget)
-              throw new Error("The controlled TV changed. Select it again before using Remote.");
+              throw new Error("Remote moved to another TV. Choose this one again.");
             requireControl(guardedTarget, deviceId);
             if (!tvSocket(guardedTarget))
-              throw new Error("The TV interface is disconnected. Try again when it reconnects.");
+              throw new Error("The TV isn't connected. Try again when it's back.");
             if (
               (action.type === "volume" ||
                 action.type === "mute" ||
@@ -6090,19 +6095,19 @@ export async function createHub(options: HubOptions) {
               action.deviceId &&
               action.deviceId !== guardedTarget
             )
-              throw new Error("This command addresses another TV. Select it before using Remote.");
+              throw new Error("Remote moved to another TV. Choose this one again.");
             if (
               action.type !== "selectPlayback" &&
               "playbackId" in action &&
               action.playbackId &&
               servedBy(guardedTarget) !== named(action.playbackId)
             )
-              throw new Error("The TV's playing item changed. Try again.");
+              throw new Error("What plays on the TV changed. Try again.");
             if (
               "entryId" in action &&
               servedBy(guardedTarget) !== holding(action.entryId, action.type === "play")
             )
-              throw new Error("The TV's queue changed. Try again.");
+              throw new Error("Up next on the TV changed. Try again.");
           }
           let playback: Playback | undefined;
           let removed: string | undefined;
@@ -6137,7 +6142,7 @@ export async function createHub(options: HubOptions) {
             // Nothing is encoded yet: receivers connect to the publisher, and Core asks for an upload only when it buffers.
             if (action.intent === "live" && !socket.data.trusted)
               throw new ControllerError(
-                "Live audio capture starts on the Couch computer in the desktop app.",
+                "Live starts only in the Couch app, on the computer that runs Couch.",
                 403,
               );
             const source = live.publish(socket, action);
@@ -6164,7 +6169,7 @@ export async function createHub(options: HubOptions) {
               !sourceId ||
               !playback.outputs.some((output) => output.deviceId === action.deviceId)
             )
-              throw new ControllerError("That device no longer listens to this live audio.", 409);
+              throw new ControllerError("That device stopped listening.", 409);
             // Sent before it leaves, while the listener still views this Playback, as Stop sharing's notice is.
             const remover = socket.data.deviceId ?? hostId();
             playback.session.notice(
@@ -6180,7 +6185,7 @@ export async function createHub(options: HubOptions) {
           } else if (action.type === "leave") {
             playback = named(action.playbackId);
             if (!playback || !playback.outputs.some((output) => output.deviceId === deviceId))
-              throw new ControllerError("This device is no longer receiving that playback.", 409);
+              throw new ControllerError("This device doesn't play that anymore.", 409);
             const inView = lookedAt(deviceId) === playback;
             leave(playback, deviceId);
             // A listener leaving selects itself, never a remaining audience device. A window that looks at another
@@ -6195,7 +6200,7 @@ export async function createHub(options: HubOptions) {
             live.end(socket, action.sourceId);
           } else if (action.type === "playLive") {
             const source = live.source(action.sourceId);
-            if (!source) throw new Error("That live source has ended.");
+            if (!source) throw new Error("That isn't shared anymore.");
             const playNow = action.playNow !== false;
             const target = action.deviceId ?? playsOn(deviceId).deviceId,
               allowed = outputFor(target, deviceId),
@@ -6240,7 +6245,7 @@ export async function createHub(options: HubOptions) {
             }
             if (joining.length > 1)
               throw new ControllerError(
-                `${source.name} is playing in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
+                `${source.name} plays in several places. Open one in Playing now and switch on ${nameOf(target)} in Devices.`,
                 409,
               );
             let fresh = false,
@@ -6250,13 +6255,13 @@ export async function createHub(options: HubOptions) {
               playback = joining[0];
               if (!usable(output))
                 throw new ControllerError(
-                  `${nameOf(target)} is not sharing an output this source uses.`,
+                  `${nameOf(target)} doesn't let others play this there.`,
                   403,
                 );
               // Joining gives control of that playback, so it needs the control Where it plays would (#644 Outputs).
               if (source.intent !== "live" && !controls(playback, deviceId))
                 throw new ControllerError(
-                  `${source.name} is playing privately on ${playback.outputs.map((output) => nameOf(output.deviceId)).join(", ")}. It can join when they let other devices use their speakers or screen.`,
+                  `${source.name} is private on ${playback.outputs.map((output) => nameOf(output.deviceId)).join(", ")}. ${nameOf(target)} can join once others may play there.`,
                   403,
                 );
               await setOutput(
@@ -6279,7 +6284,7 @@ export async function createHub(options: HubOptions) {
                   (output) => output.deviceId !== publisher,
                 );
               if (outputs.length && !outputs.some(usable))
-                throw new Error(`${nameOf(target)} is not sharing an output this source uses.`);
+                throw new Error(`${nameOf(target)} doesn't let others play this there.`);
               if (
                 outputs.length &&
                 !outputs.some((output) => usable(output) && newest(output.deviceId))
@@ -6341,7 +6346,7 @@ export async function createHub(options: HubOptions) {
                   () => {
                     authorize();
                     if (live.source(source.id) !== source)
-                      throw new Error("That live source has ended.");
+                      throw new Error("That isn't shared anymore.");
                     if (source.intent !== "live") requirePlayback(entering, deviceId);
                   },
                   playedBy,
@@ -6363,7 +6368,7 @@ export async function createHub(options: HubOptions) {
             const picked = playbacks.get(action.playbackId);
             if (picked) requirePlayback(picked, deviceId);
             const device = picked && isRunning(picked) && controlDevice(picked, deviceId);
-            if (!device) throw new Error("That playback is no longer running.");
+            if (!device) throw new Error("That isn't playing anymore.");
             selectDevice(deviceId, device);
             broadcast();
           } else if (action.type === "playsOn") {
@@ -6380,7 +6385,7 @@ export async function createHub(options: HubOptions) {
             else {
               requireControl(action.deviceId, deviceId);
               if (!tvSocket(action.deviceId))
-                throw new Error("The TV interface is disconnected. Try again when it reconnects.");
+                throw new Error("The TV isn't connected. Try again when it's back.");
               const binding = remoteControllers.get(deviceId) ?? {
                 windows: new Map(),
                 previous: memberOf(selected(deviceId))?.id,
@@ -6394,10 +6399,9 @@ export async function createHub(options: HubOptions) {
             const target = action.deviceId ?? selected(deviceId);
             requireControl(target, deviceId);
             if (action.deviceId && selected(deviceId) !== target)
-              throw new Error("The controlled TV changed. Select it again before using Remote.");
+              throw new Error("Remote moved to another TV. Choose this one again.");
             const tv = tvSocket(target);
-            if (!tv)
-              throw new Error("The TV interface is disconnected. Try again when it reconnects.");
+            if (!tv) throw new Error("The TV isn't connected. Try again when it's back.");
             if (action.type === "navigate")
               send(
                 tv,
@@ -6407,10 +6411,11 @@ export async function createHub(options: HubOptions) {
           } else if (action.type === "compressor") {
             const target = lookedAt(deviceId);
             if (!target || stateOf(target).player.playbackId !== action.playbackId)
-              throw new Error("The playing item changed. Try again.");
+              throw new Error("This isn't playing anymore.");
             const permitted = authorizePlayback(target, authorize, deviceId);
             permitted();
-            if (sourceOf(target)) throw new Error("Compressor is unavailable for live sharing.");
+            if (sourceOf(target))
+              throw new Error("Compressor doesn't work with what a device shares.");
             const previous = target.compressor,
               settings = { ...previous, ...action.settings },
               renderer = target.renderer;
@@ -6427,7 +6432,7 @@ export async function createHub(options: HubOptions) {
               renderer !== target.renderer ||
               direct !== (!target.synced && mpvPlayback !== target)
             )
-              throw new Error("Playback changed while preparing the audio. Try again.");
+              throw new Error("What plays changed meanwhile. Try again.");
             store.playback(target.id).saveCompressor(settings);
             target.compressor = settings;
             // Settings retain this source/load identity, including pending group preparation.
@@ -6442,13 +6447,13 @@ export async function createHub(options: HubOptions) {
           } else if (action.type === "fx") {
             const target = lookedAt(deviceId);
             if (!target || stateOf(target).player.playbackId !== action.playbackId)
-              throw new Error("The playing item changed. Try again.");
+              throw new Error("This isn't playing anymore.");
             const permitted = authorizePlayback(target, authorize, deviceId);
             permitted();
-            if (sourceOf(target)) throw new Error("FX is unavailable for live sharing.");
+            if (sourceOf(target)) throw new Error("FX doesn't work with what a device shares.");
             // openDAW runs in the browser that plays the sound; Core's synced and mpv sound has no FX.
             if (grouped(target) || mpvPlayback === target)
-              throw new Error("FX plays only where a device plays this item by itself.");
+              throw new Error("FX works only while one device plays alone.");
             const edit = (target.fxEdits = (target.fxEdits ?? 0) + 1),
               { settings } = action,
               renderer = target.renderer;
@@ -6464,7 +6469,7 @@ export async function createHub(options: HubOptions) {
               grouped(target) ||
               mpvPlayback === target
             )
-              throw new Error("Playback changed while preparing the audio. Try again.");
+              throw new Error("What plays changed meanwhile. Try again.");
             // A newer edit arrived while this one prepared CORS-readable media: it carries the latest settings
             // and applies them itself, whichever finishes first, so this one steps aside instead of failing it.
             if (target.fxEdits === edit) {
@@ -6520,7 +6525,10 @@ export async function createHub(options: HubOptions) {
                   (!target.outputs.length || target.outputs.some((output) => output.picture)),
               };
               if (!output.picture && !output.sound)
-                throw new ControllerError(`${nameOf(action.deviceId)} is not sharing audio.`, 403);
+                throw new ControllerError(
+                  `${nameOf(action.deviceId)} doesn't let others use its speakers.`,
+                  403,
+                );
               // Move here is exclusive, across the queue too: another device's private output, or a publisher's
               // private output held to return after its source, stays its own, so it is refused, not partial.
               // Checked again where the move lands, after the item resolves for its new Device.
@@ -6531,7 +6539,7 @@ export async function createHub(options: HubOptions) {
                 );
                 if (kept.length)
                   throw new ControllerError(
-                    `Move here is unavailable while ${kept.map((item) => nameOf(item.deviceId)).join(", ")} plays this privately.`,
+                    `Can't move it here while ${kept.map((item) => nameOf(item.deviceId)).join(", ")} plays it privately.`,
                     403,
                   );
                 if (
@@ -6540,7 +6548,7 @@ export async function createHub(options: HubOptions) {
                   !allows(target.held, deviceId)
                 )
                   throw new ControllerError(
-                    `Move here is unavailable while ${nameOf(target.held.deviceId)} keeps its place in this playback privately.`,
+                    `Can't move it here while ${nameOf(target.held.deviceId)} keeps it privately.`,
                     403,
                   );
               };
@@ -6602,14 +6610,10 @@ export async function createHub(options: HubOptions) {
                   selected(deviceId) !== remoteVolume ||
                   action.deviceId !== remoteVolume
                 )
-                  throw new Error(
-                    "The controlled TV changed. Select it again before using Remote.",
-                  );
+                  throw new Error("Remote moved to another TV. Choose this one again.");
                 requireControl(remoteVolume, deviceId);
                 if (!tvSocket(remoteVolume))
-                  throw new Error(
-                    "The TV interface is disconnected. Try again when it reconnects.",
-                  );
+                  throw new Error("The TV isn't connected. Try again when it's back.");
               }
               if (
                 action.deviceId &&
@@ -6648,7 +6652,7 @@ export async function createHub(options: HubOptions) {
             // Transport commands name their player and queue commands their entry; the rest act on
             // the looked-at Playback, and Play now on the selected Device's.
             if (remoteTarget && action.type !== "enqueue" && !servedBy(remoteTarget))
-              throw new Error("The TV's queue or playing item changed. Try again.");
+              throw new Error("Nothing plays on the TV now.");
             playback =
               "playbackId" in action && action.playbackId
                 ? playing(action.playbackId)
@@ -6657,11 +6661,11 @@ export async function createHub(options: HubOptions) {
                   : undefined;
             // A command for something that no longer plays must not reach what this window looks at.
             if (!playback && "playbackId" in action && action.playbackId)
-              throw new Error("The playing item changed. Use the current state and try again.");
+              throw new Error("This isn't playing anymore.");
             if (action.type === "undoStop") {
               playback = all().find((item) => item.session.stoppedId === action.stoppedId);
               if (!playback || (!mixOf(playback).length && lookedAt(deviceId) !== playback))
-                throw new Error("Undo expired. Check the current queue.");
+                throw new Error("It's too late to undo this.");
             }
             playback ??=
               action.type === "enqueue"
@@ -6675,16 +6679,12 @@ export async function createHub(options: HubOptions) {
                 authorize();
                 if (!remoteTarget) return;
                 if (selected(deviceId) !== remoteTarget)
-                  throw new Error(
-                    "The controlled TV changed. Select it again before using Remote.",
-                  );
+                  throw new Error("Remote moved to another TV. Choose this one again.");
                 requireControl(remoteTarget, deviceId);
                 if (!tvSocket(remoteTarget))
-                  throw new Error(
-                    "The TV interface is disconnected. Try again when it reconnects.",
-                  );
+                  throw new Error("The TV isn't connected. Try again when it's back.");
                 if (servedBy(remoteTarget) !== playback)
-                  throw new Error("The TV's queue or playing item changed. Try again.");
+                  throw new Error("What plays on the TV changed. Try again.");
               },
               deviceId,
             );
@@ -6763,7 +6763,7 @@ export async function createHub(options: HubOptions) {
           result = {
             ...result,
             ok: false,
-            error: error instanceof Error ? error.message : "The command failed.",
+            error: error instanceof Error ? error.message : "Couch couldn't do that. Try again.",
           };
         } finally {
           // A Playback started for a command that failed ends with it.

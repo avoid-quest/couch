@@ -39,7 +39,7 @@ export function HiddenSettings({
   const error =
     add.error?.message ||
     remove.error?.message ||
-    (rules.error ? "Couldn't load what's hidden." : "");
+    (rules.error ? "What's hidden didn't load." : "");
 
   function submit(event: FormEvent) {
     event.preventDefault();

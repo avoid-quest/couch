@@ -423,7 +423,7 @@ export function listen(
     hearing = false;
     clearInterval(bufferTimer);
     reportBehind({ sound: false });
-    failed("Couldn't start sound.", reason);
+    failed("The sound didn't start.", reason);
     waitForTap(() => {
       if (configuration === next) listen(on, watch, credentials, name, live);
     });
@@ -453,12 +453,7 @@ export function listen(
           },
           (reason) => {
             if (player !== current || !hearing) return;
-            failed(
-              reason instanceof Error
-                ? `Couldn't enable sound: ${reason.message}`
-                : "Couldn't enable sound. Check this device's audio output and try again.",
-              reason,
-            );
+            failed("The sound didn't start.", reason);
             waitForTap(retry);
           },
         );

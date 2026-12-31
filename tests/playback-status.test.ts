@@ -25,7 +25,7 @@ test("a pause that Core gives a reason for says it, and one that somebody presse
 });
 
 test("without a device a film's pause stays quiet, and a shared source says why it waits", () => {
-  const error = "Mac is sharing this source. Choose where it plays.";
+  const error = "Mac shares this. Choose another device to play it.";
   const player = { status: "paused", playbackId: "playback", error };
   const film = state("paused", { player, outputs: [] });
   expect(playbackStatus(film, true).quiet).toBe(true);

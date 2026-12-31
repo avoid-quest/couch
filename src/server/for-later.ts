@@ -73,7 +73,7 @@ export function createForLater({
   );
   const get = (id: string) => {
     const row = db.query<Row, [string]>("SELECT id, entry FROM for_later WHERE id = ?").get(id);
-    if (!row) throw new ControllerError("This item is no longer in For later.", 404);
+    if (!row) throw new ControllerError("It's no longer in For later.", 404);
     return JSON.parse(row.entry) as QueueEntry;
   };
   return {
@@ -194,9 +194,7 @@ export function createForLater({
               db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
                 .count >= 500
             )
-              throw new ControllerError(
-                "For later can hold 500 items. Remove something before saving more.",
-              );
+              throw new ControllerError("For later is full (500). Remove something first.");
             db.query(
               "INSERT INTO for_later (id, source, entry, savedAt, position) VALUES (?, ?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM for_later))",
             ).run(entry.id, entry.source, JSON.stringify(entry), Date.now());
@@ -240,7 +238,7 @@ export function createForLater({
               )
               .get(token);
             if (!saved || saved.expiresAt <= Date.now())
-              throw new ControllerError("Undo has expired.", 404);
+              throw new ControllerError("It's too late to undo this.", 404);
             const row = JSON.parse(saved.item) as RemovedRow;
             if (
               db.query("SELECT 1 FROM for_later WHERE source = ? OR id = ?").get(row.source, row.id)
@@ -250,9 +248,7 @@ export function createForLater({
               db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
                 .count >= 500
             )
-              throw new ControllerError(
-                "For later can hold 500 items. Remove something before restoring this one.",
-              );
+              throw new ControllerError("For later is full (500). Remove something first.");
             db.query("UPDATE for_later SET position = position + 1 WHERE position >= ?").run(
               row.position,
             );
@@ -318,7 +314,7 @@ export function createForLater({
             error:
               error instanceof ControllerError
                 ? error.message
-                : "Couldn't open this saved item. Its source may be gone.",
+                : "Couldn't open this. It may have been removed.",
           },
           { status: error instanceof ControllerError ? error.status : 409 },
         );

@@ -52,7 +52,7 @@ for (const error of [
         const response = await providers.handle(request());
         assert.equal(response.status, 502);
         assert.deepEqual(await response.json(), {
-          error: "Couldn't complete this request. Try again.",
+          error: "Couch couldn't load this. Try again.",
         });
       }
       assert.equal((await providers.handle(request())).status, 200);
@@ -78,7 +78,7 @@ test("a provider fetch timeout gets safe copy", async () => {
     );
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), {
-      error: "The provider took too long to respond. Try again.",
+      error: "The website took too long to answer. Try again.",
     });
   } finally {
     providers.close();
@@ -123,8 +123,8 @@ for (const lasting of [true, false])
         resolveSource: async (entry) => {
           if (entry.id === "two") return { source: "https://media.example/two.mp4" };
           throw lasting
-            ? new UnavailableError("This item requires DRM playback, which is not supported.")
-            : new ExtractionError("Couldn't open this page. It may be unsupported.");
+            ? new UnavailableError("This is copy-protected, so Couch can't play it.")
+            : new ExtractionError("Couch can't play this page.");
         },
       },
     );

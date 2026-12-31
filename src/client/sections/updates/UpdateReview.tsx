@@ -13,7 +13,8 @@ import {
 } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { useUpdateCenter, type UpdateCenterTarget } from "@/session/update-center";
 import { UPDATE_INTERRUPTS_PLAYBACK } from "../../../shared/updates";
 import type { HelperUpdates } from "../../../shared/helper-updates";
@@ -255,7 +256,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
         )}
         {confirmation ? (
           <p role="alert" className="text-sm">
-            Updating will stop playback and any screen or sound sharing on the selected apps.
+            Updating stops what plays and what is shared on these apps.
           </p>
         ) : (
           selected.length > 0 && (
@@ -280,7 +281,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                   else setConfirmation(null);
                 }}
               >
-                Stop playback and update
+                Stop and update
               </Button>
               <Button variant="ghost" onClick={() => setConfirmation(null)}>
                 Cancel

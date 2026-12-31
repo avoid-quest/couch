@@ -18,10 +18,11 @@ async function pairingPost<T>(origin: string, path: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).catch(() => {
-    throw new Error("Couldn't reach Couch. Check the TV is on the same Wi-Fi.");
+    throw new Error("Couch didn't answer. Check that the TV is on the same Wi-Fi.");
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(result.error || "Couldn't pair.", response.status);
+  if (!response.ok)
+    throw new ApiError(result.error || "Pairing didn't work. Try again.", response.status);
   return result as T;
 }
 

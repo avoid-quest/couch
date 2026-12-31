@@ -96,7 +96,7 @@ export function useScreenWakeLock(playing: boolean) {
   const [status, setStatus] = useState<LockStatus | null>(null);
   const [attempt, setAttempt] = useState(0);
   const unavailable = !window.isSecureContext
-    ? "Open Couch over trusted HTTPS to use this setting."
+    ? "This works only where Couch opens over HTTPS."
     : !navigator.wakeLock
       ? "This browser can't keep the screen awake."
       : null;
@@ -120,16 +120,14 @@ export function useScreenWakeLock(playing: boolean) {
       localStorage.setItem(storageKey, String(value));
       setError(null);
     } catch {
-      setError("Applied, but couldn't save on this device.");
+      setError("It works for now, but this browser didn't keep it.");
     }
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const interrupted = enabled && playing && (status === "blocked" || status === "released");
   const reason =
     unavailable ??
-    (interrupted
-      ? "Your browser isn't keeping the screen awake. Check its permissions or battery-saving settings."
-      : null);
+    (interrupted ? "This browser lets the screen sleep. Look in its battery settings." : null);
   return useMemo(
     () => ({
       enabled,

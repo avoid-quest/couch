@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { couchApp } from "@/session/native-context";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
 import { updatesPage } from "@/sections/updates/update-presentation";

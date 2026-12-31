@@ -117,7 +117,7 @@ export async function resolveRaiPlay(
   const primary = delivery.primary;
   if (!primary) throw new UnavailableError("This video is unavailable or was removed.");
   const streamUrl = upgradeRaiHttp(new URL(mediaUrl(primary.url)));
-  if (!allowed(streamUrl)) throw new ExtractionError("The direct stream is unavailable.");
+  if (!allowed(streamUrl)) throw new ExtractionError("RaiPlay doesn't offer this to play.");
 
   const endless = ref.kind === "channel" || delivery.live === true;
   const manifest =

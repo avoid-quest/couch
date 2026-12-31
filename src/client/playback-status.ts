@@ -19,18 +19,17 @@ export function playbackStatus(
       busy: true,
     };
   const player = state?.player;
-  if (!player)
-    return { label: "Connecting…", detail: "Waiting for playback information.", busy: true };
+  if (!player) return { label: "Connecting…", detail: "Asking Couch what plays.", busy: true };
   if (player.status === "unavailable")
     return {
-      label: "Player unavailable",
-      detail: player.error || "Check the playing device's connection, or choose another device.",
+      label: "Can't play",
+      detail: player.error || "The device playing this doesn't answer. Choose another device.",
       busy: false,
     };
   if (player.status === "error")
     return {
       label: "Can't play",
-      detail: player.error || "Try again, or choose another item.",
+      detail: player.error || "Try again, or play something else.",
       busy: false,
     };
   if (player.status === "loading") {

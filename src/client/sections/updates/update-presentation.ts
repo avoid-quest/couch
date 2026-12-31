@@ -76,7 +76,7 @@ export function automaticUpdateStatus({ version, automatic }: UpdateState): stri
       : last.outcome === "failed"
         ? `${release} didn't install on ${when(last.at)}${last.error ? `: ${last.error}` : ""}`
         : last.outcome === "waiting"
-          ? "Waiting while media is playing. Automatic updates will check again on the next run."
+          ? "Waiting until nothing plays."
           : last.outcome === "skipped"
             ? `Skipped ${skipped ? `Couch ${skipped}` : "a known failed version"} because it failed before. Waiting for a newer release.`
             : `Up to date. Checked ${when(last.at)}`;

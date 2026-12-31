@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Button, Input } from "@avoid.quest/ui";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import type { LiveMetadata, LiveSource } from "../../../shared/live-input";
 
 export function LiveMetadataFields({

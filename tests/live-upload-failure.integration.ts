@@ -11,7 +11,7 @@ const uploadRequested = (client: Client) => uploadRequest(client)?.upload === tr
 const loads = (client: Client) =>
   client.messages.filter((message) => message.type === "player" && message.command.type === "load")
     .length;
-const error = "This browser cannot record a live input for buffered playback.";
+const error = "What's shared doesn't arrive here.";
 const failureMessage = (
   client: Client,
   sourceId = "screen",

@@ -470,7 +470,7 @@ test("a playlist plays what it still has, and an empty or mismatched one is reje
   );
   for (const [raw, error] of [
     [playlistPage([]), /empty/],
-    [playlistPage([video()], { url: `${playlist}X` }), /different playlist/],
+    [playlistPage([video()], { url: `${playlist}X` }), /sent another list/],
   ] as const)
     await assert.rejects(createYouTubePlaylistLoader(runner(raw))(playlist), error);
   const full = await createYouTubePlaylistLoader(
@@ -633,7 +633,7 @@ test("the last advertised page preserves every occurrence through route parsing,
     }
     assert.equal((await (await later.handle(get("/api/for-later"))).json()).items.length, 24);
     for (const cursor of ["2401", "2424", "-24", "24.5"])
-      await assert.rejects(browse({ url: playlist, cursor }), /Invalid YouTube page/);
+      await assert.rejects(browse({ url: playlist, cursor }), /too old/);
     for (const index of [-1, 0, 2399, 2400, 2401, 2423, 2424, 1.5]) {
       const context = { title: "Fixture playlist", url: playlist, index };
       const valid = Number.isInteger(index) && index >= 0 && index <= 2423;
@@ -656,7 +656,7 @@ test("the last advertised page preserves every occurrence through route parsing,
           }),
         );
       if (valid) assert.doesNotThrow(command);
-      else assert.throws(command, /Invalid command/);
+      else assert.throws(command, /can't play this/);
       const saved = await later.handle(
         post("/api/for-later", {
           reference: { kind: "web", url: video().url, title: "Boundary", collection: context },

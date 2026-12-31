@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Radio, Square } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { sharedWhat } from "@/sections/share/share";
 
 /** In the player's top band, local capture stays visible and stoppable; the header has its capsule (sections/share). */

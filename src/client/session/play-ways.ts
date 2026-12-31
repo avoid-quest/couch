@@ -56,7 +56,7 @@ export function missingPlace(state: State, here: string, self: string) {
       ? "The device you chose was removed"
       : missing.reason === "offline"
         ? `${name} is offline`
-        : `${name} no longer lets others play there`;
+        : `${name} doesn't let others play there anymore`;
   return `${why}, so Play goes to ${placeName(state, playPlace(state, here), here, self)}.`;
 }
 

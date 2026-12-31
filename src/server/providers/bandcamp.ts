@@ -16,12 +16,10 @@ export type Target = { url: string; kind: "track" | "album"; host: string };
 const maxTracks = 500;
 const maxSearchResults = 50;
 const albumTime = 30_000;
-export const invalidCatalogMessage = "Bandcamp returned invalid catalog information.";
+export const invalidCatalogMessage = "Bandcamp sent something Couch can't read. Try again.";
 const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
 const noStream = () =>
-  new ProviderError(
-    "This Bandcamp track has no supported public audio stream. Account-only playback is not supported.",
-  );
+  new ProviderError("This track plays only with a Bandcamp account, so Couch can't play it.");
 const validDuration = (value: number | undefined) =>
   typeof value === "number" &&
   Number.isFinite(value) &&
@@ -120,7 +118,7 @@ export function mapAlbumTracks(
 async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
   if (query.length > 200)
     throw new ProviderError("Enter a Bandcamp search of at most 200 characters.", 400);
-  const unavailable = new ProviderError("Bandcamp search is unavailable. Try again shortly.");
+  const unavailable = new ProviderError("Bandcamp's search didn't answer. Try again shortly.");
   const read = Bandcamp.search(query).pipe(Effect.mapError(() => unavailable));
   const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const seen = new Set<string>();

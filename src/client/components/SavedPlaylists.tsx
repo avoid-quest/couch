@@ -194,7 +194,7 @@ export function SavedPlaylists({
             />
           )}
           {connected && mutation.error && (
-            <SavedError message={mutation.error.message || "Couldn't change this list."} />
+            <SavedError message={mutation.error.message || "Couldn't save this list."} />
           )}
           {connected && !loading && !loadError && !playlists.length && (
             <SavedEmpty title="No lists yet" action={<Button onClick={onFind}>Search</Button>}>
@@ -286,7 +286,7 @@ export function SavedPlaylists({
             />
           )}
           {connected && mutation.error && (
-            <SavedError message={mutation.error.message || "Couldn't change this list."} />
+            <SavedError message={mutation.error.message || "Couldn't save this list."} />
           )}
           {playlist && !playlist.entries.length && (
             <SavedEmpty>This list is empty. Use Update from Up next to fill it.</SavedEmpty>

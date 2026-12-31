@@ -264,7 +264,7 @@ function PlayDevices({
         >
           <DeviceName
             {...nameOf(device)}
-            status={device.id === action.sharingDeviceId ? "Sharing this source" : device.status}
+            status={device.id === action.sharingDeviceId ? "Shares this" : device.status}
           />
         </Verb>
       ))}

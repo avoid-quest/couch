@@ -79,7 +79,7 @@ export async function browseArchives(
   const signal = deadline(cancellation);
   if (!request.url) {
     const query = request.query?.trim() ?? "";
-    if (request.cursor) throw new ProviderError("Invalid archive page. Start a new search.", 400);
+    if (request.cursor) throw new ProviderError("This page is too old. Search again.", 400);
     return query ? searchArchives(query, signal) : { title: "Radio archives", items: [] };
   }
   const link = stationLink(request.url);
@@ -90,7 +90,7 @@ export async function browseArchives(
       "collection",
       await listArchivePage(link, request.cursor, signal),
     );
-  if (request.cursor) throw new ProviderError("Invalid archive page. Open the episode again.", 400);
+  if (request.cursor) throw new ProviderError("This page is too old. Open it again.", 400);
   const read = Radio.get(link.url);
   const entry = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const item = sourceItem("archives", entry);

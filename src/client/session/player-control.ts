@@ -30,7 +30,7 @@ export function remotePlayerSession(
   const status = !session.connected
     ? "Reconnecting to Couch…"
     : !target
-      ? "This TV is no longer available."
+      ? "This TV is gone."
       : !target.online
         ? `${target.name} is offline.`
         : !shared

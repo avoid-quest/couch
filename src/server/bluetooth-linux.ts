@@ -28,8 +28,8 @@ const run = (args: string[], timeout: number, signal?: AbortSignal): Promise<str
             new Error(
               failure ??
                 (error?.killed
-                  ? "Bluetooth didn't answer. Check the bluetooth service."
-                  : "The Bluetooth service is unavailable. Check that bluez is installed and running."),
+                  ? "Bluetooth didn't answer. Try again."
+                  : "Bluetooth isn't running. Check that bluez is installed on this computer."),
             ),
           );
         else resolve(stdout);
@@ -118,11 +118,11 @@ export function linuxBluetooth() {
       if (action.op === "cancel") {
         if (owner === action.owner && (!action.token || operation?.id === action.token)) {
           abort?.abort();
-          if (operation) settle(operation.id, "cancelled", "Bluetooth operation cancelled.");
+          if (operation) settle(operation.id, "cancelled", "Bluetooth stopped.");
         }
       } else if (action.op !== "read") {
         if (operation?.status === "running")
-          throw new Error("Stop the current Bluetooth operation first.");
+          throw new Error("Bluetooth is busy. Stop what it's doing first.");
         const id = action.token ?? SecureRandom.uuidV4Unsafe();
         const controller = new AbortController();
         owner = action.owner;
@@ -138,11 +138,7 @@ export function linuxBluetooth() {
         void perform(action, controller.signal).then(
           () => settle(id, "finished", null),
           (error: Error) =>
-            settle(
-              id,
-              "error",
-              controller.signal.aborted ? "Bluetooth operation cancelled." : error.message,
-            ),
+            settle(id, "error", controller.signal.aborted ? "Bluetooth stopped." : error.message),
         );
       }
       return inventory();

@@ -134,7 +134,7 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    throw new Error("Couch couldn't repackage this channel.");
+    throw new Error("This channel didn't start. Try again.");
   };
 
   return {

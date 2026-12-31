@@ -73,7 +73,7 @@ export function useVideoQualityPreference() {
       setQuality(value);
       setError(null);
     } catch {
-      setError("Couldn't save. Allow site storage.");
+      setError("This browser didn't keep it. Allow this page to store data, then try again.");
     }
   }, []);
   return useMemo(() => ({ quality, save, error }), [quality, save, error]);

@@ -176,7 +176,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       )}
       {(!credentials || query.isError) && (
         <p className="text-sm text-muted-foreground">
-          Release notes are unavailable. You can still update.
+          What's new didn't load. You can still update.
           {credentials && (
             <>
               {" "}

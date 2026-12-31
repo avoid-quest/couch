@@ -174,7 +174,7 @@ test("SoundCloud validates inputs, strips tracking params, filters unsafe result
     const broken = createSoundCloudBrowser(
       mockSoundCloud(() => new Response(body, { headers: { "content-type": "application/json" } })),
     );
-    await expect(broken({ query: "arsider" })).rejects.toThrow("invalid catalog information");
+    await expect(broken({ query: "arsider" })).rejects.toThrow("can't read");
   }
 });
 

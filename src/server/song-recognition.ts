@@ -12,7 +12,7 @@ export class SongRecognitionError extends StatusError {
   }
 }
 
-const audioError = () => new SongRecognitionError("Couldn't prepare audio for song recognition.");
+const audioError = () => new SongRecognitionError("Couldn't listen to this. Try again.");
 const isRecognizeError = Schema.is(AudioRecognizeError);
 const statuses: Partial<Record<AudioRecognizeError["code"], number>> = {
   RATE_LIMITED: 503,
@@ -46,8 +46,6 @@ export async function recognizeSong(
     signal.throwIfAborted();
     if (isRecognizeError(error))
       throw new SongRecognitionError(error.message, statuses[error.code] ?? 502);
-    throw new SongRecognitionError(
-      "Couldn't identify this song. The recognition service may be unavailable; try again.",
-    );
+    throw new SongRecognitionError("Couldn't identify this song. Try again.");
   }
 }

@@ -80,7 +80,7 @@ export function undoPlan(
 const ids = (state: SessionState) => state.queue.map((entry) => entry.id);
 const same = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
-const changed = () => new Error("Up next changed. Can't undo.");
+const changed = () => new Error("Up next changed meanwhile.");
 function assertCurrent(current: () => SessionState | null, expected: SessionState) {
   const state = current();
   if (
@@ -106,7 +106,7 @@ async function observe(
     if (!same(ids(state), beforeQueue) || state.currentEntryId !== beforeCurrent) throw changed();
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error("Couldn't fully undo.");
+  throw new Error("Couldn't bring all of it back.");
 }
 
 function reorderedForPlay(state: SessionState, entryId: string) {
@@ -174,7 +174,7 @@ export async function applyUndo(
       ) {
         assertCurrent(current, state);
         if (plan.resume.seekable && plan.resume.position > 1) {
-          if (!player.seekable) throw new Error("Couldn't fully undo.");
+          if (!player.seekable) throw new Error("Couldn't bring all of it back.");
           await command({
             type: "seek",
             playbackId: player.playbackId,
@@ -183,7 +183,7 @@ export async function applyUndo(
         }
         if (plan.resume.paused && player.status !== "paused")
           await command({ type: "pause", playbackId: player.playbackId, paused: true });
-      } else throw new Error("Couldn't fully undo.");
+      } else throw new Error("Couldn't bring all of it back.");
     }
   }
 }

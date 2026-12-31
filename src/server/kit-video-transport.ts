@@ -15,39 +15,35 @@ export const isCleanHttps = (url: URL) =>
   url.protocol === "https:" && !url.port && !url.username && !url.password;
 
 export const MAX_HLS_MANIFEST_BYTES = 512 * 1024;
-export const PLAYLIST_TOO_LARGE = "The website returned too much playlist data.";
+export const PLAYLIST_TOO_LARGE = "The website sent something Couch can't play.";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function mapSourceError(error: SourceError): ExtractionError {
   switch (error._tag) {
     case "NotFound":
-      return new UnavailableError("This item is unavailable or was removed.");
+      return new UnavailableError("This isn't available, or was removed.");
     case "PlaybackUnavailable":
       if (error.reason === "offline")
-        return new UnavailableError("This live stream is offline or has not started yet.");
+        return new UnavailableError("This stream is offline or hasn't started yet.");
       if (error.reason === "drm")
-        return new UnavailableError("This item requires DRM playback, which is not supported.");
+        return new UnavailableError("This is copy-protected, so Couch can't play it.");
       if (error.reason === "no-access-token" || error.reason === "LOGIN_REQUIRED")
-        return new UnavailableError(
-          "This website requires an account or browser session. Website sign-in is not supported yet.",
-        );
+        return new UnavailableError("This website asks for an account. Couch can't sign in yet.");
       if (
         error.reason === "invalid-manifest" ||
         error.reason === "missing-embed" ||
         error.reason === "js-challenge"
       )
-        return new ExtractionError("The website changed its player or this item is unavailable.");
-      return new UnavailableError("This item is unavailable or was removed.");
+        return new ExtractionError("The website changed, or this was removed.");
+      return new UnavailableError("This isn't available, or was removed.");
     case "Blocked":
       if (error.reason === "geo")
         return new UnavailableError("This isn't available in your region.");
       if (error.reason === "login-wall" || error.reason === "forbidden")
-        return new UnavailableError(
-          "This website requires an account or browser session. Website sign-in is not supported yet.",
-        );
+        return new UnavailableError("This website asks for an account. Couch can't sign in yet.");
       if (error.reason === "bot-challenge")
-        return new ExtractionError("The website refused this request. Try again shortly.");
-      return new ExtractionError("The direct stream is unavailable.");
+        return new ExtractionError("The website refused to send this. Try again shortly.");
+      return new ExtractionError("The website doesn't offer this to play.");
     case "RateLimited": {
       const ms = error.retryAfterMs;
       return new ExtractionError(
@@ -60,10 +56,10 @@ function mapSourceError(error: SourceError): ExtractionError {
       return new ExtractionError(
         error.source === "streamingcommunity"
           ? "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported."
-          : "Couldn't open this page. It may be unsupported.",
+          : "Couch can't play this page.",
       );
     case "SchemaDrift":
-      return new ExtractionError("The website changed its player or this item is unavailable.");
+      return new ExtractionError("The website changed, or this was removed.");
     case "Upstream":
       // YouTube's capped answers are player data, not a playlist.
       if (error.maxBytes !== undefined && error.source !== "youtube")
@@ -104,7 +100,8 @@ export function createGuardedFetch(options: GuardedFetchOptions): typeof fetch {
     const original = new URL(rawUrl);
     let current = options.transformUrl ? options.transformUrl(original) : original;
     for (let hop = 0; ; hop++) {
-      if (!options.allow(current, method, hop)) throw new TypeError("Unexpected video host.");
+      if (!options.allow(current, method, hop))
+        throw new TypeError("The website sent something Couch can't play.");
       options.sanitizeHeaders?.(current, headers);
       if (options.defaultUserAgent && !headers.has("user-agent"))
         headers.set("user-agent", options.defaultUserAgent);
@@ -123,7 +120,7 @@ export function createGuardedFetch(options: GuardedFetchOptions): typeof fetch {
         return response;
       }
       await response.body?.cancel().catch(() => {});
-      if (hop >= maxRedirects) throw new TypeError("Too many video redirects.");
+      if (hop >= maxRedirects) throw new TypeError("The website sent something Couch can't play.");
       let next = new URL(location, current);
       if (options.transformUrl) next = options.transformUrl(next);
       if (next.origin !== current.origin) stripCrossOriginHeaders(headers);
@@ -161,35 +158,33 @@ export async function fetchHlsMaster(
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof ExtractionError) throw error;
-    throw new ExtractionError("The website did not load this stream. Try again shortly.");
+    throw new ExtractionError("The website didn't send this. Try again shortly.");
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     if (response.status === 404 || response.status === 410)
       throw new UnavailableError(
         live
-          ? "This live stream is offline or has not started yet."
-          : "This item is unavailable or was removed.",
+          ? "This stream is offline or hasn't started yet."
+          : "This isn't available, or was removed.",
       );
     if (response.status === 401 || response.status === 403)
-      throw new UnavailableError(
-        "This website requires an account or browser session. Website sign-in is not supported yet.",
-      );
-    throw new ExtractionError("The website did not load this stream. Try again shortly.");
+      throw new UnavailableError("This website asks for an account. Couch can't sign in yet.");
+    throw new ExtractionError("The website didn't send this. Try again shortly.");
   }
   const text = await readProviderText(
     response,
     MAX_HLS_MANIFEST_BYTES,
     signal,
     new ExtractionError(PLAYLIST_TOO_LARGE),
-    new ExtractionError("The website did not load this stream. Try again shortly."),
+    new ExtractionError("The website didn't send this. Try again shortly."),
   ).catch((error) => {
     signal.throwIfAborted();
     if (error instanceof ExtractionError) throw error;
-    throw new ExtractionError("The website did not load this stream. Try again shortly.");
+    throw new ExtractionError("The website didn't send this. Try again shortly.");
   });
   if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text))
-    throw new ExtractionError("The website returned an invalid HLS playlist.");
+    throw new ExtractionError("The website sent something Couch can't play.");
   rejectHlsDrm(text);
   return { url: response.url || url, text };
 }

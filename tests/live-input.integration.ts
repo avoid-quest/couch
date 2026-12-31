@@ -364,7 +364,7 @@ test(
       await until(() => f.publisher.state.player.status === "playing");
       const result = await f.publisher.command({ type: "solo", deviceId: f.publisher.id });
       assert.equal(result.ok, false);
-      assert.match(result.error!, /Publisher is sharing this source/);
+      assert.match(result.error!, /Publisher shares this/);
       assert.equal(f.publisher.state.outputs?.[0]?.deviceId, f.receiver.id);
     } finally {
       await f.close();

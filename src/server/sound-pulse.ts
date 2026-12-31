@@ -91,10 +91,10 @@ const bluetoothAddress = (card?: Card) => {
 };
 
 function soundProfiles(value: unknown): SoundProfile[] {
-  if (!Array.isArray(value)) throw new Error("The audio server returned invalid cards.");
+  if (!Array.isArray(value)) throw new Error("This computer's sound didn't answer. Try again.");
   return value.slice(0, 128).flatMap((card: Card) => {
     if (typeof card.name !== "string" || !card.name || card.name.length > 512)
-      throw new Error("Invalid audio card.");
+      throw new Error("This computer's sound didn't answer. Try again.");
     return Object.entries(card.profiles ?? {})
       .filter(([name]) => name.length <= 512)
       .map(([id, profile]) => ({
@@ -116,7 +116,7 @@ function soundProfiles(value: unknown): SoundProfile[] {
 }
 
 function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
-  if (!Array.isArray(value)) throw new Error("The audio server returned an invalid output list.");
+  if (!Array.isArray(value)) throw new Error("This computer's sound didn't answer. Try again.");
   return value.slice(0, 128).map((sink: Sink) => {
     if (
       typeof sink.name !== "string" ||
@@ -124,7 +124,7 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
       sink.name.length > 512 ||
       typeof sink.index !== "number"
     )
-      throw new Error("The audio server returned an invalid output.");
+      throw new Error("This computer's sound didn't answer. Try again.");
     const card =
       cards.find((card) => card.index === sink.card) ??
       cards.find((card) => card.name === sink.properties?.["device.name"]);
@@ -136,7 +136,7 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
       ...bluetoothAddress(card),
       ...(card ? { card: card.name } : {}),
       testBlocked: sink.flags?.includes("FLAT_VOLUME")
-        ? "This audio server couples stream and system volume. Testing is unavailable to preserve your output level."
+        ? "Couch can't test these speakers without changing how loud they are."
         : null,
       id: sink.name,
       name: (sink.description || sink.name).slice(0, 160),

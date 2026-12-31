@@ -38,11 +38,11 @@ export function SoundPage({
       );
     });
   const unavailable = !connected
-    ? "Reconnect to change it."
+    ? "Couch isn't connected."
     : isPrivate
-      ? "This playback is private."
+      ? "Others can't change what plays there."
       : isShare
-        ? "Unavailable for live sharing."
+        ? "This doesn't work with what a device shares."
         : undefined;
   const devices = rows.filter((row) => row.output && row.level.sound);
   return (
@@ -54,7 +54,7 @@ export function SoundPage({
           playbackId={playbackId}
           run={run}
           unavailable={
-            unavailable ?? (cantCompress ? "This browser can't do it for this stream." : undefined)
+            unavailable ?? (cantCompress ? "This browser can't do this here." : undefined)
           }
         />
       )}
@@ -68,9 +68,9 @@ export function SoundPage({
             unavailable={
               unavailable ??
               (playback && (playback.mode !== "direct" || playback.hostOnly)
-                ? "FX plays only where a device plays this item by itself."
+                ? "FX works only while one device plays alone."
                 : cantCompress || cantRunFx
-                  ? "This browser can't run FX on this stream."
+                  ? "This browser can't run FX here."
                   : undefined)
             }
           />

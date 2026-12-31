@@ -96,13 +96,13 @@ for (const loss of ["interface", "address"])
     assert.equal(f.lan.server, null, "losing A must not migrate sharing to B");
     assert.equal(f.lan.network, null);
     assert.deepEqual(f.urls(), []);
-    assert.match(f.error()!, /No eligible LAN address/);
+    assert.match(f.error()!, /isn't on (that|a home) network/);
     assert.ok(
       f.starts.every((listener) => listener.stopped),
       "both the main and port 80 listeners must close",
     );
     for (let attempt = 0; attempt < 3; attempt++)
-      await assert.rejects(f.lan.refresh(), /No eligible LAN address/);
+      await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
     t.mock.timers.tick(60_000);
     await setImmediate();
     assert.equal(f.starts.length, 2, "refreshes and polling must not bind B");

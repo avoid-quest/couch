@@ -50,7 +50,7 @@ function videoCatalogue(provider: VideoSite) {
     if (query && (query.length < 2 || query.length > 200 || /[\u0000-\u001f\u007f]/.test(query)))
       throw new ProviderError(`Search ${source.name} with 2 to 200 characters.`, 400);
     if (cursor !== undefined && !/^(?:0|[1-9]\d{0,5})$/.test(cursor))
-      throw new ProviderError("Invalid catalogue cursor.", 400);
+      throw new ProviderError("This page is too old. Search again.", 400);
     if (!url || query) {
       const params = { ...options, cursor };
       const read = query
@@ -76,7 +76,7 @@ function videoCatalogue(provider: VideoSite) {
         source.parseUrl(url.href)?.shape !== "collection" ||
         (provider === "animeunity" && (Number(cursor) - 1) % chunk !== 0))
     )
-      throw new ProviderError("Invalid episode page.", 400);
+      throw new ProviderError("This page is too old. Open it again.", 400);
     if (cursor && Number(cursor) > start) {
       const read = source.list(url.href, { ...options, cursor });
       const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
@@ -113,12 +113,12 @@ function videoCatalogue(provider: VideoSite) {
         result.items.length + next.items.length > 500 ||
         next.nextCursor === result.nextCursor
       )
-        throw new ProviderError("Invalid episode list.");
+        throw new ProviderError("The website sent something Couch can't read. Try again.");
       result.items.push(...next.items);
       result.nextCursor = next.nextCursor;
     }
     if (new Set(result.items.map((row) => row.url)).size !== result.items.length)
-      throw new ProviderError("The provider repeated an episode.");
+      throw new ProviderError("The website sent something Couch can't read. Try again.");
     result.items.forEach((row, index) => {
       if (row.collection && row.collection.url === result.item?.url) row.collection.index = index;
     });

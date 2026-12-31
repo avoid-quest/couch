@@ -153,7 +153,7 @@ test("oversized manifest bodies cancel before retaining them", async () => {
           { headers: declared ? { "content-length": String(previewManifestLimit + 1) } : {} },
         )) as typeof fetch,
     );
-    await expect(read(vttPreview(base), signal())).rejects.toThrow("size limit");
+    await expect(read(vttPreview(base), signal())).rejects.toThrow("too big");
     expect(canceled).toBe(true);
   }
 });

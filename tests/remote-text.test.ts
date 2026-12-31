@@ -44,11 +44,11 @@ test("TV text capabilities use Core's registry and replies belong to the current
     "tv",
     JSON.stringify({ type: "textResult", requestId: request.requestId, ok: true }),
   );
-  await assert.rejects(accepted, /field changed/);
+  await assert.rejects(accepted, /moved on/);
   focus("replacement", "find", "next");
   const disconnected = remote.text("replacement", "next", "", false);
   remote.close("replacement");
-  await assert.rejects(disconnected, /disconnected/);
+  await assert.rejects(disconnected, /isn't connected/);
   focus("replacement", "password", "secret");
   assert.equal(remote.field("replacement"), null);
   remote.close();

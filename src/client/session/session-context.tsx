@@ -42,6 +42,7 @@ import {
   useLocalDeviceName,
 } from "./device-id";
 import { apiSend } from "../api/client";
+import { errorText } from "../error-text";
 import { dismissAll, dismissUndo, queued, undoable } from "../toasts";
 
 const tokenKey = "couch.remote-token";
@@ -89,10 +90,6 @@ function dispatchTvRoute(key: "home" | "info") {
     } else window.dispatchEvent(new Event(`couch-${key}`));
   };
   dispatch(3);
-}
-
-export function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 type SessionBag = Omit<ReturnType<typeof useSession>, "clock" | "readObservation">;

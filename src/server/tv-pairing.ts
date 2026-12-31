@@ -28,8 +28,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
         window = Date.now();
         attempts = 0;
       }
-      if (++attempts > 20)
-        throw new ControllerError("Too many pairing attempts. Try again in a minute.", 429);
+      if (++attempts > 20) throw new ControllerError("Too many tries. Try again in a minute.", 429);
       if (!isDeviceId(id))
         throw new ControllerError("Update Couch on this device, then pair again.");
       if (store.device(id)) throw new ControllerError("This device is already paired.", 409);
@@ -56,7 +55,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
         secret.length !== request.secret.length ||
         !timingSafeEqual(Buffer.from(secret), Buffer.from(request.secret))
       )
-        throw new ControllerError("This pairing request belongs to another device.", 401);
+        throw new ControllerError("This code is another device's.", 401);
       if (!request.token) return { waiting: true };
       pending.delete(code as string);
       return {

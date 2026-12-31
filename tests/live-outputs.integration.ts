@@ -213,7 +213,7 @@ test(
         assert.equal(join.ok, false, "deviceId" in action ? "Play on" : "Play");
         assert.equal(
           join.error,
-          "Publisher · Screen is playing privately on Receiver. It can join when they let other devices use their speakers or screen.",
+          "Publisher · Screen is private on Receiver. Other can join once others may play there.",
         );
       }
       assert.equal(
@@ -259,7 +259,7 @@ test(
       assertPrivateScreen(other, f.receiver);
       assert.match(
         (await other.command({ type: "playLive", sourceId: "screen", deviceId: other.id })).error!,
-        /playing privately on Receiver/,
+        /is private on Receiver/,
       );
       // The publisher has no consent to use the receiver either.
       assert.equal(
@@ -618,7 +618,7 @@ test(
       const other = await f.connect(2);
       assert.match(
         (await other.command({ type: "playLive", sourceId: "screen", deviceId: other.id })).error!,
-        /playing privately on Receiver/,
+        /is private on Receiver/,
       );
       assert.equal(
         (await other.command({ type: "stop", playbackId: f.publisher.state.player.playbackId! }))

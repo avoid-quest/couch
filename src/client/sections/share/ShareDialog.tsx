@@ -25,7 +25,8 @@ import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
 import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { loadLive, prepare } from "@/session/parts";
 import { useDesktop } from "@/useDesktop";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveOperator";
@@ -273,10 +274,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             ? ""
             : "default",
       );
-      if (!next.length)
-        setError(
-          "No audio inputs are available. Connect a microphone or audio interface and try again.",
-        );
+      if (!next.length) setError("No microphone or line-in found. Connect one, then try again.");
     } catch (reason) {
       setError(errorText(reason));
       await checkAccess();
@@ -556,7 +554,7 @@ function ShareForm({ onDone }: { onDone: () => void }) {
             htmlFor="live-include-audio"
             description={
               !systemAudio
-                ? "System audio sharing isn't supported by this desktop app. Share without sound or choose an audio input."
+                ? "This computer can't share its sound. Share without sound or choose an audio input."
                 : couchApp?.captureSources
                   ? "Everything this computer plays, even when sharing one window."
                   : "Enable audio in the browser's picker when offered."

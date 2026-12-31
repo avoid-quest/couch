@@ -10,7 +10,8 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { suggestedDeviceName } from "@/session/connection";
 import type { Credentials } from "@/session/session";
@@ -31,7 +32,7 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
       name: localDeviceName() ?? suggestedDeviceName ?? defaultDeviceName(id),
     }),
   }).catch(() => {
-    throw new Error("Couldn't reach Couch. Check you're on the same Wi-Fi.");
+    throw new Error("Couch didn't answer. Check that you're on the same Wi-Fi.");
   });
   const result = (await response.json()) as {
     token?: string;
@@ -41,8 +42,8 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
   if (!response.ok || !result.token || !result.installationId)
     throw new Error(
       response.status === 401
-        ? `That code didn't work. Enter the code shown on ${deviceName(hostName)}.`
-        : result.error || "Couldn't pair.",
+        ? `That code is wrong. Enter the one ${deviceName(hostName)} shows now.`
+        : result.error || "Pairing didn't work. Try again.",
     );
   return { origin, token: result.token, installationId: result.installationId };
 }

@@ -30,7 +30,7 @@ describe("direct video delivery", () => {
     const valid = { url: "https://media.example/audio.mp3", protocol: "progressive" } as const;
     const direct = { url, headers: {}, metadata: {}, subtitles: [] };
     const delivery = { source: "twitch", url, audio: [invalid] };
-    expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(/HTTP or HTTPS/);
+    expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(/can't play this link/);
     expect(
       resolveVideoDelivery({ ...direct, delivery: { ...delivery, audio: [invalid, valid] } }),
     ).toMatchObject({ source: valid.url, audioOnly: true });

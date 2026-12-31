@@ -73,13 +73,7 @@ export const resumesSomewhere = (action: Action, before: ClientSessionState | nu
   !before.queue.find((entry) => entry.id === before.currentEntryId)?.liveSourceId;
 
 /** Why a control is disabled, in one word where it can be: Core's refusal, or what the media lacks. */
-type Reason =
-  | "Off"
-  | "Private"
-  | "Listening live"
-  | "Can't play this channel"
-  | "No picture"
-  | "No sound";
+type Reason = "Off" | "Private" | "Listening live" | "Can't play this" | "No picture" | "No sound";
 export type Control = { enabled: boolean; reason?: Reason };
 /** A channel's toggle: pressed while the device plays it here; its action turns it over, and turning off the last channel takes the device out. */
 type Channel = Control & { on: boolean; action: Action };
@@ -194,7 +188,7 @@ export function picker(state: ClientSessionState, { here }: { here: string }): P
       moved =
         (elsewhere && privateOutput && !mine && "Private") || (listening && !isHost && listening);
     const offline = !device.online && "Off",
-      lock = offline || (hostOnly && "Can't play this channel");
+      lock = offline || (hostOnly && "Can't play this");
     // A channel the media lacks plays nothing, so its toggle isn't pressed.
     const pictureOn = !!current?.picture && !audioOnly,
       soundOn = !!current?.sound && !silent;

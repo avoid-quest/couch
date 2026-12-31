@@ -140,7 +140,7 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
   ]) {
     catalogueTransport.fetch = (async () => new Response(body)) as typeof fetch;
     await expect(browseBandcamp({ query: "tycho" })).rejects.toThrow(
-      "Bandcamp search is unavailable. Try again shortly.",
+      "Bandcamp's search didn't answer. Try again shortly.",
     );
   }
 });
@@ -270,7 +270,7 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
 
   await expect(
     browseBandcamp({ url: "https://arsider.bandcamp.com/track/locked" }),
-  ).rejects.toThrow("Account-only playback is not supported.");
+  ).rejects.toThrow("only with a Bandcamp account");
   await expect(
     loadBandcampAlbum("https://arsider.bandcamp.com/album/subscriber-only"),
   ).rejects.toThrow("This Bandcamp album has no public tracks.");

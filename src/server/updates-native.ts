@@ -52,7 +52,7 @@ export function createNativeUpdates(send?: (requestId: string, action: UpdateAct
           new Error(
             typeof message.error === "string"
               ? message.error.slice(0, 4096)
-              : "Invalid update reply.",
+              : "Couch's updater didn't respond. Try again.",
           ),
         );
       else request.resolve(message.state);

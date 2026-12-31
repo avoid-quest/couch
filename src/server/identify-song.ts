@@ -12,8 +12,7 @@ import { recognizeSong, SongRecognitionError } from "./song-recognition";
 const sampleSeconds = 12;
 const sampleRate = 16_000;
 const sampleLimit = 512 * 1024;
-const sampleError = () =>
-  new SongRecognitionError("Couldn't listen to this. Its source may be protected or busy.");
+const sampleError = () => new SongRecognitionError("Couldn't listen to this. It may be protected.");
 
 /** One of Core's signed relay addresses, which of its sound tracks plays, and from which second to listen. */
 export type AudibleSource = { source: string; audioStream?: number; position?: number };
@@ -263,8 +262,8 @@ export function createSongIdentification({
             {
               error:
                 signal.reason?.name === "TimeoutError"
-                  ? "Identification took too long. Try again."
-                  : "Identification canceled.",
+                  ? "That took too long. Try again."
+                  : "Canceled.",
             },
             signal.reason?.name === "TimeoutError" ? 504 : 499,
           );

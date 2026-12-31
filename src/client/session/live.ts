@@ -103,10 +103,10 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
   const name = reason instanceof DOMException ? reason.name : "";
   const what =
     kind === "microphone"
-      ? "Audio input access"
+      ? "The microphone"
       : kind === "system-audio"
-        ? "System audio capture"
-        : "Screen capture";
+        ? "Sharing this computer's sound"
+        : "Sharing the screen";
   if (name === "NotAllowedError")
     return new Error(
       kind === "microphone"
@@ -116,7 +116,7 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
   if (name === "NotFoundError")
     return new Error(
       kind === "microphone"
-        ? "No audio input was found. Connect a microphone or audio interface, then try again."
+        ? "No microphone or line-in found. Connect one, then try again."
         : "No screen or window was found to share.",
     );
   if (name === "NotReadableError" || name === "AbortError")
@@ -177,10 +177,7 @@ export function createLiveSession(options: {
             }),
           );
         } catch (cause) {
-          throw new Error(
-            "Couldn't change the shared picture. Try a lower resolution or frame rate.",
-            { cause },
-          );
+          throw new Error("Couldn't change the picture. Try a lower quality.", { cause });
         }
       }));
   };
@@ -195,7 +192,7 @@ export function createLiveSession(options: {
     stopTracks(current.stream);
   };
   const errorOf = (reason: unknown) =>
-    reason instanceof Error ? reason.message : "The live input couldn't connect.";
+    reason instanceof Error ? reason.message : "The devices couldn't connect.";
   // Core then plays the source through its own stream, so the player keeps buffering until it does.
   const failReceiver = (current: Receiver, reason: unknown) => {
     if (receiver !== current) return;
@@ -381,7 +378,8 @@ export function createLiveSession(options: {
         type: "liveUploadFailed",
         sourceId: current.source.id,
         uploadId: current.uploadId,
-        error: error.message,
+        // Who listens reads this one.
+        error: "What's shared doesn't arrive here.",
       });
       options.failed(error);
       if (current.source.audioDelivery === "pcm") current.uploadFailed = true;
@@ -391,7 +389,7 @@ export function createLiveSession(options: {
     try {
       if (current.nativeAudioId) {
         if (!options.uploadUrl || !current.uploadId)
-          throw new Error("The timestamped audio upload is unavailable.");
+          throw new Error("Sharing stopped. Start it again.");
         const id = current.nativeAudioId,
           uploadId = current.uploadId;
         current.stopAudio = () => {
@@ -413,14 +411,16 @@ export function createLiveSession(options: {
             if (publication === current && current.uploadId === uploadId)
               stopUpload(
                 current,
-                error instanceof Error ? error : new Error("Audio capture failed."),
+                error instanceof Error
+                  ? error
+                  : new Error("The sound stopped. Start sharing again."),
               );
           });
         return;
       }
       if (current.source.audioDelivery === "pcm") {
         if (!current.audioFrames || !options.uploadUrl || !current.uploadId)
-          throw new Error("The timestamped audio upload is unavailable. Start sharing again.");
+          throw new Error("Sharing stopped. Start it again.");
         const frames = current.audioFrames;
         current.audioFrames = undefined;
         const uploadId = current.uploadId;
@@ -435,13 +435,13 @@ export function createLiveSession(options: {
         return;
       }
       if (typeof MediaRecorder === "undefined")
-        throw new Error("This browser cannot record a live input for buffered playback.");
+        throw new Error("This browser can't share to some of these devices. Try the Couch app.");
       const types = current.source.video
         ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
         : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
       const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
       if (!mimeType)
-        throw new Error("This browser cannot encode this live input for buffered playback.");
+        throw new Error("This browser can't share to some of these devices. Try the Couch app.");
       // The recording standard supports keyframe intervals; older engines ignore
       // this option, and TypeScript's DOM declarations don't include it yet.
       const recording = {
@@ -459,7 +459,7 @@ export function createLiveSession(options: {
           stopUpload(
             current,
             new Error(
-              "The connection cannot keep up with buffered playback of this input. Try a lower capture quality.",
+              "Some devices can't get what you share. This connection is too slow for them, so share at a lower quality.",
             ),
           );
           return;
@@ -471,14 +471,20 @@ export function createLiveSession(options: {
       };
       recorder.onerror = () => {
         if (active())
-          stopUpload(current, new Error("The live input stopped recording for buffered playback."));
+          stopUpload(
+            current,
+            new Error("Some devices can't get what you share. Share it again if they should."),
+          );
       };
       socket.onopen = () => {
         if (!active()) return;
         try {
           recorder.start(250);
         } catch {
-          stopUpload(current, new Error("The live input could not start recording."));
+          stopUpload(
+            current,
+            new Error("Some devices can't get what you share. Share it again if they should."),
+          );
         }
       };
       socket.onmessage = (event) => {
@@ -491,16 +497,22 @@ export function createLiveSession(options: {
               new Error(
                 typeof message.error === "string"
                   ? message.error
-                  : "Buffered playback of this input failed.",
+                  : "Some devices can't get what you share. Share it again if they should.",
               ),
             );
         } catch {
-          stopUpload(current, new Error("Couch sent an invalid live input response."));
+          stopUpload(
+            current,
+            new Error("Some devices can't get what you share. Share it again if they should."),
+          );
         }
       };
       socket.onerror = () => {
         if (active())
-          stopUpload(current, new Error("The live input lost its connection to Couch."));
+          stopUpload(
+            current,
+            new Error("Some devices can't get what you share. Share it again if they should."),
+          );
       };
       // Core closes it once nothing plays the source buffered.
       socket.onclose = () => {
@@ -511,7 +523,7 @@ export function createLiveSession(options: {
         current,
         reason instanceof Error
           ? reason
-          : new Error("Buffered playback of this input could not start."),
+          : new Error("Some devices can't get what you share. Share it again if they should."),
       );
     }
   };
@@ -630,15 +642,11 @@ export function createLiveSession(options: {
           if (receiver !== current) return;
           if (peer.connection.connectionState === "connected") clearTimeout(current.timeout);
           if (peer.connection.connectionState === "failed")
-            failReceiver(current, new Error("The direct connection failed."));
+            failReceiver(current, new Error("The devices couldn't connect."));
         };
         // A LAN peer connects within a second or two; one that can't is relayed rather than awaited.
         current.timeout = setTimeout(
-          () =>
-            failReceiver(
-              current,
-              new Error("The direct connection didn't connect within 10 seconds."),
-            ),
+          () => failReceiver(current, new Error("The devices couldn't connect.")),
           10_000,
         );
       } catch (reason) {
@@ -687,8 +695,8 @@ export function createLiveSession(options: {
       }
     },
     async start(selection: LiveSelection): Promise<LiveSource> {
-      if (closed) throw new Error("Reconnect before sharing a live input.");
-      if (publication) throw new Error("End the current source before sharing another input.");
+      if (closed) throw new Error("Couch isn't connected. Try again when it's back.");
+      if (publication) throw new Error("This device already shares something. Stop that first.");
       if (starting) throw new Error("Capture is already starting.");
       if (!navigator.mediaDevices) throw new Error("Live capture needs a secure Couch connection.");
       starting = true;
@@ -709,8 +717,7 @@ export function createLiveSession(options: {
       try {
         const sound = selection.kind !== "screen" || selection.includeAudio !== false;
         if (nativeAudioId) {
-          if (!selection.audioDeviceId)
-            throw new Error("Choose an audio input before starting Live audio.");
+          if (!selection.audioDeviceId) throw new Error("Choose a microphone or line-in first.");
           preparingNativeId = nativeAudioId;
           captureFormat = await couchApp!.liveAudio!({
             op: "prepare",
@@ -725,9 +732,7 @@ export function createLiveSession(options: {
               : {}),
           });
           if (requestedRate !== undefined && captureFormat?.sampleRate !== requestedRate)
-            throw new Error(
-              "The desktop app did not verify the requested capture rate. Choose Automatic or update Couch.",
-            );
+            throw new Error("This sample rate doesn't work here. Choose Automatic.");
         } else if (couchApp?.prepareCapture)
           await couchApp.prepareCapture({
             kind: selection.kind,
@@ -781,10 +786,10 @@ export function createLiveSession(options: {
           videoTracks = selection.kind === "screen" ? capture.getVideoTracks() : [];
         if (!nativeAudioId && selection.kind !== "screen" && !audioTracks.length)
           throw new Error(
-            "The selected capture did not provide audio. Choose an audio input or grant system audio access.",
+            "There's no sound in what you chose. Choose something else, or allow Couch to hear this computer.",
           );
         if (selection.kind === "screen" && !videoTracks.length)
-          throw new Error("The selected capture did not provide a screen.");
+          throw new Error("There's no picture in what you chose. Choose something else.");
         for (const track of videoTracks) track.contentHint = "detail";
         let audioFrames: Awaited<ReturnType<typeof prepareCaptureAudio>> | undefined;
         if (!videoTracks.length && audioTracks.length && canCaptureAudio() && options.uploadUrl) {
@@ -926,7 +931,9 @@ export function createLiveSession(options: {
         if (publication !== current) return;
         void end().catch(() => {});
         options.failed(
-          error instanceof Error ? error : new Error("The native input couldn't restart."),
+          error instanceof Error
+            ? error
+            : new Error("The microphone or line-in didn't start again. Start sharing again."),
         );
       }
     },
@@ -940,7 +947,9 @@ export function createLiveSession(options: {
             if (publication !== current) return;
             void end().catch(() => {});
             options.failed(
-              error instanceof Error ? error : new Error("The audio input could not be muted."),
+              error instanceof Error
+                ? error
+                : new Error("Sharing stopped. Couch couldn't mute the microphone."),
             );
           },
         );
@@ -968,7 +977,7 @@ export function createLiveSession(options: {
         // State and upload errors use different sockets. Whichever arrives first
         // must retire capture and tell the publisher why sharing disappeared.
         if (!starting && !publication.uploadFailed)
-          options.failed(new Error("Couch stopped this live input. Start sharing again."));
+          options.failed(new Error("Sharing stopped. Start it again."));
         closePublication();
       }
     },

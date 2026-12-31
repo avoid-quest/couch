@@ -101,7 +101,7 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
       createSpotifyCatalog((async () => new Response(body)) as typeof fetch).browse({
         url: spotifyAlbum,
       }),
-    ).rejects.toThrow("The provider changed this page or it is unavailable.");
+    ).rejects.toThrow("The website changed, or this page was removed.");
   await expect(
     createSpotifyCatalog((async () =>
       spotifyPage({
@@ -110,7 +110,7 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
       })) as typeof fetch).browse({
       url: spotifyAlbum,
     }),
-  ).rejects.toThrow("The provider changed this page or it is unavailable.");
+  ).rejects.toThrow("The website changed, or this page was removed.");
 });
 
 test("A Spotify artist's top tracks play in embed order from either share link", async () => {
@@ -318,6 +318,6 @@ test("Spotify search reports a failed anonymous session without returning upstre
     (async () => new Response("private response", { status: 403 })) as typeof fetch,
   );
   await expect(catalog.browse({ query: "test" })).rejects.toMatchObject({
-    message: "Spotify search is unavailable.",
+    message: "Spotify's search didn't answer. Try again.",
   });
 });

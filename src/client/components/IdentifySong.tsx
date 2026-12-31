@@ -67,7 +67,7 @@ export function IdentifySong({
     } catch (reason) {
       if (request.current !== controller || controller.signal.aborted) return;
       if (reason instanceof Error && reason.name === "TimeoutError")
-        setError("Identification took too long. Try again.");
+        setError("That took too long. Try again.");
       else
         setError(
           reason instanceof Error ? reason.message : "Couldn't identify the song. Try again.",

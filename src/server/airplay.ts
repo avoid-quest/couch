@@ -120,9 +120,9 @@ export function createAirPlay(options: {
   };
   const unavailable = () =>
     !supported
-      ? "AirPlay receiving is available on Linux."
+      ? "AirPlay works only when Couch runs on Linux."
       : !options.executable || !executable(options.executable)
-        ? "This Couch build doesn't include the AirPlay receiver."
+        ? "This Couch came without AirPlay."
         : !tools.setpriv || !tools.stdbuf
           ? "AirPlay needs setpriv and stdbuf (util-linux and coreutils) on this computer."
           : null;
@@ -352,11 +352,11 @@ export function createAirPlay(options: {
       }
     });
     spawned.once("error", () => {
-      error = "Couch couldn't start the AirPlay receiver.";
+      error = "AirPlay didn't start. Turn it off and on.";
     });
     const timeout = setTimeout(() => {
       if (child === spawned && !ready) {
-        error = "The AirPlay receiver didn't start.";
+        error = "AirPlay didn't start. Turn it off and on.";
         spawned.kill("SIGKILL");
       }
     }, startTimeout);
@@ -377,7 +377,7 @@ export function createAirPlay(options: {
       restarts = [...restarts.filter((time) => now - time < restartWindow), now];
       log(`airplay receiver stopped${error ? `: ${error}` : ""}`);
       if (!error && restarts.length > maxRestarts)
-        error = "The AirPlay receiver keeps stopping. Turn AirPlay off and on to retry.";
+        error = "AirPlay keeps stopping. Turn it off and on.";
       if (!error) restartTimer = setTimeout(() => void reconcile(), 1_000);
       options.changed();
     });
@@ -396,7 +396,7 @@ export function createAirPlay(options: {
         try {
           await start();
         } catch {
-          error = "Couch couldn't start the AirPlay receiver.";
+          error = "AirPlay didn't start. Turn it off and on.";
         }
         options.changed();
       }));

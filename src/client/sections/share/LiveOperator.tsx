@@ -20,7 +20,8 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 import { isTouch } from "@/session/presentation";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import {
   nativeInputBufferFrames,
   nativeInputBufferOptions,

@@ -67,9 +67,9 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
   const sources = page.data?.sources ?? [];
   const builtIn = sources.find((source) => source.id === avoidRadioPlaylistId);
   const error = mutation.error
-    ? mutation.error.message || "Couldn't update radio playlists."
+    ? mutation.error.message || "Couldn't save this list."
     : page.error
-      ? "Couldn't load radio playlists."
+      ? "Your radio lists didn't load."
       : null;
 
   function add(event: FormEvent) {

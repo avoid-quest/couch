@@ -49,7 +49,7 @@ test("two removals are undone one after the other, newest first", () => {
     // The older one no longer fits the queue until the newer one is back.
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
-      /Up next or playback changed/,
+      /Up next changed/,
     );
     session.command({ type: "restoreRemoved", token: third });
     assert.deepEqual(queue(), ["playing", "second", "third"]);
@@ -57,7 +57,10 @@ test("two removals are undone one after the other, newest first", () => {
     assert.deepEqual(queue(), ["playing", "first", "second", "third"]);
     assert.deepEqual(saved(), queue());
     assert.equal(session.state.currentEntryId, "playing");
-    assert.throws(() => session.command({ type: "restoreRemoved", token: first }), /Undo expired/);
+    assert.throws(
+      () => session.command({ type: "restoreRemoved", token: first }),
+      /too late to undo/,
+    );
 
     // Removing what plays stops it, and its Undo still waits behind a newer one.
     const playing = remove("playing");

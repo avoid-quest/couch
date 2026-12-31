@@ -86,7 +86,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     lost.destroy(new Error("fixture reset"));
     await settle();
     assert.equal(reports.at(-1).status,"error","an IPC reset stops the player without crashing Core");
-    assert.match(reports.at(-1).error,/connection/i);
+    assert.match(reports.at(-1).error,/player (stopped|didn't start)/);
     const retries=[];
     const timers=spyOn(globalThis,"setTimeout").mockImplementation(callback=>{retries.push(callback);return 1;});
     player.send({...load,playbackId:"missing-ipc"});
@@ -97,7 +97,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
       if(attempt<50) retries.shift()();
     }
     assert.equal(reports.at(-1).status,"error","exhausted IPC retries must not leave loading forever");
-    assert.match(reports.at(-1).error,/connection/i);
+    assert.match(reports.at(-1).error,/player (stopped|didn't start)/);
     assert.equal(stuck.killed,true,"an unreachable owned mpv must be stopped");
     assert.equal(retries.length,0);
     player.send({...load,playbackId:"retired-ipc"});

@@ -113,7 +113,7 @@ export const radioSearchQuery = (
               ).stations;
             } catch (reason) {
               failures.push(
-                `${playlist.name}: ${reason instanceof Error ? reason.message : "Could not complete this request."}`,
+                `${playlist.name}: ${reason instanceof Error ? reason.message : "It didn't load."}`,
               );
             }
           }

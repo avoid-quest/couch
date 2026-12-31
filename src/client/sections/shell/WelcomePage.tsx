@@ -25,7 +25,8 @@ import {
 import { playsAlong, playsInTheHouse, playStation } from "@/session/first-minute";
 import { deviceKind, isTouch } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import type { RadioStation } from "../../../shared/radio";
 import { PlayingOn } from "./PlayingOn";

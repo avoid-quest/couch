@@ -227,7 +227,7 @@ export function createCapture(
         thumbnailSize: pictures ? { width: 320, height: 200 } : { width: 0, height: 0 },
       });
       if (request !== generation || frame !== owner())
-        throw new Error("Couch changed while choosing a source. Choose it again.");
+        throw new Error("This Couch changed meanwhile. Choose it again.");
       sources = found.map(({ id, name }) => ({
         id,
         name,
@@ -267,9 +267,9 @@ export function createCapture(
       )
         throw new Error(
           (process.platform === "darwin"
-            ? "System audio sharing requires macOS 14.2 or later."
-            : "System audio sharing isn't supported by this desktop app.") +
-            " Turn off Include system audio to share without sound, or choose an audio input.",
+            ? "Sharing this computer's sound needs macOS 14.2 or later."
+            : "This computer can't share its sound.") +
+            " Turn off Include system audio to share only the picture, or choose an audio input.",
         );
       const requesting = origin()!;
       if (choice.kind === "microphone" && requesting !== localOrigin) {
@@ -278,7 +278,7 @@ export function createCapture(
           "Allow only if you just chose a microphone or audio input to share there.",
         );
         if (request !== generation || frame !== owner())
-          throw new Error("Couch changed while requesting capture. Start sharing again.");
+          throw new Error("This Couch changed meanwhile. Start sharing again.");
         if (!allowed) throw new Error("Microphone sharing wasn't allowed on this computer.");
       }
       // Name the source from this computer's own list, not the page's.
@@ -298,7 +298,7 @@ export function createCapture(
         );
       }
       if (request !== generation || frame !== owner())
-        throw new Error("Couch changed while requesting capture. Start sharing again.");
+        throw new Error("This Couch changed meanwhile. Start sharing again.");
       pending = {
         frame,
         origin: requesting,

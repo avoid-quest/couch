@@ -34,7 +34,7 @@ export function createUpdateBatch(
     const target = targets.find((target) => target.id === id);
     if (!target?.state || target.state.status !== "ready" || !target.state.available)
       throw new Error(
-        `${target?.name ?? "The selected app"} isn't ready to update. Reconnect and check again.`,
+        `${target?.name ?? "The selected app"} isn't ready to update. Check for updates again.`,
       );
   }
   return {
@@ -129,10 +129,10 @@ export function saveUpdateBatch(
   try {
     const text = JSON.stringify(batch);
     storage.setItem(key, text);
-    if (storage.getItem(key) !== text) throw new Error("Storage did not retain the update.");
+    if (storage.getItem(key) !== text) throw new Error("This browser didn't keep the update.");
   } catch {
     throw new Error(
-      "Couldn't save update progress. Allow local storage before restarting Couch apps.",
+      "This browser can't keep track of the update. Allow this page to store data first.",
     );
   }
 }
@@ -165,9 +165,7 @@ export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions
   });
   const fresh = () => {
     if (now() - batch.createdAt > batchLifetime)
-      throw new Error(
-        "The update request expired. Review the remaining apps before restarting them.",
-      );
+      throw new Error("The update took too long. Look at the apps that are left, then try again.");
   };
   if (!batchActive(batch)) return;
   try {

@@ -76,12 +76,12 @@ const maxReads = providerIds.size + 1;
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
   if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value))
-    throw new ProviderError("Invalid provider URL.", 400);
+    throw new ProviderError("Couch can't open this link.", 400);
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new ProviderError("Invalid provider URL.", 400);
+    throw new ProviderError("Couch can't open this link.", 400);
   }
   const hostAllowed = (candidate: ProviderId) =>
     candidate === "movies123"
@@ -101,7 +101,7 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
     url.password ||
     (provider && !hostAllowed(provider))
   )
-    throw new ProviderError("Use a public URL from this provider.", 400);
+    throw new ProviderError("Couch can't open this link.", 400);
   return url.href;
 }
 
@@ -188,7 +188,7 @@ export async function loadProviderList(
   if (provider === "archives") return loadArchiveList(url, signal);
   const page = await browseTwitch({ url }, signal);
   const items = page.items.filter((item) => item.kind === "media");
-  if (!items.length) throw new ProviderError("This Twitch list has no supported media.", 404);
+  if (!items.length) throw new ProviderError("Couch can't play this Twitch list.", 404);
   return { ...page, items };
 }
 
@@ -413,7 +413,7 @@ export function createProviders({
               .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM provider_favorites")
               .get()!.count >= 500
           )
-            throw new ProviderError("Remove a saved item before adding more than 500.", 400);
+            throw new ProviderError("Saved is full (500). Remove something first.", 400);
           db.query(
             "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM provider_favorites)) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
           ).run(item.id, JSON.stringify(item));
@@ -480,7 +480,7 @@ export function createProviders({
           cursor.length > 4096 ||
           [query, url, cursor].some((value) => /[\u0000-\u001f\u007f]/.test(value))
         )
-          throw new ProviderError("The browse request is invalid or too long.", 400);
+          throw new ProviderError("This search is too long.", 400);
         const key = JSON.stringify([provider, query, url, cursor]);
         const cached = cache.get(key);
         if (cached && cached.expires > Date.now()) {
@@ -548,13 +548,10 @@ export function createProviders({
           return Response.json({ error: error.message }, { status: 502 });
         if (error instanceof DOMException && error.name === "TimeoutError")
           return Response.json(
-            { error: "The provider took too long to respond. Try again." },
+            { error: "The website took too long to answer. Try again." },
             { status: 502 },
           );
-        return Response.json(
-          { error: "Couldn't complete this request. Try again." },
-          { status: 502 },
-        );
+        return Response.json({ error: "Couch couldn't load this. Try again." }, { status: 502 });
       }
     },
     close() {

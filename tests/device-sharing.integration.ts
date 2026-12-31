@@ -321,7 +321,7 @@ test(
         () =>
           f.admin.state.playbacks?.some((playback) => playback.status === "unavailable") === true,
       );
-      assert.match(f.admin.state.player.error ?? "", /Device is not sharing audio/);
+      assert.match(f.admin.state.player.error ?? "", /Device doesn't let others use its speakers/);
       assert.deepEqual(routes(f.admin.state.outputs), []);
       assert.deepEqual(
         f.admin.state.queue.map((entry) => entry.id),

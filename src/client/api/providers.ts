@@ -41,7 +41,7 @@ export const providerPageQuery = (
           warning:
             error instanceof Error
               ? error.message
-              : "Couldn't load this season. Open it to try again.",
+              : "This season didn't load. Open it to try again.",
         };
       }
     },
@@ -88,8 +88,7 @@ async function browse(
     ],
     ...(catalogue.status === "rejected" || live.status === "rejected"
       ? {
-          warning:
-            "Some RaiPlay results could not be loaded. Try this search again to refresh them.",
+          warning: "Some of RaiPlay didn't load. Search again to see it.",
         }
       : {}),
   };

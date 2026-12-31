@@ -94,8 +94,8 @@ test("a link no source, YouTube or Kit Web source plays says the website isn't s
   const url = "https://shop.example/item";
   const playing = createWebMediaResolver()(url);
   await expect(playing).rejects.toBeInstanceOf(UnavailableError);
-  await expect(playing).rejects.toThrow(/^This website isn't supported\.$/);
-  await expect(inspectOtherSite(url)).rejects.toThrow(/^This website isn't supported\.$/);
+  await expect(playing).rejects.toThrow(/^Couch can't play from this website\.$/);
+  await expect(inspectOtherSite(url)).rejects.toThrow(/^Couch can't play from this website\.$/);
 });
 
 test("a page that doesn't answer this time can be tried again; a refused page can't", async () => {
@@ -118,7 +118,7 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     const error = await answers(fetch);
     expect(error).toBeInstanceOf(ExtractionError);
     expect(error).not.toBeInstanceOf(UnavailableError);
-    expect((error as Error).message).toBe("The website did not respond. Try again shortly.");
+    expect((error as Error).message).toBe("The website didn't answer. Try again shortly.");
     await expect(inspectOtherSite(url)).rejects.not.toBeInstanceOf(UnavailableError);
   }
   // Kit pinned transport refusals (a refused redirect, a non-public address) and a missing page stay lasting.
@@ -229,10 +229,10 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     { preconnect: () => {} },
   );
   await expect(createWebMediaResolver()("https://media.example/page-404")).rejects.toThrow(
-    "This website isn't supported.",
+    "Couch can't play from this website.",
   );
   await expect(createWebMediaResolver()("https://media.example/page-503")).rejects.toThrow(
-    "The website did not respond.",
+    "The website didn't answer.",
   );
 
   // 2. Live audio-only HLS playlist discovered from HTML keeps endless + audioOnly + page title.
@@ -271,7 +271,7 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     { preconnect: () => {} },
   );
   await expect(createWebMediaResolver()("https://redirect.invalid/watch")).rejects.toThrow(
-    "The website did not respond.",
+    "The website didn't answer.",
   );
 
   // 4. DASH manifests are rejected as unsupported (lasting) rather than retryable ExtractionError.
@@ -283,6 +283,6 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     { preconnect: () => {} },
   );
   await expect(createWebMediaResolver()("https://media.example/dash")).rejects.toThrow(
-    "This website isn't supported.",
+    "Couch can't play from this website.",
   );
 });

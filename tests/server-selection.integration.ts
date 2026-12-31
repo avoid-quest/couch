@@ -158,7 +158,7 @@ test("a controller picks a running Playback and keeps its selection when a priva
 
     await assert.rejects(
       f.speaker.command({ type: "selectPlayback", playbackId: film }),
-      /not sharing its outputs/,
+      /can't control|let others play/,
     );
     await f.speaker.command({ type: "enqueue", entry: f.entry("next") });
     await until(() => f.phone.state.queue.some((entry) => entry.id === "next"));
@@ -169,7 +169,7 @@ test("a controller picks a running Playback and keeps its selection when a priva
     await until(() => f.phone.state.currentEntryId === "film" && !f.speaker.state.currentEntryId);
     await assert.rejects(
       f.phone.command({ type: "selectPlayback", playbackId: radio }),
-      /no longer running/,
+      /isn't playing anymore/,
     );
     assert.equal(f.phone.state.controlling, phoneId);
   } finally {
@@ -362,7 +362,7 @@ test("an idle Device chosen for Play keeps it across a restart, and another wind
     assert.equal(f.phone.state.playbacks?.length, 0);
     assert.deepEqual(f.speaker.state.playsOn, { deviceId: speakerId });
     assert.deepEqual(f.host.state.playsOn, { deviceId: hostId });
-    await assert.rejects(f.speaker.command({ type: "playsOn", deviceId: phoneId }), /not sharing/);
+    await assert.rejects(f.speaker.command({ type: "playsOn", deviceId: phoneId }), /let others/);
 
     const again = await f.restart();
     // The speaker isn't back yet: Play goes to the phone meanwhile, which says why.
@@ -664,7 +664,7 @@ test("Play on several Devices changes nothing when one of them isn't shared, is 
     };
     await assert.rejects(
       playOn([{ deviceId: phoneId }, { deviceId: speakerId, picture: true }]),
-      /Speaker is not sharing video/,
+      /Speaker doesn't let others use its screen/,
     );
     unchanged();
     await f.speaker.command({ type: "stop" });
@@ -934,7 +934,7 @@ test(
       // The phone still selects this device for its shared speakers, but the film uses its private screen too.
       assert.equal(f.phone.state.controlling, speakerId);
       await until(() => !f.phone.state.queue.length);
-      await assert.rejects(f.rest("/api/playlists", { name: "Copy" }), /not sharing its outputs/);
+      await assert.rejects(f.rest("/api/playlists", { name: "Copy" }), /can't control/);
 
       await f.speaker.command({ type: "sharing", sharing: { audio: true, video: true } });
       await until(
@@ -973,7 +973,7 @@ test(
           playNow: true,
           deviceId: speakerId,
         }),
-        /not sharing video/,
+        /let others use its screen/,
       );
       assert.equal(f.phone.state.playback, mix);
       assert.deepEqual(
@@ -1073,11 +1073,11 @@ test("a command that names its Playback reaches it, whatever the window looks at
     assert.equal(f.phone.state.currentEntryId, "in-view");
     await assert.rejects(
       f.phone.command({ type: "output", playbackId: "gone", deviceId: phoneId, level: 40 }),
-      /playback has ended/,
+      /isn't playing anymore/,
     );
     await assert.rejects(
       f.phone.command({ type: "pause", playbackId: "gone", paused: false }),
-      /playing item changed/,
+      /isn't playing anymore/,
     );
   } finally {
     await f.close();
@@ -1134,7 +1134,7 @@ test("a Device that leaves what others play privately isn't offered a way back t
     const here = stopsHere(f.phone.state, phoneId)!;
     assert.equal(here.undo, undefined);
     await f.phone.command(here.stop);
-    await assert.rejects(f.phone.command(join), /not sharing its outputs/);
+    await assert.rejects(f.phone.command(join), /can't control what plays there/);
   } finally {
     await f.close();
   }
@@ -1168,7 +1168,7 @@ test("an arrangement changes every Device of a Playback at once, or none of them
     };
     // The speaker's owner lets nobody touch its sound now, so the phone doesn't get its own either.
     await f.speaker.command({ type: "sharing", sharing: { audio: false, video: true } });
-    await assert.rejects(f.phone.command(soundHere), /Speaker is not sharing audio/);
+    await assert.rejects(f.phone.command(soundHere), /Speaker doesn't let others use its speakers/);
     assert.deepEqual(outputsOf(f.phone.state), everywhere);
     // A picture that is its owner's own may stay while the shared sound goes.
     await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
@@ -1182,14 +1182,14 @@ test("an arrangement changes every Device of a Playback at once, or none of them
       [hostId, true, false],
       [speakerId, true, false],
     ]);
-    await assert.rejects(f.phone.command(soundHere), /Speaker is not sharing video/);
+    await assert.rejects(f.phone.command(soundHere), /Speaker doesn't let others use its screen/);
     await f.speaker.command({ type: "sharing", sharing: { audio: true, video: true } });
     await f.phone.command(soundHere);
     await until(() => f.phone.state.outputs?.length === 2);
     assert.equal(f.phone.state.currentEntryId, "film");
     await assert.rejects(
       f.phone.command({ type: "arrange", playbackId: "gone", outputs: [{ deviceId: hostId }] }),
-      /playback has ended/,
+      /isn't playing anymore/,
     );
   } finally {
     await f.close();
@@ -1213,8 +1213,11 @@ test("naming a private Playback is refused and changes nothing", async () => {
       { type: "next", playbackId },
       { type: "stop", playbackId },
     ] satisfies Action[])
-      await assert.rejects(f.phone.command(action), /not sharing its outputs/);
-    await assert.rejects(f.phone.command({ type: "leave", playbackId }), /no longer receiving/);
+      await assert.rejects(f.phone.command(action), /can't control|let others play/);
+    await assert.rejects(
+      f.phone.command({ type: "leave", playbackId }),
+      /doesn't play that anymore/,
+    );
     assert.equal(f.speaker.state.currentEntryId, "private");
     assert.deepEqual(
       f.speaker.state.outputs?.map((output) => output.deviceId),

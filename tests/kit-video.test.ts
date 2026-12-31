@@ -21,17 +21,17 @@ describe("routing and input validation", () => {
 
   test("rejects non-HTTP(S) URLs, embedded credentials and unsupported quality before fetching", async () => {
     await expect(resolveKitVideo("file:///etc/passwd", { fetch: neverFetch })).rejects.toThrow(
-      /HTTP or HTTPS/,
+      /can't play this link/,
     );
     await expect(
       resolveKitVideo("https://user:pass@www.twitch.tv/pgl", { fetch: neverFetch }),
-    ).rejects.toThrow(/embedded credentials/);
+    ).rejects.toThrow(/can't play this link/);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         quality: "2160p" as never,
         fetch: neverFetch,
       }),
-    ).rejects.toThrow(/available video quality/);
+    ).rejects.toThrow(/quality isn't there/);
   });
 
   test("preserves caller aborts without misclassifying them as extraction failures", async () => {
@@ -119,7 +119,7 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
         );
       }) as typeof fetch,
     }),
-  ).rejects.toThrow("The direct stream is unavailable. Try another source.");
+  ).rejects.toThrow("The website doesn't offer this to play. Look for it elsewhere in Search.");
   expect(cancelled).toBe(true);
   expect(sent).toBeLessThan(12);
 });

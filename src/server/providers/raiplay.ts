@@ -22,12 +22,12 @@ export async function browseRaiPlay(
   const { cursor } = request;
   const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/ : /^\d{1,4}$/;
   if (cursor !== undefined && !pagePattern.test(cursor))
-    throw new ProviderError("Invalid RaiPlay page. Start again.", 400);
+    throw new ProviderError("This page is too old. Search again.", 400);
   if (query && (query.length < 2 || query.length > 200))
     throw new ProviderError("Search RaiPlay with 2 to 200 characters.", 400);
   const target = !query && request.url ? parseRaiPlayUrl(request.url) : undefined;
   if (!query && request.url && !target)
-    throw new ProviderError("Use a RaiPlay catalog or video URL.", 400);
+    throw new ProviderError("Couch can't open this RaiPlay link.", 400);
   if (target && !query && !cursor && target.kind !== "guide" && target.kind !== "live-directory") {
     const value = await runtime
       .runPromise(RaiPlay.get(target.url).pipe(withPageCache), {
@@ -122,7 +122,7 @@ export function createRaiPlayProgrammeLoader(browse: typeof browseRaiPlay = prog
   ): Promise<ProviderPage> {
     signal?.throwIfAborted();
     const ref = parseRaiPlayUrl(url);
-    if (!ref) throw new ProviderError("Invalid RaiPlay programme.", 400);
+    if (!ref) throw new ProviderError("Couch can't open this RaiPlay link.", 400);
     const source = new URL(ref.url);
     source.hash = "";
     // Only programmes and their season sets are lists of episodes; other catalog

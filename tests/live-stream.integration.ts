@@ -401,7 +401,7 @@ test(
     assert.equal(second.accepted, false);
     first.client.send("not binary media");
     await until(async () => f.failures.length === 1);
-    await assert.rejects(f.streams.ready("bad"), /stopped/);
+    await assert.rejects(f.streams.ready("bad"), /isn't shared anymore/);
     assert.equal((await f.streams.response("bad", "stream.m3u8")).status, 404);
     await f.streams.start("gone", { audio: true, video: false });
     const gone = await f.upload("gone");
@@ -507,13 +507,13 @@ test(
     const f = await fixture(t);
     await f.streams.start("silent", { audio: true, video: false });
     const uploader = await f.upload("silent");
-    const waiting = assert.rejects(f.streams.ready("silent"), /stopped sending media/);
+    const waiting = assert.rejects(f.streams.ready("silent"), /stopped sending/);
     t.mock.timers.tick(30_001);
     await waiting;
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.equal(f.failures.length, 1);
-    assert.match(f.failures[0]!, /stopped sending media/);
+    assert.match(f.failures[0]!, /stopped sending/);
     assert.equal(uploader.messages.filter((message) => message.type === "error").length, 1);
-    await assert.rejects(f.streams.ready("silent"), /stopped/);
+    await assert.rejects(f.streams.ready("silent"), /isn't shared anymore/);
   },
 );

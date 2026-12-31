@@ -47,7 +47,9 @@ export async function apiFetch(
   signal.throwIfAborted();
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new ApiError(body.error ?? `Request failed: ${path}`, response.status, body);
+    // The address and the code are for the log: a person reads what Core says, or that it said nothing.
+    if (!body.error) console.warn(`${path} answered ${response.status}`);
+    throw new ApiError(body.error ?? "Couch couldn't finish this.", response.status, body);
   }
   return response;
 }

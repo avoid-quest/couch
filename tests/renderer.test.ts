@@ -676,7 +676,7 @@ test("a picture that can't find the shared sound's place says so, and is given o
   expect(last()?.timeline).toEqual({ mapping: "hls" });
   says({ without: ["clock"] });
   expect(last()?.timeline).toMatchObject({
-    error: expect.stringMatching(/cannot align/),
+    error: expect.stringMatching(/in step with the sound/),
     mapping: "unavailable",
   });
   shared = { position: 500, speed: 1 };
@@ -715,23 +715,26 @@ const fails = (error: ConstructorParameters<typeof AudioPlaybackError>[0]) =>
 test.each([
   [
     { code: "MEDIA_ERR_NETWORK", message: "", status: 403 },
-    "The media server refused this stream (HTTP 403).",
+    "The website refused to send this. Try again.",
   ],
   [{ cause: "Format error", code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" }, "Format error"],
   [
     { code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" },
-    "This media couldn't load. The source may be unavailable or unsupported.",
+    "This didn't load. It may be gone, or in a form Couch can't play.",
   ],
-  [{ code: "MEDIA_ERR_DECODE", message: "", reason: "decode" }, "This media couldn't play here."],
+  [
+    { code: "MEDIA_ERR_DECODE", message: "", reason: "decode" },
+    "This doesn't play here. Try it on another device.",
+  ],
   [
     { code: "HLS_bufferAddCodecError", message: "", reason: "unsupported" },
     "Receiver can't play this format. Play it on another device.",
   ],
   [
     { code: "HLS_manifestLoadError", message: "", reason: "network" },
-    "This media couldn't load. The source may be unavailable or unsupported.",
+    "This didn't load. It may be gone, or in a form Couch can't play.",
   ],
-  [{ code: "HLS_internalException", message: "" }, "The stream failed (internalException)."],
+  [{ code: "HLS_internalException", message: "" }, "The website stopped sending this. Try again."],
 ] as const)("%o is told as %p, and only another load plays again", (error, words) => {
   load();
   says(plays);

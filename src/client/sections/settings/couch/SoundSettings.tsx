@@ -32,9 +32,9 @@ export function SoundSettings({
   const state = connected ? (sound.data ?? null) : null;
   const pending = mutation.isPending;
   const error = mutation.error
-    ? mutation.error.message || "Couldn't change sound."
+    ? mutation.error.message || "Couldn't change the speakers."
     : sound.error
-      ? sound.error.message || `Couldn't read speakers on ${hostName}.`
+      ? sound.error.message || `${hostName}'s speakers didn't load.`
       : null;
   const change = (path: string, body: unknown) =>
     connected && !pending
@@ -91,7 +91,7 @@ export function SoundSettings({
                       <SelectItem key={choice.key} value={choice.key}>
                         {"output" in choice
                           ? choice.output.name
-                          : `${choice.profile.name}, pauses playback`}
+                          : `${choice.profile.name}, pauses what plays`}
                       </SelectItem>
                     ))}
                   </SelectList>
@@ -100,7 +100,7 @@ export function SoundSettings({
                 <Empty className="py-0">
                   <EmptyHeader>
                     <EmptyDescription>
-                      No outputs found. Add speakers in Bluetooth below.
+                      No speakers found. Add some in Bluetooth below.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -120,7 +120,9 @@ export function SoundSettings({
         )}
         {unavailableSelected && (
           <Alert>
-            <AlertDescription>Output unavailable. Reconnect it or pick another.</AlertDescription>
+            <AlertDescription>
+              These speakers are gone. Connect them again or choose others.
+            </AlertDescription>
           </Alert>
         )}
         {state?.routing?.error && (

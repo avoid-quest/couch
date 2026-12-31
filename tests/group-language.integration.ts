@@ -186,7 +186,7 @@ test(
       index: 1,
     });
     assert.equal(trackReply.ok, false, "the group must reject unsupported track-switch commands");
-    assert.match(trackReply.error!, /Track selection is unavailable/);
+    assert.match(trackReply.error!, /can't be changed here/);
     assert.equal(
       (await f.receiver.command({ type: "pause", playbackId: original.playbackId, paused: false }))
         .ok,

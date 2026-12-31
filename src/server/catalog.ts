@@ -329,7 +329,7 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Send the removal token.");
           const removal = progressUndo.get(changes.token);
           if (!removal || removal.expiresAt < Date.now())
-            throw new RequestError("Undo is no longer available for this action.", 410);
+            throw new RequestError("It's too late to undo this.", 410);
           viewing.session.restoreProgress(removal.rows, removal.expected);
           clearTimeout(removal.timer);
           progressUndo.delete(changes.token);
@@ -347,7 +347,7 @@ export function createCatalog({ radio, viewing }: Services) {
           )
             throw new RequestError("Choose the current watching profile.");
           if (changes.profileId !== viewing.session.state.activeProfile.id)
-            throw new RequestError("Playback settings changed. Try again.", 409);
+            throw new RequestError("Something changed meanwhile. Try again.", 409);
           let mediaId: string;
           try {
             mediaId = decodeURIComponent(historyQueue[1]!);
@@ -356,12 +356,12 @@ export function createCatalog({ radio, viewing }: Services) {
           }
           if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
           if (!viewing.store.sharedProgress(mediaId))
-            throw new RequestError("History item not found.", 404);
+            throw new RequestError("It's no longer in Played.", 404);
           const saved =
             viewing.session.state.queue.find((entry) => playbackMediaId(entry) === mediaId) ??
             viewing.store.historySource(mediaId);
           if (!saved || playbackMediaId(saved) !== mediaId)
-            throw new RequestError("Open this item from its source again.", 409);
+            throw new RequestError("Couch doesn't know this anymore. Search for it again.", 409);
           viewing.session.loadQueue([saved], "append", authorize, playedBy, changes.placement);
           return Response.json({ ok: true });
         }
@@ -383,7 +383,7 @@ export function createCatalog({ radio, viewing }: Services) {
           const unchangedSettings = () => {
             authorize();
             if (changes.profileId !== viewing.session.state.activeProfile.id)
-              throw new RequestError("Playback settings changed. Try again.", 409);
+              throw new RequestError("Something changed meanwhile. Try again.", 409);
           };
           unchangedSettings();
           let mediaId: string;
@@ -396,7 +396,7 @@ export function createCatalog({ radio, viewing }: Services) {
           let selection: HistorySelection | undefined;
           if (changes.selection !== undefined) {
             const item = viewing.store.sharedProgress(mediaId);
-            if (!item) throw new ViewingError("History item not found.", 404);
+            if (!item) throw new ViewingError("It's no longer in Played.", 404);
             const url = historyView(item).url;
             const value = changes.selection as Record<string, unknown> | null;
             if (
@@ -442,7 +442,7 @@ export function createCatalog({ radio, viewing }: Services) {
           if (request.method === "GET") {
             const item = viewing.store.sharedProgress(mediaId);
             if (!item || item.lastPlayedAt === null)
-              throw new RequestError("History item not found.", 404);
+              throw new RequestError("It's no longer in Played.", 404);
             return Response.json({ item: historyView(item) });
           }
           if (request.method === "DELETE") {
@@ -460,7 +460,8 @@ export function createCatalog({ radio, viewing }: Services) {
           )
             throw new RequestError("Choose a watched state or clear the resume position.");
           const item = viewing.store.sharedProgress(mediaId);
-          if (!item) throw new RequestError("Media item not found.", 404);
+          if (!item)
+            throw new RequestError("Couch doesn't know this anymore. Search for it again.", 404);
           const before = changes.clearResume ? viewing.store.sharedProgressRows(mediaId) : null;
           viewing.session.editProgress(
             mediaId,
@@ -529,10 +530,7 @@ export function createCatalog({ radio, viewing }: Services) {
           error instanceof ControllerError
         )
           return Response.json({ error: error.message }, { status: error.status });
-        return Response.json(
-          { error: "The media catalog is temporarily unavailable." },
-          { status: 500 },
-        );
+        return Response.json({ error: "Couch couldn't load this. Try again." }, { status: 500 });
       }
     },
   };

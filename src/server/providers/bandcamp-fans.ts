@@ -133,7 +133,7 @@ async function nextPage(fan: Fan, cursor: string, count: number, signal?: AbortS
   const read = Bandcamp.list(fan.url, { cursor, limit: count }).pipe(
     Effect.mapError((error) =>
       error._tag === "InvalidInput"
-        ? new ProviderError("Invalid Bandcamp page. Open the link again.", 400)
+        ? new ProviderError("This page is too old. Open it again.", 400)
         : unavailable(),
     ),
   );

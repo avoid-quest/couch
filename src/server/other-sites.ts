@@ -7,9 +7,9 @@ import { inspectYouTube, resolveYouTube } from "./youtube-playback";
 import { runtime } from "./runtime";
 
 // A link neither a Kit source, YouTube nor Kit's Web source plays. Trying again won't help, so it is lasting.
-const unsupported = () => new UnavailableError("This website isn't supported.");
+const unsupported = () => new UnavailableError("Couch can't play from this website.");
 // The page didn't answer this time (no connection, the deadline, a server error), so trying again may play it.
-const unanswered = () => new ExtractionError("The website did not respond. Try again shortly.");
+const unanswered = () => new ExtractionError("The website didn't answer. Try again shortly.");
 
 const PAGE_TIMEOUT_MS = 6000;
 

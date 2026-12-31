@@ -18,7 +18,7 @@ export async function iptvRequest(
   } catch (error) {
     init.signal?.throwIfAborted();
     if (error instanceof DOMException && error.name === "TimeoutError")
-      throw new Error("Live TV took too long to respond. Try refreshing the source again.");
+      throw new Error("This list took too long to answer. Try again.");
     throw error;
   }
 }

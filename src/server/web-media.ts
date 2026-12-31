@@ -159,7 +159,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         media.metadata = { ...media.metadata, ...sourceMetadata(resolved.item) };
       } else {
         if (!resolved.delivery.primary) {
-          throw new ExtractionError("The episode has no playable recording.");
+          throw new ExtractionError("This episode can't be played.");
         }
         media = buildKitWebMedia({
           ...settings,
@@ -175,7 +175,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
       const value = await runtime
         .runPromise(read, { signal: cancellation })
         .catch(playbackFailure(cancellation));
-      if (!value.primary) throw new ExtractionError("The track has no playable stream.");
+      if (!value.primary) throw new ExtractionError("This track can't be played.");
       media = buildKitWebMedia({
         ...settings,
         extractor: value.source,
@@ -241,7 +241,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
               signal: AbortSignal.any([cancellation, AbortSignal.timeout(5000)]),
             })
             .catch(() => {
-              throw new Error("Couldn't confirm the stream expired. Play it again.");
+              throw new Error("The website stopped sending this. Try again.");
             });
           await response.body?.cancel();
           cancellation.throwIfAborted();
@@ -265,7 +265,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
             !fresh.expiry ||
             fresh.expiry.at <= Date.now()
           )
-            throw new Error("Stream expired. Play it again.");
+            throw new Error("The website stopped sending this. Try again.");
           return fresh;
         },
       };
@@ -317,7 +317,7 @@ export async function inspectWebMedia(
 }
 async function spotifyTitle(url: string, signal?: AbortSignal) {
   const { item } = await browseSpotify({ url }, signal);
-  if (!item) throw new ExtractionError("Couldn't open this page. It may be unsupported.");
+  if (!item) throw new ExtractionError("Couch can't play this page.");
   return { item };
 }
 

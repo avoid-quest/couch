@@ -175,11 +175,10 @@ export function createLiveInputs<Socket>(options: {
     },
     updateMetadata(socket: Socket, sourceId: string, patch: LiveMetadata) {
       const publication = sources.get(sourceId);
-      if (!publication) throw new Error("That live source has ended.");
+      if (!publication) throw new Error("That isn't shared anymore.");
       if (publication.owner !== socket)
-        throw new Error("Only the capturing window can edit this source.");
-      if (publication.source.intent !== "live")
-        throw new Error("Only Live audio has shared details.");
+        throw new Error("Only the window that shares this can change it.");
+      if (publication.source.intent !== "live") throw new Error("Only Live has details to change.");
       publication.source.metadata = metadata({ ...publication.source.metadata, ...patch });
       options.changed();
       return publication.source;
@@ -210,7 +209,7 @@ export function createLiveInputs<Socket>(options: {
       const publication = sources.get(sourceId);
       if (!publication) return false; // Already ended or replaced.
       if (publication.owner !== socket)
-        throw new Error("Only the capturing window can fail this upload.");
+        throw new Error("Only the window that shares this can stop it.");
       // The media socket can close and another receiver retry before an old control message arrives.
       return publication.uploadId === uploadId;
     },
@@ -223,8 +222,7 @@ export function createLiveInputs<Socket>(options: {
     end(socket: Socket, sourceId: string) {
       const source = sources.get(sourceId);
       if (!source) return;
-      if (source.owner !== socket)
-        throw new Error("Only the capturing window can end this source.");
+      if (source.owner !== socket) throw new Error("Only the window that shares this can stop it.");
       end(sourceId);
     },
     route(

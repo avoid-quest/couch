@@ -39,7 +39,7 @@ export function createLiveStreams(options: {
   const cleaning = new Set<Promise<void>>();
   let closed = false;
 
-  const dispose = (stream: Stream, error = new Error("This input has stopped.")) => {
+  const dispose = (stream: Stream, error = new Error("This isn't shared anymore.")) => {
     if (stream.ended) return;
     stream.ended = true;
     clearInterval(stream.timer);
@@ -68,7 +68,7 @@ export function createLiveStreams(options: {
   return {
     async start(sourceId: string, source: { audio: boolean; video: boolean }, position = () => 0) {
       if (closed || streams.has(sourceId))
-        throw new Error("This input is already sharing or has stopped.");
+        throw new Error("This is already shared, or has stopped.");
       if (!source.audio && !source.video) throw new Error("Choose an input with sound or picture.");
       const pending = Promise.withResolvers<void>();
       const stream: Stream = {
@@ -92,12 +92,12 @@ export function createLiveStreams(options: {
           ? { path: await options.ffmpeg(), release() {} }
           : await useHelper("ffmpeg");
         stream.release = ffmpeg.release;
-        if (stream.ended) throw new Error("This input has stopped.");
+        if (stream.ended) throw new Error("This isn't shared anymore.");
         const renditions: LiveRendition[] = source.video
           ? ["av", "audio", "video"]
           : ["av", "audio"];
         await Promise.all(renditions.map((rendition) => mkdir(join(stream.directory!, rendition))));
-        if (stream.ended) throw new Error("This input has stopped.");
+        if (stream.ended) throw new Error("This isn't shared anymore.");
         // Tee encodes once, then muxes only the selected packets into each HLS
         // output. Keep the encoded timestamps in every muxer so filtered picture
         // retains the audio clock (including AAC encoder delay). Relative paths
@@ -186,12 +186,10 @@ export function createLiveStreams(options: {
         // stable error below crosses back into the client.
         child.stderr.resume();
         child.stdin.on("error", () =>
-          fail(sourceId, stream, "Couch couldn't read this live input."),
+          fail(sourceId, stream, "Couch can't play what this device sends. Share it again."),
         );
-        child.on("error", () =>
-          fail(sourceId, stream, "Couch couldn't start the live input encoder."),
-        );
-        child.on("close", () => fail(sourceId, stream, "The live input encoder stopped."));
+        child.on("error", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
+        child.on("close", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
         child.stdin.on("drain", () => {
           if (!stream.ended) stream.socket?.resume();
         });
@@ -199,14 +197,14 @@ export function createLiveStreams(options: {
           child.once("spawn", resolve);
           child.once("error", reject);
         });
-        if (stream.ended) throw new Error("This input has stopped.");
+        if (stream.ended) throw new Error("This isn't shared anymore.");
         stream.startedAt = stream.lastData = Date.now();
         stream.timer = setInterval(() => {
           if (stream.ended) return;
           if (Date.now() - stream.lastData > timeoutMs)
-            return fail(sourceId, stream, "The live input stopped sending media.");
+            return fail(sourceId, stream, "The device stopped sending. Share it again.");
           if (!stream.available && Date.now() - stream.startedAt > timeoutMs)
-            return fail(sourceId, stream, "Couch couldn't prepare this live input.");
+            return fail(sourceId, stream, "What's shared doesn't arrive here.");
           if (stream.available || stream.polling) return;
           stream.polling = true;
           void Promise.all(
@@ -235,7 +233,7 @@ export function createLiveStreams(options: {
       try {
         await Promise.race([stream.setup, stream.ready]);
       } catch (error) {
-        fail(sourceId, stream, "Couch couldn't start the live input encoder.");
+        fail(sourceId, stream, "What's shared doesn't arrive here.");
         throw error;
       }
     },
@@ -253,7 +251,8 @@ export function createLiveStreams(options: {
       stream.startedAt = stream.lastData = Date.now();
       socket.on("message", (raw: RawData, binary: boolean) => {
         if (stream.ended) return;
-        if (!binary) return fail(sourceId, stream, "The live input sent invalid media.");
+        if (!binary)
+          return fail(sourceId, stream, "Couch can't play what this device sends. Share it again.");
         const data = Array.isArray(raw)
           ? Buffer.concat(raw)
           : Buffer.isBuffer(raw)
@@ -262,21 +261,17 @@ export function createLiveStreams(options: {
         if (!data.length) return;
         const input = stream.child!.stdin;
         if (data.length + input.writableLength > uploadLimit)
-          return fail(
-            sourceId,
-            stream,
-            "The live input is arriving faster than Couch can process it.",
-          );
+          return fail(sourceId, stream, "This is too much for Couch. Share it at a lower quality.");
         stream.lastData = Date.now();
         if (!input.write(data)) socket.pause();
       });
       socket.once("close", () => fail(sourceId, stream, "The device stopped sharing this input."));
-      socket.once("error", () => fail(sourceId, stream, "The live input upload failed."));
+      socket.once("error", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
       return true;
     },
     async ready(sourceId: string, signal?: AbortSignal) {
       const stream = streams.get(sourceId);
-      if (!stream || stream.ended) throw new Error("This input has stopped.");
+      if (!stream || stream.ended) throw new Error("This isn't shared anymore.");
       // The stream's media deadline starts after helper provisioning. Every
       // waiter shares it; only its caller's cancellation can end this wait early.
       if (!signal) return stream.ready;

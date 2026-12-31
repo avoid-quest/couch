@@ -229,7 +229,7 @@ test("invalid redirects are never followed", async () => {
         return new Response(null, { status: 302, headers: { Location: candidate } });
       throw new TypeError("getaddrinfo ENOTFOUND");
     }, calls);
-    await assert.rejects(() => browseAnimeUnity({}, undefined, request), /did not load/);
+    await assert.rejects(() => browseAnimeUnity({}, undefined, request), /didn't load/);
     assert.ok(!calls.some((call) => new URL(call.url).host === new URL(candidate).host), candidate);
   }
 });
@@ -359,11 +359,11 @@ test("unpublished episodes and malformed title identities cannot enter playable 
         undefined,
         fixture(titleHtml([ep(), ep(2, { public: 0 })], 2, ep(2, { public: 0 }))),
       ),
-    /does not have this episode/,
+    /doesn't have this/,
   );
   await assert.rejects(
     () => animeUnityTitle(anime, undefined, fixture(titleHtml([ep()], 1, ep(), { id: 999 }))),
-    /changed this page/,
+    /website changed/,
   );
   const long = await browseAnimeUnity(
     { url: anime },
@@ -458,7 +458,7 @@ test("playback follows the Vixcloud domain published by AnimeUnity and pins the 
           undefined,
           fixture(titleHtml().replaceAll("vixcloud.cc", host)),
         ),
-      /changed its player/,
+      /AnimeUnity changed/,
     );
   }
   await assert.rejects(
@@ -468,7 +468,7 @@ test("playback follows the Vixcloud domain published by AnimeUnity and pins the 
         undefined,
         playback(playerHtml.replaceAll("vixcloud.cc", "vixcloud.co")),
       ),
-    /changed its player/,
+    /AnimeUnity changed/,
   );
 });
 
@@ -482,11 +482,11 @@ test("changed player fields, foreign playlists and non-HLS responses fail closed
   ])
     await assert.rejects(
       () => resolveAnimeUnityLink(episode, undefined, playback(html)),
-      /changed its player/,
+      /AnimeUnity changed/,
     );
   await assert.rejects(
     () => resolveAnimeUnityLink(episode, undefined, playback(playerHtml, "<html>Challenge</html>")),
-    /direct stream is unavailable/,
+    /AnimeUnity changed|doesn't offer this to play/,
   );
   const calls: Call[] = [];
   await assert.rejects(

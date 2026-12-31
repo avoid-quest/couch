@@ -27,7 +27,7 @@ before changing public copy; "on main" is not "in the latest preview". The
 | Several independent playbacks at once, each with its own Up next and devices | [architecture](../architecture.md) | — |
 | Sources: YouTube, Twitch, RaiPlay, Bandcamp, SoundCloud search, avoid radio, radio playlists and Radio Browser, M3U Live TV with XMLTV guide | [usage](../usage.md#sources) | Per-source/device support varies: link the table |
 | Film, series and anime catalogues (StreamingCommunity, 123MoviesFree, AnimeSaturn, AnimeUnity) | [usage](../usage.md#sources) | Public copy names them by category only; their names stay in the docs. 123MoviesFree is experimental. Broader catalogue and device coverage remains unqualified; later main-only playback smokes are listed below |
-| Choose each device's picture and sound in **Devices**; move playback with **Move here** | [architecture](../architecture.md#playbacks) | Move here is unavailable while another device's private output plays |
+| Choose each device's picture and sound in **Devices**; move playback with **Move here** | [architecture](../architecture.md#playbacks) | Move here is refused while another device plays it privately |
 | Ordinary media plays with its sound in sync on several devices | Sendspin grouping; [usage table](../usage.md#what-plays-where), "Synced sound" column | YouTube, Twitch, RaiPlay, radio and H.264 Live TV only. Say "in sync", never "perfect sync" |
 | A phone or laptop can be a speaker or screen for the Couch, once it allows it | [live-inputs](../live-inputs.md), "Let other devices use" | The device must allow it itself |
 | Synced sound keeps playing with the screen locked | #841; owner tested Chrome on iPad and Android phones | Only for those tested setups |

@@ -92,7 +92,7 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
       async () => new Response(playlist.replace('radio="true"', 'http-user-agent="custom"')),
       new AbortController().signal,
     ),
-  ).rejects.toThrow("custom HTTP headers");
+  ).rejects.toThrow("need settings");
 });
 
 test("shared XMLTV retains categories and optional safe artwork, permits partial radio coverage, and keeps TV strict", () => {
@@ -118,12 +118,12 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
   ).toEqual([]);
   expect(() => parseGuidePrograms(xml, channels)).toThrow("match");
   expect(() => parseGuideChannels(playlist, "source", "https://example.com/list")).toThrow(
-    "television",
+    "radio stations",
   );
   expect(parseGuidePrograms('<tv><channel id="one"/></tv>', [{ id: "one", tvgId: "one" }])).toEqual(
     [],
   );
-  expect(() => parseGuidePrograms('<!DOCTYPE tv [<!ENTITY x "bad">]><tv/>', [])).toThrow("DTD");
+  expect(() => parseGuidePrograms('<!DOCTYPE tv [<!ENTITY x "bad">]><tv/>', [])).toThrow("DOCTYPE");
 });
 
 test("schedule precedence, enrichment matching, freshness, gaps and next entries share one rule", () => {

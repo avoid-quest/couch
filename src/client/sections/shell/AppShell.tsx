@@ -35,7 +35,8 @@ import {
   useShellReady,
 } from "@/sections/shell/PlaybackDevice";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
-import { errorText, useSessionGate } from "@/session/session-context";
+import { errorText } from "@/error-text";
+import { useSessionGate } from "@/session/session-context";
 import { NowPlayingBar, PlaceBar, useBottomBar } from "./NowPlayingBar";
 import { PlayingNowButtons } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
@@ -393,7 +394,7 @@ function useShellValue() {
       // Only REST history plays carry Play on, so items that are only in the queue offer plain Play.
       if (item.queueEntryId)
         return run({ type: "play", entryId: item.queueEntryId, fromStart: options.fromStart });
-      setError("Couldn't play. It's no longer available.");
+      setError("Can't play this anymore.");
       return Promise.resolve(false);
     },
     [credentials, profileId, playProgress, run, setError],
@@ -414,11 +415,11 @@ function useShellValue() {
     : {
         connecting: "Connecting",
         syncing: "Syncing",
-        connected: player?.status === "unavailable" ? "Player unavailable" : "Connected",
+        connected: player?.status === "unavailable" ? "Can't play" : "Connected",
         reconnecting: "Reconnecting",
-        "server-unavailable": "Server unavailable",
+        "server-unavailable": "Can't reach Couch",
         "pairing-required": credentials ? "Pairing required" : "Not paired",
-        "connection-rejected": "Access refused",
+        "connection-rejected": "Wrong address",
         "build-mismatch": "Couch updated",
       }[status];
 
@@ -550,7 +551,7 @@ function ConnectionStatus({ paired }: { paired: boolean }) {
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {name} refused this address. Open Couch at the address it shows.
+          {name} doesn't open at this address. Use the address it shows.
         </AlertDescription>
       </Alert>
     );

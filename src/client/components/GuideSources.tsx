@@ -15,7 +15,7 @@ type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean
 const updated = (at: number | null) =>
   at
     ? `updated ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-    : "not loaded yet";
+    : "hasn't loaded yet";
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** A source's Edit and Remove beside its Refresh, behind its "…". Edit reveals the form after the menu closes. */
@@ -94,7 +94,7 @@ export function GuideSources({ request, sources, connected }: Props) {
     } catch (reason) {
       setError({
         at,
-        message: reason instanceof Error ? reason.message : "Couldn't update this source.",
+        message: reason instanceof Error ? reason.message : "Couldn't save this list.",
       });
       return false;
     } finally {

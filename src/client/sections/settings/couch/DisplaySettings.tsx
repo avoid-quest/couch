@@ -27,9 +27,9 @@ export function DisplaySettings({
   const state = connected ? display.data : undefined;
   const pending = changeMutation.isPending;
   const error = changeMutation.error
-    ? changeMutation.error.message || "Couldn't change screen."
+    ? changeMutation.error.message || "Couldn't change the screen."
     : display.error
-      ? display.error.message || "Couldn't read screens."
+      ? display.error.message || "The screens didn't load."
       : null;
   const expiresAt = state?.preview?.expiresAt;
   const [now, setNow] = useState(Date.now());

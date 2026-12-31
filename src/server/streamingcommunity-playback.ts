@@ -66,7 +66,7 @@ export async function resolveStreamingCommunity(
     if (item.type === "collection") {
       return yield* new InvalidInput({
         input: target,
-        message: "Series links are not playable without an episode.",
+        message: "Choose an episode to play.",
         source: "streamingcommunity",
       });
     }
@@ -83,10 +83,11 @@ export async function resolveStreamingCommunity(
     .runPromise(read, { signal: options.signal })
     .catch(playbackFailure(options.signal));
   const primary = delivery.primary;
-  if (!primary || !embed) throw new ExtractionError("The direct stream is unavailable.");
+  if (!primary || !embed)
+    throw new ExtractionError("StreamingCommunity doesn't offer this to play.");
   const streamUrl = new URL(mediaUrl(primary.url));
   if (!isVixCloudMasterPlaylist(streamUrl, embed))
-    throw new ExtractionError("The direct stream is unavailable.");
+    throw new ExtractionError("StreamingCommunity doesn't offer this to play.");
 
   const mapped = sourceItem("streamingcommunity", item);
   return buildKitWebMedia({
