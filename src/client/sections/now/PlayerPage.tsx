@@ -1,3 +1,4 @@
+import { searchLocation } from "@/search";
 import { Description } from "@/components/DetailHeader";
 import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
 import { useHere } from "@/session/here";
@@ -7,7 +8,6 @@ import { ContentLink } from "@/components/ContentLink";
 import { RowOptions } from "@/components/RowMenu";
 import { collectionLinks } from "@/collection-target";
 import { SearchNames } from "@/components/SearchNames";
-import { searchLocation } from "@/search";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import {
   useCallback,
@@ -20,8 +20,8 @@ import {
   type MouseEvent,
 } from "react";
 import { flushSync } from "react-dom";
-import { ArrowLeft, ChevronRight, Info, Maximize, Minimize, Music2, Settings } from "lucide-react";
-import { Button, Popover, PopoverTrigger, Spinner, useCloseOnBack } from "@avoid.quest/ui";
+import { ArrowLeft, Info, Maximize, Minimize, Music2 } from "lucide-react";
+import { Button, Spinner, useCloseOnBack } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { mediaSubtitle } from "@/components/MediaContext";
 import {
@@ -34,7 +34,7 @@ import {
 } from "@/components/PlaybackTransport";
 import { DigitalClock } from "@/components/DigitalClock";
 import { sourceLabel } from "@/source-label";
-import { PlaybackMenu, playbackMenuRow } from "@/components/PlaybackSettings";
+import { PlaybackGear } from "@/components/PlaybackGear";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../../shared/protocol";
@@ -49,6 +49,7 @@ import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { startHold } from "@/hold";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { isAudioOnly } from "./player-presentation";
+import { useWhatPlays } from "./useWhatPlays";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 import { renderInto } from "@/session/parts";
@@ -59,7 +60,7 @@ import { LiveSharingStatus } from "@/sections/shell/LiveSharingStatus";
 import { cn } from "@/lib/utils";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { titleFit, titleLength } from "@/components/Stage";
-import { Link, useLocation } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { RadioNext, RadioProgress, RadioStationLine } from "@/components/RadioSchedule";
 import { IdentifySong } from "@/components/IdentifySong";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioStationQuery } from "@/api/radio";
@@ -69,12 +70,10 @@ import { useRadioClock } from "@/radio-clock";
 import { linkTarget } from "../../../shared/providers";
 import { canIdentify } from "../../../shared/identified-song";
 import { useHomeVerb } from "@/sections/home/home-rows";
-import { useStationShow } from "@/sections/home/on-air";
 import { queueItemLocation, restoreDetailFocus, useDetailNavigation } from "@/detail-navigation";
 import { coverAt } from "@/cover";
 import { openLayer } from "@/navigation";
 import { isInToast } from "@/toasts";
-import { ButtonLink } from "@/components/ButtonLink";
 
 const feedback =
   "pointer-events-none absolute z-10 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white tabular-nums";
@@ -105,7 +104,7 @@ export function PlayerPage({
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const shell = useShell();
   const { credentials, available, active, current } = shell;
-  const currentProgramme = useStationShow();
+  const { show: currentProgramme, title, artwork: art, station } = useWhatPlays();
   const {
     state,
     connected,
@@ -130,7 +129,6 @@ export function PlayerPage({
     [onQueueOpenChange],
   );
   const queueTrigger = useRef<HTMLButtonElement>(null);
-  const gear = useRef<HTMLButtonElement>(null);
   const queueClose = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const root = useRef<HTMLElement>(null);
@@ -465,11 +463,10 @@ export function PlayerPage({
     return () => window.removeEventListener("couch-info", toggleInfo);
   });
   // Beside the artwork the room takes its colours, and the artwork stands at its own shape (docs/design.md, Room).
-  const roomArt = currentProgramme?.artworkUrl || current?.thumbnail;
   const roomLight = useArtworkLight(
-    artworkStage ? coverAt(roomArt, currentProgramme?.images ?? current?.images, 16) : undefined,
+    artworkStage ? coverAt(art.thumbnail, art.images, 16) : undefined,
   );
-  const [artFrame, artRatio] = useArtRatio(roomArt, 1);
+  const [artFrame, artRatio] = useArtRatio(art.thumbnail, 1);
   const radio = isRadio(current);
   const osd = !!current && !artworkStage;
   // iPhone Safari fills the window with the Player but has no document fullscreen.
@@ -566,25 +563,9 @@ export function PlayerPage({
   if (!current && !queueOpen && !playerTarget) return null;
 
   const detailHref = current && !current.liveSourceId ? queueItemLocation(current) : undefined;
-  const openDetails = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (
-      !detailHref ||
-      event.button ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    // Back returns the TV and a keyboard to the gear they opened Details from; a pointer's Back returns to the picture.
-    event.preventDefault();
-    detailNavigation.open(
-      detailHref,
-      panel === "settings" && (tvPresentation || !event.detail)
-        ? '.player-page button[aria-label="Playback"]'
-        : undefined,
-    );
-  };
+  // Back returns the TV and a keyboard to the gear they opened Details from; a pointer's Back returns to the picture.
+  const gearFocus = (event: MouseEvent) =>
+    tvPresentation || !event.detail ? '.player-page button[aria-label="Playback"]' : undefined;
   // Back leads the top line on every screen: a pointer has no Back key, and on the TV a controller reaches it too.
   const backLabel = `Back to ${playerTarget ? "Remote" : shell.playerBackLabel}`;
   const back = (
@@ -618,21 +599,7 @@ export function PlayerPage({
       <Info aria-hidden="true" />
     </Button>
   );
-  const artwork = currentProgramme?.artworkUrl ? (
-    <MediaArtwork
-      priority
-      thumbnail={currentProgramme.artworkUrl}
-      images={currentProgramme.images}
-      title={currentProgramme.title}
-    />
-  ) : current?.thumbnail ? (
-    <MediaArtwork
-      priority
-      thumbnail={current.thumbnail}
-      images={current.images}
-      title={current.title}
-    />
-  ) : undefined;
+  const artwork = art.thumbnail ? <MediaArtwork priority {...art} /> : undefined;
   const setPanel = (value: Panel | null) => {
     if (!value) setPanelState(null);
     else if (player?.playbackId) {
@@ -641,7 +608,6 @@ export function PlayerPage({
     }
   };
   const source = current ? sourceLabel(current.source) : "";
-  const title = currentProgramme?.title || current?.title;
   // As in Home's hero: a show's genre and host (its station is the link above), else the subtitle (series, episode or
   // channel), else the source (a station's is its stream host). A subtitle the relationship links already name isn't
   // said twice.
@@ -671,14 +637,7 @@ export function PlayerPage({
   // collections holding what plays are its trail, above the title as on a Stage.
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
-      <MediaContext
-        creator={current.creator}
-        radio={
-          radio && currentProgramme && current.source.startsWith("radio:")
-            ? { id: current.source.slice(6), title: current.title }
-            : undefined
-        }
-      />
+      <MediaContext creator={current.creator} radio={station} />
       {page && <RowOptions title={page.title} actions={homeVerb(page)} />}
     </span>
   );
@@ -696,7 +655,7 @@ export function PlayerPage({
       className="[&_[data-slot=breadcrumb-list]]:text-base"
     />
   );
-  // A show's title searches for the show; its station's link is under it.
+  // A show has no page of its own, so its title searches for it.
   const titleHref = currentProgramme?.title
     ? searchLocation({ query: currentProgramme.title, source: "All" })
     : detailHref;
@@ -711,21 +670,6 @@ export function PlayerPage({
   const queueOrigin = queueOpen
     ? `calc(100% - ${(queueTrigger.current?.offsetWidth ?? 0) / 2 - (toolPanel(queueTrigger.current).alignOffset ?? 0)}px) 100%`
     : undefined;
-  const settings =
-    player && state?.preferences && playbackControls(state).programme
-      ? {
-          entry: current,
-          player,
-          ready: transportReady,
-          connected,
-          credentials,
-          preferences: state.preferences,
-          profile: state.activeProfile,
-          videoQualities: state.videoQualities,
-          onCommand: run,
-          controls: state.controls,
-        }
-      : null;
   // Over a picture the status is the picture's (a spinner centred on it, as YouTube's and Apple's HIG; a problem as a
   // short centred line with its one remedy); beside artwork it follows the title. Plain loading says nothing else.
   const remedy =
@@ -870,7 +814,8 @@ export function PlayerPage({
             closeQueue();
             return;
           }
-          if (audioOnly || !active || !playbackId || !transportReady || !pausable) return;
+          // Beside artwork there is no picture to press: a film may play on another device or in mpv's own window.
+          if (artworkStage || !active || !playbackId || !transportReady || !pausable) return;
           // A double-click's second click undoes its first, so the double-click only toggles fullscreen.
           clicked.current = event.detail % 2 ? underway : !clicked.current;
           void run({ type: "pause", playbackId, paused: clicked.current });
@@ -1199,43 +1144,15 @@ export function PlayerPage({
                   />
                   {/* Subtitles and Audio lead the gear's menu, then speed, quality, chapters and delay, as YouTube's; C still
                     turns subtitles on and off. It opens over the picture above the gear. A capture has none of these. */}
-                  {!livePlayback(state) && !current?.liveSourceId && (
-                    <Popover
+                  {state && (
+                    <PlaybackGear
+                      state={state}
+                      connected={connected}
+                      run={run}
                       open={panel === "settings"}
                       onOpenChange={(open) => setPanel(open ? "settings" : null)}
-                    >
-                      <PopoverTrigger
-                        ref={gear}
-                        render={<Button variant="ghost" size="icon-lg" />}
-                        data-panel="settings"
-                        aria-label="Playback"
-                        title="Playback"
-                        disabled={!settings}
-                      >
-                        <Settings aria-hidden="true" />
-                      </PopoverTrigger>
-                      {panel === "settings" && settings && (
-                        <PlaybackMenu
-                          {...settings}
-                          tracks={!audioOnly}
-                          trigger={gear.current}
-                          details={
-                            detailHref && (
-                              <ButtonLink
-                                variant="ghost"
-                                className={playbackMenuRow}
-                                render={<Link to={detailHref} />}
-                                aria-label="Details"
-                                onClick={openDetails}
-                              >
-                                Details
-                                <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-                              </ButtonLink>
-                            )
-                          }
-                        />
-                      )}
-                    </Popover>
+                      detailsFocus={gearFocus}
+                    />
                   )}
                   {/* Fullscreen stays bottom right for audio and video, directly under Info beside artwork; an iPhone's
                     pages can't have it. The TV is already fullscreen; only its picture keeps an empty slot so the tools

@@ -22,7 +22,7 @@ const help = [
   ["C", "Toggle subtitles"],
   ["F", "Toggle fullscreen in the player"],
   ["I", "Show or hide info in the player"],
-  ["Shift + N", "Play next"],
+  ["Shift + N", "Next"],
   ["H / S", "Home / Saved"],
   ["/", "Search"],
   [",", "Settings"],

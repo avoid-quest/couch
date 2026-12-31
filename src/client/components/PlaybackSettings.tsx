@@ -21,7 +21,7 @@ import { playbackDefault, type PlaybackDefaultSetting } from "../../shared/playb
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import { videoQualityOffers } from "@/video-quality";
 
-export type PlaybackSettingsProps = {
+type PlaybackSettingsProps = {
   controls?: PlaybackControls;
   entry?: QueueEntry;
   player: ClientPlayerState;
@@ -326,7 +326,7 @@ export const playbackMenuRow = "h-11 w-full justify-start gap-3 rounded-none px-
 /**
  * The gear's menu, as YouTube's: a small menu above the gear over the picture, each row its setting and current value,
  * and a submenu that replaces it in place under a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and
- * Audio track rows; Details ends it. It is the Popover's content; the player owns the Popover and its trigger.
+ * Audio track rows; Details ends it. It is the Popover's content; PlaybackGear owns the Popover and its trigger.
  * `tracks` is false where there is no picture (audio), so Subtitles and Audio stay out.
  */
 export function PlaybackMenu({

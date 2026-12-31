@@ -1,18 +1,14 @@
-import { listeningLive, livePlayback, playbackControls } from "@/session/playback-controls";
+import { listeningLive, livePlayback } from "@/session/playback-controls";
 import { playbackStatus } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import type { ClientSessionState } from "@/session/session";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ChevronRight, ChevronUp, Settings } from "lucide-react";
-import { Link, useRouter, type AnyRouter } from "@tanstack/react-router";
-import { PlaybackMenu, playbackMenuRow } from "@/components/PlaybackSettings";
-import { playbackCapabilities } from "@/components/PlaybackTransport";
-import { isAudioOnly } from "@/sections/now/player-presentation";
+import { ChevronUp } from "lucide-react";
+import { useRouter, type AnyRouter } from "@tanstack/react-router";
+import { PlaybackGear } from "@/components/PlaybackGear";
 import { UpNextButton } from "@/sections/now/UpNextButton";
-import { useStationShow } from "@/sections/home/on-air";
-import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
-import { useShell } from "./shell-context";
-import { Button, Popover, PopoverTrigger } from "@avoid.quest/ui";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
 import { PlaybackTimeline, PlaybackTransport, VolumeButton } from "@/components/PlaybackTransport";
@@ -21,9 +17,7 @@ import { focusPageControl } from "@/navigation";
 import { PlaysOnLine } from "@/sections/shell/PlaysOnLine";
 import { WhereItPlays } from "./Outputs";
 import type { Action } from "../../../shared/protocol";
-import { isRadio } from "../../../shared/radio";
 import { coverAt } from "@/cover";
-import { ButtonLink } from "@/components/ButtonLink";
 
 // Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
 // for a commit during navigation, so the tallest registered one wins.
@@ -136,9 +130,7 @@ export function NowPlayingBar({
   run: (action: Action) => Promise<boolean>;
   onOpen: (panel?: "queue") => void;
 }) {
-  const { credentials } = useShell();
   const [menu, setMenu] = useState(false);
-  const gear = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   // React focus events include this bar's portalled popovers and sheets.
   const focusWithin = useRef(false);
@@ -149,48 +141,16 @@ export function NowPlayingBar({
     },
     [router],
   );
-  const detailNavigation = useDetailNavigation();
-  const programme = useStationShow();
-  const player = state.player;
+  const { title, artwork, station } = useWhatPlays();
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   // The glass takes the playing artwork's colour (docs/design.md, Glass).
-  const light = useArtworkLight(
-    coverAt(programme?.artworkUrl || current?.thumbnail, programme?.images ?? current?.images, 16),
-  );
+  const light = useArtworkLight(coverAt(artwork.thumbnail, artwork.images, 16));
   if (!current) return null;
-  const playback = state.playbacks?.find((item) => item.id === state.playback);
-  const settings =
-    state.preferences && playbackControls(state).programme
-      ? {
-          entry: current,
-          player,
-          ready: playbackCapabilities(state, connected).transportReady,
-          connected,
-          credentials,
-          preferences: state.preferences,
-          profile: state.activeProfile,
-          videoQualities: state.videoQualities,
-          onCommand: run,
-          controls: state.controls,
-        }
-      : null;
-  const details = current.liveSourceId ? undefined : queueItemLocation(current);
-  const radio = isRadio(current);
   // The player's words, less the title shown right above them and the plain states the transport already shows.
   // The status line says where it reconnects.
   const { label, quiet } = playbackStatus(state, connected);
   const status = quiet || listeningLive(state) ? "" : label;
   const at = playsOn(state);
-  const title = programme?.title || current.title;
-  const artwork = programme?.artworkUrl ? (
-    <MediaArtwork
-      thumbnail={programme.artworkUrl}
-      images={programme.images}
-      title={programme.title}
-    />
-  ) : (
-    <MediaArtwork thumbnail={current.thumbnail} images={current.images} title={current.title} />
-  );
   // The band's zones, order and sizes: what plays · Play/Pause, Stop, Next centred · Volume, Where it plays, Up next,
   // the Playback gear, then Open player in the slot where the band has fullscreen, each at the band's target
   // (--player-target) and x; the timeline is the line along its top edge. Phones (below sm) keep Play/Pause,
@@ -229,7 +189,7 @@ export function NowPlayingBar({
             className="relative flex h-14 max-w-28 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-md shadow-[0_.375rem_1rem_rgb(0_0_0/45%)] bg-black/40 max-sm:h-12 max-sm:min-w-12 [&_img]:aspect-auto [&_img]:h-full [&_img]:w-auto [&_img]:max-w-28 [&>span]:aspect-square [&>span]:h-full [&>span]:w-auto"
             onClick={() => onOpen()}
           >
-            {artwork}
+            <MediaArtwork {...artwork} />
           </button>
           <div data-bar-title className="grid min-w-0 flex-1 gap-1">
             <Button
@@ -254,11 +214,7 @@ export function NowPlayingBar({
                 <MediaContext
                   creator={current.creator}
                   collection={current.collection}
-                  radio={
-                    radio && programme && current.source.startsWith("radio:")
-                      ? { id: current.source.slice(6), title: current.title }
-                      : undefined
-                  }
+                  radio={station}
                   className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
                 />
               </PlaysOnLine>
@@ -285,58 +241,15 @@ export function NowPlayingBar({
           />
           {!livePlayback(state) && <WhereItPlays state={state} connected={connected} run={run} />}
           <UpNextButton state={state} className={desktop} onClick={() => onOpen("queue")} />
-          {/* The player's own Playback menu, for whatever plays, here or on another device. A capture has nothing in it. */}
-          {!livePlayback(state) && !current.liveSourceId && (
-            <Popover open={menu} onOpenChange={setMenu}>
-              <PopoverTrigger
-                ref={gear}
-                render={<Button variant="ghost" size="icon-lg" className={desktop} />}
-                data-panel="settings"
-                aria-label="Playback"
-                title="Playback"
-                disabled={!settings}
-              >
-                <Settings aria-hidden="true" />
-              </PopoverTrigger>
-              {menu && settings && (
-                <PlaybackMenu
-                  {...settings}
-                  trigger={gear.current}
-                  tracks={!isAudioOnly(playback, current, player.tracks)}
-                  details={
-                    details && (
-                      <ButtonLink
-                        variant="ghost"
-                        className={playbackMenuRow}
-                        render={<Link to={detailHref(details)} />}
-                        aria-label="Details"
-                        onClick={(event) => {
-                          // As the player's own Details: in the section it was opened from, and Back returns to the gear.
-                          setMenu(false);
-                          if (
-                            event.button ||
-                            event.metaKey ||
-                            event.ctrlKey ||
-                            event.shiftKey ||
-                            event.altKey
-                          )
-                            return;
-                          event.preventDefault();
-                          detailNavigation.open(
-                            details,
-                            '[data-now-playing] button[aria-label="Playback"]',
-                          );
-                        }}
-                      >
-                        Details
-                        <ChevronRight aria-hidden="true" className="-mr-1 ml-auto" />
-                      </ButtonLink>
-                    )
-                  }
-                />
-              )}
-            </Popover>
-          )}
+          <PlaybackGear
+            state={state}
+            connected={connected}
+            run={run}
+            open={menu}
+            onOpenChange={setMenu}
+            detailsFocus={() => '[data-now-playing] button[aria-label="Playback"]'}
+            className={desktop}
+          />
           {/* A mini-player's expand arrow, as YouTube Music's: up, into the player, unlike fullscreen's corners. */}
           <Button
             data-player-last
