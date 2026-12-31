@@ -38,17 +38,21 @@ function page(ids: string[]) {
   let loses: "request" | "answer" | undefined;
   const none = () => undefined;
   const saved = createSaved({
-    later(asked) {
-      const before = kept;
-      kept = kept.filter((id) => !asked.some((item) => item.id === id));
-      const count = before.length - kept.length;
-      return count ? { count, putBack: () => void (kept = before) } : undefined;
+    databasePath: ":memory:",
+    onMove: () => {},
+    takes: {
+      later(asked) {
+        const before = kept;
+        kept = kept.filter((id) => !asked.some((item) => item.id === id));
+        const count = before.length - kept.length;
+        return count ? { count, putBack: () => void (kept = before) } : undefined;
+      },
+      provider: none,
+      radio: none,
+      list: none,
+      played: none,
+      continue: none,
     },
-    provider: none,
-    radio: none,
-    list: none,
-    played: none,
-    continue: none,
   });
   network.mockImplementation((async (input: string, init?: RequestInit) => {
     const lost = loses;

@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { forLaterQuery } from "@/api/for-later";
 import { iptvSourcesQuery } from "@/api/iptv";
+import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { newestQuery, providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery, radioSearchQuery } from "@/api/radio";
+import { isOnHome } from "@/sections/saved/kept";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
@@ -22,12 +24,26 @@ export function useFilledRows(
   const has = (...ids: HomeRow["id"][]) => connected && shown.some((row) => ids.includes(row.id));
   // These results are read lazily by row id, so name their tracked props explicitly; an unread query proxy otherwise
   // re-renders Home whenever staleTime expires or background refetches start.
-  const later = useQuery({
-    ...forLaterQuery(credentials),
-    enabled: has("later"),
-    select: ({ items }) => items.length > 0,
-    notifyOnChangeProps: ["data"],
-  });
+  const kept = [
+    useQuery({
+      ...forLaterQuery(credentials),
+      enabled: has("later"),
+      select: ({ items }) => items.some((item) => isOnHome({ kind: "later", item })),
+      notifyOnChangeProps: ["data", "isPending"],
+    }),
+    useQuery({
+      ...providerFavoritesQuery(credentials),
+      enabled: has("later"),
+      select: ({ favorites }) => favorites.some((item) => isOnHome({ kind: "provider", item })),
+      notifyOnChangeProps: ["data", "isPending"],
+    }),
+    useQuery({
+      ...playlistsQuery(credentials),
+      enabled: has("later"),
+      select: ({ playlists }) => playlists.length > 0,
+      notifyOnChangeProps: ["data", "isPending"],
+    }),
+  ];
   const recent = useQuery({
     ...historyQuery(credentials),
     enabled: has("recent"),
@@ -71,7 +87,11 @@ export function useFilledRows(
   return (id: HomeRow["id"]): boolean | undefined => {
     if (id === "continue") return continued.isPending ? undefined : continued.items.length > 0;
     if (id === "new") return newest.data;
-    if (id === "later") return later.data;
+    if (id === "later")
+      return (
+        kept.some(({ data }) => data) ||
+        (kept.some(({ isPending }) => isPending) ? undefined : false)
+      );
     if (id === "recent") return recent.data;
     if (id === "live-tv") return channels.data;
     if (id === "upNext") {

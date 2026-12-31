@@ -114,7 +114,7 @@ export const providerFavoritesQuery = (credentials: ApiCredentials) =>
     queryKey: ["providers", "favorites"],
     staleTime: 30_000,
     queryFn: ({ signal }) =>
-      apiJson<{ favorites: ProviderItem[]; savedAt?: Record<string, number> }>(
+      apiJson<{ favorites: ProviderItem[]; places: Record<string, number> }>(
         credentials,
         "/api/providers/favorites",
         { signal },

@@ -102,7 +102,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
       totalDuration: null,
     };
     onBack();
-    await removals.fromSaved([{ key: id, kind: "list", item }], { title: name });
+    await removals.fromSaved([{ kind: "list", item }], { title: name });
   };
 
   return (

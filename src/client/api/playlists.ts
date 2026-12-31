@@ -7,7 +7,7 @@ export const playlistsQuery = (credentials: ApiCredentials) =>
     staleTime: 30_000,
     queryKey: ["playlists", "list"],
     queryFn: ({ signal }) =>
-      apiJson<{ playlists: SavedPlaylistSummary[] }>(
+      apiJson<{ playlists: SavedPlaylistSummary[]; places: Record<string, number> }>(
         credentials,
         "/api/playlists",
         { signal },

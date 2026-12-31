@@ -8,7 +8,7 @@ export const forLaterQuery = (credentials: ApiCredentials) =>
     queryKey: ["for-later"],
     staleTime: 30_000,
     queryFn: ({ signal }) =>
-      apiJson<{ items: ForLaterItem[]; savedAt?: Record<string, number> }>(
+      apiJson<{ items: ForLaterItem[]; places: Record<string, number> }>(
         credentials,
         "/api/for-later",
         { signal },

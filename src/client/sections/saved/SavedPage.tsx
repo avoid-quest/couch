@@ -43,7 +43,6 @@ const sortLabels = {
   newest: "Newest",
   name: "Name",
   shortest: "Shortest",
-  own: "Own order",
 } as const satisfies Record<SavedSort, string>;
 const options = <T extends string>(labels: Record<T, string>, values: readonly T[]) =>
   values.map((value) => ({ value, label: labels[value] }));
@@ -126,14 +125,15 @@ function SavedList() {
     void run(all);
   };
   const moves = (kept: Kept): MenuAction[] =>
-    sort !== "own" || kept.kind === "list" || kept.kind === "played"
+    sort !== "newest" || kept.kind === "played"
       ? []
       : ([-1, 1] as const).map((by) => {
           const run = move(kept, by, shown);
           return {
             label: by < 0 ? "Move up" : "Move down",
             disabled: !run,
-            run: run ?? (() => {}),
+            // What failed stands above the list.
+            run: () => void run?.().catch(() => {}),
           };
         });
   const [title, help] = empty[tab ?? "all"] ?? [

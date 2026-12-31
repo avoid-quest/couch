@@ -33,7 +33,7 @@ export const radioFavoritesListQuery = (credentials: ApiCredentials) =>
     staleTime: 30_000,
     queryFn: ({ signal }) =>
       radioRequest(credentials, "favorites", { signal }).then(
-        (r) => r.json() as Promise<{ favorites: RadioStation[]; savedAt?: Record<string, number> }>,
+        (r) => r.json() as Promise<{ favorites: RadioStation[]; places: Record<string, number> }>,
       ),
   });
 

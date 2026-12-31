@@ -132,7 +132,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       return { label: "Open", disabled: !connected, onClick: () => openProvider(kept.item) };
     return { label: "Play", disabled: !canPlay(kept), onClick: () => void play(kept) };
   };
-  /** `moves` are there where the order is one's own. */
+  /** `moves` are there where Saved stands in its own order. */
   const menu = (kept: Kept, moves: MenuAction[]): MenuAction[] => {
     const { kind, item } = kept;
     const isPlayable = canPlay(kept);

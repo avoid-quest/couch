@@ -6,10 +6,10 @@ import { useOptionalSessionGate } from "@/session/session-context";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { ProviderItem } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
-import type { SavedKind } from "../../../shared/saved";
+import { savedDomains, type SavedKind } from "../../../shared/saved";
 import { savedUndoMs } from "../../../shared/undo";
 import type { HistoryItem } from "../../../shared/viewing";
-import type { Kept } from "./kept";
+import type { KeptItem } from "./kept";
 
 export type Favorite =
   | { kind: "provider"; item: ProviderItem }
@@ -25,15 +25,7 @@ const said = {
   played: "Removed from Played",
   continue: "Removed from Continue",
 } as const satisfies Record<SavedKind, string>;
-const queryKeys = {
-  later: "for-later",
-  provider: "providers",
-  radio: "radio",
-  list: "playlists",
-  played: "progress",
-  continue: "progress",
-} as const satisfies Record<SavedKind, string>;
-const removedOf = (kept: Kept): Removed => {
+const removedOf = (kept: KeptItem): Removed => {
   if (kept.kind === "played") return { kind: kept.kind, id: kept.item.mediaId };
   if (kept.kind === "list")
     return { kind: kept.kind, id: kept.item.id, revision: kept.item.revision };
@@ -54,7 +46,7 @@ export function useRemovals(credentials: ApiCredentials) {
     const only = items.length === 1 ? items[0]?.kind : undefined;
     const refresh = () =>
       Promise.all(
-        [...new Set(items.map(({ kind }) => queryKeys[kind]))].map((key) =>
+        [...new Set(items.map(({ kind }) => savedDomains[kind]))].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -95,6 +87,6 @@ export function useRemovals(credentials: ApiCredentials) {
     fromLater: (item: ForLaterItem) => remove([{ kind: "later", id: item.id }], item),
     fromFavorites: ({ kind, item }: Favorite) =>
       remove([{ kind, id: item.id }], kind === "radio" ? aboutStation(item) : item),
-    fromSaved: (all: Kept[], about: About) => remove(all.map(removedOf), about),
+    fromSaved: (all: KeptItem[], about: About) => remove(all.map(removedOf), about),
   };
 }

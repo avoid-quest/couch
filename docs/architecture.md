@@ -154,6 +154,14 @@ each keep theirs, and Undo is a change like any other. A browser that kept a Hom
 of its own before that brings it once (`bringHome`): its shows join, and a row
 stays hidden only if no device that came showed it.
 
+**Saved** is four tables in one order (`src/server/saved-order.ts`): the lowest
+`position` first, whichever table holds it. The lists' stand in a table of their own,
+so that an older Couch can still write its lists. What is saved goes on top. A move says
+which neighbour it goes past, not a whole order, so two people who move things at
+once each keep theirs; the rows it passes take each other's positions, so what is
+out for Undo keeps its own. Home's Saved row reads the same order, without
+channels and stations.
+
 **New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows
 and programmes, each read at most once an hour, four at a time, only while a Home
 is open; one that fails keeps its last answer. An item is new from the day its

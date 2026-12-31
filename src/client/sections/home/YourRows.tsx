@@ -1,19 +1,23 @@
 import { memo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
-import { forLaterQuery } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
-import { historyShape, savedShape, type ArtShape } from "@/art-shape";
+import { historyShape, type ArtShape } from "@/art-shape";
 import { ProgressLine, useDurationClock } from "@/components/DurationBar";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaRow } from "@/components/MediaRow";
 import { MediaTile } from "@/components/MediaTile";
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
+import type { MenuAction } from "@/components/RowMenu";
 import { Shelf } from "@/components/Shelf";
-import { itemLocation, useDetailNavigation } from "@/detail-navigation";
-import { historyCaption, mediaCaption, metaLine, savedCaption } from "@/media-caption";
+import { itemLocation } from "@/detail-navigation";
+import { historyCaption, mediaCaption, metaLine } from "@/media-caption";
+import { factsOf, isOnHome, type Kept } from "@/sections/saved/kept";
+import { useKeptActions } from "@/sections/saved/kept-actions";
+import { useSaved } from "@/sections/saved/useKept";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatSeen } from "@/time-format";
@@ -21,7 +25,7 @@ import type { HistoryItem } from "../../../shared/viewing";
 import { continueCaption, howFar, resumeVerb, timeLeft, type useContinue } from "./continue";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
-import { useHistoryActions, useSavedMenu } from "./item-menus";
+import { useHistoryActions } from "./item-menus";
 import { besideLead, besideRow, Lead } from "./Lead";
 import { RowPlace } from "./RowPlace";
 
@@ -194,51 +198,40 @@ function ContinueShelf({ items, titled = false }: { items: HistoryItem[]; titled
 
 type Holds = ReturnType<typeof useContinue>["holds"];
 
-/** What was saved for later, but for what Continue holds. */
+/** The first of what somebody saved and one plays, in Saved's order, but for what Continue holds. */
 export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
-  const { credentials } = useShell();
-  const { connected } = useSessionGate();
-  const details = useDetailNavigation();
-  const menu = useSavedMenu();
-  const later = useQuery({ ...forLaterQuery(credentials), enabled: connected });
-  const items = useKeptOrder(
-    later.data?.items.filter((item) => item.kind !== "radio" && !item.endless && !holds(item)) ??
-      [],
-    (item) => item.id,
-    !later.isPending,
-  ).slice(0, shelfLength);
+  const router = useRouter();
+  const actions = useKeptActions(
+    (list) => void router.navigate({ to: "/saved", search: { list } }),
+  );
+  const { saved, queries } = useSaved();
+  const items = saved
+    .filter((kept) => isOnHome(kept) && !(kept.kind === "later" && holds(kept.item)))
+    .slice(0, shelfLength);
   const title = homeRowLabels.later;
-  const shape = shelfShape(items.map(savedShape));
-  if (later.error && !later.data)
-    return <DidntLoadShelf title={title} error={later.error} onRetry={later.refetch} />;
+  const shape = shelfShape(items.map((kept) => factsOf(kept).shape));
+  const failing = queries.find(({ query }) => query.error)?.query;
+  if (failing && !items.length)
+    return <DidntLoadShelf title={title} error={failing.error} onRetry={failing.refetch} />;
   return (
     <RowPlace
       id="later"
       title={title}
-      loading={later.isPending}
-      error={later.error}
-      onRetry={later.refetch}
+      // All of Core's lists at once, so that nothing moves as the next one comes.
+      loading={queries.some(({ query }) => query.isPending)}
+      error={failing?.error}
+      onRetry={failing?.refetch}
     >
       {!!items.length && (
         <Shelf title={title} href="/saved">
-          {items.map((item, index) => (
-            <li key={item.id} className="flex shrink-0">
-              <MediaTile
-                natural
-                data-saved-details={item.id}
-                data-page-first={index === 0 || undefined}
-                related={{ collection: item.collection, creator: item.creator }}
+          {items.map((kept, index) => (
+            <li key={kept.key} className="flex shrink-0">
+              <KeptTile
+                kept={kept}
                 shape={shape}
-                own={savedShape(item)}
-                title={savedCaption(item).title}
-                meta={metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)}
-                source={item.url}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                aria-label={`Details ${item.title}`}
-                href={itemLocation("saved", item.id)}
-                onClick={() => details.open(itemLocation("saved", item.id))}
-                menu={menu(item)}
+                pageFirst={index === 0}
+                primary={actions.primary(kept)}
+                menu={actions.menu(kept, [])}
               />
             </li>
           ))}
@@ -247,6 +240,49 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
     </RowPlace>
   );
 });
+
+function KeptTile({
+  kept,
+  shape,
+  pageFirst,
+  primary,
+  menu,
+}: {
+  kept: Kept;
+  shape: ArtShape;
+  pageFirst: boolean;
+  primary: ReturnType<ReturnType<typeof useKeptActions>["primary"]>;
+  menu: MenuAction[];
+}) {
+  const { title, meta, shape: own } = factsOf(kept);
+  const { kind, item } = kept;
+  // A list and a station have no picture of an item, nor a page it leads to.
+  const media = kind === "list" || kind === "radio" ? undefined : item;
+  return (
+    <MediaTile
+      natural
+      data-saved-details={kind === "later" ? item.id : undefined}
+      data-page-first={pageFirst || undefined}
+      related={media && { collection: media.collection, creator: media.creator }}
+      shape={shape}
+      own={own}
+      title={title}
+      meta={
+        kind === "later"
+          ? metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)
+          : meta
+      }
+      source={media?.url}
+      thumbnail={media?.thumbnail}
+      images={media?.images}
+      aria-label={`${primary.label} ${title}`}
+      href={primary.href}
+      disabled={primary.disabled}
+      onClick={primary.onClick}
+      menu={menu}
+    />
+  );
+}
 
 /** What was played lately, but for what Continue holds. */
 export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {

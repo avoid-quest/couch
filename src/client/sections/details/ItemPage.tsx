@@ -17,6 +17,7 @@ import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { radioProgrammesQuery } from "@/api/radio";
 import { useStationSave } from "@/sections/home/on-air";
 import { useRemovals } from "@/sections/saved/removals";
+import { useSaved } from "@/sections/saved/useKept";
 import { DetailHeader } from "@/components/DetailHeader";
 import { tileShape } from "@/components/MediaTile";
 import { hasOnlySound } from "@/art-shape";
@@ -48,7 +49,6 @@ import {
   useOwnSearch,
   type ItemKind,
 } from "@/detail-navigation";
-import { reorderedIds } from "@/lib/order";
 import type { PlayOutput } from "../../../shared/play-on";
 
 type ItemDetails =
@@ -404,26 +404,11 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const client = useQueryClient();
   const action = useDetailAction();
   const { play } = usePlayOn();
-  const list = useQuery({ ...forLaterQuery(shell.credentials), enabled: connected });
-  const items = list.data?.items ?? [];
-  const index = items.findIndex((saved) => saved.id === item.id);
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
+  const { saved, move } = useSaved();
+  const kept = saved.find((other) => other.kind === "later" && other.item.id === item.id);
+  const [up, down] = ([-1, 1] as const).map((by) => kept && move(kept, by));
   const remove = async () => {
     if (await removals.fromLater(item)) navigation.back("/saved");
-  };
-  const move = async (offset: number) => {
-    const adjacent = items[index + offset];
-    const order = adjacent && reorderedIds(items, (saved) => saved.id, item.id, adjacent.id);
-    if (!order) return;
-    await apiSend(
-      shell.credentials,
-      "/api/for-later/reorder",
-      { order: order.map((saved) => saved.id) },
-      "POST",
-      10_000,
-    );
-    await refresh();
   };
   const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
     const send = () => loadForLater(shell.credentials, item.id, mode, on);
@@ -466,13 +451,13 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
           ...browserActions(item.url),
           {
             label: "Move up",
-            disabled: !connected || action.isPending || index <= 0,
-            run: () => action.mutate(() => move(-1)),
+            disabled: !up || action.isPending,
+            run: () => up && action.mutate(up),
           },
           {
             label: "Move down",
-            disabled: !connected || action.isPending || index < 0 || index >= items.length - 1,
-            run: () => action.mutate(() => move(1)),
+            disabled: !down || action.isPending,
+            run: () => down && action.mutate(down),
           },
           {
             label: "Remove",
