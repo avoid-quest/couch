@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ChevronUp } from "lucide-react";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { PlaybackGear } from "@/components/PlaybackGear";
-import { UpNextButton } from "@/sections/now/UpNextButton";
+import { UpNextTool } from "@/sections/now/UpNextTool";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -155,9 +155,10 @@ export function NowPlayingBar({
   state: ClientSessionState;
   connected: boolean;
   run: (action: Action) => Promise<boolean>;
-  onOpen: (panel?: "queue") => void;
+  onOpen: () => void;
 }) {
   const [menu, setMenu] = useState(false);
+  const [queue, setQueue] = useState(false);
   const router = useRouter();
   // React focus events include this bar's portalled popovers and sheets.
   const focusWithin = useRef(false);
@@ -268,7 +269,14 @@ export function NowPlayingBar({
             >
               <ToolVolume state={state} connected={connected} run={run} />
               <DevicesButton state={state} connected={connected} run={run} />
-              <UpNextButton state={state} className={desktop} onClick={() => onOpen("queue")} />
+              <UpNextTool
+                state={state}
+                connected={connected}
+                run={run}
+                open={queue}
+                onOpenChange={setQueue}
+                className={desktop}
+              />
               <PlaybackGear
                 state={state}
                 connected={connected}

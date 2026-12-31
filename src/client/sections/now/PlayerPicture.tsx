@@ -25,7 +25,6 @@ export function PlayerPicture({
   wake,
   panel,
   queueOpen,
-  queueBeside,
   closeQueue,
   closeInfo,
   fullscreen,
@@ -37,7 +36,6 @@ export function PlayerPicture({
   wake: () => void;
   panel: boolean;
   queueOpen: boolean;
-  queueBeside: boolean;
   closeQueue: () => void;
   /** While Info covers the picture, a press beside it only closes it. */
   closeInfo?: () => void;
@@ -85,7 +83,8 @@ export function PlayerPicture({
     playbackControls(state).programme &&
     !!player?.tracks?.some((track) => track.kind === "subtitle");
   const touchGestures = gesturesEnabled && osd && (fullscreen.fullscreen || !fullscreen.supported);
-  const dismissQueue = queueOpen && (osd || queueBeside);
+  // A press beside what is open only closes it.
+  const layerAtPress = useRef(false);
   const shownAtTouch = useRef(shown);
   // The last press's pointer: a tap shows or hides the controls, a click plays or pauses.
   const pointer = useRef<string | null>(null);
@@ -98,7 +97,7 @@ export function PlayerPicture({
   const touchTaps = useTouchTaps(
     () => {
       if (closeInfo) closeInfo();
-      else if (dismissQueue) closeQueue();
+      else if (queueOpen) closeQueue();
       else if (shownAtTouch.current && autoHide) hide();
       else wake();
     },
@@ -156,6 +155,7 @@ export function PlayerPicture({
       onKeyDownCapture={gatherSeeks}
       onPointerDown={(event) => {
         pointer.current = event.pointerType;
+        layerAtPress.current = queueOpen || panel;
         if (event.pointerType !== "touch") return;
         shownAtTouch.current = shown;
         touchTaps.down(event);
@@ -188,10 +188,8 @@ export function PlayerPicture({
       onBlur={() => press.current?.end()}
       onClick={(event) => {
         if (pointer.current === "touch") return;
-        if (closeInfo || dismissQueue) {
-          (closeInfo ?? closeQueue)();
-          return;
-        }
+        if (closeInfo) return closeInfo();
+        if (layerAtPress.current) return;
         // Beside artwork there is no picture to press: a film may play on another device or in mpv's own window.
         if (artworkStage || !active || !playbackId || !transportReady || !pausable) return;
         // A double-click's second click undoes its first, so the double-click only toggles fullscreen.
@@ -199,7 +197,7 @@ export function PlayerPicture({
         void run({ type: "pause", playbackId, paused: clicked.current });
       }}
       onDoubleClick={() => {
-        if (pointer.current !== "touch" && fullscreen.supported && !dismissQueue && !closeInfo)
+        if (pointer.current !== "touch" && fullscreen.supported && !layerAtPress.current)
           void fullscreen.toggle();
       }}
     >
