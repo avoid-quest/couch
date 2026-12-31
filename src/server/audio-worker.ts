@@ -76,7 +76,8 @@ const websocket = new WebSocketServer({
   perMessageDeflate: false,
 });
 server.on("upgrade", (req, socket, head) => {
-  const url = new URL(req.url!, "http://localhost");
+  const url = URL.parse(req.url!, "http://localhost");
+  if (!url) return void socket.destroy();
   const sourceId = url.searchParams.get("source"),
     direct = takeTicket(sourceId, url.searchParams.get("ticket"));
   if (!direct && url.searchParams.get("secret") !== workerData.secret) {
@@ -183,11 +184,15 @@ port.on(
       const entry = groups.get(id);
       if (!entry || entry.epoch !== epoch) return;
       const { group } = entry;
-      if (message.method === "members") group.members(message.args![0] as Member[]);
-      if (message.method === "screens") group.screens(message.args![0] as string[]);
-      if (message.method === "send") group.send(message.args![0] as GroupCommand);
-      if (message.method === "duration")
-        group.duration(message.args![0] as string, message.args![1] as number);
+      try {
+        if (message.method === "members") group.members(message.args![0] as Member[]);
+        if (message.method === "screens") group.screens(message.args![0] as string[]);
+        if (message.method === "send") group.send(message.args![0] as GroupCommand);
+        if (message.method === "duration")
+          group.duration(message.args![0] as string, message.args![1] as number);
+      } catch (error) {
+        group.broke(error);
+      }
       if (message.method === "close") {
         group.close();
         groups.delete(message.group!);

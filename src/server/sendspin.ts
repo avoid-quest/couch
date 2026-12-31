@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { connect, type Socket } from "node:net";
 import type { IncomingMessage } from "node:http";
 import { WebSocket } from "ws";
-import { logPlaybackError } from "./playback-log";
+import { logCrash, logPlaybackError } from "./playback-log";
 import { useHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
 import type { PlayerState } from "../shared/protocol";
@@ -169,6 +169,7 @@ export function createSendspin(options: {
   const fail = (error: Error) => {
     if (closed || failed) return;
     failed = error.message || "The audio worker stopped.";
+    logCrash("The audio worker", error);
     readyReject(error);
     clients.clear();
     stalled.clear();

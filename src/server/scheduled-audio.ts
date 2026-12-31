@@ -16,7 +16,7 @@ import {
 } from "@sonn-audio/node-sendspin";
 import type { AudioSelection, PlaybackCommand, PlayerState } from "../shared/protocol";
 import { loopbackPeer } from "./lan-listener";
-import { ffmpegErrorLog, logPlaybackError, safePlaybackError } from "./playback-log";
+import { ffmpegErrorLog, logCrash, logPlaybackError, safePlaybackError } from "./playback-log";
 import { useHelper } from "./helpers";
 import { audioInput, pictureStartOf } from "./source-preparation";
 import { opusDuration, oggPackets } from "./audio-packets";
@@ -303,10 +303,7 @@ export function createScheduledAudio(options: {
   const validTiming = (ms: number) => Number.isInteger(ms) && ms >= 0 && ms <= timingLimitMs;
   // A failed handler retires its connection, so the device reconnects into a clean session.
   const retire = (socket: WebSocket | undefined, error: unknown) => {
-    console.warn(
-      "Couch: Sendspin session handler failed:",
-      safePlaybackError(error instanceof Error ? error.message : String(error)),
-    );
+    logCrash("Sendspin session", error);
     socket?.terminate();
   };
   // The SDK contains errors thrown by its hooks without reporting them.
@@ -319,6 +316,11 @@ export function createScheduledAudio(options: {
         retire(socketOf.get(session), error);
       }
     };
+  // What a listener is told: an error there ends only its connection.
+  const tell = (clientId: string, action: (session: SendspinSession) => void) => {
+    const session = sessions.get(clientId);
+    if (session) contained(action)(session);
+  };
   const hooks: SendspinSessionHooks = {
     onFormatChanged: contained((session) => {
       for (const group of groups) group.formatChanged(session);
@@ -437,7 +439,7 @@ export function createScheduledAudio(options: {
           ...(run?.base !== undefined && state.status !== "ended" ? { position: position() } : {}),
         }),
       );
-      for (const screen of screens) sessions.get(screen)?.sendMetadata(metadata());
+      for (const screen of screens) tell(screen, (session) => session.sendMetadata(metadata()));
     };
     // Where the sound is on the Sendspin clock (Sendspin metadata progress): pictures follow it.
     // None until a live source has given its first timestamp. Sound that has its time but isn't heard yet is told as
@@ -472,15 +474,15 @@ export function createScheduledAudio(options: {
         : { ...emptyMetadata, progress: timeline() };
     };
     // A screen learns its group, so it never follows another Playback's clock.
-    const watch = (clientId: string) => {
-      const session = sessions.get(clientId);
-      session?.sendGroupUpdate(
-        run?.base !== undefined ? PlaybackStateType.PLAYING : PlaybackStateType.STOPPED,
-        groupId,
-        options.name,
-      );
-      session?.sendMetadata(metadata());
-    };
+    const watch = (clientId: string) =>
+      tell(clientId, (session) => {
+        session.sendGroupUpdate(
+          run?.base !== undefined ? PlaybackStateType.PLAYING : PlaybackStateType.STOPPED,
+          groupId,
+          options.name,
+        );
+        session.sendMetadata(metadata());
+      });
     const soundClock = (current: Run, now: number) => {
       const points = current.clock;
       while (points && points.length > 1 && points[1]!.at <= now) points.shift();
@@ -539,7 +541,7 @@ export function createScheduledAudio(options: {
         if (previous.getClientId() === clientId && previous !== session) {
           run!.cursors.delete(previous);
           run!.live?.left(clientId);
-          previous.sendStreamClear();
+          contained(() => previous.sendStreamClear())(previous);
         }
       if (!session || !run || run.timelineOnly || run.base === undefined) return;
       const wire = asked ?? firstWire(session);
@@ -554,9 +556,11 @@ export function createScheduledAudio(options: {
       clearReceiverError(clientId);
       if (run.cursors.has(session)) return;
       liveListeners()?.add(session);
-      session.sendStreamStart(wireFormat(wire));
-      session.sendGroupUpdate(PlaybackStateType.PLAYING, groupId, options.name);
-      session.sendMetadata(metadata());
+      contained(() => {
+        session.sendStreamStart(wireFormat(wire));
+        session.sendGroupUpdate(PlaybackStateType.PLAYING, groupId, options.name);
+        session.sendMetadata(metadata());
+      })(session);
       // Live already has a common capture-derived lead. Adding a receiver-local
       // deadline would discard different prefixes after capture's encoding delay.
       const warmup = load?.captureIntent === "live" ? 0 : playerLead(session, 0) * 1000;
@@ -571,7 +575,7 @@ export function createScheduledAudio(options: {
       if (giveUp) return;
       for (const member of members) {
         const session = listening(member.deviceId);
-        if (session) action(session);
+        if (session) contained(action)(session);
       }
     };
     // Ends FFmpeg. Speakers drop what they buffered: a paused or seeking Playback goes quiet at once.
@@ -645,6 +649,11 @@ export function createScheduledAudio(options: {
       halt("end");
       state = { ...state, status: "error", buffering: false, error: message };
       report();
+    };
+    // An error of its own ends this group, not the sound of every other.
+    const broke = (error: unknown) => {
+      logCrash("Synced sound", error);
+      fail("The sound stopped. Try again.");
     };
     const restart = async () => {
       const at = position();
@@ -944,6 +953,10 @@ export function createScheduledAudio(options: {
               : {}),
           },
         );
+        // Before its pipes are used: without a free file handle it has none, and the error comes later.
+        child.on("error", () => {
+          if (attempt === generation) fail("Couch couldn't start FFmpeg.");
+        });
         childStarted(child);
         child.once("close", executable.release);
         ffmpeg = undefined; // The child owns the lease until its process and pipes close.
@@ -953,6 +966,7 @@ export function createScheduledAudio(options: {
             void activeProxy.close();
           });
         }
+        if (!child.stdout) return; // Without pipes it didn't start: the error says so.
         const next: Run = {
           child,
           start,
@@ -1018,9 +1032,6 @@ export function createScheduledAudio(options: {
                 seekable: !current.radio,
               };
           }
-        });
-        child.on("error", () => {
-          if (run === next) fail("Couch couldn't start FFmpeg.");
         });
         child.on("close", (code) => {
           if (run !== next) return;
@@ -1121,13 +1132,13 @@ export function createScheduledAudio(options: {
     const startOf = (list: Chunk[]) => list[0]?.offset ?? Infinity;
     // Sends every chunk that is due to every speaker on its wire: one write per speaker.
     // arrived: a captured chunk's wire, which only its own listeners wait for.
-    const tick = (current: Run, arrived?: Wire) => {
+    const advance = (current: Run, arrived?: Wire) => {
       const now = serverNowUs();
       for (const session of current.cursors.keys())
         if (sessions.get(session.getClientId()!) !== session) current.cursors.delete(session);
         else if (!wireOf(session))
           // Its player asked for a format Core doesn't send while its stream was closed.
-          session.sendStreamStart(wireFormat(firstWire(session)!));
+          contained(() => session.sendStreamStart(wireFormat(firstWire(session)!)))(session);
       if (current.timelineOnly) {
         const ended = state.duration !== null && position() >= state.duration;
         const status = ended ? "ended" : now >= current.base! ? "playing" : "loading";
@@ -1271,7 +1282,8 @@ export function createScheduledAudio(options: {
         while (sent[0] && sent[0].end + kept <= now) sent.shift();
         while (list[0] && (current.fixed || current.base + list[0].offset - sendUs <= now)) {
           const chunk = list.shift()!,
-            at = current.base + chunk.offset;
+            // A group that joins a station can begin at a fraction, which an older player's stamps can't hold.
+            at = Math.round(current.base + chunk.offset);
           current.released = Math.max(current.released, chunk.offset + chunk.duration);
           if (current.sourceTimed && at + chunk.duration <= now) continue;
           sent.push({ at, end: at + chunk.duration, data: chunk.data });
@@ -1280,58 +1292,63 @@ export function createScheduledAudio(options: {
         // time. The SDK counts what each player holds (Sendspin Player Buffer Accounting).
         // Cursors already contain only this run's active members.
         for (const [session, cursor] of current.cursors) {
-          const lateUs = later.get(session);
-          if (lateUs === undefined) continue;
-          // The SDK holds a player's stream until it may play (its first state, available) and
-          // drops audio meanwhile, so nothing counts as sent before the stream is open. A stream it
-          // ended (an unavailable player) took its held audio along, so that audio goes again.
-          if (!session.getActiveStreams().includes("player")) {
-            cursor.sent = undefined;
-            cursor.since = now;
-            session.sendStreamStart(wireFormat(wire));
-            if (!session.getActiveStreams().includes("player")) continue;
-          }
-          const first = !cursor.sent;
-          const socket = socketOf.get(session);
-          const before = cursor.sent;
-          let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
-          const until =
-            now +
-            playerLead(session, 0) * 1000 +
-            (first ? firstUs : startUs) +
-            (now - cursor.since) * fillRate;
-          // What follows the last chunk it got, in order: measured capture times can step back a little.
-          // One that has played already left the list, and everything in it follows.
-          for (const chunk of unplaced && !places.has(session)
-            ? []
-            : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
-            if (chunk.at > until) break;
-            if (chunk.at < cursor.start) continue;
-            if (chunk.at + lateUs - delayUs(session) <= now) continue;
-            if (
-              session.timeUntilPlayerCapacityUs(chunk.data.length + session.getAudioHeaderSize()) >
-                0 ||
-              (socket?.bufferedAmount ?? 0) > backlogBytes
-            ) {
-              held = true;
-              break;
+          try {
+            const lateUs = later.get(session);
+            if (lateUs === undefined) continue;
+            // The SDK holds a player's stream until it may play (its first state, available) and
+            // drops audio meanwhile, so nothing counts as sent before the stream is open. A stream it
+            // ended (an unavailable player) took its held audio along, so that audio goes again.
+            if (!session.getActiveStreams().includes("player")) {
+              cursor.sent = undefined;
+              cursor.since = now;
+              session.sendStreamStart(wireFormat(wire));
+              if (!session.getActiveStreams().includes("player")) continue;
             }
-            session.sendPcmAudioFrame({
-              data: chunk.data,
-              timestampUs: chunk.at + (places.has(session) ? ownPlaceMs * 1000 : lateUs),
-              durationUs: chunk.end - chunk.at,
-            });
-            cursor.sent = chunk;
+            const first = !cursor.sent;
+            const socket = socketOf.get(session);
+            const before = cursor.sent;
+            let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
+            const until =
+              now +
+              playerLead(session, 0) * 1000 +
+              (first ? firstUs : startUs) +
+              (now - cursor.since) * fillRate;
+            // What follows the last chunk it got, in order: measured capture times can step back a little.
+            // One that has played already left the list, and everything in it follows.
+            for (const chunk of unplaced && !places.has(session)
+              ? []
+              : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
+              if (chunk.at > until) break;
+              if (chunk.at < cursor.start) continue;
+              if (chunk.at + lateUs - delayUs(session) <= now) continue;
+              if (
+                session.timeUntilPlayerCapacityUs(
+                  chunk.data.length + session.getAudioHeaderSize(),
+                ) > 0 ||
+                (socket?.bufferedAmount ?? 0) > backlogBytes
+              ) {
+                held = true;
+                break;
+              }
+              session.sendPcmAudioFrame({
+                data: chunk.data,
+                timestampUs: chunk.at + (places.has(session) ? ownPlaceMs * 1000 : lateUs),
+                durationUs: chunk.end - chunk.at,
+              });
+              cursor.sent = chunk;
+            }
+            // A speaker at level 0 is silent, so Chrome may run a hidden tab's timers once a minute
+            // (intensive throttling) and space its bursts far apart: quiet doesn't count for it.
+            const quiet =
+              socket !== undefined &&
+              members.find((member) => member.deviceId === session.getClientId())?.level !== 0 &&
+              serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
+            took(session.getClientId()!, { held, sent: cursor.sent !== before, quiet }, now);
+            // Its first sound in this run: it no longer joins.
+            if (first && cursor.sent) options.changed();
+          } catch (error) {
+            retire(socketOf.get(session), error);
           }
-          // A speaker at level 0 is silent, so Chrome may run a hidden tab's timers once a minute
-          // (intensive throttling) and space its bursts far apart: quiet doesn't count for it.
-          const quiet =
-            socket !== undefined &&
-            members.find((member) => member.deviceId === session.getClientId())?.level !== 0 &&
-            serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
-          took(session.getClientId()!, { held, sent: cursor.sent !== before, quiet }, now);
-          // Its first sound in this run: it no longer joins.
-          if (first && cursor.sent) options.changed();
         }
         if (
           current.pipes[wire]?.isPaused() &&
@@ -1365,6 +1382,13 @@ export function createScheduledAudio(options: {
         report();
       }
     };
+    const tick = (current: Run, arrived?: Wire) => {
+      try {
+        advance(current, arrived);
+      } catch (error) {
+        broke(error);
+      }
+    };
     const pause = () => {
       const at = position();
       halt("pause");
@@ -1373,6 +1397,7 @@ export function createScheduledAudio(options: {
     };
 
     const synced = {
+      broke,
       // Whether this speaker has been sent sound in the current run.
       started: (clientId: string) =>
         [...(run?.cursors ?? [])].some(
@@ -1409,24 +1434,26 @@ export function createScheduledAudio(options: {
           if (!next.some((item) => item.deviceId === member.deviceId)) {
             clearReceiverError(member.deviceId);
             forgetBacklog(member.deviceId);
-            sessions.get(member.deviceId)?.sendMetadata(emptyMetadata);
+            tell(member.deviceId, (session) => session.sendMetadata(emptyMetadata));
             run?.live?.left(member.deviceId);
             liveListeners()?.delete(sessions.get(member.deviceId)!);
             for (const session of run?.cursors.keys() ?? [])
               if (session.getClientId() === member.deviceId) {
                 run!.cursors.delete(session);
-                session.sendStreamEnd();
-                session.sendGroupUpdate(PlaybackStateType.STOPPED, groupId, options.name);
+                contained(() => {
+                  session.sendStreamEnd();
+                  session.sendGroupUpdate(PlaybackStateType.STOPPED, groupId, options.name);
+                })(session);
               }
             select(member.deviceId);
           }
         for (const member of next) {
           select(member.deviceId);
-          const session = sessions.get(member.deviceId),
-            old = before.find((item) => item.deviceId === member.deviceId);
-          if (session && old?.level !== member.level)
-            session.sendServerCommand(volumeCommand(member.level));
-          if (session && !old) session.sendMetadata(metadata());
+          const old = before.find((item) => item.deviceId === member.deviceId);
+          tell(member.deviceId, (session) => {
+            if (old?.level !== member.level) session.sendServerCommand(volumeCommand(member.level));
+            if (!old) session.sendMetadata(metadata());
+          });
           begin(member.deviceId);
         }
         options.changed();
@@ -1565,6 +1592,7 @@ export function createScheduledAudio(options: {
       next = undefined;
     };
     const synced = {
+      broke: (error: unknown) => playing.broke(error),
       started: (clientId: string) => playing.started(clientId),
       sourceChanged: (sourceId: string) => playing.sourceChanged(sourceId),
       duration: (playbackId: string, seconds: number) => playing.duration(playbackId, seconds),
@@ -1699,9 +1727,11 @@ export function createScheduledAudio(options: {
       (sessions.has(clientId) ? 0 : undefined),
     connected: (clientId: string) => sessions.has(clientId),
     setDelay(clientId: string, delay: number) {
-      sessions.get(clientId)?.sendServerCommand({
-        player: { command: PlayerCommand.SET_STATIC_DELAY, static_delay_ms: delay },
-      });
+      tell(clientId, (session) =>
+        session.sendServerCommand({
+          player: { command: PlayerCommand.SET_STATIC_DELAY, static_delay_ms: delay },
+        }),
+      );
     },
     drop(clientId: string) {
       for (const [session, socket] of socketOf)

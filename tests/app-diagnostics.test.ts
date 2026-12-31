@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import * as Sentry from "@sentry/node";
 import { appDiagnostic, logAppError, reportAppErrors } from "../app/diagnostics";
 import { redact } from "../packaging/tv/redact.js";
-import { logPlaybackError } from "../src/server/playback-log";
+import { logCrash, logPlaybackError } from "../src/server/playback-log";
 import { sentryOptions } from "../src/shared/sentry";
 
 test("Sentry spans keep route timings without the device address or pairing link", () => {
@@ -232,6 +232,27 @@ test("a reported playback failure names neither the device nor a network address
   expect(sent[0]).toContain("This device can't play this format. Refused by [address]");
   expect(sent[1]).toContain("Couch couldn't prepare this picture.");
   expect(sent[0]).not.toMatch(/Living room|Alice|192\.168|private-signature/);
+});
+
+test("an error nobody expected says by file and line where it arose, and names nobody", () => {
+  const error = new Error("spawn C:\\Users\\Anna Lee\\Couch\\ffmpeg.exe EMFILE");
+  error.stack = [
+    `Error: ${error.message}`,
+    "    at advance (file:///C:/Users/Anna%20Lee/Couch/audio-worker.mjs:12:34)",
+    "    at tick (C:\\Users\\Anna\\Couch\\main.js:56:78)",
+    "    at C:\\Users\\Anna Lee\\Couch\\main.js:90:12",
+    "    at start (/home/anna/couch/build/main.mjs:3:4)",
+  ].join("\n");
+  const warn = console.warn,
+    logged: string[] = [];
+  console.warn = (...parts) => void logged.push(parts.join(" "));
+  try {
+    logCrash("Synced sound", error);
+  } finally {
+    console.warn = warn;
+  }
+  expect(logged[0]).not.toMatch(/anna|lee/i);
+  expect(logged[0]).toMatch(/advance.*audio-worker\.mjs:12:34.*main\.js:56:78.*main\.mjs:3:4/);
 });
 
 test("error reporting keeps the Chromium features that Couch turned on", async () => {

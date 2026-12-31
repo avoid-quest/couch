@@ -41,7 +41,9 @@ intercept its transport or parse its logs. What people do with it is in
 | Group scheduling | Public `getPlayerTiming`, `sendStreamStart`, `sendPcmAudioFrame`, metadata and volume APIs. |
 
 Core's audio worker (`build/audio-worker.mjs`) runs encoding and sessions off
-Core's main thread. An upload that's rejected or silent for five seconds fails
+Core's main thread. An error while it sends to one listener ends only that
+connection, and the page connects again; any other in a group ends only that
+group. An upload that's rejected or silent for five seconds fails
 only its source. When Core itself stands still for less than that, a share goes
 on without the sound that got over two seconds old or that the native reader or
 the sharing page had no room for. A page that still loses sound four seconds
