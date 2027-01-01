@@ -307,10 +307,10 @@ for (const [scheme, stops] of [
         answered: string[] = [];
       listener.on("message", (data) => {
         const answer =
-          /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
+          /^\{"type":"server\/time","payload":\{"client_transmitted":"(?<said>.*)","server_received":\d+,"server_transmitted":\d+\}\}$/u.exec(
             textIn(data)
           );
-        if (answer) answered.push(present(answer[1]));
+        if (answer) answered.push(present(answer.groups?.said));
       });
       const say = (type: string, payload: object) =>
         listener.send(JSON.stringify({ type, payload }));

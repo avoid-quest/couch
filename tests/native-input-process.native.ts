@@ -101,9 +101,9 @@ async function run(inMain: boolean) {
     0,
     `probe ${inMain ? "in main" : "in its process"} failed`
   );
-  const block = output.match(/BLOCK (\d+) (\d+)/u);
+  const block = output.match(/BLOCK (?<start>\d+) (?<end>\d+)/u)?.groups;
   assert.ok(block, "probe blocked main");
-  const [start, end] = [Number(block[1]), Number(block[2])];
+  const [start, end] = [Number(block.start), Number(block.end)];
   let gap = 0;
   for (let i = 1; i < arrivals.length; i++)
     if (

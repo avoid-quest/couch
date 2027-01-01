@@ -289,8 +289,8 @@ async function fixture(
     const response = await fetch(`${hub.origin}/api/connection`, {
       headers: { Origin: hub.origin },
     });
-    const { player } = await bodyOf<{ player: string }>(response);
-    return player;
+    const { player: playerStatus } = await bodyOf<{ player: string }>(response);
+    return playerStatus;
   };
   const connect = async (id: string, token: string) => {
     const socket = new WebSocket(
@@ -333,8 +333,7 @@ async function fixture(
       },
       load: () => {
         const message = messages.findLast(
-          (message) =>
-            message.type === "player" && message.command.type === "load"
+          (sent) => sent.type === "player" && sent.command.type === "load"
         );
         return message?.type === "player"
           ? (message.command as Extract<PlaybackCommand, { type: "load" }>)
@@ -1436,7 +1435,9 @@ const listening = async (pid: number) => {
     handles.map((fd) => readlink(`/proc/${pid}/fd/${fd}`).catch(() => ""))
   );
   const sockets = new Set(
-    all.flatMap((link) => /^socket:\[(\d+)\]$/u.exec(link)?.[1] ?? [])
+    all.flatMap(
+      (link) => /^socket:\[(?<inode>\d+)\]$/u.exec(link)?.groups?.inode ?? []
+    )
   );
   const connections = await readFile(`/proc/${pid}/net/tcp`, "utf8");
   const table = connections
@@ -1604,19 +1605,22 @@ void test(
           const end = data.indexOf("\r\n\r\n");
           if (end < 0) return;
           const headers = data.subarray(0, end).toString(),
-            length = Number(/Content-Length: (\d+)/iu.exec(headers)?.[1] ?? 0);
+            length = Number(
+              /Content-Length: (?<bytes>\d+)/iu.exec(headers)?.groups?.bytes ??
+                0
+            );
           if (data.length < end + 4 + length) return;
           socket.off("data", got);
-          socket.off("close", closed);
+          socket.off("close", hungUp);
           resolve({
             status: Number(headers.split(" ")[1]),
             headers,
             body: data.subarray(end + 4, end + 4 + length),
           });
         };
-        const closed = () => reject(new Error("UxPlay closed the connection"));
+        const hungUp = () => reject(new Error("UxPlay closed the connection"));
         socket.on("data", got);
-        socket.once("close", closed);
+        socket.once("close", hungUp);
         socket.write(
           `SETUP rtsp://127.0.0.1/1 RTSP/1.0\r\nCSeq: ${++sequence}\r\nContent-Type: application/x-apple-binary-plist\r\nContent-Length: ${body.length}\r\n${authorization ? `Authorization: ${authorization}\r\n` : ""}\r\n`
         );
@@ -1626,7 +1630,9 @@ void test(
       return { socket, setup };
     };
     const digest = (challenge: string, password: string) => {
-      const nonce = present(present(/nonce="([^"]+)"/u.exec(challenge))[1]),
+      const nonce = present(
+          /nonce="(?<nonce>[^"]+)"/u.exec(challenge)?.groups?.nonce
+        ),
         uri = "rtsp://127.0.0.1/1";
       return `Digest username="AirPlay", realm="raop", nonce="${nonce}", uri="${uri}", response="${md5(`${md5(`AirPlay:raop:${password}`)}:${nonce}:${md5(`SETUP:${uri}`)}`)}"`;
     };
@@ -1670,9 +1676,9 @@ void test(
     };
     const sync = async (stream: { controlPort: number }) => {
       const udp = createSocket("udp4");
-      const ready = Promise.withResolvers<void>();
-      udp.bind(0, "127.0.0.1", ready.resolve);
-      await ready.promise;
+      const isReady = Promise.withResolvers<void>();
+      udp.bind(0, "127.0.0.1", isReady.resolve);
+      await isReady.promise;
       t.after(() => udp.close());
       const packet = Buffer.alloc(20);
       packet[0] = 0x90;
@@ -1728,9 +1734,9 @@ void test(
       ),
       401
     );
-    const closed = once(stranger.socket, "close");
+    const hungUp = once(stranger.socket, "close");
     void stranger.setup(setupAudio).catch(() => {});
-    await closed;
+    await hungUp;
     await sleep(1_000);
     assert.deepEqual(host.state.liveSources ?? [], []);
     assert.equal(

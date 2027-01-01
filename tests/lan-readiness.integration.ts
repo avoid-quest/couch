@@ -57,11 +57,11 @@ async function fixture(
       reads++;
       return inventory;
     },
-    start: async (next, port) => {
+    start: async (next, listenPort) => {
       await beforeStart?.();
       return serve({
         hostname: next.address,
-        port,
+        port: listenPort,
         tls,
         maxRequestBodySize: 4096,
         fetch: () => Promise.resolve(Response.json({ ok: true })),
@@ -156,7 +156,7 @@ void test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t);
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
+    await assert.rejects(f.lan.refresh(), /isn't on (?:that|a home) network/u);
     f.arrive();
     await f.ready();
   }
@@ -210,7 +210,7 @@ void test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t, { enabled: false });
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
+    await assert.rejects(f.lan.refresh(), /isn't on (?:that|a home) network/u);
     f.arrive();
     await sleep(1_200);
     assert.equal(f.lan.server, null);
@@ -241,7 +241,7 @@ void test(
         return gate;
       },
     });
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
+    await assert.rejects(f.lan.refresh(), /isn't on (?:that|a home) network/u);
     f.arrive();
     const deadline = performance.now() + 2_500;
     while (!starting && performance.now() < deadline) await sleep(20);

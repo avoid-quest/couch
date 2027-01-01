@@ -153,12 +153,12 @@ for (const choice of cases)
       if (path === "/master.m3u8" || path === "/audio-master.m3u8") {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         response.end(path === "/master.m3u8" ? master : audioMaster);
-      } else if (/^\/(en|it)\.m3u8$/u.test(path)) {
+      } else if (/^\/(?:en|it)\.m3u8$/u.test(path)) {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         response.end(
           `#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:6,\n${path.slice(1, 3)}.aac\n${choice.live ? "" : "#EXT-X-ENDLIST\n"}`
         );
-      } else if (/^\/(en|it)\.aac$/u.test(path) || path === "/movie.mka") {
+      } else if (/^\/(?:en|it)\.aac$/u.test(path) || path === "/movie.mka") {
         response.setHeader(
           "Content-Type",
           path.endsWith("aac") ? "audio/aac" : "audio/x-matroska"

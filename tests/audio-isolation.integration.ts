@@ -677,8 +677,9 @@ void test(
       last: Record<string, number> = {},
       print = console.log;
     t.mock.method(console, "log", (line: string) => {
-      const [, id, ms] =
-        / (\S+) live input side opus: (-?\d+) ms/u.exec(line) ?? [];
+      const { id, ms } =
+        / (?<id>\S+) live input side opus: (?<ms>-?\d+) ms/u.exec(line)
+          ?.groups ?? {};
       if (id) {
         moved[id] =
           (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
@@ -1079,12 +1080,15 @@ async function concert(t: TestContext) {
       join(...players: Player[]) {
         members = [
           ...members,
-          ...players.map(({ id }) => ({ deviceId: id, level: 100 })),
+          ...players.map(({ id: itemId }) => ({
+            deviceId: itemId,
+            level: 100,
+          })),
         ];
         group.members(members);
       },
-      leave(player: Player) {
-        members = members.filter(({ deviceId }) => deviceId !== player.id);
+      leave(device: Player) {
+        members = members.filter(({ deviceId }) => deviceId !== device.id);
         group.members(members);
       },
     };

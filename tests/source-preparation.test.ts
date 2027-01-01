@@ -9,7 +9,7 @@ import {
   prepareSource,
 } from "../src/server/source-preparation";
 import type { WebMediaSource } from "../src/server/web-media";
-import { urlOf, present, statusOf } from "./values.fixture";
+import { urlOf, present, statusOf, urisIn } from "./values.fixture";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());
@@ -249,9 +249,7 @@ test("synthetic HLS protects every audio choice and child with playback signatur
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toContain("video");
-    const choices = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
-      present(match[1])
-    );
+    const choices = urisIn(text);
     expect(choices).toHaveLength(2);
     expect(choices.map((uri) => new URL(uri).searchParams.get("url"))).toEqual([
       "https://media.example/en.m3u8",
