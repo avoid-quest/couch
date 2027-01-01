@@ -1,5 +1,4 @@
 import {
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -7,10 +6,9 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import type { VolumeMove } from "@avoid.quest/media/video";
 import { AudioSlider } from "@avoid.quest/ui";
 import { sliders } from "@/navigation";
-import { SessionGateContext } from "@/session/gate-context";
-import type { VolumeMove } from "@/session/move-volume";
 import { isTvPresentation } from "@/session/presentation";
 
 const clamp = (volume: number) => Math.max(0, Math.min(100, Math.round(volume)));
@@ -25,36 +23,28 @@ const isInSlider = ({ target }: { target: EventTarget }) =>
 export function useVolume({
   value,
   disabled,
-  playback,
   step,
   begin,
 }: {
   value: number;
   disabled: boolean;
-  /** Whose Volume it is where that is everything one playback plays on; a device's own names its device. */
-  playback?: string | null;
   /** How far an arrow key goes. */
   step: number;
   begin: () => VolumeMove;
 }) {
-  const gate = useContext(SessionGateContext);
   const [draft, setDraft] = useState<number | null>(null);
   // A focused keyboard edit keeps its target; command acceptance is not a player observation.
   const isByKey = useRef(false);
   const revision = useRef(0);
   const hasMoved = useRef(false);
-  const isMoving = useRef(false);
   const move = useRef<VolumeMove | null>(null);
   // What Core says, which the slider doesn't show while it moves.
   const saved = useRef(value);
   saved.current = value;
   const shown = clamp(draft ?? value);
   const cancel = () => {
-    // Without a device it is for what this window controls, by now maybe another playback: that one keeps its own.
-    const now = playback === undefined ? null : gate?.readObservation();
-    move.current?.cancel(now && now.playback !== playback ? now.player.volume : saved.current);
+    move.current?.cancel(saved.current);
     move.current = null;
-    isMoving.current = false;
     isByKey.current = false;
     revision.current++;
     setDraft(null);
@@ -63,7 +53,6 @@ export function useVolume({
     const committed = ++revision.current;
     const { end } = move.current ?? begin();
     move.current = null;
-    isMoving.current = false;
     void end(clamp(next)).then(
       (accepted) => {
         if (committed === revision.current && (!accepted || !isByKey.current)) setDraft(null);
@@ -74,7 +63,6 @@ export function useVolume({
     );
   };
   const change = (next: number) => {
-    isMoving.current = true;
     setDraft(clamp(next));
     // Not where it is only pressed: a finger there may be about to scroll.
     if (!hasMoved.current) return;
@@ -88,16 +76,12 @@ export function useVolume({
   useEffect(() => {
     window.addEventListener("pagehide", cancel);
     return () => window.removeEventListener("pagehide", cancel);
-  }, [playback]);
+  }, []);
   useEffect(() => {
     if (disabled) cancel();
   }, [disabled]);
   return {
     shown,
-    /** Somebody moves it now, and it isn't what Core says. */
-    isDraft: draft !== null,
-    /** Whether what the slider tells comes from moving it. */
-    isMoving: () => isMoving.current,
     change,
     commit,
     cancel,

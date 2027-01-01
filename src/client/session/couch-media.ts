@@ -26,6 +26,8 @@ export type CouchMediaSource = {
   /** 0–100, as Core reports it. */
   volume: number;
   muted: boolean;
+  /** Whose volume it is, where that isn't everything this window controls. */
+  deviceId?: string;
   subtitles: MediaTrack[];
   /** Where this device's own element has loaded to (buffered.ts). */
   loaded: number | null;
@@ -34,6 +36,27 @@ export type CouchMediaSource = {
 };
 
 type Run = (action: Action) => Promise<boolean>;
+
+const noClock: PlaybackClock = { playbackId: null, position: 0, duration: null, at: 0, rate: 0 };
+/** One device's own volume and Mute, with nothing that plays. */
+export const onlyVolume = (deviceId: string, volume: number, muted: boolean): CouchMediaSource => ({
+  playbackId: null,
+  entryId: null,
+  status: "idle",
+  buffering: false,
+  failed: false,
+  clock: noClock,
+  length: null,
+  seekable: false,
+  endless: false,
+  speed: 1,
+  volume,
+  muted,
+  deviceId,
+  subtitles: [],
+  loaded: null,
+  local: null,
+});
 
 // The adapter tells a new anchor by identity, so each of Core's clocks maps to one object.
 const clocks = new WeakMap<PlaybackClock, RemoteMediaClock>();
@@ -62,6 +85,7 @@ const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
 });
 
 // Each intent is the command Couch's controls always sent to Core.
+const volumeTarget = ({ deviceId }: CouchMediaSource) => (deviceId ? { deviceId } : {});
 const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => ({
   play: ({ restart, fromStart }, playbackId) =>
     restart && source.entryId
@@ -71,8 +95,14 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
   seek: (position, playbackId) => run({ type: "seek", playbackId, position }),
   setRate: (speed, playbackId) => run({ type: "speed", playbackId, speed }),
   holdSpeed: (held, playbackId) => run({ type: "holdSpeed", playbackId, held }),
-  setVolume: (volume) => run({ type: "volume", volume: Math.round(volume * 100) }),
-  setMuted: (muted) => run({ type: "mute", muted }),
+  setVolume: (volume, isMoving) =>
+    run({
+      type: "volume",
+      volume: Math.round(volume * 100),
+      ...volumeTarget(source),
+      ...(isMoving && { moving: true }),
+    }),
+  setMuted: (muted) => run({ type: "mute", muted, ...volumeTarget(source) }),
   selectSubtitle: (index, playbackId) =>
     run({ type: "track", playbackId, kind: "subtitle", index }),
 });

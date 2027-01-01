@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Action } from "../src/shared/protocol";
-import { CouchMedia, type CouchMediaSource } from "../src/client/session/couch-media";
+import { CouchMedia, onlyVolume, type CouchMediaSource } from "../src/client/session/couch-media";
 
 // CouchMedia is what Video.js's controls drive on every device. These lock that every action reaches Core as the
 // command Couch's controls always sent, and that the timeline holds a seek until Core's position reaches it.
@@ -165,4 +165,37 @@ test("a radio that drops while buffering waits for Try again, which Video.js's b
   if (media.paused) void media.play();
   else media.pause();
   expect(sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);
+});
+
+test("the volume goes to Core as steps while a finger turns it, then once to count", async () => {
+  const { media, sent, reply } = harness(source({ muted: true }));
+  media.turnVolume("press");
+  media.turnVolume("move");
+  media.volume = 0.6;
+  await reply(0);
+  media.turnVolume("end");
+  media.volume = 0.62;
+  await Bun.sleep(5);
+  expect(sent).toEqual([
+    { type: "volume", volume: 60, moving: true },
+    { type: "mute", muted: false },
+    { type: "volume", volume: 62 },
+  ]);
+});
+
+test("one device's volume and Mute name that device, and a level of 0 isn't heard again", async () => {
+  const sent: Action[] = [];
+  const media = new CouchMedia(onlyVolume("tv", 40, true), async (action) => !!sent.push(action));
+  media.volume = 0;
+  await Bun.sleep(5);
+  media.volume = 0.32;
+  await Bun.sleep(5);
+  media.muted = true;
+  expect(sent).toEqual([
+    { type: "volume", deviceId: "tv", volume: 0 },
+    { type: "volume", deviceId: "tv", volume: 32 },
+    { type: "mute", deviceId: "tv", muted: false },
+    { type: "mute", deviceId: "tv", muted: true },
+  ]);
+  expect(media.paused).toBe(true);
 });

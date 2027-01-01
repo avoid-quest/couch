@@ -1,11 +1,11 @@
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Monitor, MonitorOff, Volume2, VolumeX } from "lucide-react";
+import { moveVolume } from "@avoid.quest/media/video";
 import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
 import { DeviceName } from "@/components/DeviceName";
 import { RangeControl } from "@/components/RangeControl";
 import { cn } from "@/lib/utils";
-import { moveVolume } from "@/session/move-volume";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { hereToo, soundActions, volumeAction, type Row } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
@@ -169,10 +169,20 @@ function Parts({
             value={level.value}
             disabled={!connected || !level.enabled}
             begin={() =>
-              moveVolume(run, {
-                deviceId: device.id,
+              moveVolume({
                 isMuted: device.muted,
-                last: (volume) => volumeAction(row, volume),
+                setMuted: (muted) => run({ type: "mute", muted, deviceId: device.id }),
+                setVolume: (volume, place) =>
+                  run(
+                    place === "last"
+                      ? volumeAction(row, volume)
+                      : {
+                          type: "volume",
+                          volume,
+                          deviceId: device.id,
+                          ...(place === "step" && { moving: true }),
+                        },
+                  ),
               })
             }
           />

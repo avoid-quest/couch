@@ -67,7 +67,7 @@ export function usePlayerKeys({
         if (
           event.target instanceof Element &&
           event.target.closest(
-            '[data-slot="slider"][data-dragging], [data-slot="seek-bar"][data-dragging]',
+            ':is([data-slot="slider"], [data-slot="slider-control"], [data-slot="seek-bar"])[data-dragging]',
           )
         )
           return;
