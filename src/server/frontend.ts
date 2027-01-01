@@ -40,8 +40,8 @@ export function createFrontend(
         );
     }
   } catch {}
-  for (const path of frontendPaths)
-    if (files.has("/index.html")) files.set(path, files.get("/index.html")!);
+  const index = files.get("/index.html");
+  if (index) for (const path of frontendPaths) files.set(path, index);
   return async (path: string): Promise<Response | null> => {
     const file = files.get(path);
     if (!file)

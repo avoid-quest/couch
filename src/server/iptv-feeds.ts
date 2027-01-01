@@ -181,7 +181,7 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
     if (!line) continue;
     if (line !== line.trim() || /[\u0000-\u001f\u007f]/.test(line))
       return false;
-    const tag = line.split(":", 1)[0]!;
+    const [tag = ""] = line.split(":", 1);
     if (
       /^#EXT-X-(?:ENDLIST|I-FRAMES-ONLY|START|MEDIA|STREAM-INF|I-FRAME-STREAM-INF|SESSION-DATA|SESSION-KEY)$/.test(
         tag
@@ -255,20 +255,20 @@ export function parseGuideChannels(
 } {
   if (Buffer.byteLength(text) > guideLimits.playlistBytes)
     fail("This list is too big (over 2 MB).");
-  const lines = text
+  const [header = "", ...lines] = text
     .replace(/^\uFEFF/, "")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.trim());
-  if (!/^#EXTM3U(?:\s|$)/.test(lines[0] ?? ""))
+  if (!/^#EXTM3U(?:\s|$)/.test(header))
     fail("This isn't a channel list. Enter the link of an M3U list.");
-  const kept = [lines[0]!];
+  const kept = [header];
   let entry: string[] = [],
     awaitingUrl = false,
     needsHeaders = false,
     count = 0,
     headers = 0;
-  for (const line of lines.slice(1)) {
+  for (const line of lines) {
     if (!line) continue;
     if (/^#EXT-X-/i.test(line))
       fail("This is one channel, not a list. Enter the link of an M3U list.");
@@ -350,19 +350,11 @@ const guideProblem = (cause: string) => {
   return "Couch can't read this guide. It must be XMLTV.";
 };
 
-export function parseGuidePrograms(
-  text: string,
-  channels: Pick<PrivateChannel, "id" | "tvgId">[],
-  options: { partial?: boolean; base?: string } = {}
-): GuideProgram[] {
-  const mapping = new Map(
-    channels.map((channel) => [channel.tvgId, channel.id])
-  );
-  let guide: ReturnType<typeof parseXmltv>;
+function readGuide(text: string, channelIds: string[], baseUrl?: string) {
   try {
-    guide = parseXmltv(text, {
-      baseUrl: options.base,
-      channelIds: new Set(mapping.keys()),
+    return parseXmltv(text, {
+      baseUrl,
+      channelIds: new Set(channelIds),
       maxBytes: guideLimits.xmlBytes,
       maxChannels: guideLimits.channels,
       maxProgrammes: guideLimits.programs,
@@ -371,9 +363,20 @@ export function parseGuidePrograms(
   } catch (error) {
     const cause = messageOf(error);
     console.warn(`${new Date().toISOString()} guide unreadable: ${cause}`);
-    fail(guideProblem(cause));
+    throw new GuideError(guideProblem(cause));
   }
-  const defined = new Set(guide!.channels.map((channel) => channel.id));
+}
+
+export function parseGuidePrograms(
+  text: string,
+  channels: Pick<PrivateChannel, "id" | "tvgId">[],
+  options: { partial?: boolean; base?: string } = {}
+): GuideProgram[] {
+  const mapping = new Map(
+    channels.map((channel) => [channel.tvgId, channel.id])
+  );
+  const guide = readGuide(text, [...mapping.keys()], options.base);
+  const defined = new Set(guide.channels.map((channel) => channel.id));
   if (
     !options.partial &&
     channels.some((channel) => !defined.has(channel.tvgId))
@@ -382,7 +385,7 @@ export function parseGuidePrograms(
       "Some of these channels are missing in the guide. Each tvg-id in the list must match an id in the guide."
     );
   const ids = new Set<string>();
-  return guide!.programmes.flatMap((row) => {
+  return guide.programmes.flatMap((row) => {
     const channelId = row.channelId ? mapping.get(row.channelId) : undefined;
     if (!channelId || row.start === undefined || row.end === undefined)
       return [];

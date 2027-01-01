@@ -45,10 +45,11 @@ function headOf(releases: Release[]) {
 
 function wanted(listed: Release[]) {
   let tracks = 0;
-  let index = 0;
-  while (index < listed.length && tracks < maxTracks)
-    tracks += listed[index++]!.tracks;
-  return tracks < maxTracks ? Infinity : index + spareReleases;
+  for (const [index, release] of listed.entries()) {
+    tracks += release.tracks;
+    if (tracks >= maxTracks) return index + 1 + spareReleases;
+  }
+  return Infinity;
 }
 
 function lanes(count: number) {

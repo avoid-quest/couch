@@ -56,6 +56,7 @@ export async function sampleSound(
   try {
     signal.throwIfAborted();
     proxy = await createProxy(signal, source);
+    const { url: proxyUrl } = proxy;
     signal.throwIfAborted();
     const sampledAt = Date.now();
     const pcm = await new Promise<Buffer>((resolve, reject) => {
@@ -74,7 +75,7 @@ export async function sampleSound(
           "-rw_timeout",
           "10000000",
           "-http_proxy",
-          proxy!.url,
+          proxyUrl,
           ...(position
             ? ["-fflags", "+fastseek", "-ss", String(position)]
             : []),
@@ -101,10 +102,10 @@ export async function sampleSound(
           stdio: ["ignore", "pipe", "ignore"],
           env: {
             ...process.env,
-            http_proxy: proxy!.url,
-            https_proxy: proxy!.url,
-            HTTP_PROXY: proxy!.url,
-            HTTPS_PROXY: proxy!.url,
+            http_proxy: proxyUrl,
+            https_proxy: proxyUrl,
+            HTTP_PROXY: proxyUrl,
+            HTTPS_PROXY: proxyUrl,
             all_proxy: "",
             ALL_PROXY: "",
             no_proxy: "",

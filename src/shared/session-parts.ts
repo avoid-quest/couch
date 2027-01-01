@@ -46,7 +46,10 @@ export function createMessageReader() {
     let text = received;
     let message = parseMessage(text);
     if (message.type === "edit") {
-      text = applyEdit(texts.get(message.part)!, message.edit);
+      const before = texts.get(message.part);
+      if (before === undefined)
+        throw new Error(`Couch changed ${message.part} before it sent it.`);
+      text = applyEdit(before, message.edit);
       message = parseMessage(text);
     }
     if (sessionParts.some((part) => part === message.type))

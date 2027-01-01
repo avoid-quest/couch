@@ -55,8 +55,7 @@ function parseStations(text: string, sourceId: string, url: string) {
     );
   let count = 0;
   let needsUrl = false;
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]!;
+  for (const [index, line] of lines.entries()) {
     if (!line) continue;
     if (/^#EXT-X-/i.test(line))
       throw new Error(
@@ -104,7 +103,7 @@ function parseStations(text: string, sourceId: string, url: string) {
       throw new Error(
         "Some station names in this list are missing or too long."
       );
-    const streamUrl = resolveUrl(channel.url!, url);
+    const streamUrl = resolveUrl(channel.url ?? "", url);
     const tvgId = channel.attributes?.["tvg-id"];
     const groupTitle = channel.attributes?.["group-title"]?.trim();
     if (

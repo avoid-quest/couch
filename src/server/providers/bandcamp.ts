@@ -82,7 +82,8 @@ function bcbitsImage(value: unknown): string | undefined {
     /^(?:https?:)?\/\/(f\d+\.bcbits\.com)(\/img\/[a-z0-9_-]+\.(?:jpe?g|png|webp|gif))(?:[?#].*)?$/i.exec(
       value
     );
-  if (match) return `https://${match[1]!.toLowerCase()}${match[2]}`;
+  const [, host, path] = match ?? [];
+  if (host) return `https://${host.toLowerCase()}${path}`;
 }
 
 export function bandcampCover(

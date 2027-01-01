@@ -214,11 +214,11 @@ async function channelPage(
       ["playlists", "Playlists"],
       ["shorts", "Shorts"],
       ["streams", "Live streams"],
-    ].map(([tab, title]) => ({
+    ].map(([tab, title = ""]) => ({
       id: providerItemId("youtube", `${url}/${tab}`),
       provider: "youtube",
       kind: "collection",
-      title: title!,
+      title,
       url: `${url}/${tab}`,
     })),
   });

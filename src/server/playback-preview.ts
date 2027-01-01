@@ -23,16 +23,16 @@ const positiveInteger = (value: unknown): value is number =>
 function dimensions(bytes: Uint8Array) {
   try {
     const header = View.from(bytes.subarray(0, 64 * 1024));
-    const [type, format] =
+    const found =
       bytes[0] === 0x89 && PNG.validate(header)
-        ? ["image/png", PNG]
+        ? { type: "image/png", format: PNG }
         : JPG.validate(header)
-          ? ["image/jpeg", JPG]
+          ? { type: "image/jpeg", format: JPG }
           : WEBP.validate(header)
-            ? ["image/webp", WEBP]
-            : [];
-    if (!format) return;
-    const size = format.calculate(header);
+            ? { type: "image/webp", format: WEBP }
+            : undefined;
+    if (!found) return;
+    const size = found.format.calculate(header);
     if (
       positiveInteger(size.width) &&
       positiveInteger(size.height) &&
@@ -40,7 +40,7 @@ function dimensions(bytes: Uint8Array) {
       size.height <= 8192 &&
       size.width * size.height <= pixelLimit
     )
-      return { ...size, type: type! };
+      return { ...size, type: found.type };
   } catch {}
 }
 
@@ -119,11 +119,13 @@ export async function playbackPreviewResponse(
       return new Response(null, { status: 204, headers });
     const image = new URL(request.url).searchParams.get("image");
     if (image === null) return Response.json(preview.metadata, { headers });
-    if (!/^\d{1,3}$/.test(image) || !preview.images[Number(image)])
-      return new Response(null, { status: 404, headers });
+    const address = /^\d{1,3}$/.test(image)
+      ? preview.images[Number(image)]
+      : undefined;
+    if (!address) return new Response(null, { status: 404, headers });
     let picture;
     try {
-      picture = await readImage(preview.images[Number(image)]!, request.signal);
+      picture = await readImage(address, request.signal);
     } catch {
       check();
       return new Response(null, {
@@ -155,11 +157,14 @@ export async function playbackPreviewResponse(
                 ) / metadata.columns
               )
         : metadata.cues.every(
-            (cue) =>
-              cue.url !== image ||
-              cue.x === undefined ||
-              (cue.x + cue.width! <= size.width &&
-                cue.y! + cue.height! <= size.height)
+            ({ url, x, y, width, height }) =>
+              url !== image ||
+              x === undefined ||
+              (y !== undefined &&
+                width !== undefined &&
+                height !== undefined &&
+                x + width <= size.width &&
+                y + height <= size.height)
           );
     if (!fits) return new Response(null, { status: 204, headers });
     return new Response(Buffer.from(picture.bytes), {

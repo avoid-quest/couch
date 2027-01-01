@@ -17,8 +17,8 @@ export function resolverSearchDomains(text: string, localDomain?: string) {
   return localDomain === undefined ? domains : localDomain.trim().split(/\s+/);
 }
 export function lanNames(host: string, domains: string[]) {
-  const full = host.toLowerCase().replace(/\.$/, ""),
-    short = full.split(".")[0]!;
+  const full = host.toLowerCase().replace(/\.$/, "");
+  const [short = ""] = full.split(".");
   const names = [
     ...domains.map(
       (domain) => `${short}.${domain.toLowerCase().replace(/\.$/, "")}`
@@ -60,7 +60,7 @@ export async function systemLanNames() {
         ...(await run("/usr/sbin/scutil", ["--dns"])).matchAll(
           /^\s*search domain\[\d+\]\s*:\s*(\S+)/gm
         ),
-      ].map((match) => match[1]!);
+      ].flatMap((match) => match[1] ?? []);
     else if (process.platform === "win32") {
       const value: unknown = JSON.parse(
         await run("powershell.exe", [

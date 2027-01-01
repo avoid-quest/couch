@@ -40,6 +40,9 @@ const MAX_PREVIEW_PIXELS = 4_000_000;
 const positiveInt = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
+const isOffset = (value: unknown): value is number =>
+  value === 0 || positiveInt(value);
+
 function previewExpiry(url: URL): number | undefined {
   const raw = url.searchParams.get("expire");
   if (raw === null) return undefined;
@@ -132,16 +135,15 @@ export function previewFromStoryboard(
       image = images.push(url.href) - 1;
     }
     if (cue.x !== undefined || cue.y !== undefined) {
+      const { x, y, width, height } = cue;
       if (
-        !Number.isSafeInteger(cue.x) ||
-        !Number.isSafeInteger(cue.y) ||
-        cue.x! < 0 ||
-        cue.y! < 0 ||
-        !positiveInt(cue.width) ||
-        !positiveInt(cue.height) ||
-        cue.x! + cue.width > 8192 ||
-        cue.y! + cue.height > 8192 ||
-        cue.width * cue.height > MAX_PREVIEW_PIXELS
+        !isOffset(x) ||
+        !isOffset(y) ||
+        !positiveInt(width) ||
+        !positiveInt(height) ||
+        x + width > 8192 ||
+        y + height > 8192 ||
+        width * height > MAX_PREVIEW_PIXELS
       )
         return undefined;
     }

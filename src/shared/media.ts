@@ -20,7 +20,7 @@ export function isMediaFileUrl(url: string) {
       decodeURIComponent(new URL(url).pathname).split("/").at(-1) ?? "";
     return (
       name.includes(".") &&
-      mediaFileExtensions.has(name.split(".").at(-1)!.toLowerCase())
+      mediaFileExtensions.has(name.split(".").at(-1)?.toLowerCase() ?? "")
     );
   } catch {
     return false;

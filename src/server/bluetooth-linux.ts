@@ -49,7 +49,7 @@ const devices = async (filter?: string) =>
   new Set(
     (await run(filter ? ["devices", filter] : ["devices"], 4_000))
       .matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gm)
-      .map((match) => match[1]!)
+      .map(([, address]) => address)
   );
 const blocked = () => {
   try {
@@ -81,7 +81,7 @@ export function linuxBluetooth() {
       operation = { ...operation, status, message };
   };
   const perform = async (action: BluetoothAction, signal: AbortSignal) => {
-    const device = action.device!;
+    const { device = "" } = action;
     if (action.op === "power") await run(["power", "on"], 10_000, signal);
     else if (action.op === "scan")
       await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
@@ -124,12 +124,12 @@ export function linuxBluetooth() {
         ...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gm),
       ]
         .slice(0, 128)
-        .map(([, address, name]) => ({
-          address: address!,
-          name: (name || address!).slice(0, 160),
-          paired: paired.has(address!),
-          trusted: trusted.has(address!),
-          connected: connected.has(address!),
+        .map(([, address = "", name]) => ({
+          address,
+          name: (name || address).slice(0, 160),
+          paired: paired.has(address),
+          trusted: trusted.has(address),
+          connected: connected.has(address),
         })),
       operation,
     };

@@ -46,19 +46,19 @@ export function selectLan(
         netmask: entry.netmask,
       }))
   );
-  if (networks.length === 0)
+  const [best] = networks.toSorted(
+    (a, b) =>
+      priority(a.name) - priority(b.name) ||
+      a.name.localeCompare(b.name, "en") ||
+      (ipv4(a.address) ?? 0) - (ipv4(b.address) ?? 0)
+  );
+  if (!best)
     throw new Error(
       selected || address
         ? "This computer isn't on that network. Connect it again."
         : "This computer isn't on a home network. Connect it to Wi-Fi or a cable first."
     );
-  networks.sort(
-    (a, b) =>
-      priority(a.name) - priority(b.name) ||
-      a.name.localeCompare(b.name, "en") ||
-      ipv4(a.address)! - ipv4(b.address)!
-  );
-  return networks[0]!;
+  return best;
 }
 export function secureOrigin(value: string, port: number) {
   const url = new URL(value);
@@ -334,7 +334,7 @@ export function createLanListener<
         .then(async () => {
           if (enabled && (!active || !network))
             throw new Error("Couch isn't on the network.");
-          const selected = enabled ? network! : selectedNetwork();
+          const selected = (enabled && network) || selectedNetwork();
           const result = await lanUrls(
             selected,
             options.port,
