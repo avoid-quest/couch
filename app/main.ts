@@ -224,6 +224,9 @@ function startCore() {
         "uxplay",
       ),
       COUCH_HOST_TOKEN: token,
+      // With its usual 4 threads Node looks up two names at a time. macOS lets those of this computer on the local network
+      // wait until somebody allows a new app to use it, and two of them held up every website.
+      UV_THREADPOOL_SIZE: "16",
       COUCH_DATA_DIR: dataDir,
       COUCH_PORT: String(port),
       COUCH_TV_PRESENTATION: tv ? "1" : "0",
