@@ -180,9 +180,9 @@ test("native replies are correlated and validate untrusted client state", async 
   const updates = createNativeUpdates((id, action) =>
     sent.push({ id, action })
   );
-  const first = updates
-      .request({ op: "read" })
-      .catch((error) => error as Error),
+  const first = expect(updates.request({ op: "read" })).rejects.toThrow(
+      new Error("Couch's updater didn't respond. Try again.")
+    ),
     second = updates.request({ op: "check" });
   updates.receive({ requestId: "stale", state });
   updates.receive({ requestId: sent[1]!.id, state });
@@ -191,14 +191,12 @@ test("native replies are correlated and validate untrusted client state", async 
     requestId: sent[0]!.id,
     state: { ...state, version: {} } as unknown as UpdateState,
   });
-  expect((await first).message).toBe(
-    "Couch's updater didn't respond. Try again."
+  await first;
+  const pending = expect(updates.request({ op: "read" })).rejects.toThrow(
+    new Error("Couch is restarting.")
   );
-  const pending = updates
-    .request({ op: "read" })
-    .catch((error) => error as Error);
   updates.close();
-  expect((await pending).message).toBe("Couch is restarting.");
+  await pending;
 });
 
 test("malformed release strings in native replies cannot reach remote settings", async () => {
@@ -241,7 +239,7 @@ test("older native replies can omit automatic details, timer activity and failed
   const updates = createNativeUpdates((next) => {
     id = next;
   });
-  for (const reply of [
+  const replies: UpdateState[] = [
     state,
     {
       ...state,
@@ -252,9 +250,10 @@ test("older native replies can omit automatic details, timer activity and failed
         last: { version: null, outcome: "waiting", at: 1, error: null },
       },
     },
-  ]) {
+  ];
+  for (const reply of replies) {
     const result = updates.request({ op: "read" });
-    updates.receive({ requestId: id, state: reply as UpdateState });
+    updates.receive({ requestId: id, state: reply });
     expect(await result).toEqual(reply);
   }
 });
@@ -272,7 +271,7 @@ test("the TV status file and native reply boundary agree on every recorded outco
     "skipped",
     "up-to-date",
     "waiting",
-  ]) {
+  ] as const) {
     const last = parseUpdateOutcome(
       `at=2026-10-06T00:00:00Z\nversion=0.3.1-preview.2\noutcome=${outcome}\nerror=\nfailed=0.3.1-preview.1\n`
     );

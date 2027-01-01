@@ -108,14 +108,20 @@ test("an item moved in Up next goes before the one it was put in front of, or la
       credentials={{ origin: "http://couch", token: "test" }}
       connected
       available
-      nativeHost={false}
-      defaultQuality="auto"
       run={run}
     />
   );
   expect(upNext.items.map(({ id }) => id)).toEqual(["one", "two", "three"]);
-  void upNext.onMove({ id: "three", beforeId: "one" });
-  void upNext.onMove({ id: "one", beforeId: null });
+  void upNext.onMove({
+    id: "three",
+    beforeId: "one",
+    ids: ["three", "one", "two"],
+  });
+  void upNext.onMove({
+    id: "one",
+    beforeId: null,
+    ids: ["two", "three", "one"],
+  });
   expect(sent).toEqual([
     { type: "move", entryId: "three", beforeEntryId: "one" },
     { type: "move", entryId: "one", beforeEntryId: null },

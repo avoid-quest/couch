@@ -26,7 +26,11 @@ import {
   type ProviderId,
   type ProviderItem,
 } from "../src/shared/providers";
-import { radioMatches, type RadioStation } from "../src/shared/radio";
+import {
+  radioMatches,
+  type RadioProgrammeDetails,
+  type RadioStation,
+} from "../src/shared/radio";
 import answers from "./fixtures/search-answers.json";
 
 test("one-character words participate in close and strong matches", () => {
@@ -328,7 +332,10 @@ test("a mistyped word still finds the song, behind what was typed right", () => 
 });
 
 test("kinds show from the top down, and a slow source holds up only its own kind", () => {
-  const of = (id: "songs" | "videos" | "mixes", ...titles: string[]) => ({
+  const of = (
+    id: Parameters<typeof readyGroups>[0][number]["id"],
+    ...titles: string[]
+  ) => ({
     id,
     hits: titles.map((title) => hit("Any", title)),
   });
@@ -359,10 +366,14 @@ test("a station matches every word of the query in any order, accents folded", (
     name: "Lyl Radio",
     url: "https://example.com/live",
   } as RadioStation;
-  const show = {
+  const show: RadioProgrammeDetails = {
+    stationId: "lyl",
+    provider: "radio",
     title: "DJ Alé",
     artist: "DJ Alé",
     categories: ["Baile Funk"],
+    sampledAt: 0,
+    expiresAt: 1,
   };
   expect(radioMatches(station, "dj ale", show)).toBe(true);
   expect(radioMatches(station, "ale lyl", show)).toBe(true);
@@ -575,55 +586,61 @@ test("the same hits lead with the same one whoever answered first, and the one s
   expect(leads(channel, playlist)).toEqual([channel, channel]);
 });
 
-type Answer = [
-  title: string,
-  url: string,
-  kind?: "media" | "collection" | "channel",
-  creator?: string | null,
-  subtitle?: string | null,
-  duration?: number | null,
-  live?: boolean,
-];
+type Answer = (string | number | boolean | null)[];
 const recorded: Record<string, Record<string, Answer[]>> = answers;
+const readAnswer = ([
+  title,
+  url,
+  kind = "media",
+  creator,
+  subtitle,
+  duration,
+  live,
+]: Answer) => ({
+  title: String(title),
+  url: String(url),
+  kind: String(kind),
+  creator: creator ? String(creator) : undefined,
+  subtitle,
+  duration: typeof duration === "number" ? duration : null,
+  live: live === true,
+});
 const music = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"];
 function recordedHits(query: string, without: string[] = []) {
   const hits = Object.entries(recorded[query] ?? {})
     .filter(([id]) => !without.includes(id))
     .flatMap(([id, found]) =>
-      found.map(
-        (
-          [title, url, kind = "media", creator, subtitle, duration, live],
-          index
-        ) => {
-          const base = { id: `${id}:${index}`, title, url };
-          if (id === "avoid" || id === "directory") {
-            const source = id === "avoid" ? "avoid radio" : "Radio directory";
-            return { ...base, source, meta: source, kind: "Radio", live: true };
-          }
-          const provider = id as ProviderId;
-          const source = providerNames[provider];
-          return {
-            ...base,
-            source,
-            meta: [subtitle, source].filter(Boolean).join(" · "),
-            kind: music.includes(id)
-              ? "Music"
-              : kind !== "media"
-                ? "Channels"
-                : live
-                  ? "Stream"
-                  : "Video",
-            collection: collectionLabel({
-              provider,
-              kind,
-              url,
-            } as ProviderItem),
-            creator: creator ? { title: creator, url } : undefined,
-            duration,
-            live,
-          };
+      found.map((answer, index) => {
+        const { title, url, kind, creator, subtitle, duration, live } =
+          readAnswer(answer);
+        const base = { id: `${id}:${index}`, title, url };
+        if (id === "avoid" || id === "directory") {
+          const source = id === "avoid" ? "avoid radio" : "Radio directory";
+          return { ...base, source, meta: source, kind: "Radio", live: true };
         }
-      )
+        const provider = id as ProviderId;
+        const source = providerNames[provider];
+        return {
+          ...base,
+          source,
+          meta: [subtitle, source].filter(Boolean).join(" · "),
+          kind: music.includes(id)
+            ? "Music"
+            : kind !== "media"
+              ? "Channels"
+              : live
+                ? "Stream"
+                : "Video",
+          collection: collectionLabel({
+            provider,
+            kind,
+            url,
+          } as ProviderItem),
+          creator: creator ? { title: creator, url } : undefined,
+          duration,
+          live,
+        };
+      })
     ) as SearchHit[];
   return groupHits(summariesOf(...hits), {
     query,
@@ -993,7 +1010,7 @@ test("a series leads before an episode left halfway, whoever answered first", ()
     [series, episode],
   ])
     expect(bestMatch(hits, { query, asking: [], elapsed: 300 })).toBe(series);
-  const saved = { ...series, id: "saved:7", held: true };
+  const saved: SearchHit = { ...series, id: "saved:7", held: true };
   expect(
     bestMatch([episode, saved], { query, asking: [source], elapsed: 0 })
   ).toBe(saved);
@@ -1097,7 +1114,7 @@ test("an episode left halfway never leads, whoever answered first", () => {
 test("what leads still does once somebody saves it", () => {
   const query = "harbour";
   const online = { ...harbour("sc:7"), title: "Harbour Lights" };
-  const saved = { ...online, id: "saved:7", held: true };
+  const saved: SearchHit = { ...online, id: "saved:7", held: true };
   const other = {
     ...hit("YouTube", "Harbour Lights live"),
     kind: "Video",

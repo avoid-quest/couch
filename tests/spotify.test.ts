@@ -280,13 +280,9 @@ test("Spotify search reads the web player's results with its anonymous token, to
   expect(page.items[9]!.thumbnail).toStartWith("https://mosaic.scdn.co/640/");
   const twin = structuredClone(spotifySearch);
   const playlists = twin.data.searchV2.playlists.items;
-  playlists.push({
-    ...playlists[0]!,
-    data: {
-      ...playlists[0]!.data,
-      uri: "spotify:playlist:0000000000000000000000",
-    },
-  });
+  const copy = structuredClone(playlists[0]!);
+  copy.data.uri = "spotify:playlist:0000000000000000000000";
+  playlists.push(copy);
   const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({
     query: "x",
   });

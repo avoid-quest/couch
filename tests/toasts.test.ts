@@ -24,7 +24,7 @@ afterEach(() => {
 const nothing = () => {};
 
 test("a new line replaces the last, and a list that loads is back once it is gone", () => {
-  const isOver = loading("A list");
+  const isOver = loading();
   undoable("Queued", nothing);
   undoable("Removed", nothing);
   expect(currentLine()?.text).toBe("Removed");
@@ -37,8 +37,8 @@ test("a new line replaces the last, and a list that loads is back once it is gon
 });
 
 test("two lists that load say so until both are done", () => {
-  const slowIsOver = loading("A long list");
-  loading("A short list")();
+  const slowIsOver = loading();
+  loading()();
   expect(currentLine()?.kind).toBe("loading");
   slowIsOver();
   expect(currentLine()).toBeUndefined();
@@ -47,7 +47,7 @@ test("two lists that load say so until both are done", () => {
 test("nothing covers, replaces or closes Tap to hear: without the tap this device stays silent", () => {
   waitingForTap(nothing);
   failed("The sound didn't start.", new Error("audio context closed"));
-  const isOver = loading("A list");
+  const isOver = loading();
   expect(currentLine()?.kind).toBe("tap-to-hear");
   isOver();
   close();

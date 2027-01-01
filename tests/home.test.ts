@@ -34,7 +34,7 @@ function house() {
       new Request(`http://couch.test${path}`, {
         method: body ? "POST" : "GET",
         headers: { "Content-Type": "application/json" },
-        body: body && JSON.stringify(body),
+        body: body ? JSON.stringify(body) : undefined,
       }),
       undefined,
       pairedAt
@@ -314,7 +314,7 @@ test("New stands under Continue also for somebody who had arranged their Home be
   if (own) await home.bring(own.rows, own.arranged);
   const rows = ids(await home.rows());
   expect(rows[rows.indexOf("continue") + 1]).toBe("new");
-  expect(rows.filter((id) => id !== "new")).toEqual(ids(before));
+  expect<string[]>(rows.filter((id) => id !== "new")).toEqual(ids(before));
   home.close();
 });
 

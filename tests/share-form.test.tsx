@@ -36,7 +36,7 @@ void mock.module("../src/client/session/device-id", () => ({
 }));
 let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
-const send = async (action: Action) => void sent.push(action);
+const send = async (action: Action): Promise<void> => void sent.push(action);
 let command = send;
 void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({

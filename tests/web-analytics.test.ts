@@ -1,16 +1,19 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
 import { ALL } from "../apps/web/src/pages/u/[...path]";
+import { standIn } from "./values.fixture";
 
 afterEach(() => {
   mock.restore();
 });
 
 function proxy(path: string, init?: RequestInit) {
-  return ALL({
-    params: { path },
-    request: new Request(`https://couch.avoid.quest/u/${path}`, init),
-  } as Parameters<typeof ALL>[0]);
+  return ALL(
+    standIn<Parameters<typeof ALL>[0]>({
+      params: { path },
+      request: new Request(`https://couch.avoid.quest/u/${path}`, init),
+    })
+  );
 }
 
 test("the tracker stays on the fixed upstream and caches no cookies", async () => {

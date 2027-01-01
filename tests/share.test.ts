@@ -12,7 +12,11 @@ import {
 import { routeOf } from "../src/client/session/live-route";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { LiveSource } from "../src/shared/live-input";
-import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
+import type {
+  Action,
+  DeviceSummary,
+  PlaybackSummary,
+} from "../src/shared/protocol";
 
 const device = (
   id: string,
@@ -139,7 +143,7 @@ describe("who's watching", () => {
   test("leaves out an offline device whose output stays in the playback", () => {
     const away = {
       ...state,
-      devices: state.devices.map((item) =>
+      devices: state.devices?.map((item) =>
         item.id === "tv" ? { ...item, online: false } : item
       ),
     } as ClientSessionState;
@@ -277,7 +281,7 @@ describe("the devices of a running share", () => {
 
   test("are heard when they join muted", () => {
     const muted = device("tv", { muted: true });
-    const unmute = { type: "mute", deviceId: "tv", muted: false };
+    const unmute: Action = { type: "mute", deviceId: "tv", muted: false };
     expect(press(house([], [muted]), "tv")).toContainEqual(unmute);
     expect(
       press(house([shared("share", [on("phone")])], [muted]), "tv")

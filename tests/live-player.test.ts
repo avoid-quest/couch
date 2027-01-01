@@ -145,7 +145,7 @@ class FixtureNode {
           this.epoch = message.epoch;
           this.frames = [];
           this.lengths = [];
-        } else {
+        } else if (message.type === "chunk") {
           this.chunks++;
           this.frames.push(message.chunk.frame + message.offset);
           this.lengths.push(message.chunk.channels[0]!.length);
@@ -235,8 +235,7 @@ Object.assign(globalThis, {
 const { LiveFeed } = await import("../src/client/session/live-feed");
 const { endReady, getReady, LivePlayer } =
   await import("../src/client/session/live-player");
-const config = { playerId: "fixture", baseUrl: "http://localhost" };
-const live = () => new LivePlayer({ ...config, minBufferMs: 0 }, true);
+const live = () => new LivePlayer({ minBufferMs: 0 }, true);
 const flush = (core: FixtureCore) => core.onVolumeUpdate();
 const readsMs = 150;
 
@@ -303,7 +302,7 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
   getReady();
   expect(workers).toHaveLength(1);
   const [ready] = workers as [FixtureWorker];
-  new LivePlayer(config, false).destroy();
+  new LivePlayer({}, false).destroy();
   expect(ready.feed).toBeUndefined();
   live().destroy();
   expect(ready.feed).toBeDefined();
@@ -323,7 +322,7 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
 test("a Worker that waits loads the decoder, and tells the page where that fails", async () => {
   const { reportError } = globalThis,
     before = opus,
-    told = mock(() => {}),
+    told = mock((_error: unknown) => {}),
     failure = new Error("offline");
   await import("../src/client/session/live-feed-worker");
   globalThis.reportError = told;
@@ -428,7 +427,7 @@ test.each([
 
 test("a room in the Linux app never asks for the short output", async () => {
   using app = linuxApp();
-  const player = new LivePlayer(config, false);
+  const player = new LivePlayer({}, false);
   try {
     const unlocked = player.unlock();
     loaded();
@@ -668,7 +667,7 @@ const startsOnPage = () => {
 
 test("where no worklet plays well the page starts Live's sound itself, and none before a tap allows it", async () => {
   const { starts, end } = startsOnPage(),
-    player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+    player = new LivePlayer({ minBufferMs: 0 }, true, false);
   try {
     await player.unlock();
     const [context] = contexts as [FixtureContext],
@@ -706,7 +705,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
 });
 
 async function room() {
-  const player = new LivePlayer(config, false),
+  const player = new LivePlayer({}, false),
     core = cores.at(-1)!;
   const unlock = async () => {
     const unlocked = player.unlock();
@@ -881,7 +880,7 @@ test("a song that starts in a moment is before its beginning until then", async 
 });
 
 test("a page that only shows a room's picture still tells its Worker its clock", async () => {
-  const player = new LivePlayer(config, false);
+  const player = new LivePlayer({}, false);
   try {
     const feed = workers[0]!.feed!;
     feed["page"] = pageClock();
@@ -894,7 +893,7 @@ test("a page that only shows a room's picture still tells its Worker its clock",
 });
 
 async function timed() {
-  const player = new LivePlayer(config, false);
+  const player = new LivePlayer({}, false);
   const unlocked = player.unlock();
   loaded();
   await unlocked;
@@ -1039,7 +1038,7 @@ const sharing = async (run: () => Promise<void>) => {
 test("a page that starts Live's sound itself finds it in the shared ring, with no message for a chunk", () =>
   sharing(async () => {
     const { starts, end } = startsOnPage(),
-      player = new LivePlayer({ ...config, minBufferMs: 0 }, true, false);
+      player = new LivePlayer({ minBufferMs: 0 }, true, false);
     try {
       await player.unlock();
       const [context] = contexts as [FixtureContext],

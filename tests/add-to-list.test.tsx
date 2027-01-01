@@ -3,18 +3,12 @@ import { expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type { Target } from "../src/client/sections/now/AddToList";
 import type { QueueEntry } from "../src/shared/protocol";
 
 type Add = {
-  mutationFn: (target: {
-    path: string;
-    name: string;
-    body: object;
-  }) => Promise<unknown>;
-  onSuccess: (
-    answer: unknown,
-    target: { path: string; name: string; body: object }
-  ) => unknown;
+  mutationFn: (target: Target) => Promise<unknown>;
+  onSuccess: (answer: unknown, target: Target) => unknown;
 };
 let add: Add | undefined;
 const query = await import("@tanstack/react-query");

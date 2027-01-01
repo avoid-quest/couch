@@ -145,6 +145,7 @@ function press(key: string) {
         supported: false,
         fullscreen: false,
         toggle: async () => {},
+        exit: async () => {},
       },
     });
     return null;

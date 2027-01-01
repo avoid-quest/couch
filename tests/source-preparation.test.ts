@@ -7,6 +7,7 @@ import {
   playlistLimit,
   prepareSource,
 } from "../src/server/source-preparation";
+import type { WebMediaSource } from "../src/server/web-media";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());
@@ -35,7 +36,11 @@ test("sound-only preparation and protected delivery never fetch a separate video
     audioSource: "https://audio.example/audio.m4a",
     publicNetwork: true,
   };
-  const selected = await prepareSource(media, channels, signal());
+  const selected = await prepareSource<WebMediaSource>(
+    media,
+    channels,
+    signal()
+  );
   const fetched: string[] = [],
     sent: Headers[] = [];
   const relay = createPassThrough(() => true, (async (url, init) => {
@@ -178,7 +183,11 @@ test("synthetic classification uses redirected audio destinations without granti
 test("synthetic HLS protects every audio choice and child with playback signatures and origin-scoped credentials", async () => {
   const source = "https://media.example/master.m3u8";
   request.mockResolvedValue(manifest(master));
-  const selected = await prepareSource({ source }, channels, signal());
+  const selected = await prepareSource<WebMediaSource>(
+    { source },
+    channels,
+    signal()
+  );
   request.mockReset();
   request.mockRejectedValue(new Error("Protected media used raw fetch."));
   const fetched: Array<{ url: string; headers: Headers }> = [];

@@ -147,7 +147,7 @@ test("Core serves its pages cross-origin isolated and openDAW's engine as WebAss
       ["/", "text/html;charset=utf-8"],
       ["/opendaw/processors.js", "text/javascript;charset=utf-8"],
       ["/opendaw/wasm/engine.wasm", "application/wasm"],
-    ]) {
+    ] as const) {
       const response = await frontend(path);
       expect(response?.headers.get("Content-Type")).toBe(type);
       expect(response?.headers.get("Cross-Origin-Opener-Policy")).toBe(
@@ -250,10 +250,8 @@ test("turning the gain of a band that openDAW starts off switches it on, and Cor
   ).toEqual([turned]);
   for (const name of ["midBell.frequency", "midBell.q", "lowPass.q"])
     expect(turnKnob(eq, knob("Revamp", name), 2)).toEqual({ ...eq, [name]: 2 });
-  expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual({
-    ...turned,
-    "midBell.q": 2,
-  });
+  const sharper = { ...turned, "midBell.q": 2 };
+  expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual(sharper);
   const cut = turnKnob(eq, knob("Revamp", "lowPass.frequency"), 900);
   expect(cut).toEqual({
     ...eq,

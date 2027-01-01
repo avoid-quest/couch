@@ -52,8 +52,6 @@ test("a long Up next draws its first rows; all of it, with what follows, on Back
             credentials={{ origin: "http://couch", token: "test" }}
             connected
             available
-            nativeHost={false}
-            defaultQuality="auto"
             run={async () => true}
           />
         </QueryClientProvider>

@@ -2,7 +2,15 @@ import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { runInNewContext } from "node:vm";
 
-import type { MessageBoxOptions, Session, WebContents } from "electron";
+import type {
+  MessageBoxOptions,
+  Session,
+  WebContents,
+  WebFrameMain,
+} from "electron";
+
+import type { CaptureSource } from "../src/shared/capture";
+import { standIn } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/capture.ts"],
@@ -19,7 +27,16 @@ type Request = NonNullable<
 type Display = NonNullable<
   Parameters<Session["setDisplayMediaRequestHandler"]>[0]
 >;
-const screen = { id: "screen:1:0", name: "Studio display", kind: "screen" };
+const screen: CaptureSource = {
+  id: "screen:1:0",
+  name: "Studio display",
+  kind: "screen",
+};
+const music: CaptureSource = {
+  id: "window:2:0",
+  name: "Music app",
+  kind: "window",
+};
 
 type Prompt = (options: MessageBoxOptions) => Promise<{ response: number }>;
 
@@ -32,7 +49,10 @@ function harness(
   let now = 1000;
   let check!: Check, request!: Request, display!: Display;
   let url = "http://localhost:4100";
-  const contents = { mainFrame: { url } } as unknown as WebContents;
+  const mainFrame = { url };
+  const contents = standIn<WebContents>({
+    mainFrame: standIn<WebFrameMain>(mainFrame),
+  });
   const window = { id: 1 };
   const prompts: { parent: unknown; options: MessageBoxOptions }[] = [];
   const list = [screen, { id: "window:2:0", name: "Music app" }];
@@ -89,7 +109,7 @@ function harness(
       now += 30_001;
     },
     navigate(next: string) {
-      contents.mainFrame.url = next;
+      mainFrame.url = next;
     },
     selectCouch(next: string) {
       url = next;
@@ -149,10 +169,7 @@ function harness(
 
 test("a selected display grants one local request with system audio", async () => {
   const h = harness();
-  expect(await h.capture.sources()).toEqual([
-    screen,
-    { id: "window:2:0", name: "Music app", kind: "window" },
-  ]);
+  expect(await h.capture.sources()).toEqual([screen, music]);
   expect(h.check("display-capture")).toBe(false);
   await h.capture.prepare({ kind: "system-audio", sourceId: screen.id });
   expect(h.check("display-capture")).toBe(true);
@@ -388,9 +405,7 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   expect(h.prompts).toHaveLength(2);
 
   await h.capture.prepare({ kind: "screen", sourceId: "window:2:0" });
-  expect(await h.display()).toEqual({
-    video: { id: "window:2:0", name: "Music app", kind: "window" },
-  });
+  expect(await h.display()).toEqual({ video: music });
   await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
   expect(await h.display({ audioRequested: false })).toEqual({ video: screen });
 

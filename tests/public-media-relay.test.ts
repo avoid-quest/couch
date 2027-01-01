@@ -65,7 +65,7 @@ function fixture() {
   const prepare = (
     url = source,
     playbackId = "playing",
-    destination = target,
+    destination: Parameters<typeof relay.prepare>[3] = target,
     headers: Record<string, string> = {}
   ) =>
     relay.prepare(

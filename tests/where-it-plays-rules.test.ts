@@ -19,6 +19,7 @@ import {
 } from "../src/client/session/where-it-plays";
 import type { LiveSource } from "../src/shared/live-input";
 import type {
+  Action,
   DeviceSummary,
   Output,
   PlaybackSummary,
@@ -76,6 +77,8 @@ function session({
     id: "film",
     title: "Montalbano",
     status: "playing",
+    mode: "direct",
+    plays: "media",
     outputs,
     ...film,
   };
@@ -101,13 +104,17 @@ function session({
 const rows = (state: ClientSessionState) => picker(state, { here }).rows;
 const row = (state: ClientSessionState, id: string) =>
   rows(state).find((item) => item.device.id === id)!;
-const radio = (outputs: Output[]): PlaybackSummary => ({
-  id: "radio",
-  title: "avoid radio",
-  status: "paused",
-  outputs,
-  audioOnly: true,
-});
+const other = (
+  summary: Omit<PlaybackSummary, "mode" | "plays"> & Partial<PlaybackSummary>
+): PlaybackSummary => ({ mode: "direct", plays: "media", ...summary });
+const radio = (outputs: Output[]) =>
+  other({
+    id: "radio",
+    title: "avoid radio",
+    status: "paused",
+    outputs,
+    audioOnly: true,
+  });
 const screen = {
   id: "s",
   deviceId: "mac",
@@ -265,12 +272,12 @@ describe("Picture and Sound", () => {
     const state = session({
       devices: [device("phone", { sharing: { audio: true, video: false } })],
       others: [
-        {
+        other({
           id: "own",
           title: "Own",
           status: "playing",
           outputs: [both("phone", { local: true })],
-        },
+        }),
       ],
     });
     expect(row(state, "phone")).toMatchObject({
@@ -283,7 +290,9 @@ describe("Picture and Sound", () => {
     const status = (status: PlaybackSummary["status"]) =>
       row(
         session({
-          others: [{ id: "x", title: "Song", status, outputs: [both("tv")] }],
+          others: [
+            other({ id: "x", title: "Song", status, outputs: [both("tv")] }),
+          ],
         }),
         "tv"
       ).status;
@@ -295,13 +304,13 @@ describe("Picture and Sound", () => {
     const state = session({
       devices: [device("phone", { sharing: { audio: true, video: false } })],
       others: [
-        {
+        other({
           id: "src",
           title: "Screen",
           status: "playing",
           outputs: [],
           held: both("phone", { local: true }),
-        },
+        }),
       ],
     });
     expect(row(state, "phone")).toMatchObject({
@@ -341,7 +350,7 @@ describe("Picture and Sound", () => {
       }),
       "tv"
     );
-    const unmute = { type: "mute", deviceId: "tv", muted: false };
+    const unmute: Action = { type: "mute", deviceId: "tv", muted: false };
     expect(soundActions(muted, muted.sound.action)).toEqual([
       muted.sound.action,
       unmute,
@@ -443,12 +452,12 @@ describe("consent", () => {
     const state = session({
       devices: foreign({ audio: true, video: false }),
       others: [
-        {
+        other({
           id: "own",
           title: "Own",
           status: "playing",
           outputs: [both("phone", { local: true })],
-        },
+        }),
       ],
     });
     expect(row(state, "phone")).toMatchObject({
@@ -467,12 +476,12 @@ describe("consent", () => {
       ],
       outputs: [both("tv")],
       others: [
-        {
+        other({
           id: "mine",
           title: "Mine",
           status: "playing",
           outputs: [both(here, { local: true })],
-        },
+        }),
       ],
     });
     expect(row(own, here)).toMatchObject({
@@ -628,14 +637,14 @@ describe("whether a device plays it", () => {
         session({
           devices: [device(here, { host }), device("phone")],
           others: [
-            {
+            other({
               id: "gig",
               title: "Evening at the Loft",
               mode: "live",
               plays: "sound",
               status: "playing",
               outputs: [sound("phone")],
-            },
+            }),
           ],
         }),
         "phone"
