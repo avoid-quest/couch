@@ -71,7 +71,7 @@ export const isUpdateChannel = (value: unknown): value is UpdateChannel =>
 export const isUpdateVersion = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 80 &&
-  /^\d+\.\d+\.\d+(-preview\.\d+)?$/u.test(value);
+  /^\d+\.\d+\.\d+(?:-preview\.\d+)?$/u.test(value);
 const isOutcome = (value: unknown): value is UpdateOutcome["outcome"] =>
   outcomes.some((outcome) => outcome === value);
 const isError = (value: unknown) =>
@@ -134,7 +134,10 @@ export function isUpdateState(value: unknown): value is UpdateState {
 
 export function parseUpdateOutcome(text: string): UpdateOutcome | null {
   const fields = new Map(
-    [...text.matchAll(/^(\w+)=(.*)$/gmu)].map(([, key, value]) => [key, value])
+    [...text.matchAll(/^(?<key>\w+)=(?<value>.*)$/gmu)].map(({ groups }) => [
+      groups?.key,
+      groups?.value,
+    ])
   );
   const at = Date.parse(fields.get("at") ?? "");
   const outcome = fields.get("outcome");

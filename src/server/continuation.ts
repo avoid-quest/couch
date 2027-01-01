@@ -22,16 +22,19 @@ export type PlaybackContinuation = {
 function streamingEpisode(value: string) {
   if (providerForUrl(value) !== "streamingcommunity") return null;
   const url = new URL(value);
-  const title = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/u.exec(url.pathname)?.[1];
-  const episode = /^\?e=(\d+)$/u.exec(url.search)?.[1];
+  const title = /^\/(?:[a-z]{2}\/)?watch\/(?<title>\d+)$/u.exec(url.pathname)
+    ?.groups?.title;
+  const episode = /^\?e=(?<episode>\d+)$/u.exec(url.search)?.groups?.episode;
   return title && episode ? { origin: url.origin, title, episode } : null;
 }
 
 const aired = ({ title }: ProviderItem) => {
-  const [, day, month, year] =
-    /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/u.exec(title) ?? [];
+  const { day, month, year } =
+    /\b(?<day>\d{1,2})\/(?<month>\d{1,2})\/(?<year>\d{4})\b/u.exec(title)
+      ?.groups ?? {};
   if (year) return Date.UTC(Number(year), Number(month) - 1, Number(day));
-  const [, season, episode] = /\bS(\d+)E(\d+)\b/iu.exec(title) ?? [];
+  const { season, episode } =
+    /\bS(?<season>\d+)E(?<episode>\d+)\b/iu.exec(title)?.groups ?? {};
   return episode ? Number(season) * 10_000 + Number(episode) : undefined;
 };
 function firstToLast(items: ProviderItem[]) {
@@ -172,7 +175,9 @@ export async function nextEpisode(
   signal: AbortSignal,
   loadList = loadProviderList
 ): Promise<QueueEntry | undefined> {
-  const season = Number(/^S(\d+)E/u.exec(finished.title)?.[1]);
+  const season = Number(
+    /^S(?<season>\d+)E/u.exec(finished.title)?.groups?.season
+  );
   const resolve = createContinuationResolver(
     async (provider, url, pageSignal) => {
       if (provider !== "streamingcommunity" || !season)
@@ -198,7 +203,7 @@ export async function nextEpisode(
         throw error;
       });
       const isAfter = ({ title }: ProviderItem) =>
-        Number(/^S(\d+)E/u.exec(title)?.[1]) === season + 1;
+        Number(/^S(?<season>\d+)E/u.exec(title)?.groups?.season) === season + 1;
       return {
         ...list,
         items: [...page.items, ...(after?.items.filter(isAfter) ?? [])],

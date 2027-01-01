@@ -24,11 +24,11 @@ export function selectLan(
 ): LanNetwork {
   const priority = (name: string) =>
     priorities.get(name) ??
-    (/^(vEthernet|vmnet|vbox|bridge|vpn|tailscale|wg)/iu.test(name)
+    (/^(?:vEthernet|vmnet|vbox|bridge|vpn|tailscale|wg)/iu.test(name)
       ? 3
-      : /^(Ethernet\b|eth\d|en\w)/iu.test(name)
+      : /^(?:Ethernet\b|eth\d|en\w)/iu.test(name)
         ? 0
-        : /^(Wi-?Fi\b|Wireless\b|wl)/iu.test(name)
+        : /^(?:Wi-?Fi\b|Wireless\b|wl)/iu.test(name)
           ? 1
           : 2);
   const networks = Object.entries(interfaces).flatMap(([name, entries]) =>
@@ -37,11 +37,13 @@ export function selectLan(
         (entry) =>
           entry.family === "IPv4" &&
           !entry.internal &&
-          /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(entry.address) &&
+          /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u.test(
+            entry.address
+          ) &&
           (!address || entry.address === address) &&
           (selected
             ? name === selected
-            : !/^(docker|br-|veth|virbr|tun|tap|utun)/u.test(name))
+            : !/^(?:docker|br-|veth|virbr|tun|tap|utun)/u.test(name))
       )
       .map((entry) => ({
         name,

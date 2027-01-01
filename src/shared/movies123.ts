@@ -17,10 +17,10 @@ export function movies123PageUrl(value: string): URL | undefined {
       url.hash
     )
       return;
-    const [, kind, slug] =
-      /^\/(movie|season)\/([a-z0-9][a-z0-9-]*-[1-9]\d{0,11})\/?$/u.exec(
+    const { kind, slug } =
+      /^\/(?<kind>movie|season)\/(?<slug>[a-z0-9][a-z0-9-]*-[1-9]\d{0,11})\/?$/u.exec(
         url.pathname
-      ) ?? [];
+      )?.groups ?? {};
     if (
       !slug ||
       slug.length > 220 ||

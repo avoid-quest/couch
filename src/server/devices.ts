@@ -155,8 +155,10 @@ export function createDevices({
             );
           return json({ code: pairingCode });
         }
-        const [, id, field] =
-          /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/u.exec(path) ?? [];
+        const { id, field } =
+          /^\/api\/devices\/(?<id>[\w-]{1,80})(?:\/(?<field>name|role))?$/u.exec(
+            path
+          )?.groups ?? {};
         if (id && !["claim", "claim-code"].includes(id)) {
           const authorize = () => {
             const current = requireIdentity();

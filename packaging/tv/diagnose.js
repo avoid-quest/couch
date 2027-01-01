@@ -24,7 +24,8 @@ const problem = (stderr) =>
   stderr
     .split("\n")
     .findLast((line) => /^\[?\w*Error\b/u.test(line))
-    ?.replace(/^\[(.*)\](?: \{)?$/u, "$1") || stderr.trim().split("\n").at(-1);
+    ?.replace(/^\[(?<text>.*)\](?: \{)?$/u, "$<text>") ||
+  stderr.trim().split("\n").at(-1);
 const run = async (command, args, options = {}) => {
   const running = exec(command, args, {
     timeout: limit + 500,
@@ -83,7 +84,7 @@ const properties = (output) =>
     output
       .trim()
       .split("\n")
-      .map((line) => line.split(/=(.*)/su).slice(0, 2))
+      .map((line) => line.split(/=(?<value>.*)/su).slice(0, 2))
   );
 
 const service = observe(limit, async () => {
@@ -197,13 +198,14 @@ async function display() {
         (output) => [
           ...output
             .matchAll(
-              /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gmu
+              /^(?<name>\S+) connected(?<primary> primary)? (?<mode>\d+x\d+)\+\d+\+\d+.*\n(?<modes>(?:\s+.*\n?)*)/gmu
             )
-            .map(([, name, primary, mode, modes]) => ({
+            .map(({ groups: { name, primary, mode, modes } }) => ({
               output: name,
               primary: !!primary,
               mode,
-              refresh: Number(/([\d.]+)\*/u.exec(modes)?.[1]) || null,
+              refresh:
+                Number(/(?<rate>[\d.]+)\*/u.exec(modes)?.groups.rate) || null,
             })),
         ],
         (error) => ({ unavailable: error.message })

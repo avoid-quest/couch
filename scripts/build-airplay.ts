@@ -130,8 +130,8 @@ export async function buildAirPlay(
   const libraries = [
     ...(
       await run("readelf", ["--dynamic", join(destination, "uxplay")], work)
-    ).stdout.matchAll(/\(NEEDED\)\s+Shared library: \[(.+)\]/gu),
-  ].flatMap((match) => match[1] ?? []);
+    ).stdout.matchAll(/\(NEEDED\)\s+Shared library: \[(?<library>.+)\]/gu),
+  ].flatMap((match) => match.groups?.library ?? []);
   await writeFile(
     join(destination, "NOTICE.txt"),
     `Couch's AirPlay receiver is UxPlay ${uxplay.version}, an independent program that Couch runs as a separate process.

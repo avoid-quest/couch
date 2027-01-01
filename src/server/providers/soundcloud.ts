@@ -34,7 +34,7 @@ const soundCloudHosts = [
 const soundCloudThumb = /^https:\/\/[a-z0-9-]+\.sndcdn\.com\/[^\s\\]*$/u;
 const offsetPattern = /^(?:0|[1-9]\d{0,3})$/u;
 const profileCursorPattern =
-  /^(0|[1-9]\d{0,3})\/((?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/u;
+  /^(?<offset>0|[1-9]\d{0,3})\/(?<token>(?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/u;
 
 const invalidCatalogMessage =
   "SoundCloud sent something Couch can't read. Try again.";
@@ -93,12 +93,12 @@ function parseCursor(
     return { offset };
   }
   if (allowProfileToken) {
-    const match = profileCursorPattern.exec(cursor);
-    if (match) {
-      const offset = Number(match[1]);
+    const page = profileCursorPattern.exec(cursor)?.groups;
+    if (page) {
+      const offset = Number(page.offset);
       if (offset === 0 || offset > maxOffset || offset % pageSize !== 0)
         throw invalidPage();
-      return { offset, token: match[2] };
+      return { offset, token: page.token };
     }
   }
   throw invalidPage();

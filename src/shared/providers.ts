@@ -175,10 +175,10 @@ export function spotifyLink(
       url.hostname !== "open.spotify.com"
     )
       return;
-    const [, name, id] =
-      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/iu.exec(
+    const { name, id } =
+      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(?<name>track|album|playlist|artist)\/(?<id>[A-Za-z0-9]{22})\/?$/iu.exec(
         url.pathname
-      ) ?? [];
+      )?.groups ?? {};
     const kind = spotifyKinds.find((own) => own === name?.toLowerCase());
     if (!kind || !id) return;
     return { url: `https://open.spotify.com/${kind}/${id}`, kind, id };
@@ -243,7 +243,8 @@ function publicProviderMedia(
           ? path.slice(1)
           : path === "/watch"
             ? url.searchParams.get("v")
-            : path.match(/^\/(?:shorts|live|embed)\/([^/]+)$/u)?.[1];
+            : path.match(/^\/(?:shorts|live|embed)\/(?<id>[^/]+)$/u)?.groups
+                ?.id;
       const publicQuery =
         !short && path === "/watch"
           ? /^\?v=[A-Za-z0-9_-]{11}$/u.test(url.search)
@@ -323,11 +324,11 @@ export function mediaIdentity(value: string) {
   if (media) {
     if (media.provider === "streamingcommunity") {
       const url = media.parsed ?? new URL(media.url);
-      const title = url.pathname.match(
-        /^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/u
-      );
-      identity = title
-        ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
+      const id = url.pathname.match(
+        /^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(?<id>\d+)(?:-[\w-]+)?\/?$/u
+      )?.groups?.id;
+      identity = id
+        ? `streamingcommunity:${id}:${url.searchParams.get("e") ?? "film"}`
         : media.url;
     } else {
       identity = media.url;
@@ -439,8 +440,10 @@ export function bandcampFanUrl(
       !["bandcamp.com", "www.bandcamp.com"].includes(url.hostname)
     )
       return;
-    const [, name, wishlist] =
-      /^\/([a-z0-9_]{1,64})(\/wishlist)?\/?$/iu.exec(url.pathname) ?? [];
+    const { name, wishlist } =
+      /^\/(?<name>[a-z0-9_]{1,64})(?<wishlist>\/wishlist)?\/?$/iu.exec(
+        url.pathname
+      )?.groups ?? {};
     if (!name || bandcampPages.test(name)) return;
     const fan = name.toLowerCase();
     return {

@@ -244,10 +244,10 @@ export function createCatalog({ radio, viewing }: Services) {
             { status: 201 }
           );
         }
-        const [, profileId, edit] =
-          /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/u.exec(
+        const { profileId, edit } =
+          /^\/api\/profiles\/(?<profileId>[\w-]{1,80})\/(?<edit>rename|remove|person-name)$/u.exec(
             pathname
-          ) ?? [];
+          )?.groups ?? {};
         if (viewing && profileId) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
@@ -287,7 +287,8 @@ export function createCatalog({ radio, viewing }: Services) {
                 });
         }
         const selectedProfile =
-          /^\/api\/profiles\/([\w-]{1,80})\/select$/u.exec(pathname)?.[1];
+          /^\/api\/profiles\/(?<id>[\w-]{1,80})\/select$/u.exec(pathname)
+            ?.groups?.id;
         if (viewing && selectedProfile) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           return Response.json({
@@ -360,9 +361,9 @@ export function createCatalog({ radio, viewing }: Services) {
           viewing.refreshHistory?.(items);
           return Response.json({ items, profile: activeProfile });
         }
-        const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/u.exec(
+        const historyQueue = /^\/api\/progress\/(?<id>[^/]+)\/queue$/u.exec(
           pathname
-        )?.[1];
+        )?.groups?.id;
         if (viewing && historyQueue) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
@@ -408,9 +409,9 @@ export function createCatalog({ radio, viewing }: Services) {
           );
           return Response.json({ ok: true });
         }
-        const historyPlay = /^\/api\/progress\/([^/]+)\/play$/u.exec(
+        const historyPlay = /^\/api\/progress\/(?<id>[^/]+)\/play$/u.exec(
           pathname
-        )?.[1];
+        )?.groups?.id;
         if (viewing && historyPlay) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
@@ -511,9 +512,9 @@ export function createCatalog({ radio, viewing }: Services) {
           return Response.json({ item: historyView(viewing, item) });
         }
         const playlistId =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/u.exec(
+          /^\/api\/radio\/playlists\/(?<id>[\w-]{1,80})\/stations$/u.exec(
             pathname
-          )?.[1];
+          )?.groups?.id;
         if (playlistId) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           return Response.json({
@@ -532,9 +533,9 @@ export function createCatalog({ radio, viewing }: Services) {
             }),
           });
         }
-        const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/u.exec(
-          pathname
-        )?.[1];
+        const radioStation =
+          /^\/api\/radio\/stations\/(?<id>[\w-]{1,80})$/u.exec(pathname)?.groups
+            ?.id;
         if (radioStation) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           const station = await radio.getStation(radioStation);
@@ -552,9 +553,9 @@ export function createCatalog({ radio, viewing }: Services) {
           authorize();
           return Response.json(radio.saveFavorite(input.station));
         }
-        const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/u.exec(
+        const favorite = /^\/api\/radio\/favorites\/(?<id>[\w-]{1,80})$/u.exec(
           pathname
-        )?.[1];
+        )?.groups?.id;
         if (favorite) {
           if (request.method !== "DELETE") return methodNotAllowed("DELETE");
           radio.removeFavorite(favorite);

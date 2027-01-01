@@ -78,7 +78,7 @@ export function youtubeThumbnail(item?: SourceItem): string | undefined {
       !image.port &&
       !image.username &&
       !image.password &&
-      /(^|\.)(ytimg|googleusercontent|ggpht)\.com$/u.test(image.hostname)
+      /(?:^|\.)(?:ytimg|googleusercontent|ggpht)\.com$/u.test(image.hostname)
     )
       return image.href;
   }
@@ -350,7 +350,7 @@ export function createYouTubePlaylistLoader(load = read) {
 export const loadYouTubePlaylist = createYouTubePlaylistLoader();
 
 const channelId = (url?: string) =>
-  /\/channel\/(UC[\w-]{22})(?:\/|$)/u.exec(url ?? "")?.[1];
+  /\/channel\/(?<id>UC[\w-]{22})(?:\/|$)/u.exec(url ?? "")?.groups?.id;
 export async function newestYouTube(
   url: string,
   signal?: AbortSignal

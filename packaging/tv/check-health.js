@@ -63,7 +63,8 @@ const sockets = new Set(
   await Promise.all(
     descriptors.map(async (fd) => {
       try {
-        return (await readlink(fd)).match(/^socket:\[(\d+)\]$/u)?.[1];
+        return (await readlink(fd)).match(/^socket:\[(?<inode>\d+)\]$/u)?.groups
+          .inode;
       } catch {
         return null;
       }

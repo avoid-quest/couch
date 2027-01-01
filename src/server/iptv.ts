@@ -535,8 +535,10 @@ export function createGuide({
             201
           );
         }
-        const [, sourceId, refreshing] =
-          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/u.exec(path) ?? [];
+        const { sourceId, refreshing } =
+          /^\/api\/iptv\/sources\/(?<sourceId>[\w-]{1,80})(?<refreshing>\/refresh)?$/u.exec(
+            path
+          )?.groups ?? {};
         if (sourceId) {
           if (
             !["POST", "DELETE"].includes(req.method) ||
@@ -650,10 +652,10 @@ export function createGuide({
             at,
           } satisfies GuidePage);
         }
-        const [, channelId, part] =
-          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/u.exec(
+        const { channelId, part } =
+          /^\/api\/iptv\/channels\/(?<channelId>[a-f0-9]{64})\/(?<part>programs|play|queue|next|logo|capabilities)$/u.exec(
             path
-          ) ?? [];
+          )?.groups ?? {};
         if (channelId) {
           const item = channel(channelId);
           if (part === "play" || part === "queue" || part === "next") {

@@ -259,8 +259,10 @@ export function createForLater({
             { status: result.changed ? 201 : 200 }
           );
         }
-        const [, id, load] =
-          /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/u.exec(path) ?? [];
+        const { id, load } =
+          /^\/api\/for-later\/(?<id>[\w-]{1,80})(?:\/(?<load>load))?$/u.exec(
+            path
+          )?.groups ?? {};
         if (!id)
           throw new ControllerError("For later endpoint not found.", 404);
         if (load) {

@@ -49,9 +49,9 @@ export async function systemLanNames() {
     else if (process.platform === "darwin")
       domains = [
         ...(await systemCommand("/usr/sbin/scutil", ["--dns"])).matchAll(
-          /^\s*search domain\[\d+\]\s*:\s*(\S+)/gmu
+          /^\s*search domain\[\d+\]\s*:\s*(?<domain>\S+)/gmu
         ),
-      ].flatMap((match) => match[1] ?? []);
+      ].flatMap((match) => match.groups?.domain ?? []);
     else if (process.platform === "win32") {
       const value: unknown = JSON.parse(
         await systemCommand("powershell.exe", [

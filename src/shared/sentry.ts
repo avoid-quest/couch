@@ -54,7 +54,7 @@ export const scrub = (value: unknown) =>
 
 function spanRoute(value: string) {
   return value.replace(
-    /(^|\s)((?:https?:\/\/|\/).*)/iu,
+    /(?<prefix>^|\s)(?<url>(?:https?:\/\/|\/).*)/iu,
     (_match, prefix: string, url: string) => {
       const path =
         url

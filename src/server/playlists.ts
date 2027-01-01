@@ -489,9 +489,10 @@ export function createPlaylists({
           onChange();
           return Response.json({ playlist: view(row) }, { status: 201 });
         }
-        const [, id, load] =
-          /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/u.exec(pathname) ??
-          [];
+        const { id, load } =
+          /^\/api\/playlists\/(?<id>[\w-]{1,80})(?:\/(?<load>load))?$/u.exec(
+            pathname
+          )?.groups ?? {};
         if (!id) throw new PlaylistError("Playlist endpoint not found.", 404);
         if (load) {
           if (request.method !== "POST") return methods("POST");

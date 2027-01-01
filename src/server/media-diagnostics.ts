@@ -63,7 +63,8 @@ export function mediaHeaders(value: unknown) {
   );
   const ua = fields.get("user-agent") ?? "";
   const encoding = fields.get("accept-encoding");
-  const agent = /\b(Chrome|Chromium|Firefox|Version)\//u.exec(ua)?.[1];
+  const agent = /\b(?<browser>Chrome|Chromium|Firefox|Version)\//u.exec(ua)
+    ?.groups?.browser;
   return {
     agent:
       agent === "Version"

@@ -21,10 +21,11 @@ export function releaseNoteItems(body: string): string[] {
   const items: string[] = [];
   let skip = false;
   for (const line of body.split(/\r?\n/u)) {
-    const heading = /^#{1,6}\s+(.+)$/u.exec(line.trim())?.[1];
+    const heading = /^#{1,6}\s+(?<heading>.+)$/u.exec(line.trim())?.groups
+      ?.heading;
     if (heading) {
       skip =
-        /^(installing|installation|new contributors|full changelog)\b/iu.test(
+        /^(?:installing|installation|new contributors|full changelog)\b/iu.test(
           heading
         );
       continue;
@@ -34,11 +35,11 @@ export function releaseNoteItems(body: string): string[] {
       .trim()
       .replace(/^[-*]\s+/u, "")
       .replace(/\s+by @\S+ in https:\/\/github\.com\/\S+\s*$/u, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1")
+      .replace(/\[(?<text>[^\]]+)\]\([^)]*\)/gu, "$<text>")
       .replace(/<[^>]*>/gu, "")
       .replace(/[*`]/gu, "")
       .replace(
-        /&(amp|lt|gt|quot|#39);/gu,
+        /&(?<entity>amp|lt|gt|quot|#39);/gu,
         (written, entity: string) => entities.get(entity) ?? written
       )
       .trim();

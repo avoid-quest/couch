@@ -18,13 +18,13 @@ export function animeUnityPageUrl(value: string): URL | undefined {
       url.hash
     )
       return;
-    const match =
-      /^\/anime\/([1-9]\d{0,11}-[a-z0-9][a-z0-9-]{0,219})(?:\/([1-9]\d{0,11}))?\/?$/u.exec(
+    const { anime, episode } =
+      /^\/anime\/(?<anime>[1-9]\d{0,11}-[a-z0-9][a-z0-9-]{0,219})(?:\/(?<episode>[1-9]\d{0,11}))?\/?$/u.exec(
         url.pathname
-      );
-    if (!match) return;
+      )?.groups ?? {};
+    if (!anime) return;
     return new URL(
-      `/anime/${match[1]}${match[2] ? `/${match[2]}` : ""}`,
+      `/anime/${anime}${episode ? `/${episode}` : ""}`,
       animeUnityOrigin
     );
   } catch {}

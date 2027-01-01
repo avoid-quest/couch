@@ -17,10 +17,10 @@ export function playbackMediaId(entry: QueueEntry): string | null {
   if (
     entry.endless ||
     entry.kind === "radio" ||
-    /^(radio|iptv):/u.test(entry.source)
+    /^(?:radio|iptv):/u.test(entry.source)
   )
     return null;
-  if (/^(web:https?:|https?:)/u.test(entry.source))
+  if (/^(?:web:https?:|https?:)/u.test(entry.source))
     return `media:${createHash("sha256").update(entry.source).digest("hex")}`;
   return null;
 }

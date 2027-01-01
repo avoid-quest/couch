@@ -49,9 +49,9 @@ export async function createPublicMediaProxy(
   const local = localRelay ? new URL(localRelay) : undefined;
   const playback =
     local &&
-    /^\/api\/relay\/([\w-]{1,80})\/(?:playlist|bytes)\/[\w-]+(?:\.[a-z0-9]+)?$/u.exec(
+    /^\/api\/relay\/(?<playback>[\w-]{1,80})\/(?:playlist|bytes)\/[\w-]+(?:\.[a-z0-9]+)?$/u.exec(
       local.pathname
-    )?.[1];
+    )?.groups?.playback;
   if (
     local &&
     (local.protocol !== "http:" ||
