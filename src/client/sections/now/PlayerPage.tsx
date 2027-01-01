@@ -14,7 +14,7 @@ import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
-import { useRoomForText } from "@/useDesktop";
+import { useRoomForText } from "@/useRoom";
 import { NextUp } from "./NextUp";
 import { PlayerBand } from "./PlayerBand";
 import { PlayerInfo } from "./PlayerInfo";

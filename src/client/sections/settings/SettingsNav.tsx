@@ -10,7 +10,7 @@ import {
   Speaker,
   type LucideIcon,
 } from "lucide-react";
-import { ButtonLink } from "@avoid.quest/ui";
+import { ButtonLink, useIsDesktop } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,6 @@ import { focusPageControl } from "@/navigation";
 import { updateReady } from "@/sections/updates/update-presentation";
 import { deviceId } from "@/session/device-id";
 import { SearchHere } from "@/page-field";
-import { useDesktop } from "@/useDesktop";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
@@ -43,7 +42,7 @@ const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
 export function SettingsNav({ active, index = false }: { active?: SettingsPage; index?: boolean }) {
   const navigate = useNavigate();
   const { tvPresentation } = useSessionGate();
-  const isDesktop = useDesktop();
+  const isDesktop = useIsDesktop();
   const canOpen = useCanOpen();
   const caretakers = useCaretakers();
   const { targets } = useUpdateCenter();

@@ -15,7 +15,7 @@ import {
 import { RadioProgress } from "@/components/RadioSchedule";
 import { cn } from "@/lib/utils";
 import { usePlaybackClock } from "@/session/playback-clock";
-import { useRoomForText } from "@/useDesktop";
+import { useRoomForText } from "@/useRoom";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/bottom-bar";
 import { chapterAt, comesNext } from "./player-presentation";

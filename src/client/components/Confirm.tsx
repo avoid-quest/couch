@@ -11,8 +11,8 @@ import {
   SheetContent,
   SheetDescription,
   SheetTitle,
+  useIsDesktop,
 } from "@avoid.quest/ui";
-import { useDesktop } from "@/useDesktop";
 
 type Question = {
   title: ReactNode;
@@ -49,7 +49,7 @@ export function Confirm({
   finalFocus?: ComponentProps<typeof SheetContent>["finalFocus"];
   "data-tv-local-only"?: boolean | "";
 }) {
-  const desktop = useDesktop();
+  const desktop = useIsDesktop();
   const cancel = useRef<HTMLButtonElement>(null);
   // What it asks about is gone as soon as it is answered, and it still says so while it fades.
   const asked = useRef<Question | null>(null);

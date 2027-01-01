@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   lazyPart,
+  useIsDesktop,
 } from "@avoid.quest/ui";
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { useSessionGate } from "@/session/session-context";
@@ -14,7 +15,6 @@ import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { deviceName } from "@/copy";
 import type { Credentials } from "@/session/session";
 import { mayShare, ShareButton } from "@/sections/share/ShareControl";
-import { useDesktop } from "@/useDesktop";
 import { failed } from "@/toasts";
 
 const CouchChoice = lazyPart(() =>
@@ -47,7 +47,7 @@ export function CouchSwitch({
   onShortcuts?: (opener: HTMLButtonElement | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const isDesktop = useDesktop();
+  const isDesktop = useIsDesktop();
   const [pairing, setPairing] = useState(false);
   const [pairingMounted, setPairingMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);

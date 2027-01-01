@@ -1,6 +1,6 @@
 import { useContext, useRef, useState } from "react";
 import { SlidersVertical, X } from "lucide-react";
-import { Button, SheetClose, lazyPart } from "@avoid.quest/ui";
+import { Button, SheetClose, lazyPart, useIsDesktop } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -16,7 +16,7 @@ import { SessionGateContext } from "@/session/gate-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { chooserFor, chooserRequest, choosesPlace, reopens } from "@/session/where-it-plays";
-import { useDesktop, useWideDesktop } from "@/useDesktop";
+import { useWideDesktop } from "@/useRoom";
 import type { Action } from "../../../shared/protocol";
 import { parentOf, type View } from "./parts";
 
@@ -56,7 +56,7 @@ function Panel({
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const tv = isTvPresentation();
-  const isDesktop = useDesktop(),
+  const isDesktop = useIsDesktop(),
     isWide = useWideDesktop();
   // The session remembers the request that was closed, so the now-playing bar and the player each open for it at most
   // once. Core's request opens every window that looks at the playback; this window's own opens only here.

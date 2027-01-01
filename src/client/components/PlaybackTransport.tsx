@@ -35,7 +35,7 @@ import { toolPanel } from "./Pane";
 import { CouchMedia, onlyVolume, type CouchMediaSource } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { stopsHere } from "@/session/where-it-plays";
-import { useWideDesktop } from "@/useDesktop";
+import { useWideDesktop } from "@/useRoom";
 import { StopButton } from "./StopButton";
 
 type Props = {

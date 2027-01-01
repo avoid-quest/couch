@@ -10,10 +10,10 @@ import {
   SheetContent,
   SheetTitle,
   SheetTrigger,
+  useIsDesktop,
 } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
-import { useDesktop } from "@/useDesktop";
 
 /**
  * Where the band's and the now-playing bar's panels open (Volume, Devices, the gear's menu): above the whole row,
@@ -75,7 +75,7 @@ export function Pane({
   className?: string;
   "data-tv-local-only"?: boolean;
 } & Pick<ComponentProps<typeof PopoverContent>, "initialFocus" | "finalFocus" | "ref">) {
-  const isOver = useDesktop() || isTvPresentation();
+  const isOver = useIsDesktop() || isTvPresentation();
   if (isOver)
     return (
       <Popover open={open} onOpenChange={onOpenChange}>

@@ -1,10 +1,9 @@
 import { MonitorUp } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Button } from "@avoid.quest/ui";
+import { Button, useIsDesktop } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
-import { useDesktop } from "@/useDesktop";
 import { Pane } from "@/components/Pane";
 import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
@@ -57,7 +56,7 @@ export const mayShare = () => !!navigator.mediaDevices?.getUserMedia;
 /** On a phone what this device shares is a line above the bar; elsewhere it stands in the header. */
 const useIsInHeader = () => {
   const { tvPresentation } = useSessionGate();
-  return useDesktop() || tvPresentation;
+  return useIsDesktop() || tvPresentation;
 };
 
 /**

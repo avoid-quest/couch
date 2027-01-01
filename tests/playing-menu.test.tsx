@@ -39,7 +39,7 @@ void mock.module("../src/client/sections/now/AddToList", () => ({ AddToList: () 
 void mock.module("../src/client/sections/home/home-rows", () => ({ useHomeVerb: () => () => [] }));
 void mock.module("../src/client/sections/saved/removals", () => ({ useRemovals: () => ({}) }));
 void mock.module("../src/client/components/MediaContext", () => ({ useRelatedMenu: () => [] }));
-void mock.module("../src/client/useDesktop", () => ({ useRoomForText: () => false }));
+void mock.module("../src/client/useRoom", () => ({ useRoomForText: () => false }));
 let menu: MenuAction[] = [];
 void mock.module("../src/client/components/RowMenu", () => ({
   ItemMenu: () => null,
