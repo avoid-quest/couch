@@ -211,7 +211,7 @@ test("what an older Couch saved still loads, and one damaged entry doesn't take 
     id: "two",
     title: "A station",
     source: "radio:11111111-1111-4111-8111-111111111111",
-    kind: "radio",
+    kind: "radio" as const,
   };
   const old = openDatabase(path);
   old.exec(`
@@ -238,6 +238,24 @@ test("what an older Couch saved still loads, and one damaged entry doesn't take 
   const playback = store.playback(id);
   expect(playback.queue).toEqual([film, { ...station, endless: true }]);
   expect(playback.queueCursorEntryId()).toBe("two");
+  store.saveProgress("household", {
+    mediaId: "media:lost",
+    title: "Lost",
+    position: 30,
+    duration: 60,
+    watched: false,
+    lastPlayedAt: 1,
+  });
+  const damaged = openDatabase(path);
+  damaged.exec(`
+    UPDATE viewing_progress SET playedBy = '{"deviceId"';
+    INSERT INTO history_sources VALUES ('media:lost', '{"id":');
+    INSERT INTO device_groups VALUES ('g', 'Nothing', '[{"deviceId":"a","picture":false,"sound":false}]');
+  `);
+  damaged.close();
+  expect(store.sharedHistory().map(({ title }) => title)).toEqual(["Lost"]);
+  expect(store.historySource("media:lost")).toBeNull();
+  expect(store.groups()).toEqual([]);
   expect(store.playbackPreferences("household").profile).toEqual({
     audioLanguage: "it",
     subtitleLanguage: "en",

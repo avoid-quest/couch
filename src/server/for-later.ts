@@ -9,8 +9,8 @@ import { PLAY_CANCELED } from "./messages";
 import { capturePlaylistEntry } from "./playlists";
 import { playbackMediaId } from "./progress";
 import { takeRows, type Take } from "./saved";
-import { savedEntry } from "./saved-entry";
 import { openSaved, placesIn, topPlace } from "./saved-order";
+import { savedEntry } from "./saved-state";
 
 type WebReference = Extract<ForLaterReference, { kind: "web" }>;
 type Options = {
@@ -197,19 +197,15 @@ export function createForLater({
                 )
                 .all()
                 .flatMap(({ entry, watched }) => {
-                  try {
-                    const saved = savedEntry(entry);
-                    return saved
-                      ? [
-                          {
-                            ...publicItem(saved),
-                            ...(watched ? { watched: true } : {}),
-                          },
-                        ]
-                      : [];
-                  } catch {
-                    return [];
-                  }
+                  const saved = savedEntry(entry);
+                  return saved
+                    ? [
+                        {
+                          ...publicItem(saved),
+                          ...(watched ? { watched: true } : {}),
+                        },
+                      ]
+                    : [];
                 }),
               places: placesIn(db, "later"),
             });

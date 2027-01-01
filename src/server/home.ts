@@ -13,6 +13,7 @@ import {
 } from "../shared/home";
 import { oneOf } from "../shared/one-of";
 import { ControllerError, failure, settingField } from "./devices";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const maxRows = 100;
@@ -70,20 +71,24 @@ function change(value: unknown): HomeChange {
 
 const isSavedRow = (value: unknown): value is HomeRow =>
   Predicate.isObject(value) &&
-  typeof value.id === "string" &&
+  (isHomeRowId(value.id) || isHomePage(value.id)) &&
   typeof value.shown === "boolean" &&
   (value.name === undefined || typeof value.name === "string");
-const isHome = (value: unknown): value is Home =>
-  Predicate.isObject(value) &&
-  Array.isArray(value.rows) &&
-  value.rows.every(isSavedRow) &&
-  Array.isArray(value.removed) &&
-  value.removed.every((id) => typeof id === "string") &&
-  oneOf(["nobody", "default", "device", "house"])(value.from);
+const isArranger = oneOf(["nobody", "default", "device", "house"]);
 function savedHome(text: string): Home {
-  const value: unknown = JSON.parse(text);
-  if (!isHome(value)) throw new Error("Couch's Home can't be read.");
-  return value;
+  const value = savedJson(text);
+  if (
+    !Predicate.isObject(value) ||
+    !Array.isArray(value.rows) ||
+    !Array.isArray(value.removed) ||
+    !isArranger(value.from)
+  )
+    throw new Error("Couch's Home can't be read.");
+  return {
+    rows: value.rows.filter(isSavedRow),
+    removed: value.removed.filter((id) => typeof id === "string"),
+    from: value.from,
+  };
 }
 
 export function createHome({

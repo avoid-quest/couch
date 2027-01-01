@@ -28,6 +28,7 @@ import {
   type PrivateChannel,
 } from "./iptv-feeds";
 import { ADMIN_ONLY } from "./messages";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const linux = process.platform === "linux";
@@ -111,11 +112,18 @@ const publicChannel = ({
 
 const isChannel = (value: unknown): value is PrivateChannel =>
   Predicate.isObject(value) &&
-  [value.id, value.sourceId, value.name, value.group, value.streamUrl].every(
-    (field) => typeof field === "string"
-  );
+  [
+    value.id,
+    value.sourceId,
+    value.tvgId,
+    value.name,
+    value.group,
+    value.streamUrl,
+  ].every((field) => typeof field === "string") &&
+  typeof value.hasLogo === "boolean" &&
+  (value.logoUrl === null || typeof value.logoUrl === "string");
 function savedChannel(text: string): PrivateChannel | null {
-  const value: unknown = JSON.parse(text);
+  const value = savedJson(text);
   return isChannel(value) ? value : null;
 }
 

@@ -2,6 +2,7 @@ import { Predicate } from "effect";
 
 import type { ProviderItem } from "../shared/providers";
 import { seriesOf } from "../shared/series";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const hour = 60 * 60_000;
@@ -18,15 +19,21 @@ type Fresh = { item: ProviderItem; at: number };
 
 const isSeen = (value: unknown): value is Seen =>
   Predicate.isObject(value) && typeof value.at === "number";
+const hasLink = (value: unknown): value is Record<string, unknown> =>
+  Predicate.isObject(value) && typeof value.url === "string";
 const isFresh = (value: unknown): value is Fresh =>
   Predicate.isObject(value) &&
   typeof value.at === "number" &&
   Predicate.isObject(value.item) &&
   typeof value.item.id === "string" &&
-  typeof value.item.url === "string";
+  typeof value.item.url === "string" &&
+  (value.item.collection === undefined ||
+    (hasLink(value.item.collection) &&
+      (value.item.collection.parent === undefined ||
+        hasLink(value.item.collection.parent))));
 
 function savedSeen(text: string): Record<string, Seen> {
-  const value: unknown = JSON.parse(text);
+  const value = savedJson(text);
   return Object.fromEntries(
     Object.entries(Predicate.isObject(value) ? value : {}).flatMap(
       ([id, seen]) => (isSeen(seen) ? [[id, seen]] : [])
@@ -35,7 +42,7 @@ function savedSeen(text: string): Record<string, Seen> {
 }
 
 function savedFresh(text: string): Fresh[] {
-  const value: unknown = JSON.parse(text);
+  const value = savedJson(text);
   return Array.isArray(value) ? value.filter(isFresh) : [];
 }
 

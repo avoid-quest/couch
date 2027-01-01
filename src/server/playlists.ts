@@ -14,8 +14,8 @@ import { ControllerError } from "./devices";
 import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 import { ProviderError } from "./providers/http";
 import { takeRows, type Take } from "./saved";
-import { savedEntries } from "./saved-entry";
 import { openSaved, placeList, placesIn } from "./saved-order";
+import { savedEntries, savedJson } from "./saved-state";
 
 type Options = {
   databasePath: string;
@@ -258,7 +258,7 @@ export function capturePlaylistEntries(
 }
 
 function sourceOf(value: string | null): PlaylistSource | null {
-  const source: unknown = value ? JSON.parse(value) : null;
+  const source = savedJson(value);
   return Predicate.isObject(source) &&
     isSourceProvider(source.provider) &&
     typeof source.url === "string"
