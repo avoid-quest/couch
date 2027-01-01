@@ -452,7 +452,9 @@ const windows = async (
       file: join(temporary, "installer.exe"),
       downloadedFileInfo: {},
     },
-    checkForUpdates: () => autoUpdater.checkForUpdates(),
+    checkForUpdates() {
+      return autoUpdater.checkForUpdates.call(this);
+    },
     downloadUpdate() {
       return Promise.try(() => {
         present(windowsUpdater).emit(
