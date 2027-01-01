@@ -9,24 +9,25 @@ void test("configured playlist rows take precedence over fresh directory search 
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://fixture.api.radio-browser.info"],
-    fetch: async (input) => {
-      if (String(input) === "https://playlist.example/radio.m3u")
-        return new Response(
-          "#EXTM3U\n#EXTINF:-1,Playlist FM\nhttps://audio.example/fm\n"
-        );
-      directoryCalls++;
-      return Response.json([
-        {
-          stationuuid: stationId,
-          name: "Directory FM",
-          url: "https://audio.example/old",
-          homepage: "",
-          countrycode: "IT",
-          codec: "MP3",
-          bitrate: 128,
-        },
-      ]);
-    },
+    fetch: (input) =>
+      Promise.try(() => {
+        if (String(input) === "https://playlist.example/radio.m3u")
+          return new Response(
+            "#EXTM3U\n#EXTINF:-1,Playlist FM\nhttps://audio.example/fm\n"
+          );
+        directoryCalls++;
+        return Response.json([
+          {
+            stationuuid: stationId,
+            name: "Directory FM",
+            url: "https://audio.example/old",
+            homepage: "",
+            countrycode: "IT",
+            codec: "MP3",
+            bitrate: 128,
+          },
+        ]);
+      }),
   });
   try {
     const playlist = await radio.addPlaylist({
@@ -60,19 +61,20 @@ void test("a favorite saved with main's station ID is still found, played and ma
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://fixture.api.radio-browser.info"],
-    fetch: async (input) => {
-      lookups.push(String(input));
-      return Response.json([
-        {
-          stationuuid: id.toUpperCase(),
-          name: "Saved FM",
-          url: "http://audio.example/saved",
-          countrycode: "IT",
-          codec: "MP3",
-          bitrate: 128,
-        },
-      ]);
-    },
+    fetch: (input) =>
+      Promise.try(() => {
+        lookups.push(String(input));
+        return Response.json([
+          {
+            stationuuid: id.toUpperCase(),
+            name: "Saved FM",
+            url: "http://audio.example/saved",
+            countrycode: "IT",
+            codec: "MP3",
+            bitrate: 128,
+          },
+        ]);
+      }),
   });
   try {
     radio.saveFavorite(saved);
@@ -106,16 +108,17 @@ void test("a directory search finds stations by name, then by genre, each once",
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://fixture.api.radio-browser.info"],
-    fetch: async (input) => {
-      const { searchParams } = new URL(String(input));
-      if (searchParams.get("tag") === "jazz" && !genres)
-        return new Response(null, { status: 500 });
-      if (searchParams.get("tag") === "jazz")
-        return Response.json([station(1, "KEXP"), station(2, "Jazz FM")]);
-      if (searchParams.get("name") === "jazz")
-        return Response.json([station(2, "Jazz FM")]);
-      return Response.json([]);
-    },
+    fetch: (input) =>
+      Promise.try(() => {
+        const { searchParams } = new URL(String(input));
+        if (searchParams.get("tag") === "jazz" && !genres)
+          return new Response(null, { status: 500 });
+        if (searchParams.get("tag") === "jazz")
+          return Response.json([station(1, "KEXP"), station(2, "Jazz FM")]);
+        if (searchParams.get("name") === "jazz")
+          return Response.json([station(2, "Jazz FM")]);
+        return Response.json([]);
+      }),
   });
   try {
     const names = async () =>

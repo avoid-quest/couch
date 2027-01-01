@@ -26,7 +26,7 @@ setInterval(() => {}, 1000);
 `
 );
 void mock.module("../src/server/helpers", () => ({
-  useHelper: async () => ({ path: ffmpeg, release() {} }),
+  useHelper: () => Promise.resolve({ path: ffmpeg, release() {} }),
 }));
 const { createRepacks } = await import("../src/server/ts-repack");
 

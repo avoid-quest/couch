@@ -127,7 +127,7 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
   const source = await readRadioSource(
     "https://community.example/list.m3u",
     "source",
-    async () => new Response(playlist),
+    () => Promise.resolve(new Response(playlist)),
     new AbortController().signal
   );
   expect(source.discoveredGuideUrl).toBe("https://community.example/guide.xml");
@@ -135,15 +135,20 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
   const other = await readRadioSource(
     "https://community.example/list.m3u",
     "other",
-    async () => new Response(playlist),
+    () => Promise.resolve(new Response(playlist)),
     new AbortController().signal
   );
   expect(other.stations[0]!.id).not.toBe(source.stations[0]!.id);
   const untrusted = await readRadioSource(
     "https://community.example/list.m3u",
     "source",
-    async () =>
-      new Response(playlist.replace("guide.xml", "http://127.0.0.1/private")),
+    () =>
+      Promise.try(
+        () =>
+          new Response(
+            playlist.replace("guide.xml", "http://127.0.0.1/private")
+          )
+      ),
     new AbortController().signal
   );
   expect(untrusted.discoveredGuideUrl).toBeNull();
@@ -151,9 +156,12 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
     readRadioSource(
       "https://community.example/list.m3u",
       "source",
-      async () =>
-        new Response(
-          playlist.replace('radio="true"', 'http-user-agent="custom"')
+      () =>
+        Promise.try(
+          () =>
+            new Response(
+              playlist.replace('radio="true"', 'http-user-agent="custom"')
+            )
         ),
       new AbortController().signal
     )
@@ -293,20 +301,21 @@ test("guide reads share cache and retry-after, restrict redirects, and explicitl
   const hub = createRadioGuides({
     now: () => clock,
     signal: new AbortController().signal,
-    fetch: async () => {
-      calls++;
-      if (mode === "limited")
-        return new Response(null, {
-          status: 429,
-          headers: { "Retry-After": "300" },
-        });
-      if (mode === "redirect")
-        return new Response(null, {
-          status: 302,
-          headers: { Location: "http://127.0.0.1/private" },
-        });
-      return new Response(xml);
-    },
+    fetch: () =>
+      Promise.try(() => {
+        calls++;
+        if (mode === "limited")
+          return new Response(null, {
+            status: 429,
+            headers: { "Retry-After": "300" },
+          });
+        if (mode === "redirect")
+          return new Response(null, {
+            status: 302,
+            headers: { Location: "http://127.0.0.1/private" },
+          });
+        return new Response(xml);
+      }),
   });
   const source = {
     id: "source",
@@ -348,12 +357,13 @@ test("a guide read that failed without the network is read again as soon as it i
   const hub = createRadioGuides({
     now: () => now,
     signal: new AbortController().signal,
-    fetch: async () => {
-      calls++;
-      if (!online)
-        throw new TypeError("getaddrinfo ENOTFOUND community.example");
-      return new Response(xml);
-    },
+    fetch: () =>
+      Promise.try(() => {
+        calls++;
+        if (!online)
+          throw new TypeError("getaddrinfo ENOTFOUND community.example");
+        return new Response(xml);
+      }),
   });
   const source = {
     id: "source",

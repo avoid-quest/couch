@@ -212,7 +212,7 @@ class FixtureObserver {
   observe() {}
 }
 Object.assign(globalThis, {
-  fetch: async () => new Response(),
+  fetch: () => Promise.resolve(new Response()),
   PerformanceObserver: FixtureObserver,
 });
 void mock.module("../src/client/toasts", () => ({ failed: () => {} }));

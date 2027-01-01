@@ -31,9 +31,9 @@ for (const privatePlayback of [true, false]) {
   void test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    t.mock.method(dns.promises, "lookup", async () => [
-      { address: "127.0.0.1", family: 4 },
-    ]);
+    t.mock.method(dns.promises, "lookup", () =>
+      Promise.resolve([{ address: "127.0.0.1", family: 4 }])
+    );
     const phone = await f.connect();
     const tv = await f.connect(f.devices[2]!);
     const receiver = privatePlayback ? tv : phone;
@@ -97,19 +97,20 @@ for (const privatePlayback of [true, false]) {
 
 const playbackId = "playing-now";
 const source = "http://127.0.0.1:1/api/relay/playing-now/bytes/signed.mp3";
-const playing = async (id: string) => {
-  if (id !== playbackId)
-    throw new SongRecognitionError("This isn't playing anymore.", 404);
-  return {
-    sound: { source, audioStream: 1 },
-    heardIn: {
-      title: "ARSIDER MARANZATO",
-      programme: "ARSIDER",
-      mediaId: "media:1",
-      position: 2530,
-    },
-  };
-};
+const playing = (id: string) =>
+  Promise.try(() => {
+    if (id !== playbackId)
+      throw new SongRecognitionError("This isn't playing anymore.", 404);
+    return {
+      sound: { source, audioStream: 1 },
+      heardIn: {
+        title: "ARSIDER MARANZATO",
+        programme: "ARSIDER",
+        mediaId: "media:1",
+        position: 2530,
+      },
+    };
+  });
 const post = (body: unknown = { playbackId }, signal?: AbortSignal) =>
   new Request("http://localhost/api/identified-songs", {
     method: "POST",
@@ -160,11 +161,12 @@ void test("an episode is heard at the second it plays, on its own sound track, a
     provider: "shazam" as const,
   };
   const recognition = createRecognition({
-    sample: async (sound) => {
-      assert.deepEqual(sound, { source, audioStream: 1, position: 2530 });
-      return { pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 };
-    },
-    recognize: async () => track,
+    sample: (sound) =>
+      Promise.try(() => {
+        assert.deepEqual(sound, { source, audioStream: 1, position: 2530 });
+        return { pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 };
+      }),
+    recognize: () => Promise.resolve(track),
   });
   const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
@@ -180,16 +182,18 @@ void test("recognition is manual, takes only what plays, and returns an uncached
     matches = 0;
   const audio = Buffer.from("fixture");
   const recognition = createRecognition({
-    sample: async (_sound, signal) => {
-      assert.equal(signal.aborted, false);
-      samples++;
-      return { pcm: audio, sampledAt: 1_700_000_000_000 };
-    },
-    recognize: async (value) => {
-      assert.equal(value, audio);
-      matches++;
-      return null;
-    },
+    sample: (_sound, signal) =>
+      Promise.try(() => {
+        assert.equal(signal.aborted, false);
+        samples++;
+        return { pcm: audio, sampledAt: 1_700_000_000_000 };
+      }),
+    recognize: (value) =>
+      Promise.try(() => {
+        assert.equal(value, audio);
+        matches++;
+        return null;
+      }),
   });
   await immediate();
   assert.equal(samples, 0);
@@ -256,15 +260,17 @@ void test("authorization is rechecked before recognition and before returning a 
           );
       };
       const recognition = createRecognition({
-        sample: async () => {
-          if (revokedAt === "sample") authorized = false;
-          return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
-        },
-        recognize: async () => {
-          matches++;
-          authorized = false;
-          return { title: "Must not escape", provider: "shazam" };
-        },
+        sample: () =>
+          Promise.try(() => {
+            if (revokedAt === "sample") authorized = false;
+            return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
+          }),
+        recognize: () =>
+          Promise.try(() => {
+            matches++;
+            authorized = false;
+            return { title: "Must not escape", provider: "shazam" };
+          }),
       });
       const response = await recognition.handle(post(), authorize);
       assert.equal(response.status, 401);
@@ -310,19 +316,21 @@ for (const revokedAt of [
         if (revokedAt === "lookup") revoke();
         return playing(id);
       },
-      sample: async () => {
-        if (revokedAt === "sample" || revokedAt === "error") revoke();
-        if (revokedAt === "error")
-          throw new Error("Sampling failed after consent changed");
-        return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
-      },
-      recognize: async (_pcm, _signal, _request, beforeRequest) => {
-        if (revokedAt === "fingerprint") revoke();
-        beforeRequest?.();
-        matches++;
-        if (revokedAt === "recognize") revoke();
-        return { title: "Must not escape", provider: "shazam" };
-      },
+      sample: () =>
+        Promise.try(() => {
+          if (revokedAt === "sample" || revokedAt === "error") revoke();
+          if (revokedAt === "error")
+            throw new Error("Sampling failed after consent changed");
+          return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
+        }),
+      recognize: (_pcm, _signal, _request, beforeRequest) =>
+        Promise.try(() => {
+          if (revokedAt === "fingerprint") revoke();
+          beforeRequest?.();
+          matches++;
+          if (revokedAt === "recognize") revoke();
+          return { title: "Must not escape", provider: "shazam" };
+        }),
     });
     const response = await recognition.handle(post(), allow);
     assert.equal(response.status, 403);
@@ -339,11 +347,12 @@ void test("one song that can't be read hides none of the others", async (t) => {
   const databasePath = join(directory, "couch.sqlite");
   const recognition = createRecognition({
     databasePath,
-    sample: async () => ({
-      pcm: Buffer.from("audio"),
-      sampledAt: 1_700_000_000_000,
-    }),
-    recognize: async () => null,
+    sample: () =>
+      Promise.resolve({
+        pcm: Buffer.from("audio"),
+        sampledAt: 1_700_000_000_000,
+      }),
+    recognize: () => Promise.resolve(null),
   });
   const entry: IdentifiedSong = await (
     await recognition.handle(post(), allow)
@@ -402,11 +411,12 @@ void test("history survives reopening, and keeps what was found when only statio
     onChange: () => {
       changes++;
     },
-    sample: async () => ({
-      pcm: Buffer.from("audio"),
-      sampledAt: 1_700_000_000_000,
-    }),
-    recognize: async () => track,
+    sample: () =>
+      Promise.resolve({
+        pcm: Buffer.from("audio"),
+        sampledAt: 1_700_000_000_000,
+      }),
+    recognize: () => Promise.resolve(track),
   };
   const first = createRecognition(options);
   const entry: IdentifiedSong = await (
@@ -547,12 +557,13 @@ void test(
       checked: string[] = [];
     let preparedAt = 0;
     const dependencies = {
-      helper: async () => ({
-        path: ffmpeg,
-        release() {
-          released++;
-        },
-      }),
+      helper: () =>
+        Promise.resolve({
+          path: ffmpeg,
+          release() {
+            released++;
+          },
+        }),
       proxy: async (signal: AbortSignal) => {
         const proxy = await createPublicMediaProxy(
           signal,

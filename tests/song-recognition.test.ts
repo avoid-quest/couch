@@ -37,25 +37,27 @@ const match = {
 
 test("one request sends a fingerprint, duration and empty location, returning only supported song metadata", async () => {
   let calls = 0;
-  const track = await recognizeSong(sample, signal(), async (url, options) => {
-    calls++;
-    expect(url).toStartWith(
-      "https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/"
-    );
-    expect(options.redirect).toBe("manual");
-    const body = JSON.parse(String(options.body));
-    expect(Object.keys(body).sort()).toEqual([
-      "context",
-      "geolocation",
-      "signature",
-      "timestamp",
-      "timezone",
-    ]);
-    expect(body.geolocation).toEqual({});
-    expect(body.context).toEqual({});
-    expect(String(options.body)).not.toContain(sample.toString("base64"));
-    return Response.json({ ...match, privateProviderField: "discard this" });
-  });
+  const track = await recognizeSong(sample, signal(), (url, options) =>
+    Promise.try(() => {
+      calls++;
+      expect(url).toStartWith(
+        "https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/"
+      );
+      expect(options.redirect).toBe("manual");
+      const body = JSON.parse(String(options.body));
+      expect(Object.keys(body).sort()).toEqual([
+        "context",
+        "geolocation",
+        "signature",
+        "timestamp",
+        "timezone",
+      ]);
+      expect(body.geolocation).toEqual({});
+      expect(body.context).toEqual({});
+      expect(String(options.body)).not.toContain(sample.toString("base64"));
+      return Response.json({ ...match, privateProviderField: "discard this" });
+    })
+  );
   expect(calls).toBe(1);
   expect(track).toEqual({
     title: "I Will Survive",
@@ -73,10 +75,11 @@ test("authorization is checked again after fingerprinting yields and before cont
   const result = recognizeSong(
     sample,
     signal(),
-    async () => {
-      calls++;
-      return Response.json(match);
-    },
+    () =>
+      Promise.try(() => {
+        calls++;
+        return Response.json(match);
+      }),
     () => {
       if (!allowed) throw reason;
     }
@@ -89,28 +92,26 @@ test("authorization is checked again after fingerprinting yields and before cont
 test("provider bodies are bounded and private errors are kept out of responses", async () => {
   let canceled = false;
   await expect(
-    recognizeSong(
-      sample,
-      signal(),
-      async () =>
-        new Response(
-          new ReadableStream({
-            pull(controller) {
-              controller.enqueue(new Uint8Array(64 * 1024));
-            },
-            cancel() {
-              canceled = true;
-            },
-          })
-        )
+    recognizeSong(sample, signal(), () =>
+      Promise.try(
+        () =>
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.enqueue(new Uint8Array(64 * 1024));
+              },
+              cancel() {
+                canceled = true;
+              },
+            })
+          )
+      )
     )
   ).rejects.toMatchObject({ status: 502 });
   expect(canceled).toBe(true);
   for (const request of [
-    async () => new Response("private provider response"),
-    async () => {
-      throw new Error("private network address");
-    },
+    () => Promise.resolve(new Response("private provider response")),
+    () => Promise.reject(new Error("private network address")),
   ]) {
     try {
       await recognizeSong(sample, signal(), request);
@@ -129,8 +130,10 @@ test("unsafe or unrelated service links are not exposed", async () => {
     "https://user:secret@www.shazam.com/track/1",
     "http://www.shazam.com/track/1",
   ]) {
-    const track = await recognizeSong(sample, signal(), async () =>
-      Response.json({ ...match, track: { ...match.track, url } })
+    const track = await recognizeSong(sample, signal(), () =>
+      Promise.resolve(
+        Response.json({ ...match, track: { ...match.track, url } })
+      )
     );
     expect(track?.url).toBeUndefined();
   }

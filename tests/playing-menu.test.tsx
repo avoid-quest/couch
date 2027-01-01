@@ -23,7 +23,7 @@ void mock.module("@tanstack/react-query", () => ({
     return { isPending: false, mutate };
   },
   useQuery: () => ({ data: { items: [] } }),
-  useQueryClient: () => ({ invalidateQueries: async () => {} }),
+  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
 }));
 const song = (id: string): QueueEntry => ({
   id,
@@ -67,11 +67,12 @@ const sent: unknown[] = [];
 const client = await import("../src/client/api/client");
 void mock.module("../src/client/api/client", () => ({
   ...client,
-  apiSend: async (_: unknown, _path: string, body: unknown) => {
-    sent.push(body);
-    if (sent.length === 1) throw new TypeError("Load failed");
-    return { item: { id: "saved" }, isNew: true };
-  },
+  apiSend: (_: unknown, _path: string, body: unknown) =>
+    Promise.try(() => {
+      sent.push(body);
+      if (sent.length === 1) throw new TypeError("Load failed");
+      return { item: { id: "saved" }, isNew: true };
+    }),
 }));
 let said: { what: string; retry?: () => void } | undefined;
 const toasts = await import("../src/client/toasts");

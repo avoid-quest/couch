@@ -26,10 +26,15 @@ const video = (id: string, title: string) =>
     type: "media",
   }) as const;
 test("A channel's page, and a Save made there, name the channel rather than its ID", async () => {
-  const browse = createYouTubeBrowser(async (source, offset, limit) => {
-    expect([source.url, offset, limit]).toEqual([url, 0, 1]);
-    return { collection: { ...channel, images: [{ url: avatar }] }, items: [] };
-  });
+  const browse = createYouTubeBrowser((source, offset, limit) =>
+    Promise.try(() => {
+      expect([source.url, offset, limit]).toEqual([url, 0, 1]);
+      return {
+        collection: { ...channel, images: [{ url: avatar }] },
+        items: [],
+      };
+    })
+  );
   const page = await browse({ url });
   expect([page.title, page.item?.title, page.item?.thumbnail]).toEqual([
     "NPR Music",
@@ -45,12 +50,14 @@ test("A channel's page, and a Save made there, name the channel rather than its 
 });
 
 test("channel search and browse preserve the same title and URL", async () => {
-  const search = await createYouTubeBrowser(async () => ({
-    items: [
-      { ...channel, images: [{ url: "https://ytimg.com.evil.example/a" }] },
-      video("abcdefghijk", "A concert"),
-    ],
-  }))({ query: "concerts" });
+  const search = await createYouTubeBrowser(() =>
+    Promise.try(() => ({
+      items: [
+        { ...channel, images: [{ url: "https://ytimg.com.evil.example/a" }] },
+        video("abcdefghijk", "A concert"),
+      ],
+    }))
+  )({ query: "concerts" });
   expect(search.title).toBe("concerts");
   expect(search.items[0]?.thumbnail).toBeUndefined();
   expect(search.items.map((item) => item.title)).toEqual([
@@ -68,13 +75,15 @@ test.each([
 ])("Play and Queue on saved %s load its Videos section", async (path) => {
   const source = `https://www.youtube.com/${path}`;
   const calls: unknown[] = [];
-  const load = createYouTubePlaylistLoader(async (target, offset, limit) => {
-    calls.push([target.url, offset, limit]);
-    return {
-      collection: channel,
-      items: [video("abcdefghijk", "First"), video("lmnopqrstuv", "Second")],
-    };
-  });
+  const load = createYouTubePlaylistLoader((target, offset, limit) =>
+    Promise.try(() => {
+      calls.push([target.url, offset, limit]);
+      return {
+        collection: channel,
+        items: [video("abcdefghijk", "First"), video("lmnopqrstuv", "Second")],
+      };
+    })
+  );
   const page = await load(source);
   expect(calls).toEqual([[`${source}/videos`, 0, 500]]);
   expect(page.items.map((item) => item.url)).toEqual([

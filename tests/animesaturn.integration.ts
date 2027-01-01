@@ -36,14 +36,15 @@ const fixture = (
   route: string | ((url: string, init?: RequestInit) => string | Response),
   requests: { url: string; init?: RequestInit }[] = []
 ) =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    requests.push({ url, init });
-    assert.equal(init?.redirect, "error");
-    assert.equal(init?.credentials, "omit");
-    const body = typeof route === "function" ? route(url, init) : route;
-    return body instanceof Response ? body : new Response(body);
-  }) as typeof fetch;
+  ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = String(input);
+      requests.push({ url, init });
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.credentials, "omit");
+      const body = typeof route === "function" ? route(url, init) : route;
+      return body instanceof Response ? body : new Response(body);
+    })) as typeof fetch;
 
 void test("AnimeSaturn page references canonicalize public anime and episode paths", () => {
   assert.equal(isAnimeSaturnHost("www.animesaturn.ro"), true);

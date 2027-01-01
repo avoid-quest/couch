@@ -30,16 +30,17 @@ const fixture = (
   route: (url: string, init?: RequestInit) => string | Response,
   requests: string[] = []
 ) =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    requests.push(url);
-    assert.equal(init?.redirect, "error");
-    assert.equal(init?.credentials, "omit");
-    assert.equal(new Headers(init?.headers).get("User-Agent"), "Mozilla/5.0");
-    assert.equal(new Headers(init?.headers).get("Referer"), `${origin}/`);
-    const body = route(url, init);
-    return body instanceof Response ? body : new Response(body);
-  }) as typeof fetch;
+  ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = String(input);
+      requests.push(url);
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.credentials, "omit");
+      assert.equal(new Headers(init?.headers).get("User-Agent"), "Mozilla/5.0");
+      assert.equal(new Headers(init?.headers).get("Referer"), `${origin}/`);
+      const body = route(url, init);
+      return body instanceof Response ? body : new Response(body);
+    })) as typeof fetch;
 
 void test("HD extraction reads public literals, validates HLS and preserves page metadata", async () => {
   const requests: string[] = [];

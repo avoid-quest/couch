@@ -30,21 +30,29 @@ function bridge() {
     | "setUpdateChannel"
     | "installUpdate"
   > = {
-    async updates() {
-      calls.push("read");
-      return current;
+    updates() {
+      return Promise.try(() => {
+        calls.push("read");
+        return current;
+      });
     },
-    async checkForUpdates() {
-      calls.push("check");
-      return state;
+    checkForUpdates() {
+      return Promise.try(() => {
+        calls.push("check");
+        return state;
+      });
     },
-    async setUpdateChannel(channel) {
-      calls.push(["channel", channel]);
-      return { ...state, channel };
+    setUpdateChannel(channel) {
+      return Promise.try(() => {
+        calls.push(["channel", channel]);
+        return { ...state, channel };
+      });
     },
-    async installUpdate(version) {
-      calls.push(["install", version]);
-      current = { ...state, status: "installing" };
+    installUpdate(version) {
+      return Promise.try(() => {
+        calls.push(["install", version]);
+        current = { ...state, status: "installing" };
+      });
     },
   };
   return { app, calls };
@@ -52,10 +60,11 @@ function bridge() {
 
 test("new native bridges receive the version shown when Restart to update was clicked", async () => {
   const { app, calls } = bridge();
-  app.update = async (action) => {
-    calls.push(action);
-    return { ...state, status: "installing" };
-  };
+  app.update = (action) =>
+    Promise.try(() => {
+      calls.push(action);
+      return { ...state, status: "installing" };
+    });
   expect(
     (await updateApp(app, { op: "install", version: "0.3.1" })).status
   ).toBe("installing");
@@ -68,7 +77,7 @@ test("older bridges cannot install a release that changed or is being checked", 
     { ...state, status: "checking" as const },
   ]) {
     const { app, calls } = bridge();
-    app.updates = async () => next;
+    app.updates = () => Promise.resolve(next);
     await expect(
       updateApp(app, { op: "install", version: "0.3.1" })
     ).rejects.toThrow("available update changed");
@@ -78,10 +87,11 @@ test("older bridges cannot install a release that changed or is being checked", 
 
 test("malformed actions never reach either native bridge generation", async () => {
   const { app, calls } = bridge();
-  app.update = async (action) => {
-    calls.push(action);
-    return state;
-  };
+  app.update = (action) =>
+    Promise.try(() => {
+      calls.push(action);
+      return state;
+    });
   for (const action of [
     null,
     [],

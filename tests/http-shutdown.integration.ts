@@ -30,8 +30,8 @@ async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
 async function fixture(
   t: TestContext,
   mode: Mode,
-  fetch: Parameters<typeof serve<string>>[0]["fetch"] = async () =>
-    new Response("ok"),
+  fetch: Parameters<typeof serve<string>>[0]["fetch"] = () =>
+    Promise.resolve(new Response("ok")),
   hostname = "127.0.0.1"
 ) {
   const directory = await mkdtemp(join(tmpdir(), "couch-http-shutdown-"));
@@ -230,18 +230,20 @@ for (const mode of modes) {
     async (t) => {
       let customCloses = 0;
       const customClosed = Promise.withResolvers<void>();
-      const f = await fixture(t, mode, async (request, upgrade) => {
-        if (new URL(request.url).pathname === "/custom")
-          upgrade((socket) => {
-            socket.on("message", (data) => socket.send(`custom:${data}`));
-            socket.once("close", () => {
-              customCloses++;
-              customClosed.resolve();
+      const f = await fixture(t, mode, (request, upgrade) =>
+        Promise.try(() => {
+          if (new URL(request.url).pathname === "/custom")
+            upgrade((socket) => {
+              socket.on("message", (data) => socket.send(`custom:${data}`));
+              socket.once("close", () => {
+                customCloses++;
+                customClosed.resolve();
+              });
             });
-          });
-        else upgrade("generic");
-        return undefined;
-      });
+          else upgrade("generic");
+          return undefined;
+        })
+      );
       const generic = await f.ws("/generic"),
         custom = await f.ws("/custom");
       const echo = once(generic, "message");
@@ -342,10 +344,11 @@ void test(
     const f = await fixture(
       t,
       "shared-http",
-      async () => {
-        calls++;
-        return new Response("unexpected");
-      },
+      () =>
+        Promise.try(() => {
+          calls++;
+          return new Response("unexpected");
+        }),
       "0.0.0.0"
     );
     const socket = await f.client(false, lanAddress),

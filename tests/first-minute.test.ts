@@ -164,11 +164,12 @@ const computer = (saved: Partial<AppMode>) => {
   return {
     asked,
     choice: firstChoice({
-      mode: async () => mode,
-      choose: async (next) => {
-        asked.push(next);
-        return { ...mode, mode: next };
-      },
+      mode: () => Promise.resolve(mode),
+      choose: (next) =>
+        Promise.try(() => {
+          asked.push(next);
+          return { ...mode, mode: next };
+        }),
     }),
   };
 };
@@ -204,7 +205,7 @@ test.each(knownAlready)(
 
 test("the first station is an ordinary Play, so it chooses no place, and the other device joins it", async () => {
   const sent: unknown[] = [];
-  const keep = async (...args: unknown[]) => sent.push(args) > 0;
+  const keep = (...args: unknown[]) => Promise.resolve(sent.push(args) > 0);
   const station = { id: "station" } as RadioStation;
   await playStation(station, device("tv"), { enqueueRadio: keep, run: keep });
   expect(sent).toEqual([

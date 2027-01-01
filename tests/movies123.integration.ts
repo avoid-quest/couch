@@ -33,13 +33,14 @@ const fixture = (
   body: string | ((url: string) => string),
   requests: string[] = []
 ) =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    requests.push(url);
-    assert.equal(init?.redirect, "error");
-    assert.equal(init?.credentials, "omit");
-    return new Response(typeof body === "function" ? body(url) : body);
-  }) as typeof fetch;
+  ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = String(input);
+      requests.push(url);
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.credentials, "omit");
+      return new Response(typeof body === "function" ? body(url) : body);
+    })) as typeof fetch;
 
 void test("public source references keep distinct film, season and episode identities", () => {
   assert.equal(providerForUrl(movie), "movies123");
@@ -201,10 +202,11 @@ void test("season lists contain ordered playable episodes and direct episode rea
 
 void test("invalid targets and changed upstream markup fail without queueing unrelated items", async () => {
   let requests = 0;
-  const never = (async () => {
-    requests++;
-    throw new Error("unexpected request");
-  }) as typeof fetch;
+  const never = (() =>
+    Promise.try(() => {
+      requests++;
+      throw new Error("unexpected request");
+    })) as typeof fetch;
   for (const request of [
     { url: "https://example.com/movies/" },
     { url: `${origin}/get/private` },
@@ -241,11 +243,13 @@ void test("invalid targets and changed upstream markup fail without queueing unr
 void test("automatic continuation advances within the selected season only", async () => {
   const page = await loadMovies123List(season, undefined, fixture(series));
   const first = page.items[0]!;
-  const resolve = createContinuationResolver(async (provider, url) => {
-    assert.equal(provider, "movies123");
-    assert.equal(url, season);
-    return page;
-  });
+  const resolve = createContinuationResolver((provider, url) =>
+    Promise.try(() => {
+      assert.equal(provider, "movies123");
+      assert.equal(url, season);
+      return page;
+    })
+  );
   const continuation = await resolve(
     {
       id: "first",
@@ -276,11 +280,13 @@ void test("continuation never matches the same episode number from another seaso
   const first = page.items[0]!;
   const otherSeason = `${origin}/season/example-season-3-789/`;
   const requests: string[] = [];
-  const resolve = createContinuationResolver(async (provider, url) => {
-    assert.equal(provider, "movies123");
-    requests.push(url);
-    return page;
-  });
+  const resolve = createContinuationResolver((provider, url) =>
+    Promise.try(() => {
+      assert.equal(provider, "movies123");
+      requests.push(url);
+      return page;
+    })
+  );
   for (const collection of [undefined, first.collection]) {
     const continuation = await resolve(
       {

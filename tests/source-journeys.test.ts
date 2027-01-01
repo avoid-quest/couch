@@ -52,17 +52,18 @@ afterEach(() => {
 afterAll(() => request.mockRestore());
 
 test("opened sole season displays episodes under the original series without losing hierarchy", async () => {
-  request.mockImplementation((async (input) => {
-    const url = new URL(String(input)).searchParams.get("url")!;
-    requests.push(url);
-    if (url === season) return Response.json(episodes);
-    return Response.json({
-      item,
-      title: "The show",
-      description: "Known synopsis",
-      items: [{ ...item, id: "season-1", title: "Season 1", url: season }],
-    });
-  }) as typeof fetch);
+  request.mockImplementation(((input) =>
+    Promise.try(() => {
+      const url = new URL(String(input)).searchParams.get("url")!;
+      requests.push(url);
+      if (url === season) return Response.json(episodes);
+      return Response.json({
+        item,
+        title: "The show",
+        description: "Known synopsis",
+        items: [{ ...item, id: "season-1", title: "Season 1", url: season }],
+      });
+    })) as typeof fetch);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -95,13 +96,14 @@ test("a one-letter search doesn't ask the sites that refuse it, and still finds 
     url: "https://www.raiplay.it/dirette/rai4",
     live: true,
   };
-  request.mockImplementation((async (input) => {
-    const { pathname, searchParams } = new URL(String(input));
-    requests.push(pathname);
-    if (searchParams.get("q"))
-      return Response.json({ error: "Too short." }, { status: 400 });
-    return Response.json({ items: [channel] });
-  }) as typeof fetch);
+  request.mockImplementation(((input) =>
+    Promise.try(() => {
+      const { pathname, searchParams } = new URL(String(input));
+      requests.push(pathname);
+      if (searchParams.get("q"))
+        return Response.json({ error: "Too short." }, { status: 400 });
+      return Response.json({ items: [channel] });
+    })) as typeof fetch);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });

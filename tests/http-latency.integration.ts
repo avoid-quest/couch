@@ -33,7 +33,7 @@ void test(
           port: 0,
           ...(mode === "plain" ? {} : { tls }),
           maxRequestBodySize: 4096,
-          fetch: async () => Response.json({ player: "idle" }),
+          fetch: () => Promise.resolve(Response.json({ player: "idle" })),
           websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
         });
         const secure = mode === "shared-https";
@@ -127,10 +127,11 @@ void test("the sound Core passes on goes out between the questions of pages that
     hostname: "127.0.0.1",
     port: 0,
     maxRequestBodySize: 4096,
-    fetch: async () => {
-      heard.push(turns);
-      return new Response();
-    },
+    fetch: () =>
+      Promise.try(() => {
+        heard.push(turns);
+        return new Response();
+      }),
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
   });
   const pages = await Promise.all(
@@ -178,7 +179,8 @@ void test("text is compressed as the browser offers it, and pictures and finishe
     hostname: "127.0.0.1",
     port: 0,
     maxRequestBodySize: 4096,
-    fetch: async (request) => answers[new URL(request.url).pathname]!(),
+    fetch: (request) =>
+      Promise.try(() => answers[new URL(request.url).pathname]!()),
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
   });
   const read = async (path: string, offered: string) => {
@@ -204,12 +206,15 @@ void test(
   { timeout: 5_000 },
   async (t) => {
     const sound = new Uint8Array(1600);
-    const station = async () =>
-      new Response(
-        new ReadableStream({ start: (stream) => stream.enqueue(sound) }),
-        {
-          headers: { "Content-Type": "text/html" },
-        }
+    const station = () =>
+      Promise.try(
+        () =>
+          new Response(
+            new ReadableStream({ start: (stream) => stream.enqueue(sound) }),
+            {
+              headers: { "Content-Type": "text/html" },
+            }
+          )
       );
     const relay = createPassThrough(() => true, station as typeof fetch);
     t.after(() => relay.close());
@@ -240,24 +245,25 @@ async function soundServer(t: TestContext) {
     port: 0,
     tls,
     maxRequestBodySize: 4096,
-    fetch: async (request, upgrade) => {
-      const device = new URL(request.url).pathname.slice(1);
-      const upgraded = upgrade(
-        device
-          ? {
-              rawUpgrade: (
-                message: http.IncomingMessage,
-                socket: net.Socket,
-                head: Buffer
-              ) => {
-                taken.push(socket);
-                core.upgrade(message, socket, head, device);
-              },
-            }
-          : {}
-      );
-      return upgraded ? undefined : new Response();
-    },
+    fetch: (request, upgrade) =>
+      Promise.try(() => {
+        const device = new URL(request.url).pathname.slice(1);
+        const upgraded = upgrade(
+          device
+            ? {
+                rawUpgrade: (
+                  message: http.IncomingMessage,
+                  socket: net.Socket,
+                  head: Buffer
+                ) => {
+                  taken.push(socket);
+                  core.upgrade(message, socket, head, device);
+                },
+              }
+            : {}
+        );
+        return upgraded ? undefined : new Response();
+      }),
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
   });
   t.after(async () => {

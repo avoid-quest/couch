@@ -4,31 +4,32 @@ import { catalogueTransport } from "../src/server/providers/http";
 import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
 
 function catalog(total?: number) {
-  return (async (input: RequestInfo | URL) => {
-    const page = Number(new URL(String(input)).searchParams.get("page") ?? 1);
-    const count =
-      total === undefined
-        ? 60
-        : Math.max(0, Math.min(60, total - (page - 1) * 60));
-    const data = {
-      component: "Titles/Browse",
-      props: {
-        ...(total === undefined ? {} : { totalCount: total }),
-        titles: Array.from({ length: count }, (_, index) => {
-          const id = (page - 1) * 60 + index + 1;
-          return {
-            id,
-            slug: `title-${id}`,
-            name: `Title ${id}`,
-            type: "movie",
-          };
-        }),
-      },
-    };
-    return new Response(
-      `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
-    );
-  }) as typeof fetch;
+  return ((input: RequestInfo | URL) =>
+    Promise.try(() => {
+      const page = Number(new URL(String(input)).searchParams.get("page") ?? 1);
+      const count =
+        total === undefined
+          ? 60
+          : Math.max(0, Math.min(60, total - (page - 1) * 60));
+      const data = {
+        component: "Titles/Browse",
+        props: {
+          ...(total === undefined ? {} : { totalCount: total }),
+          titles: Array.from({ length: count }, (_, index) => {
+            const id = (page - 1) * 60 + index + 1;
+            return {
+              id,
+              slug: `title-${id}`,
+              name: `Title ${id}`,
+              type: "movie",
+            };
+          }),
+        },
+      };
+      return new Response(
+        `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
+      );
+    })) as typeof fetch;
 }
 
 test("root catalog advances to its cursor and returns to page one", async () => {

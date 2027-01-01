@@ -31,10 +31,11 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
       store,
       nextEpisode:
         next &&
-        (async (finished) => {
-          asked.push(finished.id);
-          return next(finished);
-        }),
+        ((finished) =>
+          Promise.try(() => {
+            asked.push(finished.id);
+            return next(finished);
+          })),
     });
     return async () =>
       (await continuing.unfinished(40)).map(({ title }) => title);
@@ -187,7 +188,7 @@ void test("an episode finished once more has the one after it waiting again", as
   const { store, play, takeOut, close } = house();
   const continuing = createContinue({
     store,
-    nextEpisode: async () => episode(1, 2),
+    nextEpisode: () => Promise.try(() => episode(1, 2)),
   });
   const held = async () =>
     (await continuing.unfinished(40)).map(({ title }) => title);
@@ -224,7 +225,7 @@ void test("a long Played is read a little at a time, and what is known not again
       sharedProgress: count(store.sharedProgress),
       saveContinueFilled: () => filled.resolve(),
     },
-    nextEpisode: async () => undefined,
+    nextEpisode: () => Promise.resolve(undefined),
   });
   let isOver = false;
   const breathe = () => {
@@ -304,15 +305,16 @@ void test("StreamingCommunity is asked for an episode's season, and for the next
     const next = await nextEpisode(
       finished,
       AbortSignal.timeout(1000),
-      async (_, page) => {
-        asked.push(page.slice(series.length));
-        const of = Number(page.at(-1));
-        const shown = of > 2 ? 1 : of;
-        return {
-          title: `Season ${shown}`,
-          items: [row(shown, 1), row(shown, 2)],
-        };
-      }
+      (_, page) =>
+        Promise.try(() => {
+          asked.push(page.slice(series.length));
+          const of = Number(page.at(-1));
+          const shown = of > 2 ? 1 : of;
+          return {
+            title: `Season ${shown}`,
+            items: [row(shown, 1), row(shown, 2)],
+          };
+        })
     );
     return next?.title;
   };

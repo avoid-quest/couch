@@ -42,9 +42,9 @@ void test("hls: a controller without media reads the current preview; private, r
     versions.set(path, version!);
   }
   process.env.PATH = "";
-  const downloads = t.mock.method(globalThis, "fetch", async () => {
-    throw new Error("No helper downloads");
-  });
+  const downloads = t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("No helper downloads"))
+  );
   t.mock.method(
     cp,
     "execFile",

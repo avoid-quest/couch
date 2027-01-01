@@ -18,16 +18,17 @@ const { currentLine } = await import("../src/client/toasts");
 
 test("Try again after a refused Play next puts the item next, not last", async () => {
   const asked: unknown[] = [];
-  const core = spyOn(globalThis, "fetch").mockImplementation((async (
+  const core = spyOn(globalThis, "fetch").mockImplementation(((
     _input: string,
     init: RequestInit = {}
-  ) => {
-    asked.push(JSON.parse(String(init.body)).placement);
-    return Response.json(
-      { error: "Up next is full (500). Remove some first." },
-      { status: 409 }
-    );
-  }) as typeof fetch);
+  ) =>
+    Promise.try(() => {
+      asked.push(JSON.parse(String(init.body)).placement);
+      return Response.json(
+        { error: "Up next is full (500). Remove some first." },
+        { status: 409 }
+      );
+    })) as typeof fetch);
   let queue!: ReturnType<typeof useQueuePlayed>;
   function Screen() {
     queue = useQueuePlayed({ origin: "http://couch", token: "test" });

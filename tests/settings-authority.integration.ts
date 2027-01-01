@@ -52,9 +52,10 @@ async function fixture(
 void test("an admin switches TV mode through the Couch app; others can't", async () => {
   const requests: boolean[] = [];
   const f = await fixture({
-    nativeTvMode: async (enabled) => {
-      requests.push(enabled);
-    },
+    nativeTvMode: (enabled) =>
+      Promise.try(() => {
+        requests.push(enabled);
+      }),
   });
   try {
     assert.equal(

@@ -84,7 +84,7 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
     seekable: status === "playing",
     volume,
   },
-  run: async () => true,
+  run: () => Promise.resolve(true),
   state: {
     controlling: "tv",
     controls: { programme: true, queue: true, seek: true },
@@ -142,8 +142,8 @@ function press(key: string) {
       fullscreen: {
         supported: false,
         fullscreen: false,
-        toggle: async () => {},
-        exit: async () => {},
+        toggle: () => Promise.resolve(),
+        exit: () => Promise.resolve(),
       },
     });
     return null;

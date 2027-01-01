@@ -100,25 +100,27 @@ function fixture(t: TestContext) {
           : createHash("sha256").update(data).digest("hex"),
     });
   };
-  t.mock.method(globalThis, "fetch", async (url: string) => {
-    state.requests.push(url);
-    if (state.offline) throw new Error("Network unavailable");
-    const build = releases.get("ffmpeg");
-    assert.ok(build, `Unexpected release request: ${url}`);
-    if (url.endsWith(".sha256")) return new Response(build.sha256);
-    if (url.includes("/redirect/latest/")) {
-      const response = new Response(null, {
-        status: 302,
-        headers: {
-          location: `https://ffmpeg.martin-riedl.de/build_${build.version}/ffmpeg.zip`,
-        },
-      });
-      Object.defineProperty(response, "url", { value: url });
-      return response;
-    }
-    if (state.downloadError) return new Response(null, { status: 503 });
-    return new Response(build.data);
-  });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    Promise.try(() => {
+      state.requests.push(url);
+      if (state.offline) throw new Error("Network unavailable");
+      const build = releases.get("ffmpeg");
+      assert.ok(build, `Unexpected release request: ${url}`);
+      if (url.endsWith(".sha256")) return new Response(build.sha256);
+      if (url.includes("/redirect/latest/")) {
+        const response = new Response(null, {
+          status: 302,
+          headers: {
+            location: `https://ffmpeg.martin-riedl.de/build_${build.version}/ffmpeg.zip`,
+          },
+        });
+        Object.defineProperty(response, "url", { value: url });
+        return response;
+      }
+      if (state.downloadError) return new Response(null, { status: 503 });
+      return new Response(build.data);
+    })
+  );
   const start = async () => {
     startHelpers(helpers);
     await helper("ffmpeg");

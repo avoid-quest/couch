@@ -54,18 +54,20 @@ describe("direct video delivery", () => {
 
     const { fetch } = catalogueTransport;
     catalogueTransport.fetch = Object.assign(
-      async () =>
-        Response.json({
-          data: {
-            video: {
-              moments: {
-                edges: [
-                  { node: { description: "Chess", positionMilliseconds: 0 } },
-                ],
+      () =>
+        Promise.resolve(
+          Response.json({
+            data: {
+              video: {
+                moments: {
+                  edges: [
+                    { node: { description: "Chess", positionMilliseconds: 0 } },
+                  ],
+                },
               },
             },
-          },
-        }),
+          })
+        ),
       { preconnect: () => {} }
     );
     try {

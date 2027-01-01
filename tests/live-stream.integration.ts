@@ -102,7 +102,7 @@ async function fixture(t: TestContext) {
   syncBuiltinESMExports();
   const failures: string[] = [];
   const streams = createLiveStreams({
-    ffmpeg: async () => ffmpeg,
+    ffmpeg: () => Promise.resolve(ffmpeg),
     failed: (_sourceId, error) => failures.push(error),
   });
   const server = new WebSocketServer({
@@ -178,8 +178,10 @@ void test(
     for (let at = 0; at < recording.length; at += 16_384)
       uploader.client.send(recording.subarray(at, at + 16_384));
     await f.streams.ready("screen", AbortSignal.timeout(10_000));
-    await until(async () =>
-      uploader.messages.some((message) => message.type === "ready")
+    await until(() =>
+      Promise.try(() =>
+        uploader.messages.some((message) => message.type === "ready")
+      )
     );
     assert.equal(uploader.client.readyState, WebSocket.OPEN);
     let playlist = "";
@@ -441,13 +443,13 @@ void test(
     const second = await f.upload("bad");
     assert.equal(second.accepted, false);
     first.client.send("not binary media");
-    await until(async () => f.failures.length === 1);
+    await until(() => Promise.resolve(f.failures.length === 1));
     await assert.rejects(f.streams.ready("bad"), /isn't shared anymore/);
     assert.equal((await f.streams.response("bad", "stream.m3u8")).status, 404);
     await f.streams.start("gone", { audio: true, video: false });
     const gone = await f.upload("gone");
     gone.client.close();
-    await until(async () => f.failures.length === 2);
+    await until(() => Promise.resolve(f.failures.length === 2));
     assert.match(f.failures[1]!, /stopped sharing/);
   }
 );

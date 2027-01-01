@@ -64,7 +64,7 @@ test("Mac update metadata merges architectures and the updater selects the match
         },
       }));
       await writeUpdateInfoFiles(tasks, {
-        emitArtifactCreated: async () => {},
+        emitArtifactCreated: () => Promise.resolve(),
       });
       const info = load(await readFile(file, "utf8"));
       expect(

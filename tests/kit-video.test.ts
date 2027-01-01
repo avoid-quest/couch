@@ -53,18 +53,19 @@ describe("routing and input validation", () => {
 
 function redirectingSite(...locations: string[]) {
   const sent: { url: string; method?: string; headers: Headers }[] = [];
-  catalogueTransport.fetch = (async (
+  catalogueTransport.fetch = ((
     url: string,
     { method, headers, redirect }: RequestInit
-  ) => {
-    sent.push({ url, method, headers: new Headers(headers) });
-    const Location = locations[sent.length - 1];
-    if (Location && redirect === "error")
-      throw new TypeError("can't play a redirect");
-    return Location
-      ? new Response(null, { status: 302, headers: { Location } })
-      : new Response();
-  }) as typeof fetch;
+  ) =>
+    Promise.try(() => {
+      sent.push({ url, method, headers: new Headers(headers) });
+      const Location = locations[sent.length - 1];
+      if (Location && redirect === "error")
+        throw new TypeError("can't play a redirect");
+      return Location
+        ? new Response(null, { status: 302, headers: { Location } })
+        : new Response();
+    })) as typeof fetch;
   return sent;
 }
 
@@ -130,16 +131,17 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
   const media = await resolveKitVideo(page, {
     quality: "480p",
     output: { picture: true, sound: false },
-    fetch: (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === page) return new Response(html);
-      if (url === live)
-        return new Response(
-          `<script>var src = ${JSON.stringify(liveStream)};</script>`
-        );
-      if (url === liveStream) return new Response(hls);
-      throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
-    }) as typeof fetch,
+    fetch: ((input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const url = String(input);
+        if (url === page) return new Response(html);
+        if (url === live)
+          return new Response(
+            `<script>var src = ${JSON.stringify(liveStream)};</script>`
+          );
+        if (url === liveStream) return new Response(hls);
+        throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
+      })) as typeof fetch,
   });
   expect(media!.source).toBe(liveStream);
   expect(media!.hls).toBe(true);
@@ -166,27 +168,28 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
   let sent = 0;
   await expect(
     resolveKitVideo(page, {
-      fetch: (async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url === page) return new Response(html);
-        if (url === live)
+      fetch: ((input: RequestInfo | URL) =>
+        Promise.try(() => {
+          const url = String(input);
+          if (url === page) return new Response(html);
+          if (url === live)
+            return new Response(
+              `<script>var src = ${JSON.stringify(liveStream)};</script>`
+            );
+          if (url !== liveStream)
+            throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
           return new Response(
-            `<script>var src = ${JSON.stringify(liveStream)};</script>`
+            new ReadableStream({
+              pull(controller) {
+                if (++sent > 12) controller.close();
+                else controller.enqueue(new Uint8Array(64 * 1024));
+              },
+              cancel() {
+                cancelled = true;
+              },
+            })
           );
-        if (url !== liveStream)
-          throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
-        return new Response(
-          new ReadableStream({
-            pull(controller) {
-              if (++sent > 12) controller.close();
-              else controller.enqueue(new Uint8Array(64 * 1024));
-            },
-            cancel() {
-              cancelled = true;
-            },
-          })
-        );
-      }) as typeof fetch,
+        })) as typeof fetch,
     })
   ).rejects.toThrow(
     "The website doesn't offer this to play. Look for it elsewhere in Search."
@@ -276,26 +279,27 @@ test("video-delivery filters disallowed hosts out of secondary stream candidates
     smuggledVariant,
   ].join("\n");
   catalogueTransport.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url === page)
-        return new Response(
-          `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
-          { headers: { "content-type": "text/html" } }
-        );
-      if (url === player)
-        return new Response(
-          `<script>var src = ${JSON.stringify(masterUrl)};</script>`,
-          {
-            headers: { "content-type": "text/html" },
-          }
-        );
-      if (url === masterUrl)
-        return new Response(master, {
-          headers: { "content-type": "application/vnd.apple.mpegurl" },
-        });
-      return new Response("not found", { status: 404 });
-    },
+    (input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === page)
+          return new Response(
+            `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
+            { headers: { "content-type": "text/html" } }
+          );
+        if (url === player)
+          return new Response(
+            `<script>var src = ${JSON.stringify(masterUrl)};</script>`,
+            {
+              headers: { "content-type": "text/html" },
+            }
+          );
+        if (url === masterUrl)
+          return new Response(master, {
+            headers: { "content-type": "application/vnd.apple.mpegurl" },
+          });
+        return new Response("not found", { status: 404 });
+      }),
     { preconnect: () => {} }
   ) as typeof fetch;
   const result = await videoResolver("animesaturn")(page);

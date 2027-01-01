@@ -46,7 +46,7 @@ async function fixture(t: TestContext) {
     name: "Worker ownership",
     admit: () => true,
     changed() {},
-    ffmpeg: async () => script,
+    ffmpeg: () => Promise.resolve(script),
   });
   const failures: unknown[] = [];
   worker.on("error", (error) => failures.push(error));

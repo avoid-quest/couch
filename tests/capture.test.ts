@@ -43,8 +43,8 @@ type Prompt = (options: MessageBoxOptions) => Promise<{ response: number }>;
 function harness(
   platform = "darwin",
   version = "14.2",
-  microphone: () => Promise<boolean> = async () => true,
-  prompt: Prompt = async () => ({ response: 1 })
+  microphone: () => Promise<boolean> = () => Promise.resolve(true),
+  prompt: Prompt = () => Promise.resolve({ response: 1 })
 ) {
   let now = 1000;
   let check!: Check, request!: Request, display!: Display;
@@ -74,7 +74,7 @@ function harness(
           return prompt(options);
         },
       },
-      desktopCapturer: { getSources: async () => list },
+      desktopCapturer: { getSources: () => Promise.resolve(list) },
       systemPreferences: {
         askForMediaAccess: microphone,
         getMediaAccessStatus: () => "granted",
@@ -320,8 +320,8 @@ test("another Couch's page gets the microphone only after this computer's owner 
   const h = harness(
     "darwin",
     "14.2",
-    async () => true,
-    async () => ({ response: answer })
+    () => Promise.resolve(true),
+    () => Promise.resolve({ response: answer })
   );
   await h.capture.prepare({ kind: "microphone" });
   expect(h.request("media", ["audio"])).toBe(true);
@@ -363,7 +363,7 @@ test("another Couch's page gets the microphone only after this computer's owner 
 });
 
 function remote(prompt?: Prompt, platform = "darwin") {
-  const h = harness(platform, "14.2", async () => true, prompt);
+  const h = harness(platform, "14.2", () => Promise.resolve(true), prompt);
   h.selectCouch("https://couch.local:4100");
   h.navigate("https://couch.local:4100/");
   return h;
@@ -371,7 +371,7 @@ function remote(prompt?: Prompt, platform = "darwin") {
 
 test("another Couch's page gets a screen, window or this computer's audio only after this computer's owner allows the source and sound it names", async () => {
   let answer = 0;
-  const h = remote(async () => ({ response: answer }));
+  const h = remote(() => Promise.resolve({ response: answer }));
   await h.capture.sources();
   await h.capture.prepare({
     kind: "screen",

@@ -50,7 +50,7 @@ for (const silent of [false, true])
         name: "Latency fixture",
         admit: (id) => keys.some((key) => key.peerId === id),
         changed() {},
-        ffmpeg: async () => ffmpeg,
+        ffmpeg: () => Promise.resolve(ffmpeg),
       });
       const group = core.group("live-latency", () => {});
       let began = Date.now();

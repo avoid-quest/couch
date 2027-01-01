@@ -14,9 +14,10 @@ const target = { origin: "https://couch.example", userAgent: "Fixture" };
 test("Direct media needs no relay when off, but Web Audio requires CORS-readable bytes", async () => {
   const source = "https://radio.example/audio.mp3",
     relay = createPassThrough(() => true);
-  fetch.mockImplementation(
-    async () =>
+  fetch.mockImplementation(() =>
+    Promise.resolve(
       new Response("audio", { headers: { "Content-Type": "audio/mpeg" } })
+    )
   );
   const normal = await relay.prepare(
     "playing",
@@ -47,8 +48,8 @@ test("Direct media needs no relay when off, but Web Audio requires CORS-readable
 test("compressed HLS protects every segment and key even when its playlist allows CORS", async () => {
   const source = "https://radio.example/audio.m3u8",
     relay = createPassThrough(() => true);
-  fetch.mockImplementation(
-    async () =>
+  fetch.mockImplementation(() =>
+    Promise.resolve(
       new Response(
         '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/key"\n#EXTINF:2,\nhttps://first.example/segment.ts\n#EXTINF:2,\nhttps://second.example/segment.ts\n',
         {
@@ -58,6 +59,7 @@ test("compressed HLS protects every segment and key even when its playlist allow
           },
         }
       )
+    )
   );
   const readable = await relay.prepare(
     "playing",
@@ -149,10 +151,12 @@ test.each([
 ])(
   "the page is told the format of %s",
   async (name, source, type, asked, told) => {
-    fetch.mockImplementation(async (_url: unknown, init?: RequestInit) =>
-      source.includes("strict") && new Headers(init?.headers).has("origin")
-        ? answer("text/html", 403)
-        : answer(type)
+    fetch.mockImplementation((_url: unknown, init?: RequestInit) =>
+      Promise.try(() =>
+        source.includes("strict") && new Headers(init?.headers).has("origin")
+          ? answer("text/html", 403)
+          : answer(type)
+      )
     );
     const item = await played(source, name === "a song" ? undefined : "radio");
     expect(item.formats).toEqual([told]);
@@ -162,9 +166,11 @@ test.each([
 );
 
 test("a station loaded again forgets the format its server no longer names", async () => {
-  fetch.mockImplementation(async () => answer("audio/aacp"));
+  fetch.mockImplementation(() => Promise.try(() => answer("audio/aacp")));
   const station = await played("https://radio.example/live", "radio");
-  fetch.mockImplementation(async () => answer("application/octet-stream"));
+  fetch.mockImplementation(() =>
+    Promise.try(() => answer("application/octet-stream"))
+  );
   await station.reload();
   expect(station.formats).toEqual(["audio/aacp", undefined]);
   await station.close();

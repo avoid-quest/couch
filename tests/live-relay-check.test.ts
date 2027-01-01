@@ -22,13 +22,17 @@ test("relay check requires an allocated relay candidate, releases its peer, and 
       peers.push(this);
     }
     createDataChannel() {}
-    async createOffer() {
-      return { type: "offer" };
+    createOffer() {
+      return Promise.try(() => {
+        return { type: "offer" };
+      });
     }
-    async setLocalDescription() {
-      this.onicecandidate?.({ candidate: { type: candidateType } });
-      this.iceGatheringState = "complete";
-      this.onicegatheringstatechange?.();
+    setLocalDescription() {
+      return Promise.try(() => {
+        this.onicecandidate?.({ candidate: { type: candidateType } });
+        this.iceGatheringState = "complete";
+        this.onicegatheringstatechange?.();
+      });
     }
     close() {
       this.closed = true;

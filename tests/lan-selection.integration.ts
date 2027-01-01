@@ -60,15 +60,17 @@ function fixture(t: TestContext) {
     advertised: ["http://couch.home"],
     interfaces: () => inventory,
     resolve: lookupOf(() => [a.address]),
-    start: async (network, port) => {
-      const listener = { address: network.address, port, stopped: false };
-      starts.push(listener);
-      return {
-        stop: async () => {
-          listener.stopped = true;
-        },
-      };
-    },
+    start: (network, port) =>
+      Promise.try(() => {
+        const listener = { address: network.address, port, stopped: false };
+        starts.push(listener);
+        return {
+          stop: () =>
+            Promise.try(() => {
+              listener.stopped = true;
+            }),
+        };
+      }),
     changed: (next, warning) => {
       urls = next;
       error = warning;

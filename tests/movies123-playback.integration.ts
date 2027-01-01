@@ -51,23 +51,21 @@ function fixture({
   subtitles = () => Response.json([]),
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const request = (async (
-    input: string | URL | Request,
-    init?: RequestInit
-  ) => {
-    const url = String(input);
-    calls.push({ url, init });
-    assert.equal(init?.credentials, "omit");
-    assert.equal(init?.redirect, "error");
-    if (calls.length === 1) return new Response(page);
-    if (calls.length === 2) return Response.json(metadata);
-    if (url === master) return playlist();
-    assert.ok(
-      url === `${movieSubtitles}index.json` ||
-        url === `${episodeSubtitles}index.json`
-    );
-    return subtitles();
-  }) as typeof fetch;
+  const request = ((input: string | URL | Request, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = String(input);
+      calls.push({ url, init });
+      assert.equal(init?.credentials, "omit");
+      assert.equal(init?.redirect, "error");
+      if (calls.length === 1) return new Response(page);
+      if (calls.length === 2) return Response.json(metadata);
+      if (url === master) return playlist();
+      assert.ok(
+        url === `${movieSubtitles}index.json` ||
+          url === `${episodeSubtitles}index.json`
+      );
+      return subtitles();
+    })) as typeof fetch;
   return { calls, request };
 }
 
@@ -280,59 +278,58 @@ function embedFixture({
   ]
     .map((value) => value.toString("hex"))
     .join("-");
-  const request = (async (
-    input: string | URL | Request,
-    init?: RequestInit
-  ) => {
-    const url = String(input),
-      parsed = new URL(url);
-    calls.push({ url, init });
-    assert.equal(init?.credentials, "omit");
-    assert.equal(init?.redirect, "error");
-    if (url === (series ? season : movie).replace("ww8.", "ww9."))
-      return new Response(detail(series, servers));
-    if (parsed.pathname.startsWith("/get/")) {
-      const [id, episode, server] = decodeRequest(url).split("+");
-      assert.deepEqual(
-        [id, episode],
-        [series ? "1630856705" : "100943", series ? "2" : "1"]
+  const request = ((input: string | URL | Request, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = String(input),
+        parsed = new URL(url);
+      calls.push({ url, init });
+      assert.equal(init?.credentials, "omit");
+      assert.equal(init?.redirect, "error");
+      if (url === (series ? season : movie).replace("ww8.", "ww9."))
+        return new Response(detail(series, servers));
+      if (parsed.pathname.startsWith("/get/")) {
+        const [id, episode, server] = decodeRequest(url).split("+");
+        assert.deepEqual(
+          [id, episode],
+          [series ? "1630856705" : "100943", series ? "2" : "1"]
+        );
+        assert.ok(servers.includes(Number(server)));
+        if (server === "1" && missing)
+          return new Response(null, { status: 404 });
+        return Response.json({
+          code: 200,
+          mode: server === "1" ? "direct" : "embed",
+          info: server === "1" ? encryptedInfo : info,
+        });
+      }
+      if (url === master) return new Response("Bad gateway", { status: 502 });
+      if (parsed.hostname === "new.vidnest.fun") {
+        assert.equal(
+          parsed.pathname,
+          series ? "/flixhq/tv/214162/2/2" : "/flixhq/movie/509585"
+        );
+        const nonce = parsed.searchParams.get("_n");
+        assert.match(nonce!, /^[\w-]{22}$/);
+        const key = createHash("sha256")
+          .update(`${nonce}|K3p8vQ2mX9rL5wZ0fN7bG1sH4tJ6dC9_y8S3wM1nQ5pL2`)
+          .digest();
+        const iv = randomBytes(12);
+        return envelope({
+          v: 2,
+          n: nonce,
+          d: Buffer.concat([
+            iv,
+            encrypt(JSON.stringify(stream), key, iv),
+          ]).toString("base64url"),
+        });
+      }
+      if (url === alternate) return playlist();
+      assert.ok(
+        url === `${movieSubtitles}index.json` ||
+          url === `${episodeSubtitles}index.json`
       );
-      assert.ok(servers.includes(Number(server)));
-      if (server === "1" && missing) return new Response(null, { status: 404 });
-      return Response.json({
-        code: 200,
-        mode: server === "1" ? "direct" : "embed",
-        info: server === "1" ? encryptedInfo : info,
-      });
-    }
-    if (url === master) return new Response("Bad gateway", { status: 502 });
-    if (parsed.hostname === "new.vidnest.fun") {
-      assert.equal(
-        parsed.pathname,
-        series ? "/flixhq/tv/214162/2/2" : "/flixhq/movie/509585"
-      );
-      const nonce = parsed.searchParams.get("_n");
-      assert.match(nonce!, /^[\w-]{22}$/);
-      const key = createHash("sha256")
-        .update(`${nonce}|K3p8vQ2mX9rL5wZ0fN7bG1sH4tJ6dC9_y8S3wM1nQ5pL2`)
-        .digest();
-      const iv = randomBytes(12);
-      return envelope({
-        v: 2,
-        n: nonce,
-        d: Buffer.concat([
-          iv,
-          encrypt(JSON.stringify(stream), key, iv),
-        ]).toString("base64url"),
-      });
-    }
-    if (url === alternate) return playlist();
-    assert.ok(
-      url === `${movieSubtitles}index.json` ||
-        url === `${episodeSubtitles}index.json`
-    );
-    return Response.json([]);
-  }) as typeof fetch;
+      return Response.json([]);
+    })) as typeof fetch;
   return { calls, request };
 }
 

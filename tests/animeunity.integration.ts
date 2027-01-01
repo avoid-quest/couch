@@ -66,19 +66,20 @@ const fixture = (
   body: string | ((call: Call) => string | Response),
   calls: Call[] = []
 ) =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const call = { url: String(input), init };
-    calls.push(call);
-    assert.equal(init?.credentials, "omit");
-    assert.equal(
-      init?.redirect,
-      isAnimeUnityHost(new URL(call.url).hostname) && init?.method !== "POST"
-        ? "manual"
-        : "error"
-    );
-    const result = typeof body === "function" ? body(call) : body;
-    return result instanceof Response ? result : new Response(result);
-  }) as typeof fetch;
+  ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      const call = { url: String(input), init };
+      calls.push(call);
+      assert.equal(init?.credentials, "omit");
+      assert.equal(
+        init?.redirect,
+        isAnimeUnityHost(new URL(call.url).hostname) && init?.method !== "POST"
+          ? "manual"
+          : "error"
+      );
+      const result = typeof body === "function" ? body(call) : body;
+      return result instanceof Response ? result : new Response(result);
+    })) as typeof fetch;
 
 void test("AnimeUnity canonical references distinguish title and database episode IDs", () => {
   assert.equal(
@@ -471,10 +472,11 @@ void test("unpublished episodes and malformed title identities cannot enter play
 
 void test("invalid URL targets, cursors and queries fail before requests", async () => {
   let calls = 0;
-  const never = (async () => {
-    calls++;
-    throw new Error("Unexpected request");
-  }) as typeof fetch;
+  const never = (() =>
+    Promise.try(() => {
+      calls++;
+      throw new Error("Unexpected request");
+    })) as typeof fetch;
   for (const request of [
     { url: "https://evil.example/archivio" },
     { url: `${animeUnityOrigin}/embed-url/5987` },
@@ -625,10 +627,8 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
   const later = createForLater({
     databasePath: ":memory:",
     onChange() {},
-    lookup: async () => {
-      throw new Error("unused");
-    },
-    prepare: async () => {},
+    lookup: () => Promise.reject(new Error("unused")),
+    prepare: () => Promise.resolve(),
     reservePlay: () => 0,
     enqueue() {},
   });

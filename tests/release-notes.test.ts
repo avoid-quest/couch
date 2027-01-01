@@ -39,15 +39,16 @@ test("release history shares requests across channels, excludes drafts and retai
     published_at: "2026-10-23T10:18:22Z",
     body: "## What's Changed\n* Fix playback",
   });
-  const history = createReleaseHistory((async () => {
-    calls++;
-    return Response.json([
-      release("v0.4.0-preview.1"),
-      release("v0.3.1"),
-      release("v0.5.0", true),
-      release("garbled"),
-    ]);
-  }) as typeof fetch);
+  const history = createReleaseHistory((() =>
+    Promise.try(() => {
+      calls++;
+      return Response.json([
+        release("v0.4.0-preview.1"),
+        release("v0.3.1"),
+        release("v0.5.0", true),
+        release("garbled"),
+      ]);
+    })) as typeof fetch);
   const [stable, preview] = await Promise.all([
     history("latest", 1),
     history("preview", 1),

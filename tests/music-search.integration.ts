@@ -30,26 +30,27 @@ void test("SoundCloud details reuse fresh search metadata without resolving agai
       ],
     },
   };
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.href === "https://soundcloud.com/")
-      return new Response(
-        '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>'
-      );
-    if (url.href === "https://a-v2.sndcdn.com/assets/app.js")
-      return new Response('var cfg={client_id:"cid_integration"};');
-    if (url.hostname === "api-v2.soundcloud.com") {
-      apiCalls++;
-      if (url.pathname === "/search/tracks")
-        return Response.json({ collection: [track], total_results: 1 });
-      if (
-        url.pathname === "/resolve" &&
-        url.searchParams.get("url") === trackUrl
-      )
-        return Response.json(track);
-    }
-    return new Response("Not found", { status: 404 });
-  }) as typeof fetch;
+  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+    Promise.try(() => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.href === "https://soundcloud.com/")
+        return new Response(
+          '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>'
+        );
+      if (url.href === "https://a-v2.sndcdn.com/assets/app.js")
+        return new Response('var cfg={client_id:"cid_integration"};');
+      if (url.hostname === "api-v2.soundcloud.com") {
+        apiCalls++;
+        if (url.pathname === "/search/tracks")
+          return Response.json({ collection: [track], total_results: 1 });
+        if (
+          url.pathname === "/resolve" &&
+          url.searchParams.get("url") === trackUrl
+        )
+          return Response.json(track);
+      }
+      return new Response("Not found", { status: 404 });
+    })) as typeof fetch;
   const providers = createProviders({
     databasePath: ":memory:",
     browse: { soundcloud: browseSoundCloud } as Parameters<

@@ -65,7 +65,7 @@ async function fixture(
         port,
         tls,
         maxRequestBodySize: 4096,
-        fetch: async () => Response.json({ ok: true }),
+        fetch: () => Promise.resolve(Response.json({ ok: true })),
         websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
       });
     },

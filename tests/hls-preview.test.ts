@@ -107,29 +107,30 @@ test("malformed timings, geometry and URLs cannot produce cues", () => {
 
 test("lazy chains use relative final redirect bases, one track, no credentials, and share completed metadata", async () => {
   const calls: string[] = [];
-  const read = createPreviewResolver((async (input, init) => {
-    const url = String(input);
-    calls.push(url);
-    expect(init?.credentials).toBe("omit");
-    expect(init?.redirect).toBe("manual");
-    expect([...new Headers(init?.headers).keys()].sort()).toEqual([
-      "accept",
-      "user-agent",
-    ]);
-    if (url === base)
-      return new Response(null, {
-        status: 302,
-        headers: { location: "https://cdn.example/redirect/master.m3u8" },
-      });
-    if (url.endsWith("master.m3u8")) return new Response(master);
-    if (url.endsWith("video.m3u8")) return new Response(video);
-    if (url.endsWith("index.m3u8"))
-      return new Response(null, {
-        status: 307,
-        headers: { location: "../final/images.m3u8" },
-      });
-    return new Response(images);
-  }) as typeof fetch);
+  const read = createPreviewResolver(((input, init) =>
+    Promise.try(() => {
+      const url = String(input);
+      calls.push(url);
+      expect(init?.credentials).toBe("omit");
+      expect(init?.redirect).toBe("manual");
+      expect([...new Headers(init?.headers).keys()].sort()).toEqual([
+        "accept",
+        "user-agent",
+      ]);
+      if (url === base)
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://cdn.example/redirect/master.m3u8" },
+        });
+      if (url.endsWith("master.m3u8")) return new Response(master);
+      if (url.endsWith("video.m3u8")) return new Response(video);
+      if (url.endsWith("index.m3u8"))
+        return new Response(null, {
+          status: 307,
+          headers: { location: "../final/images.m3u8" },
+        });
+      return new Response(images);
+    })) as typeof fetch);
   const descriptor = hlsPreview(base)!;
   const [first, second] = await Promise.all([
     read(descriptor, signal()),
@@ -143,10 +144,11 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
 
 test("all redirects share a three-hop bound", async () => {
   let calls = 0;
-  const redirect = createPreviewResolver((async () => {
-    calls++;
-    return new Response(null, { status: 302, headers: { location: base } });
-  }) as typeof fetch);
+  const redirect = createPreviewResolver((() =>
+    Promise.try(() => {
+      calls++;
+      return new Response(null, { status: 302, headers: { location: base } });
+    })) as typeof fetch);
   await expect(redirect(hlsPreview(base), signal())).rejects.toThrow(
     "redirected"
   );

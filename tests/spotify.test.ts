@@ -66,10 +66,11 @@ const trackEntity = {
 
 test("Spotify reads a list's tracks from its public embed page and keeps their Spotify links", async () => {
   const urls: string[] = [];
-  const catalog = createSpotifyCatalog((async (url: string) => {
-    urls.push(url);
-    return spotifyPage(albumEntity);
-  }) as typeof fetch);
+  const catalog = createSpotifyCatalog(((url: string) =>
+    Promise.try(() => {
+      urls.push(url);
+      return spotifyPage(albumEntity);
+    })) as typeof fetch);
   const page = await catalog.browse({ url: `${spotifyAlbum}?si=share` });
   expect(urls).toEqual([
     "https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy",
@@ -109,18 +110,19 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
     '<script id="__NEXT_DATA__" type="application/json">{</script>',
   ])
     await expect(
-      createSpotifyCatalog(
-        (async () => new Response(body)) as typeof fetch
-      ).browse({
+      createSpotifyCatalog((() =>
+        Promise.resolve(new Response(body))) as typeof fetch).browse({
         url: spotifyAlbum,
       })
     ).rejects.toThrow("The website changed, or this page was removed.");
   await expect(
-    createSpotifyCatalog((async () =>
-      spotifyPage({
-        ...albumEntity,
-        id: "0000000000000000000000",
-      })) as typeof fetch).browse({
+    createSpotifyCatalog((() =>
+      Promise.try(() =>
+        spotifyPage({
+          ...albumEntity,
+          id: "0000000000000000000000",
+        })
+      )) as typeof fetch).browse({
       url: spotifyAlbum,
     })
   ).rejects.toThrow("The website changed, or this page was removed.");
@@ -129,10 +131,11 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
 test("A Spotify artist's top tracks play in embed order from either share link", async () => {
   const path = "/artist/2enCZC6FjkZDdEW7rKBfw0";
   const canonical = `https://open.spotify.com${path}`;
-  const catalog = createSpotifyCatalog((async (url) => {
-    expect(url).toBe(`https://open.spotify.com/embed${path}`);
-    return spotifyPage(spotifyArtist);
-  }) as typeof fetch);
+  const catalog = createSpotifyCatalog(((url) =>
+    Promise.try(() => {
+      expect(url).toBe(`https://open.spotify.com/embed${path}`);
+      return spotifyPage(spotifyArtist);
+    })) as typeof fetch);
   for (const prefix of ["", "/intl-it"]) {
     const page = await catalog.browse({
       url: `https://open.spotify.com${prefix}${path}`,
@@ -162,7 +165,7 @@ test("A Spotify track plays its YouTube upload, and nothing that is live or anot
     ...uploads: [title: string, channel: string, durationSec?: number][]
   ) =>
     createSpotifyCatalog(
-      (async () => spotifyPage(trackEntity)) as typeof fetch,
+      (() => Promise.try(() => spotifyPage(trackEntity))) as typeof fetch,
       {
         id: "youtube",
         search: (query) => {
@@ -205,17 +208,18 @@ test("A Spotify track plays its YouTube upload, and nothing that is live or anot
 
 function spotifyWeb(search: unknown = spotifySearch) {
   const calls: { url: URL; init?: RequestInit }[] = [];
-  const request = (async (input: string, init?: RequestInit) => {
-    const url = new URL(input);
-    calls.push({ url, init });
-    if (url.pathname.startsWith("/embed/"))
-      return new Response(
-        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { settings: { session: { accessToken: "anonymous-fixture" } } } } } })}</script>`
-      );
-    if (url.href === "https://api-partner.spotify.com/pathfinder/v2/query")
-      return Response.json(search);
-    return new Response(null, { status: 404 });
-  }) as typeof fetch;
+  const request = ((input: string, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = new URL(input);
+      calls.push({ url, init });
+      if (url.pathname.startsWith("/embed/"))
+        return new Response(
+          `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { settings: { session: { accessToken: "anonymous-fixture" } } } } } })}</script>`
+        );
+      if (url.href === "https://api-partner.spotify.com/pathfinder/v2/query")
+        return Response.json(search);
+      return new Response(null, { status: 404 });
+    })) as typeof fetch;
   return { calls, request };
 }
 
@@ -226,8 +230,8 @@ test("a playlist's tracks, which name no cover, show the playlist's in every siz
     type: "playlist",
     id: "37i9dQZF1DXcBWIGoYBM5M",
   };
-  const catalog = createSpotifyCatalog((async () =>
-    spotifyPage(entity)) as typeof fetch);
+  const catalog = createSpotifyCatalog((() =>
+    Promise.try(() => spotifyPage(entity))) as typeof fetch);
   const { item, items } = await catalog.browse({ url });
   expect(item?.images).toHaveLength(2);
   expect(items[0]).toMatchObject({
@@ -300,10 +304,10 @@ test("Spotify search reads the web player's results with its anonymous token, to
 });
 
 test("Spotify search reports a failed anonymous session without returning upstream details", async () => {
-  const catalog = createSpotifyCatalog(
-    (async () =>
-      new Response("private response", { status: 403 })) as typeof fetch
-  );
+  const catalog = createSpotifyCatalog((() =>
+    Promise.resolve(
+      new Response("private response", { status: 403 })
+    )) as typeof fetch);
   await expect(catalog.browse({ query: "test" })).rejects.toMatchObject({
     message: "Spotify's search didn't answer. Try again.",
   });

@@ -56,9 +56,9 @@ async function fixture(t: TestContext) {
       return timer;
     }
   );
-  t.mock.method(globalThis, "fetch", async () => {
-    throw new Error("Offline fixture");
-  });
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("Offline fixture"))
+  );
   let upstreamRequests = 0;
   publicSite(t, "cdn.googlevideo.com", (request) => {
     upstreamRequests++;
@@ -79,7 +79,8 @@ async function fixture(t: TestContext) {
     hostToken,
     hostname: "127.0.0.1",
     port: 0,
-    streamingCommunityFetch: async () => new Response("", { status: 503 }),
+    streamingCommunityFetch: () =>
+      Promise.resolve(new Response("", { status: 503 })),
   });
   const socket = new WebSocket(
     `${hub.origin.replace("http:", "ws:")}/api/ws?token=${hostToken}&device=${hostId}&tv=1`,

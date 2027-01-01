@@ -62,7 +62,7 @@ void test(
       name: "Timing isolation",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer();
     server.on("upgrade", (request, socket, head) =>
@@ -180,7 +180,7 @@ void test(
       name: "Isolation",
       admit: (id) => ["healthy", "bad"].includes(id),
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       sourceFailed: (_id, error) => errors.push(error),
     });
     const server = createServer(),
@@ -344,7 +344,7 @@ void test(
       name: "Buffers",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
@@ -492,7 +492,7 @@ void test(
       name: "Nobody there",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
@@ -578,7 +578,7 @@ void test(
       name: "Longer blocks",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
@@ -691,7 +691,7 @@ void test(
       name: "Behind",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => path,
+      ffmpeg: () => Promise.resolve(path),
       childStarted: (child) => encoders.push(child),
     });
     const server = createServer(),
@@ -830,7 +830,7 @@ void test(
       name: "Stall",
       admit: (id) => ["healthy", "stalled"].includes(id),
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       sourceFailed() {},
     });
     const server = createServer(),
@@ -961,7 +961,7 @@ async function concert(t: TestContext) {
     name: "Concert",
     admit: () => true,
     changed() {},
-    ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
   });
   const server = createServer(),
     sockets = new WebSocketServer({ server });
@@ -1383,7 +1383,7 @@ void test(
       name: "Unreadable",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     });
     t.after(() => audio.close());
     const states: string[] = [],
@@ -1423,7 +1423,7 @@ void test(
       name: "No handles",
       admit: () => true,
       changed() {},
-      ffmpeg: async () => "ffmpeg",
+      ffmpeg: () => Promise.resolve("ffmpeg"),
       sourceFailed: (_id, error) => failed.push(error),
     });
     const web = createServer((_request, response) =>
@@ -1473,7 +1473,7 @@ void test(
       name: "Held back",
       admit: (id) => ["healthy", "full", "frozen", "muted"].includes(id),
       changed() {},
-      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      ffmpeg: () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       sourceFailed() {},
     });
     const server = createServer(),
