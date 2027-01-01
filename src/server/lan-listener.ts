@@ -196,101 +196,99 @@ export function createLanListener<
       options.changed(urls, error, suggested);
     }
   };
-  const refresh = () =>
-    (pending = pending
-      .catch(() => {})
-      .then(async () => {
-        if (closed) return;
-        const advertised =
-          typeof options.advertised === "function"
-            ? options.advertised()
-            : options.advertised;
-        const wantsPort80 =
-          options.port !== 80 &&
-          advertised.some((value) => {
-            try {
-              const url = new URL(value);
-              return url.protocol === "http:" && !url.port;
-            } catch {
-              return false;
-            }
-          });
+  const update = async () => {
+    if (closed) return;
+    const advertised =
+      typeof options.advertised === "function"
+        ? options.advertised()
+        : options.advertised;
+    const wantsPort80 =
+      options.port !== 80 &&
+      advertised.some((value) => {
         try {
-          if (
-            enabled &&
-            !priorities &&
-            !options.selected &&
-            !options.address &&
-            typeof options.priorities === "function"
-          ) {
-            priorities = await options.priorities();
-            if (closed) return;
-          }
-          const next = selectedNetwork();
-          const moved = JSON.stringify(next) !== JSON.stringify(network);
-          if ((active || port80) && (!enabled || moved)) await stopAll();
-          if (closed) return;
-          if (enabled && !options.selected && !options.address)
-            automaticNetwork ??= next;
-          network = next;
-          if (enabled && !active) {
-            try {
-              active = await options.start(next, options.port);
-            } catch (error) {
-              console.warn(
-                `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`
-              );
-              throw new Error(
-                `Couch can't use port ${options.port}. Another app may be using it.`
-              );
-            }
-          }
-          if (enabled && wantsPort80 && !port80) {
-            try {
-              port80 = await options.start(next, 80);
-            } catch {
-              port80 = null;
-            }
-          }
-          if (!wantsPort80 && port80) {
-            await port80.stop();
-            port80 = null;
-          }
-          if (moved) changed([`https://${next.address}:${options.port}`], null);
-          const { urls, error } = await lanUrls(
-            next,
-            options.port,
-            advertised,
-            options.resolve,
-            !!port80
-          );
-          const candidates = options.suggested?.() ?? [];
-          const defaults = candidates.length
-            ? await lanUrls(next, options.port, candidates, options.resolve)
-            : null;
-          const suggested =
-            defaults?.urls.find((url) =>
-              candidates.some(
-                (candidate) => secureOrigin(candidate, options.port) === url
-              )
-            ) ?? "";
-          if (!closed)
-            changed(
-              [...new Set([...(suggested ? [suggested] : []), ...urls])],
-              error,
-              suggested
-            );
-        } catch (error) {
-          await stopAll().catch(() => {});
-          network = null;
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Couldn't find this computer's address. Try again.";
-          if (!closed) changed([], message);
-          throw error;
+          const url = new URL(value);
+          return url.protocol === "http:" && !url.port;
+        } catch {
+          return false;
         }
-      }));
+      });
+    try {
+      if (
+        enabled &&
+        !priorities &&
+        !options.selected &&
+        !options.address &&
+        typeof options.priorities === "function"
+      ) {
+        priorities = await options.priorities();
+        if (closed) return;
+      }
+      const next = selectedNetwork();
+      const moved = JSON.stringify(next) !== JSON.stringify(network);
+      if ((active || port80) && (!enabled || moved)) await stopAll();
+      if (closed) return;
+      if (enabled && !options.selected && !options.address)
+        automaticNetwork ??= next;
+      network = next;
+      if (enabled && !active) {
+        try {
+          active = await options.start(next, options.port);
+        } catch (error) {
+          console.warn(
+            `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`
+          );
+          throw new Error(
+            `Couch can't use port ${options.port}. Another app may be using it.`
+          );
+        }
+      }
+      if (enabled && wantsPort80 && !port80) {
+        try {
+          port80 = await options.start(next, 80);
+        } catch {
+          port80 = null;
+        }
+      }
+      if (!wantsPort80 && port80) {
+        await port80.stop();
+        port80 = null;
+      }
+      if (moved) changed([`https://${next.address}:${options.port}`], null);
+      const { urls, error } = await lanUrls(
+        next,
+        options.port,
+        advertised,
+        options.resolve,
+        !!port80
+      );
+      const candidates = options.suggested?.() ?? [];
+      const defaults = candidates.length
+        ? await lanUrls(next, options.port, candidates, options.resolve)
+        : null;
+      const suggested =
+        defaults?.urls.find((url) =>
+          candidates.some(
+            (candidate) => secureOrigin(candidate, options.port) === url
+          )
+        ) ?? "";
+      if (!closed)
+        changed(
+          [...new Set([...(suggested ? [suggested] : []), ...urls])],
+          error,
+          suggested
+        );
+    } catch (error) {
+      await stopAll().catch(() => {});
+      network = null;
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Couldn't find this computer's address. Try again.";
+      if (!closed) changed([], message);
+      throw error;
+    }
+  };
+  const refresh = () => (pending = pending.catch(() => {}).then(update));
   let polling = false;
   const poll = () => {
     if (closed || polling) return;

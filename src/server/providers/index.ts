@@ -20,6 +20,7 @@ import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../
 import { ControllerError } from "../devices";
 import { ExtractionError } from "../media-errors";
 import type { Latest } from "../newest";
+import { orAborted } from "../or-aborted";
 import { takeRows, type Take } from "../saved";
 import { openSaved, placesIn, topPlace } from "../saved-order";
 import {
@@ -83,7 +84,7 @@ const adapters = (
   archives: browseArchives,
   spotify: browseSpotify,
 });
-const providerIds = new Set(Object.keys(adapters(async () => "")));
+const providerIds = new Set(Object.keys(adapters(() => Promise.resolve(""))));
 const maxReads = providerIds.size + 1;
 const newestTime = 15_000;
 
@@ -228,7 +229,8 @@ export function startProviderList(
 export function createProviders({
   databasePath,
   onChange = () => {},
-  streamingCommunityOrigin = async () => defaultStreamingCommunityOrigin,
+  streamingCommunityOrigin = () =>
+    Promise.resolve(defaultStreamingCommunityOrigin),
   browse = adapters(streamingCommunityOrigin),
   liveChannels = liveTwitchChannels,
 }: {
@@ -620,17 +622,12 @@ export function createProviders({
           pending.set(key, work);
         }
         work.waiters++;
-        const canceled = Promise.withResolvers<never>();
-        const cancel = () => canceled.reject(callerSignal.reason);
-        callerSignal.addEventListener("abort", cancel, { once: true });
-        if (callerSignal.aborted) cancel();
         try {
-          const page = await Promise.race([work.promise, canceled.promise]);
+          const page = await orAborted(work.promise, callerSignal);
           authorize();
           normalizeChannelFavorite(provider, url, page);
           return Response.json(page);
         } finally {
-          callerSignal.removeEventListener("abort", cancel);
           if (--work.waiters === 0) {
             if (pending.get(key) === work) pending.delete(key);
             work.controller.abort();

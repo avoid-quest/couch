@@ -11,6 +11,7 @@ import {
   type HlsPreviewManifest,
 } from "./hls-preview";
 import { boundedBytes, guideUrl } from "./iptv-feeds";
+import { orAborted } from "./or-aborted";
 import type { PreviewSource } from "./playback-preview";
 import { publicFetch } from "./public-network";
 
@@ -279,15 +280,9 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
       pending.set(source, work);
     }
     work.readers++;
-    let abort!: () => void;
     try {
-      return await new Promise((resolve, reject) => {
-        abort = () => reject(signal.reason);
-        signal.addEventListener("abort", abort, { once: true });
-        work.promise.then(resolve, reject);
-      });
+      return await orAborted(work.promise, signal);
     } finally {
-      signal.removeEventListener("abort", abort);
       if (--work.readers === 0 && pending.get(source) === work) {
         pending.delete(source);
         work.controller.abort();

@@ -7,10 +7,10 @@ import {
 import { createServer as createSecureServer } from "node:https";
 import {
   createServer as createNetServer,
+  Socket as NetSocket,
   type AddressInfo,
-  type Socket as NetSocket,
 } from "node:net";
-import { Readable } from "node:stream";
+import { Readable, type Duplex } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import type { TLSSocket } from "node:tls";
@@ -191,7 +191,10 @@ export async function serve<T>({
     }
   };
   const keepAliveTimeout = 75_000;
-  const plain = createServer({ keepAliveTimeout }, handle);
+  const answer = (message: IncomingMessage, response: ServerResponse) => {
+    void handle(message, response);
+  };
+  const plain = createServer({ keepAliveTimeout }, answer);
   plain.on("connection", (socket) => {
     plaintext.add(socket);
     socket.once("close", () => plaintext.delete(socket));
@@ -200,7 +203,7 @@ export async function serve<T>({
     tls &&
     createSecureServer(
       { key: tls.key, cert: tls.cert, keepAliveTimeout },
-      handle
+      answer
     );
   const server = !secure
     ? plain
@@ -226,7 +229,7 @@ export async function serve<T>({
   const alive = new WeakSet<WebSocket>();
   const upgrade = async (
     message: IncomingMessage,
-    stream: NetSocket,
+    stream: Duplex,
     head: Buffer
   ) => {
     let upgraded = false;
@@ -240,7 +243,9 @@ export async function serve<T>({
           "rawUpgrade" in data &&
           typeof data.rawUpgrade === "function"
         ) {
-          data.rawUpgrade(message, stream, head);
+          if (stream instanceof NetSocket)
+            data.rawUpgrade(message, stream, head);
+          else stream.destroy();
           return true;
         }
         sockets.handleUpgrade(message, stream, head, (raw) => {
@@ -280,7 +285,10 @@ export async function serve<T>({
       if (!upgraded) stream.destroy();
     }
   };
-  for (const each of [plain, secure]) each?.on("upgrade", upgrade);
+  for (const each of [plain, secure])
+    each?.on("upgrade", (message, stream, head) => {
+      void upgrade(message, stream, head);
+    });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, hostname, () => {

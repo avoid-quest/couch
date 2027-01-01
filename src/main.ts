@@ -125,8 +125,8 @@ async function close() {
     process.exit(0);
   }
 }
-process.on("SIGINT", close);
-process.on("SIGTERM", close);
+process.on("SIGINT", () => void close());
+process.on("SIGTERM", () => void close());
 app?.on("message", ({ data }) => {
   if (data.type === "display") nativeDisplay.receive(data);
   else if (data.type === "updates") nativeUpdates.receive(data);

@@ -7,6 +7,7 @@ import type { HeardIn, IdentifiedSong } from "../shared/identified-song";
 import type { PlaybackActor } from "../shared/protocol";
 import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
+import { orAborted } from "./or-aborted";
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { recognizeSong, SongRecognitionError } from "./song-recognition";
 import { openDatabase } from "./sqlite";
@@ -24,6 +25,18 @@ export type AudibleSource = {
 };
 type Sample = { pcm: Buffer; sampledAt: number };
 
+async function leased(
+  lease: ReturnType<typeof useHelper>,
+  signal: AbortSignal
+) {
+  try {
+    return await orAborted(lease, signal);
+  } catch (error) {
+    void lease.then((unused) => unused.release()).catch(() => null);
+    throw error;
+  }
+}
+
 export async function sampleSound(
   { source, audioStream = 0, position }: AudibleSource,
   signal: AbortSignal,
@@ -33,24 +46,7 @@ export async function sampleSound(
   }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {}
 ): Promise<Sample> {
   signal.throwIfAborted();
-  const executable = await new Promise<Awaited<ReturnType<typeof useHelper>>>(
-    (resolve, reject) => {
-      const abort = () => reject(signal.reason);
-      signal.addEventListener("abort", abort, { once: true });
-      void helper("ffmpeg").then(
-        (lease) => {
-          signal.removeEventListener("abort", abort);
-          if (signal.aborted) lease.release();
-          else resolve(lease);
-        },
-        (error) => {
-          signal.removeEventListener("abort", abort);
-          reject(error);
-        }
-      );
-      if (signal.aborted) abort();
-    }
-  );
+  const executable = await leased(helper("ffmpeg"), signal);
   let proxy: Awaited<ReturnType<typeof createPublicMediaProxy>> | undefined;
   try {
     signal.throwIfAborted();
@@ -132,12 +128,11 @@ export async function sampleSound(
       });
       child.once("close", (code) => {
         signal.removeEventListener("abort", abort);
-        if (signal.aborted) reject(signal.reason);
-        else if (failure || code !== 0 || size < sampleRate * 2 || size % 2)
+        if (failure || code !== 0 || size < sampleRate * 2 || size % 2)
           reject(failure ?? sampleError());
         else resolve(Buffer.concat(chunks));
       });
-    });
+    }).finally(() => signal.throwIfAborted());
     return { pcm: pcm.subarray(0, sampleSeconds * sampleRate * 2), sampledAt };
   } finally {
     executable.release();

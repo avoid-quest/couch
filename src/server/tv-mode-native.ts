@@ -12,24 +12,23 @@ export function createNativeTvMode(
     }
   >();
   return {
-    request(enabled: boolean): Promise<void> {
-      if (!send)
-        return Promise.reject(new Error("TV mode needs the Couch app."));
-      return new Promise((resolve, reject) => {
-        const id = SecureRandom.uuidV4Unsafe();
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          reject(new Error("The Couch app didn't respond. Try again."));
-        }, 5_000);
-        pending.set(id, { resolve, reject, timer });
-        try {
-          send(id, enabled);
-        } catch (error) {
-          clearTimeout(timer);
-          pending.delete(id);
-          reject(error);
-        }
-      });
+    async request(enabled: boolean): Promise<void> {
+      if (!send) throw new Error("TV mode needs the Couch app.");
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const id = SecureRandom.uuidV4Unsafe();
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("The Couch app didn't respond. Try again."));
+      }, 5_000);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        send(id, enabled);
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        throw error;
+      }
+      await promise;
     },
     receive(message: { requestId: string; error?: string }) {
       const request = pending.get(message.requestId);
