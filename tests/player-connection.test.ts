@@ -232,7 +232,7 @@ test("sharing that ends while live sharing still loads opens no picker and no mi
     end: async () => happened.push("ends"),
     start: async () => happened.push("captures"),
   } as never;
-  let current = null;
+  let current: ReturnType<Parameters<typeof connectSharing>[0]["live"]> = null;
   const sharing = connectSharing({
     live: () => current,
     openLive: () => loading("live") as Promise<never>,

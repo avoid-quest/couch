@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import type { ResolvedUpdateFileInfo } from "electron-updater";
+
 import { build } from "../package.json";
 
 test("Node loads the afterPack hook as electron-builder does", () => {
@@ -28,6 +30,11 @@ test("Mac update metadata merges architectures and the updater selects the match
   );
   const { load } = createRequire(join(builder, "package.json"))("js-yaml");
   const { MacUpdater } = await import("electron-updater/out/MacUpdater.js");
+  class MacFiles extends MacUpdater {
+    static forArch(files: ResolvedUpdateFileInfo[], isArm: boolean) {
+      return MacUpdater.filterFilesForArch(files, isArm);
+    }
+  }
   const { findFile } =
     await import("electron-updater/out/providers/Provider.js");
   const directory = await mkdtemp(join(tmpdir(), "couch-mac-feed-"));
@@ -73,11 +80,10 @@ test("Mac update metadata merges architectures and the updater selects the match
         [false, "x64"],
         [true, "arm64"],
       ] as const) {
-        const selected = findFile(
-          MacUpdater.filterFilesForArch(files, arm),
-          "zip",
-          ["pkg", "dmg"]
-        );
+        const selected = findFile(MacFiles.forArch(files, arm), "zip", [
+          "pkg",
+          "dmg",
+        ]);
         expect(selected?.url.pathname).toBe(`/Couch-${version}-${arch}.zip`);
       }
     }

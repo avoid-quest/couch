@@ -50,6 +50,7 @@ export async function runPlayerPerformance({
     clockTicks = 0;
   let clockTimer: ReturnType<typeof setInterval> | undefined;
   let latest: ViewTransition | undefined;
+  const lastTransition = () => latest;
   const tasks = new PerformanceObserver((list) =>
     longTasks.push(...list.getEntries().map((entry) => entry.duration))
   );
@@ -129,9 +130,10 @@ export async function runPlayerPerformance({
         await wait(1);
       }
       ready.push({ phase, ms: committed - started });
-      if (latest)
+      const transition = lastTransition();
+      if (transition)
         await Promise.race([
-          latest.finished,
+          transition.finished,
           wait(3000).then(() => {
             throw new Error("Transition timed out");
           }),
@@ -151,16 +153,18 @@ export async function runPlayerPerformance({
         queue: [{ ...gate.state!.queue[0]!, thumbnail: artwork }],
         devices:
           navigation === "shell"
-            ? gate.state!.devices.map((device) =>
+            ? gate.state!.devices?.map((device) =>
                 device.id === "audit-tv" ? { ...device, tv: true } : device
               )
             : gate.state!.devices,
         radioProgramme: {
           playbackId: "p",
           stationId: "audit-radio",
+          provider: "radio",
           title:
             "Evening radio session — independent music and conversations from the studio",
           artworkUrl: artwork,
+          sampledAt: Date.now(),
           expiresAt: Date.now() + 3600000,
         },
       },

@@ -351,10 +351,10 @@ test("sound through the shared ring plays as it was sent, in arrays it uses agai
   const { timeline, reader, send, wrong } = openRing(),
     arrays = new Set<unknown>(),
     push = timeline.push;
-  timeline.push = (chunk, next) => {
+  spyOn(timeline, "push").mockImplementation((chunk, next) => {
     arrays.add(chunk.channels);
     push(chunk, next);
-  };
+  });
   const lengths = [128, 128, 384, 256, 1000];
   let sent = 0,
     played = 0,

@@ -206,13 +206,14 @@ test("sound-only HLS keeps cross-origin audio renditions behind the master when 
     '#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,AUDIO="aud"',
     "video-720.m3u8",
   ].join("\n");
-  for (const headers of [
+  const credentials: Record<string, string>[] = [
     {
       Referer: "https://vixcloud.cc/embed/42?token=secret",
       Authorization: "Bearer tok",
     },
     { "X-Api-Key": "secret-key", "X-Auth-Token": "tok-123" },
-  ]) {
+  ];
+  for (const headers of credentials) {
     const media = buildKitWebMedia({
       extractor: "streamingcommunity",
       url: masterUrl,

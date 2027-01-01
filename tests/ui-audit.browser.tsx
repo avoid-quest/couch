@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 
+import { coreNow } from "../src/client/core-clock";
 import { routeTree } from "../src/client/routeTree.gen";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { SessionGateContext } from "../src/client/session/gate-context";
@@ -342,6 +343,8 @@ export async function mountUiAudit(
         id: "p",
         title: entry.title,
         status: "paused",
+        mode: "direct",
+        plays: "media",
         audioOnly: true,
         outputs: [{ deviceId: id, picture: false, sound: true }],
       },
@@ -475,8 +478,8 @@ export async function mountUiAudit(
       render();
       await wait();
     },
-    async updateClock(clock: PlaybackClock) {
-      setClock(clock);
+    async updateClock(clock: Omit<PlaybackClock, "at" | "rate">) {
+      setClock({ ...clock, at: coreNow(), rate: 1 });
       await wait();
     },
     actions,

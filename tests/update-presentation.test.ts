@@ -40,6 +40,8 @@ test.each(["loading", "playing", "paused"] as const)(
           id: "other",
           title: "Music",
           status,
+          mode: "direct" as const,
+          plays: "media" as const,
           outputs: [{ deviceId: "tv", sound: true, picture: true }],
         },
       ],

@@ -126,9 +126,9 @@ test("a Spotify track plays as a song: its own artist, and nothing of its upload
     videoQualities: { best: "1080p" },
     subtitles: [
       {
-        url: "https://www.youtube.com/captions",
+        source: "https://www.youtube.com/captions",
         language: "en",
-        label: "English",
+        title: "English",
       },
     ],
     metadata: {
@@ -229,12 +229,12 @@ test("a direct HLS link plays whether its server names it by type or by path", a
   for (const [url, type] of [
     ["https://media.example/live/master", "application/vnd.apple.mpegurl"],
     ["https://media.example/live/master.m3u8", "application/octet-stream"],
-  ]) {
+  ] as const) {
     catalogueTransport.fetch = Object.assign(
       async () => new Response(master, { headers: { "Content-Type": type } }),
       { preconnect: () => {} }
     );
-    const media = await createWebMediaResolver()(url!);
+    const media = await createWebMediaResolver()(url);
     expect(media.hls).toBe(true);
     expect(media.source).toStartWith("https://media.example/live/");
   }

@@ -54,7 +54,7 @@ test("a captured queue handler and shortcut keep the route's TV after another se
     state: {
       ...session.state!,
       controlling: tvA,
-      outputs: [{ deviceId: tvA }],
+      outputs: [{ deviceId: tvA, picture: true, sound: true }],
     },
   };
   assert.equal(remotePlayerSession(changed, tvB).state, null);
@@ -74,7 +74,13 @@ test("stale/foreign player snapshots, offline, private and disconnected targets 
   const state = session.state!;
   for (const changed of [
     { ...session, state: { ...state, controlling: tvA } },
-    { ...session, state: { ...state, outputs: [{ deviceId: tvA }] } },
+    {
+      ...session,
+      state: {
+        ...state,
+        outputs: [{ deviceId: tvA, picture: true, sound: true }],
+      },
+    },
     {
       ...session,
       state: {

@@ -12,6 +12,7 @@ import type {
 } from "../src/shared/live-input";
 import type { PlayerState } from "../src/shared/protocol";
 import { mountUiAudit } from "./ui-audit.browser";
+import { present } from "./values.fixture";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const percentile = (values: number[], fraction: number) =>
@@ -102,7 +103,19 @@ export async function prepareVideo(
       if (diagnostics) addedSenders.push(parameters(sender));
       return sender;
     }
-    override async createOffer(options?: RTCOfferOptions) {
+    override createOffer(
+      options?: RTCOfferOptions
+    ): Promise<RTCSessionDescriptionInit>;
+    override createOffer(
+      onOffer: RTCSessionDescriptionCallback,
+      onError: RTCPeerConnectionErrorCallback,
+      options?: RTCOfferOptions
+    ): Promise<void>;
+    override async createOffer(
+      options?: RTCOfferOptions | RTCSessionDescriptionCallback
+    ): Promise<RTCSessionDescriptionInit | void> {
+      if (typeof options === "function")
+        throw new Error("Couch asks for an offer with a promise.");
       if (codec)
         for (const transceiver of this.getTransceivers())
           if (transceiver.sender.track?.kind === "video") {
@@ -267,21 +280,15 @@ export async function prepareVideo(
           prepareVideoReceiver: (
             bridge: ReceiverBridge
           ) => Promise<SecondaryFixture>;
+          receiveVideo?: (message: LiveSignalMessage) => void;
         };
         const preparing = other.prepareVideoReceiver({
           source,
           send: (message) => publisher!.receive(message),
         });
-        await until(
-          () => !!(other as Window & { receiveVideo?: unknown }).receiveVideo
-        );
+        await until(() => !!other.receiveVideo);
         secondary = {
-          receive: (message) =>
-            (
-              other as Window & {
-                receiveVideo: (message: LiveSignalMessage) => void;
-              }
-            ).receiveVideo(message),
+          receive: (message) => present(other.receiveVideo)(message),
           begin: async () => {},
           finish: async () => {},
           close() {},

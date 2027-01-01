@@ -4,19 +4,23 @@ import {
   heardOrSeen,
   pictureFollows,
 } from "../src/client/sections/shell/picture-follows";
-import type { MediaTrack, PlaybackSummary } from "../src/shared/protocol";
+import type {
+  MediaTrack,
+  PlaybackSummary,
+  PlayerState,
+} from "../src/shared/protocol";
 
 const track = (kind: "audio" | "video") =>
   ({ kind, selected: true }) as MediaTrack;
-const song = { status: "playing", tracks: [track("audio")] } as const;
-const film = {
+type Plays = Pick<PlayerState, "status" | "tracks">;
+const song: Plays = { status: "playing", tracks: [track("audio")] };
+const film: Plays = {
   status: "playing",
   tracks: [track("audio"), track("video")],
-} as const;
-const loading = { status: "loading", tracks: [] } as const;
+};
+const loading: Plays = { status: "loading", tracks: [] };
 const playback = {} as PlaybackSummary;
 
-type Plays = typeof song | typeof film | typeof loading;
 const byHand = (player: Plays) => ({ ...player, isByHand: true });
 function opened(isTv: boolean, players: (Plays & { isByHand?: boolean })[]) {
   let wasHeard = false;

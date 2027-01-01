@@ -115,7 +115,13 @@ class Context extends EventTarget {
   baseLatency = 128 / 48_000;
   currentTime = 0;
   destination = {};
-  silences: { onended?: () => void }[] = [];
+  silences: {
+    offset: { value: number };
+    onended?: () => void;
+    connect: () => void;
+    start: () => void;
+    stop: () => void;
+  }[] = [];
   createBuffer(_channels: number, length: number) {
     return new FixtureBuffer(length);
   }

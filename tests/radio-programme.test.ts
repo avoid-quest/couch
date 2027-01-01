@@ -1,21 +1,26 @@
 import { expect, test } from "bun:test";
 
-import { ManagedRuntime } from "effect";
+import { Session } from "@avoid.quest/sources";
+import { Layer, ManagedRuntime } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { createRadioProgramme } from "../src/server/radio-programme";
 import type { RadioProgramme, SessionState } from "../src/shared/protocol";
 import type { RadioProgrammeDetails } from "../src/shared/radio";
+import { standIn } from "./values.fixture";
 
 const state = (playbackId: string, station: string) =>
-  ({
+  standIn<SessionState>({
     queue: [{ id: "entry", source: `radio:${station}` }],
     currentEntryId: "entry",
     player: { playbackId, status: "playing" },
-  }) as SessionState;
+  });
 
 test("independent playbacks survive other station switches, discard late results, and clear metadata at expiry", async () => {
-  const run = ManagedRuntime.make(TestClock.layer());
+  const run = ManagedRuntime.make(
+    Layer.mergeAll(TestClock.layer(), FetchHttpClient.layer, Session.layer)
+  );
   const pass = (ms: number) => run.runPromise(TestClock.adjust(ms));
   const flush = async () => {
     await Bun.sleep(1);

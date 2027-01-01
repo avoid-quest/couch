@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import electron from "electron";
+import { electronPath } from "./electron.fixture";
 
 const directory = mkdtempSync(join(tmpdir(), "couch-app-shell-"));
 const bundle = await Bun.build({
@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = Bun.spawn([electron, probe], {
+const child = Bun.spawn([electronPath, probe], {
   env,
   stdout: "inherit",
   stderr: "inherit",

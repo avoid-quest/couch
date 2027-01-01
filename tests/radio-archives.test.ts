@@ -284,7 +284,7 @@ test("an episode that hasn't aired yet isn't offered", async () => {
     slug: "gomar-next",
     startAt: "2999-01-01T00:00:00.000Z",
   };
-  serve((url, body) => {
+  serve((_url, body) => {
     const query = (body as { query?: string } | undefined)?.query ?? "";
     if (query.includes("showBySlug"))
       return Response.json({

@@ -5,12 +5,13 @@ import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
 import { playbackControls } from "../src/shared/playback-policy";
+import { standIn } from "./values.fixture";
 
 const state = (
   status: ClientSessionState["player"]["status"],
   extra: object = {}
 ) =>
-  ({
+  standIn<ClientSessionState>({
     installationName: "Living room",
     currentEntryId: "one",
     queue: [
@@ -19,7 +20,7 @@ const state = (
     ],
     player: { status, playbackId: "playback", error: null },
     ...extra,
-  }) as ClientSessionState;
+  });
 
 test("a pause that Core gives a reason for says it, and one that somebody pressed stays quiet", () => {
   const error = "The selected audio output is unavailable.";
@@ -39,8 +40,15 @@ test("without a device a film's pause stays quiet, and a shared source says why 
   const player = { status: "paused", playbackId: "playback", error };
   const film = state("paused", { player, outputs: [] });
   expect(playbackStatus(film, true).quiet).toBe(true);
-  const queue = [{ id: "one", source: "live:screen", liveSourceId: "screen" }];
-  const shared = playbackStatus({ ...film, queue } as ClientSessionState, true);
+  const queue = [
+    {
+      id: "one",
+      title: "Screen",
+      source: "live:screen",
+      liveSourceId: "screen",
+    },
+  ];
+  const shared = playbackStatus({ ...film, queue }, true);
   expect(shared.quiet).toBeUndefined();
   expect(shared.detail).toBe(error);
 });

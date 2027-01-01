@@ -68,6 +68,7 @@ test("a list gets the song it was opened for, also once the next one plays", asy
   );
   const target = {
     path: "/api/playlists",
+    name: "Evening",
     body: { name: "Evening" },
     isNew: true,
   };

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { Action, PlaybackControls } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 const effects: (() => void | (() => void))[] = [];
 const react = await import("react");
@@ -122,7 +123,7 @@ const { useLiveSourceHits } =
 
 function fixture(): ClientSessionState {
   const outputs = [{ deviceId: here, picture: false, sound: true }];
-  return {
+  return standIn<ClientSessionState>({
     playback: "session",
     controlling: "tv",
     outputs,
@@ -198,7 +199,7 @@ function fixture(): ClientSessionState {
         },
       ],
     },
-  } as ClientSessionState;
+  });
 }
 
 type Props = {

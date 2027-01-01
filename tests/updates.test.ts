@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
-import childProcess from "node:child_process";
+import childProcess, {
+  type ChildProcess,
+  type SpawnOptions,
+} from "node:child_process";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
@@ -12,7 +15,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
+
+import { present, standIn } from "./values.fixture";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const resourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
@@ -36,7 +42,8 @@ let temporary: string;
 let starts: string[][];
 let installs: number;
 let swaps: string[][];
-const autoUpdater = Object.assign(new EventEmitter(), {
+const updaterEvents = new EventEmitter();
+const autoUpdater = Object.assign(updaterEvents, {
   logger: null as {
     info(message: unknown): void;
     warn(message: unknown): void;
@@ -63,12 +70,12 @@ const autoUpdater = Object.assign(new EventEmitter(), {
     if (downloadError) throw downloadError;
     downloads.push(available!);
     armed.push(this.autoInstallOnAppQuit);
-    this.emit("update-downloaded", { version: available });
+    updaterEvents.emit("update-downloaded", { version: available });
     return [];
   },
   quitAndInstall() {
     installs++;
-    if (installError) this.emit("error", installError);
+    if (installError) updaterEvents.emit("error", installError);
   },
 });
 void mock.module("electron", () => ({
@@ -151,7 +158,7 @@ afterEach(() => {
   Object.defineProperty(process, "platform", platform);
   if (resourcesPath)
     Object.defineProperty(process, "resourcesPath", resourcesPath);
-  else delete (process as Partial<NodeJS.Process>).resourcesPath;
+  else Reflect.deleteProperty(process, "resourcesPath");
   rmSync(temporary, { recursive: true, force: true });
 });
 
@@ -288,7 +295,7 @@ test("a pending app.asar installs when Couch quits, without starting it again", 
 test.each([
   ["UNKNOWN", "error"],
   ["EACCES", "ready"],
-])(
+] as const)(
   "a Windows %s launch that elevation can't rescue leaves the update %s",
   async (code, status) => {
     const requests = appRelease({
@@ -411,7 +418,12 @@ const windows = async (
     },
     checkForUpdates: autoUpdater.checkForUpdates,
     async downloadUpdate() {
-      windowsUpdater!.emit("update-downloaded", { version: available });
+      windowsUpdater!.emit(
+        "update-downloaded",
+        standIn<UpdateDownloadedEvent>({
+          version: present(available),
+        })
+      );
       return [];
     },
     ...(spawn && { spawnLog: spawn }),
@@ -472,8 +484,15 @@ test.each(["UNKNOWN", "EACCES"])(
 test("a Windows elevation helper must accept the installer before Couch quits", async () => {
   const { updates, quits, quitting } = await windows();
   const spawn = childProcess.spawn;
+  const starter: {
+    spawn: (
+      command: string,
+      args: readonly string[],
+      options: SpawnOptions
+    ) => ChildProcess;
+  } = childProcess;
   let exitCode = 1;
-  const launcher = spyOn(childProcess, "spawn").mockImplementation(
+  const launcher = spyOn(starter, "spawn").mockImplementation(
     (command, args, options) => {
       if (command !== join(temporary, "elevate.exe"))
         throw Object.assign(new Error("Permission required"), {

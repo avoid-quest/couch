@@ -1,10 +1,10 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 
-import electron from "electron";
 import { build, mergeConfig } from "vite";
 
 import config from "../vite.config";
+import { electronPath } from "./electron.fixture";
 
 const directory = resolve(process.argv[2] ?? ".artifacts/player-performance");
 const trace = process.argv.includes("--trace");
@@ -128,13 +128,13 @@ app.whenReady().then(async () => {
 });
 `
 );
-const env = {
+const env: NodeJS.ProcessEnv = {
   ...process.env,
   COUCH_DATA_DIR: join(directory, "data"),
   COUCH_PORT: String(server.port),
 };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = Bun.spawn([electron, probe], {
+const child = Bun.spawn([electronPath, probe], {
   env,
   stdout: "inherit",
   stderr: "inherit",
