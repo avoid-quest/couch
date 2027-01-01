@@ -50,6 +50,7 @@ export function UpNextRow() {
   const tickedNow = useDurationClock(
     upcoming.length > 0 && clockContext.rate === 0
   );
+  // oxlint-disable-next-line react/purity -- The position beside it is read at the same moment, so that the end doesn't jump.
   const now = tickedNow || Date.now();
   const length = current
     ? current.endless
@@ -61,12 +62,16 @@ export function UpNextRow() {
       ? null
       : Math.max(0, length - positionAt(clockContext)) /
         (state?.player.speed || 1);
-  const plan = upcoming.map((entry) => {
-    const starts = clock,
-      seconds = knownLength(entry);
+  const plan: {
+    entry: QueueEntry;
+    starts: number | null;
+    seconds: number | null | undefined;
+  }[] = [];
+  for (const entry of upcoming) {
+    const seconds = knownLength(entry);
+    plan.push({ entry, starts: clock, seconds });
     clock = clock == null || seconds == null ? null : clock + seconds;
-    return { entry, starts, seconds };
-  });
+  }
   const title = homeRowLabels.upNext;
   if (!upcoming.length) return null;
   return (

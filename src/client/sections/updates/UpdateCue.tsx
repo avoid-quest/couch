@@ -1,7 +1,7 @@
 import { ButtonLink, Spinner } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -9,16 +9,16 @@ import { useUpdateCenter } from "@/session/update-center";
 
 import { updateInterrupts, updateReady } from "./update-presentation";
 
+const isFullscreen = () => !!document.fullscreenElement;
+const onFullscreen = (changed: () => void) => {
+  document.addEventListener("fullscreenchange", changed);
+  return () => document.removeEventListener("fullscreenchange", changed);
+};
+
 export function UpdateCue() {
   const { targets, batch, busy, canMaintain, checkFailed } = useUpdateCenter();
   const { state, tvPresentation } = useSessionGate();
-  const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => {
-    const changed = () => setFullscreen(!!document.fullscreenElement);
-    changed();
-    document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
-  }, []);
+  const fullscreen = useSyncExternalStore(onFullscreen, isFullscreen);
   const ready = targets.filter((target) => updateReady(target.state)).length;
   const downloading = targets.some(
     (target) => target.state?.status === "downloading"

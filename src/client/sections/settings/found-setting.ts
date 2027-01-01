@@ -9,6 +9,7 @@ export function useFoundSetting(content: RefObject<HTMLElement | null>) {
   const { setting, __TSR_key: visit } = useLocation({
     select: ({ state }) => state,
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page scrolls to the setting somebody looked for, and lights it.
   useEffect(() => {
     const page = content.current;
     if (!setting || !page) return;
@@ -56,5 +57,6 @@ export function useFoundSetting(content: RefObject<HTMLElement | null>) {
       grows.observe(page);
     });
     return stop;
-  }, [visit]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Who looks for the same setting twice finds it twice.
+  }, [content, setting, visit]);
 }

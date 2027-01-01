@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 
 import { iptvRequest, iptvSourcesQuery } from "@/api/iptv";
 import { GuideSources, type GuideRequest } from "@/components/GuideSources";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad } from "@/components/Problem";
 import type { SourceSettingsProps } from "@/components/sourceTypes";
+import { useLifetime } from "@/lifetime";
 
 export function IptvSettings({
   credentials,
@@ -17,18 +18,20 @@ export function IptvSettings({
     ...iptvSourcesQuery(credentials ?? { origin: "", token: "" }),
     enabled: !!credentials && connected && canManage,
   });
-  const cancellation = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    cancellation.current = controller;
-    return () => controller.abort();
-  }, [credentials, connected, canManage]);
+  const lifetime = useLifetime(
+    JSON.stringify([
+      credentials?.origin,
+      credentials?.token,
+      connected,
+      canManage,
+    ])
+  );
   const request = useCallback<GuideRequest>(
     async (path, init = {}) => {
       if (!credentials) throw new Error("Couldn't update Live TV.");
       const signal = AbortSignal.any([
         ...(init.signal ? [init.signal] : []),
-        ...(cancellation.current ? [cancellation.current.signal] : []),
+        ...(lifetime.current ? [lifetime.current.signal] : []),
       ]);
       const response = await iptvRequest(credentials, path, {
         ...init,
@@ -38,7 +41,7 @@ export function IptvSettings({
         await queryClient.invalidateQueries({ queryKey: ["iptv"] });
       return response;
     },
-    [credentials, queryClient]
+    [credentials, queryClient, lifetime]
   );
 
   return (

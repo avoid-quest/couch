@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useMemo } from "react";
 
 import { homeQuery, useChangeHome } from "@/api/home";
 import type { MenuAction } from "@/components/RowMenu";
@@ -111,7 +111,10 @@ export function useKeptOrder<T>(
   const [kept, setKept] = useState<string[] | null>(null);
   const order = kept ?? (ready && items.length ? items.map(key) : null);
   if (order && !kept) setKept(order);
-  return order ? keptOrder(order, items, key) : items;
+  return useMemo(
+    () => (order ? keptOrder(order, items, key) : items),
+    [order, items, key]
+  );
 }
 
 export function arrangeHome(

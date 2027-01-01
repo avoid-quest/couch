@@ -75,6 +75,7 @@ export function LiveTvPage() {
   const channels = guide.data?.channels.slice(0, providerPageSize) ?? [];
   const total = guide.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / providerPageSize));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says how many pages there are, and the router goes to the last one.
   useEffect(() => {
     if (guide.data && !updating && requested > pages)
       void navigate({

@@ -4,13 +4,14 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback } from "react";
 
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { providerFavoritesQuery, providerPageQuery } from "@/api/providers";
 import { radioFavoritesListQuery, radioStationQuery } from "@/api/radio";
 import { providerCollectionCursor } from "@/collection-pagination";
+import { useLatest } from "@/latest";
 import { queuePageUrl } from "@/original-page";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
@@ -209,33 +210,29 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
       failed("Couldn't save", error, { retry: () => save.mutate(what) }),
   });
   const isSaving = save.isPending;
-  const saved = useMemo(
-    () =>
-      [later.data?.items, pages.data?.favorites, stations.data?.favorites]
-        .map((list) => list?.map(({ id }) => id).join() ?? "unknown")
-        .join(";"),
-    [later.data, pages.data, stations.data]
-  );
-  const acts = useRef({ save: save.mutate, removals });
-  acts.current = { save: save.mutate, removals };
+  const { mutate } = save;
+  const latest = useLatest(removals);
+  const laterItems = later.data?.items;
+  const keptPages = pages.data?.favorites;
+  const keptStations = stations.data?.favorites;
   return useCallback(
     (what: Savable) => {
       const { list, kept } = lookUp(what, {
-        later: later.data?.items,
-        pages: pages.data?.favorites,
-        stations: stations.data?.favorites,
+        later: laterItems,
+        pages: keptPages,
+        stations: keptStations,
       });
       return {
         saved: !!kept,
         label: kept ? "Remove from Saved" : "Save",
         disabled: !connected || !list || isSaving,
         run: () => {
-          if (kept) void acts.current.removals.fromSaved([kept]);
-          else acts.current.save(what);
+          if (kept) void latest.current.fromSaved([kept]);
+          else mutate(what);
         },
       };
     },
-    [saved, connected, isSaving]
+    [laterItems, keptPages, keptStations, connected, isSaving, latest, mutate]
   );
 }
 export type Save = ReturnType<typeof useSave>;

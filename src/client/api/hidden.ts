@@ -1,4 +1,9 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { SecureRandom } from "effect/crypto";
 import { useCallback } from "react";
 
@@ -34,65 +39,72 @@ export const removeHidden = (credentials: ApiCredentials, id: string) =>
 
 const none: HiddenRule[] = [];
 
-export function useHidden(credentials: ApiCredentials, connected: boolean) {
+async function hideItem(
+  client: QueryClient,
+  credentials: ApiCredentials,
+  item: HiddenCandidate
+): Promise<void> {
+  const { queryKey } = hiddenQuery(credentials);
+  const without = (id: string) => {
+    client.setQueryData(
+      queryKey,
+      (current) =>
+        current && { rules: current.rules.filter((rule) => rule.id !== id) }
+    );
+  };
+  const readAgain = () => client.invalidateQueries({ queryKey });
+  const pending: HiddenRule = {
+    id: `pending-${SecureRandom.uuidV4Unsafe()}`,
+    kind: "item",
+    value: hiddenItemKey(item),
+    label: item.title,
+    createdAt: Date.now(),
+  };
+  client.setQueryData(queryKey, (current) => ({
+    rules: [pending, ...(current?.rules ?? [])],
+  }));
+  try {
+    const { rule } = await addHidden(credentials, {
+      kind: pending.kind,
+      value: pending.value,
+      label: pending.label,
+    });
+    const show = () => {
+      without(rule.id);
+      void removeHidden(credentials, rule.id)
+        .catch((reason: unknown) =>
+          failed("Couldn't show it again", reason, { retry: show })
+        )
+        .finally(readAgain);
+    };
+    undoable("Hidden", show);
+  } catch (reason) {
+    without(pending.id);
+    failed("Couldn't hide it", reason, {
+      retry: () => void hideItem(client, credentials, item),
+    });
+  }
+  await readAgain();
+}
+
+export function useHidden(
+  { origin, token }: ApiCredentials,
+  connected: boolean
+) {
   const client = useQueryClient();
-  const query = hiddenQuery(credentials);
   const rules =
-    useQuery({ ...query, enabled: connected, retry: false }).data?.rules ??
-    none;
+    useQuery({
+      ...hiddenQuery({ origin, token }),
+      enabled: connected,
+      retry: false,
+    }).data?.rules ?? none;
   const isHidden = useCallback(
     (item: HiddenCandidate) => matchesHidden(rules, item),
     [rules]
   );
   const hide = useCallback(
-    async function hide(item: HiddenCandidate): Promise<void> {
-      const pending: HiddenRule = {
-        id: `pending-${SecureRandom.uuidV4Unsafe()}`,
-        kind: "item",
-        value: hiddenItemKey(item),
-        label: item.title,
-        createdAt: Date.now(),
-      };
-      client.setQueryData(query.queryKey, (current) => ({
-        rules: [pending, ...(current?.rules ?? [])],
-      }));
-      try {
-        const { rule } = await addHidden(credentials, {
-          kind: pending.kind,
-          value: pending.value,
-          label: pending.label,
-        });
-        const show = () => {
-          client.setQueryData(
-            query.queryKey,
-            (current) =>
-              current && {
-                rules: current.rules.filter((other) => other.id !== rule.id),
-              }
-          );
-          void removeHidden(credentials, rule.id)
-            .catch((reason) =>
-              failed("Couldn't show it again", reason, { retry: show })
-            )
-            .finally(() =>
-              client.invalidateQueries({ queryKey: query.queryKey })
-            );
-        };
-        undoable("Hidden", show);
-      } catch (reason) {
-        client.setQueryData(
-          query.queryKey,
-          (current) =>
-            current && {
-              rules: current.rules.filter((rule) => rule.id !== pending.id),
-            }
-        );
-        failed("Couldn't hide it", reason, { retry: () => void hide(item) });
-      } finally {
-        await client.invalidateQueries({ queryKey: query.queryKey });
-      }
-    },
-    [client, credentials.origin, credentials.token]
+    (item: HiddenCandidate) => hideItem(client, { origin, token }, item),
+    [client, origin, token]
   );
   return { rules, isHidden, hide };
 }

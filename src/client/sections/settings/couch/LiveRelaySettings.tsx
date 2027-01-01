@@ -63,6 +63,7 @@ export function LiveRelaySettings({
   const [draft, setDraft] = useState<LiveRelay | null>(null);
   const relay = draft ?? query.data?.relay ?? emptyRelay;
   const checking = useRef<AbortController | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A check of the relay ends with the page.
   useEffect(() => () => checking.current?.abort(), []);
   const check = useMutation({
     mutationFn: async (value: LiveRelay) => {

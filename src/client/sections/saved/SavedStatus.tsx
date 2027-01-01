@@ -37,6 +37,7 @@ export function useRemovalFocus(
   fallback: () => HTMLElement | null | undefined
 ) {
   const removed = useRef<{ id: string; index: number } | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes to the next row once the page has lost the one that was removed.
   useEffect(() => {
     const target = removed.current;
     if (!target || ids.includes(target.id)) return;
