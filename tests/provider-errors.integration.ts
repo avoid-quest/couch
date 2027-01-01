@@ -7,7 +7,7 @@ import { readProviderText } from "../src/server/providers/http";
 import { createProviders } from "../src/server/providers/index";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import { standIn } from "./values.fixture";
+import { standIn, statusOf } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
@@ -25,7 +25,7 @@ void test("the providers handler preserves a safe extraction error", async () =>
       )
     );
     assert.equal(response.status, 502);
-    assert.equal((await response.json()).error, message);
+    assert.deepEqual(await response.json(), { error: message });
   } finally {
     providers.close();
   }
@@ -60,7 +60,7 @@ for (const error of [
           error: "Couch couldn't load this. Try again.",
         });
       }
-      assert.equal((await providers.handle(request())).status, 200);
+      assert.equal(await statusOf(providers.handle(request())), 200);
       assert.equal(calls, 3);
     } finally {
       providers.close();

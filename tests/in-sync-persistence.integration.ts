@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { Database } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 void test("older Playback rows default In sync to false", () => {
@@ -39,40 +40,31 @@ void test(
       assert.deepEqual(await f.close(), { children: [], workers: [] });
     });
     const receiver = f.receiver;
-    assert.equal(
-      (
-        await receiver.command({
-          type: "enqueue",
-          entry: {
-            id: "retained",
-            title: "Retained queue",
-            source: `${f.hub.origin}/api/health`,
-          },
-          playNow: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await receiver.command({
+        type: "enqueue",
+        entry: {
+          id: "retained",
+          title: "Retained queue",
+          source: `${f.hub.origin}/api/health`,
+        },
+        playNow: true,
+      })
     );
     await until(() => !!receiver.load());
     receiver.report({ status: "paused" });
     await until(() => receiver.state.player.status === "paused");
-    assert.equal(
-      (
-        await receiver.command({
-          type: "enqueue",
-          entry: {
-            id: "next",
-            title: "Next",
-            source: `${f.hub.origin}/api/health`,
-          },
-        })
-      ).ok,
-      true
+    resultOk(
+      await receiver.command({
+        type: "enqueue",
+        entry: {
+          id: "next",
+          title: "Next",
+          source: `${f.hub.origin}/api/health`,
+        },
+      })
     );
-    assert.equal(
-      (await receiver.command({ type: "inSync", inSync: true })).ok,
-      true
-    );
+    resultOk(await receiver.command({ type: "inSync", inSync: true }));
     const playbackId = receiver.state.playback;
     await f.publish("before-restart");
     await f.restart();
@@ -98,44 +90,33 @@ void test(
       [],
       "publication and admission are not restored"
     );
-    assert.equal(
-      (
-        await restored.command({
-          type: "output",
-          deviceId: restored.id,
-          level: 80,
-        })
-      ).ok,
-      true
+    resultOk(
+      await restored.command({
+        type: "output",
+        deviceId: restored.id,
+        level: 80,
+      })
     );
-    assert.equal(
-      (
-        await restored.command({
-          type: "output",
-          deviceId: other.id,
-          level: 80,
-        })
-      ).ok,
-      true
+    resultOk(
+      await restored.command({
+        type: "output",
+        deviceId: other.id,
+        level: 80,
+      })
     );
     f.answerUploads(publisher);
-    assert.equal(
-      (
-        await publisher.command({
-          type: "publishLive",
-          sourceId: "new-capture",
-          uploadToken: f.uploadToken,
-          kind: "screen",
-          audio: true,
-          video: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await publisher.command({
+        type: "publishLive",
+        sourceId: "new-capture",
+        uploadToken: f.uploadToken,
+        kind: "screen",
+        audio: true,
+        video: true,
+      })
     );
-    assert.equal(
-      (await restored.command({ type: "playLive", sourceId: "new-capture" }))
-        .ok,
-      true
+    resultOk(
+      await restored.command({ type: "playLive", sourceId: "new-capture" })
     );
     await until(
       () =>
@@ -151,10 +132,7 @@ void test(
       "a newly admitted relaxed capture follows the saved In sync preference"
     );
     assert.equal(admitted.outputs.length, 2);
-    assert.equal(
-      (await restored.command({ type: "inSync", inSync: false })).ok,
-      true
-    );
+    resultOk(await restored.command({ type: "inSync", inSync: false }));
     await until(
       () =>
         restored.state.playbacks?.find((item) => item.id === playbackId)

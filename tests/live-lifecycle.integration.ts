@@ -4,6 +4,7 @@ import { test, type TestContext } from "node:test";
 
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
@@ -132,17 +133,14 @@ void test(
     const fast = await f.listener(1, AudioCodec.PCM, 65),
       slow = await f.listener(2, AudioCodec.PCM, 150);
     await slow.client.sendPlayerState({ static_delay_ms: 10 });
-    assert.equal((await f.host.command(publication)).ok, true);
+    resultOk(await f.host.command(publication));
     for (const receiver of [f.receiver, other])
-      assert.equal(
-        (
-          await receiver.command({
-            type: "playLive",
-            sourceId: "concert",
-            deviceId: receiver.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: receiver.id,
+        })
       );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => Math.min(fast.frames.length, slow.frames.length) > 20);
@@ -173,14 +171,11 @@ void test(
       "one Receiver's need moves nobody else"
     );
 
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "leave",
-          playbackId: f.receiver.state.player.playbackId!,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "leave",
+        playbackId: f.receiver.state.player.playbackId!,
+      })
     );
     const before = slow.frames.length;
     await until(() => slow.frames.length > before + 20);
@@ -194,16 +189,13 @@ void test(
   async (t) => {
     const f = await fixture(t),
       first = await f.listener(1, AudioCodec.PCM, 205);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => first.frames.length > 20);
@@ -228,31 +220,23 @@ void test(
       other = await f.connect(2);
     const first = await f.listener(1, AudioCodec.PCM, 100),
       second = await f.listener(2, AudioCodec.PCM, 4_000);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (await secondHost.command({ ...publication, sourceId: "other-concert" }))
-        .ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await secondHost.command({ ...publication, sourceId: "other-concert" })
     );
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
-    assert.equal(
-      (
-        await other.command({
-          type: "playLive",
-          sourceId: "other-concert",
-          deviceId: other.id,
-        })
-      ).ok,
-      true
+    resultOk(
+      await other.command({
+        type: "playLive",
+        sourceId: "other-concert",
+        deviceId: other.id,
+      })
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     const otherInput = await f.streamCapture(
@@ -313,15 +297,12 @@ void test(
       other.state.liveSources?.map((source) => source.id),
       ["other-concert"]
     );
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      false
+    resultRefused(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
   }
 );
@@ -333,16 +314,13 @@ void test(
     const f = await fixture(t),
       other = await f.connect(2),
       own = await f.listener(2, AudioCodec.PCM, 0);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await other.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: other.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await other.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: other.id,
+      })
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => own.frames.length > 200);
@@ -353,15 +331,12 @@ void test(
           .find((output) => output.deviceId === other.id)?.state === "playing"
     );
     const listener = await f.listener(1, AudioCodec.PCM, 65);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     await until(() => listener.frames.length > 20);
     assert.deepEqual(moves(listener.frames), []);
@@ -388,37 +363,28 @@ void test(
     const f = await fixture(t),
       other = await f.connect(2),
       healthy = await f.listener(2);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     await until(() =>
       f.receiver.messages.some(
         (message) => message.type === "sendspin" && message.listen
       )
     );
-    assert.equal(
-      (await f.host.command({ type: "endLive", sourceId: "concert" })).ok,
-      true
-    );
+    resultOk(await f.host.command({ type: "endLive", sourceId: "concert" }));
     const late = await f.listener(1);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await other.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: other.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await other.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: other.id,
+      })
     );
     await f.streamCapture(f.host, "concert", -1, signal);
     await until(() => healthy.frames.length > 40);
@@ -433,15 +399,12 @@ void test(
       false
     );
     assert.equal(f.receiver.state.controls?.leave, false);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     await until(() => late.frames.length > 20);
     assert.equal(
@@ -458,16 +421,13 @@ void test(
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     const first = await f.streamCapture(f.host, "concert", -1, signal);
     await until(() => player.frames.length > 20);
@@ -505,16 +465,13 @@ void test(
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1, AudioCodec.PCM, null);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
@@ -529,16 +486,13 @@ void test(
   async (t) => {
     const f = await fixture(t),
       player = await f.listener(1, AudioCodec.PCM, 65);
-    assert.equal((await f.host.command(publication)).ok, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "playLive",
-          sourceId: "concert",
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(await f.host.command(publication));
+    resultOk(
+      await f.receiver.command({
+        type: "playLive",
+        sourceId: "concert",
+        deviceId: f.receiver.id,
+      })
     );
     const first = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);

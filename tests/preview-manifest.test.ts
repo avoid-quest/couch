@@ -149,9 +149,8 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
   expect(results.map((result) => result.status)).toEqual([200, 200, 200]);
   expect(calls).toBe(1);
   expect(await results[0]!.text()).not.toContain("example");
-  expect((await read(source, signal()))?.images[0]).toBe(
-    "https://cdn.example/redirected/first.png"
-  );
+  const preview = await read(source, signal());
+  expect(preview?.images[0]).toBe("https://cdn.example/redirected/first.png");
   const denied = await playbackPreviewResponse(
     request(),
     () => Promise.resolve(source),

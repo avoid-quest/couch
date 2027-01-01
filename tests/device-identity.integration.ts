@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { readDeviceName } from "../app/device-name";
 import { createDevices } from "../src/server/devices";
 import { openStore } from "../src/server/store";
+import { statusOf } from "./values.fixture";
 
 void test("clients own their name, and administrators name only the host", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-identity-"));
@@ -35,44 +36,40 @@ void test("clients own their name, and administrators name only the host", async
         }
       );
     assert.equal(
-      (await send("/api/settings", "Denied", clientToken)).status,
+      await statusOf(send("/api/settings", "Denied", clientToken)),
       403
     );
     assert.equal(
-      (await send("/api/settings", "Headless Couch", adminToken)).status,
+      await statusOf(send("/api/settings", "Headless Couch", adminToken)),
       200
     );
     assert.equal(store.installationName(), "Headless Couch");
     store.identify(null, "h".repeat(43));
     assert.equal(store.hostDevice()?.name, "Headless Couch");
     assert.equal(
-      (
-        await send(
+      await statusOf(
+        send(
           `/api/devices/${"c".repeat(43)}/name`,
           "Per-server alias",
           adminToken
         )
-      ).status,
+      ),
       403
     );
     assert.equal(
-      (
-        await send(
-          `/api/devices/${"h".repeat(43)}/name`,
-          "Second route",
-          adminToken
-        )
-      ).status,
+      await statusOf(
+        send(`/api/devices/${"h".repeat(43)}/name`, "Second route", adminToken)
+      ),
       403
     );
     assert.equal(
-      (
-        await send(
+      await statusOf(
+        send(
           `/api/devices/${"c".repeat(43)}/name`,
           "Office laptop",
           clientToken
         )
-      ).status,
+      ),
       200
     );
     assert.equal(store.deviceForToken(clientToken)?.name, "Office laptop");

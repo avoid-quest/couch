@@ -19,6 +19,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -191,7 +192,8 @@ void test(
     for (const { entry, mediaId } of saved) {
       const historyResponse = await request("/api/progress/history");
       assert.equal(historyResponse.status, 200);
-      const history = (await historyResponse.json()).items.find(
+      const { items } = await historyResponse.json();
+      const history = items.find(
         (item: { mediaId: string }) => item.mediaId === mediaId
       );
       assert.equal(history.url, url);
@@ -232,20 +234,20 @@ void test(
     }
     const count = loads.length;
     assert.equal(
-      (
-        await request(
+      await statusOf(
+        request(
           `/api/progress/${encodeURIComponent(saved[0]!.mediaId)}/play?on=${tvId}`,
           { profileId: state!.activeProfile.id, selection: { collection } },
           "invalid-fixture-token"
         )
-      ).status,
+      ),
       401
     );
     assert.equal(loads.length, count);
-    const history = (await (await request("/api/progress/history")).json())
-      .items;
+    const played = await request("/api/progress/history");
+    const { items } = await bodyOf<{ items: { mediaId: string }[] }>(played);
     assert.deepEqual(
-      history.map((item: { mediaId: string }) => item.mediaId).sort(),
+      items.map((item) => item.mediaId).sort(),
       saved.map((item) => item.mediaId).sort()
     );
   }

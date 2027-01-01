@@ -18,6 +18,7 @@ import type { CaptureAudioPacket } from "../src/server/capture-audio";
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { helper as mediaHelper, startHelpers } from "../src/server/helpers";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 const requested = { sampleRate: 48000, requestedCallbackFrames: 120 } as const;
@@ -46,20 +47,17 @@ void test(
     startHelpers(join(dirname(f.databasePath), "helpers"));
     await Promise.allSettled([mediaHelper("ffmpeg")]);
     const host = await f.connect(-1);
-    assert.equal(
-      (
-        await host.command({
-          type: "publishLive",
-          sourceId: "native-input",
-          uploadToken: f.uploadToken,
-          kind: "microphone",
-          audio: true,
-          video: false,
-          intent: "live",
-          audioDelivery: "pcm",
-        })
-      ).ok,
-      true
+    resultOk(
+      await host.command({
+        type: "publishLive",
+        sourceId: "native-input",
+        uploadToken: f.uploadToken,
+        kind: "microphone",
+        audio: true,
+        video: false,
+        intent: "live",
+        audioDelivery: "pcm",
+      })
     );
     await until(() =>
       host.messages.some(
@@ -88,10 +86,7 @@ void test(
     assert.ok(events.some((event) => event.event === "upload-clock"));
     assert.deepEqual(errors, []);
     await capture.stop();
-    assert.equal(
-      (await host.command({ type: "endLive", sourceId: "native-input" })).ok,
-      true
-    );
+    resultOk(await host.command({ type: "endLive", sourceId: "native-input" }));
     const revokedEvents: Record<string, unknown>[] = [];
     const revoked = await prepareNativeCapture(
       helper("ordered"),

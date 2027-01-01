@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import { statusOf } from "./values.fixture";
 
 void test(
   "completing an unrelated REST request preserves a pending catalogue Playback",
@@ -57,7 +58,7 @@ void test(
       });
       await loading.promise;
       search.resolve(searchResponse());
-      assert.equal((await browse).status, 200);
+      assert.equal(await statusOf(browse), 200);
       list.resolve(listResponse());
       resultOk(await pending);
       await until(() =>

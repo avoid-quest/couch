@@ -11,6 +11,7 @@ import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import { effect } from "@avoid.quest/media/opendaw";
 
 import { openStore } from "../src/server/store";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import { listening } from "./values.fixture";
 
@@ -21,20 +22,17 @@ void test(
     const f = await liveFixture();
     try {
       const client = f.publisher;
-      assert.equal(
-        (
-          await client.command({
-            type: "enqueue",
-            playNow: true,
-            deviceId: client.id,
-            entry: {
-              id: "film",
-              title: "Film",
-              source: `${f.hub.origin}/api/health`,
-            },
-          })
-        ).ok,
-        true
+      resultOk(
+        await client.command({
+          type: "enqueue",
+          playNow: true,
+          deviceId: client.id,
+          entry: {
+            id: "film",
+            title: "Film",
+            source: `${f.hub.origin}/api/health`,
+          },
+        })
       );
       await until(() => !!client.load());
       const playbackId = client.load()!.playbackId,
@@ -50,15 +48,12 @@ void test(
       await client.command({ type: "volume", volume: 37 });
       const volume = client.state.player.volume;
       assert.deepEqual(client.state.compressor, DEFAULT_COMPRESSOR_SETTINGS);
-      assert.equal(
-        (
-          await client.command({
-            type: "compressor",
-            playbackId,
-            settings: { enabled: true, threshold: -24 },
-          })
-        ).ok,
-        true
+      resultOk(
+        await client.command({
+          type: "compressor",
+          playbackId,
+          settings: { enabled: true, threshold: -24 },
+        })
       );
       await until(() => client.load()?.compressor?.enabled === true);
       assert.equal(client.state.playback, group);
@@ -76,10 +71,8 @@ void test(
         { enabled: false },
         { enabled: true },
       ])
-        assert.equal(
-          (await client.command({ type: "compressor", playbackId, settings }))
-            .ok,
-          true
+        resultOk(
+          await client.command({ type: "compressor", playbackId, settings })
         );
       assert.equal(
         count(),
@@ -102,26 +95,20 @@ void test(
       } finally {
         saved.close();
       }
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "compressor",
-            playbackId,
-            settings: { gain: 9 },
-          })
-        ).ok,
-        false,
+      resultRefused(
+        await f.receiver.command({
+          type: "compressor",
+          playbackId,
+          settings: { gain: 9 },
+        }),
         "another private playback cannot be changed"
       );
-      assert.equal(
-        (
-          await client.command({
-            type: "compressor",
-            playbackId: "old-item",
-            settings: { enabled: false },
-          })
-        ).ok,
-        false
+      resultRefused(
+        await client.command({
+          type: "compressor",
+          playbackId: "old-item",
+          settings: { enabled: false },
+        })
       );
       await client.command({
         type: "enqueue",
@@ -179,11 +166,8 @@ void test(
             : []
         );
       const isReadable = () => !!client.load()?.source.includes("/api/relay/");
-      assert.equal(
-        (await turn(1, 0)).ok,
-        false,
-        "a Device that shares no sound keeps its own"
-      );
+      const { ok } = await turn(1, 0);
+      assert.equal(ok, false, "a Device that shares no sound keeps its own");
       await client.command({
         type: "sharing",
         sharing: { audio: true, video: true },
@@ -270,7 +254,7 @@ void test(
         playbackId: other.state.player.playbackId!,
         settings: { enabled: true },
       } as const;
-      assert.equal((await other.command(compressor)).ok, true);
+      resultOk(await other.command(compressor));
       client = await f.connect(0, "&audio=1&video=1");
       await until(() => !!client.load()?.compressor?.enabled && isReadable());
 
@@ -340,10 +324,7 @@ void test(
         playbackId,
         settings: { enabled: false },
       });
-      assert.equal(
-        (await client.command({ type: "fx", playbackId, settings: fx })).ok,
-        true
-      );
+      resultOk(await client.command({ type: "fx", playbackId, settings: fx }));
       await until(() => sent().length >= before + 3);
       assert.deepEqual(sent().slice(before), [
         "compressor",

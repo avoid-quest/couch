@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 
 import { parseCommand } from "../src/server/validation";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import { closed, listening } from "./values.fixture";
 
@@ -34,45 +35,36 @@ for (const master of ["/master.m3u8", "/stream"])
       const source = `http://127.0.0.1:${(media.address() as { port: number }).port}${master}`;
       const f = await liveFixture();
       try {
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "enqueue",
-              entry: {
-                id: "seed",
-                title: "Seed",
-                source: `${f.hub.origin}/api/health`,
-              },
-              playNow: true,
-              deviceId: f.receiver.id,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "enqueue",
+            entry: {
+              id: "seed",
+              title: "Seed",
+              source: `${f.hub.origin}/api/health`,
+            },
+            playNow: true,
+            deviceId: f.receiver.id,
+          })
         );
         await until(
           () => f.receiver.load()?.source.includes("/api/health") === true
         );
         f.receiver.report();
         await until(() => f.receiver.state.player.status === "playing");
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "output",
-              deviceId: f.receiver.id,
-              picture: false,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "output",
+            deviceId: f.receiver.id,
+            picture: false,
+          })
         );
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "enqueue",
-              entry: { id: "programme", title: "Programme", source },
-              playNow: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "enqueue",
+            entry: { id: "programme", title: "Programme", source },
+            playNow: true,
+          })
         );
         await until(
           () => f.receiver.load()?.source.includes("sound.m3u8") === true
@@ -129,26 +121,20 @@ for (const master of ["/master.m3u8", "/stream"])
           audioDelay: undefined,
         });
         await until(() => f.receiver.state.player.status === "playing");
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "audioDelay",
-              playbackId: command.playbackId,
-              delay: 0.1,
-            })
-          ).ok,
-          false,
+        resultRefused(
+          await f.receiver.command({
+            type: "audioDelay",
+            playbackId: command.playbackId,
+            delay: 0.1,
+          }),
           "muxed audio delay is unavailable when the renderer reports none"
         );
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "output",
-              deviceId: f.receiver.id,
-              picture: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "output",
+            deviceId: f.receiver.id,
+            picture: true,
+          })
         );
         await until(() => f.receiver.load()?.output?.picture === true);
         assert.equal(f.receiver.state.playback, playback);
@@ -164,15 +150,12 @@ for (const master of ["/master.m3u8", "/stream"])
         );
         f.receiver.report({ audioDelay: 0 });
         await until(() => f.receiver.state.controls?.audioDelay === true);
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "audioDelay",
-              playbackId: command.playbackId,
-              delay: 0.08,
-            })
-          ).ok,
-          true,
+        resultOk(
+          await f.receiver.command({
+            type: "audioDelay",
+            playbackId: command.playbackId,
+            delay: 0.08,
+          }),
           "a renderer that supports split audio retains useful delay"
         );
       } finally {
@@ -189,20 +172,17 @@ void test(
   async () => {
     const f = await liveFixture();
     try {
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "enqueue",
-            entry: {
-              id: "relative-seek",
-              title: "Programme",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: f.receiver.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.receiver.command({
+          type: "enqueue",
+          entry: {
+            id: "relative-seek",
+            title: "Programme",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: f.receiver.id,
+        })
       );
       await until(() => !!f.receiver.load());
       f.receiver.report({
@@ -263,10 +243,8 @@ void test(
         13,
         "confirmed seeks resume from the observed programme clock"
       );
-      assert.equal(
-        (await f.receiver.command({ type: "seek", playbackId, position: 45 }))
-          .ok,
-        true
+      resultOk(
+        await f.receiver.command({ type: "seek", playbackId, position: 45 })
       );
       assert.equal(
         await relative(-10),
@@ -349,16 +327,13 @@ for (const relative of [false, true])
         speed: 2,
       });
       await until(() => f.receiver.state.player.status === "paused");
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "seek",
-            playbackId,
-            position: relative ? -10 : 0,
-            relative,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.receiver.command({
+          type: "seek",
+          playbackId,
+          position: relative ? -10 : 0,
+          relative,
+        })
       );
       f.receiver.report({
         position: 0,
@@ -374,16 +349,13 @@ for (const relative of [false, true])
         status: "playing",
         speed: 2,
       });
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "seek",
-            playbackId,
-            position: 10,
-            relative: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.receiver.command({
+          type: "seek",
+          playbackId,
+          position: 10,
+          relative: true,
+        })
       );
       const latest = f.receiver.messages.findLast(
         (message) =>
@@ -435,7 +407,8 @@ void test("a speed hold restores the chosen speed on disconnect and yields to an
           ? [message.command.speed]
           : []
       );
-    assert.equal((await hold(true)).ok, true);
+    const { ok } = await hold(true);
+    assert.equal(ok, true);
     await until(() => speeds().at(-1) === 2);
     f.receiver.report({ position: 5, duration: 60, seekable: true, speed: 2 });
     await until(() => f.receiver.state.player.speed === 2);

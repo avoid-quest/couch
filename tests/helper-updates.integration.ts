@@ -25,6 +25,7 @@ import {
   useHelper,
   type Helper,
 } from "../src/server/helpers";
+import { statusOf } from "./values.fixture";
 
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
@@ -129,7 +130,8 @@ function fixture(t: TestContext) {
   const check = async () => {
     await updates.check();
     await updates.close();
-    return (await updates.read()).items;
+    const { items } = await updates.read();
+    return items;
   };
   return {
     directory,
@@ -156,7 +158,7 @@ void test(
       items: [],
     });
     assert.equal(existsSync(f.helpers), false);
-    assert.equal((await f.updates.check()).status, "checking");
+    assert.equal(await statusOf(f.updates.check()), "checking");
     await f.updates.close();
     const result = await f.updates.read();
     assert.equal(result.status, "done");
@@ -198,10 +200,12 @@ void test(
       existsSync(older),
       "an update keeps the executable a running extraction uses"
     );
-    assert.ok((await readStatus(f.helpers)).selected.ffmpeg?.sha256);
+    const { selected } = await readStatus(f.helpers);
+    assert.ok(selected.ffmpeg?.sha256);
     using.release();
+    const all = await f.check();
     assert.deepEqual(
-      (await f.check()).map((item) => item.status),
+      all.map((item) => item.status),
       ["current"]
     );
     assert.equal(
@@ -240,9 +244,9 @@ for (const failure of ["download", "checksum", "run"] as const)
       const passive = createHelperUpdates(f.helpers);
       const before = readFileSync(join(f.helpers, "status.json"), "utf8"),
         requests = f.state.requests.length;
+      const { items } = await passive.read();
       assert.equal(
-        (await passive.read()).items.find((item) => item.name === "ffmpeg")
-          ?.status,
+        items.find((item) => item.name === "ffmpeg")?.status,
         "error",
         "passive status does not call an older fallback current"
       );
@@ -309,8 +313,9 @@ void test(
     const f = fixture(t);
     const mpv = f.system("mpv", "mpv 0.40.0");
     await f.start();
+    const all = await f.check();
     assert.deepEqual(
-      (await f.check()).find((item) => item.name === "mpv"),
+      all.find((item) => item.name === "mpv"),
       {
         name: "mpv",
         version: "mpv 0.40.0",
@@ -320,7 +325,8 @@ void test(
       }
     );
     f.system("mpv", "mpv 0.34.0");
-    const item = (await f.check()).find((item) => item.name === "mpv");
+    const older = await f.check();
+    const item = older.find(({ name }) => name === "mpv");
     assert.equal(item?.status, "error");
     assert.match(item?.error ?? "", /Install the mpv package/);
     assert.equal(readFileSync(mpv, "utf8"), program("mpv 0.34.0"));
@@ -348,7 +354,8 @@ void test(
     await f.start();
     assert.equal(await helper("ffmpeg"), kept);
     assert.deepEqual(readdirSync(join(f.helpers, "ffmpeg")), ["7.0"]);
-    assert.equal((await readStatus(f.helpers)).selected.ffmpeg?.version, "7.0");
+    const { selected } = await readStatus(f.helpers);
+    assert.equal(selected.ffmpeg?.version, "7.0");
   }
 );
 

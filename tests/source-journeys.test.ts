@@ -119,9 +119,8 @@ test("a one-letter search doesn't ask the sites that refuse it, and still finds 
     for (const provider of ["movies123", "animesaturn", "animeunity"] as const)
       expect(await search(provider, "4")).toEqual({ items: [] });
     expect(requests).toEqual([]);
-    expect(
-      (await search("raiplay", "4")).items.map((each) => each.title)
-    ).toEqual(["Rai 4"]);
+    const { items } = await search("raiplay", "4");
+    expect(items.map((each) => each.title)).toEqual(["Rai 4"]);
     expect(await search("raiplay", "x")).toEqual({ items: [] });
   } finally {
     client.clear();

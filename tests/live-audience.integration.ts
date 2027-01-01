@@ -11,6 +11,7 @@ import {
   createMessageReader,
   createSessionParts,
 } from "../src/shared/session-parts";
+import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { atOnce, liveFixture, until } from "./live-input.fixture";
 
 const publication = {
@@ -56,23 +57,19 @@ void test(
       const saved = await post("/api/playlists", { name: "Ordinary playlist" });
       assert.equal(saved.status, 201);
       const { playlist } = await saved.json();
-      assert.equal(
-        (await f.publisher.command(publication)).ok,
-        false,
+      resultRefused(
+        await f.publisher.command(publication),
         "paired clients cannot promote themselves to host capture"
       );
-      assert.equal((await host.command(publication)).ok, true);
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "playLive",
-            sourceId: "concert",
-            deviceId: f.receiver.id,
-            picture: false,
-            sound: true,
-          })
-        ).ok,
-        true
+      resultOk(await host.command(publication));
+      resultOk(
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+          picture: false,
+          sound: true,
+        })
       );
       await until(() => f.receiver.state.controls?.leave === true);
       await until(() =>
@@ -130,9 +127,8 @@ void test(
         },
       ];
       for (const action of actions)
-        assert.equal(
-          (await f.receiver.command(action)).ok,
-          false,
+        resultRefused(
+          await f.receiver.command(action),
           `audience ${action.type} must reject`
         );
       assert.deepEqual(
@@ -151,22 +147,17 @@ void test(
           403,
           `REST ${mode} cannot mutate the concert queue`
         );
-        assert.match(
-          (await api.json()).error,
-          /Only the device that shares this/
-        );
+        const { error } = await api.json();
+        assert.match(error, /Only the device that shares this/);
       }
-      assert.equal(
-        (
-          await other.command({
-            type: "playLive",
-            sourceId: "concert",
-            deviceId: other.id,
-            picture: false,
-            sound: true,
-          })
-        ).ok,
-        true,
+      resultOk(
+        await other.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: other.id,
+          picture: false,
+          sound: true,
+        }),
         "private audience membership does not require programme rights"
       );
       await until(() => f.receiver.state.outputs?.length === 2);
@@ -194,15 +185,12 @@ void test(
       assert.equal(outside?.private, true);
       assert.equal(outside?.liveSourceId, undefined);
       assert.equal(outside?.title, undefined);
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "volume",
-            deviceId: f.receiver.id,
-            volume: 0,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.receiver.command({
+          type: "volume",
+          deviceId: f.receiver.id,
+          volume: 0,
+        })
       );
       await until(
         () =>
@@ -215,10 +203,7 @@ void test(
         2,
         "local zero volume keeps audience membership"
       );
-      assert.equal(
-        (await f.receiver.command({ type: "leave", playbackId })).ok,
-        true
-      );
+      resultOk(await f.receiver.command({ type: "leave", playbackId }));
       await until(() => other.state.outputs?.length === 1);
       assert.equal(other.state.playback, playback);
       assert.equal(
@@ -230,10 +215,8 @@ void test(
         title: "Own",
         source: `${f.hub.origin}/api/health`,
       };
-      assert.equal(
-        (await other.command({ type: "enqueue", entry: own, playNow: true }))
-          .ok,
-        true
+      resultOk(
+        await other.command({ type: "enqueue", entry: own, playNow: true })
       );
       await until(() => other.state.currentEntryId === "own");
       assert.notEqual(other.state.playback, playback);
@@ -244,14 +227,10 @@ void test(
       assert.ok(
         host.state.liveSources?.some((source) => source.id === "concert")
       );
-      assert.equal(
-        (await other.command({ type: "endLive", sourceId: "concert" })).ok,
-        false
+      resultRefused(
+        await other.command({ type: "endLive", sourceId: "concert" })
       );
-      assert.equal(
-        (await host.command({ type: "endLive", sourceId: "concert" })).ok,
-        true
-      );
+      resultOk(await host.command({ type: "endLive", sourceId: "concert" }));
       await until(() => !other.state.liveSources?.length);
     } finally {
       await f.close();
@@ -266,19 +245,16 @@ void test(
     const f = await liveFixture();
     try {
       const host = await f.connect(-1);
-      assert.equal((await host.command(publication)).ok, true);
+      resultOk(await host.command(publication));
       for (const device of [f.receiver, host])
-        assert.equal(
-          (
-            await device.command({
-              type: "playLive",
-              sourceId: "concert",
-              deviceId: device.id,
-              picture: false,
-              sound: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await device.command({
+            type: "playLive",
+            sourceId: "concert",
+            deviceId: device.id,
+            picture: false,
+            sound: true,
+          })
         );
       await until(() =>
         [host.id, f.receiver.id].every((id) =>
@@ -308,38 +284,29 @@ for (const played of [false, true])
         const host = await f.connect(-1),
           speaker = await f.connect(2, "&audio=1&video=1");
         if (played) {
-          assert.equal(
-            (
-              await speaker.command({
-                type: "enqueue",
-                entry: {
-                  id: "earlier",
-                  title: "Earlier",
-                  source: `${f.hub.origin}/api/health`,
-                },
-                playNow: true,
-              })
-            ).ok,
-            true
+          resultOk(
+            await speaker.command({
+              type: "enqueue",
+              entry: {
+                id: "earlier",
+                title: "Earlier",
+                source: `${f.hub.origin}/api/health`,
+              },
+              playNow: true,
+            })
           );
           await until(() => speaker.state.currentEntryId === "earlier");
         }
-        assert.equal((await host.command(publication)).ok, true);
-        assert.equal(
-          (
-            await host.command({
-              type: "playLive",
-              sourceId: "concert",
-              deviceId: speaker.id,
-            })
-          ).ok,
-          true
+        resultOk(await host.command(publication));
+        resultOk(
+          await host.command({
+            type: "playLive",
+            sourceId: "concert",
+            deviceId: speaker.id,
+          })
         );
         await until(() => host.state.controlling === speaker.id);
-        assert.equal(
-          (await host.command({ type: "endLive", sourceId: "concert" })).ok,
-          true
-        );
+        resultOk(await host.command({ type: "endLive", sourceId: "concert" }));
         await until(() => host.state.controlling === host.id);
       } finally {
         await f.close();
@@ -370,7 +337,7 @@ void test(
     };
     try {
       const host = await f.connect(-1);
-      assert.equal((await host.command(publication)).ok, true);
+      resultOk(await host.command(publication));
       await until(() =>
         host.messages.some(
           (message) => message.type === "livePeers" && message.upload
@@ -388,10 +355,7 @@ void test(
       );
       assert.equal(await upgrade(`${url}&uploadId=stale`), 403);
       assert.equal(await upgrade(`${url}&uploadId=${demand.uploadId}`), 101);
-      assert.equal(
-        (await host.command({ type: "endLive", sourceId: "concert" })).ok,
-        true
-      );
+      resultOk(await host.command({ type: "endLive", sourceId: "concert" }));
       assert.equal(
         await upgrade(`${url}&uploadId=${demand.uploadId}`),
         403,
@@ -415,33 +379,27 @@ void test(
         type: "sharing",
         sharing: { audio: true, video: false },
       });
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "playLive",
-            sourceId: "input",
-            deviceId: f.receiver.id,
-            picture: false,
-            sound: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "playLive",
+          sourceId: "input",
+          deviceId: f.receiver.id,
+          picture: false,
+          sound: true,
+        })
       );
       await until(() => !!f.receiver.load());
       assert.equal(f.receiver.load()?.liveOutput?.picture, false);
       assert.equal(f.receiver.load()?.liveOutput?.sound, true);
       const other = await f.connect(2, "&audio=1");
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "playLive",
-            sourceId: "input",
-            deviceId: other.id,
-            picture: false,
-            sound: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "playLive",
+          sourceId: "input",
+          deviceId: other.id,
+          picture: false,
+          sound: true,
+        })
       );
       await until(() => !!other.load());
       assert.equal(other.load()?.liveOutput?.picture, false);
@@ -459,23 +417,20 @@ void test(
     try {
       const host = await f.connect(-1),
         other = await f.connect(2);
-      assert.equal((await host.command(publication)).ok, true);
+      resultOk(await host.command(publication));
       await other.command({
         type: "sharing",
         sharing: { audio: true, video: false },
       });
       for (const listener of [f.receiver, other])
-        assert.equal(
-          (
-            await listener.command({
-              type: "playLive",
-              sourceId: "concert",
-              deviceId: listener.id,
-              picture: false,
-              sound: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await listener.command({
+            type: "playLive",
+            sourceId: "concert",
+            deviceId: listener.id,
+            picture: false,
+            sound: true,
+          })
         );
       await until(() => f.receiver.state.outputs?.length === 2);
       const level = () =>
@@ -502,28 +457,22 @@ void test(
         { volume: level().volume, muted: level().muted },
         { volume: before.volume, muted: before.muted }
       );
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "volume",
-            deviceId: f.receiver.id,
-            volume: 40,
-          })
-        ).ok,
-        true,
+      resultOk(
+        await f.receiver.command({
+          type: "volume",
+          deviceId: f.receiver.id,
+          volume: 40,
+        }),
         "a listener still sets its own level"
       );
       const { id } = f.receiver;
-      assert.equal(
-        (
-          await f.receiver.command({
-            type: "tone",
-            deviceId: id,
-            bass: 6,
-            treble: 0,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.receiver.command({
+          type: "tone",
+          deviceId: id,
+          bass: 6,
+          treble: 0,
+        })
       );
       await until(
         () =>
@@ -571,7 +520,7 @@ void test("a listener who joins costs the others less than one whole list", asyn
   };
   try {
     const host = await f.connect(-1);
-    assert.equal((await host.command(publication)).ok, true);
+    resultOk(await host.command(publication));
     const plain = await listen(2);
     for (let index = 3; index < 14; index++) await listen(index);
     const { id, token } = f.identities[2]!,
@@ -633,7 +582,7 @@ void test("listeners hear together who else came, joined and went, and whoever j
   };
   try {
     const host = await f.connect(-1);
-    assert.equal((await host.command(publication)).ok, true);
+    resultOk(await host.command(publication));
     const first = await f.connect(2);
     await listen(first);
     let heard = 0;
@@ -717,20 +666,21 @@ for (const how of ["leaves", "is removed from"])
       const host = await f.connect(-1, "&tv=1"),
         stays = await f.connect(0, "&audio=1"),
         gone = await f.connect(1, "&audio=1");
-      assert.equal((await host.command(publication)).ok, true);
+      resultOk(await host.command(publication));
       for (const page of [stays, gone]) {
         const join = {
           type: "playLive",
           sourceId: "concert",
           deviceId: page.id,
         } as const;
-        assert.equal((await page.command(join)).ok, true);
+        resultOk(await page.command(join));
       }
       await until(() => host.state.playbacks![0]?.outputs.length === 2);
       const playbackId = host.state.playbacks![0]!.id;
       const remote = (deviceId: string | null) =>
         gone.command({ type: "control", deviceId });
-      assert.equal((await remote(host.id)).ok, true);
+      const { ok } = await remote(host.id);
+      assert.equal(ok, true);
       await until(() => gone.state.controlling === host.id);
       const out =
         how === "leaves"
@@ -741,7 +691,8 @@ for (const how of ["leaves", "is removed from"])
               deviceId: gone.id,
             });
       assert.equal(out.ok, true, out.error);
-      assert.equal((await remote(null)).ok, true);
+      const { ok: isOk } = await remote(null);
+      assert.equal(isOk, true);
       await until(() => gone.state.controlling === gone.id);
       assert.notEqual(gone.state.playback, playbackId);
       assert.equal(gone.state.currentEntryId, null);
@@ -757,30 +708,27 @@ void test("who left a Live, or was taken out of it, shows nothing of it, and que
       stays = await f.connect(0, "&audio=1"),
       leaves = await f.connect(1, "&audio=1"),
       removed = await f.connect(2, "&audio=1");
-    assert.equal((await host.command(publication)).ok, true);
+    resultOk(await host.command(publication));
     for (const page of [stays, leaves, removed]) {
       const join = {
         type: "playLive",
         sourceId: "concert",
         deviceId: page.id,
       } as const;
-      assert.equal((await page.command(join)).ok, true);
+      resultOk(await page.command(join));
       await until(() =>
         page.state.playbacks!.some(({ mode }) => mode === "live")
       );
     }
     await until(() => host.state.playbacks![0]?.outputs.length === 3);
     const live = host.state.playbacks![0]!.id;
-    assert.equal(
-      (await leaves.command({ type: "leave", playbackId: live })).ok,
-      true
-    );
+    resultOk(await leaves.command({ type: "leave", playbackId: live }));
     const out = {
       type: "removeLiveListener",
       playbackId: live,
       deviceId: removed.id,
     } as const;
-    assert.equal((await host.command(out)).ok, true);
+    resultOk(await host.command(out));
     await until(() => stays.state.playbacks![0]?.outputs.length === 1);
     for (const page of [leaves, removed]) {
       await until(() => page.state.playback !== live);
@@ -796,10 +744,7 @@ void test("who left a Live, or was taken out of it, shows nothing of it, and que
     }
     assert.equal(stays.state.playback, live);
     assert.equal(stays.state.queue.length, 1);
-    assert.equal(
-      (await stays.command({ type: "leave", playbackId: live })).ok,
-      true
-    );
+    resultOk(await stays.command({ type: "leave", playbackId: live }));
     await until(() => stays.state.playback !== live);
   } finally {
     await f.close();
@@ -811,15 +756,15 @@ void test("a device that someone else adds to a Live hears it at once, and so do
   try {
     const host = await f.connect(-1),
       speaker = await f.connect(2, "&audio=1");
-    assert.equal((await host.command(publication)).ok, true);
+    resultOk(await host.command(publication));
     const play = {
       type: "playLive",
       sourceId: "concert",
       deviceId: host.id,
     } as const;
-    assert.equal((await host.command(play)).ok, true);
+    resultOk(await host.command(play));
     const add = { type: "output", deviceId: speaker.id, level: 80 } as const;
-    assert.equal((await host.command(add)).ok, true);
+    resultOk(await host.command(add));
     for (const page of [host, speaker])
       await atOnce(page, () =>
         page.state.playbacks!.some(({ outputs }) =>

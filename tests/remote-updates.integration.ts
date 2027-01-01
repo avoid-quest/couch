@@ -13,6 +13,7 @@ import type {
   UpdateState,
   UpdateTarget,
 } from "../src/shared/app-bridge";
+import { statusOf, bodyOf } from "./values.fixture";
 
 void test(
   "a phone administrator updates a Client TV through its paired WebSocket",
@@ -61,7 +62,7 @@ void test(
       });
     try {
       assert.equal(
-        (await api(tv, "/api/updates/install", { version: "0.3.1" })).status,
+        await statusOf(api(tv, "/api/updates/install", { version: "0.3.1" })),
         403
       );
       socket = new WebSocket(
@@ -86,9 +87,8 @@ void test(
       socket!.once("open", done.resolve);
       socket!.once("error", done.reject);
       await done.promise;
-      const targets = (await (
-        await api(phone, "/api/updates/targets")
-      ).json()) as UpdateTarget[];
+      const response = await api(phone, "/api/updates/targets");
+      const targets = (await response.json()) as UpdateTarget[];
       assert.deepEqual(
         targets.map((target) => [target.id, target.name]),
         [
@@ -96,14 +96,9 @@ void test(
           ["t".repeat(43), "Living room TV"],
         ]
       );
-      assert.equal(
-        (
-          await (
-            await api(phone, `/api/updates?device=${"t".repeat(43)}`)
-          ).json()
-        ).version,
-        "0.3.0"
-      );
+      const known = await api(phone, `/api/updates?device=${"t".repeat(43)}`);
+      const { version } = await bodyOf<{ version: string }>(known);
+      assert.equal(version, "0.3.0");
       const installed = await api(
         phone,
         `/api/updates/install?device=${"t".repeat(43)}`,
@@ -112,7 +107,7 @@ void test(
         }
       );
       assert.equal(installed.status, 200);
-      assert.equal((await installed.json()).status, "installing");
+      assert.equal(await statusOf(installed.json()), "installing");
       assert.deepEqual(tvActions, [
         { op: "read" },
         { op: "install", version: "0.3.1" },
@@ -129,7 +124,7 @@ void test(
       );
       assert.equal(revoked.status, 200);
       assert.equal(
-        (await api(phone, `/api/updates?device=${"t".repeat(43)}`)).status,
+        await statusOf(api(phone, `/api/updates?device=${"t".repeat(43)}`)),
         503
       );
     } finally {

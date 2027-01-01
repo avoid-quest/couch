@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createGuide } from "../src/server/iptv";
+import { statusOf, bodyOf } from "./values.fixture";
 
 void test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {
   const now = new Date(),
@@ -39,7 +40,7 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
     );
   const listed = async () =>
     (
-      (await (await call("/sources")).json()) as {
+      (await bodyOf(call("/sources"))) as {
         sources: { hasGuide: boolean; programCount: number }[];
       }
     ).sources[0]!;
@@ -56,19 +57,23 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
       programCount: 1,
     });
     assert.equal(JSON.stringify(await listed()).includes("guide.xml"), false);
-    const { channels: guided } = (await (await call("/guide")).json()) as {
+    const response = await call("/guide");
+    const { channels: guided } = (await response.json()) as {
       channels: { id: string }[];
     };
     assert.equal(guide.programmeAt(guided[0]!.id).now?.title, "News");
     assert.equal(
-      (await call(`/sources/${source.id}`, { name: "TV", guideUrl: "" }))
-        .status,
+      await statusOf(
+        call(`/sources/${source.id}`, { name: "TV", guideUrl: "" })
+      ),
       200
     );
-    assert.equal((await listed()).programCount, 1);
+    const { programCount } = await listed();
+    assert.equal(programCount, 1);
     assert.equal(
-      (await call(`/sources/${source.id}`, { name: "TV", guideUrl: null }))
-        .status,
+      await statusOf(
+        call(`/sources/${source.id}`, { name: "TV", guideUrl: null })
+      ),
       200
     );
     assert.deepEqual(await listed(), {
@@ -76,7 +81,8 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
       hasGuide: false,
       programCount: 0,
     });
-    const { channels } = (await (await call("/guide")).json()) as {
+    const answer = await call("/guide");
+    const { channels } = (await answer.json()) as {
       channels: { now: unknown; next: unknown }[];
     };
     assert.deepEqual(

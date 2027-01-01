@@ -476,24 +476,25 @@ export async function prepareVideo(
           ?.getSettings(),
       };
     };
-    const stats = async () =>
-      (
-        await Promise.all(
-          peers.map(async (peer, peerIndex) =>
-            [...(await peer.getStats()).values()]
-              .filter((item) =>
-                [
-                  "inbound-rtp",
-                  "outbound-rtp",
-                  "media-source",
-                  "codec",
-                  "candidate-pair",
-                ].includes(item.type)
-              )
-              .map((item) => ({ ...item, peerIndex }))
-          )
-        )
-      ).flat();
+    const stats = async () => {
+      const all = await Promise.all(
+        peers.map(async (peer, peerIndex) => {
+          const report = await peer.getStats();
+          return [...report.values()]
+            .filter((item) =>
+              [
+                "inbound-rtp",
+                "outbound-rtp",
+                "media-source",
+                "codec",
+                "candidate-pair",
+              ].includes(item.type)
+            )
+            .map((item) => ({ ...item, peerIndex }));
+        })
+      );
+      return all.flat();
+    };
     const senders = () =>
       peers.flatMap((peer, peerIndex) =>
         peer
@@ -507,16 +508,15 @@ export async function prepareVideo(
       health: ReturnType<typeof health>;
       stats: Awaited<ReturnType<typeof stats>>;
     }[] = [];
-    const pacingStats = async () =>
-      video.srcObject instanceof MediaStream
-        ? (
-            await Promise.all(
-              video.srcObject
-                .getVideoTracks()
-                .map((track) => liveVideoPacingStats(track))
-            )
-          ).filter((value): value is VideoPacingStats => !!value)
-        : [];
+    const pacingStats = async () => {
+      if (!(video.srcObject instanceof MediaStream)) return [];
+      const all = await Promise.all(
+        video.srcObject
+          .getVideoTracks()
+          .map((track) => liveVideoPacingStats(track))
+      );
+      return all.filter((value): value is VideoPacingStats => !!value);
+    };
     let beforePacing: VideoPacingStats[];
     let before: ReturnType<typeof health>,
       beforeStats: Awaited<ReturnType<typeof stats>>;
@@ -618,13 +618,14 @@ export async function prepareVideo(
               meanQp: perFrame("qpSum", "framesEncoded"),
             };
           });
+        const pacing = await pacingStats();
         const result = {
           mode,
           requestedFps: frameRate,
           stageFps,
           preWarmup,
           processorFrames,
-          pacing: (await pacingStats()).map((stats, index) => ({
+          pacing: pacing.map((stats, index) => ({
             ...stats,
             before: beforePacing[index],
           })),

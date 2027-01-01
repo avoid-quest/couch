@@ -18,6 +18,7 @@ import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 import { helper, startHelpers } from "../src/server/helpers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import { present, closed, listening } from "./values.fixture";
 import { youtubeFixture } from "./youtube.fixture";
@@ -335,15 +336,12 @@ void test(
     f.receiver.report({ position: 0, duration: null, seekable: true });
     await until(() => f.receiver.state.player.status === "playing");
     const other = await f.connect(2, "&video=1&audio=1");
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: other.id,
-          picture: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: other.id,
+        picture: true,
+      })
     );
     for (const id of ["first", "next"]) {
       if (id === "next") {
@@ -352,15 +350,12 @@ void test(
         interrupted = false;
         resumed = false;
         release = undefined;
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "enqueue",
-              entry: { id, title: "Next private HLS", source },
-              playNow: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "enqueue",
+            entry: { id, title: "Next private HLS", source },
+            playNow: true,
+          })
         );
       }
       await until(() => !!release);

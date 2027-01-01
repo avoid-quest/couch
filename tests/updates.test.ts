@@ -19,7 +19,7 @@ import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 
 import { isAppManifest } from "../src/shared/updates";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, statusOf } from "./values.fixture";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const resourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
@@ -507,7 +507,7 @@ test.each(["UNKNOWN", "EACCES"])(
       await updates.action({ op: "install", version: "0.3.1" });
       await Bun.sleep(1);
       expect(quits()).toBe(0);
-      expect((await updates.action({ op: "read" })).status).toBe("installing");
+      expect(await statusOf(updates.action({ op: "read" }))).toBe("installing");
       await expect(
         updates.action({ op: "install", version: "0.3.1" })
       ).rejects.toThrow();
@@ -777,8 +777,9 @@ test("a delayed TV install keeps the reserved release and rejects competing acti
   ).rejects.toThrow("available update changed");
   expect(starts).toEqual([]);
   expect(
-    (await updates.action({ op: "install", version: "0.3.1-preview.2" }, 10))
-      .status
+    await statusOf(
+      updates.action({ op: "install", version: "0.3.1-preview.2" }, 10)
+    )
   ).toBe("installing");
   available = "0.3.2-preview.1";
   await updates.check();

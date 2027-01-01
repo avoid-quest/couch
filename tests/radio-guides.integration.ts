@@ -10,6 +10,7 @@ import { readRadioSource } from "../src/server/radio-playlists";
 import { createRadioSettings } from "../src/server/radio-settings";
 import { Database } from "../src/server/sqlite";
 import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
+import { statusOf } from "./values.fixture";
 
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");
 const xml = readFileSync("tests/fixtures/radio/community.xml", "utf8");
@@ -89,13 +90,12 @@ void test("generic source-scoped guides, explicit override, favourites, director
     assert.equal(guides[failedStation.id], undefined);
     assert.equal(radio.getPlayable(failedStation.id).source, failedStation.url);
     assert.equal(calls.includes("https://other.example/guide.xml"), false);
-    assert.equal(
-      (await radio.metadata.get(one.id, one.url)).programme?.title,
-      "Night Shift"
-    );
+    const { programme } = await radio.metadata.get(one.id, one.url);
+    assert.equal(programme?.title, "Night Shift");
     const capturedAt = Date.now();
     Date.now = () => Date.parse("2026-10-25T00:45:00Z");
-    assert.equal((await radio.metadata.get(one.id, one.url)).programme, null);
+    const nightLater = await radio.metadata.get(one.id, one.url);
+    assert.equal(nightLater.programme, null);
     Date.now = () => capturedAt;
     const [directory] = await radio.search({ q: "Directory" });
     assert.deepEqual(directory!.tags, ["Jazz", "Talk", "Deep House"]);
@@ -227,15 +227,15 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
     assert.equal(radio.getPlayable(item.id).source, item.url);
     const settings = createRadioSettings(radio);
     const get = () => new Request("http://couch.local/api/radio/programmes");
-    assert.equal((await settings.handle(get(), () => null)).status, 401);
+    assert.equal(await statusOf(settings.handle(get(), () => null)), 401);
     assert.equal(
-      (
-        await settings.handle(get(), () => ({
+      await statusOf(
+        settings.handle(get(), () => ({
           device: null,
           authority: "controller",
           claimAvailable: false,
         }))
-      ).status,
+      ),
       200
     );
     const post = () =>
@@ -249,23 +249,23 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
         }),
       });
     assert.equal(
-      (
-        await settings.handle(post(), () => ({
+      await statusOf(
+        settings.handle(post(), () => ({
           device: null,
           authority: "controller",
           claimAvailable: false,
         }))
-      ).status,
+      ),
       403
     );
     assert.equal(
-      (
-        await settings.handle(post(), () => ({
+      await statusOf(
+        settings.handle(post(), () => ({
           device: null,
           authority: "host",
           claimAvailable: false,
         }))
-      ).status,
+      ),
       400
     );
   } finally {
@@ -394,8 +394,9 @@ void test("a station whose service got slow and broken keeps its coming shows, a
     await sleep(1_600);
     broken = true;
     reads = looks = 0;
+    const all = await look();
     assert.ok(
-      (await look()).includes("Later"),
+      all.includes("Later"),
       "a slow answer hides nothing that is known"
     );
     await sleep(2_400);
@@ -459,13 +460,12 @@ void test("a failed live read keeps the programme that is still on air", async (
       }),
   });
   try {
-    const item = (await radio.avoid()).stations.find(
+    const { stations } = await radio.avoid();
+    const item = stations.find(
       (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
     )!;
-    assert.equal(
-      (await radio.metadata.get(item.id, item.url)).programme?.title,
-      "Night Shift"
-    );
+    const { programme } = await radio.metadata.get(item.id, item.url);
+    assert.equal(programme?.title, "Night Shift");
     const reads = liveCalls;
     failing = true;
     offset = 15 * 60_000;

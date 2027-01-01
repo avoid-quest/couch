@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { test, type TestContext } from "node:test";
 
 import type { PlaybackCommand } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import { closed, listening } from "./values.fixture";
 
@@ -45,15 +46,12 @@ async function fixture(t: TestContext, selectedLive = false) {
   const f = await liveFixture();
   t.after(() => f.close());
   const source = `http://127.0.0.1:${(media.address() as { port: number }).port}/master.m3u8`;
-  assert.equal(
-    (
-      await f.receiver.command({
-        type: "preferences",
-        profileId: f.receiver.state.activeProfile.id,
-        preferences: { audioLanguage: "it" },
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.receiver.command({
+      type: "preferences",
+      profileId: f.receiver.state.activeProfile.id,
+      preferences: { audioLanguage: "it" },
+    })
   );
   const play = async () => {
     const previous = f.receiver.load();
@@ -113,7 +111,8 @@ async function requestedAudio(load: Load) {
   );
   const response = await fetch(selected!.uri);
   assert.equal(response.status, 200);
-  const segment = (await response.text())
+  const all = await response.text();
+  const segment = all
     .split("\n")
     .find((line) => line && !line.startsWith("#"))!;
   const audio = await fetch(new URL(segment, selected!.uri));
@@ -143,14 +142,11 @@ void test(
       })),
     });
     await until(() => f.receiver.state.player.position === 13);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "enqueue",
-          entry: { id: "next", title: "Next", source: f.source },
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "enqueue",
+        entry: { id: "next", title: "Next", source: f.source },
+      })
     );
     await until(() => f.receiver.state.queue.length === 2);
     const queue = f.receiver.state.queue.map((entry) => entry.id),
@@ -193,33 +189,27 @@ void test(
   { timeout: 15_000 },
   async (t) => {
     const f = await fixture(t, true);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "enqueue",
-          entry: {
-            id: "seed",
-            title: "Seed",
-            source: `${f.hub.origin}/api/health`,
-          },
-          playNow: true,
-          deviceId: f.receiver.id,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "enqueue",
+        entry: {
+          id: "seed",
+          title: "Seed",
+          source: `${f.hub.origin}/api/health`,
+        },
+        playNow: true,
+        deviceId: f.receiver.id,
+      })
     );
     await until(() => !!f.receiver.load());
     f.receiver.report();
     await until(() => f.receiver.state.player.status === "playing");
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.receiver.id,
-          picture: false,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        picture: false,
+      })
     );
     const load = await f.play();
     assert.deepEqual(load.output, { picture: false, sound: true });

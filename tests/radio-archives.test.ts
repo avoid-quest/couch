@@ -198,7 +198,8 @@ test("LYL's residents for a style list every past episode of their shows once, n
     creator: { url: expect.stringMatching(/^https:\/\/lyl\.live\/show\//) },
     collection: { title: "Baile Funk", url },
   });
-  expect((await loadArchiveList(url)).items).toHaveLength(44);
+  const { items } = await loadArchiveList(url);
+  expect(items).toHaveLength(44);
 });
 
 const blackoutShow: Route = (url) => {

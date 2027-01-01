@@ -30,7 +30,7 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
-import { closed } from "./values.fixture";
+import { closed, statusOf } from "./values.fixture";
 
 const told = (options: LookupOptions) => {
   const { promise, resolve } = Promise.withResolvers<unknown[]>();
@@ -56,7 +56,8 @@ void test("lookup returns the exact checked answers and rejects mixed or empty D
   );
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
-  assert.deepEqual((await told({ all: true })).slice(0, 2), [null, answers]);
+  const all = await told({ all: true });
+  assert.deepEqual(all.slice(0, 2), [null, answers]);
   assert.deepEqual(await told({}), [
     null,
     answers[0]?.address,
@@ -193,9 +194,8 @@ void test("public HLS relay rejects signed private variants, keys and segments b
       { origin: "https://couch.test", userAgent: "Security fixture" },
       AbortSignal.timeout(1000)
     );
-    const rewritten = await (
-      await relay.serve(new Request(media.source))
-    ).text();
+    const answer = await relay.serve(new Request(media.source));
+    const rewritten = await answer.text();
     const children = [...rewritten.matchAll(/URI="([^"]+)"/g)].map(
       (match) => match[1]!
     );
@@ -206,11 +206,9 @@ void test("public HLS relay rejects signed private variants, keys and segments b
       const upstream = new URL(child).searchParams.get("url")!;
       denied.push(new URL(upstream).pathname);
       assert.equal(
-        (
-          await relay.serve(
-            new Request(child, { signal: AbortSignal.timeout(1000) })
-          )
-        ).status,
+        await statusOf(
+          relay.serve(new Request(child, { signal: AbortSignal.timeout(1000) }))
+        ),
         502
       );
     }
@@ -253,12 +251,11 @@ void test("Core's media listener is literal loopback, guarded and media-only", a
   );
   const masterResponse = await fetch(media.source);
   assert.equal(masterResponse.status, 200);
-  const child = (await masterResponse.text())
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
+  const all = await masterResponse.text();
+  const child = all.split("\n").find((line) => line && !line.startsWith("#"))!;
   assert.equal(new URL(child).origin, origin);
-  assert.equal((await fetch(child)).status, 502);
-  assert.equal((await fetch(`${origin}/api/settings`)).status, 404);
+  assert.equal(await statusOf(fetch(child)), 502);
+  assert.equal(await statusOf(fetch(`${origin}/api/settings`)), 404);
   assert.equal(contacts, 0);
 });
 
@@ -656,14 +653,10 @@ for (const [label, referer, expected] of [
           }
         : { body: "done" }
     );
-    assert.equal(
-      await (
-        await publicFetch("https://public.test/start", {
-          headers: { rEfErEr: referer },
-        })
-      ).text(),
-      "done"
-    );
+    const response = await publicFetch("https://public.test/start", {
+      headers: { rEfErEr: referer },
+    });
+    assert.equal(await response.text(), "done");
     assert.equal(
       (calls[0]!.options.headers as Record<string, string>).referer,
       referer

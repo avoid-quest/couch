@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import { bodyOf } from "./values.fixture";
 
 const season = "https://ww8.123moviesfree.net/season/example-season-1-123/";
 const info = `${"a".repeat(16)}-${"b".repeat(24)}-${"c".repeat(66)}`;
@@ -64,11 +65,14 @@ void test("an episode from Up next that plays to its end has the one after it in
     window.report({ status, position, duration: 1260 });
   const held = async () => {
     const answer = await couch.api("/api/progress/history?unfinished");
-    return (await answer.json()).items.map(
-      ({ title }: { title: string }) => title
-    );
+    const { items } = await bodyOf<{ items: { title: string }[] }>(answer);
+    return items.map(({ title }) => title);
   };
   const deadline = Date.now() + 5_000;
-  while (!(await held()).length && Date.now() < deadline) await sleep(20);
-  assert.deepEqual(await held(), ["Example - Season 1 — Episode 2"]);
+  let titles = await held();
+  while (!titles.length && Date.now() < deadline) {
+    await sleep(20);
+    titles = await held();
+  }
+  assert.deepEqual(titles, ["Example - Season 1 — Episode 2"]);
 });

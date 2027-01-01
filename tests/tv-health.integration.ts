@@ -92,7 +92,8 @@ void test(
   "a healthy Core passes when its runtime environment is absent from proc",
   options,
   async () => {
-    const result = JSON.parse((await check()).stdout);
+    const { stdout } = await check();
+    const result = JSON.parse(stdout);
     assert.equal(result.mode, "local");
     assert.ok(result.corePid > 0);
   }
@@ -102,10 +103,8 @@ void test(
   "the check follows an administrator's data-directory symlink",
   options,
   async () => {
-    assert.equal(
-      JSON.parse((await check({ linkedData: true })).stdout).mode,
-      "local"
-    );
+    const { stdout } = await check({ linkedData: true });
+    assert.equal(JSON.parse(stdout).mode, "local");
   }
 );
 
@@ -133,10 +132,8 @@ for (const mediaFirst of [true, false])
     `a healthy Core passes with its media listener ${mediaFirst ? "first" : "last"}`,
     options,
     async () => {
-      assert.equal(
-        JSON.parse((await check({ mediaFirst })).stdout).mode,
-        "local"
-      );
+      const { stdout } = await check({ mediaFirst });
+      assert.equal(JSON.parse(stdout).mode, "local");
     }
   );
 
@@ -144,17 +141,17 @@ void test(
   "a hanging media response does not hide a healthy Core",
   options,
   async () => {
-    assert.equal(
-      JSON.parse(
-        (await check({ mediaFirst: true, mediaResponse: "hanging" })).stdout
-      ).mode,
-      "local"
-    );
+    const { stdout } = await check({
+      mediaFirst: true,
+      mediaResponse: "hanging",
+    });
+    assert.equal(JSON.parse(stdout).mode, "local");
   }
 );
 
 void test("Another Couch passes without a local Core", options, async () => {
-  const result = JSON.parse((await check({ remote: true })).stdout);
+  const { stdout } = await check({ remote: true });
+  const result = JSON.parse(stdout);
   assert.equal(result.mode, "remote");
   assert.equal(result.corePid, undefined);
 });

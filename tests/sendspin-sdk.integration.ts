@@ -9,7 +9,9 @@ import {
 import { WebSocket } from "ws";
 
 import { sendspinVolume } from "../src/shared/volume";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { statusOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 
@@ -68,30 +70,24 @@ for (const intent of ["live", "relaxed"] as const)
         player.disconnect("user_request");
         await f.close();
       });
-      assert.equal(
-        (
-          await host.command({
-            type: "publishLive",
-            sourceId: "host-input",
-            uploadToken: f.uploadToken,
-            kind: "microphone",
-            audio: true,
-            video: false,
-            audioDelivery: "pcm",
-            intent,
-          })
-        ).ok,
-        true
+      resultOk(
+        await host.command({
+          type: "publishLive",
+          sourceId: "host-input",
+          uploadToken: f.uploadToken,
+          kind: "microphone",
+          audio: true,
+          video: false,
+          audioDelivery: "pcm",
+          intent,
+        })
       );
-      assert.equal(
-        (
-          await receiver.command({
-            type: "playLive",
-            sourceId: "host-input",
-            deviceId: identity.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await receiver.command({
+          type: "playLive",
+          sourceId: "host-input",
+          deviceId: identity.id,
+        })
       );
       await player.connect();
       assert.equal(player.clientId, identity.id);
@@ -138,15 +134,12 @@ for (const intent of ["live", "relaxed"] as const)
           (chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0
         )
       );
-      assert.equal(
-        (
-          await receiver.command({
-            type: "volume",
-            deviceId: identity.id,
-            volume: 50,
-          })
-        ).ok,
-        true
+      resultOk(
+        await receiver.command({
+          type: "volume",
+          deviceId: identity.id,
+          volume: 50,
+        })
       );
       await until(() => player.volume === sendspinVolume(50));
     }
@@ -186,7 +179,7 @@ void test(
     await until(() => closed);
     assert.equal(player.isConnected, false);
     assert.equal(
-      (await fetch(`${f.hub.origin}/api/audio/invalid-token/sendspin`)).status,
+      await statusOf(fetch(`${f.hub.origin}/api/audio/invalid-token/sendspin`)),
       401
     );
   }

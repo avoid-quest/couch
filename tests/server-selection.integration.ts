@@ -1433,8 +1433,9 @@ void test("Undo of a Queue that went to another list takes back only that, not w
         (by) => by.deviceId === phoneId
       );
     };
+    const all = await queue("earlier");
     assert.deepEqual(
-      (await queue("earlier")).map((entry) => entry.id),
+      all.map((entry) => entry.id),
       ["earlier"]
     );
     await f.play(f.phone, "own", phoneId);

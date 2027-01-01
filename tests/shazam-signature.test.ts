@@ -129,10 +129,12 @@ test("twelve seconds of silence produces no peaks so the caller can skip recogni
 
 test("a long silent lead-in preserves peaks beyond the one-byte time-delta range", async () => {
   const pcm = syntheticPcm();
-  const original = decode((await signatureOf(pcm)).uri).peaks;
-  const delayed = decode(
-    (await signatureOf(Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm]))).uri
-  ).peaks;
+  const { uri } = await signatureOf(pcm);
+  const original = decode(uri).peaks;
+  const later = await signatureOf(
+    Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm])
+  );
+  const delayed = decode(later.uri).peaks;
   expect(delayed).toEqual(
     original.map(([band, pass, magnitude, bin]) => [
       band,

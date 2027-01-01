@@ -8,6 +8,7 @@ import {
   parseUpdateOutcome,
   UPDATE_INTERRUPTS_PLAYBACK,
 } from "../src/shared/updates";
+import { statusOf } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -109,49 +110,49 @@ test("paired controllers can read release notes but cannot maintain media tools"
     releases: () => Promise.resolve({ releases: [], more: false }),
   };
   expect(
-    (
-      await updateSettings(
+    await statusOf(
+      updateSettings(
         request("/api/updates/releases"),
         () => identity("controller"),
         undefined,
         undefined,
         services
       )
-    ).status
+    )
   ).toBe(200);
   expect(
-    (
-      await updateSettings(
+    await statusOf(
+      updateSettings(
         request("/api/updates/releases"),
         () => null,
         undefined,
         undefined,
         services
       )
-    ).status
+    )
   ).toBe(401);
   expect(
-    (
-      await updateSettings(
+    await statusOf(
+      updateSettings(
         request("/api/updates/helpers/check", {}),
         () => identity("controller"),
         undefined,
         undefined,
         services
       )
-    ).status
+    )
   ).toBe(403);
   expect(checks).toBe(0);
   expect(
-    (
-      await updateSettings(
+    await statusOf(
+      updateSettings(
         request("/api/updates/helpers/check", {}),
         () => identity("administrator"),
         undefined,
         undefined,
         services
       )
-    ).status
+    )
   ).toBe(200);
   expect(checks).toBe(1);
 });
@@ -164,8 +165,8 @@ test("malformed versions and target IDs never reach the native updater", async (
     ["/api/updates?device=unknown", undefined],
   ] as const) {
     expect(
-      (
-        await updateSettings(
+      await statusOf(
+        updateSettings(
           request(path, body),
           () => identity("administrator"),
           () =>
@@ -174,7 +175,7 @@ test("malformed versions and target IDs never reach the native updater", async (
               return state;
             })
         )
-      ).status
+      )
     ).toBe(400);
   }
   expect(calls).toBe(0);

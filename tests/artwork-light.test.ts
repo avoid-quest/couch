@@ -82,7 +82,8 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
   try {
     expect(await readArt(src)).toBeNull();
     reachable = true;
-    expect((await readArt(src))?.light).toStartWith("data:");
+    const art = await readArt(src);
+    expect(art?.light).toStartWith("data:");
   } finally {
     Object.assign(globals, saved);
   }

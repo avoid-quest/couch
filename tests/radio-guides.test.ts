@@ -371,20 +371,19 @@ test("a guide read that failed without the network is read again as soon as it i
     discoveredGuideUrl: "https://community.example/guide.xml",
   } as never;
   const stations = [{ id: "station", tvgId: "community.main" }] as never;
-  expect((await hub.get(source, stations)).programmes.size).toBe(0);
+  const { programmes } = await hub.get(source, stations);
+  expect(programmes.size).toBe(0);
   online = true;
   await hub.get(source, stations);
   expect(calls).toBe(1);
   hub.expire();
-  expect(
-    (await hub.get(source, stations)).programmes.get("station")
-  ).toHaveLength(2);
+  const fresh = await hub.get(source, stations);
+  expect(fresh.programmes.get("station")).toHaveLength(2);
   expect(calls).toBe(2);
   online = false;
   hub.expire();
-  expect(
-    (await hub.get(source, stations)).programmes.get("station")
-  ).toHaveLength(2);
+  const kept = await hub.get(source, stations);
+  expect(kept.programmes.get("station")).toHaveLength(2);
   expect(calls).toBe(3);
 });
 

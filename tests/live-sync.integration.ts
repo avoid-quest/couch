@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 async function grouped() {
@@ -16,22 +17,16 @@ async function grouped() {
     deviceId: f.receiver.id,
   });
   await until(() => !!f.receiver.load());
-  assert.equal(
-    (await f.publisher.command({ type: "inSync", inSync: true })).ok,
-    true
-  );
+  resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
   const delays = await f.speaker(1);
   const other = await f.connect(2, "&audio=1&video=1");
-  assert.equal(
-    (
-      await f.publisher.command({
-        type: "output",
-        deviceId: other.id,
-        level: 50,
-        picture: true,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.publisher.command({
+      type: "output",
+      deviceId: other.id,
+      level: 50,
+      picture: true,
+    })
   );
   await until(() => !!other.load());
   return { ...f, delays, receivers: [f.receiver, other] };
@@ -57,24 +52,19 @@ void test(
           )?.delay === 80
       );
       await until(() => f.publisher.state.player.status === "playing");
-      assert.equal(
-        (await f.publisher.command({ type: "solo", deviceId: f.receiver.id }))
-          .ok,
-        true
+      resultOk(
+        await f.publisher.command({ type: "solo", deviceId: f.receiver.id })
       );
       await until(
         () => !!f.receiver.load() && "livePeerId" in f.receiver.load()!
       );
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "output",
-            deviceId: f.receivers[1]!.id,
-            level: 50,
-            picture: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "output",
+          deviceId: f.receivers[1]!.id,
+          level: 50,
+          picture: true,
+        })
       );
       await until(() => !!f.receiver.load()?.follow);
       assert.equal(

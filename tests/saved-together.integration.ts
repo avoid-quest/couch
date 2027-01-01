@@ -9,7 +9,7 @@ import { openSaved } from "../src/server/saved-order";
 import { openDatabase } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { present } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 type Saved = {
   id: string;
@@ -32,7 +32,7 @@ type Answer = {
   error?: string;
 };
 const read = async (response: Response) => {
-  const answer: Answer = await response.json();
+  const answer = await bodyOf<Answer>(response);
   return answer;
 };
 const count = 60;
@@ -89,7 +89,10 @@ void test("everything Select can hold goes with one request and comes back with 
         "/api/for-later",
         "/api/providers/favorites",
         "/api/progress/history?limit=100",
-      ].map(async (path) => (await ask(path)).body)
+      ].map(async (path) => {
+        const { body } = await ask(path);
+        return body;
+      })
     );
     const [later, favorites, played] = lists;
     return {
@@ -136,7 +139,7 @@ void test("everything Select can hold goes with one request and comes back with 
     removal
   );
   for (const _ of [1, 2]) {
-    assert.equal((await ask("/api/saved/restore", { token })).status, 200);
+    assert.equal(await statusOf(ask("/api/saved/restore", { token })), 200);
     assert.deepEqual(await all(), before);
   }
   assert.deepEqual(
@@ -166,7 +169,8 @@ void test("everything Select can hold goes with one request and comes back with 
     by: -1,
   });
   await ask("/api/saved/restore", { token: again });
-  const titles = (await all()).later.map(({ title }) => title);
+  const { later } = await all();
+  const titles = later.map(({ title }) => title);
   assert.equal(titles.filter((title) => title === "Saved again").length, 1);
   assert.ok(!titles.includes(second.title));
   assert.ok(titles.indexOf(third.title) < titles.indexOf(first.title));
@@ -178,12 +182,12 @@ void test("everything Select can hold goes with one request and comes back with 
     "all",
   ])
     assert.equal(
-      (
-        await ask("/api/saved/remove", {
+      await statusOf(
+        ask("/api/saved/remove", {
           items: wrong,
           token: crypto.randomUUID(),
         })
-      ).status,
+      ),
       400
     );
 });
@@ -208,7 +212,8 @@ void test("a list whose name was taken since comes back beside it, with everythi
     id,
     revision: 1,
   }));
-  assert.equal((await ask("/api/saved/remove", { items, token })).removed, 2);
+  const { removed } = await ask("/api/saved/remove", { items, token });
+  assert.equal(removed, 2);
   save("theirs", "PARTY");
   save("third", "Party 2");
   db.close();
@@ -249,17 +254,18 @@ void test("what leaves Continue stays in Played, and Undo brings back where it w
     entry
   );
   store.close();
-  const held = async () =>
-    (await ask("/api/progress/history?unfinished")).items?.map(
-      ({ position }) => position
-    );
+  const held = async () => {
+    const { items } = await ask("/api/progress/history?unfinished");
+    return items?.map(({ position }) => position);
+  };
   const token = crypto.randomUUID();
   const items = [{ kind: "continue", id: mediaId }];
   assert.deepEqual(await ask("/api/saved/remove", { items, token }), {
     removed: 1,
   });
   assert.deepEqual(await held(), []);
-  assert.equal((await ask("/api/progress/history")).items?.length, 1);
+  const played = await ask("/api/progress/history");
+  assert.equal(played.items?.length, 1);
   await ask("/api/saved/restore", { token });
   assert.deepEqual(await held(), [700]);
 });
@@ -495,12 +501,14 @@ void test("a film seen to the end after it was saved is watched; one saved once 
   };
   const save = (title: string, url = video(title)) =>
     ask("/api/for-later", { reference: { kind: "web", url, title } });
-  const watched = async () =>
-    (await ask("/api/for-later")).items
-      ?.filter((item) => item.watched)
-      .map(({ title }) => title);
-  const order = async () =>
-    (await ask("/api/for-later")).items?.map(({ title }) => title);
+  const watched = async () => {
+    const { items } = await ask("/api/for-later");
+    return items?.filter((item) => item.watched).map(({ title }) => title);
+  };
+  const order = async () => {
+    const { items } = await ask("/api/for-later");
+    return items?.map(({ title }) => title);
+  };
   const see = (
     title: string,
     page = video(title),
@@ -536,9 +544,8 @@ void test("a film seen to the end after it was saved is watched; one saved once 
   assert.equal(see("liked"), false, "Seen before it was saved, it stays.");
   assert.deepEqual(await watched(), ["first"]);
 
-  const first = (await ask("/api/for-later")).items?.find(
-    (item) => item.watched
-  );
+  const { items } = await ask("/api/for-later");
+  const first = items?.find((item) => item.watched);
   const token = crypto.randomUUID();
   await ask("/api/saved/remove", {
     items: [{ kind: "later", id: present(first).id }],
@@ -652,10 +659,14 @@ void test("one saved thing that can't be read doesn't hide the others, and a lis
   film("broken", "{");
   film("film", JSON.stringify(song("film")));
   db.close();
-  const lists = async () =>
-    (await ask("/api/playlists")).playlists?.map(
-      ({ id, entryCount, totalDuration }) => [id, entryCount, totalDuration]
-    );
+  const lists = async () => {
+    const { playlists } = await ask("/api/playlists");
+    return playlists?.map(({ id, entryCount, totalDuration }) => [
+      id,
+      entryCount,
+      totalDuration,
+    ]);
+  };
   assert.deepEqual(await lists(), [["whole", 2, 120]]);
   await ask("/api/playlists/whole", {
     revision: 1,

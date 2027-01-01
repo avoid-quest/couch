@@ -8,6 +8,7 @@ import {
   type UpdateAction,
   type UpdateState,
 } from "../src/shared/app-bridge";
+import { statusOf } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -66,7 +67,7 @@ test("new native bridges receive the version shown when Restart to update was cl
       return { ...state, status: "installing" };
     });
   expect(
-    (await updateApp(app, { op: "install", version: "0.3.1" })).status
+    await statusOf(updateApp(app, { op: "install", version: "0.3.1" }))
   ).toBe("installing");
   expect(calls).toEqual([{ op: "install", version: "0.3.1" }]);
 });

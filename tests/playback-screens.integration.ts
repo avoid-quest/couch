@@ -19,6 +19,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
 import { listening } from "./values.fixture";
@@ -115,20 +116,17 @@ void test(
     try {
       const tv = await connect(tvId),
         laptop = await connect(laptopId);
-      assert.equal(
-        (
-          await tv.command({
-            type: "enqueue",
-            entry: {
-              id: "film",
-              title: "Film",
-              source: `${hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: tvId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await tv.command({
+          type: "enqueue",
+          entry: {
+            id: "film",
+            title: "Film",
+            source: `${hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: tvId,
+        })
       );
       await until(() => loads(tv.messages) === 1);
       const playbackId = tv.state.player.playbackId!;
@@ -152,15 +150,12 @@ void test(
       ];
       tv.report({ playbackId, status: "paused", tracks: picture });
       await until(() => tv.state.player.status === "paused");
-      assert.equal(
-        (
-          await tv.command({
-            type: "output",
-            deviceId: laptopId,
-            picture: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await tv.command({
+          type: "output",
+          deviceId: laptopId,
+          picture: true,
+        })
       );
       await until(() => loads(laptop.messages) === 1);
       tv.report({ playbackId, status: "paused", tracks: picture });
@@ -222,15 +217,12 @@ void test(
       try {
         await until(playing);
         await f.speaker(1);
-        assert.equal(
-          (
-            await f.receiver.command({
-              type: "output",
-              deviceId: f.receiver.id,
-              level: 50,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.receiver.command({
+            type: "output",
+            deviceId: f.receiver.id,
+            level: 50,
+          })
         );
         await until(() => states()[f.receiver.id] !== undefined);
         await sleep(500);
@@ -633,7 +625,8 @@ void test(
     });
     await sleep(1000);
     const before = asked.length;
-    assert.equal((await turnTo("two"))[0], "load");
+    const [first] = await turnTo("two");
+    assert.equal(first, "load");
     assert.deepEqual(
       [tv.load()!.playbackId, tv.load()!.source],
       [playbackId, source]
@@ -649,7 +642,8 @@ void test(
     await ready("three");
     const next = turnTo("three");
     await run({ type: "next", playbackId });
-    assert.deepEqual((await next).slice(0, 2), ["stop", "load"]);
+    const all = await next;
+    assert.deepEqual(all.slice(0, 2), ["stop", "load"]);
   }
 );
 

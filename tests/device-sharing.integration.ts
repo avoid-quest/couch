@@ -17,8 +17,12 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { authorityFixture } from "./hub-authority.fixture";
-import { closed, listening } from "./values.fixture";
+import {
+  authorityFixture,
+  resultOk,
+  resultRefused,
+} from "./hub-authority.fixture";
+import { closed, listening, statusOf } from "./values.fixture";
 import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -130,9 +134,8 @@ void test("a device tells its screen's quality to the others, for as long as it'
       f.admin.state.devices?.find((device) => device.id === f.deviceId)
         ?.quality;
     assert.equal(told(), undefined);
-    assert.equal(
-      (await f.device.command({ type: "screenQuality", quality: "best" })).ok,
-      true
+    resultOk(
+      await f.device.command({ type: "screenQuality", quality: "best" })
     );
     await until(() => told() === "best");
     f.device.socket.close();
@@ -166,7 +169,7 @@ void test(
           deviceId: f.deviceId,
         },
       ] satisfies Action[]) {
-        assert.equal((await f.admin.command(action)).ok, false);
+        resultRefused(await f.admin.command(action));
       }
       assert.equal(
         f.device.messages.some(
@@ -175,29 +178,23 @@ void test(
         ),
         false
       );
-      assert.equal(
-        (
-          await f.device.command({
-            type: "sharing",
-            sharing: { audio: true, video: false },
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
       );
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "enqueue",
-            entry: {
-              id: "shared",
-              title: "Shared",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: f.deviceId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.admin.command({
+          type: "enqueue",
+          entry: {
+            id: "shared",
+            title: "Shared",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: f.deviceId,
+        })
       );
       await until(() =>
         f.device.messages.some(
@@ -208,24 +205,18 @@ void test(
       assert.deepEqual(routes(f.admin.state.outputs), [
         { deviceId: f.deviceId, picture: false, sound: true, local: false },
       ]);
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "output",
-            deviceId: f.deviceId,
-            picture: true,
-          })
-        ).ok,
-        false
+      resultRefused(
+        await f.admin.command({
+          type: "output",
+          deviceId: f.deviceId,
+          picture: true,
+        })
       );
-      assert.equal(
-        (
-          await f.device.command({
-            type: "sharing",
-            sharing: defaultDeviceSharing,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "sharing",
+          sharing: defaultDeviceSharing,
+        })
       );
       await until(() => !f.device.state.outputs?.length);
       assert.ok(
@@ -246,20 +237,17 @@ void test(
   async () => {
     const f = await fixture();
     try {
-      assert.equal(
-        (
-          await f.device.command({
-            type: "enqueue",
-            entry: {
-              id: "private",
-              title: "Private",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: f.deviceId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "enqueue",
+          entry: {
+            id: "private",
+            title: "Private",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: f.deviceId,
+        })
       );
       await until(() =>
         f.device.messages.some(
@@ -269,13 +257,11 @@ void test(
       );
       const playbackId = f.device.state.player.playbackId!;
       assert.equal(f.device.state.outputs?.[0]?.local, true);
-      assert.equal(
-        (await f.admin.command({ type: "pause", playbackId, paused: true })).ok,
-        false
+      resultRefused(
+        await f.admin.command({ type: "pause", playbackId, paused: true })
       );
-      assert.equal(
-        (await f.admin.command({ type: "play", entryId: "private" })).ok,
-        false
+      resultRefused(
+        await f.admin.command({ type: "play", entryId: "private" })
       );
       f.device.socket.send(
         JSON.stringify({
@@ -291,31 +277,23 @@ void test(
         })
       );
       await until(() => f.device.state.player.status === "playing");
-      assert.equal((await f.subtitle(playbackId)).status, 403);
-      assert.equal(
-        (
-          await f.device.command({
-            type: "sharing",
-            sharing: { audio: true, video: true },
-          })
-        ).ok,
-        true
+      assert.equal(await statusOf(f.subtitle(playbackId)), 403);
+      resultOk(
+        await f.device.command({
+          type: "sharing",
+          sharing: { audio: true, video: true },
+        })
       );
-      assert.equal(
-        (
-          await f.device.command({
-            type: "sharing",
-            sharing: defaultDeviceSharing,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "sharing",
+          sharing: defaultDeviceSharing,
+        })
       );
       assert.equal(f.device.state.outputs?.[0]?.sound, true);
       assert.equal(f.device.state.outputs?.[0]?.picture, true);
-      assert.equal(
-        (await f.device.command({ type: "pause", playbackId, paused: true }))
-          .ok,
-        true
+      resultOk(
+        await f.device.command({ type: "pause", playbackId, paused: true })
       );
     } finally {
       await f.close();
@@ -333,20 +311,17 @@ void test(
         type: "sharing",
         sharing: { audio: true, video: false },
       });
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "enqueue",
-            entry: {
-              id: "shared",
-              title: "Shared",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: f.deviceId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.admin.command({
+          type: "enqueue",
+          entry: {
+            id: "shared",
+            title: "Shared",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: f.deviceId,
+        })
       );
       await until(() =>
         f.device.messages.some(
@@ -408,20 +383,17 @@ void test(
       });
       const address = source.address();
       assert.ok(address && typeof address === "object");
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "enqueue",
-            entry: {
-              id: "pending",
-              title: "Pending",
-              source: `http://127.0.0.1:${address.port}/media`,
-            },
-            playNow: true,
-            deviceId: f.deviceId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.admin.command({
+          type: "enqueue",
+          entry: {
+            id: "pending",
+            title: "Pending",
+            source: `http://127.0.0.1:${address.port}/media`,
+          },
+          playNow: true,
+          deviceId: f.deviceId,
+        })
       );
       await until(() => !!release);
       await f.device.command({
@@ -479,29 +451,23 @@ void test(
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;
     try {
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "sharing",
-            sharing: { audio: true, video: false },
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.admin.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
       );
-      assert.equal(
-        (
-          await f.device.command({
-            type: "enqueue",
-            entry: {
-              id: "selected",
-              title: "Selected",
-              source: `${origin}/master.m3u8`,
-            },
-            playNow: true,
-            deviceId: f.adminId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "enqueue",
+          entry: {
+            id: "selected",
+            title: "Selected",
+            source: `${origin}/master.m3u8`,
+          },
+          playNow: true,
+          deviceId: f.adminId,
+        })
       );
       const playbackId = f.device.state.player.playbackId;
       await until(() =>
@@ -604,20 +570,17 @@ void test(
         ),
         own
       );
-      assert.equal(
-        (
-          await f.admin.command({
-            type: "enqueue",
-            entry: {
-              id: "taken",
-              title: "Taken",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: f.deviceId,
-          })
-        ).ok,
-        false
+      resultRefused(
+        await f.admin.command({
+          type: "enqueue",
+          entry: {
+            id: "taken",
+            title: "Taken",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: f.deviceId,
+        })
       );
       assert.deepEqual(
         routes(f.device.state.outputs)?.find(
@@ -625,9 +588,8 @@ void test(
         ),
         own
       );
-      assert.equal(
-        (await f.admin.command({ type: "play", entryId: "waiting" })).ok,
-        false
+      resultRefused(
+        await f.admin.command({ type: "play", entryId: "waiting" })
       );
       assert.deepEqual(
         routes(f.device.state.outputs)?.find(
@@ -653,20 +615,17 @@ void test(
     try {
       const hostId = "e".repeat(43),
         host = await f.connect("h".repeat(64), hostId);
-      assert.equal(
-        (
-          await f.device.command({
-            type: "enqueue",
-            entry: {
-              id: "shared",
-              title: "Shared",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-            deviceId: hostId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.device.command({
+          type: "enqueue",
+          entry: {
+            id: "shared",
+            title: "Shared",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+          deviceId: hostId,
+        })
       );
       await until(() =>
         host.messages.some(

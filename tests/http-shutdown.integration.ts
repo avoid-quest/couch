@@ -11,6 +11,7 @@ import WebSocket from "ws";
 
 import { certificate } from "../src/server/certificate";
 import { afterResponse, serve } from "../src/server/http";
+import { firstOf } from "./values.fixture";
 
 type Mode = "plain" | "shared-http" | "shared-https";
 const modes: Mode[] = ["plain", "shared-http", "shared-https"];
@@ -248,13 +249,12 @@ for (const mode of modes) {
         custom = await f.ws("/custom");
       const echo = once(generic, "message");
       generic.send("hello");
-      assert.equal(String((await bounded(echo, "generic echo"))[0]), "hello");
+      const first = await firstOf(bounded(echo, "generic echo"));
+      assert.equal(String(first), "hello");
       const customEcho = once(custom, "message");
       custom.send("hello");
-      assert.equal(
-        String((await bounded(customEcho, "custom echo"))[0]),
-        "custom:hello"
-      );
+      const second = await firstOf(bounded(customEcho, "custom echo"));
+      assert.equal(String(second), "custom:hello");
       assert.equal(f.generic.opens, 1);
       const closes = [once(generic, "close"), once(custom, "close")];
       await bounded(

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import {
+  authorityFixture,
+  resultOk,
+  until,
+  resultRefused,
+} from "./hub-authority.fixture";
 
 for (const guarded of [true, false])
   void test(
@@ -36,9 +41,8 @@ for (const guarded of [true, false])
         })
       );
       const volume = { type: "volume", deviceId: tv.id, volume: 32 } as const;
-      assert.equal(
-        (await phone.command(volume)).ok,
-        false,
+      resultRefused(
+        await phone.command(volume),
         "merely naming a shared Live receiver grants no Remote authority"
       );
       resultOk(await phone.command({ type: "control", deviceId: tv.id }));
@@ -72,25 +76,21 @@ for (const guarded of [true, false])
           deviceId: other.id,
         })
       );
-      assert.equal(
-        (await other.command(volume)).ok,
-        false,
+      resultRefused(
+        await other.command(volume),
         "an audience member cannot forge another receiver's volume"
       );
-      assert.equal(
-        (await phone.command({ ...volume, deviceId: other.id }, envelope)).ok,
-        false,
+      resultRefused(
+        await phone.command({ ...volume, deviceId: other.id }, envelope),
         "a Remote cannot address another TV"
       );
-      assert.equal(
-        (await phone.command(volume, other.id)).ok,
-        false,
+      resultRefused(
+        await phone.command(volume, other.id),
         "a mismatched envelope is refused"
       );
       resultOk(await phone.command({ type: "control", deviceId: other.id }));
-      assert.equal(
-        (await phone.command(volume, envelope)).ok,
-        false,
+      resultRefused(
+        await phone.command(volume, envelope),
         "selection replacement revokes the old target"
       );
       resultOk(await phone.command({ type: "control", deviceId: tv.id }));
@@ -100,9 +100,8 @@ for (const guarded of [true, false])
           sharing: { audio: false, video: true },
         })
       );
-      assert.equal(
-        (await phone.command(volume, envelope)).ok,
-        false,
+      resultRefused(
+        await phone.command(volume, envelope),
         "shared video does not grant audio consent"
       );
       resultOk(
@@ -118,9 +117,8 @@ for (const guarded of [true, false])
           phone.state.devices?.find((device) => device.id === tv.id)?.online ===
           false
       );
-      assert.equal(
-        (await phone.command({ ...volume, volume: 41 }, envelope)).ok,
-        false,
+      resultRefused(
+        await phone.command({ ...volume, volume: 41 }, envelope),
         "Remote authority requires the selected TV to stay connected"
       );
       assert.equal(

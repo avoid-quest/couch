@@ -12,15 +12,17 @@ import WebSocket from "ws";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { answerTo } from "./values.fixture";
+import { answerTo, statusOf, bodyOf } from "./values.fixture";
 
 async function readConnection(response: Response) {
-  const connection: { urls: string[]; remoteControlEnabled: boolean } =
-    await response.json();
+  const connection = await bodyOf<{
+    urls: string[];
+    remoteControlEnabled: boolean;
+  }>(response);
   return connection;
 }
 async function readToken(response: Response) {
-  const { token }: { token: string } = await response.json();
+  const { token } = await bodyOf<{ token: string }>(response);
   return token;
 }
 
@@ -196,10 +198,10 @@ void test(
     );
     assert.deepEqual(connection.urls, [f.https, f.http]);
     assert.equal(await f.secure(), 200);
-    assert.equal((await f.pair("wrong")).status, 401);
-    assert.equal((await f.pair("123456", null)).status, 403);
+    assert.equal(await statusOf(f.pair("wrong")), 401);
+    assert.equal(await statusOf(f.pair("123456", null)), 403);
     assert.equal(
-      (await f.pair("123456", "http://foreign.example")).status,
+      await statusOf(f.pair("123456", "http://foreign.example")),
       403
     );
     for (const path of [
@@ -250,7 +252,7 @@ void test(
         },
         body: '{"enabled":false}',
       });
-    assert.equal((await sharing(controller)).status, 403);
+    assert.equal(await statusOf(sharing(controller)), 403);
     const closed = once(socket, "close");
     const response = await sharing(token);
     assert.equal(response.status, 200);
@@ -260,11 +262,10 @@ void test(
       "the admin gets its reply before the listener stops"
     );
     await closed;
-    assert.equal(
-      (await readConnection(await fetch(`${f.hub.origin}/api/connection`)))
-        .remoteControlEnabled,
-      false
+    const { remoteControlEnabled } = await readConnection(
+      await fetch(`${f.hub.origin}/api/connection`)
     );
+    assert.equal(remoteControlEnabled, false);
     await until(async () =>
       fetch(`${f.http}/api/health`).then(
         () => false,
@@ -272,7 +273,7 @@ void test(
       )
     );
     await assert.rejects(f.secure());
-    assert.equal((await fetch(`${f.hub.origin}/api/health`)).status, 200);
+    assert.equal(await statusOf(fetch(`${f.hub.origin}/api/health`)), 200);
   }
 );
 
@@ -296,16 +297,17 @@ void test(
   { skip: !candidate, timeout: 15000 },
   async (t) => {
     const f = await fixture(t);
-    assert.deepEqual(await (await f.settings()).json(), { enabled: false });
-    assert.equal((await f.settings("true")).status, 400);
+    const response = await f.settings();
+    assert.deepEqual(await response.json(), { enabled: false });
+    assert.equal(await statusOf(f.settings("true")), 400);
     assert.equal(
-      (await fetch(`${f.hub.origin}/api/settings/http`)).status,
+      await statusOf(fetch(`${f.hub.origin}/api/settings/http`)),
       401
     );
-    assert.equal((await f.settings(true)).status, 200);
+    assert.equal(await statusOf(f.settings(true)), 200);
     assert.deepEqual(f.hub.urls, [f.https, f.http]);
     assert.equal(
-      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      await statusOf(fetch(`${f.http}/api/health`, { redirect: "manual" })),
       200
     );
     assert.equal(await f.secure(), 200);
@@ -325,8 +327,9 @@ void test(
         },
         ...(body ? { body } : {}),
       });
-    assert.deepEqual(await (await http(secureToken)).json(), { enabled: true });
-    assert.equal((await http(secureToken, '{"enabled":false}')).status, 403);
+    const answer = await http(secureToken);
+    assert.deepEqual(await answer.json(), { enabled: true });
+    assert.equal(await statusOf(http(secureToken, '{"enabled":false}')), 403);
     const secure = f.ws(secureToken, f.https, secureId, true);
     await once(secure, "message");
     const closed = once(plain, "close");
@@ -336,7 +339,7 @@ void test(
     await closed;
     assert.deepEqual(f.hub.urls, [f.https]);
     assert.equal(
-      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      await statusOf(fetch(`${f.http}/api/health`, { redirect: "manual" })),
       308
     );
     await assert.rejects(once(f.ws(token), "open"));
@@ -346,24 +349,24 @@ void test(
     await pong;
     assert.equal(secure.readyState, WebSocket.OPEN);
     await f.restart(true);
-    assert.deepEqual(await (await f.settings()).json(), { enabled: false });
+    assert.deepEqual(await bodyOf(f.settings()), { enabled: false });
     assert.equal(
-      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      await statusOf(fetch(`${f.http}/api/health`, { redirect: "manual" })),
       308
     );
-    assert.equal((await f.settings(true)).status, 200);
+    assert.equal(await statusOf(f.settings(true)), 200);
     await f.restart();
-    assert.deepEqual(await (await f.settings()).json(), { enabled: true });
+    assert.deepEqual(await bodyOf(f.settings()), { enabled: true });
     assert.equal(
-      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      await statusOf(fetch(`${f.http}/api/health`, { redirect: "manual" })),
       200
     );
-    assert.equal((await f.settings(false, "sharing")).status, 200);
-    assert.equal((await f.settings(false)).status, 200);
-    assert.equal((await f.settings(true)).status, 200);
+    assert.equal(await statusOf(f.settings(false, "sharing")), 200);
+    assert.equal(await statusOf(f.settings(false)), 200);
+    assert.equal(await statusOf(f.settings(true)), 200);
     await assert.rejects(fetch(`${f.http}/api/health`));
     await assert.rejects(f.secure());
-    assert.equal((await f.settings(true, "sharing")).status, 200);
-    assert.equal((await fetch(`${f.http}/api/health`)).status, 200);
+    assert.equal(await statusOf(f.settings(true, "sharing")), 200);
+    assert.equal(await statusOf(fetch(`${f.http}/api/health`)), 200);
   }
 );

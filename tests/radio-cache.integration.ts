@@ -121,8 +121,10 @@ void test("a directory search finds stations by name, then by genre, each once",
       }),
   });
   try {
-    const names = async () =>
-      (await radio.search({ q: "jazz" })).map(({ name }) => name);
+    const names = async () => {
+      const all = await radio.search({ q: "jazz" });
+      return all.map(({ name }) => name);
+    };
     assert.deepEqual(await names(), ["Jazz FM"]);
     genres = true;
     assert.deepEqual(await names(), ["Jazz FM", "KEXP"]);

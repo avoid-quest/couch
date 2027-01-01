@@ -14,6 +14,7 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../src/shared/home";
+import { statusOf } from "./values.fixture";
 
 const blob = {
   id: "https://www.raiplay.it/programmi/blob",
@@ -47,7 +48,10 @@ function house() {
     return { status: answer.status, rows };
   };
   return {
-    rows: async () => (await ask("/api/home")).rows,
+    rows: async () => {
+      const { rows } = await ask("/api/home");
+      return rows;
+    },
     change: (...changes: HomeChange[]) => ask("/api/home", { changes }),
     bring: (rows: HomeRow[], arranged = true, pairedAt = 0) =>
       ask("/api/home/bring", { home: { rows, arranged } }, pairedAt),
@@ -275,7 +279,7 @@ test("Core refuses what isn't a row", async () => {
     { order: "radio" },
     null,
   ])
-    expect((await home.ask("/api/home", { changes: [change] })).status).toBe(
+    expect(await statusOf(home.ask("/api/home", { changes: [change] }))).toBe(
       400
     );
   expect(await home.rows()).toEqual(defaultHomeRows);

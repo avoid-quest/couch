@@ -102,43 +102,36 @@ void test("catalogue and search retain only title cards in the main content", as
     `${origin}/anime/page/2/`,
     `${origin}/page/2/?s=One+Piece`
   );
-  assert.equal(
-    (
-      await browseAnimeSaturn(
-        { query: "One Piece" },
-        undefined,
-        fixture(search)
-      )
-    ).nextCursor,
-    "2"
+  const { nextCursor } = await browseAnimeSaturn(
+    { query: "One Piece" },
+    undefined,
+    fixture(search)
   );
+  assert.equal(nextCursor, "2");
   await browseAnimeSaturn(
     { query: "One Piece", cursor: "2" },
     undefined,
     fixture(search, requests)
   );
   assert.equal(requests.at(-1)?.url, `${origin}/page/2/?s=One+Piece`);
-  assert.equal(
-    (
-      await browseAnimeSaturn(
-        {},
-        undefined,
-        fixture(
-          catalogue.replace(
-            `${origin}/anime/page/2/`,
-            "https://private.example/anime/page/2/"
-          )
-        )
+  const leadsAway = await browseAnimeSaturn(
+    {},
+    undefined,
+    fixture(
+      catalogue.replace(
+        `${origin}/anime/page/2/`,
+        "https://private.example/anime/page/2/"
       )
-    ).nextCursor,
-    undefined
+    )
   );
+  assert.equal(leadsAway.nextCursor, undefined);
   const empty = `<div class="postbody"><div class="listupd"><center><h3>Non trovato</h3></center></div></div><div id="sidebar">${card}</div>`;
-  assert.deepEqual(
-    (await browseAnimeSaturn({ query: "nothing" }, undefined, fixture(empty)))
-      .items,
-    []
+  const { items } = await browseAnimeSaturn(
+    { query: "nothing" },
+    undefined,
+    fixture(empty)
   );
+  assert.deepEqual(items, []);
 });
 
 void test("title lists expose ordered episodes with exact collection positions", async () => {

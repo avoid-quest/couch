@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
@@ -17,30 +18,24 @@ async function fixture(t: TestContext) {
   });
   const other = await f.connect(2, "&audio=1"),
     screen = await f.connect(3, "&video=1&vp9=1");
-  assert.equal(
-    (
-      await f.receiver.command({
-        type: "enqueueWeb",
-        entryId: "programme",
-        url: "https://www.youtube.com/watch?v=abcdefghijk",
-        playNow: true,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.receiver.command({
+      type: "enqueueWeb",
+      entryId: "programme",
+      url: "https://www.youtube.com/watch?v=abcdefghijk",
+      playNow: true,
+    })
   );
   await until(() => !!f.receiver.load());
   f.receiver.report({ status: "playing", duration: 60 });
   await f.speaker(1);
   await f.speaker(2);
-  assert.equal(
-    (
-      await f.receiver.command({
-        type: "output",
-        deviceId: other.id,
-        level: 80,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.receiver.command({
+      type: "output",
+      deviceId: other.id,
+      level: 80,
+    })
   );
   await until(
     () =>
@@ -70,15 +65,12 @@ void test(
     const f = await fixture(t),
       before = f.heard(2);
     f.fail();
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.screen.id,
-          picture: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.screen.id,
+        picture: true,
+      })
     );
     await until(
       () =>
@@ -103,25 +95,19 @@ void test(
       undefined
     );
     const attempts = f.pictures().length;
-    assert.equal(
-      (await f.receiver.command({ type: "inSync", inSync: false })).ok,
-      true
-    );
+    resultOk(await f.receiver.command({ type: "inSync", inSync: false }));
     assert.equal(
       f.pictures().length,
       attempts,
       "unrelated reconciliation retains the actionable error instead of retrying silently"
     );
     f.recover();
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.screen.id,
-          picture: false,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.screen.id,
+        picture: false,
+      })
     );
     assert.equal(
       f.receiver.state.outputs?.find(
@@ -129,15 +115,12 @@ void test(
       )?.error,
       undefined
     );
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.screen.id,
-          picture: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.screen.id,
+        picture: true,
+      })
     );
     await until(() => loads(f.screen.messages) === 1);
     assert.equal(

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { isAudioOnly } from "../src/client/sections/now/player-presentation";
 import { showsPicture } from "../src/client/session/device-id";
 import type { MediaTrack, SessionState } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 const audio: MediaTrack = {
@@ -41,15 +42,12 @@ for (const sound of [true, false]) {
           sharing: { audio: true, video: false },
         });
         await f.publish("screen");
-        assert.equal(
-          (
-            await f.publisher.command({
-              type: "playLive",
-              sourceId: "screen",
-              deviceId: f.receiver.id,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.publisher.command({
+            type: "playLive",
+            sourceId: "screen",
+            deviceId: f.receiver.id,
+          })
         );
         await until(() => !!f.receiver.load()?.livePeerId);
         assert.equal(f.receiver.load()!.liveOutput!.picture, false);
@@ -57,16 +55,13 @@ for (const sound of [true, false]) {
         await until(() => f.receiver.state.player.tracks?.length === 1);
 
         const picture = await f.connect(3, `&audio=${sound ? 1 : 0}&video=1`);
-        assert.equal(
-          (
-            await f.publisher.command({
-              type: "output",
-              deviceId: picture.id,
-              level: sound ? 50 : undefined,
-              picture: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.publisher.command({
+            type: "output",
+            deviceId: picture.id,
+            level: sound ? 50 : undefined,
+            picture: true,
+          })
         );
         await until(() => !!picture.load()?.livePeerId);
         assert.equal(picture.load()!.liveOutput!.picture, true);
@@ -102,16 +97,13 @@ for (const sound of [true, false]) {
         assert.deepEqual(picture.state.player.tracks, [updatedAudio]);
         assert.equal(audioOnly(picture.state), false);
 
-        assert.equal(
-          (
-            await f.publisher.command({
-              type: "output",
-              deviceId: picture.id,
-              level: sound ? 50 : undefined,
-              picture: false,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.publisher.command({
+            type: "output",
+            deviceId: picture.id,
+            level: sound ? 50 : undefined,
+            picture: false,
+          })
         );
         await until(() => !showsPicture(picture.state));
       } finally {

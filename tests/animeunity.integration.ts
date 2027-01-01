@@ -15,6 +15,7 @@ import {
   loadAnimeUnityList,
 } from "./kit-video.fixture";
 import { resolveAnimeUnityLink } from "./kit-video.fixture";
+import { statusOf, bodyOf } from "./values.fixture";
 
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
@@ -220,34 +221,22 @@ void test("a domain redirect heals browsing, search pagination and saved title r
       ? new Response(titleHtml())
       : new Response(archiveHtml([row], 31), { headers: cookies });
   }, calls);
-  assert.equal(
-    (await browseAnimeUnity({}, undefined, request)).items[0]?.url,
-    anime
+  const { items } = await browseAnimeUnity({}, undefined, request);
+  assert.equal(items[0]?.url, anime);
+  const found = await browseAnimeUnity(
+    { query: "naruto", cursor: "30" },
+    undefined,
+    request
   );
-  assert.equal(
-    (
-      await browseAnimeUnity(
-        { query: "naruto", cursor: "30" },
-        undefined,
-        request
-      )
-    ).items.length,
-    1
+  assert.equal(found.items.length, 1);
+  const series = await browseAnimeUnity(
+    { url: "https://animeunity.so/anime/12-one-piece" },
+    undefined,
+    request
   );
-  assert.equal(
-    (
-      await browseAnimeUnity(
-        { url: "https://animeunity.so/anime/12-one-piece" },
-        undefined,
-        request
-      )
-    ).items.length,
-    2
-  );
-  assert.equal(
-    (await resolveAnimeUnityLink(episode, undefined, request)).metadata.title,
-    "One Piece — Episode 1"
-  );
+  assert.equal(series.items.length, 2);
+  const { metadata } = await resolveAnimeUnityLink(episode, undefined, request);
+  assert.equal(metadata.title, "One Piece — Episode 1");
   assert.deepEqual(
     calls
       .filter((call) => call.init?.method === "POST")
@@ -328,11 +317,12 @@ void test("catalogue pagination follows the public CSRF protocol with temporary 
     );
     return JSON.stringify({ records: [row], tot: 31 });
   }, calls);
-  assert.equal(
-    (await browseAnimeUnity({ query: "one piece" }, undefined, request))
-      .nextCursor,
-    "30"
+  const { nextCursor } = await browseAnimeUnity(
+    { query: "one piece" },
+    undefined,
+    request
   );
+  assert.equal(nextCursor, "30");
   const next = await browseAnimeUnity(
     { query: "one piece", cursor: "30" },
     undefined,
@@ -372,14 +362,14 @@ void test("title rows carry ordered episode identities, exact known indices and 
 
 void test("queue lists collect bounded ranges and never silently truncate a long anime", async () => {
   const rows = Array.from({ length: 120 }, (_, index) => ep(index + 1));
-  const lastPage = async (count: number) =>
-    (
-      await browseAnimeUnity(
-        { url: anime },
-        undefined,
-        fixture(titleHtml(rows, count))
-      )
-    ).lastCursor;
+  const lastPage = async (count: number) => {
+    const { lastCursor } = await browseAnimeUnity(
+      { url: anime },
+      undefined,
+      fixture(titleHtml(rows, count))
+    );
+    return lastCursor;
+  };
   assert.equal(await lastPage(120), undefined);
   assert.equal(await lastPage(240), "121");
   assert.equal(await lastPage(1180), "1081");
@@ -556,11 +546,8 @@ void test("playback follows the Vixcloud domain published by AnimeUnity and pins
           ? playerHtml.replaceAll("vixcloud.cc", host)
           : manifest.replaceAll("vixcloud.cc", host)
     );
-    assert.equal(
-      new URL((await resolveAnimeUnityLink(episode, undefined, request)).url)
-        .hostname,
-      host
-    );
+    const { url } = await resolveAnimeUnityLink(episode, undefined, request);
+    assert.equal(new URL(url).hostname, host);
   }
   for (const host of [
     "vixcloud.cc.evil.example",
@@ -660,47 +647,58 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
         reference: { kind: "web", title: "Episode 1", url: legacyEpisode },
       })
     );
-    const collection = (
-      await browseAnimeUnity({}, undefined, fixture(archiveHtml([row])))
-    ).items[0]!;
-    const media = (
-      await browseAnimeUnity(
-        { url: collection.url },
-        undefined,
-        fixture(titleHtml())
-      )
-    ).items[0]!;
-    const favorites = async () =>
-      (await (await providers.handle(send("/api/providers/favorites"))).json())
-        .favorites;
-    const saved = async () =>
-      (await (await later.handle(send("/api/for-later"))).json()).items;
+    const { items } = await browseAnimeUnity(
+      {},
+      undefined,
+      fixture(archiveHtml([row]))
+    );
+    const collection = items[0]!;
+    const series = await browseAnimeUnity(
+      { url: collection.url },
+      undefined,
+      fixture(titleHtml())
+    );
+    const media = series.items[0]!;
+    type Kept = { id: string; url: string }[];
+    const favorites = async () => {
+      const response = await providers.handle(send("/api/providers/favorites"));
+      const { favorites } = await bodyOf<{ favorites: Kept }>(response);
+      return favorites;
+    };
+    const saved = async () => {
+      const response = await later.handle(send("/api/for-later"));
+      const { items } = await bodyOf<{ items: Kept }>(response);
+      return items;
+    };
+    const counts = async () => {
+      const [provider, forLater] = [await favorites(), await saved()];
+      return [provider.length, forLater.length];
+    };
     assert.equal(collection.id, providerItemId("animeunity", legacyAnime));
-    assert.equal((await favorites())[0].id, collection.id);
-    assert.equal((await saved())[0].url, media.url);
+    const [first] = await favorites();
+    const [episode] = await saved();
+    assert.equal(first?.id, collection.id);
+    assert.equal(episode?.url, media.url);
     await providers.handle(
       send("/api/providers/favorites", { item: collection })
     );
     assert.equal(
-      (
-        await later.handle(
+      await statusOf(
+        later.handle(
           send("/api/for-later", {
             reference: { kind: "web", title: media.title, url: media.url },
           })
         )
-      ).status,
+      ),
       200
     );
-    assert.equal((await favorites()).length, 1);
-    assert.equal((await saved()).length, 1);
+    assert.deepEqual(await counts(), [1, 1]);
     await providers.handle(
       send(`/api/providers/favorites/${collection.id}`, undefined, "DELETE")
     );
-    await later.handle(
-      send(`/api/for-later/${(await saved())[0].id}`, undefined, "DELETE")
-    );
-    assert.equal((await favorites()).length, 0);
-    assert.equal((await saved()).length, 0);
+    const [kept] = await saved();
+    await later.handle(send(`/api/for-later/${kept?.id}`, undefined, "DELETE"));
+    assert.deepEqual(await counts(), [0, 0]);
     await providers.handle(
       send("/api/providers/favorites", { item: collection })
     );
@@ -709,8 +707,7 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
         reference: { kind: "web", title: media.title, url: media.url },
       })
     );
-    assert.equal((await favorites()).length, 1);
-    assert.equal((await saved()).length, 1);
+    assert.deepEqual(await counts(), [1, 1]);
   } finally {
     providers.close();
     later.close();

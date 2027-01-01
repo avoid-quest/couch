@@ -106,8 +106,6 @@ test("RaiPlay queue expansion deduplicates its first episode", async () => {
       return { items: [episode(0), episode(1)] };
     })
   );
-  expect((await load(programme)).items.map((item) => item.id)).toEqual([
-    "episode-0",
-    "episode-1",
-  ]);
+  const { items } = await load(programme);
+  expect(items.map((item) => item.id)).toEqual(["episode-0", "episode-1"]);
 });

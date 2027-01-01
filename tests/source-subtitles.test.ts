@@ -7,7 +7,7 @@ import {
   subtitleSizeLimit,
 } from "../src/server/subtitles";
 import type { PlayerState } from "../src/shared/protocol";
-import { standIn } from "./values.fixture";
+import { standIn, statusOf } from "./values.fixture";
 
 const upstream = "https://subtitles.example/captions.srt";
 const address = () => new URL(sourceSubtitle(upstream), "http://couch.local");
@@ -27,7 +27,7 @@ test("source subtitles convert SRT and reject a changed signed URL before fetchi
   expect(await response.text()).toBe(`WEBVTT\n\n${cue.replaceAll(",", ".")}`);
   const changed = address();
   changed.searchParams.set("url", "https://other.example/captions.srt");
-  expect((await subtitles.serve(changed)).status).toBe(404);
+  expect(await statusOf(subtitles.serve(changed))).toBe(404);
   expect(request).toHaveBeenCalledTimes(1);
 });
 
@@ -87,7 +87,7 @@ test("source subtitles stop a chunked download at the byte limit before decoding
       })
     )
   );
-  expect((await subtitles.serve(address())).status).toBe(502);
+  expect(await statusOf(subtitles.serve(address()))).toBe(502);
   expect(canceled).toBe(true);
   expect(pulls).toBeLessThanOrEqual(4);
 });

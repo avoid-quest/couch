@@ -8,6 +8,7 @@ import {
 import { sourceItem } from "../src/server/providers/source";
 import { liveTwitchChannels } from "../src/server/providers/twitch";
 import type { ProviderItem } from "../src/shared/providers";
+import { bodyOf } from "./values.fixture";
 
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
@@ -26,7 +27,10 @@ const channel = (login: string): ProviderItem => ({
 test("saved Twitch channels are asked about in one query and say whether they are live now", async () => {
   const asked: unknown[] = [];
   catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
-    asked.push((await new Request(_url, init).json()).variables);
+    const { variables } = await bodyOf<{ variables: unknown }>(
+      new Request(_url, init)
+    );
+    asked.push(variables);
     return Response.json({
       data: {
         users: [
@@ -67,9 +71,10 @@ test("saved Twitch channels are asked about in one query and say whether they ar
 test("more than 100 saved Twitch channels are asked about 100 at a time", async () => {
   const asked: string[][] = [];
   catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
-    const { logins } = (await new Request(_url, init).json()).variables as {
-      logins: string[];
-    };
+    const { variables } = await bodyOf<{ variables: { logins: string[] } }>(
+      new Request(_url, init)
+    );
+    const { logins } = variables;
     asked.push(logins);
     return Response.json({
       data: { users: logins.map((login) => ({ login, stream: null })) },
@@ -105,11 +110,9 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
     );
   const read = async () =>
     (
-      (await (
-        await providers.handle(
-          new Request("http://couch/api/providers/favorites")
-        )
-      ).json()) as { favorites: ProviderItem[] }
+      (await bodyOf(
+        providers.handle(new Request("http://couch/api/providers/favorites"))
+      )) as { favorites: ProviderItem[] }
     ).favorites;
   await post(channel("asleep"));
   const [favorites] = await Promise.all([read(), read()]);

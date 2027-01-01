@@ -657,7 +657,8 @@ void test(
       await a.command(f.queue("second"));
       await a.command({ type: "allSpeakers", level: 20 });
       const entryId = a.state.queue[0]!.id;
-      const restarted = (await f.restart())[0]!;
+      const [first] = await f.restart();
+      const restarted = first!;
       await restarted.command({ type: "play", entryId });
       assert.equal(restarted.state.mixTrim, 20);
       await until(() => level(restarted.messages) === 14);

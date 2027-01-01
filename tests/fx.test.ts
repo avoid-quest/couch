@@ -181,16 +181,15 @@ test("Core lets a browser keep only files that are named after their content", a
       writeFileSync(join(directory, path), "");
     }
     const frontend = createFrontend(directory);
-    for (const path of [...kept, ...asked])
-      expect([
-        path,
-        (await frontend(path))?.headers.get("Cache-Control"),
-      ]).toEqual([
+    for (const path of [...kept, ...asked]) {
+      const response = await frontend(path);
+      expect([path, response?.headers.get("Cache-Control")]).toEqual([
         path,
         kept.includes(path)
           ? "public, max-age=31536000, immutable"
           : "no-cache",
       ]);
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -6,6 +6,7 @@ import {
   createArtworkCache,
   currentPicture,
 } from "../src/server/artwork";
+import { statusOf } from "./values.fixture";
 
 const ask = (url: string, init?: RequestInit) =>
   new Request(
@@ -38,8 +39,8 @@ test("returns a public picture's bytes from Core's origin, marked so nothing in 
 
 test("asks only for pairs, web addresses and raster pictures within the limit", async () => {
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/a.jpg"),
         () => {
           throw new Error("Pair this device first.");
@@ -47,7 +48,7 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
         stays,
         picture("image/jpeg")
       )
-    ).status
+    )
   ).toBe(401);
   for (const address of [
     "file:///etc/passwd",
@@ -55,44 +56,39 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
     "not an address",
   ])
     expect(
-      (
-        await artworkResponse(
-          ask(address),
-          paired,
-          stays,
-          picture("image/jpeg")
-        )
-      ).status
+      await statusOf(
+        artworkResponse(ask(address), paired, stays, picture("image/jpeg"))
+      )
     ).toBe(400);
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/logo.svg"),
         paired,
         stays,
         picture("image/svg+xml")
       )
-    ).status
+    )
   ).toBe(415);
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/page"),
         paired,
         stays,
         picture("text/html")
       )
-    ).status
+    )
   ).toBe(502);
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/huge.png"),
         paired,
         stays,
         picture("image/png", new Uint8Array(artworkSizeLimit + 1))
       )
-    ).status
+    )
   ).toBe(502);
 });
 
@@ -123,8 +119,8 @@ test("a picture read before comes from Core's memory, not its host, and still on
   }
   expect(fetches).toBe(1);
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/kept.png"),
         () => {
           throw new Error("Pair this device first.");
@@ -133,7 +129,7 @@ test("a picture read before comes from Core's memory, not its host, and still on
         counted,
         cache
       )
-    ).status
+    )
   ).toBe(401);
   await artworkResponse(
     ask("https://img.example/page"),
@@ -143,15 +139,15 @@ test("a picture read before comes from Core's memory, not its host, and still on
     cache
   );
   expect(
-    (
-      await artworkResponse(
+    await statusOf(
+      artworkResponse(
         ask("https://img.example/page"),
         paired,
         stays,
         picture("image/jpeg"),
         cache
       )
-    ).status
+    )
   ).toBe(200);
 });
 

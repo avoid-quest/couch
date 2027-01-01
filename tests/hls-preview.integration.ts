@@ -15,6 +15,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
+import { statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const declaration =
@@ -124,7 +125,7 @@ for (const mode of ["vod", "live", "absent"])
     ]);
     assert.equal(preview.length, 0, "No preview request on playback startup");
     const url = `${hub.origin}/api/playback-preview?playbackId=${state!.player.playbackId}`;
-    assert.equal((await fetch(url)).status, 401);
+    assert.equal(await statusOf(fetch(url)), 401);
     assert.equal(preview.length, 0);
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },

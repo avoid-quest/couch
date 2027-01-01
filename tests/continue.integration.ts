@@ -37,8 +37,10 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
             return next(finished);
           })),
     });
-    return async () =>
-      (await continuing.unfinished(40)).map(({ title }) => title);
+    return async () => {
+      const all = await continuing.unfinished(40);
+      return all.map(({ title }) => title);
+    };
   };
   return {
     asked,
@@ -190,8 +192,10 @@ void test("an episode finished once more has the one after it waiting again", as
     store,
     nextEpisode: () => Promise.try(() => episode(1, 2)),
   });
-  const held = async () =>
-    (await continuing.unfinished(40)).map(({ title }) => title);
+  const held = async () => {
+    const all = await continuing.unfinished(40);
+    return all.map(({ title }) => title);
+  };
   try {
     for (const at of [1, 2]) {
       play(episode(1, 1), 0, true);

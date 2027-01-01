@@ -15,7 +15,13 @@ import { RetryAgent } from "undici";
 
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
-import { closed, listening, connects } from "./values.fixture";
+import {
+  closed,
+  listening,
+  connects,
+  statusOf,
+  firstOf,
+} from "./values.fixture";
 
 async function listen(server: Server): Promise<number> {
   await listening(server);
@@ -255,17 +261,16 @@ void test("a read that fails after its last byte is whole, and one that fails be
     () => Promise.resolve([{ address: "127.0.0.1", family: 4 }])
   );
   try {
-    assert.equal(
-      (await get(proxy.url, "http://public.test/whole.ts")).body,
-      "segments"
-    );
+    const { body } = await get(proxy.url, "http://public.test/whole.ts");
+    assert.equal(body, "segments");
     assert.equal(
       await Promise.race([proxy.failure, delay(50, "plays on")]),
       "plays on"
     );
     length = 9;
     void get(proxy.url, "http://public.test/cut.ts").catch(() => {});
-    assert.match((await proxy.failure).message, /interrupted/);
+    const { message } = await proxy.failure;
+    assert.match(message, /interrupted/);
   } finally {
     await proxy.close();
   }
@@ -281,15 +286,17 @@ void test("extractor proxy authenticates and rejects private HTTP and CONNECT de
   const proxy = await createPublicMediaProxy(new AbortController().signal);
   try {
     assert.equal(
-      (await get(proxy.url, `http://127.0.0.1:${port}/secret`, false)).status,
+      await statusOf(get(proxy.url, `http://127.0.0.1:${port}/secret`, false)),
       407
     );
     assert.equal(
-      (await get(proxy.url, `http://127.0.0.1:${port}/secret`)).status,
+      await statusOf(get(proxy.url, `http://127.0.0.1:${port}/secret`)),
       403
     );
     assert.equal(
-      (await get(proxy.url, `http://[::ffff:127.0.0.1]:${port}/secret`)).status,
+      await statusOf(
+        get(proxy.url, `http://[::ffff:127.0.0.1]:${port}/secret`)
+      ),
       403
     );
     const unauthenticated = await tunnel(proxy.url, `127.0.0.1:${port}`, false);
@@ -331,16 +338,14 @@ void test("HTTP forwarding pins the checked address, preserves Host and rechecks
       })
   );
   try {
-    assert.equal(
-      (await get(proxy.url, `http://public.test:${port}/media`)).body,
-      "public fixture"
-    );
+    const { body } = await get(proxy.url, `http://public.test:${port}/media`);
+    assert.equal(body, "public fixture");
     const redirect = await get(
       proxy.url,
       `http://public.test:${port}/redirect`
     );
     assert.equal(redirect.status, 302);
-    assert.equal((await get(proxy.url, redirect.location!)).status, 403);
+    assert.equal(await statusOf(get(proxy.url, redirect.location!)), 403);
     assert.deepEqual(names, ["public.test", "public.test", "private.test"]);
     assert.equal(contacts, 2);
   } finally {
@@ -374,7 +379,8 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
     assert.equal(established.status, 200);
     const data = once(established.socket, "data");
     established.socket.write("tunnel bytes");
-    assert.equal(String((await data)[0]), "tunnel bytes");
+    const bytes = await firstOf(data);
+    assert.equal(String(bytes), "tunnel bytes");
     assert.deepEqual(names, ["public.test"]);
     const ended = once(established.socket, "close");
     cancellation.abort();
@@ -402,16 +408,13 @@ void test("a native task may reach only its configured loopback relay playback s
     relay
   );
   try {
-    assert.equal((await get(proxy.url, relay)).body, "relay fixture");
-    assert.equal(
-      (
-        await get(
-          proxy.url,
-          `${origin}/api/relay/current/bytes/child-signature?url=https%3A%2F%2Fpublic.test%2Fsegment.ts`
-        )
-      ).body,
-      "relay fixture"
+    const { body } = await get(proxy.url, relay);
+    assert.equal(body, "relay fixture");
+    const segment = await get(
+      proxy.url,
+      `${origin}/api/relay/current/bytes/child-signature?url=https%3A%2F%2Fpublic.test%2Fsegment.ts`
     );
+    assert.equal(segment.body, "relay fixture");
     for (const target of [
       `${origin}/api/settings`,
       `${origin}/api/relay/other/bytes/signature`,
@@ -420,7 +423,7 @@ void test("a native task may reach only its configured loopback relay playback s
       `http://127.0.0.1:${port + 1}/api/relay/current/bytes/signature`,
       `https://127.0.0.1:${port}/api/relay/current/bytes/signature`,
     ])
-      assert.equal((await get(proxy.url, target)).status, 403, target);
+      assert.equal(await statusOf(get(proxy.url, target)), 403, target);
     const denied = await tunnel(proxy.url, `127.0.0.1:${port}`);
     assert.equal(denied.status, 403);
     denied.socket.destroy();

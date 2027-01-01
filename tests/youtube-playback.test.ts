@@ -214,9 +214,14 @@ small.m3u8`;
   const fetch = Object.assign(() => Promise.resolve(new Response(text)), {
     preconnect: () => {},
   });
-  const picture = async (more: object) =>
-    (await selectYouTubeMedia(delivery, { ...options, fetch, ...more }))
-      .hlsSelection?.video;
+  const picture = async (more: object) => {
+    const { hlsSelection } = await selectYouTubeMedia(delivery, {
+      ...options,
+      fetch,
+      ...more,
+    });
+    return hlsSelection?.video;
+  };
   expect(await picture({})).toEndWith("/vp9.m3u8");
   expect(await picture({ quality: "480p" })).toEndWith("/small.m3u8");
   expect(await picture({ vp9: false })).toEndWith("/avc.m3u8");

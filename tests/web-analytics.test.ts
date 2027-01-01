@@ -1,19 +1,20 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
 import { ALL } from "../apps/web/src/pages/u/[...path]";
-import { standIn } from "./values.fixture";
+import { standIn, statusOf } from "./values.fixture";
 
 afterEach(() => {
   mock.restore();
 });
 
-function proxy(path: string, init?: RequestInit) {
-  return ALL(
+async function proxy(path: string, init?: RequestInit) {
+  const response = await ALL(
     standIn<Parameters<typeof ALL>[0]>({
       params: { path },
       request: new Request(`https://couch.avoid.quest/u/${path}`, init),
     })
   );
+  return response;
 }
 
 test("the tracker stays on the fixed upstream and caches no cookies", async () => {
@@ -90,28 +91,28 @@ test("without Cloudflare's header the proxy removes client-supplied IPs", async 
     return Response.json({});
   });
   expect(
-    (
-      await proxy("api/send", {
+    await statusOf(
+      proxy("api/send", {
         method: "POST",
         body: JSON.stringify({
           type: "event",
           payload: { url: "/", ip: "spoofed" },
         }),
       })
-    ).status
+    )
   ).toBe(200);
 });
 
 test("unrelated APIs, unsupported methods and invalid events never reach Umami", async () => {
   const upstream = spyOn(globalThis, "fetch");
-  expect((await proxy("api/auth/login", { method: "POST" })).status).toBe(404);
-  expect((await proxy("/elsewhere.example/script.js")).status).toBe(404);
+  expect(await statusOf(proxy("api/auth/login", { method: "POST" }))).toBe(404);
+  expect(await statusOf(proxy("/elsewhere.example/script.js"))).toBe(404);
   const script = await proxy("script.js", { method: "POST" });
   expect(script.status).toBe(405);
   expect(script.headers.get("Allow")).toBe("GET, HEAD");
-  expect((await proxy("api/send")).status).toBe(405);
+  expect(await statusOf(proxy("api/send"))).toBe(405);
   for (const body of ["{", "null", "{}", '{"payload":[]}']) {
-    expect((await proxy("api/send", { method: "POST", body })).status).toBe(
+    expect(await statusOf(proxy("api/send", { method: "POST", body }))).toBe(
       400
     );
   }
@@ -133,5 +134,5 @@ test("upstream errors and redirects are uncached and cannot redirect the browser
   expect(redirected.headers.has("Location")).toBe(false);
   expect(redirected.headers.get("Cache-Control")).toBe("no-store");
   upstream.mockRejectedValue(new TypeError("fetch failed"));
-  expect((await proxy("script.js")).status).toBe(502);
+  expect(await statusOf(proxy("script.js"))).toBe(502);
 });

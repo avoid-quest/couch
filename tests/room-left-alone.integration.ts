@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { effect } from "@avoid.quest/media/opendaw";
 
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
+import { resultRefused } from "./hub-authority.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
 import { listening } from "./values.fixture";
@@ -66,7 +67,7 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
           deviceId: f.receiver.id,
           delay: 125,
         } as const;
-        assert.equal((await f.receiver.command(delay)).ok, false);
+        resultRefused(await f.receiver.command(delay));
 
         const entry = {
           id: "next",
