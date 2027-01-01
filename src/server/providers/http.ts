@@ -49,17 +49,28 @@ function animeUnityMovedTo(location: string, from: URL): string | undefined {
     : undefined;
 }
 
+function askedFor(input: string | URL | Request, init?: RequestInit) {
+  const { url, method, signal } =
+    input instanceof Request
+      ? input
+      : { url: input, method: "GET", signal: undefined };
+  return {
+    original: new URL(url),
+    method: (init?.method ?? method).toUpperCase(),
+    signal: init?.signal ?? signal,
+  };
+}
+
 export async function catalogueFetch(
   input: string | URL | Request,
   init?: RequestInit
 ) {
-  const original = new URL(input instanceof Request ? input.url : input);
-  const method =
-    init?.method ?? (input instanceof Request ? input.method : "GET");
+  const { original, method, signal } = askedFor(input, init);
   const move = isAnimeUnityHost(original.hostname) && method === "GET";
   const options: RequestInit = {
     ...init,
     method,
+    signal,
     credentials: "omit",
     redirect: move ? "manual" : "error",
   };
