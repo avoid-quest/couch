@@ -8,11 +8,10 @@ import { type SearchHit, type SearchResultSummary } from "./SearchOnlineResults"
 import { MediaTile } from "@/components/MediaTile";
 import { useChannelLogo } from "@/sections/home/live-tv-channels";
 import type { GuideChannel } from "../../../shared/iptv";
-import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
+import { episodeRow, metaLine } from "@/media-caption";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { RadioSlot } from "@/components/RadioSchedule";
-import { DurationBar } from "@/components/DurationBar";
-import { hitContext, hitMeta, hitSources, names, shapeOf } from "./search-hits";
+import { hitMeta, hitSources, names, shapeOf } from "./search-hits";
 
 /** A hit's picture; a Live TV channel's is its logo. */
 export function HitArt({ hit, ...props }: { hit: SearchHit; className?: string }) {
@@ -95,7 +94,7 @@ export function HitTile({
 }
 
 /**
- * Search hits as divided rows; collection and station pages use the compact layout. An album's tracks (`numberOf`, a
+ * Search hits as rows. An album's tracks (`numberOf`, a
  * track's place in the whole album, filtered or not) are a tracklist: number, title and time, with nothing the page
  * already says. `pageLinks` are what the page itself shows (its address, its creator, its trail): a row doesn't
  * repeat them.
@@ -103,7 +102,6 @@ export function HitTile({
 export const HitList = memo(function HitList({
   hits,
   label,
-  compact = false,
   currentId,
   pageFirst = false,
   showSource = true,
@@ -114,7 +112,6 @@ export const HitList = memo(function HitList({
 }: {
   hits: SearchHit[];
   label: string;
-  compact?: boolean;
   currentId?: string;
   pageFirst?: boolean;
   showSource?: boolean;
@@ -167,15 +164,8 @@ export const HitList = memo(function HitList({
                 meta?.(hit) ??
                 (track
                   ? undefined
-                  : compact
-                    ? metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source)
-                    : metaLine(
-                        hitContext(hit),
-                        !sameKind && hit.collection,
-                        showSource && hit.source,
-                      ))
+                  : metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source))
               }
-              description={!compact ? withoutUrls(hit.description) || undefined : undefined}
               logo={!!hit.channel}
               art={track ? undefined : <HitArt hit={hit} />}
               primary={
@@ -214,9 +204,6 @@ export const HitList = memo(function HitList({
                     ? playbackStatus(session.state, session.connected).label
                     : "Current item"}
                 </span>
-              )}
-              {!compact && !hit.collection && (
-                <DurationBar duration={hit.duration} position={hit.position} live={hit.live} />
               )}
             </MediaRow>
           );

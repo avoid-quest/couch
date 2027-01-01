@@ -1,13 +1,7 @@
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
 
 // The messages every Saved tab shows around its rows (docs/design.md "Messages").
-
-/** Its rows' places while it loads. */
-export function SavedStatus({ connected, loading }: { connected: boolean; loading: boolean }) {
-  return connected && loading ? <MediaRowsSkeleton /> : null;
-}
 
 /** An empty tab: what goes here and the next step. */
 export function SavedEmpty({
@@ -35,19 +29,17 @@ export function SavedEmpty({
 }
 
 /**
- * Keeps focus in a list when a row goes away: once the row is gone and the
- * list is idle, focus the row that took its place, or the fallback.
+ * Keeps focus in a list when a row goes away: once the row is gone, focus the row that took its place, or the fallback.
  */
 export function useRemovalFocus(
   ids: string[],
-  ready: boolean,
   list: RefObject<HTMLElement | null>,
   fallback: () => HTMLElement | null | undefined,
 ) {
   const removed = useRef<{ id: string; index: number } | null>(null);
   useEffect(() => {
     const target = removed.current;
-    if (!target || !ready || ids.includes(target.id)) return;
+    if (!target || ids.includes(target.id)) return;
     removed.current = null;
     const rows = list.current?.querySelectorAll("li");
     (

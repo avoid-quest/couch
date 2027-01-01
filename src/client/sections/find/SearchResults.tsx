@@ -1,3 +1,4 @@
+import { identityOf } from "@/search";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -14,8 +15,8 @@ import {
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
-import { houseSource, searchLocation, type SearchRouteState } from "@/search";
-import { hasScope, scopeLabels, type SearchScope } from "@/search-palette";
+import { houseSource, searchLocation, type SearchRouteState } from "@/search-route";
+import { hasScope, scopeLabels, type SearchScope } from "@/search-scope";
 import { useWide } from "@/useDesktop";
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
@@ -186,7 +187,8 @@ export function SearchResults({
       )}
       {best && (
         <div className="grid items-center gap-x-12 lg:grid-cols-2">
-          <BestMatch key={best.id} hit={best} />
+          {/* Saved, it gets another id and is still the same. */}
+          <BestMatch key={identityOf(best)} hit={best} />
           {beside.length > 0 && (
             <Rows hits={beside} label={`Songs by ${best.title}`} className="lg:grid-cols-1" />
           )}
@@ -270,7 +272,6 @@ const Rows = memo(
   function Rows({ hits, label, id, pageFirst, className }: RowsProps) {
     return (
       <HitList
-        compact
         hits={hits}
         label={label}
         meta={id ? metaByGroup[id] : defaultMeta}

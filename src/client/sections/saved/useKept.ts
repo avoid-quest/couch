@@ -105,6 +105,8 @@ export function useKept(tab?: SavedTab) {
   return {
     ...rest,
     all,
+    /** How much is saved, whatever the tab; undefined while that isn't known. */
+    savedCount: queries.some(({ query }) => query.isPending) ? undefined : saved.length,
     isPending: named.some(({ query }) => query.isPending),
     failed: named.filter(({ query }) => query.error && !query.data),
   };

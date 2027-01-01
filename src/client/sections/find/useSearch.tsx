@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { askAfter, askFrom, canReturn, houseSource } from "@/search";
-import { hasScope, type SearchScope } from "@/search-palette";
+import { askAfter, askFrom } from "@/search";
+import { canReturn, houseSource } from "@/search-route";
+import { hasScope, type SearchScope } from "@/search-scope";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";

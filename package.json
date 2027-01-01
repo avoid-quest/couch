@@ -39,8 +39,8 @@
   "devDependencies": {
     "@avoid.quest/config": "0.1.0-beta.5",
     "@avoid.quest/media": "0.1.0-beta.54",
-    "@avoid.quest/sources": "0.1.1-beta.46",
-    "@avoid.quest/ui": "0.1.1-beta.41",
+    "@avoid.quest/sources": "0.1.1-beta.47",
+    "@avoid.quest/ui": "0.1.1-beta.42",
     "@base-ui/react": "^1.10.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",

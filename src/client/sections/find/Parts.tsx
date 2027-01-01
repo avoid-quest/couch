@@ -87,7 +87,6 @@ export function Parts({
         <SearchOnlineResults
           key={url}
           provider={provider}
-          query=""
           url={url}
           onOpenCollection={openProvider}
           onResults={report}

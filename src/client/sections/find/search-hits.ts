@@ -41,7 +41,7 @@ export const collectionName = (hit: SearchHit) =>
         : hit.collection;
 const day = /^\d{4}-\d{2}-\d{2}$/;
 // The byline, without what the collection's name already says (a Spotify artist's "Artist").
-export const hitContext = (hit: SearchHit) =>
+const hitContext = (hit: SearchHit) =>
   metaLine(
     ...(collectionSubtitle(hit.meta, hit.collection, hit.source) ?? "")
       .split(" · ")

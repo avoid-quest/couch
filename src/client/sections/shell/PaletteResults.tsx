@@ -6,7 +6,7 @@ import { Kbd, Spinner } from "@avoid.quest/ui";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
-import type { SearchScope } from "@/search-palette";
+import type { SearchScope } from "@/search-scope";
 import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitArt } from "@/sections/find/Hits";
 import { groupLabels } from "@/sections/find/search-groups";

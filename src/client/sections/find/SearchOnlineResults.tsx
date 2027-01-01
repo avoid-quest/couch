@@ -76,6 +76,8 @@ export type SearchHit = {
   };
   /** A channel that something was watched from more than once. */
   isWatched?: boolean;
+  /** It goes by its series' name, which isn't its own. */
+  isEpisode?: boolean;
   /** Its picture is a mark, which keeps its margins. */
   logo?: boolean;
   context?: MediaCollection;
@@ -199,8 +201,6 @@ import { collectionLabel } from "./collection-label";
 export { collectionLabel };
 type Props = SearchPlaybackProps & {
   provider: ProviderId;
-  query: string;
-  retry?: number;
   url?: string;
   quality: VideoQuality;
   onEnqueued: () => void;
@@ -605,14 +605,7 @@ export function useOnlineSearchSource({
 }
 
 export function SearchOnlineResults(props: Props) {
-  const key = JSON.stringify([
-    props.origin,
-    props.token,
-    props.provider,
-    props.query,
-    props.url,
-    props.cursor,
-  ]);
+  const key = JSON.stringify([props.origin, props.token, props.provider, props.url, props.cursor]);
   return props.url ? (
     <CollectionOnlineResults key={key} {...props} />
   ) : (
@@ -638,7 +631,7 @@ function OnlineResults(
 ) {
   const { provider, playingHere } = props;
   const client = useQueryClient();
-  const request = props.url ? { url: props.url } : { query: props.query };
+  const request = props.url ? { url: props.url } : { query: "" };
   // Active controls presentation (Twitch's live refresh), not whether the source is searched.
   const refetchInterval =
     props.connected && props.active
@@ -651,7 +644,7 @@ function OnlineResults(
     enabled: props.connected && !props.paged,
     refetchInterval,
     refetchIntervalInBackground: false,
-    refetchOnMount: props.retry ? "always" : true,
+    refetchOnMount: true,
   });
   const single = useQuery({
     ...providerPageQuery(props, provider, { ...request, cursor: props.cursor }),

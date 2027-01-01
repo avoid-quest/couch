@@ -7,8 +7,8 @@
       "devDependencies": {
         "@avoid.quest/config": "0.1.0-beta.5",
         "@avoid.quest/media": "0.1.0-beta.54",
-        "@avoid.quest/sources": "0.1.1-beta.46",
-        "@avoid.quest/ui": "0.1.1-beta.41",
+        "@avoid.quest/sources": "0.1.1-beta.47",
+        "@avoid.quest/ui": "0.1.1-beta.42",
         "@base-ui/react": "^1.10.0",
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
@@ -76,7 +76,7 @@
       "name": "@couch/web",
       "dependencies": {
         "@astrojs/cloudflare": "^14.4.11",
-        "@avoid.quest/ui": "0.1.1-beta.41",
+        "@avoid.quest/ui": "0.1.1-beta.42",
         "@tailwindcss/vite": "^4.3.5",
         "astro": "^7.5.3",
         "sharp": "^0.35.6",
@@ -137,9 +137,9 @@
 
     "@avoid.quest/media": ["@avoid.quest/media@0.1.0-beta.54", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "@opendaw/lib-dom": "^0.0.101", "@opendaw/lib-std": "^0.0.93", "@opendaw/stock-plugins": "^0.0.10", "@opendaw/studio-adapters": "^0.7.7", "@opendaw/studio-boxes": "^0.0.132", "@opendaw/studio-core": "^0.5.12", "@opendaw/studio-core-wasm": "^0.3.12", "effect": "~4.2.0", "hls.js": "^1.7.0", "mpegts.js": "^1.8.0" }, "optionalPeers": ["@opendaw/lib-dom", "@opendaw/lib-std", "@opendaw/stock-plugins", "@opendaw/studio-adapters", "@opendaw/studio-boxes", "@opendaw/studio-core", "@opendaw/studio-core-wasm", "hls.js", "mpegts.js"] }, "sha512-ZF/OMyhx2dq8bZ2Gff0HzFAAXoWW/ANUullr/NAHKwPuD/unUaY1SOPNT69OE8ubRGrLUw0sNd+MVSCUeT94UA=="],
 
-    "@avoid.quest/sources": ["@avoid.quest/sources@0.1.1-beta.46", "", { "dependencies": { "fast-xml-parser": "^5.12.1", "feedsmith": "^3.1.0", "htmlparser2": "^12.0.0" }, "peerDependencies": { "effect": "~4.2.0", "undici": "^8.14.1", "youtubei.js": "^18.3.0" }, "optionalPeers": ["undici", "youtubei.js"] }, "sha512-BXecsuV2zlA5+zQw0mIfi21SSMmBrh6Sp6YHUnjFzpg65yRfDX0R8ll2hLsVHJjklfc3Ba90+7whywxOJwFvmQ=="],
+    "@avoid.quest/sources": ["@avoid.quest/sources@0.1.1-beta.47", "", { "dependencies": { "fast-xml-parser": "^5.12.1", "feedsmith": "^3.1.0", "htmlparser2": "^12.0.0" }, "peerDependencies": { "effect": "~4.2.0", "undici": "^8.14.1", "youtubei.js": "^18.3.0" }, "optionalPeers": ["undici", "youtubei.js"] }, "sha512-aXL+7+m5q/r/3061RNDnX2an6sK25dS5BHffNJfTUZsdXEQ9S/vUC0ff/zKbjgqQJqt5yYeekf+bdHLwAzclKQ=="],
 
-    "@avoid.quest/ui": ["@avoid.quest/ui@0.1.1-beta.41", "", { "dependencies": { "@fontsource-variable/geist": "^5.3.1", "@fontsource-variable/geist-mono": "^5.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^1.96.0", "react-resizable-panels": "^4.28.0", "tailwind-merge": "^3.7.3", "tw-animate-css": "^1.5.0" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "@dnd-kit/core": "^6.3.0", "@dnd-kit/sortable": "^10.0.0", "react": "^19.0.0", "react-dom": "^19.0.0", "sonner": "^2.0.0" }, "optionalPeers": ["@base-ui/react", "@dnd-kit/core", "@dnd-kit/sortable", "react", "react-dom", "sonner"] }, "sha512-/U6YblKs4ALSYeW3g3R6x8H1gqfA4ijdBzDnYPNg/pMotuMaPa33uO9e1BI1isCEC4rwFvZlDBTWIdeuVJpByw=="],
+    "@avoid.quest/ui": ["@avoid.quest/ui@0.1.1-beta.42", "", { "dependencies": { "@fontsource-variable/geist": "^5.3.1", "@fontsource-variable/geist-mono": "^5.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^1.96.0", "react-resizable-panels": "^4.28.0", "tailwind-merge": "^3.7.3", "tw-animate-css": "^1.5.0" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "@dnd-kit/core": "^6.3.0", "@dnd-kit/sortable": "^10.0.0", "react": "^19.0.0", "react-dom": "^19.0.0", "sonner": "^2.0.0" }, "optionalPeers": ["@base-ui/react", "@dnd-kit/core", "@dnd-kit/sortable", "react", "react-dom", "sonner"] }, "sha512-kKttzWUf3o/f9UB35HRdKPU3UEo6s1nPtqUkyFdlSEr+ShXWcda0FCHayqIn3ptKhSLdnVVRbE82lf58zGPrAw=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
 
@@ -2606,8 +2606,6 @@
     "@cloudflare/workers-utils/dotenv": ["dotenv@16.3.1", "", {}, "sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ=="],
 
     "@cloudflare/workers-utils/undici": ["undici@8.13.1", "", {}, "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="],
-
-    "@couch/web/@avoid.quest/ui": ["@avoid.quest/ui@0.1.1-beta.38", "", { "dependencies": { "@fontsource-variable/geist": "^5.3.1", "@fontsource-variable/geist-mono": "^5.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^1.96.0", "react-resizable-panels": "^4.28.0", "tailwind-merge": "^3.7.3", "tw-animate-css": "^1.5.0" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "react": "^19.0.0", "react-dom": "^19.0.0", "sonner": "^2.0.0" }, "optionalPeers": ["@base-ui/react", "react", "react-dom", "sonner"] }, "sha512-oV7lFnpawQhjZB15KkOBoKQfUhdUpv39n+KlPasD7WJ/hYytnfsCzJ0Nc9hoxMmekIe0UB6KlT3zThvseptD/g=="],
 
     "@electron/asar/commander": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
 

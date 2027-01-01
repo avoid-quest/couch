@@ -10,12 +10,10 @@ import type { ClientSessionState } from "@/session/session";
 import { providerForUrl } from "../../../shared/providers";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
-import { useShowArchive } from "@/show-archive";
 
 /** What it is about: the show's own words, the item's, else its page's at the source, which only Info asks for. */
-function useDescription() {
+function useDescription(archive: ReturnType<typeof usePlayerCopy>["archive"]) {
   const { credentials, connected, current, show } = usePlaying();
-  const archive = useShowArchive(show);
   const url = current && queuePageUrl(current);
   const provider = url ? providerForUrl(url) : undefined;
   const known = show?.description ?? archive?.description ?? current?.description;
@@ -32,8 +30,8 @@ function useDescription() {
 
 /** What Info says, beside artwork in place and over a picture. */
 export function InfoText() {
-  const { byline } = usePlayerCopy();
-  const { text, isLoading } = useDescription();
+  const { byline, archive } = usePlayerCopy();
+  const { text, isLoading } = useDescription(archive);
   return (
     <>
       {byline && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}

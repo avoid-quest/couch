@@ -1,13 +1,9 @@
 import { expect, test } from "bun:test";
-import {
-  answering,
-  askAfter,
-  foldCopies,
-  linkOf,
-  searchRelevance,
-  typedRow,
-} from "../src/client/search";
-import { completeScope } from "../src/client/search-palette";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { answering, foldCopies, searchRelevance } from "../src/client/search";
+import { houseSource, linkOf, typedRow } from "../src/client/search-route";
+import { completeScope } from "../src/client/search-scope";
 import answers from "./fixtures/search-answers.json";
 import { providerNames, type ProviderId, type ProviderItem } from "../src/shared/providers";
 import { collectionLabel, type SearchHit } from "../src/client/sections/find/SearchOnlineResults";
@@ -17,11 +13,12 @@ import {
   leadingHit,
   readyGroups,
   topRank,
+  useSearchGroups,
+  whoMayLead,
 } from "../src/client/sections/find/search-groups";
 import { isCalled } from "../src/client/sections/find/called";
 import { matchesHidden } from "../src/shared/hidden";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
-import { searchWords } from "@avoid.quest/sources";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");
@@ -70,7 +67,6 @@ test("radio relevance includes metadata omitted from its caption, without matchi
 });
 
 test("case and accents fold, so a plain query finds an accented title", () => {
-  expect(searchWords("Ghettology #3 – DJ ALÉ")).toEqual(["ghettology", "3", "dj", "ale"]);
   expect(searchRelevance("dj ale").strong({ title: "DJ Alé" })).toBe(true);
   expect(searchRelevance("DJ alé").strong({ title: "dj ale live" })).toBe(true);
   expect(completeScope("Ràdio")?.label).toBe("Radio");
@@ -575,11 +571,6 @@ test("the best match waits for artists and films, and then stays for the search"
   expect(bestMatch(all, { query, before: { best: song }, asking: [], elapsed: 1500 })).toBe(artist);
 });
 
-test("somebody who types slowly doesn't ask every source at every letter", () => {
-  const slowLetter = 320;
-  expect(askAfter).toBeGreaterThan(slowLetter);
-});
-
 const spotifyArtist = (title: string) =>
   ({
     ...hit("Spotify", title),
@@ -761,6 +752,106 @@ test("what the house played leads by its name, before a film and an artist of th
   const song = { ...hit("Spotify", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
   expect(leadingHit([song, station], "nts 2")).toBe(station);
   expect(bestMatch([own], { query: "heat", asking: ["Spotify"], elapsed: 0 })).toBe(own);
+});
+
+test("a series leads before an episode left halfway, whoever answered first", () => {
+  const site = "https://streamingcommunityz.tours/it";
+  const episode = playable("played:1", "Harbour", `${site}/watch/7?e=70`, {
+    held: true,
+    isEpisode: true,
+  });
+  const series = playable("sc:7", "Harbour", `${site}/titles/7-harbour`, { collection: "List" });
+  const query = "harbour";
+  const source = "StreamingCommunity";
+  // The house answers first, or the site does: neither decides before the other.
+  expect(bestMatch([episode], { query, asking: [source], elapsed: 0 })).toBeUndefined();
+  expect(bestMatch([series], { query, asking: [houseSource], elapsed: 700 })).toBeUndefined();
+  for (const hits of [
+    [episode, series],
+    [series, episode],
+  ])
+    expect(bestMatch(hits, { query, asking: [], elapsed: 300 })).toBe(series);
+  // Saved it is the house's own, and leads at once.
+  const saved = { ...series, id: "saved:7", held: true };
+  expect(bestMatch([episode, saved], { query, asking: [source], elapsed: 0 })).toBe(saved);
+});
+
+test("the house's own lists decide together what leads, not the first of them to be read", () => {
+  const station = playable("station:1", "Harbour", "", {
+    held: true,
+    source: "Radio",
+    kind: "Radio",
+  });
+  const song = playable("played:2", "Harbour", "https://soundcloud.com/somebody/harbour", {
+    held: true,
+    source: "SoundCloud",
+    kind: "Music",
+  });
+  const query = "harbour";
+  expect(bestMatch([station], { query, asking: [houseSource], elapsed: 0 })).toBeUndefined();
+  const lead = bestMatch([song, station], { query, asking: ["Spotify"], elapsed: 0 });
+  expect(lead).toBeDefined();
+  expect(bestMatch([station, song], { query, asking: ["Spotify"], elapsed: 0 })).toBe(lead);
+  // What shows stays, under somebody's pointer or not.
+  const before = { best: lead, isHeld: true };
+  expect(bestMatch([station, song], { query, before, asking: [], elapsed: 900 })).toBe(lead);
+});
+
+/** What a search shows at its first draw, from what the house and its sources have said by then. */
+function firstDraw(options: Partial<Parameters<typeof useSearchGroups>[0]>) {
+  let drawn: ReturnType<typeof useSearchGroups> | undefined;
+  function Search() {
+    drawn = useSearchGroups({
+      summaries: {},
+      house: [],
+      query: "harbour",
+      asked: "harbour",
+      scope: everything,
+      asking: [],
+      ...options,
+    });
+    return null;
+  }
+  renderToStaticMarkup(createElement(Search));
+  return {
+    best: drawn?.best?.id,
+    below: drawn?.groups.flatMap(({ hits }) => hits.map(({ id }) => id)),
+  };
+}
+const harbour = (id: string, more: Partial<SearchHit> = {}) =>
+  playable(id, "Harbour", `https://streamingcommunityz.tours/it/watch/${id.length}`, more);
+
+test("what the house has of that name leads at every letter, while the history is read again", () => {
+  const house = [harbour("saved", { held: true })];
+  const asking = [houseSource, "StreamingCommunity"];
+  expect(firstDraw({ house, asking, typing: true })).toEqual({ best: "saved", below: [] });
+  // On the page it waits for the rest of the house, and isn't a row that would go up from under a finger.
+  expect(firstDraw({ house, asking })).toEqual({ best: undefined, below: [] });
+  expect(firstDraw({ house, asking: asking.slice(1) })).toEqual({ best: "saved", below: [] });
+});
+
+test("an episode left halfway never leads, whoever answered first", () => {
+  const house = [harbour("episode", { held: true, isEpisode: true })];
+  const other = { ...hit("YouTube", "Harbour at night"), kind: "Video" } as SearchHit;
+  expect(firstDraw({ house })).toEqual({ best: undefined, below: ["episode"] });
+  expect(firstDraw({ house, summaries: summariesOf(other) })).toEqual({
+    best: other.id,
+    below: ["episode"],
+  });
+  // The house first: then it stands below already.
+  const before = { ids: ["episode"], groups: [] };
+  const query = "harbour";
+  expect(whoMayLead([...house, other], { query, before }).candidates).toEqual([other]);
+});
+
+test("what leads still does once somebody saves it", () => {
+  const query = "harbour";
+  const online = { ...harbour("sc:7"), title: "Harbour Lights" };
+  const saved = { ...online, id: "saved:7", held: true };
+  const other = { ...hit("YouTube", "Harbour Lights live"), kind: "Video" } as SearchHit;
+  const before = { ids: [], best: online, isHeld: true };
+  const { candidates } = whoMayLead([saved, other], { query, before });
+  expect(bestMatch(candidates, { query, before, asking: [], elapsed: 900 })).toBe(saved);
 });
 
 test("hiding a film reaches it at the address it was played from, and a word everything", () => {

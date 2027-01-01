@@ -36,16 +36,10 @@ export function MediaRowsSkeleton({
 }
 
 /** Tiles that aren't here yet, in a Shelf's or a Wall's list. */
-export function MediaTilesSkeleton({
-  shape = "video",
-  count = 6,
-}: {
-  shape?: ArtShape;
-  count?: number;
-}) {
+export function MediaTilesSkeleton({ shape = "video" }: { shape?: ArtShape }) {
   return (
     <>
-      {Array.from({ length: count }, (_, index) => (
+      {Array.from({ length: 6 }, (_, index) => (
         <li
           key={index}
           aria-hidden="true"

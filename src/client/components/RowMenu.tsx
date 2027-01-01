@@ -27,7 +27,6 @@ const RowMenuItems = lazyPart(() => import("./RowMenuItems"));
 export type MenuAction = {
   label: string;
   disabled?: boolean;
-  pressed?: boolean;
   run?: () => void;
   node?: ReactElement;
   playOn?: (on: PlayOutput[]) => void;
@@ -152,32 +151,22 @@ export function RowOptions({
 }
 
 /**
- * The item's "…" ("Options for {title}") and its one menu, a controlled DropdownMenu. It hangs from the "…", or from
- * the whole item where the "…" is hidden (a row whose page holds its verbs), so it opens in one place whatever opened
- * it. The "…" shows on touch screens, and elsewhere while the item is hovered or holds focus.
+ * The item's "…" ("Options for {title}") and its one menu, a controlled DropdownMenu. It hangs from the "…", so it
+ * opens in one place whatever opened it. The "…" shows on touch screens, and elsewhere while the item is hovered or holds focus.
  */
 export function ItemMenu({
   menu,
   title,
-  hidden = false,
   runAfterClose = false,
-  className,
-  onClick,
-  onKeyDown,
-  onPointerDown,
-  onPointerEnter,
-  onFocus,
   ...props
 }: {
   menu: ReturnType<typeof useItemMenu>;
   title: string;
-  hidden?: boolean;
   runAfterClose?: boolean;
 } & ComponentProps<typeof Button>) {
   const [mounted, setMounted] = useState(menu.open);
   if (menu.open && !mounted) setMounted(true);
   const trigger = useRef<HTMLButtonElement>(null);
-  const place = useRef<HTMLSpanElement>(null);
   const outside = useRef(false);
   const wasOpen = useRef(false);
   const acted = useRef(false);
@@ -221,54 +210,38 @@ export function ItemMenu({
   };
   return (
     <>
-      {hidden ? (
-        <span ref={place} aria-hidden="true" className="pointer-events-none absolute inset-0" />
-      ) : (
-        <Button
-          ref={trigger}
-          variant="ghost"
-          size="icon"
-          className={className}
-          data-row-options
-          aria-label={`Options for ${title}`}
-          aria-haspopup="menu"
-          aria-expanded={menu.open}
-          onPointerEnter={(event) => {
-            RowMenuItems.preload();
-            onPointerEnter?.(event);
-          }}
-          onFocus={(event) => {
-            RowMenuItems.preload();
-            onFocus?.(event);
-          }}
-          onPointerDown={(event) => {
-            // Remember if a click on "…" was meant to close the open menu rather than reopen it after outside-press.
-            wasOpen.current = menu.open;
-            onPointerDown?.(event);
-          }}
-          onClick={(event) => {
-            onClick?.(event);
-            if (event.defaultPrevented) return;
-            if (wasOpen.current) {
-              wasOpen.current = false;
-              menu.setOpen(false);
-              return;
-            }
+      <Button
+        ref={trigger}
+        variant="ghost"
+        size="icon"
+        data-row-options
+        aria-label={`Options for ${title}`}
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onPointerEnter={RowMenuItems.preload}
+        onFocus={RowMenuItems.preload}
+        onPointerDown={() => {
+          // Remember if a click on "…" was meant to close the open menu rather than reopen it after outside-press.
+          wasOpen.current = menu.open;
+        }}
+        onClick={() => {
+          if (wasOpen.current) {
+            wasOpen.current = false;
+            menu.setOpen(false);
+            return;
+          }
+          openFromTrigger();
+        }}
+        onKeyDown={(event) => {
+          if (!menu.open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
             openFromTrigger();
-          }}
-          onKeyDown={(event) => {
-            onKeyDown?.(event);
-            if (event.defaultPrevented) return;
-            if (!menu.open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-              event.preventDefault();
-              openFromTrigger();
-            }
-          }}
-          {...props}
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </Button>
-      )}
+          }
+        }}
+        {...props}
+      >
+        <MoreHorizontal aria-hidden="true" />
+      </Button>
       {mounted && (
         <LoadBoundary
           title="Options didn't load"
@@ -285,7 +258,7 @@ export function ItemMenu({
         >
           <RowMenuItems
             open={menu.open}
-            anchor={hidden ? place : trigger}
+            anchor={trigger}
             opener={menu.opener}
             trigger={trigger}
             actions={menu.shown}

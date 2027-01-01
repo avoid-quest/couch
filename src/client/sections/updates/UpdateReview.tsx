@@ -18,7 +18,6 @@ import { useSessionGate } from "@/session/session-context";
 import { errorText } from "@/error-text";
 import { useUpdateCenter, type UpdateCenterTarget } from "@/session/update-center";
 import { UPDATE_INTERRUPTS_PLAYBACK } from "../../../shared/updates";
-import type { HelperUpdates } from "../../../shared/helper-updates";
 import { ReleaseNotes } from "./ReleaseNotes";
 import {
   automaticUpdateStatus,
@@ -30,14 +29,6 @@ import {
   updateStatuses,
 } from "./update-presentation";
 
-const helperStatuses: Record<HelperUpdates["items"][number]["status"], string> = {
-  checking: "Checking…",
-  updated: "Updated",
-  current: "Up to date",
-  compatible: "Compatible",
-  system: "Managed by the system",
-  error: "Update failed",
-};
 const batchStatuses = {
   waiting: "Waiting",
   installing: "Updating…",
@@ -62,7 +53,7 @@ function MediaTools() {
       description={helpers?.items
         .map((item) => {
           const version = mediaToolVersion(item);
-          return `${item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${item.status === "system" ? ` (${helperStatuses.system.toLowerCase()})` : ""}`;
+          return `${item.name === "ffmpeg" ? "FFmpeg" : item.name}${version ? ` ${version}` : ""}${item.status === "system" ? " (managed by the system)" : ""}`;
         })
         .join(", ")}
     >

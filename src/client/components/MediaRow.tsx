@@ -39,7 +39,6 @@ type Props = {
   related?: Related;
   /** What stands under the line, such as how far one got. */
   children?: ReactNode;
-  description?: string;
   /** The row's one main verb: Play, Continue or Open. A list's entries may have none. */
   primary?: { label: string; onClick: () => void; disabled?: boolean; href?: string };
   /** Its other verbs, in its menu: its "…", right-click, a long press or a held OK. */
@@ -62,7 +61,6 @@ export function MediaRow({
   number,
   related,
   children,
-  description,
   primary,
   menu = [],
   actions,
@@ -120,11 +118,6 @@ export function MediaRow({
       actions={actions}
     >
       {children}
-      {description && (
-        <span className="line-clamp-2 max-w-prose text-meta text-muted-foreground">
-          {description}
-        </span>
-      )}
     </Row>
   );
 }

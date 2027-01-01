@@ -1,8 +1,8 @@
 import { memo } from "react";
 import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
-import { canReturn, houseSource, type SearchKind } from "@/search";
-import { chipScopes, chooseScope, isChosen, type SearchScope } from "@/search-palette";
+import { canReturn, houseSource, type SearchKind } from "@/search-route";
+import { chipScopes, chooseScope, isChosen, type SearchScope } from "@/search-scope";
 import { sourceOrder } from "./search-groups";
 
 const everywhere = "All";

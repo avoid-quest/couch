@@ -5,7 +5,8 @@ import { identifiedSongsQuery } from "@/api/identified-songs";
 import { IdentifiedSongItem } from "@/components/IdentifiedSongItem";
 import { useShell } from "@/sections/shell/shell-context";
 import { hasWords } from "./kept";
-import { SavedEmpty, SavedStatus } from "./SavedStatus";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { SavedEmpty } from "./SavedStatus";
 
 export function IdentifiedSection({
   credentials,
@@ -27,7 +28,7 @@ export function IdentifiedSection({
   );
   return (
     <section aria-label="Identified songs">
-      <SavedStatus connected={connected} loading={connected && isPending} />
+      {connected && isPending && <MediaRowsSkeleton />}
       {connected && error && (
         <DidntLoad title="Your identified songs didn't load" error={error} onRetry={refetch} />
       )}

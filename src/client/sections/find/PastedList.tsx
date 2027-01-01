@@ -27,11 +27,6 @@ import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineRes
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
 
-/** The list's name, set large in the display face. */
-function ListTitle({ title }: { title: string }) {
-  return <BigTitle title={title} />;
-}
-
 /** A pasted list's cold load in the geometry it becomes. */
 function ListSkeleton() {
   return (
@@ -110,7 +105,7 @@ export function PastedList({
   return (
     <section ref={root} aria-label={title} className="space-y-8">
       <div className="grid gap-4">
-        <ListTitle title={title} />
+        <BigTitle title={title} />
         {meta && <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>}
         <div data-nav-row className={verbRow}>
           <PlayButton
@@ -147,13 +142,12 @@ export function PastedList({
               ))}
             </Shelf>
           ))
-        : hits.length > 0 && <HitList hits={hits} label={title} compact showSource={false} />}
+        : hits.length > 0 && <HitList hits={hits} label={title} showSource={false} />}
       <SourcesUnanswered summaries={summary ? [[providerNames[target.provider], summary]] : []} />
       <SearchOnlineResults
         {...props}
         onResults={onResults}
         provider={target.provider}
-        query=""
         url={url}
         paged
         quality={quality}

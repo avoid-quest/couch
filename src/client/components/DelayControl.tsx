@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Button, Input, Label } from "@avoid.quest/ui";
+import { Button, Input } from "@avoid.quest/ui";
 
-/** A seconds field with Apply. Settings rows supply the label; panels pass `label`. */
+/** A seconds field with Apply, under the label of its settings row. */
 export function DelayControl({
   id,
-  label,
   value,
   disabled,
   onApply,
 }: {
   id: string;
-  label?: string;
   value: number;
   disabled: boolean;
   onApply: (delay: number) => Promise<boolean>;
@@ -31,7 +29,6 @@ export function DelayControl({
 
   return (
     <form className="grid gap-2" onSubmit={(event) => void apply(event)}>
-      {label && <Label htmlFor={id}>{label}</Label>}
       <div className="flex items-center gap-2">
         <Input
           id={id}

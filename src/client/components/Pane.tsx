@@ -11,10 +11,40 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@avoid.quest/ui";
-import { toolPanel } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
 import { useDesktop } from "@/useDesktop";
+
+/**
+ * Where the band's and the now-playing bar's panels open (Volume, Devices, the gear's menu): above the whole row,
+ * clear of its timeline, and ending at the tools' right edge (the gutter, as Up next does) whichever tool opened them,
+ * so they line up as one family. Elsewhere a panel just sits above its trigger. The row is what the panel follows: with
+ * Couch's line in it the bar is higher.
+ */
+export function toolPanel(trigger: HTMLElement | null): {
+  side: "top";
+  align: "end";
+  sideOffset?: number;
+  alignOffset?: number;
+  anchor?: { getBoundingClientRect: () => DOMRect; contextElement: HTMLElement };
+} {
+  const controls = trigger?.closest<HTMLElement>('[data-slot="player-controls"]'),
+    row = controls?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
+  if (!trigger || !controls || !row) return { side: "top", align: "end" };
+  return {
+    side: "top",
+    align: "end",
+    anchor: {
+      contextElement: row,
+      getBoundingClientRect: () => {
+        const { x, width } = trigger.getBoundingClientRect();
+        return new DOMRect(x, row.getBoundingClientRect().top, width, 0);
+      },
+    },
+    sideOffset: 8,
+    alignOffset: trigger.getBoundingClientRect().right - controls.getBoundingClientRect().right,
+  };
+}
 
 /**
  * Pane: glass that floats. It opens over its button (`anchor`, as the bar's and the player's do) or under it (`trigger`

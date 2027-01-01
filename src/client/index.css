@@ -26,9 +26,6 @@
   body.tv-presentation {
     overscroll-behavior-x: none;
   }
-  [hidden] {
-    display: none !important;
-  }
   button,
   a,
   input {
@@ -81,7 +78,6 @@
 @theme inline {
   --font-sans: "Inter Tight Variable", sans-serif;
   --font-display: var(--font-sans);
-  --font-heading: var(--font-sans);
   --color-soft: var(--soft);
   --color-solid: var(--solid);
   --radius-control-xs: var(--radius);
@@ -246,8 +242,7 @@ body.tv-presentation {
 :is(
   .group\/button,
   [data-slot="input"],
-  [data-slot="input-group"],
-  [data-slot="textarea"],
+  .group\/input-group,
   [data-slot="select-trigger"],
   [data-slot="toggle"],
   [data-slot="toggle-group-item"]
@@ -256,12 +251,7 @@ body.tv-presentation {
 }
 /* Button: white, glass, or a sign or a word that stands on glass already (ghost). */
 .group\/button:is([data-variant="secondary"], [data-variant="outline"]),
-:is(
-  [data-slot="input"],
-  [data-slot="input-group"],
-  [data-slot="textarea"],
-  [data-slot="select-trigger"]
-) {
+:is([data-slot="input"], .group\/input-group, [data-slot="select-trigger"]) {
   border-color: transparent;
   background-color: var(--fill);
   box-shadow: var(--rim);
@@ -325,15 +315,11 @@ body.tv-presentation {
     flex: none;
   }
 }
-[data-slot="input-group"].glass {
+.group\/input-group.glass {
   background-color: var(--glass);
 }
 /* A wrong field has a white edge, and the line under it says what is wrong. Red is for the button that removes. */
-:is(
-  [data-slot="input"],
-  [data-slot="input-group"],
-  [data-slot="input-otp-slot"]
-)[aria-invalid="true"] {
+:is([data-slot="input"], .group\/input-group, [data-slot="input-otp-slot"])[aria-invalid="true"] {
   --destructive: var(--foreground);
   border-color: var(--foreground);
 }
@@ -368,7 +354,7 @@ body.tv-presentation {
   border-radius: 0.125rem;
   background: rgb(255 255 255 / 24%);
 }
-:is([data-slot="slider-range"], [data-slot="slider-buffered"]) {
+[data-slot="slider-range"] {
   border-radius: inherit;
 }
 [data-slot="slider-thumb"] {
@@ -390,7 +376,6 @@ body.tv-presentation {
 :is(
   [data-slot="popover-content"],
   [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="dialog-content"],
   [data-slot="sheet-content"]
@@ -403,7 +388,6 @@ body.tv-presentation {
 :is(
   [data-slot="popover-content"],
   [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="dialog-content"]
 )[data-open] {
@@ -448,17 +432,11 @@ body.tv-presentation {
 }
 
 /* The focus: a white edge around what has it, thicker on a TV. */
-:is(
-  button,
-  a,
-  input,
-  textarea,
-  [role="tab"],
-  [role="slider"],
-  [role="switch"],
-  [role="checkbox"]
-):is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus),
-[data-slot="input-group"]:has(> input:focus-visible),
+:is(button, a, input, [role="tab"], [role="slider"], [role="switch"], [role="checkbox"]):is(
+  :focus-visible,
+  :where([data-keyboard] .tv-presentation) :focus
+),
+.group\/input-group:has(> input:focus-visible),
 [data-slot="slider-thumb"]:has(
   :is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus)
 ) {
@@ -468,7 +446,7 @@ body.tv-presentation {
 .tv-presentation {
   --focus-width: 0.1875rem;
 }
-[data-slot="input-group"] > input:focus-visible {
+.group\/input-group > input:focus-visible {
   outline: none;
 }
 /* In a list its edge stays inside the row, and shows for keys alone: the pointer moves the focus there too. */
@@ -913,11 +891,6 @@ body.tv-presentation {
   align-items: center;
   gap: 2.25rem;
   padding: 1rem var(--gutter);
-}
-.app-header-couch {
-  display: flex;
-  min-width: 0;
-  align-items: center;
 }
 .app-header-search {
   display: flex;

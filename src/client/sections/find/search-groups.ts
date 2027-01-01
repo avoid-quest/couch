@@ -1,19 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { namesItsSong } from "@avoid.quest/sources";
+import { answering, foldCopies, identityOf, searchRelevance, wordsOf } from "../../search";
 import {
-  answering,
   canReturn,
-  foldCopies,
   houseSource,
-  identityOf,
   resultKinds,
-  searchRelevance,
-  wordsOf,
   type ResultKind,
   type SearchKind,
-} from "../../search";
+} from "../../search-route";
 import type { MenuAction } from "@/components/RowMenu";
-import type { SearchScope } from "../../search-palette";
+import type { SearchScope } from "../../search-scope";
 import { providerForUrl } from "../../../shared/providers";
 import { catalogues, collectionName } from "./search-hits";
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
@@ -306,7 +302,8 @@ const isWork = (hit: SearchHit) =>
 /**
  * What people most likely mean by a search: the first of these rules that anything found fits.
  * 1. An artist and a title together name one release.
- * 2. What the house saved, played or has up next, by its name.
+ * 2. What the house saved, played or has up next, by its own name: an episode goes by its series', so the series comes
+ *    first and the episode stands right under it.
  * 3. A station or a TV channel of the house's lists, by the words of its name ("nts 2", "rai 1").
  * 4. An artist of that name, whom at least two results of the source with their page are by: what a source finds for
  *    "Paranoid Android" is by Radiohead, not by the three who are called so.
@@ -369,7 +366,7 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
     }
     return { sources: seenSources.size, place };
   };
-  const isNamed = (hit: SearchHit) => strength(hit) === 3;
+  const isNamed = (hit: SearchHit) => !hit.isEpisode && strength(hit) === 3;
   const rules: Rule[] = [
     { fits: credited, isCertain: true, isRanked: true },
     { fits: (hit) => !!hit.held && isNamed(hit), isCertain: true },
@@ -396,6 +393,15 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
     if (first) return { hit: first.hit, isCertain };
   }
   return undefined;
+}
+/** What the house has by the name that is asked for, or a station it saved: it leads whatever comes. */
+function leadingOwn(hits: readonly SearchHit[], query: string, typing: boolean) {
+  const own = leading(
+    hits.filter((hit) => hit.held),
+    query,
+    typing,
+  );
+  return own?.isCertain ? own.hit : undefined;
 }
 
 // By then every source but YouTube and Radio archives had answered (measured on 6 queries, two to three times): what has
@@ -489,19 +495,40 @@ export function bestMatch(
   // A late hit naming the shown one as its copy stands for it from then on (foldCopies).
   const shown =
     was &&
-    (hits.find((hit) => hit.id === was.id) ??
+    (hits.find((hit) => identityOf(hit) === identityOf(was)) ??
       hits.find((hit) => was.url && hit.copies?.includes(was.url)));
   if (shown && (before.isHeld || frozen)) return shown;
-  // What the house has by that name, or a station it saved, leads whatever comes. It is taken before it shows below.
-  const own = leading(
-    hits.filter((hit) => hit.held),
-    query,
-    typing,
-  );
-  const isOwn = !!own?.isCertain;
+  // Taken before it shows below, and once all of the house is read: whichever of its lists came first decides nothing.
+  // While typing it follows the text, and each letter reads the history anew, so there it doesn't wait.
+  const isOwn = (typing || !asking.includes(houseSource)) && !!leadingOwn(hits, query, typing);
   if (!isOwn && !isDecided(asking, elapsed, true)) return shown;
   const lead = leading(hits, query, typing);
   return isOwn || isDecided(asking, elapsed, lead?.isCertain) ? lead?.hit : shown;
+}
+
+/**
+ * What the house has leads only by its name (`own`). Else it stands at the head already, whoever answered first. What
+ * leads goes on to, also as somebody saves it.
+ */
+export function whoMayLead(
+  all: readonly SearchHit[],
+  {
+    query,
+    typing = false,
+    before,
+  }: { query: string; typing?: boolean; before?: Pick<Shown, "ids" | "best"> },
+) {
+  const seen = new Set(before?.ids);
+  const own = leadingOwn(
+    all.filter((hit) => !seen.has(hit.id)),
+    query,
+    typing,
+  );
+  const led = before?.best && identityOf(before.best);
+  return {
+    own,
+    candidates: all.filter((hit) => !hit.held || hit === own || identityOf(hit) === led),
+  };
 }
 
 /** What a search already shows, which keeps its place. */
@@ -570,8 +597,7 @@ export function useSearchGroups({
   const { best, ready, count } = useMemo(() => {
     const all = groups.flatMap((group) => group.hits);
     const seen = new Set(before?.ids);
-    // What the house has stands at the head already, unless it leads at once by its name.
-    const candidates = all.filter((hit) => !hit.held || !seen.has(hit.id));
+    const { own, candidates } = whoMayLead(all, { query, typing, before });
     const nextBest = bestMatch(candidates, {
       query,
       typing,
@@ -580,6 +606,8 @@ export function useSearchGroups({
       elapsed: waited,
       frozen,
     });
+    // It may lead once all of the house is read, so it doesn't show below meanwhile.
+    const mayLead = !nextBest && asking.includes(houseSource) ? own : undefined;
     const settled = before?.groups ?? [];
     const nextReady = readyGroups(
       groups,
@@ -591,7 +619,7 @@ export function useSearchGroups({
       // A row that already shows stays when a slow Couch makes it the best match at last, so nothing moves up.
       .map((group) => ({
         ...group,
-        hits: group.hits.filter((hit) => hit !== nextBest || seen.has(hit.id)),
+        hits: group.hits.filter((hit) => hit !== mayLead && (hit !== nextBest || seen.has(hit.id))),
       }))
       .filter((group) => group.hits.length)
       .map((group) => {
