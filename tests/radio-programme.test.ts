@@ -1,13 +1,16 @@
-import { expect, test } from "bun:test";
+import { expect, jest, mock, spyOn, test } from "bun:test";
 
 import { Session } from "@avoid.quest/sources";
 import { Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
+import { act } from "react";
 
+import { useRadioBoundaryClock } from "../src/client/radio-clock";
 import { createRadioProgramme } from "../src/server/radio-programme";
 import type { RadioProgramme, SessionState } from "../src/shared/protocol";
 import type { RadioProgrammeDetails } from "../src/shared/radio";
+import { renderHook } from "./hook.fixture";
 import { standIn } from "./values.fixture";
 
 const state = (playbackId: string, station: string) =>
@@ -111,4 +114,30 @@ test("independent playbacks survive other station switches, discard late results
     tracker.close();
     await run.dispose();
   }
+});
+
+test("the show after next comes up too when a timer runs a moment early", () => {
+  jest.useFakeTimers();
+  let time = 0;
+  spyOn(Date, "now").mockImplementation(() => time);
+  const seen: number[] = [];
+  const programmes = [0, 60_000, 120_000].map((start) => ({
+    id: String(start),
+    title: "",
+    start,
+    end: start + 60_000,
+  }));
+  const page = renderHook(() => {
+    seen.push(useRadioBoundaryClock([{ programmes, live: null }]));
+  }, undefined);
+  for (const early of [59_990, 120_005]) {
+    time = early;
+    act(() => {
+      jest.advanceTimersByTime(61_000);
+    });
+  }
+  expect(seen.at(-1)).toBeGreaterThanOrEqual(120_000);
+  page.end();
+  mock.restore();
+  jest.useRealTimers();
 });
