@@ -58,7 +58,8 @@ void mock.module("@videojs/react", () => ({
   useHotkey: (key: Key) => void keys.push(key),
   useMedia: () => null,
 }));
-void mock.module("../src/client/sections/now/PlayerSigns", () => ({ PlayerSigns: () => null }));
+const video = await import("@avoid.quest/ui/video");
+void mock.module("@avoid.quest/ui/video", () => ({ ...video, PlayerSigns: () => null }));
 const identity = await import("../src/client/session/device-id");
 void mock.module("../src/client/session/device-id", () => ({ ...identity, deviceId: () => "tv" }));
 const sent: Action[] = [];

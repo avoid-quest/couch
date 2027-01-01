@@ -8,8 +8,9 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MediaRow, SeekBar, VolumeControl } from "@avoid.quest/ui";
+import type { MediaRow, VolumeControl } from "@avoid.quest/ui";
 import type { SortableList } from "@avoid.quest/ui/sortable";
+import type { SeekBar } from "@avoid.quest/ui/video";
 import type { CouchMedia as Media } from "../src/client/session/couch-media";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action } from "../src/shared/protocol";
@@ -24,7 +25,6 @@ let seekBar: ComponentProps<typeof SeekBar>,
 const kit = await import("@avoid.quest/ui");
 void mock.module("@avoid.quest/ui", () => ({
   ...kit,
-  SeekBar: (props: typeof seekBar) => void (seekBar = props),
   VolumeControl: (props: typeof volume) => void (volume = props),
   MediaRow: (props: (typeof rows)[number]) => void rows.push(props),
 }));
@@ -32,6 +32,11 @@ const sortable = await import("@avoid.quest/ui/sortable");
 void mock.module("@avoid.quest/ui/sortable", () => ({
   ...sortable,
   SortableList: (props: typeof upNext) => void (upNext = props),
+}));
+const video = await import("@avoid.quest/ui/video");
+void mock.module("@avoid.quest/ui/video", () => ({
+  ...video,
+  SeekBar: (props: typeof seekBar) => void (seekBar = props),
 }));
 const videojs = await import("@videojs/react");
 void mock.module("@videojs/react", () => ({ ...videojs, useMedia: () => media }));
@@ -157,8 +162,8 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
   );
   await draw(<PlaybackTimeline state={state} connected />);
   for (const second of [15, 20, 25]) {
-    seekBar.onKeyDown?.({ key: "ArrowRight" } as never);
-    seekBar.onSeek?.(second);
+    seekBar.onKeyDownCapture?.({ key: "ArrowRight" } as never);
+    media.currentTime = second;
   }
   await Bun.sleep(450);
   expect(sent.map((action) => action.type === "seek" && action.position)).toEqual([15, 25]);

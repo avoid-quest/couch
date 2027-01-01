@@ -1,6 +1,6 @@
 import { livePlayback } from "@/session/playback-controls";
 import { deviceId } from "@/session/device-id";
-import { useCouchPlayer } from "@/components/CouchPlayer";
+import { useVideoPlayer } from "@avoid.quest/ui/video";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useState, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
@@ -28,7 +28,7 @@ export function KeyboardShortcuts({
   if (open && !mounted) setMounted(true);
   const shell = useShell();
   const { state, connected, run } = useSessionGate();
-  const store = useCouchPlayer();
+  const store = useVideoPlayer();
   const player = state?.player;
   const { current, section } = shell;
   const {
