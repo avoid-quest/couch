@@ -11,11 +11,9 @@ import type { DisplayState } from "../../../../shared/display";
 export function DisplaySettings({
   credentials,
   connected,
-  title,
 }: {
   credentials: ApiCredentials;
   connected: boolean;
-  title?: string;
 }) {
   const queryClient = useQueryClient();
   const display = useQuery({ ...displayQuery(credentials), enabled: connected });
@@ -41,7 +39,7 @@ export function DisplaySettings({
 
   return (
     <SettingsSection
-      title={title}
+      title="Screen"
       description="Try a screen, then confirm within 20 seconds. Resolution and refresh rate stay the same."
     >
       {connected && display.isPending && <SettingsRowsSkeleton />}

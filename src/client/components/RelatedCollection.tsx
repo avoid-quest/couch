@@ -117,7 +117,6 @@ function RelatedItems({
     >
       <SearchOnlineResults
         provider={target.provider}
-        query=""
         url={target.url}
         cursor={cursor}
         paged

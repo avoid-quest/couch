@@ -97,11 +97,8 @@ function SavedList() {
   const { tab: asked, q = "" } = route.useSearch();
   const navigate = route.useNavigate();
   const history = useQuery({ ...historyQuery(credentials), enabled: connected });
-  const saved = useKept(undefined);
   // Taken once, as the page opens: a first save or play elsewhere changes no page somebody looks at.
   const [opened, setOpened] = useState<SavedTab | "all">();
-  if (!opened && !saved.isPending && !history.isPending)
-    setOpened(tabToOpen(saved.all.length, history.data?.items.length ?? 0));
   const shownTab = asked ?? opened ?? "all";
   const tab = shownTab === "all" ? undefined : shownTab;
   const [sort, setSort] = useState<SavedSort>(lastSort);
@@ -114,14 +111,15 @@ function SavedList() {
       replace: true,
       resetScroll: false,
     });
-  const { all, move, moveError, isPending, failed, listCount } = useKept(tab);
+  const { all, move, moveError, isPending, failed, listCount, savedCount } = useKept(tab);
+  if (!opened && savedCount !== undefined && !history.isPending)
+    setOpened(tabToOpen(savedCount, history.data?.items.length ?? 0));
   const actions = useKeptActions((id) => void navigate({ search: { list: id } }));
   const shown = useMemo(() => keptFor(all, tab, sort, q), [all, tab, sort, q]);
   const list = useRef<HTMLDivElement>(null);
   const chips = useRef<HTMLDivElement>(null);
   const removing = useRemovalFocus(
     shown.map((kept) => kept.key),
-    true,
     list,
     () => chips.current?.querySelector<HTMLElement>("[aria-pressed=true]"),
   );

@@ -1,8 +1,6 @@
-import { useEffect, useEffectEvent } from "react";
 import type { NavigationKey } from "../shared/protocol";
 import { startHold } from "./hold";
 import { claimKeyPresses } from "./key-presses";
-import { isTvPresentation } from "./session/presentation";
 import { wakeTvRest } from "./tv-rest";
 
 type Direction = "up" | "down" | "left" | "right";
@@ -127,40 +125,36 @@ export function gamepadReader(
   return { read, key, stop };
 }
 
-/** On the TV, a game controller drives Couch as the remote does; it is read only while one is connected. */
-export function useGamepadNavigation(onNavigate: (key: NavigationKey) => void) {
-  const navigate = useEffectEvent(onNavigate);
-  useEffect(() => {
-    if (!isTvPresentation()) return;
-    let reader: ReturnType<typeof gamepadReader> | null = null;
-    let frame = 0;
-    const end = () => {
-      cancelAnimationFrame(frame);
-      reader?.stop();
-      reader = null;
-    };
-    const poll = (now: number) => {
-      const pads = navigator.getGamepads();
-      // The last controller left: stop until one connects again.
-      if (!pads.some(Boolean)) {
-        end();
-        return;
-      }
-      reader!.read(pads, now);
-      frame = requestAnimationFrame(poll);
-    };
-    const connected = () => {
-      if (reader || !navigator.getGamepads().some(Boolean)) return;
-      reader = gamepadReader(navigate, () => document.hasFocus(), wakeTvRest);
-      frame = requestAnimationFrame(poll);
-    };
-    connected();
-    const unclaim = claimKeyPresses((event) => reader?.key(event.key, event.timeStamp) ?? false);
-    window.addEventListener("gamepadconnected", connected);
-    return () => {
-      window.removeEventListener("gamepadconnected", connected);
-      unclaim();
+/** On the TV, a game controller drives Couch as the remote does; it is read only while one is connected. What it returns stops it. */
+export function readGamepads(navigate: (key: NavigationKey) => void) {
+  let reader: ReturnType<typeof gamepadReader> | null = null;
+  let frame = 0;
+  const end = () => {
+    cancelAnimationFrame(frame);
+    reader?.stop();
+    reader = null;
+  };
+  const poll = (now: number) => {
+    const pads = navigator.getGamepads();
+    // The last controller left: stop until one connects again.
+    if (!pads.some(Boolean)) {
       end();
-    };
-  }, []);
+      return;
+    }
+    reader!.read(pads, now);
+    frame = requestAnimationFrame(poll);
+  };
+  const connected = () => {
+    if (reader || !navigator.getGamepads().some(Boolean)) return;
+    reader = gamepadReader(navigate, () => document.hasFocus(), wakeTvRest);
+    frame = requestAnimationFrame(poll);
+  };
+  connected();
+  const unclaim = claimKeyPresses((event) => reader?.key(event.key, event.timeStamp) ?? false);
+  window.addEventListener("gamepadconnected", connected);
+  return () => {
+    window.removeEventListener("gamepadconnected", connected);
+    unclaim();
+    end();
+  };
 }

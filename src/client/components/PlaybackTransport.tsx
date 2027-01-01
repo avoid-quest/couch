@@ -27,6 +27,7 @@ import { formatEndTime } from "@/time-format";
 import { useVolume } from "./RangeControl";
 import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { useDurationClock } from "./DurationBar";
+import { toolPanel } from "./Pane";
 import { CouchMedia } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { stopsHere } from "@/session/where-it-plays";
@@ -235,8 +236,7 @@ export function PlayButton({
       size="icon"
       variant="ghost"
       className="text-foreground"
-      // Replay and Try again are a line, not a shape.
-      iconClassName={cn(!hasEnded && !canRetry && "fill-current", iconClassName)}
+      iconClassName={cn("fill-current", iconClassName)}
       data-page-first={(pageFirst && enabled) || undefined}
       data-play-button
       disabled={!enabled}
@@ -437,37 +437,6 @@ function Loudness({
       )}
     </div>
   );
-}
-
-/**
- * Where the band's and the now-playing bar's panels open (Volume, Devices, the gear's menu): above the whole row,
- * clear of its timeline, and ending at the tools' right edge (the gutter, as Up next does) whichever tool opened them,
- * so they line up as one family. Elsewhere a panel just sits above its trigger. The row is what the panel follows: with
- * Couch's line in it the bar is higher.
- */
-export function toolPanel(trigger: HTMLElement | null): {
-  side: "top";
-  align: "end";
-  sideOffset?: number;
-  alignOffset?: number;
-  anchor?: { getBoundingClientRect: () => DOMRect; contextElement: HTMLElement };
-} {
-  const controls = trigger?.closest<HTMLElement>('[data-slot="player-controls"]'),
-    row = controls?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
-  if (!trigger || !controls || !row) return { side: "top", align: "end" };
-  return {
-    side: "top",
-    align: "end",
-    anchor: {
-      contextElement: row,
-      getBoundingClientRect: () => {
-        const { x, width } = trigger.getBoundingClientRect();
-        return new DOMRect(x, row.getBoundingClientRect().top, width, 0);
-      },
-    },
-    sideOffset: 8,
-    alignOffset: trigger.getBoundingClientRect().right - controls.getBoundingClientRect().right,
-  };
 }
 
 /**

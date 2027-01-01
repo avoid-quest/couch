@@ -14,8 +14,8 @@ import {
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
-import { houseSource, searchLocation, type SearchRouteState } from "@/search";
-import { hasScope, scopeLabels, type SearchScope } from "@/search-palette";
+import { houseSource, searchLocation, type SearchRouteState } from "@/search-route";
+import { hasScope, scopeLabels, type SearchScope } from "@/search-scope";
 import { useWide } from "@/useDesktop";
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
@@ -270,7 +270,6 @@ const Rows = memo(
   function Rows({ hits, label, id, pageFirst, className }: RowsProps) {
     return (
       <HitList
-        compact
         hits={hits}
         label={label}
         meta={id ? metaByGroup[id] : defaultMeta}

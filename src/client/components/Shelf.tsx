@@ -11,15 +11,12 @@ export function Shelf({
   title,
   label = title,
   href,
-  heading = true,
   loading = false,
   children,
 }: {
   title: string;
   label?: string;
   href?: string;
-  /** Without one it goes on with what stands above it (Home's lead). */
-  heading?: boolean;
   loading?: boolean;
   children: ReactNode;
 }) {
@@ -56,35 +53,33 @@ export function Shelf({
   };
   return (
     <section aria-label={title} aria-busy={loading || undefined} className="min-w-0">
-      {(heading || edges.previous || edges.next) && (
-        <div className="flex min-h-11 items-center justify-between gap-4">
-          {heading && <ShelfHeading title={title} href={href} loading={loading} />}
-          {(edges.previous || edges.next) && (
-            <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Previous ${title}`}
-                aria-controls={id}
-                disabled={!edges.previous}
-                onClick={() => advance(-1)}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Next ${title}`}
-                aria-controls={id}
-                disabled={!edges.next}
-                onClick={() => advance(1)}
-              >
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <ShelfHeading title={title} href={href} loading={loading} />
+        {(edges.previous || edges.next) && (
+          <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Previous ${title}`}
+              aria-controls={id}
+              disabled={!edges.previous}
+              onClick={() => advance(-1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Next ${title}`}
+              aria-controls={id}
+              disabled={!edges.next}
+              onClick={() => advance(1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+      </div>
       <ol ref={row} id={id} data-nav-row aria-label={label} className="shelf">
         {children}
       </ol>

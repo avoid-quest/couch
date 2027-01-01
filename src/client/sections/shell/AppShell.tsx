@@ -715,7 +715,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                 </div>
                 {tvPresentation && (
                   <LoadBoundary title="Clock didn't load" onError={() => {}}>
-                    <DigitalClock className="app-header-tools text-muted-foreground" />
+                    <DigitalClock className="text-muted-foreground" />
                   </LoadBoundary>
                 )}
               </div>

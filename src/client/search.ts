@@ -1,6 +1,6 @@
 import { mediaIdentity } from "../shared/providers";
-import { searchWords as unicodeSearchWords } from "@avoid.quest/sources";
-import { hasDigit, isMistyped, isUnspaced } from "../shared/search-words";
+import { isMistyped, searchWords as unicodeSearchWords } from "@avoid.quest/sources";
+import { isUnspaced } from "../shared/search-words";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
 const nonAscii = /[^\x00-\x7f]/;
@@ -11,17 +11,6 @@ function searchWords(text: string): string[] {
   if (nonAscii.test(text)) return unicodeSearchWords(text);
   return text.toLowerCase().split(nonAsciiWord).filter(Boolean);
 }
-export {
-  canReturn,
-  houseSource,
-  linkOf,
-  resultKinds,
-  searchLocation,
-  typedRow,
-  type ResultKind,
-  type SearchKind,
-  type SearchRouteState,
-} from "./search-route";
 
 /**
  * While somebody types, the sources are asked once they pause this long (ms), and from this many letters: people who type
@@ -272,7 +261,8 @@ export function searchRelevance(query: string, typing = false) {
   const lastWord = words.at(-1);
   const isOpenWord = words.map((word) => open && word === lastWord);
   const wordUnspaced = words.map(isUnspaced);
-  const wordCanMistype = words.map((word) => word.length >= 4 && !hasDigit(word));
+  // A short word or a number is never one letter off, not even from itself.
+  const wordCanMistype = words.map((word) => isMistyped(word, word));
   const canMistype = wordCanMistype.some(Boolean);
   const matches = (part: string, word: string, index: number) =>
     part === word ||

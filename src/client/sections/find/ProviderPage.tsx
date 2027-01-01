@@ -240,7 +240,6 @@ function CollectionPage({
     <section data-page="Collection" className="min-w-0 space-y-6">
       <SearchOnlineResults
         provider={provider}
-        query=""
         url={url}
         cursor={cursor}
         context={search.context}
@@ -411,7 +410,6 @@ function CollectionPage({
                   pageFirst
                   hits={hits.slice(paging.start, paging.end)}
                   currentId={currentId}
-                  compact
                   numberOf={tracks ? (hit) => (summary?.hits ?? []).indexOf(hit) + 1 : undefined}
                   pageLinks={[
                     url,

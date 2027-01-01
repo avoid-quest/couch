@@ -1,13 +1,4 @@
 import { searchRelevance } from "./search";
-export {
-  chipScopes,
-  chooseScope,
-  completeScope,
-  hasScope,
-  isChosen,
-  scopeLabels,
-  type SearchScope,
-} from "./search-scope";
 
 /** Text as search compares it: case and accents folded, so "dj ale" finds "DJ Alé". Sources get the text as typed. */
 const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");

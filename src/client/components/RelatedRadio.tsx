@@ -76,7 +76,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
         </p>
       )}
       {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
-      <HitList showSource={false} hits={hits.slice(0, 4)} compact label="More stations" />
+      <HitList showSource={false} hits={hits.slice(0, 4)} label="More stations" />
       <SourcesUnanswered summaries={summary ? [[source, summary]] : []} />
     </section>
   );

@@ -13,8 +13,6 @@ export function PageHeader({
   breadcrumb,
   actions,
   hidden = false,
-  as: Heading = "h1",
-  id,
   className,
 }: {
   title: ReactNode;
@@ -22,13 +20,10 @@ export function PageHeader({
   breadcrumb?: ReactNode;
   actions?: ReactNode;
   hidden?: boolean | "md";
-  as?: "h1" | "h2";
-  id?: string;
   className?: string;
 }) {
   const heading = (
-    <Heading
-      id={id}
+    <h1
       tabIndex={-1}
       className={
         hidden === true
@@ -40,7 +35,7 @@ export function PageHeader({
       }
     >
       {title}
-    </Heading>
+    </h1>
   );
   if (hidden === true && !back && !breadcrumb && !actions) return heading;
   return (

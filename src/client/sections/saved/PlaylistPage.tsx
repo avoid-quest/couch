@@ -17,7 +17,8 @@ import { formatRuntime } from "@/time-format";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import type { PlaylistLoadMode, SavedPlaylist } from "../../../shared/playlists";
 import { upcomingQueue } from "../../../shared/queue";
-import { SavedEmpty, SavedStatus } from "./SavedStatus";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { SavedEmpty } from "./SavedStatus";
 import { useRemovals } from "./removals";
 
 const listPath = (id: string) => `/api/playlists/${encodeURIComponent(id)}`;
@@ -150,7 +151,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
           )
         }
       />
-      <SavedStatus connected={connected} loading={loading} />
+      {connected && loading && <MediaRowsSkeleton />}
       {loadError && (
         <DidntLoad
           title={isGone ? "This list was deleted" : "This list didn't load"}

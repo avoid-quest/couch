@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -17,7 +18,6 @@ import type {
   SessionState,
 } from "../../shared/protocol";
 import { applyTvNavigation } from "../navigation";
-import { useGamepadNavigation } from "../gamepad";
 import { wakeTvRest } from "../tv-rest";
 import { couchApp, isNativeHost } from "./native-context";
 import { isTvPresentation } from "./presentation";
@@ -204,11 +204,26 @@ export function SessionGate({ children }: PropsWithChildren) {
   }
   // A controller's key applies at once, in the frame that read it while Couch had focus, never after it lost focus.
   // It is the TV's own input, not a phone's Remote.
-  useGamepadNavigation((key) => {
+  const navigateByGamepad = useEffectEvent((key: NavigationKey) => {
     if (wakeTvRest()) return;
     document.documentElement.setAttribute("data-keyboard", "");
     applyTvNavigation(key, false);
   });
+  useEffect(() => {
+    if (!isTvPresentation()) return;
+    let stop = () => {};
+    let isOver = false;
+    void import("../gamepad").then(
+      ({ readGamepads }) => {
+        if (!isOver) stop = readGamepads(navigateByGamepad);
+      },
+      () => {},
+    );
+    return () => {
+      isOver = true;
+      stop();
+    };
+  }, []);
 
   // Session snapshots invalidate Query directly without re-rendering SessionGate when only
   // domain versions changed (for example periodic playback progress saves).

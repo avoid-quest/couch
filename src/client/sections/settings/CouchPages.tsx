@@ -206,9 +206,7 @@ export function TvAndSoundPage() {
               {isAppliance && <StartupSettings credentials={credentials} connected={connected} />}
             </SettingsSection>
           )}
-          {isTv && (
-            <DisplaySettings title="Screen" credentials={credentials} connected={connected} />
-          )}
+          {isTv && <DisplaySettings credentials={credentials} connected={connected} />}
         </Advanced>
       )}
     </SettingsLayout>
