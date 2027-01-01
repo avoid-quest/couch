@@ -1,90 +1,22 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import "./dom.fixture";
+import { expect, test } from "bun:test";
 
-import { isValidElement, type ReactNode } from "react";
-
+import { LiveDetails } from "../src/client/sections/share/LiveMetadata";
+import { shareKinds } from "../src/client/sections/share/share";
+import { ShareForm } from "../src/client/sections/share/ShareForm";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
-import type { ClientSessionState } from "../src/client/session/session";
+import type { SessionGateValue } from "../src/client/session/session-context";
+import type { LiveSource } from "../src/shared/live-input";
 import type {
   Action,
   DeviceSummary,
   PlaybackSummary,
 } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { all, draw, find, press, shown, until, write } from "./drawn.fixture";
+import { present, standIn } from "./values.fixture";
 
-let hooks: { current: unknown }[] = [],
-  at = 0;
-const hook = (first: () => unknown) => (hooks[at++] ??= { current: first() });
-const react = await import("react");
-void mock.module("react", () => ({
-  ...react,
-  useRef: (first: unknown) => hook(() => ({ current: first })).current,
-  useState: (first: unknown) => {
-    const cell = hook(() => (typeof first === "function" ? first() : first));
-    return [cell.current, (next: unknown) => (cell.current = next)];
-  },
-  useEffect() {},
-  useEffectEvent: (run: unknown) => run,
-  useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
-}));
-const router = await import("@tanstack/react-router");
-void mock.module("@tanstack/react-router", () => ({
-  ...router,
-  useNavigate: () => () => {},
-}));
 await loadDeviceId();
 const here = deviceId();
-let state: Partial<ClientSessionState> = {},
-  sent: Action[] = [];
-const send = (action: Action): Promise<void> =>
-  Promise.resolve(void sent.push(action));
-let command = send;
-void mock.module("../src/client/session/session-context", () => ({
-  useSessionGate: () => ({
-    state,
-    connected: true,
-    localHost: false,
-    startLive: () => Promise.resolve({ id: "share", audio: true, video: true }),
-    endLive: () => Promise.resolve(),
-    liveAudioInputs: () => Promise.resolve([]),
-    liveSharing: { current: () => null },
-    run: (action: Action) => Promise.resolve(!!sent.push(action)),
-    command: (action: Action) => command(action),
-  }),
-}));
-const { ShareForm } = await import("../src/client/sections/share/ShareForm");
-const { LiveDetails } =
-  await import("../src/client/sections/share/LiveMetadata");
-const { shareKinds } = await import("../src/client/sections/share/share");
-
-type Props = Record<string, unknown> & { children?: ReactNode };
-const elements = (node: ReactNode): Props[] => {
-  if (Array.isArray(node)) return node.flatMap(elements);
-  if (!isValidElement<Props>(node)) return [];
-  return [node.props, ...elements(node.props.children)];
-};
-const render = () => {
-  at = 0;
-  const all = elements(
-    ShareForm({
-      kind: present(shareKinds[0]),
-      canShareSound: true,
-      title: "Screen",
-      onBack() {},
-      onDone() {},
-    })
-  );
-  const places = present(
-    all.find((props) => props["aria-labelledby"] === "share-play-on")
-  );
-  return {
-    chosen: places.value,
-    choose: places.onValueChange as (ids: string[]) => void,
-    canStart: !present(all.find((props) => props.type === "submit")).disabled,
-    start: present(all.find((props) => props.onSubmit)).onSubmit as (
-      event: object
-    ) => void,
-  };
-};
 const device = (
   id: string,
   extra: Partial<DeviceSummary> = {}
@@ -107,34 +39,97 @@ const film: PlaybackSummary = {
   plays: "media",
   outputs: [{ deviceId: "tv", picture: true, sound: true }],
 };
-beforeEach(() => {
-  [hooks, sent, command] = [[], [], send];
-  state = { devices: [device(here), tv, device("phone")], playbacks: [] };
+const idle = {
+  devices: [device(here), tv, device("phone")],
+  playbacks: new Array<PlaybackSummary>(),
+};
+
+async function open(state = idle) {
+  const sent: Action[] = [];
+  const page = await draw(
+    <ShareForm
+      kind={present(shareKinds[0])}
+      canShareSound
+      title="Screen"
+      onBack={() => {}}
+      onDone={() => {}}
+    />,
+    {
+      gate: {
+        state,
+        localHost: false,
+        startLive: () =>
+          Promise.resolve(
+            standIn<LiveSource>({ id: "share", audio: true, video: true })
+          ),
+        endLive: () => Promise.resolve(),
+        liveSharing: standIn<SessionGateValue["liveSharing"]>({
+          current: () => null,
+        }),
+        run: (action) => Promise.resolve(sent.push(action) > 0),
+        command: (action) => {
+          sent.push(action);
+          return Promise.resolve(undefined);
+        },
+      },
+    }
+  );
+  const places = () =>
+    all("button")
+      .filter((element) => element.hasAttribute("aria-pressed"))
+      .map((element) => ({
+        element,
+        name: element.querySelector("span")?.firstChild?.textContent,
+        isChosen: element.getAttribute("aria-pressed") === "true",
+      }));
+  return {
+    page,
+    sent,
+    offered: () => places().map(({ name }) => name),
+    chosen: () =>
+      places().flatMap(({ name, isChosen }) => (isChosen ? [name] : [])),
+    press: (wanted: string) =>
+      press(present(places().find(({ name }) => name === wanted)).element),
+    canStart: () =>
+      !present(shown("button", "Start sharing")).matches(":disabled"),
+  };
+}
+
+test("a TV that starts to play while the form is open is no longer where the share goes", async () => {
+  const form = await open();
+  await using page = form.page;
+  expect(form.offered()).toEqual(["tv", "phone"]);
+  expect(form.chosen()).toEqual(["tv"]);
+  expect(form.canStart()).toBe(true);
+  await page.change({ gate: { state: { ...idle, playbacks: [film] } } });
+  expect(form.offered()).toEqual(["tv", "phone"]);
+  expect(form.chosen()).toEqual([]);
+  expect(form.canStart()).toBe(false);
 });
 
-test("a TV that starts to play while the form is open is no longer where the share goes", () => {
-  expect(render()).toMatchObject({ chosen: ["tv"], canStart: true });
-  state = { ...state, playbacks: [film] };
-  expect(render()).toMatchObject({ chosen: [], canStart: false });
-});
-
-test("what somebody chose stays, also busy, and also nothing", () => {
-  render().choose(["tv"]);
-  state = { ...state, playbacks: [film] };
-  expect(render()).toMatchObject({ chosen: ["tv"], canStart: true });
-  render().choose([]);
-  expect(render()).toMatchObject({ chosen: [], canStart: true });
+test("what somebody chose stays, also busy, and also nothing", async () => {
+  const form = await open();
+  await using page = form.page;
+  await form.press("phone");
+  await form.press("phone");
+  await page.change({ gate: { state: { ...idle, playbacks: [film] } } });
+  expect(form.chosen()).toEqual(["tv"]);
+  expect(form.canStart()).toBe(true);
+  await form.press("tv");
+  expect(form.chosen()).toEqual([]);
+  expect(form.canStart()).toBe(true);
 });
 
 test("a muted device is heard once the share plays there", async () => {
-  state = {
-    ...state,
+  const form = await open({
+    ...idle,
     devices: [device(here), { ...tv, muted: true }, device("phone")],
-  };
-  render().choose(["tv", "phone"]);
-  render().start({ preventDefault() {} });
-  await Bun.sleep(1);
-  expect(sent).toEqual([
+  });
+  await using _page = form.page;
+  await form.press("phone");
+  await press(await find("button", "Start sharing"));
+  await until(() => form.sent.length >= 3, "third command");
+  expect(form.sent).toEqual([
     { type: "playLive", sourceId: "share", deviceId: "tv" },
     { type: "mute", deviceId: "tv", muted: false },
     { type: "playLive", sourceId: "share", deviceId: "phone" },
@@ -147,40 +142,35 @@ test("the pencil rests while a new title is on its way, so closing it can't take
     deviceId: here,
     name: "",
     kind: "microphone",
+    audio: true,
+    video: false,
   } as const;
-  const details = () => {
-    at = 0;
-    const all = elements(
-      LiveDetails({
-        source: { ...source, audio: true, video: false },
-        title: "Old",
-      })
-    );
-    return {
-      pencil: present(
-        all.find((props) => props["aria-label"] === "Change the title")
-      ),
-      fields: all.filter((props) => typeof props.of === "string"),
-      submit: present(all.find((props) => props.onSubmit)).onSubmit as (
-        event: object
-      ) => void,
-    };
-  };
-  (details().pencil.onClick as () => void)();
-  (present(details().fields[0]).onChange as (value: object) => void)({
-    title: "New",
+  const answer = Promise.withResolvers<undefined>();
+  const sent: Action[] = [];
+  await using _page = await draw(<LiveDetails source={source} title="Old" />, {
+    gate: {
+      command: (action) => {
+        sent.push(action);
+        return answer.promise;
+      },
+    },
   });
-  let answer = () => {};
-  command = (action) => {
-    sent.push(action);
-    const { promise, resolve } = Promise.withResolvers<void>();
-    answer = resolve;
-    return promise;
-  };
-  details().submit({ preventDefault() {} });
-  expect(details().pencil.disabled).toBe(true);
-  answer();
-  await Bun.sleep(1);
-  expect(details().pencil.disabled).toBe(false);
-  expect(present(details().fields[0]).value).toEqual({ title: "New" });
+  const pencil = () => present(shown("button", "Change the title"));
+  await press(pencil());
+  await write(await find("textbox", "Title"), "New");
+  await press(await find("button", "Update"));
+  expect(sent).toEqual([
+    {
+      type: "updateLiveMetadata",
+      sourceId: "gig",
+      metadata: { title: "New", description: "" },
+    },
+  ]);
+  expect(pencil().matches(":disabled")).toBe(true);
+  answer.resolve(undefined);
+  await until(() => !pencil().matches(":disabled"), "pencil to press");
+  expect(shown("textbox", "Title")).toBeUndefined();
+  await press(pencil());
+  const field = await find("textbox", "Title");
+  expect(field.getAttribute("value")).toBe("New");
 });

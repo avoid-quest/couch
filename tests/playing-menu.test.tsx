@@ -1,102 +1,57 @@
-import { expect, mock, test } from "bun:test";
+import "./dom.fixture";
+import { expect, test } from "bun:test";
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-
-import type { MenuAction } from "../src/client/components/RowMenu";
+import { PlayingMenu } from "../src/client/sections/now/PlayingMenu";
+import { NoticeAlone, useLine } from "../src/client/sections/shell/NoticeLine";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { QueueEntry } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { pageWidth, draw, find, network, press, until } from "./drawn.fixture";
 
-type Options = {
-  mutationFn: (variables: unknown) => Promise<unknown>;
-  onError: (error: unknown, variables: unknown) => void;
-};
-let latest: Options | undefined;
-const query = await import("@tanstack/react-query");
-void mock.module("@tanstack/react-query", () => ({
-  ...query,
-  useMutation: (options: Options) => {
-    latest = options;
-    const mutate = (variables: unknown) =>
-      void present(latest)
-        .mutationFn(variables)
-        .catch((reason: unknown) => present(latest).onError(reason, variables));
-    return { isPending: false, mutate };
-  },
-  useQuery: () => ({ data: { items: [] } }),
-  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
-}));
 const song = (id: string): QueueEntry => ({
   id,
   title: id,
   source: `web:https://e.com/${id}`,
 });
-let current = song("Pelota");
-void mock.module("../src/client/sections/now/usePlaying", () => ({
-  usePlaying: () => ({
-    credentials: {},
-    connected: true,
-    current,
-    title: current.title,
-    osd: true,
-  }),
-}));
-void mock.module("../src/client/sections/now/usePlayerCopy", () => ({
-  usePlayerCopy: () => ({}),
-}));
-void mock.module("../src/client/sections/now/AddToList", () => ({
-  AddToList: () => null,
-}));
-void mock.module("../src/client/sections/home/home-rows", () => ({
-  useHomeVerb: () => () => [],
-}));
-void mock.module("../src/client/sections/saved/removals", () => ({
-  useRemovals: () => ({}),
-}));
-void mock.module("../src/client/components/MediaContext", () => ({
-  useRelatedMenu: () => [],
-}));
-void mock.module("../src/client/useRoom", () => ({
-  useRoomForText: () => false,
-}));
-let menu: MenuAction[] = [];
-void mock.module("../src/client/components/RowMenu", () => ({
-  ItemMenu: () => null,
-  useItemMenu: (actions: MenuAction[]) => void (menu = actions),
-}));
-const sent: unknown[] = [];
-const client = await import("../src/client/api/client");
-void mock.module("../src/client/api/client", () => ({
-  ...client,
-  apiSend: (_: unknown, _path: string, body: unknown) =>
-    Promise.try(() => {
-      sent.push(body);
-      if (sent.length === 1) throw new TypeError("Load failed");
-      return { item: { id: "saved" }, isNew: true };
-    }),
-}));
-let said: { what: string; retry?: () => void } | undefined;
-const toasts = await import("../src/client/toasts");
-void mock.module("../src/client/toasts", () => ({
-  ...toasts,
-  failed: (what: string, _error: unknown, rest: object) =>
-    (said = { what, ...rest }),
-}));
-const { PlayingMenu } = await import("../src/client/sections/now/PlayingMenu");
-const show = () =>
-  renderToStaticMarkup(
-    createElement(PlayingMenu, { infoShown: false, onInfo() {} })
-  );
+const Notices = () => <NoticeAlone line={useLine()} at="top" />;
 
 test("Try again saves the song that was pressed, also once the next one plays", async () => {
-  show();
-  present(present(menu.find(({ label }) => label === "Save")).run)();
-  await Bun.sleep(0);
-  current = song("Shida");
-  show();
-  expect(said).toMatchObject({ what: "Couldn't save" });
-  present(present(said).retry)();
-  await Bun.sleep(0);
-  const pelota = { reference: { kind: "queue", id: "Pelota" } };
-  expect(sent).toEqual([pelota, pelota]);
+  await loadDeviceId();
+  pageWidth(390);
+  let saves = 0;
+  using web = network(({ method, path }) => {
+    if (method === "GET") return { items: [], favorites: [], rows: [] };
+    if (path === "/api/for-later" && ++saves === 1)
+      throw new TypeError("Load failed");
+    return { item: { id: "saved" } };
+  });
+  await using page = await draw(
+    <>
+      <PlayingMenu infoShown={false} onInfo={() => {}} />
+      <Notices />
+    </>,
+    {
+      gate: {
+        state: {
+          playback: "p",
+          outputs: [{ deviceId: deviceId(), picture: true, sound: true }],
+          playbacks: [],
+        },
+      },
+      shell: { current: song("Pelota") },
+    }
+  );
+  await press(await find("button", "Options for Pelota"));
+  await press(await find("menuitem", "Save"));
+  await find("button", "Try again");
+  await page.change({ shell: { current: song("Shida") } });
+  await press(await find("button", "Try again"));
+  await until(() => saves === 2);
+  const pelota = [
+    "/api/for-later",
+    { reference: { kind: "queue", id: "Pelota" } },
+  ];
+  expect(web.sent().filter(([path]) => path === "/api/for-later")).toEqual([
+    pelota,
+    pelota,
+  ]);
 });

@@ -1,7 +1,5 @@
 {
   "avoid/no-mock-soup-in-tests": [
-    "tests/add-to-list.test.tsx",
-    "tests/bass-and-treble.test.tsx",
     "tests/live-opus.test.ts",
     "tests/live-player.test.ts",
     "tests/live-sharing-ui.test.tsx",
@@ -10,13 +8,10 @@
     "tests/player-connection.test.ts",
     "tests/player-controls.test.tsx",
     "tests/player-keys.test.tsx",
-    "tests/playing-menu.test.tsx",
     "tests/renderer.test.ts",
     "tests/sendspin-route.test.ts",
-    "tests/share-form.test.tsx",
     "tests/ts-repack.test.ts",
-    "tests/updates.test.ts",
-    "tests/where-it-plays.test.tsx"
+    "tests/updates.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
     "src/client/session/playback-clock.ts"
@@ -1225,7 +1220,6 @@
     "tests/audio-isolation.integration.ts",
     "tests/audio-worker-lifecycle.integration.ts",
     "tests/autoplay-preview.integration.ts",
-    "tests/bass-and-treble.test.tsx",
     "tests/capture-continuity.integration.ts",
     "tests/capture-format.test.ts",
     "tests/capture-upload.test.ts",
@@ -1313,7 +1307,6 @@
     "tests/sendspin-logging.integration.ts",
     "tests/sendspin-route.test.ts",
     "tests/session-parts.test.ts",
-    "tests/share-form.test.tsx",
     "tests/share.test.ts",
     "tests/song-recognition.test.ts",
     "tests/source-language.integration.ts",
@@ -1521,12 +1514,10 @@
   "typescript/no-unsafe-call": [
     "src/server/sendspin.ts",
     "tests/audio-isolation.integration.ts",
-    "tests/bass-and-treble.test.tsx",
     "tests/history-selection.integration.ts",
     "tests/package-hooks.test.ts",
     "tests/public-network.integration.ts",
     "tests/sendspin-route.test.ts",
-    "tests/share-form.test.tsx",
     "tests/tv-diagnose.integration.ts"
   ],
   "typescript/no-unsafe-class-instance-assignment": [
@@ -1580,7 +1571,6 @@
     "src/client/session/sendspin.ts",
     "src/server/fx.ts",
     "src/server/sound-pulse.ts",
-    "tests/bass-and-treble.test.tsx",
     "tests/capture-format.test.ts",
     "tests/executable.fixture.ts",
     "tests/lan-name-hub.integration.ts",
