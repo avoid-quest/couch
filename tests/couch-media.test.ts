@@ -17,7 +17,7 @@ const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   speed: 1,
   volume: 50,
   muted: false,
-  subtitles: [],
+  tracks: [],
   loaded: null,
   local: null,
   ...patch,
@@ -104,7 +104,7 @@ test("a drag shows its target and sends one seek on release", async () => {
 test("choosing subtitles sends one track command to Core; Off sends none selected", async () => {
   const { media, sent } = harness(
     source({
-      subtitles: [
+      tracks: [
         { id: "a", index: 0, kind: "subtitle", label: "English", language: "en", selected: true },
         { id: "b", index: 1, kind: "subtitle", label: "", language: "it", selected: false },
       ],
@@ -198,4 +198,21 @@ test("one device's volume and Mute name that device, and a level of 0 isn't hear
     { type: "mute", deviceId: "tv", muted: true },
   ]);
   expect(media.paused).toBe(true);
+});
+
+test("a sound track goes to Core once, and whoever asked hears its answer", async () => {
+  const track = (index: number, selected: boolean) =>
+    ({ id: `a${index}`, index, kind: "audio", label: "", language: "en", selected }) as const;
+  const { media, sent, reply } = harness(source({ tracks: [track(0, true), track(1, false)] }));
+  const choose = (index: number) =>
+    media.answerTo(() => {
+      for (const [at, sound] of [...media.audioTracks].entries()) sound.enabled = at === index;
+    });
+  const answer = choose(1);
+  await Bun.sleep(5);
+  expect(sent).toEqual([{ type: "track", playbackId: "playback", kind: "audio", index: 1 }]);
+  await reply(0, false);
+  expect(await answer).toBe(false);
+  expect(await choose(0)).toBe(true);
+  expect(sent).toHaveLength(1);
 });

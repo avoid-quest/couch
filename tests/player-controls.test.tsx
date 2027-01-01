@@ -132,7 +132,7 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
       speed: 1,
       volume: 40,
       muted: false,
-      subtitles: [],
+      tracks: [],
       loaded: null,
       local: null,
     },

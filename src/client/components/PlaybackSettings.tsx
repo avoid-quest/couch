@@ -17,7 +17,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
+import {
+  useAudioTrackOptions,
+  useCaptionsOptions,
+  useMedia,
+  usePlaybackRateOptions,
+} from "@videojs/react";
+import { CouchMedia } from "@/session/couch-media";
 import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
 import { playbackMenuRow } from "@/components/PlaybackGear";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -188,10 +194,6 @@ function Stepper({
   );
 }
 
-const trackLabel = (
-  track: { label?: string | null; language?: string | null; index: number },
-  kind: string,
-) => track.label || track.language || `${kind} ${track.index + 1}`;
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const seconds = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)} s`;
@@ -233,7 +235,7 @@ function usePlaybackCommands({
     [entry?.id, profile.id, credentials.origin, credentials.token],
   );
   const disabled = !ready || pending;
-  const run = async (action: Action) => {
+  const run = async (ask: () => Promise<boolean>) => {
     if (commandPending.current) return false;
     commandPending.current = true;
     // A pressed choice is disabled while its command runs; focus returns to it rather than dropping out (#644 ticket 12).
@@ -252,7 +254,7 @@ function usePlaybackCommands({
     }
     setPending(true);
     try {
-      return await onCommand(action);
+      return await ask();
     } finally {
       commandPending.current = false;
       setPending(false);
@@ -260,7 +262,8 @@ function usePlaybackCommands({
     }
   };
   const command = (action: (playbackId: string) => Action) => {
-    if (player.playbackId) void run(action(player.playbackId));
+    const { playbackId } = player;
+    if (playbackId) void run(() => onCommand(action(playbackId)));
   };
   const saveDefault = (setting: PlaybackDefaultSetting, label: string) => {
     const patch = playbackDefault(player, setting);
@@ -277,13 +280,12 @@ function usePlaybackCommands({
           className="-mx-2.5 justify-start text-muted-foreground"
           disabled={disabled}
           onClick={() => {
-            if (player.playbackId)
-              void run({
-                type: "savePlaybackDefault",
-                profileId: profile.id,
-                playbackId: player.playbackId,
-                setting,
-              });
+            command((playbackId) => ({
+              type: "savePlaybackDefault",
+              profileId: profile.id,
+              playbackId,
+              setting,
+            }));
           }}
         >
           Save {label} as default
@@ -301,7 +303,7 @@ function usePlaybackCommands({
       <Problem error={player.subtitleError} />
     </div>
   );
-  return { disabled, idle: disabled || !player.playbackId, command, saveDefault, messages };
+  return { disabled, idle: disabled || !player.playbackId, run, command, saveDefault, messages };
 }
 
 export type PlaybackView = "subtitles" | "audio" | "speed" | "quality" | "chapters" | "audioDelay";
@@ -344,8 +346,9 @@ export function PlaybackMenu({
   const { entry, player, credentials, connected } = props;
   const controls = playbackControls({ controls: props.controls });
   const playbackClock = usePlaybackClock();
-  const { disabled, idle, command, saveDefault, messages } = usePlaybackCommands(props);
-  // Subtitles and Speed are Video.js's own choices on CouchPlayer's media, which sends them to Core.
+  const { disabled, idle, run, command, saveDefault, messages } = usePlaybackCommands(props);
+  const media = useMedia();
+  const sound = useAudioTrackOptions({ disabled });
   const captions = useCaptionsOptions({ disabled });
   const rate = usePlaybackRateOptions({ disabled: idle, formatRate: speedLabel });
   const content = useRef<HTMLDivElement>(null);
@@ -361,11 +364,7 @@ export function PlaybackMenu({
     )?.focus({ preventScroll: true });
   }, [view]);
   const tracks = player.tracks ?? [];
-  const audio = tracks.filter((track) => track.kind === "audio");
   const subtitles = tracks.filter((track) => track.kind === "subtitle");
-  const audioTrack = audio.find((track) => track.selected);
-  const selectAudio = (index: number) =>
-    command((playbackId) => ({ type: "track", playbackId, kind: "audio", index }));
   const chapters = player.chapters ?? [];
   const chapterIndex = chapters.findLastIndex(
     (chapter) => chapter.startSec <= playbackClock.position,
@@ -378,8 +377,8 @@ export function PlaybackMenu({
     ...(controls.programme && showTracks
       ? [{ view: "subtitles" as const, value: captions?.selectedLabel ?? "Off" }]
       : []),
-    ...(controls.programme && showTracks && audio.length > 1
-      ? [{ view: "audio" as const, value: audioTrack ? trackLabel(audioTrack, "Audio") : "" }]
+    ...(controls.programme && showTracks && sound?.state.availability === "available"
+      ? [{ view: "audio" as const, value: sound.selectedLabel }]
       : []),
     ...(controls.speed && player.seekable && !entry?.endless
       ? [{ view: "speed" as const, value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1) }]
@@ -446,17 +445,22 @@ export function PlaybackMenu({
       </>
     ) : permittedView === "audio" ? (
       <>
-        <ChoiceGroup
-          label="Audio"
-          orientation="vertical"
-          disabled={disabled}
-          value={String(audioTrack?.index ?? "")}
-          onValueChange={(value) => selectAudio(Number(value))}
-          options={audio.map((track) => ({
-            value: String(track.index),
-            label: <span className="truncate">{trackLabel(track, "Audio")}</span>,
-          }))}
-        />
+        {sound && (
+          <ChoiceGroup
+            label="Audio"
+            orientation="vertical"
+            disabled={sound.disabled}
+            value={sound.value}
+            onValueChange={(value) => {
+              if (media instanceof CouchMedia)
+                void run(() => media.answerTo(() => sound.setValue(value)));
+            }}
+            options={sound.options.map((option) => ({
+              value: option.value,
+              label: <span className="truncate">{option.label}</span>,
+            }))}
+          />
+        )}
         {saveDefault("audio", "audio language")}
       </>
     ) : permittedView === "speed" ? (

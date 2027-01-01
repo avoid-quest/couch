@@ -26,9 +26,8 @@ export type CouchMediaSource = {
   /** 0–100, as Core reports it. */
   volume: number;
   muted: boolean;
-  /** Whose volume it is, where that isn't everything this window controls. */
   deviceId?: string;
-  subtitles: MediaTrack[];
+  tracks: MediaTrack[];
   /** Where this device's own element has loaded to (buffered.ts). */
   loaded: number | null;
   /** This device's own element, when it plays this Playback: its time beats the anchor's. */
@@ -38,7 +37,6 @@ export type CouchMediaSource = {
 type Run = (action: Action) => Promise<boolean>;
 
 const noClock: PlaybackClock = { playbackId: null, position: 0, duration: null, at: 0, rate: 0 };
-/** One device's own volume and Mute, with nothing that plays. */
 export const onlyVolume = (deviceId: string, volume: number, muted: boolean): CouchMediaSource => ({
   playbackId: null,
   entryId: null,
@@ -53,7 +51,7 @@ export const onlyVolume = (deviceId: string, volume: number, muted: boolean): Co
   volume,
   muted,
   deviceId,
-  subtitles: [],
+  tracks: [],
   loaded: null,
   local: null,
 });
@@ -79,7 +77,8 @@ const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
   rate: source.speed,
   volume: source.volume / 100,
   muted: source.muted,
-  subtitles: source.subtitles.filter((track) => track.kind === "subtitle"),
+  subtitles: source.tracks.filter((track) => track.kind === "subtitle"),
+  sounds: source.tracks.filter((track) => track.kind === "audio"),
   loaded: source.loaded,
   local: source.local,
 });
@@ -103,6 +102,7 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
       ...(isMoving && { moving: true }),
     }),
   setMuted: (muted) => run({ type: "mute", muted, ...volumeTarget(source) }),
+  selectSound: (index, playbackId) => run({ type: "track", playbackId, kind: "audio", index }),
   selectSubtitle: (index, playbackId) =>
     run({ type: "track", playbackId, kind: "subtitle", index }),
 });
@@ -114,21 +114,37 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
 export class CouchMedia extends RemoteMediaAdapter {
   #source: CouchMediaSource;
   #run: Run;
+  #answer = Promise.resolve(true);
 
   constructor(source: CouchMediaSource, run: Run) {
-    super(remoteSource(source), coreActions(source, run), {
-      now: coreNow,
-      subtitleIdPrefix: "couch-subtitle-",
-    });
+    super(
+      remoteSource(source),
+      coreActions(source, (action) => this.#send(action)),
+      { now: coreNow, subtitleIdPrefix: "couch-subtitle-" },
+    );
     this.#source = source;
     this.#run = run;
+  }
+
+  #send(action: Action) {
+    return (this.#answer = this.#run(action));
+  }
+
+  async answerTo(ask: () => void) {
+    this.#answer = Promise.resolve(true);
+    ask();
+    await new Promise((resolve) => setTimeout(resolve));
+    return this.#answer;
   }
 
   /** Called on every render with what Core and this device now say. */
   sync(source: CouchMediaSource, run: Run) {
     this.#source = source;
     this.#run = run;
-    this.update(remoteSource(source), coreActions(source, run));
+    this.update(
+      remoteSource(source),
+      coreActions(source, (action) => this.#send(action)),
+    );
   }
 
   // Replay or Try again needs only the entry, even before Core names a Playback.

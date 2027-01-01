@@ -64,7 +64,7 @@ function couchMediaSource(
     speed: player?.speed || 1,
     volume: player?.volume ?? 0,
     muted: muted(state),
-    subtitles: player?.tracks ?? [],
+    tracks: player?.tracks ?? [],
     loaded,
     local: localMedia(playbackId),
   };

@@ -74,6 +74,8 @@ In `src/client/components` unless said otherwise.
   themselves.
 - **Switch** and **Slider** are the shared ones. Loudness is `PlaybackVolume` (the shared `VolumeControl`, which
   turns up `CouchMedia`), a device's own `RangeControl`; both send steps while one drags, then the one that counts.
+  In Options, subtitles, audio and speed are Video.js's lists; quality is Couch's, because it says what the source offers,
+  not what the file has.
 - **Header** (`AppShell`): the Couch, the places beside it, what else plays (`PlayingNowButton`), the field, Share. A phone
   has its places at the foot, or in the header when it is held sideways, and Share in the Couch's menu.
 - **Player** (`PlayerPage`): the picture alone, or a large cover with the title beside it. Its controls are the shared
