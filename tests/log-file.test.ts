@@ -11,6 +11,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { startLog } from "../app/log-file";
+import { present } from "./values.fixture";
+
+const numberIn = (log: string) =>
+  Number(present(/log (?<number>\d+)/u.exec(log)?.groups?.number));
 
 const settled = async (path: string, text: string) => {
   while (!(existsSync(path) && readFileSync(path, "utf8").includes(text)))
@@ -39,9 +43,7 @@ test("a long run keeps its newest output within two bounded files", async () => 
       earlier = readFileSync(`${path}.1`, "utf8");
     expect(current.startsWith("header run-a log ")).toBe(true);
     expect(earlier.startsWith("header run-a log ")).toBe(true);
-    expect(Number(/log (?<number>\d+)/u.exec(current)?.groups?.number)).toBe(
-      Number(/log (?<number>\d+)/u.exec(earlier)?.groups?.number) + 1
-    );
+    expect(numberIn(current)).toBe(numberIn(earlier) + 1);
     expect(earlier).toContain("line 4");
     expect(current).not.toContain("line 0 ");
     for (const file of [path, `${path}.1`])
