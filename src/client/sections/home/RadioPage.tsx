@@ -7,7 +7,7 @@ import {
 } from "@avoid.quest/ui";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { collectionPagination } from "@/collection-pagination";
 import { BrowsePagination } from "@/components/BrowsePagination";
@@ -24,7 +24,7 @@ import { SearchHere } from "@/page-field";
 import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
 import { HitTile, SourceProblems } from "@/sections/find/Hits";
 import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
+import { useRadioList } from "@/sections/find/SearchRadioResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 
@@ -37,8 +37,8 @@ const sourceLabels = {
 } as const satisfies Record<(typeof radioBrowseSources)[number], string>;
 
 export function RadioPage() {
-  const { credentials, available, focusSearch } = useShell();
-  const { connected, run } = useSessionGate();
+  const { focusSearch } = useShell();
+  const { connected } = useSessionGate();
   const { search, searchStr } = useLocation();
   const navigate = useNavigate();
   const source =
@@ -58,35 +58,31 @@ export function RadioPage() {
   const wanted = source === "Radio directory" && typed.length >= 3 ? typed : "";
   const [settled] = useDebouncedValue(wanted, { wait: 500 });
   const asked = wanted && settled;
-  const [reported, setReported] = useState<{
-    source: string;
-    asked: string;
-    summary: SearchResultSummary;
-  } | null>(null);
-  const report = useCallback(
-    (name: string, summary: SearchResultSummary) =>
-      setReported((current) => {
-        const unanswered =
-          !summary.hits?.length && (summary.loading || !connected);
-        return unanswered && current?.source === name
-          ? { ...current, summary: { ...summary, hits: current.summary.hits } }
-          : { source: name, asked, summary };
-      }),
-    [asked, connected]
-  );
-  const summary = reported?.source === source ? reported.summary : null;
-  const loading =
-    !summary || summary.loading || (connected && asked !== wanted);
+  const answer = useRadioList(source, asked);
+  const isAnswered = !!answer.hits?.length || (connected && !answer.loading);
+  const [shown, setShown] = useState({ source, asked, hits: answer.hits });
+  if (
+    isAnswered &&
+    (shown.hits !== answer.hits ||
+      shown.source !== source ||
+      shown.asked !== asked)
+  )
+    setShown({ source, asked, hits: answer.hits });
+  const summary =
+    !isAnswered && shown.source === source
+      ? { ...answer, hits: shown.hits }
+      : answer;
+  const loading = summary.loading || (connected && asked !== wanted);
   const text =
-    wanted && reported?.asked === wanted
+    wanted && shown.source === source && shown.asked === wanted
       ? ""
       : filter.trim().toLocaleLowerCase();
   const labels = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
     radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
-  const genres = radioLabels((summary?.hits ?? []).flatMap(labels)).sort(
+  const genres = radioLabels((summary.hits ?? []).flatMap(labels)).sort(
     (a, b) => a.localeCompare(b)
   );
-  const hits = (summary?.hits ?? [])
+  const hits = (summary.hits ?? [])
     .filter(
       (hit) =>
         (!genre ||
@@ -216,7 +212,7 @@ export function RadioPage() {
           );
         }}
       />
-      {summary && <SourceProblems summaries={[[source, summary]]} />}
+      <SourceProblems summaries={[[source, summary]]} />
       {!loading &&
         !summary.error &&
         !hits.length &&
@@ -254,18 +250,6 @@ export function RadioPage() {
             )}
           </Empty>
         ))}
-      <SearchRadioResults
-        origin={credentials.origin}
-        token={credentials.token}
-        connected={connected}
-        canPlay={available}
-        active
-        onCommand={run}
-        browse
-        source={source}
-        query={asked}
-        onResults={report}
-      />
     </section>
   );
 }

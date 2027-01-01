@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { apiSend } from "@/api/client";
 import { iptvLogoQuery } from "@/api/iptv";
@@ -27,7 +27,7 @@ export function useChannelActions() {
   const { credentials, available } = useShell();
   const { connected, queue } = useSessionGate();
   const { play } = usePlayOn();
-  const action = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: ({
       channel,
       how,
@@ -54,39 +54,37 @@ export function useChannelActions() {
         request.how === "play" ? "Couldn't play" : "Couldn't queue",
         reason,
         {
-          retry: wasAnswered(reason) ? () => action.mutate(request) : undefined,
+          retry: wasAnswered(reason) ? () => mutate(request) : undefined,
         }
       ),
   });
-  const disabled = !available || action.isPending;
-  return (
-    channel: GuideChannel
-  ): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({
-    disabled,
-    play: () => action.mutate({ channel, how: "play" }),
-    menu: [
-      {
-        label: "Play",
+  return useCallback(
+    (
+      channel: GuideChannel
+    ): { disabled: boolean; play: () => void; menu: MenuAction[] } => {
+      const disabled = !available || isPending;
+      const play = (on?: PlayOutput[]) => mutate({ channel, how: "play", on });
+      return {
         disabled,
-        run: () => action.mutate({ channel, how: "play" }),
-      },
-      {
-        label: "Play on",
-        disabled,
-        playOn: (on) => action.mutate({ channel, how: "play", on }),
-      },
-      {
-        label: "Play next",
-        disabled: !connected || action.isPending,
-        run: () => action.mutate({ channel, how: "next" }),
-      },
-      {
-        label: "Queue",
-        disabled: !connected || action.isPending,
-        run: () => action.mutate({ channel, how: "queue" }),
-      },
-    ],
-  });
+        play: () => play(),
+        menu: [
+          { label: "Play", disabled, run: () => play() },
+          { label: "Play on", disabled, playOn: play },
+          {
+            label: "Play next",
+            disabled: !connected || isPending,
+            run: () => mutate({ channel, how: "next" }),
+          },
+          {
+            label: "Queue",
+            disabled: !connected || isPending,
+            run: () => mutate({ channel, how: "queue" }),
+          },
+        ],
+      };
+    },
+    [available, connected, isPending, mutate]
+  );
 }
 
 export function useChannelLogo(channel: GuideChannel) {
@@ -96,9 +94,11 @@ export function useChannelLogo(channel: GuideChannel) {
     enabled: channel.hasLogo,
   });
   const [src, setSrc] = useState<string>();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser keeps a picture's address until it is given back.
   useEffect(() => {
     if (!logo.data) return;
     const url = URL.createObjectURL(logo.data);
+    // oxlint-disable-next-line react/set-state-in-effect -- The address has to be made and given back in one place.
     setSrc(url);
     return () => URL.revokeObjectURL(url);
   }, [logo.data]);

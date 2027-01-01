@@ -13,7 +13,6 @@ import {
 import {
   memo,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -142,15 +141,18 @@ export function SearchResults({
     [onSearchChange, query]
   );
   useFirstVerb(panel, !!best && !best.primary.disabled, query);
-  const focusedHit = useRef<string | undefined>(undefined);
+  const focusedHit = useRef<{ query: string; id?: string }>({ query });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A result that had the focus and moved has it again.
   useLayoutEffect(() => {
+    const focused = focusedHit.current;
     if (
       !active ||
-      !focusedHit.current ||
+      !focused.id ||
+      focused.query !== query ||
       document.activeElement !== document.body
     )
       return;
-    const id = CSS.escape(focusedHit.current);
+    const id = CSS.escape(focused.id);
     const target =
       panel.current?.querySelector<HTMLElement>(
         `[data-hit-id="${id}"] [data-play], [data-hit-id="${id}"][data-media-tile]`
@@ -159,10 +161,8 @@ export function SearchResults({
         "[data-play], [data-media-tile]"
       );
     target?.focus({ preventScroll: true });
-  }, [groups, best, active]);
-  useEffect(() => {
-    focusedHit.current = undefined;
-  }, [query]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Results that arrive move the one with the focus.
+  }, [groups, best, active, query]);
   const isDone = connected && isComplete && !asking.length;
   const nothing =
     isDone &&
@@ -200,15 +200,15 @@ export function SearchResults({
       className="min-w-0 space-y-8"
       aria-label="Search results"
       onFocusCapture={(event) => {
-        focusedHit.current =
-          event.target.closest<HTMLElement>("[data-hit-id]")?.dataset.hitId;
+        const hit = event.target.closest<HTMLElement>("[data-hit-id]");
+        focusedHit.current = { query, id: hit?.dataset.hitId };
       }}
       onBlurCapture={(event) => {
         if (
           event.relatedTarget instanceof Node &&
           !panel.current?.contains(event.relatedTarget)
         )
-          focusedHit.current = undefined;
+          focusedHit.current = { query };
       }}
     >
       <h1 className="sr-only">Results for “{query}”</h1>

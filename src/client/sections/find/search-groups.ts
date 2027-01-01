@@ -450,6 +450,7 @@ const isDecided = (
     ));
 function useElapsed(key: string, active: boolean) {
   const [passed, setPassed] = useState({ key: "", time: 0 });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Timers say how long a search has waited for its sources.
   useEffect(() => {
     if (!active) return;
     const timers = [most, nearlyAll, atLast].map((time) =>
@@ -581,13 +582,15 @@ export function useSearchGroups({
   carried?: boolean;
   limit?: (group: GroupId) => number;
 }) {
-  const key = JSON.stringify([query, scope.kind, scope.source]);
+  const { kind, source } = scope;
+  const key = JSON.stringify([query, kind, source]);
   const isAnswered = !asking.length;
   const elapsed = useElapsed(
-    JSON.stringify([asked, scope.kind, scope.source]),
+    JSON.stringify([asked, kind, source]),
     !!asked && !isAnswered
   );
   const held = useRef<Shown>({ key, ids: [], groups: [] });
+  // oxlint-disable-next-line react/refs -- What stands on the screen keeps its place among what arrives, and never draws it anew by itself.
   const before = held.current.key === key ? held.current : undefined;
   const [answeredKey, setAnsweredKey] = useState("");
   if (isAnswered && answeredKey !== key) setAnsweredKey(key);
@@ -596,16 +599,18 @@ export function useSearchGroups({
     () =>
       groupHits(
         summaries,
-        { query, scope, typing },
+        { query, scope: { kind, source }, typing },
         house,
         before?.ids,
         answered
       ),
-    [summaries, house, key, typing, answered]
+    // oxlint-disable-next-line react/memo-dependencies -- What stood there before counts only when something arrives.
+    [summaries, house, query, kind, source, typing, answered]
   );
   const waited = carried ? atLast : elapsed;
   const askingKey = asking.join("\0");
   const { best, ready, count } = useMemo(() => {
+    const unanswered = askingKey ? askingKey.split("\0") : [];
     const all = groups.flatMap((group) => group.hits);
     const seen = new Set(before?.ids);
     const { own, candidates } = whoMayLead(all, { query, typing, before });
@@ -613,18 +618,22 @@ export function useSearchGroups({
       query,
       typing,
       before,
-      asking,
+      asking: unanswered,
       elapsed: waited,
       frozen,
     });
-    const mayLead = !nextBest && asking.includes(houseSource) ? own : undefined;
+    const mayLead =
+      !nextBest && unanswered.includes(houseSource) ? own : undefined;
     const settled = before?.groups ?? [];
+    const fixedRooms = new Map(
+      settled.slice(0, -1).map((group) => [group.id, group.room])
+    );
     const nextReady = readyGroups(
       groups,
-      asking,
+      unanswered,
       waited,
       settled.map((group) => group.id),
-      !!nextBest || waited >= nearlyAll || isDecided(asking, waited, true)
+      !!nextBest || waited >= nearlyAll || isDecided(unanswered, waited, true)
     )
       .map((group) => ({
         ...group,
@@ -633,19 +642,17 @@ export function useSearchGroups({
         ),
       }))
       .filter((group) => group.hits.length)
-      .map((group) => {
-        const place = settled.findIndex((other) => other.id === group.id);
-        const isFixed = place >= 0 && place < settled.length - 1;
-        return {
-          ...group,
-          room: isFixed
-            ? settled[place]?.room
-            : Math.min(group.hits.length, limit(group.id)),
-        };
-      });
+      .map((group) => ({
+        ...group,
+        room: fixedRooms.has(group.id)
+          ? fixedRooms.get(group.id)
+          : Math.min(group.hits.length, limit(group.id)),
+      }));
     return { best: nextBest, ready: nextReady, count: all.length };
-  }, [groups, key, typing, askingKey, waited, frozen, limit]);
+    // oxlint-disable-next-line react/memo-dependencies -- What stood there before counts only when something arrives.
+  }, [groups, query, typing, askingKey, waited, frozen, limit]);
   const isHeld = !carried || isDecided(asking, elapsed);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What the screen shows is kept for the next result that arrives.
   useLayoutEffect(() => {
     held.current = {
       key,
@@ -658,7 +665,7 @@ export function useSearchGroups({
       best,
       isHeld,
     };
-  }, [key, isHeld, ready, best, limit]);
+  }, [held, key, isHeld, ready, best, limit]);
   return {
     best,
     awaitsBest: !best && !answered,

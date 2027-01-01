@@ -25,14 +25,11 @@ const scrolls = () =>
 function useFit(signature: string, chips: Chip[], active: boolean) {
   const row = useRef<HTMLDivElement>(null);
   const total = chips.length;
-  const checkedKey = chips
-    .map((chip, index) => (chip.checked ? index : ""))
-    .filter((value) => value !== "")
-    .join(",");
   const [fit, setFit] = useState({ signature, count: total, width: 0 });
   if (fit.signature !== signature)
     setFit({ signature, count: total, width: fit.width });
   const measuredWidth = useRef<number | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The line's width says how many chips it has room for.
   useLayoutEffect(() => {
     const line = row.current;
     if (!line || !active) return;
@@ -46,6 +43,7 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
     observer.observe(line);
     return () => observer.disconnect();
   }, [total, active]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how wide the chips are.
   useLayoutEffect(() => {
     const line = row.current;
     if (!line || !active || fit.count <= 1) return;
@@ -99,7 +97,7 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
     setFit((current) =>
       current.count === nextCount ? current : { ...current, count: nextCount }
     );
-  }, [signature, checkedKey, fit.count, fit.width, active, total]);
+  }, [chips, fit, active, total]);
   return { row, fit: fit.count };
 }
 
@@ -120,16 +118,20 @@ export const ScopeChips = memo(function ScopeChips({
     (chip, index) => revealed || !wraps || index < fit || chip.checked
   );
   const hidden = chips.filter((chip) => !shown.includes(chip));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The chip behind More can be chosen once the page shows it.
   useEffect(() => {
     if (!revealed || !onMore) return;
     const frame = requestAnimationFrame(() => onMore(revealed));
     return () => cancelAnimationFrame(frame);
-  }, [revealed]);
-  const checked = chips
+  }, [revealed, onMore]);
+  const checkedLabels = chips
     .filter((chip) => chip.checked)
-    .map((chip) => chip.label);
+    .map((chip) => chip.label)
+    .join("\0");
   const before = useRef<string[]>([]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The line slides to the chip that was chosen.
   useLayoutEffect(() => {
+    const checked = checkedLabels ? checkedLabels.split("\0") : [];
     const label =
       checked.find((each) => !before.current.includes(each)) ?? checked[0];
     before.current = checked;
@@ -140,10 +142,13 @@ export const ScopeChips = memo(function ScopeChips({
     if (wraps || !line || !chosen) return;
     const bounds = line.getBoundingClientRect(),
       option = chosen.getBoundingClientRect();
-    line.scrollLeft +=
-      Math.min(0, option.left - bounds.left) ||
-      Math.max(0, option.right - bounds.right);
-  }, [signature, checked.join("|"), wraps]);
+    line.scrollBy({
+      left:
+        Math.min(0, option.left - bounds.left) ||
+        Math.max(0, option.right - bounds.right),
+      behavior: "instant",
+    });
+  }, [checkedLabels, wraps, row]);
   const look =
     "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-white/60 data-[checked=true]:text-white";
   return (
