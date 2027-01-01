@@ -100,7 +100,7 @@ function withDot(icon: NativeImage) {
     height = Math.round(size.height * scaleFactor);
   const pixels = Buffer.from(icon.toBitmap({ scaleFactor }));
   const template = icon.isTemplateImage();
-  const colour = template ? [0, 0, 0] : [0x3b, 0x30, 0xff];
+  const colour = template ? [0, 0, 0, 255] : [0x3b, 0x30, 0xff, 255];
   const radius = width * 0.17,
     gap = width * 0.06;
   const coverage = (edge: number, distance: number) =>
@@ -115,10 +115,9 @@ function withDot(icon: NativeImage) {
         dot = coverage(radius, distance);
       if (!cleared) continue;
       const at = (y * width + x) * 4;
-      for (let channel = 0; channel < 4; channel++)
+      for (const [channel, value] of colour.entries())
         pixels[at + channel] =
-          pixels[at + channel]! * (1 - cleared) +
-          (channel < 3 ? colour[channel]! : 255) * dot;
+          (pixels[at + channel] ?? 0) * (1 - cleared) + value * dot;
     }
   const image = nativeImage.createFromBitmap(pixels, {
     width,

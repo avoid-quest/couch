@@ -1831,19 +1831,12 @@
     "tests/video-performance.browser.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "app/app-update.ts",
     "app/capture.ts",
     "app/live-audio.ts",
     "app/main.ts",
     "app/native-audio-input.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "app/preload.ts",
-    "app/update.ts",
-    "apps/web/src/release-catalog.ts",
-    "scripts/app.ts",
-    "scripts/build-live-audio.ts",
-    "scripts/build-relay.ts",
     "src/client/api/client.ts",
     "src/client/api/identified-songs.ts",
     "src/client/api/providers.ts",
@@ -2138,9 +2131,6 @@
     "tests/live-input.fixture.ts",
     "tests/source-journeys.test.ts"
   ],
-  "typescript/no-explicit-any": [
-    "app/renderer-status.ts"
-  ],
   "typescript/no-floating-promises": [
     "app/live-audio.ts",
     "src/client/sections/home/LiveTvPage.tsx",
@@ -2180,12 +2170,6 @@
     "app/main.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "app/tray.ts",
-    "app/update.ts",
-    "apps/web/src/pages/index.astro",
-    "scripts/build-airplay.ts",
-    "scripts/core.ts",
-    "scripts/release.ts",
     "src/client/api/providers.ts",
     "src/client/api/radio.ts",
     "src/client/api/settings.ts",
@@ -2497,7 +2481,6 @@
     "app/main.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "apps/web/src/release-catalog.ts",
     "src/client/api/client.ts",
     "src/client/sections/shell/PlaybackDevice.tsx",
     "src/client/sections/shell/TvPairing.tsx",
@@ -2534,8 +2517,6 @@
     "app/main.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "apps/web/src/pages/u/[...path].ts",
-    "apps/web/src/release-catalog.ts",
     "src/client/api/client.ts",
     "src/client/api/own-home.ts",
     "src/client/sections/home/HomeSources.tsx",
@@ -2619,7 +2600,6 @@
     "app/main.ts",
     "app/native-capture.ts",
     "app/native-input-process.ts",
-    "apps/web/src/pages/u/[...path].ts",
     "src/client/api/client.ts",
     "src/client/api/own-home.ts",
     "src/client/sections/shell/HeaderSearch.tsx",
@@ -2669,7 +2649,6 @@
   ],
   "typescript/no-unsafe-return": [
     "app/main.ts",
-    "apps/web/src/release-catalog.ts",
     "src/client/components/MediaArtwork.tsx",
     "src/client/session/sendspin.ts",
     "src/client/session/session.ts",
@@ -2848,7 +2827,6 @@
     "app/live-output.ts",
     "app/main.ts",
     "app/native-capture.ts",
-    "scripts/release.ts",
     "tests/http-shutdown.integration.ts",
     "tests/identify-song.integration.ts"
   ],

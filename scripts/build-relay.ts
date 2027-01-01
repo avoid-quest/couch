@@ -7,6 +7,15 @@ import { promisify } from "node:util";
 import { isMissing } from "./is-missing.ts";
 
 const exec = promisify(execFile);
+const systems = new Map([
+  ["darwin", "darwin"],
+  ["linux", "linux"],
+  ["win32", "windows"],
+]);
+const architectures = new Map([
+  ["arm64", "arm64"],
+  ["x64", "amd64"],
+]);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 async function moduleNotices(entry: string) {
@@ -33,15 +42,8 @@ export async function buildRelay(
   arch: string,
   destination: string
 ) {
-  const goos = (
-    { darwin: "darwin", linux: "linux", win32: "windows" } as Record<
-      string,
-      string
-    >
-  )[platform];
-  const goarch = ({ arm64: "arm64", x64: "amd64" } as Record<string, string>)[
-    arch
-  ];
+  const goos = systems.get(platform);
+  const goarch = architectures.get(arch);
   if (!goos || !goarch)
     throw new Error(
       `The bundled live relay does not support ${platform}/${arch}.`

@@ -19,6 +19,7 @@ import { setImmediate as soon } from "node:timers/promises";
 import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 
+import { isAppManifest } from "../src/shared/updates";
 import { present, standIn } from "./values.fixture";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -164,7 +165,7 @@ afterEach(() => {
 const realFetch = globalThis.fetch;
 const sha256 = (data: string) =>
   createHash("sha256").update(data).digest("hex");
-const appRelease = (files: Record<string, string>, asar = "new app") => {
+const appRelease = (files: Record<string, unknown>, asar = "new app") => {
   Object.defineProperty(process, "platform", {
     configurable: true,
     value: "win32",
@@ -223,6 +224,15 @@ test("Windows uses the installer when a release changes other files", async () =
   expect(existsSync(join(temporary, "app.next"))).toBe(false);
 });
 
+test("Windows uses the installer when a release's manifest isn't whole", async () => {
+  appRelease({ "resources/live-relay/couch-relay.exe": 7 });
+  const updates = start();
+  available = "0.3.1";
+  await updates.check();
+  expect(downloads).toEqual(["0.3.1"]);
+  expect(updates.state()).toMatchObject({ status: "ready", error: null });
+});
+
 test("a Windows installer tried at Quit counts as refused if Couch starts on the old version", async () => {
   const requests = appRelease({
     "resources/live-relay/couch-relay.exe": sha256("new relay"),
@@ -269,6 +279,31 @@ test("a refused release that later installed is offered again", async () => {
   writeFileSync(join(temporary, "update-blocked"), app.getVersion());
   start();
   expect(existsSync(join(temporary, "update-blocked"))).toBe(false);
+});
+
+test("an update's manifest counts only when it is whole", () => {
+  const manifest = {
+    version: "0.3.1",
+    asar: { sha256: sha256("new app"), size: 7 },
+    files: { "resources/relay.exe": sha256("relay") },
+  };
+  expect(isAppManifest(manifest)).toBe(true);
+  expect(
+    isAppManifest({ ...manifest, asar: { ...manifest.asar, size: 0 } })
+  ).toBe(true);
+  for (const broken of [
+    null,
+    [],
+    { ...manifest, version: 31 },
+    { ...manifest, asar: undefined },
+    { ...manifest, asar: { size: 7 } },
+    { ...manifest, asar: { ...manifest.asar, size: -1 } },
+    { ...manifest, asar: { ...manifest.asar, size: Infinity } },
+    { ...manifest, asar: { ...manifest.asar, size: 7.5 } },
+    { ...manifest, files: undefined },
+    { ...manifest, files: { "resources/relay.exe": 7 } },
+  ])
+    expect(isAppManifest(broken)).toBe(false);
 });
 
 test("a damaged app.asar download is discarded", async () => {

@@ -7,11 +7,16 @@ if (channel !== "preview" && channel !== "production")
 const git = (...args: string[]) => {
   const result = Bun.spawnSync(["git", ...args]);
   if (!result.success)
-    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+    throw new Error(
+      `git ${args.join(" ")} failed: ${result.stderr.toString()}`
+    );
   return result.stdout.toString().trim();
 };
 const compare = (a: number[], b: number[]) => {
-  for (const [i, n] of a.entries()) if (n !== b[i]) return n - b[i]!;
+  for (const [i, n] of a.entries()) {
+    const other = b[i] ?? 0;
+    if (n !== other) return n - other;
+  }
   return 0;
 };
 const releases = git("tag", "--list", "v*")
@@ -40,15 +45,15 @@ let skip = false;
 if (channel === "preview") {
   if (!/^\d+\.\d+\.\d+$/.test(packageVersion))
     throw new Error(`package.json's version ${packageVersion} should be X.Y.Z`);
-  const [major, minor, patch] = productions.at(-1)?.parts ?? [0, 0, -1];
-  const next = [major!, minor!, patch! + 1];
+  const [major = 0, minor = 0, patch = -1] = productions.at(-1)?.parts ?? [];
+  const next = [major, minor, patch + 1];
   const own = packageVersion.split(".").map(Number);
   const base = compare(next, own) > 0 ? next : own;
   const n = Math.max(
     0,
     ...previews
       .filter((release) => compare(release.parts.slice(0, 3), base) === 0)
-      .map((release) => release.parts[3]!)
+      .map((release) => release.parts[3] ?? 0)
   );
   parts = [...base, n + 1];
   ref = git("rev-parse", "HEAD");

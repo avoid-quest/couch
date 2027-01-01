@@ -8,13 +8,20 @@ import type {
 } from "../src/shared/app-bridge";
 import type { LiveAudioError } from "../src/shared/capture";
 
+type Answer<T> = { value: T; error?: undefined } | { error: string };
 const call = async <T>(name: string, ...args: unknown[]): Promise<T> => {
-  const result = (await ipcRenderer.invoke(`couch:${name}`, ...args)) as {
-    value?: unknown;
-    error?: string;
-  };
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- Main is of the same build and answers each call as CouchApp says
+  const result: Answer<T> = await ipcRenderer.invoke(`couch:${name}`, ...args);
   if (result.error !== undefined) throw new Error(result.error);
-  return result.value as T;
+  return result.value;
+};
+
+type WindowControls = {
+  userAgent: string;
+  windowControlsOverlay?: {
+    visible: boolean;
+    addEventListener(type: "geometrychange", listener: () => void): void;
+  };
 };
 
 const captureId = process.argv
@@ -77,17 +84,7 @@ if (captureId) {
       .wco :is(.drag-region :is(button, input, textarea, select, a), [data-slot$="-overlay"], [data-slot$="-content"]) { app-region: no-drag; }
     `;
         document.head.append(style);
-        const overlay = (
-          navigator as Navigator & {
-            windowControlsOverlay?: {
-              visible: boolean;
-              addEventListener(
-                type: "geometrychange",
-                listener: () => void
-              ): void;
-            };
-          }
-        ).windowControlsOverlay;
+        const { windowControlsOverlay: overlay }: WindowControls = navigator;
         const sync = () => controls(overlay?.visible === true);
         sync();
         overlay?.addEventListener("geometrychange", sync);

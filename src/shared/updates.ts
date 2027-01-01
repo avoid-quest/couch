@@ -33,6 +33,16 @@ export type AppManifest = {
   asar: { sha256: string; size: number };
   files: Record<string, string>;
 };
+const isSize = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+export const isAppManifest = (value: unknown): value is AppManifest =>
+  Predicate.isObject(value) &&
+  typeof value.version === "string" &&
+  Predicate.isObject(value.asar) &&
+  typeof value.asar.sha256 === "string" &&
+  isSize(value.asar.size) &&
+  Predicate.isObject(value.files) &&
+  Object.values(value.files).every((hash) => typeof hash === "string");
 export const appUpdateName = (version: string) => `Couch-${version}-x64.app`;
 export type UpdateOutcome = {
   version: string | null;
