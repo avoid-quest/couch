@@ -193,11 +193,12 @@ export async function fetchHlsMaster(
     signal,
     new ExtractionError(PLAYLIST_TOO_LARGE),
     new ExtractionError("The website didn't send this. Try again shortly.")
-  ).catch((error) => {
+  ).catch((error: unknown) => {
     signal.throwIfAborted();
     if (error instanceof ExtractionError) throw error;
     throw new ExtractionError(
-      "The website didn't send this. Try again shortly."
+      "The website didn't send this. Try again shortly.",
+      { cause: error }
     );
   });
   if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text))

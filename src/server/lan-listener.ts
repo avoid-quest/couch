@@ -1,6 +1,8 @@
 import { lookup } from "node:dns/promises";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 
+import { messageOf } from "../shared/message-of";
+
 export type LanNetwork = { name: string; address: string; netmask: string };
 const ipv4 = (value: string) => {
   const parts = value.replace(/^::ffff:/, "").split(".");
@@ -235,10 +237,11 @@ export function createLanListener<
           active = await options.start(next, options.port);
         } catch (error) {
           console.warn(
-            `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`
+            `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${messageOf(error)}`
           );
           throw new Error(
-            `Couch can't use port ${options.port}. Another app may be using it.`
+            `Couch can't use port ${options.port}. Another app may be using it.`,
+            { cause: error }
           );
         }
       }

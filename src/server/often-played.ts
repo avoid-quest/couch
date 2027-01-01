@@ -70,7 +70,7 @@ export function createOftenPlayed(store: Store, now = Date.now) {
   let known: { at: number; items: Promise<ProviderItem[]> } | undefined;
   return async (saved: ProviderItem[]) => {
     if (!known || Math.abs(now() - known.at) >= hour) {
-      const items = read(saved).catch((error): ProviderItem[] => {
+      const items = read(saved).catch((error: unknown): ProviderItem[] => {
         console.error("What the house often plays couldn't be read", error);
         known = undefined;
         return [];

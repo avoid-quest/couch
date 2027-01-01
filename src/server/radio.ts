@@ -45,7 +45,9 @@ const SLOW_STATION_MS = 1_000;
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-export class RadioError extends StatusError {}
+export class RadioError extends StatusError {
+  override name = "RadioError";
+}
 
 function station(value: unknown): RadioStation {
   if (

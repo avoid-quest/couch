@@ -410,7 +410,7 @@ export function createProviders({
   let feedsRestUntil = 0;
   const feed = (url: string, signal: AbortSignal) =>
     newestYouTube(url, withDeadline(signal, newestTime)).catch(
-      (error): ProviderItem[] => {
+      (error: unknown): ProviderItem[] => {
         signal.throwIfAborted();
         const isGone = error instanceof ProviderError && error.status === 404;
         if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;

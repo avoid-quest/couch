@@ -136,7 +136,7 @@ export function createContinue({
         const held = store.unfinishedHistory(count);
         const items = await withoutOld(held);
         if (items.length < limit && held.length === count) continue;
-        filling ??= fill().catch((error) =>
+        filling ??= fill().catch((error: unknown) =>
           console.error("Continue couldn't be filled", error)
         );
         return items.slice(0, limit);

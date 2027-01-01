@@ -1,5 +1,6 @@
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class StatusError extends Error {
+  override name = "StatusError";
   constructor(
     message: string,
     readonly status = 400,

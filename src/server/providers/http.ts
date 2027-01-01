@@ -13,6 +13,7 @@ import { StatusError } from "../messages";
 import { publicFetch } from "../public-network";
 
 export class ProviderError extends StatusError {
+  override name = "ProviderError";
   constructor(message: string, status = 502) {
     super(message, status);
   }

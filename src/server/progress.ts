@@ -9,7 +9,9 @@ import type { HistoryItem } from "../shared/viewing";
 import { StatusError } from "./messages";
 import type { Store } from "./store";
 
-export class ViewingError extends StatusError {}
+export class ViewingError extends StatusError {
+  override name = "ViewingError";
+}
 
 export function playbackMediaId(entry: QueueEntry): string | null {
   if (

@@ -167,7 +167,7 @@ export function createSaved({
           const removed = takeAll(asked, back);
           removals.set(token, { removed, back, timer });
           return Response.json({
-            removed: await removed.catch((error) => {
+            removed: await removed.catch((error: unknown) => {
               clearTimeout(timer);
               removals.delete(token);
               throw error;

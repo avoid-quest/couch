@@ -7,6 +7,7 @@ import {
 import { parseXmltv } from "@avoid.quest/sources/iptv";
 
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
+import { messageOf } from "../shared/message-of";
 import { radioLabels } from "../shared/radio";
 import { StatusError } from "./messages";
 import { readProviderBytes, retryAfter } from "./providers/http";
@@ -25,6 +26,7 @@ export type PrivateChannel = GuideChannel & {
   logoUrl: string | null;
 };
 export class GuideError extends StatusError {
+  override name = "GuideError";
   constructor(
     message: string,
     status = 400,
@@ -373,7 +375,7 @@ export function parseGuidePrograms(
       strict: true,
     });
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
+    const cause = messageOf(error);
     console.warn(`${new Date().toISOString()} guide unreadable: ${cause}`);
     fail(guideProblem(cause));
   }

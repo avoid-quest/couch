@@ -75,7 +75,9 @@ export type Viewing = {
 
 const progressIdentity = /^media:[a-f0-9]{64}$/;
 
-class RequestError extends StatusError {}
+class RequestError extends StatusError {
+  override name = "RequestError";
+}
 
 function methodNotAllowed(methods: string) {
   return Response.json(

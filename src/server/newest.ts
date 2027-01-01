@@ -158,7 +158,7 @@ export function createNewest({
       if (shutdown.signal.aborted) return new Response(null, { status: 503 });
       const known = pages();
       reading ??= refreshAll(follows, known)
-        .catch((error) => console.error("New couldn't be read", error))
+        .catch((error: unknown) => console.error("New couldn't be read", error))
         .finally(() => (reading = undefined));
       const newest = follows
         .flatMap(({ id, title, url }) => {

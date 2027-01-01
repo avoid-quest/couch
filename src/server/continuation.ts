@@ -188,7 +188,7 @@ export async function nextEpisode(
       provider,
       `${url}/season-${season + 1}`,
       signal
-    ).catch((error) => {
+    ).catch((error: unknown) => {
       if (error instanceof ProviderError && error.status === 404) return;
       throw error;
     });

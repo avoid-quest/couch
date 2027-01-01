@@ -4,6 +4,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { isMissing } from "./is-missing.ts";
+
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -57,9 +59,10 @@ export async function buildRelay(
       options
     );
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+    if (isMissing(error))
       throw new Error(
-        "Packaging Couch's live relay requires Go on PATH. Ordinary frontend/Core builds do not require Go."
+        "Packaging Couch's live relay requires Go on PATH. Ordinary frontend/Core builds do not require Go.",
+        { cause: error }
       );
     throw error;
   }
@@ -79,9 +82,8 @@ export async function buildRelay(
   ).stdout;
   const goroot = (await exec("go", ["env", "GOROOT"], options)).stdout.trim();
   const runtimeLicense = await readFile(join(goroot, "LICENSE"), "utf8").catch(
-    (error) => {
-      if (error.code !== "ENOENT" || basename(goroot) !== "libexec")
-        throw error;
+    (error: unknown) => {
+      if (!isMissing(error) || basename(goroot) !== "libexec") throw error;
       return readFile(join(goroot, "..", "LICENSE"), "utf8");
     }
   );

@@ -453,7 +453,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     const soundOnly = input.output?.picture === false && input.output.sound;
     let audio: StreamFormat | undefined;
     if (soundOnly || !playableVideo.length) {
-      let invalidAudio: unknown;
+      let invalidAudio: Error | undefined;
       for (const format of delivery?.audio ?? []) {
         if (
           (format.protocol !== "progressive" && format.protocol !== "hls") ||
@@ -467,6 +467,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
           source = mediaUrl(format.url);
           audio = format;
         } catch (error) {
+          if (!(error instanceof Error)) throw error;
           invalidAudio = error;
         }
       }
