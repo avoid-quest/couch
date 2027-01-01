@@ -234,8 +234,8 @@ test("what an older Couch saved still loads, and one damaged entry doesn't take 
   );
   old.close();
   const store = openStore(path);
-  const [id = ""] = store.playbackIds();
-  const playback = store.playback(id);
+  const [playbackId = ""] = store.playbackIds();
+  const playback = store.playback(playbackId);
   expect(playback.queue).toEqual([film, { ...station, endless: true }]);
   expect(playback.queueCursorEntryId()).toBe("two");
   store.saveProgress("household", {
